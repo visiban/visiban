@@ -101,7 +101,7 @@ describe('CardItem — context menu entry points (#2059)', () => {
     const button = screen.getByRole('button', { name: 'More actions' })
     expect(button).toHaveAttribute('aria-haspopup', 'menu')
     // #2892: top-right; hidden at rest on a fine pointer, shown on hover or focus; always shown, 44px, at coarse.
-    expect(button).toHaveClass('hidden', 'right-1', 'group-focus-within:flex', '[@media(hover:hover)]:group-hover:flex', '[@media(pointer:coarse)]:flex', '[@media(pointer:coarse)]:w-11', '[@media(pointer:coarse)]:h-11')
+    expect(button).toHaveClass('hidden', 'right-0.5', 'group-focus-within:flex', '[@media(hover:hover)]:group-hover:flex', '[@media(pointer:coarse)]:flex', '[@media(pointer:coarse)]:w-11', '[@media(pointer:coarse)]:h-11')
     fireEvent.click(button)
     expect(onOpenMenu).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
@@ -109,7 +109,7 @@ describe('CardItem — context menu entry points (#2059)', () => {
 
   it('the selection box is top-left and the title clears it and the coarse ⋯ (#2892)', () => {
     render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} onSelect={vi.fn()} />)
-    expect(screen.getByRole('checkbox')).toHaveClass('left-1')
+    expect(screen.getByRole('checkbox')).toHaveClass('left-0.5')
     expect(screen.getByText('Fix payout rounding')).toHaveClass('[@media(pointer:coarse)]:pl-5', '[@media(pointer:coarse)]:pr-11')
     expect(screen.getByText('Fix payout rounding').className).not.toMatch(/(^|\s)(pl-5|pr-14)(\s|$)/)
   })

@@ -1183,7 +1183,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-label={`Select card ${card.title}`}
           aria-checked={selected}
           tabIndex={0}
-          className={`absolute top-[7px] left-1 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
             [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-[15px] [@media(pointer:coarse)]:after:content-['']
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
@@ -1218,7 +1218,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-[7px] right-1 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
