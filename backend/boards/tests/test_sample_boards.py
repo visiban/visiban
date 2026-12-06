@@ -40,14 +40,18 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = json.loads((SAMPLE_DIR / "manifest.json").read_text(encoding="utf-8"))
 TEMPLATES = sorted(p for p in SAMPLE_DIR.glob("*.json") if p.name != "manifest.json")
 
-# Every CardActivity type the JSON format can carry. Attachments are the
-# exception: the format has no attachment payload, so a sample entry would
-# point at a file that does not exist.
+# Every CardActivity type the JSON format can carry. Links and files are the
+# exception: the format has no attachment or card-link (CardReference, #2890)
+# payload until #2897, so a sample entry would describe a file or link the
+# imported card does not have.
 CARRIED_EVENT_TYPES = {
     e.value for e in CardActivity.EventType
 } - {
     CardActivity.EventType.ATTACHMENT_ADDED, CardActivity.EventType.ATTACHMENT_DELETED,
-    # Link events (#1104) record a cross-board parent/child link. A sample is
+    CardActivity.EventType.ATTACHMENT_CHANGED,
+    CardActivity.EventType.REFERENCE_ADDED, CardActivity.EventType.REFERENCE_REMOVED,
+    CardActivity.EventType.REFERENCE_CHANGED,
+    # Parent/child link events (#1104) record a cross-board parent/child link. A sample is
     # one board, so a link entry would name a card on a board that is not in
     # the file. The board-deleted removals (#2208) are the same: each one
     # records a link to a card on another board that was deleted.
