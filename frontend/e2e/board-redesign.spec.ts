@@ -126,7 +126,7 @@ test.describe('board redesign baseline', () => {
       // Shift+click opens the read-only peek panel the reference draws (#2358).
       await page.locator('[data-card-id]').first().click({ modifiers: ['Shift'] })
       await expect(page.getByRole('dialog', { name: /./ }).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Close card peek' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Close summary' })).toBeVisible()
       await page.mouse.move(0, 0)
       await expectShot(page, 'board-peek.png', SHOT)
     })

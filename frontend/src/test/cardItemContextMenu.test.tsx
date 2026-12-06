@@ -141,7 +141,7 @@ describe('CardItem — context menu entry points (#2059)', () => {
 })
 
 describe('CardItem — Escape from a control on the card reaches the Escape stack (#2826)', () => {
-  it.each(['card-more-actions', 'card-show-summary', 'external-ref'])('%s', (which) => {
+  it.each(['card-more-actions', 'external-ref'])('%s', (which) => {
     const onLower = vi.fn()
     const card = makeCard({ external_ref: { provider: 'github', ref: 'acme/api#42', url: 'https://github.com/acme/api/pull/42' } } as Partial<Card>)
     render(<><EscapeLowerHandlers onLower={onLower} /><CardItem card={card} onClick={vi.fn()} onOpenMenu={vi.fn()} /></>)

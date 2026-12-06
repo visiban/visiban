@@ -21,6 +21,7 @@ import { buildCardStatusLine, buildPlannedStatusLine, type CardStatusKind } from
 import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CardPeekPopover from "./CardPeekPopover";
+import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
@@ -328,6 +329,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // cloneElement and would clobber ref={setNodeRef} from useDraggable).
   const [showTooltip, setShowTooltip] = useState(false);
 
+  // #2892: someone else moved this card a moment ago: a ring and the word "Moved" for 4 s.
+  const arrived = useArrivalCue(card.id) && !overlay;
   // --- Card peek state ---
   // Internal peek state — no prop changes needed, so arePropsEqual doesn't need updating.
   const [peekVisible, setPeekVisible] = useState(false);
@@ -1135,7 +1138,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? "opacity-25 !shadow-none !translate-y-0" : ""}
         ${overlay ? "rotate-2 opacity-95 !-translate-y-1 shadow-2xl motion-reduce:rotate-0 motion-reduce:!translate-y-0" : ""}
-        ${current ? "border-2 -m-px border-primary-emphasis ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken" : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
+        ${current ? "border-2 -m-px border-primary-emphasis ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken" : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : arrived ? "ring-2 ring-info motion-safe:animate-pulse" : ""}
       `}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -1219,6 +1222,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         </button>
       )}
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
+        {arrived && <span data-testid="card-arrival" className="mb-0.5 mr-1 inline-block text-xs font-semibold text-info">Moved</span>}
         {/* The title keeps clear of the card-face overlay controls. Show summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A

@@ -20,6 +20,7 @@ import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
 import MovementHistoryView from "./MovementHistoryView";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { markArrival, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
 import { useLiveAnnouncer, laneStateMessage, boardStateMessage } from "../../hooks/useLiveAnnouncer";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
@@ -826,6 +827,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Page-level announcer for the bulk lane/column controls that unmount or live outside
   // any menu: the `e` shortcut and the collapsed-lanes strip button (#2338).
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
+  const remoteMovesRef = useRef<RemoteMove[]>([]);
+  const remoteMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (remoteMoveTimerRef.current) clearTimeout(remoteMoveTimerRef.current); }, []);
   const allExpandedRef = useRef(allExpanded);
   allExpandedRef.current = allExpanded;
   // Children mode (#2370 fix A9): the grid's collapse and filter-bar shortcuts act on a hidden grid, so they are off.
@@ -1086,6 +1090,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // fields, so re-read them, as a `card.parent_changed` ping would.
       const shownBefore = boardRef.current?.cards.find((c) => c.id === moved.card?.id);
       onCardUpdated(moved.card, moved.sibling_positions, event.event_id);
+      // #2892: someone else's move shows the arrival cue and is announced; never the viewer's own (a
+      // missing actor is not known to be someone else, so it stays quiet).
+      const mover = moved.movement?.moved_by;
+      if (moved.card && mover && mover.id !== currentUserIdRef.current) {
+        markArrival(moved.card.id);
+        remoteMovesRef.current.push({ cardId: moved.card.id, columnName: moved.movement?.to_column_name || "a new column", actorName: mover.display_name || mover.username });
+        if (remoteMoveTimerRef.current === null) {
+          remoteMoveTimerRef.current = setTimeout(() => {
+            const batch = remoteMovesRef.current;
+            remoteMovesRef.current = [];
+            remoteMoveTimerRef.current = null;
+            if (batch.length > 0) announceBulk(arrivalAnnouncement(batch));
+          }, ANNOUNCE_COALESCE_MS);
+        }
+      }
       if (shownBefore && plannedStateMovesWithCard(shownBefore)) refetchCardParents([shownBefore.id]);
     } else if (event.event === "card.updated") {
       const updatedCard = d as unknown as Card;
