@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, CARD_BUSY } from './fixtures/board'
 
 // The card face (#2892): fixed slots at every density and in the compact layout; the title is never cut off,
 // the owner closes the footer, and the selection box and ⋯ sit over the padding.
@@ -36,5 +36,176 @@ test.describe('card face', () => {
     const card = await open(page)
     await page.keyboard.press('Control+Shift+L')
     await expect(card).toContainText(CARD.title)
+  })
+})
+
+// #2922 (from #2906, #2892, #2923): every density tier, the compact one-row layout, the arrival cue, the coarse-pointer
+// title padding, the fine-pointer hit area and the on-screen check of the arrival word.
+type Density = 'comfortable' | 'standard' | 'dense'
+const BUSY = { ...CARD_BUSY, due_date: '2020-01-01' }
+
+async function openTier(page: import('@playwright/test').Page, density: Density, compact = false, extraWs?: (ws: import('@playwright/test').WebSocketRoute) => void) {
+  await routeAuth(page)
+  if (compact) await page.addInitScript(() => localStorage.setItem('user:prefs:card-layout', 'compact'))
+  await routeBoard(page, { ...BOARD_FULL, card_density: density, cards: [CARD, BUSY] } as unknown as typeof BOARD_FULL)
+  if (extraWs) await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, extraWs)
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  const busy = page.locator(`[data-card-id="${BUSY.id}"]`)
+  await expect(busy).toBeVisible({ timeout: 10_000 })
+  return busy
+}
+
+test.describe('card face tiers (#2922)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  for (const density of ['comfortable', 'standard'] as const) {
+    test(`${density}: title, footer and owner slot are all present, and the title is not cut by its own box`, async ({ page }) => {
+      const busy = await openTier(page, density)
+      await expect(busy.getByTestId('card-dense-row')).toHaveCount(0)
+      await expect(busy.getByTestId('card-compact-row')).toHaveCount(0)
+      await expect(busy.getByTestId('card-footer')).toBeVisible()
+      const title = busy.locator('p', { hasText: BUSY.title }).first()
+      await expect(title).toBeVisible()
+      expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      // the overdue border is the card's own, inside the cell
+      expect(await busy.evaluate((el) => (el as HTMLElement).style.borderColor)).toContain('danger-emphasis')
+    })
+  }
+
+  test('dense: one row (title, short status, avatar slot), no footer, no label chips', async ({ page }) => {
+    const busy = await openTier(page, 'dense')
+    const row = busy.getByTestId('card-dense-row')
+    await expect(row).toBeVisible()
+    await expect(row).toContainText(BUSY.title)
+    await expect(busy.getByTestId('card-footer')).toHaveCount(0)
+    // visible chips only: the sr-only description still speaks the labels
+    await expect(busy.getByText('needs-review', { exact: true })).toHaveCount(0)
+    // one row of chrome: the row is a single line of text, not a stack
+    const box = await row.boundingBox()
+    expect(box!.height).toBeLessThan(40)
+  })
+
+  for (const density of ['comfortable', 'standard', 'dense'] as const) {
+    test(`compact over ${density}: one row, title kept, no footer`, async ({ page }) => {
+      const busy = await openTier(page, density, true)
+      const row = busy.getByTestId('card-compact-row')
+      await expect(row).toBeVisible()
+      await expect(row).toContainText(BUSY.title)
+      await expect(busy.getByTestId('card-footer')).toHaveCount(0)
+      const box = await row.boundingBox()
+      expect(box!.height).toBeLessThan(40)
+    })
+  }
+
+  test('a narrow column still shows the whole title and keeps the owner slot on the card', async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 900 })
+    const busy = await openTier(page, 'comfortable')
+    const card = await busy.boundingBox()
+    const title = await busy.locator('p', { hasText: BUSY.title }).first().boundingBox()
+    expect(title!.x + title!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5)
+    const slot = await busy.getByTestId('card-footer').boundingBox()
+    expect(slot!.x + slot!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5)
+  })
+})
+
+test.describe('fine pointer: selection hit area (#2923)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('the selection hit area stops at the box\'s right edge: nothing right of the box covers the title', async ({ page }) => {
+    const busy = await openTier(page, 'comfortable')
+    await busy.hover()
+    await expect(busy.getByRole('checkbox')).toBeVisible()
+    const r = await busy.evaluate((card, title) => {
+      const p = [...card.querySelectorAll('p')].find((e) => e.textContent?.includes(title))!
+      const cb = card.querySelector('[role="checkbox"]')!
+      const box = cb.getBoundingClientRect()
+      const after = getComputedStyle(cb, '::after')
+      const t = p.getBoundingClientRect()
+      // the overlay's reach: the box is the positioned parent, so left/right/width of ::after are in box coordinates
+      const reach = { left: parseFloat(after.left), right: parseFloat(after.right), width: parseFloat(after.width) }
+      // probe just right of the box at the title's first line, and at the title's vertical middle
+      const y = t.top + 8
+      const el = document.elementFromPoint(box.right + 1, y)
+      return { reach, boxW: box.width, onTitle: !!el && (p === el || p.contains(el)), titleLeft: t.left, boxRight: box.right }
+    }, BUSY.title)
+    expect(r.reach.right).toBe(0)
+    expect(r.reach.width).toBeCloseTo(r.boxW + 4, 0)
+    expect(r.onTitle).toBe(true)
+  })
+})
+
+test.describe('coarse pointer: title padding (#2922)', () => {
+  test.use({ viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true })
+
+  test('the title reserves room for the always-shown selection box and the ⋯ button', async ({ page }) => {
+    const busy = await openTier(page, 'comfortable')
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const pad = await busy.locator('p', { hasText: BUSY.title }).first().evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return { left: parseFloat(cs.paddingLeft), right: parseFloat(cs.paddingRight) }
+    })
+    expect(pad.left).toBeGreaterThanOrEqual(20)
+    expect(pad.right).toBeGreaterThanOrEqual(44)
+    // and the visible controls do not sit on the title text
+    const title = (await busy.locator('p', { hasText: BUSY.title }).first().boundingBox())!
+    const more = (await busy.getByTestId('card-more-actions').boundingBox())!
+    expect(more.x).toBeGreaterThanOrEqual(title.x + title.width - pad.right - 0.5)
+  })
+})
+
+test.describe('arrival cue (#2922)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  const moved = (card: typeof BUSY, moverId: number) => (ws: import('@playwright/test').WebSocketRoute) => {
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+    setTimeout(() => {
+      ws.send(JSON.stringify({
+        event: 'card.moved',
+        data: { card, movement: { id: 1, from_column_name: 'To Do', to_column_name: 'To Do', moved_by: { id: moverId, username: 'sam', display_name: 'Sam' } } },
+      }))
+    }, 500)
+  }
+
+  test("someone else's move shows the dashed outline and the word Moved, and it ends after about 4 s", async ({ page }) => {
+    const busy = await openTier(page, 'comfortable', false, moved(BUSY, 999))
+    const word = busy.getByTestId('card-arrival')
+    await expect(word).toHaveText('Moved', { timeout: 5_000 })
+    expect(await busy.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed')
+    await expect(word).toHaveCount(0, { timeout: 8_000 })
+    expect(await busy.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('dashed')
+  })
+
+  test("the viewer's own move shows no cue", async ({ page }) => {
+    const busy = await openTier(page, 'comfortable', false, moved(BUSY, 1))
+    await page.waitForTimeout(1_500)
+    await expect(busy.getByTestId('card-arrival')).toHaveCount(0)
+  })
+
+  test('the word is on screen, not clipped by the cell or any scroll container, on the first card of a lane', async ({ page }) => {
+    // BUSY is the second card; CARD (position 0) is the first in the cell, so move that one.
+    const first = page.locator(`[data-card-id="${CARD.id}"]`)
+    await openTier(page, 'comfortable', false, moved(CARD as unknown as typeof BUSY, 999))
+    const word = first.getByTestId('card-arrival')
+    await expect(word).toHaveText('Moved', { timeout: 5_000 })
+    const clip = await word.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      let visible = { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight }
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        const o = getComputedStyle(a)
+        if (o.overflowX === 'visible' && o.overflowY === 'visible') continue
+        const b = a.getBoundingClientRect()
+        visible = { top: Math.max(visible.top, b.top), left: Math.max(visible.left, b.left), right: Math.min(visible.right, b.right), bottom: Math.min(visible.bottom, b.bottom) }
+      }
+      return { dTop: r.top - visible.top, dLeft: r.left - visible.left, dRight: visible.right - r.right, dBottom: visible.bottom - r.bottom }
+    })
+    expect(clip.dTop).toBeGreaterThanOrEqual(-0.5)
+    expect(clip.dLeft).toBeGreaterThanOrEqual(-0.5)
+    expect(clip.dRight).toBeGreaterThanOrEqual(-0.5)
+    expect(clip.dBottom).toBeGreaterThanOrEqual(-0.5)
+    // and it sits under the lane band (sticky), never behind it
+    const band = await page.getByTestId('swimlane-band').first().boundingBox()
+    const w = (await word.boundingBox())!
+    // the word's top edge may touch the band's bottom border, but its text is below the band
+    expect(w.y + w.height / 2).toBeGreaterThan(band!.y + band!.height)
   })
 })
