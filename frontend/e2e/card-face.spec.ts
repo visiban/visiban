@@ -148,6 +148,69 @@ test.describe('fine pointer: selection hit area (#2923)', () => {
     }, BUSY.title)
     expect(r.boxRight).toBeLessThanOrEqual(r.textLeft + 0.5)
   })
+
+  // The title's text left edge, the padding-left of the element that carries the reserve (the title, or the whole
+  // Dense row) and the box's right edge.
+  async function titleGeometry(busy: import('@playwright/test').Locator, title: string) {
+    return busy.evaluate((card, t) => {
+      const p = Array.from(card.querySelectorAll('p')).find((e) => e.textContent?.includes(t))!
+      const padded = (card.querySelector('[data-testid="card-dense-row"]') as HTMLElement | null) ?? p
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      return {
+        textLeft: range.getBoundingClientRect().left,
+        padLeft: getComputedStyle(padded).paddingLeft,
+        boxRight: card.querySelector('[role="checkbox"]')!.getBoundingClientRect().right,
+      }
+    }, title)
+  }
+
+  // A mouse press focuses the card (it has tabIndex), so a focus-within reserve shifted the title 20px on every press
+  // and re-wrapped it (#2892 rule). Only keyboard focus and selection reserve the room.
+  for (const density of ['comfortable', 'dense'] as const) {
+    test(`${density}: a mouse press and a drag start on an unselected card do not move the title`, async ({ page }) => {
+      const busy = await openTier(page, density)
+      const titleBox = (await busy.locator('p', { hasText: BUSY.title }).first().boundingBox())!
+      const x = titleBox.x + titleBox.width / 2
+      const y = titleBox.y + titleBox.height / 2
+      await page.mouse.move(x, y)
+      const rest = await titleGeometry(busy, BUSY.title)
+      await page.mouse.down()
+      await expect(busy).toBeFocused()
+      const pressed = await titleGeometry(busy, BUSY.title)
+      await page.mouse.move(x + 4, y + 2)
+      await page.mouse.move(x + 12, y + 6)
+      const dragging = await titleGeometry(busy, BUSY.title)
+      console.log(`[${density}] title text left: rest ${rest.textLeft}, pressed ${pressed.textLeft}, drag start ${dragging.textLeft}; padding-left ${rest.padLeft} -> ${pressed.padLeft} -> ${dragging.padLeft}`)
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      expect(rest.padLeft).toBe('0px')
+      expect(pressed.padLeft).toBe('0px')
+      expect(dragging.padLeft).toBe('0px')
+      expect(pressed.textLeft).toBeCloseTo(rest.textLeft, 1)
+      expect(dragging.textLeft).toBeCloseTo(rest.textLeft, 1)
+    })
+
+    test(`${density}: keyboard focus on the card, and on its selection box, reserves the room`, async ({ page }) => {
+      const busy = await openTier(page, density)
+      const rest = await titleGeometry(busy, BUSY.title)
+      expect(rest.padLeft).toBe('0px')
+      // Move by Tab and Shift+Tab, so each focus is keyboard focus (:focus-visible), not a script's or a press's.
+      // The selection box is the card's first control, so Tab from the card lands on it and Shift+Tab returns.
+      await busy.focus()
+      await page.keyboard.press('Tab')
+      await expect(busy.getByRole('checkbox')).toBeFocused()
+      const onBox = await titleGeometry(busy, BUSY.title)
+      expect(onBox.padLeft).toBe('20px')
+      expect(onBox.boxRight).toBeLessThanOrEqual(onBox.textLeft + 0.5)
+      await page.keyboard.press('Shift+Tab')
+      await expect(busy).toBeFocused()
+      expect(await busy.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+      const onCard = await titleGeometry(busy, BUSY.title)
+      expect(onCard.padLeft).toBe('20px')
+      expect(onCard.boxRight).toBeLessThanOrEqual(onCard.textLeft + 0.5)
+    })
+  }
 })
 
 test.describe('coarse pointer: title padding (#2922)', () => {

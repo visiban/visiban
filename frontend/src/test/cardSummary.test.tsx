@@ -835,9 +835,10 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
       { id: 22, name: 'Points', field_type: 'number', choices: [], position: 1, show_on_card: true },
       { id: 23, name: 'Ship date', field_type: 'date', choices: [], position: 2, show_on_card: true },
       { id: 24, name: 'Spec', field_type: 'url', choices: [], position: 3, show_on_card: true },
+      { id: 25, name: 'Platforms', field_type: 'multi_select', choices: ['web', 'ios', 'android'], position: 4, show_on_card: true },
     ],
   } as unknown as BoardFull
-  const fieldCard = { ...card, custom_field_values: [{ field_definition: 21, value: 'old' }] } as unknown as Card
+  const fieldCard = { ...card, custom_field_values: [{ field_definition: 21, value: 'old' }, { field_definition: 25, value: '["web"]' }] } as unknown as Card
   beforeEach(() => { updateCard.mockReset() })
 
   it('edits a text field through the shared input and saves with Save', async () => {
@@ -864,6 +865,25 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     fireEvent.change(input, { target: { value: typed } })
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
+  })
+
+  // docs/features/cards.md and the changelog say multi-select fields edit in the summary too: pick values, then Save.
+  it('edits a multi-select field: picks values in its menu, holds them as the draft, and saves with Save', async () => {
+    updateCard.mockResolvedValue({ ...fieldCard, version: 4 })
+    const onCardUpdated = vi.fn()
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated })
+    await userEvent.click(screen.getByTestId('summary-edit-25'))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    fireEvent.click(within(pop).getByRole('button', { name: 'Platforms: web' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'android' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(within(pop).getByRole('button', { name: 'Platforms: web, ios, android' })).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 25, value: '["web","ios","android"]' }]) })
+    expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
   it('refuses to save an invalid URL (Save is inert) and keeps the editor open', async () => {

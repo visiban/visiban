@@ -171,8 +171,9 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await scan(page, 'board view')
   })
 
-  // #2922: the card face and both summary modes, light and dark. The face carries the aging tint, an overdue border,
-  // a label chip row and the arrival cue's word, so a contrast regression in any of them fails here.
+  // #2922: the card face and both summary modes, light and dark. The face carries the aging tint, an overdue border
+  // and a label chip row, so a contrast regression in any of them fails here. The arrival cue's word is NOT scanned:
+  // openFace sends no socket move, so it never renders here (card-face.spec.ts drives the cue).
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`card face, ${theme}`, () => {
       const FACE_CARDS = [
