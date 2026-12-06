@@ -1218,31 +1218,6 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           <span aria-hidden="true" className="w-7 h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
-      {/* Show summary (#2358): the visible path to the read-only peek that
-          Shift+click opens. Revealed like the selection checkbox (hover, focus);
-          on touch it shows with ⋯ More actions (selected or focused card) as a
-          44px target beside it. Presses stop here so they neither open the
-          detail panel nor start a drag (#1287). */}
-      {menuEnabled && onClick && (
-        <button
-          type="button"
-          aria-label="Show summary"
-          title="Show summary (Shift+click)"
-          data-testid="card-show-summary"
-          onClick={(e) => { e.stopPropagation(); onClick({ peek: true }); }}
-          onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-[7px] right-6 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-16 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden ${
-            selected ? "[@media(pointer:coarse)]:flex [@media(hover:hover)]:group-hover:flex group-focus-within:flex" : "[@media(hover:hover)]:group-hover:flex group-focus-within:flex"
-          } focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-        >
-          <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 8s2.3-4.5 6.5-4.5S14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></svg>
-          </span>
-        </button>
-      )}
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The title keeps clear of the card-face overlay controls. Show summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
         {/* Parent line (#1104): one line above the title, in link color,

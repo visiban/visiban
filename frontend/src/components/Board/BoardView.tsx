@@ -58,7 +58,7 @@ import CardItem from "../Card/CardItem";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import CardDetail from "../Card/CardDetail";
-import CardPeekSheet from "../Card/CardPeekSheet";
+import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
 import BoardSettingsModal from "./BoardSettingsModal";
@@ -5071,8 +5071,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {peekCard && !selectedCard && (
-        <SectionErrorBoundary section="Card peek">
-          <CardPeekSheet
+        <SectionErrorBoundary section="Card summary">
+          <CardSummary
             key={peekCard.id}
             card={peekCard}
             board={board}
@@ -5083,6 +5083,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             currentUserId={currentUser?.id}
+            onCardUpdated={onCardUpdated}
             movesPaused={movesPaused}
             // Phone only (#2277): reorder within the cell, which on the grid is a drag.
             // Over the cards the filter shows, as PhoneBoard does.

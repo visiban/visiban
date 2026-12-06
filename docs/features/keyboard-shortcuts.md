@@ -84,7 +84,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 |---|---|
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
-| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
+| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |

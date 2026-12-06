@@ -1,14 +1,15 @@
 import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, moveStops, stageSubColumns } from "../../utils/stages";
-import { getCardMovements } from "../../api/cards";
+import { updateCard } from "../../api/cards";
+import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
+import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { BOARD_SCROLL_SELECTOR, classifyTransition, findBoardCardElement, useCardSheetPlacement, type SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition } from "./cardSheetMotion";
 import CardSheetDockToggle from "./CardSheetDockToggle";
-import type { BoardFull, Card, CardMovement } from "../../types";
+import type { BoardFull, Card } from "../../types";
 import { formatDateStr, formatRelativeTime } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
@@ -20,11 +21,9 @@ import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
   buildStatusStrip,
-  computeTimeInColumns,
   getCardTrackStates,
   pinnedNote,
 } from "../../utils/cardPeek";
-import CardPeekHistory from "./CardPeekHistory";
 import PeekDimensionsRow from "./PeekDimensionsRow";
 import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
@@ -37,10 +36,6 @@ import { agingReference } from "../../utils/agingTint";
 import { markCardSheetKey } from "../../utils/keyboard";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
-
-/** A key that a deleted column's name cannot collide with a live column's id. */
-export const dwellKey = (d: { columnId: number | null; name: string }) =>
-  d.columnId != null ? `col:${d.columnId}` : `name:${d.name}`;
 
 interface Props {
   card: Card;
@@ -82,16 +77,18 @@ interface Props {
   movesPaused?: boolean;
   userDateFormat?: string;
   userTimezone?: string;
+  /** A pinned field edited in place hands the updated card back (the board merges it). */
+  onCardUpdated?: (card: Card) => void;
 }
 
 /** The peek's width; the card detail sheet is 540px. */
 export const PEEK_WIDTH = 400;
 
 /**
- * The card peek (#2273): a 400px side sheet beside the card's column with
+ * The editable summary (#2892, was the peek sheet #2273): a 400px side sheet beside the card's column with
  * the card's status, every field, time in each column and its history, so a
  * card can be read without leaving the board. It floats; it never resizes the
- * grid. Only the full card detail sheet edits.
+ * grid. Pinned dropdown and checkbox fields edit in place; Move to… moves it; the full card detail sheet does the rest. Per-column time and history live on the opened card.
  *
  * Placement, the Dock to edge toggle and its persisted preference, the notch
  * and the transitions are the card detail sheet's, not a second rule (#2507,
@@ -101,7 +98,7 @@ export const PEEK_WIDTH = 400;
  * detail sheet placement): focus goes to Open card on open (#2358), and on close returns to
  * the opener, else the card's face, else the board region.
  */
-export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+export default function CardSummary({ card, board, canEdit, onClose, onCardUpdated, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
   // #2891: the board's card section switches (display only; a missing map is all on).
   const sections = useResolvedCardSections(board.card_sections);
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
@@ -150,8 +147,6 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- card.id is fixed for this instance (`key={peekCard.id}`)
   }, []);
-  const [movements, setMovements] = useState<CardMovement[] | null>(null);
-  const [historyFailed, setHistoryFailed] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   // Move targets are stops (#2278): a plain column, or one sub-column of a gated stage.
   const stops = useMemo(() => moveStops(board.columns), [board.columns]);
@@ -181,32 +176,37 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   // One move at a time. A ref, because pending buttons stay focusable (aria-disabled) and so stay clickable.
   const inFlightRef = useRef(false);
 
-  useFocusTrap(panelRef, true, () =>
-    findBoardCardElement(card.id) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR));
+  // Non-modal (#2892): no focus trap. Focus moves in on open (below) and returns to the card's face, else the
+  // board region, when the summary closes.
   useEscapeStack(() => {
+    if (quickEdit) { setQuickEdit(null); return; }
     if (moveOpen) {
       closeMoveForm();
       return;
     }
     onClose();
   }, 30);
+  useEffect(() => () => {
+    (findBoardCardElement(card.id) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR))?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- card.id is fixed for this instance (`key={card.id}`)
+  }, []);
+  const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  // Pinned fields edit in place (same write as the card face's chip); a conflict or failure is shown, not swallowed.
+  const commitField = async (fieldId: number, value: string) => {
+    setEditError(null);
+    try {
+      const updated = await updateCard(board.id, card.id, { custom_field_values: withCustomFieldValue(card.custom_field_values, fieldId, value) });
+      onCardUpdated?.(updated);
+    } catch (err) {
+      setEditError(`Could not save: ${failureReason(err)}.`);
+    }
+  };
 
+  const moveBtnRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     openRef.current?.focus();
   }, []);
-
-  const moveBtnRef = useRef<HTMLButtonElement>(null);
-
-  // Refetch when the card moves (its own Move, or a remote one) so history and
-  // the bar stay current. `version` changes on every server write.
-  useEffect(() => {
-    let live = true;
-    setHistoryFailed(false);
-    getCardMovements(board.id, card.id)
-      .then((rows) => { if (live) setMovements(rows); })
-      .catch(() => { if (live) { setMovements([]); setHistoryFailed(true); } });
-    return () => { live = false; };
-  }, [board.id, card.id, card.version, card.column]);
 
   // Click-catcher, mirroring CardDetail's (frontend/CLAUDE.md § Card detail
   // sheet placement): classified at pointerdown, acted on at the following
@@ -285,11 +285,6 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   const peekSubs = stageSubColumns(currentColumn);
   const peekSubIndex = currentColumn ? cardSubColumnIndex(card, currentColumn) : 0;
   const fields = useMemo(() => buildFieldRows(card, board.custom_field_definitions ?? []), [card, board.custom_field_definitions]);
-  const dwell = useMemo(
-    () => (movements ? computeTimeInColumns(card, movements, board.columns) : []),
-    [card, movements, board.columns],
-  );
-  const totalMs = dwell.reduce((s, d) => s + d.ms, 0);
   const lane = board.swimlanes.find((s) => s.id === card.swimlane);
   // A card payload that omits labels (older server, partial socket update) still opens the sheet (#2391).
   const labels = card.labels ?? [];
@@ -513,15 +508,15 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   return (
     <div className="contents" onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {placement.mode === "docked" && (
-        <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-peek-backdrop" />
+        <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-summary-backdrop" />
       )}
     <div
       ref={panelRef}
       role="dialog"
-      aria-modal="true"
-      aria-labelledby="card-peek-title"
+      aria-modal="false"
+      aria-labelledby="card-summary-title"
       tabIndex={-1}
-      data-testid="card-peek-sheet"
+      data-testid="card-summary" data-card-summary=""
       data-sheet-mode={placement.mode}
       data-sheet-side={anchored ? placement.side ?? undefined : undefined}
       style={anchored ? { left: placement.left ?? undefined, top: placement.top, bottom: placement.bottom, width: PEEK_WIDTH } : undefined}
@@ -554,7 +549,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close card peek"
+          aria-label="Close summary"
           className={`shrink-0 ${fullscreen ? "min-h-[44px] min-w-[44px]" : ""} p-2 rounded-md text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg>
@@ -564,26 +559,26 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-5">
         <div>
-          <h2 id="card-peek-title" className="text-lg font-semibold text-fg break-words">{card.title}</h2>
+          <h2 id="card-summary-title" className="text-lg font-semibold text-fg break-words">{card.title}</h2>
           {descriptionText && (
             <p className="text-sm text-fg-secondary line-clamp-2 break-words">{descriptionText}</p>
           )}
         </div>
 
         {banner && (
-          <p data-testid="card-peek-banner" className="rounded-md bg-warning/15 px-3 py-2 text-sm font-medium text-warning-on-tint">
+          <p data-testid="card-summary-banner" className="rounded-md bg-warning/15 px-3 py-2 text-sm font-medium text-warning-on-tint">
             {banner}
           </p>
         )}
 
         <section aria-labelledby="peek-status">
           <h3 id="peek-status" className="text-sm font-semibold mb-2">Status</h3>
-          <div className="flex flex-wrap gap-1.5" data-testid="card-peek-strip">
+          <div className="flex flex-wrap gap-1.5" data-testid="card-summary-strip">
             {stage(strip.previous?.name, "previous")}
             {peekSubs.length === 0 ? stage(strip.current?.name, "current") : (
               // Same current-step treatment as stage() above, plus a dot so color is not the only cue;
               // aria-current alone names the current step (no extra "(current)" text).
-              <ol data-testid="card-peek-sub-columns" aria-label={`${strip.current?.name ?? ""} sub-columns`} className="inline-flex flex-wrap gap-1.5">
+              <ol data-testid="card-summary-sub-columns" aria-label={`${strip.current?.name ?? ""} sub-columns`} className="inline-flex flex-wrap gap-1.5">
                 {peekSubs.map((s, i) => {
                   const on = i === peekSubIndex;
                   return (
@@ -615,7 +610,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               ))}
             </ul>
             {/* #2542: static, visible where-to-set line for keyboard users; chips and rows are not controls. */}
-            <p data-testid="peek-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
+            <p data-testid="summary-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
@@ -633,7 +628,22 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               <div key={definition.id} className="flex justify-between gap-3">
                 <dt className="text-fg-secondary">{definition.name}</dt>
                 <dd className={`text-right min-w-0 break-words ${value === null ? "text-fg-tertiary" : "text-fg"}`}>
-                  {value === null ? "Not set" : (
+                  {canEdit && definition.show_on_card && (definition.field_type === "dropdown" || definition.field_type === "checkbox") ? (
+                    <button
+                      type="button"
+                      data-testid={`summary-edit-${definition.id}`}
+                      aria-label={`Edit ${definition.name}`}
+                      onClick={(e) => {
+                        if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
+                        setQuickEdit({ fieldId: definition.id, rect: e.currentTarget.getBoundingClientRect() });
+                      }}
+                      className="max-sm:min-h-11 rounded-md border border-line-strong px-2 py-0.5 text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    >
+                      {value === null ? "Not set" : (
+                        <CustomFieldValueDisplay definition={definition} value={value} variant="detail" userDateFormat={userDateFormat} />
+                      )}
+                    </button>
+                  ) : value === null ? "Not set" : (
                     <CustomFieldValueDisplay definition={definition} value={value} variant="detail" userDateFormat={userDateFormat} />
                   )}
                 </dd>
@@ -657,7 +667,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               <dt className="text-fg-secondary">Labels</dt>
               <dd className={labels.length > 0 ? "min-w-0" : "text-fg-tertiary"}>
                 {labels.length > 0 ? (
-                  <ul className="flex flex-wrap justify-end gap-1" aria-label="Labels" data-testid="card-peek-sheet-labels">
+                  <ul className="flex flex-wrap justify-end gap-1" aria-label="Labels" data-testid="card-summary-sheet-labels">
                     {labels.map((label) => (
                       <li
                         key={label.id}
@@ -679,61 +689,27 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
           </dl>
         </section>
 
-        <section aria-labelledby="peek-time">
-          <h3 id="peek-time" className="text-sm font-semibold mb-2">Time in each column</h3>
-          {movements === null ? (
-            <p className="text-sm text-fg-secondary" role="status">Loading history...</p>
-          ) : historyFailed ? (
-            <p className="text-sm text-fg-secondary">History could not be loaded.</p>
-          ) : dwell.length === 0 ? (
-            <p className="text-sm text-fg-tertiary">No movement recorded yet.</p>
-          ) : (
-            <>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-sunken" role="img" aria-label={`Time in each column: ${dwell.map((d) => `${d.name} ${d.days} days`).join(", ")}`}>
-                {dwell.map((d) => (
-                  <span
-                    key={dwellKey(d)}
-                    data-testid="card-peek-segment"
-                    data-current={d.current ? "true" : "false"}
-                    style={{ width: `${totalMs > 0 ? Math.max((d.ms / totalMs) * 100, 2) : 100 / dwell.length}%` }}
-                    className="h-full border-r border-surface last:border-r-0 bg-primary-emphasis"
-                  />
-                ))}
-              </div>
-              <ul className="mt-2 space-y-1 text-sm">
-                {dwell.map((d) => (
-                  <li key={dwellKey(d)} className={`flex justify-between ${d.current ? "font-semibold text-fg" : "text-fg-secondary"}`}>
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm bg-primary-emphasis" />
-                      <span className="break-words">{d.name}</span>
-                    </span>
-                    <span>{d.days} d</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-
-        <section aria-labelledby="peek-history">
-          <h3 id="peek-history" className="text-sm font-semibold mb-2">History</h3>
-          {/* Movements plus in-stage sub-column moves (#2365). */}
-          <CardPeekHistory
-            boardId={board.id}
-            cardId={card.id}
-            refreshKey={`${card.version}:${card.column}`}
-            movements={movements}
-            movementsFailed={historyFailed}
-            userDateFormat={userDateFormat}
-          />
-        </section>
       </div>
 
+      {editError && <p role="alert" className="px-4 pb-2 text-sm text-danger">{editError}</p>}
+      {quickEdit && (() => {
+        const def = (board.custom_field_definitions ?? []).find((d) => d.id === quickEdit.fieldId);
+        if (!def || def.field_type !== "dropdown") return null;
+        return (
+          <CustomFieldQuickEditPopover
+            anchorRect={quickEdit.rect}
+            choices={def.choices}
+            selected={card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? ""}
+            onSelect={(v) => { setQuickEdit(null); void commitField(def.id, v); }}
+            onDismiss={() => setQuickEdit(null)}
+          />
+        );
+      })()}
       <div className="border-t border-line px-4 py-3">
         {moveOpen && (
           // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
           // announces it again nor opens its phone summary sheet over it.
-          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-peek-move-form" data-move-popover="">
+          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
             <label className="block text-xs text-fg-secondary">
               Column
               <select className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
@@ -752,7 +728,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
                 {moveRefusal && <p className="mt-0.5 text-xs text-fg-tertiary">{limitCounts(moveRefusal)}</p>}
                 {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
                 {moveEntryRefusal && (
-                  <p className="mt-0.5 text-xs text-fg-tertiary" data-testid="peek-entry-needs">
+                  <p className="mt-0.5 text-xs text-fg-tertiary" data-testid="summary-entry-needs">
                     {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
                     {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
                   </p>
@@ -818,24 +794,24 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               ref={moveBtnRef}
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
-              aria-describedby={movesPaused ? "card-peek-moves-paused" : undefined}
+              aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined}
               onClick={movesPaused ? undefined : () => { setTargetKey(ownKey); setTargetSwimlane(card.swimlane); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
               className="focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent rounded-md px-4 py-2 text-sm min-h-[44px] sm:min-h-0"
             >
-              Move
+              Move to…
             </button>
           )}
         </div>
         {/* Never native `disabled`: a pending or just-emptied step keeps focus; `reorder` guards the press (#2611). */}
         {canReorder && (
-          <div className="mt-2 flex gap-2" data-testid="card-peek-reorder">
-            <button type="button" aria-disabled={movesPaused || moving || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-peek-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded-md px-4 py-2 text-sm min-h-[44px]">Move earlier</button>
-            <button type="button" aria-disabled={movesPaused || moving || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-peek-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded-md px-4 py-2 text-sm min-h-[44px]">Move later</button>
+          <div className="mt-2 flex gap-2" data-testid="card-summary-reorder">
+            <button type="button" aria-disabled={movesPaused || moving || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded-md px-4 py-2 text-sm min-h-[44px]">Move earlier</button>
+            <button type="button" aria-disabled={movesPaused || moving || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded-md px-4 py-2 text-sm min-h-[44px]">Move later</button>
           </div>
         )}
         {reorderError && <p role="alert" className="mt-2 text-sm text-danger">{reorderError}</p>}
         {canEdit && movesPaused && (
-          <p id="card-peek-moves-paused" className="mt-2 text-sm text-fg-secondary">Moves are paused while the board is offline.</p>
+          <p id="card-summary-moves-paused" className="mt-2 text-sm text-fg-secondary">Moves are paused while the board is offline.</p>
         )}
       </div>
       </div>

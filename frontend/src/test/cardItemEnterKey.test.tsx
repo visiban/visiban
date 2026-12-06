@@ -50,33 +50,17 @@ describe('CardItem keyboard open (#2273)', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it('passes peek for Shift+Enter, Shift+click and the Show summary button (#2358)', () => {
+  it('passes peek (the editable summary) for Shift+Enter and Shift+click (#2892)', () => {
     const onClick = vi.fn()
-    const { container, getByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
+    const { container, queryByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
     fireEvent.keyDown(face(container), { key: 'Enter', shiftKey: true })
     expect(onClick).toHaveBeenLastCalledWith({ peek: true })
     fireEvent.click(face(container), { shiftKey: true })
     expect(onClick).toHaveBeenLastCalledWith({ peek: true })
     fireEvent.click(face(container))
     expect(onClick).toHaveBeenLastCalledWith(undefined)
-    onClick.mockClear()
-    const btn = getByRole('button', { name: 'Show summary' })
-    expect(btn).toHaveAttribute('title', 'Show summary (Shift+click)')
-    fireEvent.click(btn)
-    expect(onClick).toHaveBeenCalledTimes(1)
-    expect(onClick).toHaveBeenCalledWith({ peek: true })
-  })
-
-  it('presses on Show summary neither open the card nor start a drag (#2358)', () => {
-    const onClick = vi.fn()
-    const { getByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
-    const btn = getByRole('button', { name: 'Show summary' })
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    fireEvent.pointerDown(btn)
-    fireEvent.mouseDown(btn)
-    fireEvent.touchStart(btn)
-    expect(onClick).not.toHaveBeenCalled()
-    expect(dnd.onMouseDown).not.toHaveBeenCalled()
+    // The Show summary button is gone: the touch path is the card menu's Summary item.
+    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
   })
 
   it('reserves title padding at fine pointers without waiting for hover (#2358)', () => {
@@ -100,12 +84,5 @@ describe('CardItem keyboard open (#2273)', () => {
     expect(getByTestId('card-dense-row').className).toContain('[@media(pointer:fine)]:pr-12')
     expect((container.querySelector('p.leading-snug') as HTMLElement).className).not.toContain('pr-14')
     act(() => publishActivePreset(null))
-  })
-
-  it('has no Show summary button without a menu, and none on a read-only card', () => {
-    const { queryByRole, rerender } = render(<CardItem card={makeCard()} onClick={() => {}} />)
-    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
-    rerender(<CardItem card={makeCard()} onClick={() => {}} onOpenMenu={() => {}} readOnly />)
-    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
   })
 })

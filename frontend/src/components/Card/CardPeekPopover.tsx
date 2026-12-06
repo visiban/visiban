@@ -323,7 +323,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
               : lastActivityText
             : "No activity yet"}
         </span>
-        <span className="text-fg-tertiary shrink-0">Click to open ↗ · Shift+click for summary</span>
+        <span className="text-fg-tertiary shrink-0">Shift+Enter to edit · Enter to open</span>
       </div>
     </div>
   );

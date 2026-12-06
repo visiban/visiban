@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import CardPeekSheet from '../components/Card/CardPeekSheet'
+import CardSummary from '../components/Card/CardSummary'
 import CardDetail from '../components/Card/CardDetail'
 import type { BoardFull, Card, User } from '../types'
 
@@ -61,8 +61,8 @@ function mountBoard(cellLeft = 240) {
   return { cell }
 }
 
-const setup = () => render(<CardPeekSheet card={card} board={board} canEdit onClose={vi.fn()} onOpenCard={vi.fn()} onMoveCard={vi.fn().mockResolvedValue({ ok: true })} />)
-const sheet = () => screen.getByTestId('card-peek-sheet')
+const setup = () => render(<CardSummary card={card} board={board} canEdit onClose={vi.fn()} onOpenCard={vi.fn()} onMoveCard={vi.fn().mockResolvedValue({ ok: true })} />)
+const sheet = () => screen.getByTestId('card-summary')
 
 beforeEach(() => {
   localStorage.clear()
@@ -73,7 +73,7 @@ afterEach(() => {
   setViewport(1024, 768)
 })
 
-describe('CardPeekSheet placement (#2507)', () => {
+describe('CardSummary placement (#2507)', () => {
   it('anchors beside the card column at 400px wide with a notch, not at the far right', () => {
     mountBoard()
     setup()
@@ -88,7 +88,7 @@ describe('CardPeekSheet placement (#2507)', () => {
     const notch = screen.getByTestId('card-sheet-notch')
     expect(notch.parentElement).toBe(d)
     expect((notch.nextElementSibling as HTMLElement).className).toContain('overflow-hidden')
-    expect(screen.queryByTestId('card-peek-backdrop')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary-backdrop')).not.toBeInTheDocument()
   })
 
   it('re-places when only gates_passed changes: a move between sub-columns of one stage (#2540)', () => {
@@ -106,12 +106,12 @@ describe('CardPeekSheet placement (#2507)', () => {
     first.appendChild(cardEl)
     stubRect(cardEl, { left: 248, top: 280, width: 94, height: 60 })
     const props = { board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }) }
-    const { rerender } = render(<CardPeekSheet card={{ ...card, gates_passed: 0 }} {...props} />)
+    const { rerender } = render(<CardSummary card={{ ...card, gates_passed: 0 }} {...props} />)
     const before = sheet().style.left
 
     second.appendChild(cardEl)
     stubRect(cardEl, { left: 368, top: 280, width: 94, height: 60 })
-    rerender(<CardPeekSheet card={{ ...card, gates_passed: 1, version: 2 }} {...props} />)
+    rerender(<CardSummary card={{ ...card, gates_passed: 1, version: 2 }} {...props} />)
     expect(sheet().style.left).not.toBe(before)
     expect(sheet().style.left).toBe(`${470 + 6}px`)
   })
@@ -131,7 +131,7 @@ describe('CardPeekSheet placement (#2507)', () => {
     expect(sheet()).toHaveAttribute('data-sheet-mode', 'docked')
     expect(sheet().className).toContain('right-0')
     expect(sheet().className).toContain('border-l')
-    expect(screen.getByTestId('card-peek-backdrop').className).toContain('bg-backdrop/20')
+    expect(screen.getByTestId('card-summary-backdrop').className).toContain('bg-backdrop/20')
     expect(screen.queryByTestId('card-sheet-notch')).not.toBeInTheDocument()
   })
 
@@ -160,7 +160,7 @@ describe('CardPeekSheet placement (#2507)', () => {
   })
 })
 
-describe('CardPeekSheet Dock to edge (#2507)', () => {
+describe('CardSummary Dock to edge (#2507)', () => {
   it('docks on click, persists under the detail sheet\'s key, and relabels', () => {
     mountBoard()
     setup()
@@ -199,7 +199,7 @@ describe('CardPeekSheet Dock to edge (#2507)', () => {
   })
 })
 
-describe('CardPeekSheet card-to-card swap (#2507)', () => {
+describe('CardSummary card-to-card swap (#2507)', () => {
   afterEach(() => { delete (Element.prototype as { animate?: unknown }).animate })
 
   it('slides on a same-side swap', () => {
@@ -216,9 +216,9 @@ describe('CardPeekSheet card-to-card swap (#2507)', () => {
     cell.parentElement!.appendChild(cell2)
     const card2 = { ...card, id: 10, column: 1 } as Card
     const props = { board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }) }
-    const { rerender } = render(<CardPeekSheet key={9} card={card} {...props} />)
+    const { rerender } = render(<CardSummary key={9} card={card} {...props} />)
     animate.mockClear()
-    rerender(<CardPeekSheet key={10} card={card2} {...props} />)
+    rerender(<CardSummary key={10} card={card2} {...props} />)
     // Both cards place on the right of their column: same side, so the panel slides (a translateX keyframe).
     expect(sheet()).toHaveAttribute('data-sheet-side', 'right')
     // The plain "open" transition also animates a translateX keyframe, so assert what only a swap does:

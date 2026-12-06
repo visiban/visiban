@@ -244,15 +244,15 @@ describe('Card peek popover', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('2/4')
   })
 
-  it('shows "Click to open ↗" in the footer', async () => {
+  it('shows the edit and open hint in the footer', async () => {
     const { container } = render(<CardItem card={makeCard()} />)
     const cardEl = getCardEl(container)
 
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Click to open ↗')
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Shift+click for summary')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Enter to open')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Shift+Enter to edit')
   })
 
   // ---- #961: peek surfaces metrics hidden from card face at lower densities ----
@@ -517,8 +517,9 @@ describe('CardPeekPopover — a card payload without labels (#2391)', () => {
 describe('priority pill text color (#2466)', () => {
   const rect = { top: 100, left: 50, bottom: 160, right: 250, width: 200, height: 60, x: 50, y: 100, toJSON: () => {} } as DOMRect
 
-  it.each(['medium', 'high', 'urgent'] as const)('CardItem %s pill uses readableTextOn(its fill)', (priority) => {
-    render(<CardItem card={makeCard({ priority })} density="dense" compact />)
+  // #2892: the face draws priority at High and Urgent only.
+  it.each(['high', 'urgent'] as const)('CardItem %s pill uses readableTextOn(its fill)', (priority) => {
+    render(<CardItem card={makeCard({ priority })} />)
     expect(screen.getByTitle(`Priority: ${priority}`)).toHaveStyle({ color: readableTextOn(PRIORITY_COLORS[priority]) })
   })
 
