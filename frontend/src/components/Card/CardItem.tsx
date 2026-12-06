@@ -39,7 +39,7 @@ import { isDimensionField, trackStateLabel, type CardTrackState } from "../../ut
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
-import { chipValueFits, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
 
@@ -970,6 +970,13 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   // aria-hidden.
                   const level = thresholdLevel(def, value, new Date(), userTimezone);
                   const phrase = thresholdPhrase(def, level);
+                  // #2923: at Dense the name gets what the value leaves of the field slot; when that is one
+                  // letter and an ellipsis ("D…") it names nothing, so it hides (the title and label keep it).
+                  const hideName = denseRow && fitWidth > 0 && !multiEntries && def.field_type !== "url" && !pinnedNameLegible(
+                    Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx))
+                      - CHIP_CHROME_PX - 4 - (dot || colorKey ? 12 : 0) - (level !== "none" ? 16 : 0) - measureTextPx(faceText),
+                    measureTextPx(`${def.name.slice(0, 2)}…`, 400),
+                  );
 
                   return (
                     <span
@@ -1005,7 +1012,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     >
                       {dot}
                       {/* #1391: on a multi-select chip the name yields width before the value chips do. */}
-                      <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
+                      {hideName ? (
+                        <span className="sr-only">{def.name}:</span>
+                      ) : (
+                        <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
+                      )}
                       {/* Firm VoC requirement — the editable-badge affordance
                           (dotted underline) stays visible at rest, never
                           hover-reveal-only, so an occasional user can
@@ -1286,7 +1297,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
-            after:absolute after:-inset-1 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
+            after:absolute after:-inset-y-1 after:-left-1 after:right-0 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
           `}

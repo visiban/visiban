@@ -60,3 +60,15 @@ export function chipValueFits(valuePx: number, extraPx: number, availablePx: num
   if (availablePx <= 0) return true;
   return valuePx + CHIP_CHROME_PX + extraPx + FIT_SLACK_PX <= availablePx;
 }
+
+/**
+ * Whether a Dense chip's field name is worth drawing in the room the value leaves it (#2923). The name
+ * ellipsizes as the room shrinks, and a single letter plus the ellipsis ("D…") names nothing, so it
+ * hides entirely: the chip keeps the value and the name stays in the title and the spoken label.
+ * `twoLetterPx` is the width of the name's first two letters plus an ellipsis. An unknown width
+ * (`roomPx` of 0 or less: no layout) keeps the name, like `chipValueFits`.
+ */
+export function pinnedNameLegible(roomPx: number, twoLetterPx: number): boolean {
+  if (roomPx <= 0) return true;
+  return roomPx >= twoLetterPx;
+}

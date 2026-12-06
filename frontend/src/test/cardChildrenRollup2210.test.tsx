@@ -107,6 +107,15 @@ describe("CardChildrenRollup (#2210)", () => {
     expect(screen.getByRole("group", { name: "Children: none" })).toHaveTextContent("No children");
   });
 
+  it("live={false} draws no live region (the hover peek is a tooltip, #2923)", () => {
+    const { rerender } = render(<CardChildrenRollup rollup={r()} density="comfortable" stalenessDays={14} now={NOW} live={false} />);
+    expect(screen.queryByTestId("rollup-live")).toBeNull();
+    rerender(<CardChildrenRollup rollup={r({ done: 3, doing: 0 })} density="comfortable" stalenessDays={14} now={NOW} live={false} />);
+    expect(screen.queryByTestId("rollup-live")).toBeNull();
+    rerender(<CardChildrenRollup rollup={{ visible: false, total: 5 }} density="comfortable" stalenessDays={14} now={NOW} live={false} />);
+    expect(screen.queryByTestId("rollup-live")).toBeNull();
+  });
+
   it("a live change rings the bar for 2s and announces politely", () => {
     vi.useFakeTimers();
     try {

@@ -30,7 +30,7 @@ describe('card selection checkbox on a coarse pointer (#2347)', () => {
   // #2906 (N2): at fine pointers the 16px box gets a 24px hit area (-4px each side).
   it('has a 24px hit area at fine pointers', () => {
     render(<CardItem card={CARD} onSelect={vi.fn()} />)
-    expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass('after:-inset-1')
+    expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass('after:-inset-y-1', 'after:-left-1', 'after:right-0')
   })
 
   it('reserves the room on the whole Dense row', () => {
@@ -44,3 +44,4 @@ describe('card selection checkbox on a coarse pointer (#2347)', () => {
     expect(screen.getByText('First task')).not.toHaveClass(PAD)
   })
 })
+
