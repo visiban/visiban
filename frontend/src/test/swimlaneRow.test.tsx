@@ -731,16 +731,29 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
     expect(rollup()).toHaveTextContent('$33k open')
   })
 
-  it('sits after the calm limit line and ends the Details stats (#2328, #2926)', () => {
-    renderOpen(
+  it('is on the band after the overdue and violated-limit stats, never in Details (#2328, #2940)', async () => {
+    const user = userEvent.setup()
+    render(
       <SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, wip_limit: 9 }} rollupField={amount} cards={[valued(1, '33')]} />,
     )
-    // #2926: a calm limit line and the rollup are a Details line, the rollup last.
-    const kids = Array.from(screen.getByTestId('swimlane-details-stats').children)
-    const idx = (id: string) => kids.findIndex((k) => k.getAttribute('data-testid') === id)
-    expect(idx('swimlane-limit-stat')).toBeLessThan(idx('swimlane-rollup'))
-    expect(idx('swimlane-rollup')).toBe(kids.length - 1)
-    expect(within(screen.getByTestId('swimlane-band')).queryByTestId('swimlane-rollup')).toBeNull()
+    const stats = within(screen.getByTestId('swimlane-band')).getByTestId('swimlane-band-stats')
+    const kids = Array.from(stats.children)
+    expect(kids[kids.length - 1]).toBe(screen.getByTestId('swimlane-rollup'))
+    expect(screen.getByTestId('swimlane-rollup').className).toContain('whitespace-nowrap')
+    // The rollup is not a reason for Details: with a calm limit as the only content the toggle shows for
+    // the limit, and the opened panel does not repeat the rollup.
+    await user.click(screen.getByTestId('swimlane-fields-toggle'))
+    expect(within(screen.getByTestId('swimlane-details')).queryByTestId('swimlane-rollup')).toBeNull()
+    expect(screen.getAllByTestId('swimlane-rollup')).toHaveLength(1)
+  })
+
+  it('does not by itself make a Details toggle appear, and stays on a collapsed lane (#2940)', () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, contact_email: '' }} rollupField={amount} cards={[valued(1, '33')]} />)
+    expect(screen.getByTestId('swimlane-rollup')).toHaveTextContent('$33k open')
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} collapsed swimlane={swimlane} rollupField={amount} cards={[valued(1, '33')]} />)
+    expect(within(screen.getByTestId('swimlane-band')).getByTestId('swimlane-rollup')).toBeInTheDocument()
   })
 })
 

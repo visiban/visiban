@@ -241,12 +241,12 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const limit = laneBandLimit(swimlane, columns, cards, limitFlags, collapsed);
   // Number rollup (#2275); null when the board chose no number field.
   const rollup = laneRollup(swimlane.id, rollupField, columns, cards);
-  // #2926 — only a violated limit stays on the band; a calm one is a Details line with the rollup.
+  // #2926 — only a violated limit stays on the band; a calm one is a Details line. The rollup stays on the band (#2940).
   const limitViolated = limit !== null && (limit.reading.state === "overWip" || limit.reading.state === "overWeight");
   const contactShown = isAdmin && !!swimlane.contact_email;
   // The Details toggle shows only when the panel would have something in it; a collapsed lane has none
   // (its open state is kept for when it expands).
-  const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated) || rollup !== null);
+  const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated));
   const detailsOpen = showFieldToggle && fieldsOpen;
 
   const startRenaming = () => {
@@ -605,7 +605,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           )}
           {/* #2926 — Details (canvas Flow-1-Top): a borderless text toggle that opens the panel under the
               band, which holds the Band fields that did not fit, the Details tier fields, the default team, the contact email,
-              a calm limit line and the rollup. Shown only when there is something to open. */}
+              and a calm limit line. Shown only when there is something to open. */}
           {showFieldToggle && (
             <button
               type="button"
@@ -638,6 +638,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             {limit !== null && limitViolated && (
               <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
             )}
+            {/* Number rollup (#2275): the board's chosen number field summed over the
+                lane's cards not in a done column. Hidden with no (number) field chosen. */}
+            {rollup !== null && (
+              <span className="text-fg whitespace-nowrap" data-testid="swimlane-rollup" title={`${rollup.fieldName}: total of the cards not in a done column`}>
+                {/* The field name for screen readers: a span's aria-label is not announced
+                    (generic role), and the visible "$413k open" does not say what it sums. */}
+                <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
+              </span>
+            )}
           </div>
           )}
 
@@ -659,20 +668,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               </p>
             )}
             {contactShown && <span className="text-xs text-fg-secondary min-w-0 break-all" data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
-            {((limit !== null && !limitViolated) || rollup !== null) && (
+            {(limit !== null && !limitViolated) && (
               <div className="flex flex-wrap items-center gap-x-3 text-sm font-semibold" data-testid="swimlane-details-stats">
                 {limit !== null && !limitViolated && (
                   <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
                 )}
-            {/* Number rollup (#2275): the board's chosen number field summed over the
-                lane's cards not in a done column. Hidden with no (number) field chosen. */}
-            {rollup !== null && (
-              <span className="text-fg whitespace-nowrap" data-testid="swimlane-rollup" title={`${rollup.fieldName}: total of the cards not in a done column`}>
-                {/* The field name for screen readers: a span's aria-label is not announced
-                    (generic role), and the visible "$413k open" does not say what it sums. */}
-                <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
-              </span>
-            )}
               </div>
             )}
             {/* The aligned field grid (#2354). */}
