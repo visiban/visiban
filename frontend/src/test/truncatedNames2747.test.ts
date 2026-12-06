@@ -62,7 +62,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/webhooks/WebhookDetail.tsx': 1, // heading; the address row below wraps
   'components/Board/webhooks/WebhookList.tsx': 2, // opens the detail, which wraps both
   'components/Card/CardDetail.tsx': 2, // breadcrumbs return to the board at that place
-  'components/Card/CardItem.tsx': 5, // card face (names, custom field chips); opening the card shows it
+  'components/Card/CardItem.tsx': 5, // card face: one-row titles, and pinned-field NAMES, which give way so the value stays whole (#2910); labels and values are never cut (#2906)
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card

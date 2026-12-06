@@ -25,7 +25,7 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { chipValueText, explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { updateCard } from "../../api/cards";
@@ -38,7 +38,9 @@ import { isDimensionField, trackStateLabel, type CardTrackState } from "../../ut
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
-import { fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { chipValueFits, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { measureTextPx } from "../../utils/textWidth";
+import { useContentWidth } from "../../hooks/useContentWidth";
 
 
 
@@ -509,6 +511,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // assignee at the end). Everything else Dense used to carry moves to the hover peek.
   const rollupLoading = useRollupLoading(card.id);
   const denseRow = !compact && density === "dense";
+  // #2910: the width a pinned chip's value is reserved against: the card body's content box, or the
+  // Dense row (the container its 30% field slot is measured in). 0 = unknown (before layout, jsdom).
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fitWidth = useContentWidth(bodyRef, !compact && customFieldDefinitions.some((d) => d.show_on_card), denseRow ? '[data-testid="card-dense-row"]' : null);
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
@@ -818,6 +824,25 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     if (!entry || entry.value === "") return `${def.name}: not set`;
     return `${def.name}: ${isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat) : entry.value}`;
   };
+  // #2910: the value-width reservation. A chip whose value cannot render whole (in the row; at Dense,
+  // in the 30% field slot) is dropped into +N (Dense: into the row's spoken words), never clipped to
+  // a fragment. The name gives way first, by layout: the value span never shrinks.
+  const pinnedValueFits = (def: CustomFieldDefinition): boolean => {
+    if (fitWidth <= 0) return true;
+    const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+    if (!entry || entry.value === "") return true; // a ghost's value is "—"
+    const value = entry.value;
+    const valid = isValidForType(def, value);
+    // A URL chip shows its host as a link (#1390) and a multi-select its own +N (#1391): neither shows a value fragment.
+    if (valid && (def.field_type === "url" || def.field_type === "multi_select")) return true;
+    const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
+    const faceText = valid && def.field_type === "number"
+      ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
+      : displayText;
+    // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
+    const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
+    return chipValueFits(measureTextPx(faceText), extra, denseRow ? fitWidth * DENSE_FIELD_SHARE : fitWidth);
+  };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
                   const populated = entry && entry.value !== "";
@@ -856,7 +881,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                           }
                         } : undefined}
                         aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
-                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] [@media(pointer:coarse)]:min-h-11 text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden max-w-full [@media(pointer:coarse)]:min-h-11 text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                         title={`${def.name}: not set`}
                       >
                         <span className="truncate min-w-0">{def.name}</span>
@@ -920,7 +945,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                       // quick edit.
                       aria-label={interactive ? `${def.name}: ${displayText}${phrase ? `, ${phrase}` : ""}. Press Enter to ${def.field_type === "checkbox" ? "toggle" : "edit"}.` : undefined}
                       data-threshold-level={level === "none" ? undefined : level}
-                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden [@media(pointer:coarse)]:min-h-11 ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden [@media(pointer:coarse)]:min-h-11 ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-full"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                       title={phrase ? `${def.name}: ${displayText} (${phrase})` : `${def.name}: ${displayText}`}
                     >
                       {dot}
@@ -945,25 +970,26 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         // dotted text underline in the badge's own fg
                         // (currentColor) — a border would grow the badge and
                         // a fixed gray would vanish on some tints.
-                        <ChoiceBadge colorKey={colorKey}>
+                        <ChoiceBadge colorKey={colorKey} className="shrink-0">
                           {interactive ? (
                             <span className="underline decoration-dotted underline-offset-2" data-quick-edit-hint>
-                              {chipValueText(def, displayText, 16)}
+                              {displayText}
                             </span>
-                          ) : chipValueText(def, displayText, 16)}
+                          ) : displayText}
                         </ChoiceBadge>
                       ) : (
                         <>
                           <ThresholdMark level={level} direction={def.threshold_direction ?? ""} />
                           <span
-                            className={`truncate ${isNumber ? "shrink-0 max-w-full" : "min-w-0"} ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
+                            // #2910: the value is whole or the chip is not drawn (`pinnedValueFits`), so it never shrinks or clips.
+                            className={`shrink-0 whitespace-nowrap ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
                             data-testid={isNumber ? "card-field-number" : undefined}
                             // A compacted number ($33k) is spoken in full ($33,000) by
                             // the sr-only twin below; `title` alone never reaches
                             // keyboard, touch or most screen readers (#2387).
                             aria-hidden={faceText !== displayText ? true : undefined}
                           >
-                            {chipValueText(def, faceText, 16)}
+                            {faceText}
                           </span>
                           {faceText !== displayText && <span className="sr-only" data-testid="card-field-number-sr">{displayText}</span>}
                         </>
@@ -972,13 +998,15 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     </span>
                   );
 };
+  const denseField = denseFieldId === null ? null : pinnedFields.find((d) => d.id === denseFieldId) ?? null;
+  const denseFieldFits = !!denseField && pinnedValueFits(denseField);
   // One-row faces: Dense and the compact layout. The full faces use the slots below.
   const hasMetadataRow = denseRow || (compact && (!!card.assignee || isCardBlocked(card) || showWeight));
 
   // Slot 4, chips (#2892): priority (High and Urgent only) -> pinned fields -> labels -> +N, cut to the tier's budget.
   const fullFace = !compact && !denseRow;
   const tierBudget = density === "standard" ? FACE_BUDGET.standard : FACE_BUDGET.comfortable;
-  const chipEntries: { kind: ChipKind; key: string; text: string; node: React.ReactNode }[] = [];
+  const chipEntries: { kind: ChipKind; key: string; text: string; fits?: boolean; node: React.ReactNode }[] = [];
   if (fullFace) {
     if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
       chipEntries.push({
@@ -998,7 +1026,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     }
     for (const def of pinnedFields) {
       const node = renderPinnedChip(def);
-      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, text: pinnedChipText(def), node });
+      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, text: pinnedChipText(def), fits: pinnedValueFits(def), node });
     }
     // Labels (#2906): the admin color is a dot on a neutral chip, never a tinted fill, and the name is
     // never cut: it wraps inside the chip, and a label that does not fit the budget goes to +N.
@@ -1228,7 +1256,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
-      <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
+      <div id={bodyId} ref={bodyRef} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
         {arrived && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
         {/* The title reserves room for the overlay controls at coarse pointers only (always shown there); at fine pointers they overlay the card padding on hover and focus, so hover never re-wraps the title. */}
@@ -1356,11 +1384,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                 {leadNode(true)}
                 {secondaryGlyphs}
                 {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
-                {denseFieldId !== null && (
+                {denseField && (denseFieldFits ? (
                   <span data-testid="card-dense-field" className="flex min-w-0 max-w-[30cqw] overflow-hidden">
-                    {pinnedFields.filter((d) => d.id === denseFieldId).map((d) => renderPinnedChip(d))}
+                    {renderPinnedChip(denseField)}
                   </span>
-                )}
+                ) : (
+                  // #2910: the value does not fit the slot whole, so the face drops it and speaks it.
+                  <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                ))}
               </>
             )}
 
