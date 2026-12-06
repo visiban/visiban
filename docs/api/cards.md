@@ -175,6 +175,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `swimlane` | integer | no | no | Swimlane FK ID; update via the [move endpoint](#move) only |
 | `title` | string | no | no | Card title |
 | `description` | string | no | no | Rich-text description (plain text or Markdown); empty string if unset |
+| `next_action` | string | no | no | *Added in 1.3* (#2893). The typed Next action, at most 200 characters; `""` when none was typed. Writable with the same permission as `title`; a change records a `next_action_change` history row and broadcasts `card.updated`. Clients fall back to the first open checklist item, then the first open child card the viewer can open, when it is empty; the server never computes a fallback. Carried by JSON export and import and by the MCP card shape. |
 | `priority` | string | no | no | One of `"low"`, `"medium"`, `"high"`, `"urgent"` |
 | `assignee` | object / null | yes | yes | Assignee user — `{ id, username, display_name, avatar_url }` or `null` |
 | `assignee_id` | integer / null | write-only | yes | Write-only FK for setting the assignee; omitted from responses |
@@ -219,6 +220,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "swimlane": 1,
   "title": "Fix login bug",
   "description": "Steps to reproduce: ...",
+  "next_action": "",
   "priority": "high",
   "assignee": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
   "labels": [{ "id": 3, "uid": "lb_abc123", "name": "Bug", "color": "#EF4444" }],
@@ -775,7 +777,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |

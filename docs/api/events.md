@@ -326,7 +326,7 @@ An operator can erase a card's content on request with the `purge_card_history` 
 
 A redacted row has a non-null `redacted_at`, and in its `data`:
 
-- `title`, `description` and `blocked_reason` are `null`, in the card object (the top-level `data`, or `data.card` for `card.moved`);
+- `title`, `description`, `blocked_reason` and `next_action` (since 1.3) are `null`, in the card object (the top-level `data`, or `data.card` for `card.moved`);
 - each `custom_field_values` entry keeps its `field_definition` and has `value: null`;
 - `external_ref`, when the card had one, keeps `provider` and has `ref: null` and `url: null`;
 - in `card.moved`, `movement.card_title` and `movement.notes` are `null`. `sibling_positions` (since 1.3, #1890) holds only ids, positions and versions, and is kept unchanged.

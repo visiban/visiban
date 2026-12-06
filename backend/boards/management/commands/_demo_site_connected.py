@@ -582,6 +582,12 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     for card in (program["Zero-downtime upgrades"], impl["Cutover plan and rollback"]):
         acts.add(card, ET.DESCRIPTION_CHANGE, _at(card, 0.35), admin)
 
+    # A typed Next action (#2893), recorded the way update_card writes it.
+    card = program["Zero-downtime upgrades"]
+    card.next_action = "Rehearse the upgrade on a copy of production"
+    card.save(update_fields=["next_action"])
+    acts.add(card, ET.NEXT_ACTION_CHANGE, _at(card, 0.4), maya, "", card.next_action)
+
     # Checklist item lifecycle on one Software Team card: assigned and given a
     # due date, ticked and unticked, and one item added then deleted.
     item = (

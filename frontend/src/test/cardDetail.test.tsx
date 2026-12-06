@@ -49,6 +49,11 @@ vi.mock('../api/boards', () => ({
   createLabel: vi.fn(),
 }))
 
+// The Next action panel (#2893) repeats the first open checklist item's text and
+// adds a checkbox for it, by design; these suites address checklist rows by text
+// and role, so the panel is stubbed here and covered in nextAction.test.tsx.
+vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: () => null }));
+
 vi.mock('../components/Card/ActivityTabPanel', () => ({
   default: ({ focusFirstEntry }: { focusFirstEntry?: boolean }) => (
     <div data-testid="activity-tab-panel" data-focus-first={String(!!focusFirstEntry)}>Activity</div>

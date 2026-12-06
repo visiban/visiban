@@ -5149,6 +5149,9 @@ class CardSerializer(serializers.ModelSerializer):
             # call, like parent; Needed changes through POST .../needed/.
             "planned", "needed_now", "needed_at_column", "needed_at_column_name",
             "planned_released_at", "needed_now_reason",
+            # Next action (#2893, since 1.3). Additive, optional, writable like
+            # the title; a change records a next_action_change activity.
+            "next_action",
         ]
         read_only_fields = [
             "uid", "created_by", "created_at", "updated_at", "archived_at", "version",

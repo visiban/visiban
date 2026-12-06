@@ -391,6 +391,11 @@ _ASSIGNEE_NOT_FOUND = "No assignable board member has this username."
 # keys) to `reject_removed_arguments`.
 _REMOVED_ARGUMENTS = {
     "assignee_email": "This argument was replaced by `assignee` (a username).",
+    # Not removed but never accepted (#2893): `next_action` is in the card shape,
+    # so a client that sends the shape back would otherwise get a success with
+    # nothing written. `set_dimension_plan` takes its own `next_action` and does
+    # not run this check.
+    "next_action": "This field is read-only over MCP; `create_card` and `update_card` do not take it.",
 }
 
 
@@ -582,6 +587,8 @@ def _serialize_card(card):
         "version": card.version,
         "title": card.title,
         "description": card.description,
+        # Next action (#2893), additive: a column on the card row, no query.
+        "next_action": card.next_action,
         "priority": card.priority,
         "assignee": _serialize_user(card.assignee) if card.assignee_id else None,
         "labels": sorted(label.name for label in card.labels.all()),

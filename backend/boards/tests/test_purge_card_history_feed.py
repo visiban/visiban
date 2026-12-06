@@ -978,6 +978,13 @@ class RedactPayloadUnitTests(TestCase):
             with self.subTest(event=event, data=data):
                 self.assertEqual(redact_card_event_payload(event, data), data)
 
+    def test_next_action_is_nulled_with_the_key_kept(self):
+        """#2893: the typed Next action is free text, erased like the title."""
+        card = {"uid": "u", "next_action": "Call the vendor"}
+        self.assertEqual(
+            redact_card_event_payload("card.updated", card), {"uid": "u", "next_action": None},
+        )
+
     def test_entry_override_reason_is_nulled_and_its_time_kept(self):
         """#2656: the card's ``entry_override_reason`` is the deleted override's
         free text, so it is redacted like ``override.reason``."""

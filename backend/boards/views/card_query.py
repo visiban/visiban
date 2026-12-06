@@ -157,6 +157,8 @@ class CardQuerySerializer(serializers.ModelSerializer):
             "gates_passed",
             # Entry-requirements override (#2656), as on CardSerializer.
             "entry_override_at", "entry_override_reason",
+            # Next action (#2893), as on CardSerializer.
+            "next_action",
         ]
         read_only_fields = fields
 

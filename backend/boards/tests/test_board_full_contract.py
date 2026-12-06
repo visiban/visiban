@@ -219,6 +219,8 @@ _CARD_SPEC = {
     "swimlane": _FieldSpec((int,)),
     "title": _FieldSpec((str,)),
     "description": _FieldSpec((str,)),
+    # #2893: the typed Next action; "" when none was typed.
+    "next_action": _FieldSpec((str,)),
     "priority": _FieldSpec((str,), enum=set(Card.Priority.values)),
     "assignee": _FieldSpec((dict,), nullable=True),
     "labels": _FieldSpec((list,)),

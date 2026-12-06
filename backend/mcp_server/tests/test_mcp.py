@@ -802,7 +802,7 @@ class CardResourceTests(McpTestCase):
         self.assertEqual(
             set(data),
             {
-                "id", "uid", "version", "title", "description", "priority", "assignee",
+                "id", "uid", "version", "title", "description", "next_action", "priority", "assignee",
                 "labels", "column", "swimlane", "due_date", "position", "created_at",
                 "updated_at", "archived_at", "movements", "checklist_items",
                 "activities", "comments",

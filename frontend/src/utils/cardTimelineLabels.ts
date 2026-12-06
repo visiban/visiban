@@ -79,6 +79,9 @@ export function activityLabel(
       return `Renamed: "${d.from_value}" → "${d.to_value}"`;
     case "description_change":
       return "Description updated";
+    // #2893: the typed Next action; "" means none was typed.
+    case "next_action_change":
+      return `Next action: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
     case "comment_added":
       return "Comment added";
     case "attachment_added":

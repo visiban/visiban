@@ -38,6 +38,8 @@ import ColorSwatchPicker from "../Common/ColorSwatchPicker";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 import ActivityTabPanel from "./ActivityTabPanel";
+import { NextActionPanel } from "./NextActionPanel";
+import { resolveNextAction } from "./nextAction";
 import { HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
 import CardChildrenTab from "./CardChildrenTab";
 import { childrenCount, useCardChildren } from "./cardChildren";
@@ -2082,6 +2084,25 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 }}
                 userPrefs={currentUser}
                 refreshSignal={refreshSignal}
+              />
+
+              {/* Next action (#2893): typed value, else the first open checklist
+                  item, else the first open child the viewer can open. */}
+              <NextActionPanel
+                action={resolveNextAction({
+                  typed: localCard.next_action,
+                  checklist,
+                  ownerId: localCard.assignee?.id,
+                  children: childrenState.data,
+                })}
+                typed={localCard.next_action ?? ""}
+                canEdit={canEdit}
+                loading={loading || childrenState.loading}
+                onSave={(value) => save({ next_action: value })}
+                onCheckItem={canEdit ? (id) => {
+                  const item = checklist.find((i) => i.id === id);
+                  if (item) void handleToggleChecklistItem(item);
+                } : undefined}
               />
 
               {/* Description */}
