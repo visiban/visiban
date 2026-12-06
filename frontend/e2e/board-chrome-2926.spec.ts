@@ -14,10 +14,10 @@ const CARDS = LANES.flatMap((lane, li) =>
   })),
 )
 
-async function openBoard(page: Page) {
+async function openBoard(page: Page, columns: typeof BOARD_FULL.columns = BOARD_FULL.columns) {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, columns, swimlanes: LANES, cards: CARDS }) }),
   )
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
@@ -98,11 +98,15 @@ test.describe('sticky lane bands (#2926)', () => {
     expect(alpha2.y + alpha2.height).toBeLessThanOrEqual(bravo.y + 1)
   })
 
-  test('a collapsed lane keeps a sticky band that hands off to the next lane', async ({ page }) => {
+  test('a collapsed lane\'s band pins under the column headers at a scrolled position and hands off to the next lane', async ({ page }) => {
     await page.getByRole('button', { name: 'Collapse Bravo' }).click()
     const bravoBand = band(page, 'Bravo')
     expect(await bravoBand.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
-    const headerBottom = await scrollBandTo(page, 'Charlie', 10)
+    // Bravo's band is 20px past the header's bottom edge: a sticky band sits at it, an ordinary one has scrolled up.
+    const headerBottom = await scrollBandTo(page, 'Bravo', 20)
+    const pinned = await box(bravoBand)
+    expect(Math.abs(pinned.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
+    await scrollBandTo(page, 'Charlie', 10)
     const bravo = await box(bravoBand)
     const charlie = await box(band(page, 'Charlie'))
     expect(Math.abs(charlie.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
@@ -111,5 +115,17 @@ test.describe('sticky lane bands (#2926)', () => {
 
   test('the column header row is 36px with no sub-columns', async ({ page }) => {
     expect(Math.round((await box(page.getByTestId('board-header-row'))).height)).toBe(36)
+  })
+})
+
+test.describe('column header with a split column (#2926)', () => {
+  test('the column header row is 56px when a column draws a sub-column line', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const columns = BOARD_FULL.columns.map((c, i) => (i === 0
+      ? { ...c, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
+      : c))
+    await openBoard(page, columns)
+    await expect(page.locator('[data-board-scroll]')).toHaveAttribute('data-header-variant', 'sub-line')
+    expect(Math.round((await box(page.getByTestId('board-header-row'))).height)).toBe(56)
   })
 })
