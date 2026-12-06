@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('the status line and the badge agree (#2393)', () => {
-  it('a badge kind other than "recent" is always the status-line kind', () => {
+  it('a badge kind is always the status-line kind (the recent kind is gone, #2906)', () => {
     let checked = 0
     for (const tz of ZONES) {
       setInstanceTimezone(tz)
@@ -40,13 +40,8 @@ describe('the status line and the badge agree (#2393)', () => {
               for (const last_moved_at of [null, new Date(now - 3_600_000).toISOString()]) {
                 const badge = classifyCardUrgency({ due_date, closed, is_stale, last_moved_at }, now)
                 const status = classifyCardUrgency({ due_date, closed, is_stale, last_moved_at: null }, now)
-                if (badge && badge.kind !== 'recent') {
-                  expect(status?.kind).toBe(badge.kind)
-                  checked++
-                } else {
-                  // No status line, so the badge (if any) is the "Just moved" cue.
-                  expect(status).toBeNull()
-                }
+                expect(status?.kind ?? null).toBe(badge?.kind ?? null)
+                if (badge) checked++
               }
             }
           }

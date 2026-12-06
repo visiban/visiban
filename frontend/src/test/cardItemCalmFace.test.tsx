@@ -69,11 +69,12 @@ describe('CardItem — calm face (#2272)', () => {
   })
 
   it('drops the subtitle at Standard and Dense, keeping the full title as a tooltip', () => {
-    for (const density of ['standard', 'dense'] as const) {
+    for (const [density, clamp] of [['standard', 'line-clamp-2'], ['dense', 'line-clamp-1']] as const) {
       const { unmount } = render(<CardItem card={makeCard({ title: 'Acme -- Big Deal' })} density={density} />)
       expect(screen.queryByTestId('card-subtitle')).toBeNull()
       expect(screen.getByText('Acme').closest('p')).toHaveAttribute('title', 'Acme -- Big Deal')
-      expect(screen.getByText('Acme').closest('p')).toHaveClass('line-clamp-1')
+      // #2906: Standard clamps the title to 2 lines (the budget table); Dense stays one row.
+      expect(screen.getByText('Acme').closest('p')).toHaveClass(clamp)
       unmount()
     }
   })
@@ -248,5 +249,37 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
     const dense = container.querySelector('[data-testid="card-dense-sr"]') as HTMLElement
     const priority = container.querySelector('[data-testid="card-priority-sr"]') as HTMLElement
     expect(dense.compareDocumentPosition(priority) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('CardItem — #2906 face details', () => {
+  it('draws a label as a neutral chip with the admin color as a dot, and never cuts its name', () => {
+    const long = { id: 9, uid: 'lbluid000009', name: 'Customer escalation', color: '#EF4444' }
+    render(<CardItem card={makeCard({ labels: [long] })} density="comfortable" />)
+    const chip = screen.getByTestId('card-label-chip')
+    expect(chip).toHaveTextContent('Customer escalation')
+    expect(chip).toHaveClass('border-line')
+    expect(chip.getAttribute('style')).toBeNull()
+    expect(screen.getByTestId('card-label-dot')).toHaveStyle({ backgroundColor: '#EF4444' })
+  })
+
+  it('sets the context line at 11 px', () => {
+    render(<CardItem card={makeCard({ parent: { id: 5, uid: 'parent000005', title: 'Epic', hidden: false } as never })} density="comfortable" />)
+    expect(screen.getByTestId('card-parent-line')).toHaveClass('text-[11px]')
+  })
+
+  it('marks the ⋯ button expanded while its menu is open', () => {
+    const { rerender } = render(<CardItem card={makeCard()} onOpenMenu={() => {}} />)
+    expect(screen.getByTestId('card-more-actions')).toHaveAttribute('aria-expanded', 'false')
+    rerender(<CardItem card={makeCard()} onOpenMenu={() => {}} contextTarget />)
+    expect(screen.getByTestId('card-more-actions')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('card-more-actions')).toHaveClass('hover:text-fg')
+  })
+
+  it('caps the Dense field slot at 30% of the row', () => {
+    const def = { id: 1, uid: 'cfd000000001', name: 'Value', field_type: 'text', show_on_card: true, position: 0, choices: [] } as never
+    render(<CardItem card={makeCard({ custom_field_values: [{ field_definition: 1, value: 'abc' }] as never })} density="dense" customFieldDefinitions={[def]} />)
+    expect(screen.getByTestId('card-dense-field')).toHaveClass('max-w-[30cqw]')
+    expect(screen.getByTestId('card-dense-row')).toHaveClass('[container-type:inline-size]')
   })
 })

@@ -339,7 +339,8 @@ describe('CardItem — embedded label changes (#1888)', () => {
   it('re-renders when a label is recolored without its id or name changing', () => {
     const bug = { id: 1, uid: 'lbluid000001', name: 'Bug', color: '#EF4444' }
     const { rerender } = render(<CardItem density="comfortable" card={makeCard({ labels: [bug] })} compact={false} />)
-    const dot = () => screen.getByText('Bug').closest('.cf-choice-badge') as HTMLElement
+    // #2906: the admin color is the label chip's dot.
+    const dot = () => screen.getByText('Bug').closest('[data-testid="card-label-chip"]')!.querySelector('[data-testid="card-label-dot"]') as HTMLElement
     const before = dot().outerHTML
     rerender(<CardItem density="comfortable" card={makeCard({ labels: [{ ...bug, color: '#00FF00' }] })} compact={false} />)
     expect(dot().outerHTML).not.toBe(before)

@@ -145,9 +145,8 @@ export const CARD_STALE = {
   last_moved_at: '2026-04-01T00:00:00Z',
 }
 
-// A card whose standard-density metadata row (two labels, checklist, weight,
-// attachments, due date) is wider than a 220px cell, so it clips at rest and
-// wraps on hover (the hover expansion was removed in #2892).
+// A card with a busy face (two labels, checklist, weight, attachments, due date), used where a
+// cell carries more than one card.
 export const CARD_BUSY = {
   ...CARD,
   id: 3,
@@ -239,9 +238,7 @@ export const BOARD_FULL = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
-// Dense density with a wide-metadata card sharing a cell with CARD, for the
-// hover-expansion spec: the card must expand over its cell-mate, never grow
-// the cell. `card_density` is left off BOARD_FULL on purpose (comfortable by
+// Dense density with a busy card sharing a cell with CARD. `card_density` is left off BOARD_FULL on purpose (comfortable by
 // default); this is the one board that sets it.
 export const BOARD_DENSE = {
   ...BOARD_FULL,
@@ -253,9 +250,7 @@ export const BOARD_DENSE = {
   cards: [CARD, CARD_BUSY],
 }
 
-// Standard density twin of BOARD_DENSE for the hover-expansion spec: the dense face is one
-// row with no metadata row to clip or expand (#2272, #2279), so the expansion lives at
-// standard and comfortable.
+// Standard density twin of BOARD_DENSE.
 export const BOARD_STANDARD = {
   ...BOARD_DENSE,
   id: 4,

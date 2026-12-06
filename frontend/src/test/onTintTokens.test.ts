@@ -218,8 +218,17 @@ describe('dimmed chip surfaces mirror the stage classes and tokens (#2102)', () 
     expect(Object.keys(DIMMED_CHIP_SURFACES)).toEqual(['warning', 'stale', 'stale2x', 'stale3x'])
   })
 
-  it('the dimmed label-chip site passes its dim', () => {
-    expect(readFileSync('src/components/Card/CardItem.tsx', 'utf8')).toContain('colorChipStyle(label.color, aging.stage)')
+  // #2906: the card face's label is a neutral chip with the admin color as a dot, so there is no tinted
+  // fill left on the face to dim; the dot never carries text.
+  it('the card face label chip is neutral with a color dot, not a tinted fill', () => {
+    const src = readFileSync('src/components/Card/CardItem.tsx', 'utf8')
+    expect(src).not.toContain('colorChipStyle(label.color')
+    expect(src).toContain('data-testid="card-label-dot"')
+  })
+
+  it('an arbitrary text size is not read as a color', () => {
+    expect(NOT_COLOR.has('[11px]')).toBe(true)
+    expect(NOT_COLOR.has('[#ff0000]')).toBe(false)
   })
 })
 
@@ -258,11 +267,14 @@ describe('warning-action button (#2169)', () => {
 // MultiSelectChips mounts ChoiceValue). The #1844 import guard below keeps this list complete.
 const CARD_FACE_FILES = ['CardItem', 'CustomFieldLink', 'MultiSelectChips', 'ChoiceValue', 'ExternalRefGlyph', 'AgingCue', 'UrgencyGlyph', 'ThresholdMark', 'TrackChips', 'LockGlyph', 'CardChildrenRollup']
 // `text-<x>` utilities that are not a color: size, alignment, wrap and overflow.
-const NOT_COLOR = new Set([
+const NOT_COLOR_NAMES = new Set([
   'xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl',
   'left', 'center', 'right', 'justify', 'start', 'end',
   'ellipsis', 'clip', 'wrap', 'nowrap', 'balance', 'pretty',
 ])
+// An arbitrary length is a size, not a color: the card face's 11 px context line is `text-[11px]` (#2906).
+const ARBITRARY_SIZE = /^\[\d+(\.\d+)?(px|rem|em)\]$/
+const NOT_COLOR = { has: (t: string) => NOT_COLOR_NAMES.has(t) || ARBITRARY_SIZE.test(t) }
 const TEXT_UTILITY = /\btext-(\[[^\]]*\]|[a-z0-9][a-z0-9-]*)(\/\d+)?/g
 
 // #1844: metadata text on a tinted card face. CardItem puts AGING_STAGE_CLASSES[stage].metaClass

@@ -31,7 +31,6 @@ import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { updateCard } from "../../api/cards";
 import { PROVIDER_LABELS, isHttpUrl } from "../../utils/externalRef";
 import ExternalRefGlyph from "./ExternalRefGlyph";
-import { colorChipStyle } from "../../utils/colorContrast";
 import type { CardMenuAnchor } from "./CardContextMenu";
 import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
@@ -813,6 +812,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                     </span>
                   );
                 })();
+  // The full "Name: value" a pinned chip stands for, for +N's `title` and words (#2910).
+  const pinnedChipText = (def: CustomFieldDefinition): string => {
+    const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+    if (!entry || entry.value === "") return `${def.name}: not set`;
+    return `${def.name}: ${isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat) : entry.value}`;
+  };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
                   const populated = entry && entry.value !== "";
@@ -973,11 +978,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   // Slot 4, chips (#2892): priority (High and Urgent only) -> pinned fields -> labels -> +N, cut to the tier's budget.
   const fullFace = !compact && !denseRow;
   const tierBudget = density === "standard" ? FACE_BUDGET.standard : FACE_BUDGET.comfortable;
-  const chipEntries: { kind: ChipKind; key: string; node: React.ReactNode }[] = [];
+  const chipEntries: { kind: ChipKind; key: string; text: string; node: React.ReactNode }[] = [];
   if (fullFace) {
     if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
       chipEntries.push({
-        kind: "priority", key: "priority",
+        kind: "priority", key: "priority", text: `Priority: ${card.priority}`,
         node: (
           <span
             key="priority"
@@ -993,31 +998,29 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     }
     for (const def of pinnedFields) {
       const node = renderPinnedChip(def);
-      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, node });
+      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, text: pinnedChipText(def), node });
     }
+    // Labels (#2906): the admin color is a dot on a neutral chip, never a tinted fill, and the name is
+    // never cut: it wraps inside the chip, and a label that does not fit the budget goes to +N.
     for (const label of card.labels) {
-      const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
       chipEntries.push({
-        kind: "label", key: `l${label.id}`,
+        kind: "label", key: `l${label.id}`, text: label.name,
         node: (
           <span
             key={`l${label.id}`}
-            className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
-            style={colorChipStyle(label.color, aging.stage)}
-            title={label.name}
+            data-testid="card-label-chip"
+            className="inline-flex items-center gap-1 max-w-full min-w-0 border border-line text-xs text-fg-secondary px-1.5 py-0.5 rounded leading-tight"
           >
-            {display !== label.name ? (
-              <>
-                <span aria-hidden="true">{display}</span>
-                <span className="sr-only">{label.name}</span>
-              </>
-            ) : label.name}
+            <span aria-hidden="true" data-testid="card-label-dot" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
+            <span className="min-w-0 break-words">{label.name}</span>
           </span>
         ),
       });
     }
   }
   const { shown: shownChips, hidden: hiddenChips } = fitChips(chipEntries, tierBudget.chips);
+  // What +N stands for, in full ("Deal value: $1,250,000"), for its `title` and the sr-only words (#2910).
+  const hiddenChipText = chipEntries.filter((c) => !shownChips.includes(c)).map((c) => c.text).join(", ");
 
   // Slot 5, footer left: counts with glyphs, cut to the tier's budget (links and files, checklist, first PR reference).
   const countNodes: React.ReactNode[] = [];
@@ -1184,7 +1187,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
-            [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-[15px] [@media(pointer:coarse)]:after:content-['']
+            after:absolute after:-inset-1 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
           `}
@@ -1212,13 +1215,15 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           type="button"
           aria-label="More actions"
           aria-haspopup="menu"
+          // The menu is open exactly while this card is the context target (#2906, N3).
+          aria-expanded={contextTarget}
           data-testid="card-more-actions"
           onClick={(e) => { e.stopPropagation(); onOpenMenu?.(card, rectAnchor(e.currentTarget)); }}
           onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
@@ -1232,7 +1237,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
             menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
           }`}>
             {card.parent.hidden ? (
@@ -1249,8 +1254,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             )}
           </p>
         )}
-        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
-        <p title={!compact && density !== "comfortable" ? card.title : undefined} className={`leading-snug ${denseRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${density === "comfortable" ? "line-clamp-2" : "line-clamp-1"}`}${
+        <RowWrap {...(denseRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
+        <p title={!compact && density !== "comfortable" ? card.title : undefined} className={`leading-snug ${denseRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
         }${denseRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} />}
@@ -1350,7 +1355,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
               <>
                 {leadNode(true)}
                 {secondaryGlyphs}
-                {pinnedFields.filter((d) => d.id === denseFieldId).map((d) => renderPinnedChip(d))}
+                {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
+                {denseFieldId !== null && (
+                  <span data-testid="card-dense-field" className="flex min-w-0 max-w-[30cqw] overflow-hidden">
+                    {pinnedFields.filter((d) => d.id === denseFieldId).map((d) => renderPinnedChip(d))}
+                  </span>
+                )}
               </>
             )}
 
@@ -1372,7 +1382,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {fullFace && shownChips.length > 0 && (
           <div data-testid="card-metadata-row" className={`mt-1.5 flex items-center gap-1 flex-wrap min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
             {shownChips.map((c) => c.node)}
-            {hiddenChips > 0 && <span className="text-xs text-fg-tertiary shrink-0">+{hiddenChips}<span className="sr-only"> more</span></span>}
+            {hiddenChips > 0 && (
+              <span className="text-xs text-fg-tertiary shrink-0" data-testid="card-chip-overflow" title={hiddenChipText}>
+                <span aria-hidden="true">+{hiddenChips}</span>
+                <span className="sr-only">{`, also ${hiddenChipText}`}</span>
+              </span>
+            )}
           </div>
         )}
 
