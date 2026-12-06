@@ -26,6 +26,12 @@ export interface LimitFlags {
   enforce_weight_limits: boolean;
   /** #1923: wording only; absent reads as off. Never widens a limit mode. */
   allow_assignee_override?: boolean;
+  /**
+   * #2894: weight limits switched to card counts. With `enforce_weight_limits`
+   * off it also turns off the weight limit of a lane that chose its own mode;
+   * absent reads as off (the pre-#2894 behavior).
+   */
+  weight_limits_suspended?: boolean;
 }
 
 export type LimitMode = "hard" | "block";
@@ -42,9 +48,17 @@ export function columnLimitModes(flags: LimitFlags): Modes {
   };
 }
 
+/** #2894: mirrors `services/cards.py::_weight_limits_suspended`. */
+export function weightLimitsSuspended(flags: LimitFlags): boolean {
+  return flags.weight_limits_suspended === true && !flags.enforce_weight_limits;
+}
+
 export function swimlaneLimitModes(flags: LimitFlags, lane: Swimlane): Modes {
-  if (lane.limit_enforcement === "hard") return { wip: "hard", weight: "block" };
-  if (lane.limit_enforcement === "block") return { wip: "block", weight: "block" };
+  // A lane's own choice sets its WIP mode; its weight limit is off while the
+  // board's weight limits are switched to card counts (#2894).
+  const weight: LimitMode | null = weightLimitsSuspended(flags) ? null : "block";
+  if (lane.limit_enforcement === "hard") return { wip: "hard", weight };
+  if (lane.limit_enforcement === "block") return { wip: "block", weight };
   return columnLimitModes(flags);
 }
 
