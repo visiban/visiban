@@ -197,3 +197,7 @@ The matrix is a third layout of the **Board** tab, beside **Cards** and **Childr
 
 !!! note "Not in this release"
     Nested child rows are not yet available. The matrix honors the Filter panel's search, assignee, label and priority rows only. It ignores the other rows: due date, card fields, blocked only, sub-columns, track states, the lane filter, parent, parent lane, and planned. The matrix says so when any of them is active.
+
+## Lane bands and Details
+
+Each lane starts with a one-line band: the lane name, health, **Details**, and the overdue and stale counts (plus a lane limit when it is exceeded). The band stays pinned under the column headers while you scroll through the lane, and the next lane's band pushes it away. **Details** opens a panel under the band with the lane's fields, its default team, a lane limit that is not exceeded and the lane total; the panel scrolls with the lane. **Details** only appears when there is something to show, and not on a collapsed lane. **Collapse all** in the board toolbar collapses or expands every lane.

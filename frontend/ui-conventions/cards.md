@@ -198,6 +198,8 @@ Source of truth: `docs/development/board-redesign.md` § Cards and `components.p
 
 ### Show chips (#2272)
 
+> **Superseded in part by #2926.** On desktop the chips live in the board toolbar row: single-select with `aria-pressed`, no "All cards" chip and no "Show" caption, and clicking the active chip turns it off. Chips are `h-7` (`min-h-11` under a coarse pointer); counts are whole-board; swatch colors are unchanged. The board totals and Collapse all lanes moved into the same row (see shell-and-navigation.md § Board toolbar row). Phones keep the All cards chip and their own Show row until #2909.
+
 The "Show" row sits above the column headers (`components/Board/ShowChips.tsx`): All cards, Overdue, Stale, Due soon, each with a swatch, label and whole-board count, and the board totals ("N swimlanes · N columns · N cards") at the right.
 
 - **Exactly one chip is active; All cards is the default.** The active chip is marked by `font-semibold`, `border-info` and `bg-primary/20` together, plus `aria-pressed`, so it never rests on color alone.

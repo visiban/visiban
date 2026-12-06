@@ -331,3 +331,7 @@ The table is keyboard-friendly:
 #### Archive and restore events
 
 Archive and restore events **are included** in the board History view by default, alongside column-to-column moves. The API supports narrowing this with `exclude_type=archived,unarchived`, but the board toolbar's History view doesn't expose a control for it. Use the API directly, or check the individual card's **Comments and history** tab, if you want moves only.
+
+## Quick filters in the board toolbar
+
+The board toolbar has three quick filters: **Overdue**, **Stale** and **Due soon**. They work with the Filters panel (both apply). While one is on, the toolbar reads **Showing X of N** (X cards drawn, N cards on the board) with **Clear**, which turns the quick filter off without changing the Filters panel. A quick filter travels in the page address (`?show=overdue`) but is not saved. As you scroll, each lane's band stays pinned under the column headers, so you can tell which lane the matching cards are in.

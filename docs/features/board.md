@@ -409,3 +409,21 @@ Each link opens that topic's section on its own page.
 **[Keyboard shortcuts](keyboard-shortcuts.md):**
 
 - <a id="keyboard-shortcuts"></a>[Drive the board from the keyboard](keyboard-shortcuts.md#keyboard-shortcuts)
+
+## The board toolbar
+
+Under the view tabs, the Board tab has one toolbar row. From left to right:
+
+- **Cards / Children / Matrix** switches what the board shows (when the board offers more than one).
+- **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning.
+- **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. One can be on at a time; click it again to turn it off.
+- The count reads **N cards · L lanes**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
+- **Collapse all** (or **Expand all**), **Filters** and **View**.
+
+On windows narrower than 1280px the quick filters and the count move to a second line. Phones keep their own toolbar.
+
+## Column headers and sticky lane bands
+
+Each column header is one line: the name, the card count and WIP limit, and the weight (for example `13/23 · W 45/81`). A warning sign marks a column over its limit, and a marker shows entry requirements. Hover the header, or tab to its name, to see the full name and every detail in a tooltip.
+
+As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place, so you always know which lane you are looking at. The band shows the lane name, the overdue and stale counts and any limit that is exceeded; **Details** opens the lane's fields, default team and totals under the band.

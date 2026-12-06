@@ -378,3 +378,7 @@ For `ux-review` and `completeness-check` on the implementing MRs:
 `docs/development/board-redesign/artboards/` holds the design canvas files as published. `Main.dc.html` is the board; `Peek`, `Light`, `Overview` and `Activity` load it with different settings. `Mobile`, `Components`, `Menus`, `BoardStates` and `Stages` stand alone. They are reference material for copy, order and spacing, not code to port: they are excluded from the docs site and need the canvas runtime to render.
 
 Note: the swimlane band's `+N`/`Less` expansion in these artboards is superseded by #2354 (the aligned grid, behind "Show N more" since #2439 / #2658).
+
+## Toolbar and header (#2926)
+
+Phase 1 of the board chrome rework. Tier 2 of the board toolbar is one row (mode switch, Lanes, Show chips, count and Clear, Collapse all, Filters, View, a reserved end slot), which replaces the old view, lane-order and quick-filter rows; it is one line at 1280px and wider and puts the chips on a second line below that. Column headers are always compact (36px, or 56px with sub-columns) and lane bands are one 38px line that sticks under the headers until the next lane's band pushes it off. Lane fields and the other details moved behind a `Details` toggle. The rules are in `frontend/ui-conventions/shell-and-navigation.md` § Board toolbar row and `frontend/ui-conventions/board-grid.md` § Compact column headers and sticky lane bands. Phase 2 (#2927) collapses the tabs row on scroll; phones are #2909.

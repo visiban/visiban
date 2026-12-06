@@ -172,3 +172,7 @@ Field sets travel with JSON export and import.
 - **Swimlane field events:** [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
 - **Field sets:** [Field sets API](../api/boards.md#field-sets-since-13) and [field set events](../api/websockets.md#field-set-events-since-13)
 - **Export and import:** [Export & Import API](../api/boards.md#export-import)
+
+## Where lane fields show on the board
+
+The lane band is one line, so lane fields are not on the band itself. Open **Details** on the band to see them: fields set to **Band** come first, then the **Details** fields and the fields hidden on the band. Before #2926, Band fields sat on the band; they now sit at the top of the Details panel.
