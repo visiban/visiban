@@ -89,4 +89,46 @@ describe('CardItem pinned chip value reservation (#2910)', () => {
     expect(screen.queryByTestId('card-dense-field')).toBeNull()
     expect(screen.getByTestId('card-dense-field-sr')).toHaveTextContent(`Customer: ${SEVEN}`)
   })
+
+  // The reported case: a number's face text is the compact form ("$1.3M"), its width is what is reserved.
+  const amount = (over: Partial<CustomFieldDefinition> = {}) =>
+    ({ ...def(3, 'Amount'), field_type: 'number', number_prefix: '$', number_suffix: '', number_decimals: null, ...over }) as unknown as CustomFieldDefinition
+
+  it('number field: the compact face text ($1.3M) is reserved, kept whole when it fits and dropped into +N with the full value when it does not', () => {
+    width.px = 117
+    const { unmount } = render(<CardItem card={makeCard([{ field_definition: 3, value: '1300000' }])} customFieldDefinitions={[amount()]} />)
+    expect(screen.getByText('$1.3M')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-chip-overflow')).toBeNull()
+    unmount()
+    width.px = 50 // "$1.3M" = 35 px + chrome > 50
+    render(<CardItem card={makeCard([{ field_definition: 3, value: '1300000' }])} customFieldDefinitions={[amount()]} />)
+    expect(screen.queryByText('$1.3M')).toBeNull()
+    expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', expect.stringContaining('Amount: $1'))
+  })
+
+  it('number field: a short value ($4) fits where a long one does not, and text values of 7 and 40 characters keep their rules beside it', () => {
+    width.px = 117
+    render(
+      <CardItem
+        card={makeCard([{ field_definition: 3, value: '4' }, { field_definition: 1, value: SEVEN }, { field_definition: 2, value: FORTY }])}
+        customFieldDefinitions={[amount(), def(1, 'Customer', 1), def(2, 'Notes', 2)]}
+      />,
+    )
+    expect(screen.getByText('$4')).toBeInTheDocument()
+    expect(screen.queryByText(FORTY)).toBeNull()
+    expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', expect.stringContaining(`Notes: ${FORTY}`))
+  })
+
+  it('dropdown field: the 12 px dot/badge padding is part of the reservation', () => {
+    const pick = { ...def(4, 'Stage'), field_type: 'dropdown', choices: ['Qualified'] } as unknown as CustomFieldDefinition
+    // "Qualified" = 63 px + chrome + 12 padding
+    width.px = 117
+    const { unmount } = render(<CardItem card={makeCard([{ field_definition: 4, value: 'Qualified' }])} customFieldDefinitions={[pick]} />)
+    expect(screen.getByText('Qualified')).toBeInTheDocument()
+    unmount()
+    width.px = 80
+    render(<CardItem card={makeCard([{ field_definition: 4, value: 'Qualified' }])} customFieldDefinitions={[pick]} />)
+    expect(screen.queryByText('Qualified')).toBeNull()
+    expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', expect.stringContaining('Stage: Qualified'))
+  })
 })

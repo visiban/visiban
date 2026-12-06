@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
+import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, memo } from "react";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
 import { CardChildrenCount, CardChildrenCountSkeleton } from "./CardChildrenRollup";
@@ -522,6 +522,22 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // without values needs no ResizeObserver (boards of 100+ cards, regression-check).
   const hasPinnedValue = !compact && customFieldDefinitions.some((d) => d.show_on_card && card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
   const fitWidth = useContentWidth(bodyRef, hasPinnedValue, denseRow ? '[data-testid="card-dense-row"]' : null);
+  // #2910: at Dense the field slot gets what the lead, glyphs, weight and owner leave of the right-hand
+  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. Those items never shrink, so their measured
+  // width (plus the flex gaps) is stable whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
+  const [denseOthersPx, setDenseOthersPx] = useState(0);
+  useLayoutEffect(() => {
+    if (!denseRow || !hasPinnedValue) return;
+    const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
+    const wrap = row?.parentElement;
+    if (!row || !wrap) return;
+    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.testid !== "card-dense-field" && el.dataset.testid !== "card-dense-field-sr" && !el.classList.contains("sr-only"));
+    const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
+    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
+    // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
+    const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
+    setDenseOthersPx((prev) => (prev === next ? prev : next));
+  });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
@@ -581,7 +597,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     ? buildPlannedStatusLine(card, todayInTimezone(instanceTimezone(), new Date(urgencyNow)), sections.due_date)
     : null;
   // #2656: the entry-requirements line sits after the status, in the same row.
-  const showEntry = entryUnmet > 0;
+  // The compact layout never draws the entry line (its one row is unchanged); the full faces keep it and the lock glyph.
+  const showEntry = !compact && entryUnmet > 0;
   // #2892: one lead signal (the ladder in cardAttention.ts); the rest are secondary glyphs in their home slots.
   const attention = buildAttention({
     blocked: isCardBlocked(card),
@@ -858,7 +875,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       : displayText;
     // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
     const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
-    return chipValueFits(measureTextPx(faceText), extra, denseRow ? fitWidth * DENSE_FIELD_SHARE : fitWidth);
+    // Dense: the smaller of the 30% share and what the right-hand wrapper (60% of the row) has left.
+    const available = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+    return chipValueFits(measureTextPx(faceText), extra, available);
   };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
@@ -1418,7 +1437,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           </div>
         )}
         {/* Slot 4, chips: priority (High, Urgent) -> pinned fields -> labels -> +N. Admin colors only on chips. */}
-        {fullFace && shownChips.length > 0 && (
+        {/* A lone chip that cannot fit is still announced by the +N, so the row draws for hidden chips too. */}
+        {fullFace && (shownChips.length > 0 || hiddenChips > 0) && (
           <div data-testid="card-metadata-row" className={`mt-1.5 flex items-center gap-1 flex-wrap min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
             {shownChips.map((c) => c.node)}
             {hiddenChips > 0 && (

@@ -482,10 +482,15 @@ describe('CardItem', () => {
     expect(screen.queryByTitle(/Priority:/)).not.toBeInTheDocument()
   })
 
-  it('truncates long label names to 7 chars + ellipsis', () => {
+  it('never cuts a long label name: the full name wraps, the admin color is a dot on a neutral chip (#2906)', () => {
     const card = makeCard({ labels: [{ id: 1, uid: 'lbluid000001', name: 'VeryLongLabelName', color: '#EF4444' }] })
     render(<CardItem density="standard" card={card} />)
-    expect(screen.getByTitle('VeryLongLabelName')).toHaveTextContent('VeryLon…')
+    const chip = screen.getByTestId('card-label-chip')
+    expect(chip).toHaveTextContent('VeryLongLabelName')
+    expect(chip.textContent).not.toContain('…')
+    expect(chip.className).toContain('border-line')
+    expect(chip.className).not.toMatch(/\btruncate\b/)
+    expect(screen.getByTestId('card-label-dot')).toHaveStyle({ backgroundColor: '#EF4444' })
   })
 
   it('uses slate color tokens (not gray)', () => {

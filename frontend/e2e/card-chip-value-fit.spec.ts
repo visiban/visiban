@@ -16,9 +16,11 @@ const notes = { ...base, id: 931, uid: 'cfuid0000931', name: 'Notes', field_type
 const SEVEN = 'Acme Co'
 const FORTY = 'A customer with a forty character name x'
 
-async function openAt(page: import('@playwright/test').Page, density: 'comfortable' | 'standard' | 'dense') {
+async function openAt(page: import('@playwright/test').Page, density: 'comfortable' | 'standard' | 'dense', opts: { width?: number; overdue?: boolean } = {}) {
+  const width = opts.width ?? 155
   const card = {
     ...CARD,
+    ...(opts.overdue ? { due_date: '2020-01-01' } : {}),
     custom_field_values: [{ field_definition: customer.id, value: SEVEN }, { field_definition: notes.id, value: FORTY }],
   }
   await routeAuth(page)
@@ -26,11 +28,11 @@ async function openAt(page: import('@playwright/test').Page, density: 'comfortab
   await page.goto(`/boards/${BOARD_FULL.id}`)
   const cardEl = page.locator(`[data-card-id="${CARD.id}"]`).first()
   await expect(cardEl).toBeVisible({ timeout: 10_000 })
-  await cardEl.evaluate((el) => {
+  await cardEl.evaluate((el, w) => {
     const s = (el as HTMLElement).style
-    s.width = '155px'; s.minWidth = '155px'; s.maxWidth = '155px'
-  })
-  await expect.poll(async () => (await cardEl.boundingBox())?.width).toBe(155)
+    s.width = `${w}px`; s.minWidth = `${w}px`; s.maxWidth = `${w}px`
+  }, width)
+  await expect.poll(async () => (await cardEl.boundingBox())?.width).toBe(width)
   return cardEl
 }
 
@@ -51,15 +53,45 @@ for (const density of ['comfortable', 'standard'] as const) {
   })
 }
 
-test('dense: the field slot never clips the value; a value too wide for 30% of the row is spoken instead', async ({ page }) => {
-  const cardEl = await openAt(page, 'dense')
+// The VISIBLE value is not clipped: the value's box ends inside its slot and the chip around it
+// (which is what clips) has nothing hidden. A fragment fails both checks.
+async function expectDenseValueUnclipped(cardEl: import('@playwright/test').Locator) {
   const slot = cardEl.getByTestId('card-dense-field')
-  if (await slot.count()) {
-    const value = slot.getByText(SEVEN, { exact: true })
-    expect(await value.evaluate(whole)).toBe(true)
-  } else {
-    await expect(cardEl.getByTestId('card-dense-field-sr')).toHaveText(`Customer: ${SEVEN}`)
+  const value = slot.getByText(SEVEN, { exact: true })
+  await expect(value).toBeVisible()
+  const slotBox = (await slot.boundingBox())!
+  const valueBox = (await value.boundingBox())!
+  expect(valueBox.x + valueBox.width, 'the value ends inside its slot').toBeLessThanOrEqual(slotBox.x + slotBox.width + 0.5)
+  const chipClipped = await slot.evaluate((el) => {
+    const chip = el.firstElementChild as HTMLElement
+    return chip.scrollWidth > chip.clientWidth || el.scrollWidth > el.clientWidth
+  })
+  expect(chipClipped, 'neither the chip nor the slot hides part of the value').toBe(false)
+}
+
+test('dense: a value too wide for the slot is dropped and spoken, never clipped', async ({ page }) => {
+  const cardEl = await openAt(page, 'dense')
+  await expect(cardEl.getByTestId('card-dense-field')).toHaveCount(0)
+  await expect(cardEl.getByTestId('card-dense-field-sr')).toHaveText(`Customer: ${SEVEN}`)
+})
+
+for (const overdue of [false, true]) {
+  for (const width of [280, 420]) {
+    test(`dense ${width} px${overdue ? ' with an Overdue lead' : ''}: the value is whole in the slot or the chip is absent and the word is spoken`, async ({ page }) => {
+      const cardEl = await openAt(page, 'dense', { width, overdue })
+      const slot = cardEl.getByTestId('card-dense-field')
+      if (await slot.count()) {
+        await expectDenseValueUnclipped(cardEl)
+      } else {
+        await expect(cardEl.getByTestId('card-dense-field-sr')).toHaveText(`Customer: ${SEVEN}`)
+      }
+    })
   }
+}
+
+test('dense 420 px: a 7-character value has room, so it is drawn whole (not silently dropped)', async ({ page }) => {
+  const cardEl = await openAt(page, 'dense', { width: 420 })
+  await expectDenseValueUnclipped(cardEl)
 })
 
 test('a wide card shows the 40-character value whole', async ({ page }) => {
