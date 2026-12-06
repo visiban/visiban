@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useSwipeDownDismiss } from "../../hooks/useSwipeDownDismiss";
 import type { Swimlane } from "../../types";
 import ActiveMark from "../Common/ActiveMark";
@@ -13,6 +14,7 @@ import type { LaneSortState } from "../../hooks/useLaneSort";
 import { formatFrozenTime, type LiveLaneOrder, type LiveNotice } from "../../hooks/useLiveLaneOrder";
 import { Toggle } from "../Common/Toggle";
 import {
+  laneOrderToolbarLabel,
   laneSortAccessibleName,
   ordinal,
   laneSortRuleText,
@@ -55,7 +57,21 @@ interface Props {
   onSaveAsBoardOrder?: (restoreFocusTo: () => HTMLElement | null) => void;
   /** Live re-sorting (#2700): the "Keep sorted" toggle, the frozen time and the live messages. */
   live?: LiveLaneOrder;
+  /**
+   * #2926 — "toolbar": the trigger sits in the board's one toolbar row (desktop) and reads
+   * `Lanes (shared): <order>` or `Lanes (only you): <order>`; the status lines render into
+   * `statusHost` (a line under the toolbar) only when there is something to say. "row"
+   * (default) is the phone row and bottom sheet (#2702), unchanged.
+   */
+  variant?: "row" | "toolbar";
+  statusHost?: HTMLElement | null;
 }
+
+const PeopleIcon = (
+  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-3.5 h-3.5 shrink-0">
+    <circle cx="6" cy="5.5" r="2.25" /><path d="M1.75 13c.4-2.3 2.1-3.5 4.25-3.5s3.85 1.2 4.25 3.5" /><circle cx="11.25" cy="6" r="1.75" /><path d="M11 9.6c1.7.1 2.9 1.1 3.25 3" />
+  </svg>
+);
 
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -71,7 +87,8 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * (#2705). "Save as board order" (#2699) only opens its dialog from here;
  * BoardView owns the dialog and the write.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder, live }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder, live, variant = "row", statusHost = null }: Props) {
+  const toolbar = variant === "toolbar";
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -201,7 +218,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const liveLines: [string, LiveNotice][] = [];
   if (live?.notice) liveLines.push(["live", live.notice]);
   if (live?.orderNotice) liveLines.push(["order", live.orderNotice]);
-  const active = ["beside", noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k)].filter((k): k is string => !!k);
+  // #2926 — in the toolbar the board-order "Everyone sees this order." line is gone (the trigger and
+  // the popover say it), so a status line shows only when there is something to say.
+  const active = [toolbar && !sort ? null : "beside", noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k)].filter((k): k is string => !!k);
   // Newest first, not a fixed priority: a line gets a sequence number the render it becomes active (#2702 owner decision).
   for (const k of Array.from(lineSeq.current.keys())) if (!active.includes(k)) lineSeq.current.delete(k);
   for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
@@ -224,32 +243,47 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
     if (moreHadFocus.current) { moreHadFocus.current = false; triggerRef.current?.focus(); }
   }, [extraLines, linesOpen]);
 
-  return (
-    <div data-lane-order className="relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls={open ? popoverId : undefined}
-          aria-label={`${laneSortAccessibleName(sort, options, pinnedCount)}${frozenTime ? `, order from ${frozenTime}` : ""}`}
-          title={rule || undefined}
-          onClick={() => setOpen((v) => !v)}
-          className={`border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
-            sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
-          }`}
-        >
-          {summary}
-        </button>
-        <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>{besideText}</span>
-        {sort && (
-          <button type="button" aria-label="Reset to board order" className={linkButton} onClick={() => apply(null)}>
-            <span className="max-sm:hidden">Reset to board order</span>
-            <span aria-hidden="true" className="sm:hidden">Reset</span>
-          </button>
-        )}
-      </div>
+  const toolbarText = laneOrderToolbarLabel(summary, !!sort);
+  const triggerEl = (
+    <button
+      ref={triggerRef}
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? popoverId : undefined}
+      aria-label={toolbar
+        ? sort
+          ? `${laneOrderToolbarLabel(laneSortAccessibleName(sort, options, pinnedCount).replace(/ Change lane order$/, ""), true)}${frozenTime ? `, order from ${frozenTime}` : ""}, not saved as board order. Change lane order`
+          : `${toolbarText}, everyone on this board sees this order. Change lane order`
+        : `${laneSortAccessibleName(sort, options, pinnedCount)}${frozenTime ? `, order from ${frozenTime}` : ""}`}
+      title={toolbar ? [toolbarText, rule].filter(Boolean).join(". ") : rule || undefined}
+      onClick={() => setOpen((v) => !v)}
+      className={toolbar
+        ? `inline-flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded border max-w-[13rem] shrink-0 transition motion-reduce:transition-none ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
+          sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
+        }`
+        : `border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
+          sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
+        }`}
+    >
+      {toolbar ? (
+        <>
+          {PeopleIcon}
+          <span className="min-w-0 truncate">{toolbarText}</span>
+          <svg aria-hidden="true" viewBox="0 0 12 12" className={`w-3 h-3 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 4.5l3 3 3-3" /></svg>
+        </>
+      ) : summary}
+    </button>
+  );
+  const besideSpan = (toolbar && !sort) ? null : <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>{besideText}</span>;
+  const resetButton = sort && (
+    <button type="button" aria-label="Reset to board order" className={linkButton} onClick={() => apply(null)}>
+      <span className="max-sm:hidden">Reset to board order</span>
+      <span aria-hidden="true" className="sm:hidden">Reset</span>
+    </button>
+  );
+  const otherLines = (
+    <>
       {filterNotice && (
         // The text is announced by BoardView's live region; this is the visible copy.
         <div data-status-line="filter" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("filter")}`}>
@@ -287,9 +321,36 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           ))}
         </div>
       ))}
+    </>
+  );
+  const hasStatus = !!(sort || filterNotice || noticeText || liveLines.length > 0);
+
+  return (
+    <div data-lane-order data-variant={variant} className={toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
+      {toolbar ? (
+        <>
+          {triggerEl}
+          {statusHost && hasStatus && createPortal(
+            <div data-lane-order-status className="px-1 pt-0.5 flex flex-col gap-1 text-xs text-fg-secondary">
+              {sort && <div className="flex flex-wrap items-center gap-2">{besideSpan}{resetButton}</div>}
+              {otherLines}
+            </div>,
+            statusHost,
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {triggerEl}
+            {besideSpan}
+            {resetButton}
+          </div>
+          {otherLines}
+        </>
+      )}
       {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}
       {live && <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-live-lane-announcer>{live.announcement}</div>}
-      {extraLines > 0 && (
+      {extraLines > 0 && !toolbar && (
         <button
           ref={moreRef}
           type="button"
@@ -317,7 +378,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           data-variant={isPhone ? "sheet" : "popover"}
           tabIndex={-1}
           aria-labelledby={`${popoverId}-title`}
-          className="absolute left-3 top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]"
+          aria-describedby={toolbar ? `${popoverId}-note` : undefined}
+          className={`absolute ${toolbar ? "left-0" : "left-3"} top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]`}
         >
           <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
@@ -328,6 +390,13 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
               <button type="button" aria-label="Close" onClick={() => close(true)} className={`sm:hidden min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center ${focusRing}`}><span aria-hidden="true">×</span></button>
             </div>
           </div>
+          {/* #2926 — the "applies to everyone" warning opens the menu, visible text, never a tooltip. */}
+          {toolbar && (
+            <p id={`${popoverId}-note`} data-lane-order-note className="flex items-start gap-2 rounded bg-sunken px-2 py-1.5 text-xs text-fg-secondary">
+              {PeopleIcon}
+              <span>{sort ? "Only you see this sort. It is not saved as the board order." : "Everyone on this board sees this order."}</span>
+            </p>
+          )}
           {mode === "reorder" ? (
             <ReorderList lanes={lanes} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoOrder(null); }} />
           ) : (<>

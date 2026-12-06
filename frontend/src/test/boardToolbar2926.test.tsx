@@ -1,0 +1,202 @@
+/**
+ * #2926 — board chrome phase 1: the one toolbar row. Unit tests for the count text
+ * helper (incl. #1075 absent inputs), the toolbar chips, count/Clear, Collapse all,
+ * the Lanes control's toolbar variant and the width hook that picks the chips' line.
+ */
+import { describe, expect, it, vi, afterEach } from 'vitest'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { MemoryRouter, useSearchParams } from 'react-router-dom'
+import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
+import { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from '../components/Board/ShowChips'
+import LaneOrderControl from '../components/Board/LaneOrderControl'
+import { laneOrderToolbarLabel } from '../utils/laneSort'
+import { useLaneSort } from '../hooks/useLaneSort'
+import { useMinWidth } from '../hooks/useMinWidth'
+import { BOARD_TOOLBAR_WIDE_PX, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipKey } from '../utils/showChips'
+
+const counts: Record<ShowChipKey, number> = { all: 114, overdue: 7, stale: 1, due_soon: 0 }
+
+describe('boardCountText (#2926)', () => {
+  it('no chip: whole board cards and lanes, singular and zero forms, no Clear', () => {
+    expect(boardCountText({ active: 'all', total: 114, lanes: 6, drawn: 3 })).toEqual({ text: '114 cards · 6 lanes', clearable: false })
+    expect(boardCountText({ active: 'all', total: 1, lanes: 1 })).toEqual({ text: '1 card · 1 lane', clearable: false })
+    expect(boardCountText({ active: 'all', total: 0, lanes: 0 })).toEqual({ text: '0 cards · 0 lanes', clearable: false })
+  })
+  it('chip on: Showing X of N with Clear, including zero matches', () => {
+    expect(boardCountText({ active: 'overdue', drawn: 43, total: 114, lanes: 6 })).toEqual({ text: 'Showing 43 of 114', clearable: true })
+    expect(boardCountText({ active: 'stale', drawn: 0, total: 114, lanes: 6 })).toEqual({ text: 'Showing 0 of 114', clearable: true })
+  })
+  it('#1075 — absent inputs never render a number', () => {
+    expect(boardCountText({ active: 'all', total: undefined, lanes: 6 })).toEqual({ text: '', clearable: false })
+    expect(boardCountText({ active: 'all', total: 5, lanes: null })).toEqual({ text: '', clearable: false })
+    expect(boardCountText({ active: null, total: 5, lanes: 2 })).toEqual({ text: '5 cards · 2 lanes', clearable: false })
+    // A chip with no drawn count: Clear, but never "Showing 0 of N".
+    expect(boardCountText({ active: 'overdue', drawn: null, total: 114, lanes: 6 })).toEqual({ text: '', clearable: true })
+    expect(boardCountText({ active: 'overdue', drawn: 3, total: undefined })).toEqual({ text: '', clearable: true })
+  })
+  it('announcement text, empty when an input is absent', () => {
+    expect(showChipAnnouncement('overdue', 43, 114)).toBe('Showing 43 of 114 cards, overdue')
+    expect(showChipAnnouncement('due_soon', 1, 1)).toBe('Showing 1 of 1 card, due soon')
+    expect(showChipAnnouncement('all', null, 114)).toBe('Showing all 114 cards')
+    expect(showChipAnnouncement('all', null, null)).toBe('')
+    expect(showChipAnnouncement('stale', null, 114)).toBe('')
+  })
+  it('the toolbar draws no All cards chip and the wide breakpoint is one constant', () => {
+    expect(TOOLBAR_SHOW_CHIP_ORDER).toEqual(['overdue', 'stale', 'due_soon'])
+    expect(BOARD_TOOLBAR_WIDE_PX).toBe(1280)
+  })
+})
+
+function ChipsHarness({ initial = 'all' as ShowChipKey, drawn = 7 as number | null, total = 114 as number | null }) {
+  const [active, setActive] = useState<ShowChipKey>(initial)
+  return (
+    <>
+      <ToolbarShowChips active={active} counts={counts} onChange={setActive} />
+      <BoardCountStatus active={active} drawn={drawn} total={total} laneCount={6} onClear={() => setActive('all')} />
+    </>
+  )
+}
+
+describe('ToolbarShowChips + BoardCountStatus (#2926)', () => {
+  it('single-select: clicking a chip turns it on, clicking it again turns it off and keeps focus', async () => {
+    const user = userEvent.setup()
+    render(<ChipsHarness />)
+    const group = screen.getByRole('group', { name: 'Show' })
+    expect(within(group).getAllByRole('button')).toHaveLength(3)
+    const overdue = screen.getByRole('button', { name: 'Overdue 7 cards' })
+    expect(screen.getByRole('button', { name: 'Stale 1 card' })).toBeInTheDocument()
+    expect(screen.getByTestId('board-count')).toHaveTextContent('114 cards · 6 lanes')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('')
+    await user.click(overdue)
+    expect(overdue).toHaveAttribute('aria-pressed', 'true')
+    expect(overdue.className).toContain('font-semibold')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 7 of 114')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 7 of 114 cards, overdue')
+    await user.click(overdue)
+    expect(overdue).toHaveAttribute('aria-pressed', 'false')
+    expect(overdue).toHaveFocus()
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing all 114 cards')
+  })
+
+  it('Clear resets the chip and returns focus to the chip that was on', async () => {
+    const user = userEvent.setup()
+    render(<ChipsHarness initial="stale" />)
+    await user.click(screen.getByRole('button', { name: 'Clear quick filters, show all 114 cards' }))
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(screen.getByRole('button', { name: /^Stale/ })).toHaveFocus()
+  })
+
+  it('announces on a chip change only, never on a data change', () => {
+    const { rerender } = render(<BoardCountStatus active="overdue" drawn={3} total={10} laneCount={2} onClear={() => {}} />)
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('')
+    rerender(<BoardCountStatus active="overdue" drawn={4} total={11} laneCount={2} onClear={() => {}} />)
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 4 of 11')
+  })
+
+  it('#1075 — absent counts: no text, a bare Clear name, the live region still mounted', () => {
+    render(<BoardCountStatus active="overdue" drawn={null} total={null} laneCount={null} onClear={() => {}} />)
+    expect(screen.queryByTestId('board-count')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear quick filters' })).toBeInTheDocument()
+    expect(screen.getByTestId('show-chip-status')).toBeInTheDocument()
+  })
+
+  it('#1075 — zero cards: "0 cards · 0 lanes", no Clear', () => {
+    render(<BoardCountStatus active="all" drawn={null} total={0} laneCount={0} onClear={() => {}} />)
+    expect(screen.getByTestId('board-count')).toHaveTextContent('0 cards · 0 lanes')
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+  })
+})
+
+describe('CollapseAllLanesButton (#2926)', () => {
+  it('says what a click does, with "lanes" for screen readers, and announces the result', async () => {
+    const onToggle = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = render(<CollapseAllLanesButton allLanesCollapsed={false} laneCount={3} onToggle={onToggle} />)
+    const btn = screen.getByRole('button', { name: 'Collapse all lanes' })
+    expect(btn).toHaveTextContent('Collapse all lanes')
+    expect(btn.className).not.toContain('border ')
+    await user.click(btn)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByTestId('show-chip-lanes-status').textContent).not.toBe(''))
+    rerender(<CollapseAllLanesButton allLanesCollapsed laneCount={3} onToggle={onToggle} />)
+    expect(screen.getByRole('button', { name: 'Expand all lanes' })).toBeInTheDocument()
+  })
+  it('is absent with no lanes, keeping its live region', () => {
+    render(<CollapseAllLanesButton allLanesCollapsed={false} laneCount={0} onToggle={() => {}} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByTestId('show-chip-lanes-status')).toBeInTheDocument()
+  })
+})
+
+const lane = (id: number, name: string, extra: Partial<Swimlane> = {}): Swimlane =>
+  ({ id, name, position: id, custom_field_values: [], wip_limit: null, limit_column_ids: null, effective_health_status: null, ...extra }) as Swimlane
+const lanes = [lane(1, 'Alpha', { custom_field_values: [{ field_definition: 7, value: 'Low' }] }), lane(2, 'Bravo', { custom_field_values: [{ field_definition: 7, value: 'Critical' }] })]
+const defs = [{ id: 7, name: 'Priority', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], is_admin_only: false }] as SwimlaneCustomFieldDefinition[]
+
+function LanesHarness({ notice }: { notice?: boolean }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: defs, cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  return (
+    <>
+      <LaneOrderControl variant="toolbar" statusHost={host} state={state} lanes={lanes} isAdmin={false} hiddenLaneCount={0}
+        filterNotice={notice ? { text: '1 lane stopped matching', onEdit: () => {}, onDismiss: () => {} } : null} />
+      <div ref={setHost} data-testid="host" />
+    </>
+  )
+}
+
+describe('LaneOrderControl toolbar variant (#2926)', () => {
+  it('label names who sees the order', () => {
+    expect(laneOrderToolbarLabel('Lanes: Board order', false)).toBe('Lanes (shared): Board order')
+    expect(laneOrderToolbarLabel('Lanes: Sorted by Priority ↓', true)).toBe('Lanes (only you): Sorted by Priority ↓')
+  })
+
+  it('board order: shared label, the warning opens the menu, and no status line', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/b/1']}><LanesHarness /></MemoryRouter>)
+    const trigger = screen.getByRole('button', { name: 'Lanes (shared): Board order, everyone on this board sees this order. Change lane order' })
+    expect(trigger).toHaveTextContent('Lanes (shared): Board order')
+    expect(screen.getByTestId('host')).toBeEmptyDOMElement()
+    expect(screen.queryByText('Everyone sees this order.')).not.toBeInTheDocument()
+    await user.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Lane order' })
+    expect(dialog).toHaveAccessibleDescription('Everyone on this board sees this order.')
+    // A personal sort: the label and the status line under the toolbar say so.
+    await user.click(within(dialog).getByRole('radio', { name: 'Priority' }))
+    expect(within(dialog).getByText('Only you see this sort. It is not saved as the board order.')).toBeInTheDocument()
+    const personal = screen.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority, Critical to Low\..*not saved as board order\. Change lane order$/ })
+    expect(personal).toHaveTextContent('Lanes (only you): Sorted by Priority ↓')
+    const host = screen.getByTestId('host')
+    expect(within(host).getByText('Not saved as board order. Only you see this sort.')).toBeInTheDocument()
+    expect(within(host).getByRole('button', { name: 'Reset to board order' })).toBeInTheDocument()
+  })
+
+  it('a lane-filter notice renders into the status host', () => {
+    render(<MemoryRouter initialEntries={['/b/1']}><LanesHarness notice /></MemoryRouter>)
+    expect(within(screen.getByTestId('host')).getByText('1 lane stopped matching')).toBeInTheDocument()
+    expect(within(screen.getByTestId('host')).getByRole('button', { name: 'Edit lane filters' })).toBeInTheDocument()
+  })
+})
+
+describe('useMinWidth (#2926)', () => {
+  const orig = window.matchMedia
+  afterEach(() => { window.matchMedia = orig })
+  it('follows the media query and its change events', () => {
+    let listener: (() => void) | null = null
+    const mq = { matches: false, addEventListener: (_: string, l: () => void) => { listener = l }, removeEventListener: vi.fn() }
+    window.matchMedia = vi.fn().mockReturnValue(mq) as unknown as typeof window.matchMedia
+    const { result, unmount } = renderHook(() => useMinWidth(1280))
+    expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 1280px)')
+    expect(result.current).toBe(false)
+    mq.matches = true
+    act(() => listener?.())
+    expect(result.current).toBe(true)
+    unmount()
+    expect(mq.removeEventListener).toHaveBeenCalled()
+  })
+})

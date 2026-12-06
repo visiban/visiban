@@ -878,14 +878,57 @@ describe('BoardView — Show chips (#2272)', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('shows All cards, Overdue, Stale and Due soon with whole-board counts and the totals', () => {
+  it('#2926 — the toolbar shows Overdue, Stale and Due soon (no All cards chip, no caption) with whole-board counts and the totals', () => {
     renderBoard(chipBoard())
-    expect(chip(/^All cards 5 cards$/)).toHaveAttribute('aria-pressed', 'true')
+    const group = screen.getByRole('group', { name: 'Show' })
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-show-chip'))).toEqual(['overdue', 'stale', 'due_soon'])
+    expect(screen.queryByRole('button', { name: /^All cards/ })).not.toBeInTheDocument()
+    expect(within(group).queryByText('Show')).not.toBeInTheDocument()
     expect(chip(/^Overdue 1 card$/)).toHaveAttribute('aria-pressed', 'false')
     // Stale ignores a done column, like the card face.
     expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
     expect(chip(/^Due soon 1 card$/)).toBeInTheDocument()
-    expect(screen.getByTestId('board-totals')).toHaveTextContent('1 swimlane · 3 columns · 5 cards')
+    // No chip on: the whole-board count, and no Clear.
+    expect(screen.getByTestId('board-count')).toHaveTextContent('5 cards · 1 lane')
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+  })
+
+  it('#2926 — with a Filter on but no chip, the count still reads the whole board and there is no Clear', () => {
+    renderBoard(chipBoard(), 'f_priorities=high')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('5 cards · 1 lane')
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+  })
+
+  it('#2926 — a chip shows "Showing X of N" (X drawn after chip and Filters), Clear resets the chip only and refocuses it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderBoard(
+      makeBoard({
+        cards: [
+          makeCard(1, { title: 'Overdue high', due_date: '2026-06-10', priority: 'high' }),
+          makeCard(2, { title: 'Overdue medium', due_date: '2026-06-10', priority: 'medium' }),
+          makeCard(3, { title: 'Calm high', priority: 'high' }),
+        ],
+      }),
+      'f_priorities=high',
+    )
+    await user.click(chip(/^Overdue/))
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 1 of 3 cards, overdue')
+    const clear = screen.getByRole('button', { name: 'Clear quick filters, show all 3 cards' })
+    await user.click(clear)
+    expect(urlHistory[urlHistory.length - 1].has('show')).toBe(false)
+    // The Filters panel is untouched.
+    expect(urlHistory[urlHistory.length - 1].get('f_priorities')).toBe('high')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('3 cards · 1 lane')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing all 3 cards')
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(chip(/^Overdue/)).toHaveFocus()
+  })
+
+  it('#2926 — a chip that matches nothing reads "Showing 0 of N" with Clear', () => {
+    renderBoard(makeBoard({ cards: [makeCard(1, { title: 'Calm one' })] }), 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 0 of 1')
+    expect(screen.getByTestId('show-chips-clear')).toBeInTheDocument()
   })
 
   it('ANDs with an active Filter-panel filter: only cards matching both stay', () => {
@@ -940,7 +983,7 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(chip(/^Stale/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-warning-emphasis')
   })
 
-  it('choosing a chip hides non-matching cards and writes ?show= to the URL; All cards clears it', async () => {
+  it('choosing a chip hides non-matching cards and writes ?show= to the URL; clicking it again turns it off (#2926)', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderBoard(chipBoard())
     await user.click(chip(/^Overdue/))
@@ -950,10 +993,13 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Soon one')).not.toBeInTheDocument()
     expect(screen.queryByText('Stale one')).not.toBeInTheDocument()
     // Counts keep showing the whole board.
-    expect(chip(/^All cards 5 cards$/)).toBeInTheDocument()
+    expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 5')
 
-    await user.click(chip(/^All cards/))
+    await user.click(chip(/^Overdue/))
     expect(urlHistory[urlHistory.length - 1].has('show')).toBe(false)
+    expect(chip(/^Overdue/)).toHaveAttribute('aria-pressed', 'false')
+    expect(chip(/^Overdue/)).toHaveFocus()
     expect(screen.getByText('Soon one')).toBeInTheDocument()
   })
 
@@ -968,7 +1014,7 @@ describe('BoardView — Show chips (#2272)', () => {
 
   it('ignores an unknown ?show= value', () => {
     renderBoard(chipBoard(), 'show=bogus')
-    expect(chip(/^All cards/)).toHaveAttribute('aria-pressed', 'true')
+    for (const name of [/^Overdue/, /^Stale/, /^Due soon/]) expect(chip(name)).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Calm one')).toBeInTheDocument()
   })
 

@@ -76,3 +76,48 @@ export function showChipCardIds(
   const done = doneColumnIds(columns);
   return new Set(cards.filter((c) => cardShowChip(c, done.has(c.column), now) === chip).map((c) => c.id));
 }
+
+/**
+ * The quick-filter chips the desktop toolbar row draws (#2926): no "All cards" chip. `all`
+ * stays the internal "no chip on" state; clicking the active chip (or Clear) returns to it.
+ * Phones keep SHOW_CHIP_ORDER and their All cards chip until #2909.
+ */
+export const TOOLBAR_SHOW_CHIP_ORDER: readonly Exclude<ShowChipKey, "all">[] = ["overdue", "stale", "due_soon"];
+
+/**
+ * Viewport width (px) from which the board toolbar is one line (#2926). Below it the chips,
+ * count and Clear render on a second line, in that DOM position (never CSS `order`, #2861).
+ * The issue said "about 1200"; the worst-case one-line width is about 1235px, so 1280.
+ */
+export const BOARD_TOOLBAR_WIDE_PX = 1280;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The toolbar's count text (#2926). With no chip on: `N cards · L lanes` (whole board, Filters
+ * or not). With a chip on: `Showing X of N`, X = cards drawn after the chip and Filters, N =
+ * the whole board; Clear shows. An absent input never renders a number (#1075): a missing
+ * total or lane count gives no text, and a chip with no drawn count gives Clear but no text,
+ * never `Showing 0 of N`.
+ */
+export function boardCountText({ active, drawn, total, lanes }: {
+  active: ShowChipKey | null | undefined;
+  drawn?: number | null;
+  total?: number | null;
+  lanes?: number | null;
+}): { text: string; clearable: boolean } {
+  if (!active || active === "all") {
+    if (total == null || lanes == null) return { text: "", clearable: false };
+    return { text: `${plural(total, "card", "cards")} · ${plural(lanes, "lane", "lanes")}`, clearable: false };
+  }
+  if (drawn == null || total == null) return { text: "", clearable: true };
+  return { text: `Showing ${drawn} of ${total}`, clearable: true };
+}
+
+/** What the live region says when the active chip changes (#2926); empty when an input is absent. */
+export function showChipAnnouncement(active: ShowChipKey, drawn?: number | null, total?: number | null): string {
+  if (total == null) return "";
+  if (active === "all") return `Showing all ${plural(total, "card", "cards")}`;
+  if (drawn == null) return "";
+  return `Showing ${drawn} of ${plural(total, "card", "cards")}, ${SHOW_CHIP_LABEL[active].toLowerCase()}`;
+}

@@ -150,8 +150,9 @@ import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
-import { parseShowChip, showChipCardIds, showChipCounts, type ShowChipKey } from "../../utils/showChips";
-import ShowChips from "./ShowChips";
+import { parseShowChip, showChipCardIds, showChipCounts, type ShowChipKey, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
+import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
+import { useMinWidth } from "../../hooks/useMinWidth";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -2847,6 +2848,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // `?show=children` is Children mode (#2370), not a chip: parseShowChip reads it as
   // "all", and the chip setter never clears it, so the two share the param.
   const showChip = parseShowChip(searchParams.get("show"));
+  // #2926 — the one toolbar row: at BOARD_TOOLBAR_WIDE_PX and wider the chips sit in line; below it they
+  // render on a second line, in that DOM position (never CSS `order`, #2861). The lane-order status host
+  // is a line under the toolbar that LaneOrderControl portals into only when it has something to say.
+  const toolbarWide = useMinWidth(BOARD_TOOLBAR_WIDE_PX);
+  const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
   const setShowChip = useCallback((next: ShowChipKey) => {
     setSearchParams((prev) => {
       if (next === "all") { if (prev.get("show") !== "children") prev.delete("show"); }
@@ -3009,6 +3015,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChip]);
+  // #2926 — "Showing X of N": X is the cards drawn after the chip and the Filters (archived excluded,
+  // like N); null with no chip and no filter, when the count text reads the whole board instead.
+  const drawnCardCount = useMemo(
+    () => (filteredCardIds === null ? null : board.cards.reduce((n, c) => n + (!c.archived_at && filteredCardIds.has(c.id) ? 1 : 0), 0)),
+    [filteredCardIds, board.cards],
+  );
 
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
@@ -3158,8 +3170,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
     );
     setShowChip("all");
-    // The button unmounts; land on the All cards chip rather than <body>.
-    setTimeout(() => document.querySelector<HTMLElement>('[data-show-chip="all"]')?.focus(), 0);
+    // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
+    // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
+    setTimeout(() => {
+      const target = document.querySelector<HTMLElement>('[data-testid="board-controls"] [data-filters-trigger]')
+        ?? document.querySelector<HTMLElement>("[data-show-chip]")
+        ?? document.querySelector<HTMLElement>("[data-board-scroll]");
+      target?.focus();
+    }, 0);
   }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
 
   /**
@@ -4345,6 +4363,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </>
   );
 
+  // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
+  const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
+  const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
+  const toolbarChips = <ToolbarShowChips active={showChip} counts={showChipCountsValue} onChange={setShowChip} />;
+  const toolbarCount = (
+    <span className="inline-flex items-center gap-1.5 min-w-0">
+      <BoardCountStatus active={showChip} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChip("all")} />
+    </span>
+  );
+
   return (
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
@@ -4370,7 +4398,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
         {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
         {!isPhone && (
-          <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 border-t border-line">
+          // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
+          // Filters and View, then an empty slot reserved for phase 2 (#2927). DOM order is tab order.
+          <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 border-t border-line">
             {showModeControl}
             {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
             {childrenMode && childrenTotal != null && (
@@ -4378,10 +4408,34 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <span className="font-semibold text-fg">{childrenTotal}</span> in progress{childrenBlocked ? ` · ${childrenBlocked}` : ""}
               </span>
             )}
-            <div className="flex-1" />
-            <div className="flex items-center gap-2 flex-wrap">
+            {laneOrderShown && (
+              <>
+                {toolbarWide && showModeControl && toolbarDivider}
+                <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+              </>
+            )}
+            {toolbarWide && quickFiltersShown && (
+              <>
+                {(showModeControl || laneOrderShown) && toolbarDivider}
+                {toolbarChips}
+                {toolbarDivider}
+                {toolbarCount}
+              </>
+            )}
+            <div className="ml-auto flex items-center gap-2 flex-wrap">
+              {quickFiltersShown && (
+                <CollapseAllLanesButton allLanesCollapsed={allLanesCollapsed} laneCount={board.swimlanes.length} onToggle={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes} />
+              )}
               {filtersAndView}
             </div>
+            <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
+            {!toolbarWide && quickFiltersShown && (
+              <div data-testid="board-toolbar-second-line" className="basis-full flex items-center gap-2 flex-wrap">
+                {toolbarChips}
+                {toolbarCount}
+              </div>
+            )}
+            <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="basis-full empty:hidden" />
           </div>
         )}
       </nav>
@@ -4510,7 +4564,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
-      {laneOrderShown && (
+      {laneOrderShown && isPhone && (
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       )}
       {laneReorder.prompt}
@@ -4591,7 +4645,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{dndAnnouncement}</div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{overlayAnnouncement}</div>
 
-      {board.columns.length > 0 && !childrenMode && !matrixMode && (
+      {/* Phones keep their own Show row (#2909); desktop's chips are in the toolbar row (#2926). */}
+      {isPhone && board.columns.length > 0 && !childrenMode && !matrixMode && (
         <ShowChips
           active={showChip}
           counts={showChipCountsValue}

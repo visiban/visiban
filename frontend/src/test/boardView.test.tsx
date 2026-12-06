@@ -3213,12 +3213,14 @@ describe('BoardView', () => {
   })
 
   describe('toolbar zone layout', () => {
-    it('tier 1 carries tabs and Activity, tier 2 Filter and View, with no zone dividers (#2269, #2763)', () => {
+    it('tier 1 carries tabs and Activity, tier 2 Filter and View; dividers only in tier 2, decorative (#2269, #2763, #2926)', () => {
       render(<BoardView {...defaultProps()} />)
       const toolbar = screen.getByTestId('board-toolbar')
       const controls = screen.getByTestId('board-controls')
       expect(toolbar.querySelectorAll('.w-px')).toHaveLength(0)
-      expect(controls.querySelectorAll('.w-px')).toHaveLength(0)
+      const dividers = controls.querySelectorAll('.w-px')
+      expect(dividers.length).toBeGreaterThan(0)
+      dividers.forEach((d) => expect(d).toHaveAttribute('aria-hidden', 'true'))
       expect(within(toolbar).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
       expect(within(toolbar).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
       for (const name of [/^Filters/, 'View']) {
