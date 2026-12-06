@@ -551,7 +551,7 @@ On 2026-12-06 (pipeline 3160237021) `backend-mutation 29/50` (`import_export`) h
 - All attempts share a 125 minute budget (`MUTATION_RUN_BUDGET_S` overrides it), so a stuck run is killed well before the job's 150 minutes. After the last attempt, or the budget, the driver still runs `mutmut results` and the export. A mutant that never got a verdict is `untested`, the export exits 2 and the report says not measured; nothing is ever counted as killed.
 - The log lines start with `SUPERVISOR:`. The self-test (`mutmut_config.py self-test`) exercises the supervisor with a fake command, no mutmut needed.
 
-A run that makes no progress while its worker is alive (a mutant stuck in a test) is not detected; only the 125 minute budget bounds it.
+A worker that raises inside its own `try` makes mutmut send `end` and exit normally with mutants still untested; that is not retried and ends in exit 2 at the export (fail closed). A run that makes no progress while its worker is alive (a mutant stuck in a test) is not detected; only the 125 minute budget bounds it.
 
 ### 2026-10-25 run below the floor (#1930)
 
