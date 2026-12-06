@@ -77,7 +77,7 @@ Get board summary. Response includes:
 | `enforce_wip_limits` | boolean | When `true`, moving, creating, or restoring a card into a column at its WIP limit returns `409 Conflict` (default: `true` for new boards); board admins (or the card's assignee, when enabled) can override with `?force=true`. Board import is not checked (by design). Create and restore checked since 1.2 (#1428) |
 | `enforce_wip_hard` | boolean | When `true`, WIP limits on card move, create, and restore cannot be overridden by any role — all users are blocked (default: `false`). Active regardless of `enforce_wip_limits`. Board import is not checked (by design). Create and restore checked since 1.2 (#1428) |
 | `enforce_weight_limits` | boolean | When `true`, moving, creating, or restoring a card, or raising a card's `weight` with PATCH, so that a column would exceed its weight limit returns `409 Conflict` (default: `true` for new boards); board admins (or the card's assignee, when enabled) can override with `?force=true`. Lowering a weight is never blocked. Board import is not checked (by design). Create, restore, and PATCH checked since 1.2 (#1428) |
-| `weight_limits_suspended` | boolean | *(1.3+, #2894)* Read-only. `true` after the board's weight limits were [switched to card counts](#weight-limits-since-13): the limits are kept but inactive, including on a swimlane with its own `limit_enforcement`. Also on `/full/`. Cleared by the `restore` action. Not writable. |
+| `weight_limits_suspended` | boolean | *(1.3+, #2894)* Read-only. `true` after the board's weight limits were [switched to card counts](#weight-limits-since-13): the limits are kept but inactive, including on a swimlane with its own `limit_enforcement`. Also on `/full/`. Cleared by the `restore` action, and by turning `enforce_weight_limits` on with `PATCH`, which also turns the `weight` [card section](#card-sections-since-13) back on in the same write. Not writable. |
 | `export_min_role` | string | Minimum role required to export this board. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"` (default: `"viewer"`). Owners and site admins always bypass. Limits only the export action and its file formats; it does not restrict ordinary reads (`/cards/`, `/full/`, `/api/v1/cards/`, timeline, MCP), which follow board membership. Admin-only when writing; sending any other value (including `"site_admin"` or `"owner"`) returns `400 Bad Request`. A stored value outside this set is treated as `"admin"` by the export gate. Added in 1.1 (#843). |
 | `card_density` | string | Per-board card layout density. One of `"comfortable"`, `"standard"`, `"dense"` (default: `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual). Drives how much metadata renders on the card face — see the [Card density](../features/cards.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`. Added in 1.1 (#961). |
 | `show_wip_at_limit` | boolean | When `true`, a swimlane row's WIP line shows a calm `at limit` reading once the row's card count exactly equals its `wip_limit` (default: `false`); the expanded column header ignores it, and the collapsed column strip shows a calm `=` cue at the limit (#972). Purely ambient — does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board.md#at-limit-wip-indicator) feature doc. Added in 1.2 (#973). |
@@ -1414,6 +1414,8 @@ On JSON import every name is matched only against the fields, labels and columns
 
 Since 1.3 (#2891), the payload also carries the board's [`card_sections`](#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`. JSON import validates it as a `PATCH` does: an unknown key, a non-boolean value or a non-object is `400` (code `invalid_import`). Keys missing from the file's object, and a file without `card_sections` (or with `null`), import as `true`. Export writes `child_cards` as the board's `cards_can_have_children`; import ignores the file's `child_cards`, whatever its value, and never fails because of it. Card values are exported whatever the switches say. A file with `dimensions` off and an entry requirement with operator `satisfied`, or a stage track, imports with `dimensions` turned back **on** and a warning in `import_summary.warnings`, rather than being refused. CSV import and export do not carry it.
 
+Since 1.3 (#2894), the payload also carries `enforce_weight_limits`, `weight_limits_suspended` and `weight_limits_restore_enforcement` (booleans), so a board whose [weight limits were switched to card counts](#weight-limits-since-13) imports switched and can still be restored. Additive: `schema_version` stays `2`, and a file without them (or with `null`) imports with weight limits enforced and not switched, as before. JSON import refuses (`400`, code `invalid_import`) a non-boolean value, `weight_limits_suspended: true` unless `enforce_weight_limits` is `false`, and `weight_limits_restore_enforcement: true` unless `weight_limits_suspended` is `true`. CSV import and export do not carry them.
+
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
 Since 1.3, each swimlane object also carries its [limits](#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids. All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
@@ -2553,7 +2555,7 @@ Turning weight off on a board that has weight limits would otherwise leave limit
 
 ### `GET /api/v1/boards/{id}/weight-limits/`
 
-Every column and swimlane with a `weight_limit`, with its card-count proposal.
+The weight limits the offered outcome acts on, each with its card-count proposal: the ones enforced now (what `card_counts` and `remove` act on), or, while the limits are switched to card counts, the ones `restore` enforces again. A stored weight limit that is not enforced (a column's, or a swimlane's that inherits the board flags, while `enforce_weight_limits` is off) is informational and not listed.
 
 ```json
 {
@@ -2586,7 +2588,7 @@ Every column and swimlane with a `weight_limit`, with its card-count proposal.
 | `limits[].proposed_wip_limit` | integer | `ceil(weight_limit / average)`, at least `1` |
 | `limits[].keeps_wip_limit` | boolean | `true` when a `wip_limit` is already set; `card_counts` keeps it |
 | `active` | boolean | Whether any weight limit is enforced now (a swimlane with its own `limit_enforcement` counts, even with `enforce_weight_limits` off) |
-| `restorable` | boolean | Whether the limits were switched to card counts and `restore` can undo it |
+| `restorable` | boolean | Whether the limits were switched to card counts and `restore` enforces at least one of them again |
 
 ### `POST /api/v1/boards/{id}/weight-limits/`
 
@@ -2596,7 +2598,7 @@ One atomic write, recorded in the board's setting changes.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `action` | string | yes | `card_counts`: the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](#card-sections-since-13) is turned off, and each limited column or swimlane with no `wip_limit` gets its `proposed_wip_limit`. `remove`: every `weight_limit` is cleared (cannot be restored; card weights are kept) and the Weight section is turned off. `restore`: only after `card_counts`; `enforce_weight_limits` and the Weight section go back on and the card-count limits are kept. |
+| `action` | string | yes | `card_counts` and `remove` act only on the weight limits enforced now. `card_counts`: the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](#card-sections-since-13) is turned off, and each enforced column or swimlane limit with no `wip_limit` gets its `proposed_wip_limit`. `remove`: the enforced weight limits are cleared (cannot be restored; card weights are kept) and the Weight section is turned off. `restore`: only after `card_counts`; the suspension ends, `enforce_weight_limits` goes back to the value it had before the switch (it stays off if it was off, and then only swimlanes with their own `limit_enforcement` enforce their weight limit again), the Weight section goes back on, and the card-count limits are kept. |
 
 **Response** `200`
 
@@ -2616,7 +2618,8 @@ One atomic write, recorded in the board's setting changes.
 | `401` | Not authenticated |
 | `403` | Not a board admin |
 | `404` | Board not found or not visible to you |
-| `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts` |
+| `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts`, or with no kept weight limit that the restore would enforce |
+| `409` | `{"code": "no_enforced_weight_limit", "detail": "..."}`: `card_counts` or `remove` when no weight limit is enforced; nothing changes |
 
 Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)).
 

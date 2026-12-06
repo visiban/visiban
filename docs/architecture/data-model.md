@@ -97,6 +97,8 @@ Board
  ├── enforce_wip_limits (bool — block card placement into over-limit columns; default true)
  ├── enforce_wip_hard (bool — hard-block mode with no admin override; default false)
  ├── enforce_weight_limits (bool — block placement or weight increases that exceed column weight budget; default true)
+ ├── weight_limits_suspended (bool, read-only — weight limits switched to card counts: every stored weight limit is inactive, a swimlane's own limit_enforcement included, while enforce_weight_limits is off; default false; 1.3+, #2894)
+ ├── weight_limits_restore_enforcement (bool, internal — enforce_weight_limits before that switch, which a restore puts back; never serialized; default false; 1.3+, #2894)
  ├── allow_assignee_override (bool — a card's assignee may force past a Block limit; default false; 1.3+, #1923)
  ├── description (text, optional — board description; blank = no description)
  ├── staleness_threshold_days (int, default 7 — number of days without card movement before a card is considered stale)
@@ -298,7 +300,7 @@ One soft limit a card was placed past with `force` (#1923): one row per `kind` t
 
 ### BoardSettingChange *(1.3+)*
 
-One change to an audited board setting (#1923, #2584): `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, or a swimlane's `limit_enforcement` (`setting` is `swimlane:<uid>:limit_enforcement`). `old_value` and `new_value` are strings (`true` / `false`, the enum value, or empty for null). A board or swimlane created with a non-default value records it as a change from the default. Rows go with the board.
+One change to an audited board setting (#1923, #2584): `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, `weight_limits_suspended` (#2894), a card section switch (`card_sections.<key>`, #2891), or a swimlane's `limit_enforcement` (`setting` is `swimlane:<uid>:limit_enforcement`). The weight-limits outcomes (#2894, `POST /boards/{id}/weight-limits/`) also write one `weight_limits` row naming the outcome (`weight` → `card_counts`, `card_counts` → `weight` for a restore, `<n>` → `removed`) and one row per column or swimlane limit they change (`column:<uid>:wip_limit`, `swimlane:<uid>:wip_limit`, `column:<uid>:weight_limit`, `swimlane:<uid>:weight_limit`). `old_value` and `new_value` are strings (`true` / `false`, the enum value, a number, or empty for null). A board or swimlane created with a non-default value records it as a change from the default. Rows go with the board.
 
 ### CardMovement
 
