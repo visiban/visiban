@@ -148,7 +148,7 @@ export function toastAnnouncement(t: ToastInput): string {
   return parts.join(" ");
 }
 
-/** Bottom of the stack first: highest priority, then newest. DOM order = Tab order. */
+/** Bottom of the stack first: highest priority, then newest. ToastRegion reverses it so the DOM runs top to bottom (= Tab order). */
 export function orderForDisplay(visible: ToastRecord[]): ToastRecord[] {
   return [...visible].sort((a, b) => toastRank(b) - toastRank(a) || b.seq - a.seq);
 }

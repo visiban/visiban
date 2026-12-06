@@ -677,11 +677,11 @@ describe('App', () => {
       const notice = await screen.findByTestId('import-notice')
       expect(notice).toHaveTextContent(NOTICE)
       // One shared region; the blocked refusal outranks the info notice, so it
-      // comes first in the DOM, which the region shows nearest its anchor.
+      // is drawn nearest the anchor (the bottom) and comes last in the DOM (#2908).
       const region = screen.getByRole('region', { name: 'Notifications' })
       expect(region).toContainElement(refusal)
       expect(region).toContainElement(notice)
-      expect(refusal.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(refusal.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     })
   })
 })
