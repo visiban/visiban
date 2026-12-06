@@ -636,24 +636,32 @@ def _read_history_start(session, root, timeout=None):
         return None
 
 
-# The one untimed read of the drill-down before the aged scenarios: a single aged request costs seconds.
+# The one untimed read of the drill-down: a single aged request costs seconds.
 _DRILL_DOWN_PROBE_TIMEOUT = 300
 
 
-def _pick_and_probe_drill_down(session, root, endpoints_for):
-    """Pick the aged board's drill-down day, read it once, and fail unless it lists cards (#2884).
+def _run_aged_scenarios(session, root, endpoints_for, measure_one, today=None):
+    """Measure the aged scenarios, failing unless the day drill-down lists cards (#2884).
 
-    *endpoints_for(day)* returns the aged scenarios for that day. Returns (day, cards, urls).
-    Pulled out of run() so --self-test can drive each path with a fake session.
+    *endpoints_for(day)* returns the aged scenarios for the day picked from the oldest movement;
+    *measure_one(name, url)* times one. Returns (day, cards, urls). The two small movements pages are
+    read first and fail the run before anything heavy is timed. The drill-down itself is read once,
+    untimed, right before aged_flow_cumulative_flow_day is measured, so it runs after
+    aged_flow_cumulative_flow and adds no heap ahead of the earlier aged scenarios, whose absolute
+    peak-RSS budgets depend on that order. Pulled out of run() so --self-test can drive each path.
     """
-    day = _history_midpoint_day(_read_history_start(session, root))
+    day = _history_midpoint_day(_read_history_start(session, root), today)
+    if day is None:
+        _check_drill_down_lists_cards(day, None)  # raises: no day could be picked
     urls = endpoints_for(day)
-    body = None
-    if day is not None:
-        probe = session.get(urls["aged_flow_cumulative_flow_day"], timeout=_DRILL_DOWN_PROBE_TIMEOUT)
-        probe.raise_for_status()
-        body = probe.json()
-    return day, _check_drill_down_lists_cards(day, body), urls
+    cards = None
+    for name, url in urls.items():
+        if name == "aged_flow_cumulative_flow_day":
+            probe = session.get(url, timeout=_DRILL_DOWN_PROBE_TIMEOUT)
+            probe.raise_for_status()
+            cards = _check_drill_down_lists_cards(day, probe.json())
+        measure_one(name, url)
+    return day, cards, urls
 
 
 def _check_drill_down_lists_cards(day, body):
@@ -1190,7 +1198,12 @@ def _self_test():
     if list(aged) != _expected_order:
         failures.append(f"_aged_endpoints scenario order changed: {list(aged)} (#2884)")
     class _DayRows:
-        """A fake aged board: *cards* uids listed on the drill-down day, *count* movements."""
+        """A fake aged board: *cards* uids listed on the drill-down day, *count* movements.
+
+        It answers only ``movements/`` (the count) and ``movements/?offset=<count-1>`` (the oldest
+        row); the newest row, any other offset and any other URL raise, so reading the wrong movement
+        fails instead of passing quietly.
+        """
         def __init__(self, count, cards):
             self.count, self.cards, self.urls = count, cards, []
         def get(self, url, timeout=None):
@@ -1201,17 +1214,40 @@ def _self_test():
                 def json(self):
                     if "cumulative-flow" in url:
                         return {"columns": [{"card_uids": ["c"] * outer.cards}]}
-                    return {"count": outer.count} if url.endswith("/movements/") \
-                        else {"results": [{"moved_at": "2025-01-01T10:00:00Z"}]}
+                    if url.endswith("/movements/"):
+                        return {"count": outer.count}
+                    if url.endswith(f"/movements/?offset={outer.count - 1}"):
+                        return {"results": [{"moved_at": "2025-01-01T10:00:00Z"}]}
+                    raise AssertionError(f"unexpected read {url}")
             return _R()
-    def _pp(session):
-        return _pick_and_probe_drill_down(session, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d))
+    _today = datetime(2025, 4, 1).date()
+    def _pp(session, seen=None):
+        seen = [] if seen is None else seen
+        return _run_aged_scenarios(session, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+                                   lambda name, url: (seen.append(name), session.get(url)), _today)
     _ok = _DayRows(5, 3)
-    _day, _n, _urls = _pp(_ok)
-    if _n != 3 or not _day or _urls["aged_flow_cumulative_flow_day"].split("date=")[1] != _day \
-            or _ok.urls[-1][1] != _DRILL_DOWN_PROBE_TIMEOUT \
-            or {t for u, t in _ok.urls if "/movements/" in u} != {EXIT_FIXTURE_TIMEOUT_SECONDS}:
+    _seen = []
+    _day, _n, _urls = _pp(_ok, _seen)
+    _want = _history_midpoint_day("2025-01-01T10:00:00Z", today=_today)
+    _probe = f"http://x/api/v1/boards/7/metrics/cumulative-flow/?date={_want}"
+    _reads = [u for u, t in _ok.urls]
+    _first_agg = _reads.index("http://x/api/v1/boards/7/metrics/cumulative-flow/")
+    if _n != 3 or _day != _want or _urls["aged_flow_cumulative_flow_day"] != _probe \
+            or _ok.urls[:2] != [("http://x/api/v1/boards/7/movements/", EXIT_FIXTURE_TIMEOUT_SECONDS),
+                                ("http://x/api/v1/boards/7/movements/?offset=4", EXIT_FIXTURE_TIMEOUT_SECONDS)] \
+            or _ok.urls[_reads.index(_probe)][1] != _DRILL_DOWN_PROBE_TIMEOUT \
+            or not _first_agg < _reads.index(_probe) \
+            or _seen != list(_urls):
         failures.append(f"nightly drill-down: a listed day did not pass with the probe timeouts: {_day, _n, _ok.urls}")
+    # The untimed drill-down read comes after the aged_flow_cumulative_flow request and before the day is
+    # measured, so it adds no heap ahead of the earlier aged scenarios (#2884).
+    _log = _DayRows(5, 3)
+    _run_aged_scenarios(_log, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+                        lambda name, url: _log.get(url), _today)
+    _log_urls = [u for u, t in _log.urls]
+    if _log_urls.index(_probe) != _log_urls.index("http://x/api/v1/boards/7/metrics/cumulative-flow/") + 1 \
+            or _log_urls.count(_probe) != 2:
+        failures.append(f"nightly drill-down: the drill-down read is not right after aged_flow_cumulative_flow: {_log_urls}")
     for _label, _sess in (("an empty day", _DayRows(5, 0)), ("an unreadable history", _DayRows(0, 3))):
         if not isinstance(_raises(_pp, _sess), str):
             failures.append(f"nightly drill-down: {_label} did not fail the run (#2884)")
@@ -3759,16 +3795,16 @@ def run(args):
                     args.aged_iterations, args.aged_warmup)
         # Few iterations: each aged request costs seconds, and p95 over ten samples is
         # the slowest one, which is what a "does it still fit" gate wants anyway.
-        # Fails before the aged scenarios are timed (the earlier boards' scenarios are measured by now,
-        # but no artifact is written): an empty drill-down is a failed fixture, not a fast read (#2884).
-        drill_day, drill_cards, aged_urls = _pick_and_probe_drill_down(
+        # The drill-down day comes from the seeded history and is read once, untimed, just before
+        # aged_flow_cumulative_flow_day is measured; an empty one fails the run there, not a fast read (#2884).
+        drill_day, drill_cards, _aged_urls = _run_aged_scenarios(
             analytics_session, f"{base_url}/api/v1/boards/{aged_board['id']}",
-            lambda day: _aged_endpoints(base_url, aged_board["id"], day))
+            lambda day: _aged_endpoints(base_url, aged_board["id"], day),
+            lambda name, url: measure(
+                name, lambda: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
+                args.aged_iterations, args.aged_warmup))
         fixture["aged_drill_down_day"] = drill_day
         fixture["aged_drill_down_cards"] = drill_cards
-        for name, url in aged_urls.items():
-            measure(name, lambda url=url: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
-                    args.aged_iterations, args.aged_warmup)
         measure(
             "aged_analytics_overview",
             lambda: _fan_out_samples(dict(analytics_session.headers), _overview_urls(base_url, aged_board["id"]),
