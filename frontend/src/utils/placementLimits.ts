@@ -48,6 +48,15 @@ export function columnLimitModes(flags: LimitFlags): Modes {
   };
 }
 
+/**
+ * #2894: mirrors `Board.save`: a write that turns `enforce_weight_limits` on
+ * over a switch to card counts ends the switch and turns the Weight card
+ * section back on in the same write, so the limits it enforces are visible.
+ */
+export function endsWeightLimitsSwitch(flags: LimitFlags, patch: { enforce_weight_limits?: unknown }): boolean {
+  return patch.enforce_weight_limits === true && flags.weight_limits_suspended === true;
+}
+
 /** #2894: mirrors `services/cards.py::_weight_limits_suspended`. */
 export function weightLimitsSuspended(flags: LimitFlags): boolean {
   return flags.weight_limits_suspended === true && !flags.enforce_weight_limits;
