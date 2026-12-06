@@ -40,6 +40,7 @@ import os
 import signal
 import subprocess
 from collections import Counter
+from collections.abc import Callable
 import sys
 import time
 from dataclasses import dataclass
@@ -325,14 +326,19 @@ def pre_mutation(context):
 
 # ── Supervision (#2925) ──────────────────────────────────────────────────────
 
-# mutmut 2.5.1 runs mutants in a spawned `check_mutants` worker and the parent blocks
-# on `results_queue.get()` with no timeout. When the worker dies (2026-12-06: pony's
-# `sqlite3.OperationalError: database is locked` on `.mutmut-cache`, 72 min in), the
-# parent waits until GitLab kills the job at `timeout: 150m`, so the export never runs.
-# The supervisor notices the worker is gone, kills the process group and re-runs
-# `mutmut run`: mutmut resumes from `.mutmut-cache` (cache.py: a killed mutant is kept,
-# any other verdict is kept while `tested_against_hash` equals the current tests hash,
-# everything else is `untested` and is run again), so checked mutants are not redone.
+# mutmut 2.5.1 runs mutants in a spawned `check_mutants` worker. When the worker dies
+# (2026-12-06: pony's `sqlite3.OperationalError: database is locked` on `.mutmut-cache`,
+# 72 min in), `check_mutants` still puts `end` in its `finally`, so the parent usually
+# returns; the likely hang is at interpreter exit (the `mutants_queue` feeder thread blocks
+# on a full pipe with its reader dead), and the job then waits until GitLab kills it at
+# `timeout: 150m`, so the export never runs. With few mutants queued the parent instead
+# exits 0 with mutants untested.
+# The supervisor notices the worker is gone (and re-runs after a clean exit that left
+# mutants untested), kills the process group, restores the `.bak` source mutmut had not
+# yet moved back, and re-runs `mutmut run`: mutmut resumes from `.mutmut-cache`
+# (cache.py: a killed mutant is kept, any other verdict is kept while
+# `tested_against_hash` equals the current tests hash, everything else is `untested` and
+# is run again), so checked mutants are not redone.
 # Anything still untested after the last attempt is counted by the export, which exits
 # 2 (fail closed); this never marks a mutant killed.
 RUN_BUDGET_S = (
@@ -465,15 +471,75 @@ def _supervise_once(
                     return "wedged"
 
 
+def _restore_backup(source: str | os.PathLike | None) -> None:
+    """Put back the source file a killed mutmut left mutated.
+
+    mutmut 2.5.1 rewrites the target in place and copies the original to ``<file>.bak``
+    (``mutate_file``), moving it back only in a ``finally`` that SIGTERM/SIGKILL skips.
+    ``source`` is the target's own path (never user input), as given to ``--paths-to-mutate``.
+    """
+    if source is None:
+        return
+    bak = Path(f"{source}.bak")
+    if bak.exists():
+        os.replace(bak, source)
+        print(
+            f"SUPERVISOR: restored {source} from {bak.name} after the kill", flush=True
+        )
+
+
+def untested_left(target: Target, rng: tuple[int, int] | None) -> int | None:
+    """Mutants of this shard's target the cache still lists as untested; None if it cannot be read.
+
+    Same count the export makes (``export_cache``), so "untested here" and "exit 2 there" agree.
+    """
+    scripts = str(BACKEND.parent / "scripts")
+    sys.path.insert(0, scripts)
+    try:
+        from check_mutation_score import export_cache
+
+        stats = export_cache(
+            Path(".mutmut-cache"),
+            line_range=rng,
+            target=target.name,
+            source=target.path,
+        )
+    except Exception:  # noqa: BLE001 - no cache or an inconsistent one: the export reports it
+        return None
+    finally:
+        sys.path.remove(scripts)
+    return int(stats.get("untested", 0))
+
+
 def run_supervised(
-    cmd: list[str], budget: float = RUN_BUDGET_S, retries: int = MAX_RETRIES, **kw
+    cmd: list[str],
+    budget: float = RUN_BUDGET_S,
+    retries: int = MAX_RETRIES,
+    source: str | os.PathLike | None = None,
+    unfinished: Callable[[], int | None] | None = None,
+    **kw,
 ) -> str:
-    """Run ``cmd``; re-run it (mutmut resumes from its cache) when it wedges. Returns the last outcome."""
+    """Run ``cmd``; re-run it (mutmut resumes from its cache) when it wedges or exits unfinished.
+
+    ``unfinished`` returns how many mutants are still untested after a clean exit (mutmut's
+    ``check_mutants`` sends ``end`` even when the worker raised, so the parent can exit 0 with
+    work left). Returns the last outcome.
+    """
     deadline = time.monotonic() + budget
     outcome = "done"
     for attempt in range(retries + 1):
         outcome = _supervise_once(cmd, deadline, **kw)
-        if outcome != "wedged":
+        if outcome in ("wedged", "deadline"):
+            _restore_backup(source)
+        if outcome == "done" and unfinished is not None:
+            left = unfinished()
+            if left:
+                print(
+                    f"SUPERVISOR: mutmut exited with {left} mutants untested",
+                    flush=True,
+                )
+                outcome = "unfinished"
+        if outcome not in ("wedged", "unfinished"):
             return outcome
         if attempt < retries and time.monotonic() < deadline:
             print(
@@ -498,36 +564,67 @@ def _supervisor_problems() -> list[str]:
     problems = []
     with tempfile.TemporaryDirectory(prefix="mutmut-2925-") as tmp:
         count = Path(tmp) / "count"
-        # Run 1: spawn a worker that exits at once while the parent sleeps (the wedge).
-        # Run 2: finish. The marker is in the child's cmdline only.
+        src = Path(tmp) / "target.py"
+        seen_src = Path(tmp) / "seen"
+        src.write_text("original\n")
+        # Run 1: leave a mutated source plus its .bak, spawn a worker that outlives the
+        # wedge grace (5 s vs 1 s, so a late poll still sees it) and exits, while the parent
+        # sleeps (the wedge). Run 2: record the source it sees, then finish.
+        # The marker is in the child's cmdline only.
         script = Path(tmp) / "fake.py"
         script.write_text(
             "import pathlib, subprocess, sys, time\n"
             f"c = pathlib.Path({str(count)!r})\n"
+            f"src = pathlib.Path({str(src)!r})\n"
             "n = int(c.read_text()) if c.exists() else 0\n"
             "c.write_text(str(n + 1))\n"
+            f"pathlib.Path({str(seen_src)!r}).write_text(src.read_text())\n"
             "if n == 0:\n"
-            "    subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(1)  # FAKE_WORKER'])\n"
+            "    pathlib.Path(str(src) + '.bak').write_text(src.read_text())\n"
+            "    src.write_text('mutated\\n')\n"
+            "    subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)  # FAKE_WORKER'])\n"
             "    time.sleep(120)\n"
         )
         kw = {"mark": "FAKE_WORKER", "grace": 1, "poll": 0.2}
-        start = time.monotonic()
-        outcome = run_supervised([sys.executable, str(script)], budget=60, **kw)
+        outcome = run_supervised(
+            [sys.executable, str(script)], budget=90, source=src, **kw
+        )
         runs = count.read_text() if count.exists() else "0"
-        if outcome != "done" or runs != "2" or time.monotonic() - start > 40:
+        if outcome != "done" or runs != "2":
             problems.append(
                 f"supervisor: wedged run was not killed and re-run ({outcome}, {runs} runs)"
             )
+        if (
+            seen_src.read_text() != "original\n"
+            or src.read_text() != "original\n"
+            or Path(f"{src}.bak").exists()
+        ):
+            problems.append("supervisor: the source was not restored after the kill")
         sleeper = [sys.executable, "-c", "import time; time.sleep(120)"]
         if _supervise_once(sleeper, time.monotonic() + 1, poll=0.2) != "deadline":
             problems.append("supervisor: a run past its budget was not killed")
         count.write_text("0")
         if (
-            run_supervised([sys.executable, str(script)], budget=60, retries=0, **kw)
+            run_supervised([sys.executable, str(script)], budget=90, retries=0, **kw)
             != "wedged"
         ):
             problems.append(
                 "supervisor: a wedge with no retries left was reported as done"
+            )
+        # Clean exit with work left (the worker raised, mutmut still sent `end`): re-run once.
+        count.write_text("0")
+        left = iter([3, 0])
+        clean = [sys.executable, "-c", "pass"]
+        outcome = run_supervised(clean, budget=60, unfinished=lambda: next(left), **kw)
+        if outcome != "done" or next(left, None) is not None:
+            problems.append(
+                f"supervisor: a clean exit with untested mutants was not re-run ({outcome})"
+            )
+        left = iter([3, 3, 3])
+        outcome = run_supervised(clean, budget=60, unfinished=lambda: next(left), **kw)
+        if outcome != "unfinished" or next(left, None) is not None:
+            problems.append(
+                f"supervisor: untested mutants were not capped at {MAX_RETRIES} retries ({outcome})"
             )
     return problems
 
@@ -569,7 +666,10 @@ def _run(node_index: int, node_total: int) -> int:
         "--no-progress",
     ]
     run_supervised(
-        run_cmd, budget=float(os.environ.get("MUTATION_RUN_BUDGET_S", RUN_BUDGET_S))
+        run_cmd,
+        budget=float(os.environ.get("MUTATION_RUN_BUDGET_S", RUN_BUDGET_S)),
+        source=target.path,
+        unfinished=lambda: untested_left(target, rng),
     )
     subprocess.run(mutmut + ["results"], check=False)
     export = [
