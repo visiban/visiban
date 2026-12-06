@@ -42,6 +42,8 @@ import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
+import { cardPickupSentence, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
+import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
 import PolicyConfirmModal from "./PolicyConfirmModal";
@@ -3385,6 +3387,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
     [hiddenColumnIds, collapsedColumnIds, collapsedSwimlaneIds, showSubColumns],
   );
+  // Drop forecast (#2930): when a card drag starts, every drawn cell that would refuse the card,
+  // looked up by the cells (never recomputed per cell or per pointer move). Drawn = the same
+  // hidden / collapsed rule as above, so the marks and the announced count match the screen.
+  const forecastAxes = useMemo(
+    () => drawnForecastAxes(board.columns, renderedLanes, cardStepDrawn),
+    [board.columns, renderedLanes, cardStepDrawn],
+  );
+  const dropForecast = useDropForecast(board, activeCard?.id, forecastAxes.columns, forecastAxes.lanes);
   const gridTracks = useMemo<BoardTrack[]>(
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
@@ -3552,9 +3562,44 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setActiveSwimlane(swim);
       if (swim) setDndAnnouncement(`Swimlane '${swim.name}' picked up`);
     } else {
-      const card = board.cards.find((c) => c.id === Number(id)) ?? null;
-      setActiveCard(card);
-      if (card) setDndAnnouncement(`Card '${card.title}' picked up`);
+      // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
+      // the forecast for this card exists.
+      setActiveCard(board.cards.find((c) => c.id === Number(id)) ?? null);
+    }
+  };
+
+  // Pickup announcement (#2930): "Card 'T' picked up. 2 columns will refuse it." Once per pickup
+  // (keyed on the card id): a socket update that recomputes the forecast mid-drag does not repeat it.
+  const announcedPickupRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!activeCard) {
+      announcedPickupRef.current = null;
+      return;
+    }
+    if (announcedPickupRef.current === activeCard.id) return;
+    announcedPickupRef.current = activeCard.id;
+    const summary = summarizeForecast(dropForecast, forecastAxes.columns, forecastAxes.lanes, { column: activeCard.column, swimlane: activeCard.swimlane });
+    const viewerCanOverride = canOverride(overrideEligibility({
+      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      userId: currentUser?.id,
+      allowAssigneeOverride: board.allow_assignee_override,
+      card: activeCard,
+    }));
+    setDndAnnouncement(cardPickupSentence(activeCard.title, forecastPickupClause(summary, dropForecast, viewerCanOverride)));
+  }, [activeCard, dropForecast, forecastAxes, currentUser, board.current_user_role, board.allow_assignee_override]);
+
+  // One reset for every way a drag ends (drop, cancel, Escape, the paused-move cancel in
+  // handleDragEnd): clears the drag state that the drop forecast, the hover highlight and the drag
+  // overlay derive from, and the hover throttle. It does not touch the live region: each caller says
+  // what happened after calling it.
+  const resetDragState = () => {
+    setActiveCard(null);
+    setActiveColumn(null);
+    setActiveSwimlane(null);
+    setHoveredSepIndex(null);
+    if (dndHoverThrottleRef.current) {
+      clearTimeout(dndHoverThrottleRef.current);
+      dndHoverThrottleRef.current = null;
     }
   };
 
@@ -3608,23 +3653,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // lane stays collapsed under a lane drag, and the drag overlay stays on screen.
   const handleDragCancel = () => {
     const wasCard = activeCard !== null;
-    setActiveColumn(null);
-    setActiveSwimlane(null);
-    setActiveCard(null);
-    if (dndHoverThrottleRef.current) {
-      clearTimeout(dndHoverThrottleRef.current);
-      dndHoverThrottleRef.current = null;
-    }
+    resetDragState();
     setDndAnnouncement(wasCard ? "Move canceled, card returned to original position" : "Move canceled");
   };
 
   const handleDragEnd = (e: DragEndEvent) => {
     const { over, active } = e;
     const activeId = String(active.id);
+    const draggedColumn = activeColumn;
+    resetDragState();
 
     if (activeId.startsWith("col:")) {
-      const draggedColumn = activeColumn;
-      setActiveColumn(null);
       if (!over) return;
       const overId = String(over.id);
 
@@ -3652,7 +3691,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
 
     if (activeId.startsWith("swim:")) {
-      setActiveSwimlane(null);
       if (!over) return;
       const overId = String(over.id);
 
@@ -3677,7 +3715,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return;
     }
 
-    setActiveCard(null);
     if (!over) {
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
@@ -5002,7 +5039,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       boardColors={boardColors}
                       showWipAtLimit={board.show_wip_at_limit}
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
-                      getDropVerdict={getDropVerdict}
+                      dropForecast={dropForecast}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
                     />

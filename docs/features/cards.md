@@ -147,6 +147,8 @@ Every drag that changes column or swimlane creates a `CardMovement` audit record
 
 While you drag, the card tilts slightly and lifts, and the cell under it gets a dashed outline and tint. A cell that would go over a limit shows the reason in text before you drop. With reduced motion turned on in your system settings, the tilt and lift are dropped.
 
+As soon as you pick a card up, every cell that would refuse it is marked with a light amber fill and a short reason, such as **⚠ WIP 5/5** or **⚠ 2 unmet** (⛔ for a hard limit that no one can override), so you can see where it can't go without hovering over each cell. Cells that would only warn are not marked. When you move over a marked cell, it shows the full reason. With the keyboard, the pickup announcement says how many will refuse it, for example "Card 'Fix login' picked up. 2 columns will refuse it." This is a prediction: the board still checks the move when you drop, and if it is refused you get the same message as before.
+
 ### Touch screens
 
 > **Changed in 1.2** — on a tablet, **press and hold** a card for about a quarter of a second, then drag it. A quick swipe scrolls the board instead, so you can still pan a wide board with one finger. The same press-and-hold picks up a column header or swimlane handle (board admins) and reorders custom fields in Board Settings.

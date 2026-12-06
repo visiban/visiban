@@ -164,9 +164,9 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder }: { swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast }: { dropForecast?: ReadonlyMap<string, unknown>; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
-      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)}>
+      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')}>
         {swimlane.name}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
@@ -2584,6 +2584,84 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       hover(1, 'cell:11:20')
       expect(screen.getByText("Over column 'Done', swimlane 'Customer A'")).toBeInTheDocument()
+    })
+  })
+
+  // #2930: a card drag marks every refusing cell from the start, and the
+  // pickup announcement counts them.
+  describe('drop forecast at drag start (#2930)', () => {
+    const card = (id: number, column: number, swimlane: number) => ({
+      id, uid: `carduid${id}`, column, swimlane, title: `Card ${id}`,
+      description: '', priority: 'medium' as const, assignee: null,
+      labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+      created_at: '', updated_at: '', last_moved_at: null, attachment_count: 0, checklist_total: 0,
+      checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+      custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    })
+    const lanes = (mode: 'block' | 'hard') => [
+      { id: 20, uid: 'laneuid00001', name: 'Customer A', position: 0, color: '#6B7280', is_collapsed: false, created_at: '', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null },
+      { id: 21, uid: 'laneuid00002', name: 'Payouts', position: 1, color: '#6B7280', is_collapsed: false, created_at: '', wip_limit: 1, weight_limit: null, limit_enforcement: mode, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null },
+      // A third, open lane, so the card's own column is not refused everywhere but its own cell.
+      { id: 22, uid: 'laneuid00003', name: 'Customer B', position: 2, color: '#6B7280', is_collapsed: false, created_at: '', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null },
+    ]
+    const marks = () => screen.getByTestId('swim-21').getAttribute('data-drop-forecast')
+    const marksA = () => screen.getByTestId('swim-20').getAttribute('data-drop-forecast')
+    const start = () => act(() => { capturedOnDragStart!({ active: { id: 1 } } as unknown as DragStartEvent) })
+    const renderBoard = (mode: 'block' | 'hard' = 'block', role = 'admin') => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: lanes(mode), cards: [card(1, 10, 20), card(2, 11, 21)], current_user_role: role as 'admin' }) })
+      return render(<BoardView {...defaultProps()} />)
+    }
+
+    it('marks every refusing cell before any hover, never the origin, and nothing while idle', () => {
+      renderBoard()
+      expect(marks()).toBe('')
+      start()
+      // Payouts' WIP limit refuses both of its cells; Customer A (the card's own lane) is open.
+      expect(marks()).toBe('10:21,11:21')
+      expect(marksA()).toBe('10:21,11:21') // one map, shared by every row
+      expect(screen.getByText("Card 'Card 1' picked up. 1 swimlane will refuse it. You can override.")).toBeInTheDocument()
+    })
+
+    it('no override suffix for a viewer who cannot override, nor for a hard limit', () => {
+      const { unmount } = renderBoard('block', 'member')
+      start()
+      expect(screen.getByText("Card 'Card 1' picked up. 1 swimlane will refuse it.")).toBeInTheDocument()
+      unmount()
+      renderBoard('hard', 'admin')
+      start()
+      expect(screen.getByText("Card 'Card 1' picked up. 1 swimlane will refuse it.")).toBeInTheDocument()
+    })
+
+    it('no count clause when nothing refuses', () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card(1, 10, 20)] }) })
+      render(<BoardView {...defaultProps()} />)
+      start()
+      expect(screen.getByText("Card 'Card 1' picked up.")).toBeInTheDocument()
+    })
+
+    it('the marks clear on drop, on cancel (Escape) and on a drop canceled while moves are paused', () => {
+      const dropEvent = { active: { id: 1, data: { current: {} }, rect: { current: { translated: null, initial: null } } }, over: null, delta: { x: 0, y: 0 } } as unknown as DragEndEvent
+      const { rerender } = renderBoard()
+      start()
+      expect(marks()).not.toBe('')
+      act(() => { capturedOnDragEnd!(dropEvent) })
+      expect(marks()).toBe('')
+      start()
+      expect(marks()).not.toBe('')
+      act(() => { capturedOnDragCancel!() })
+      expect(marks()).toBe('')
+      expect(screen.getByText('Move canceled, card returned to original position')).toBeInTheDocument()
+      start()
+      expect(marks()).not.toBe('')
+      mockSocketStatus = 'reconnecting'
+      try {
+        rerender(<BoardView {...defaultProps()} />)
+        act(() => { capturedOnDragEnd!({ ...dropEvent, over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } } } as unknown as DragEndEvent) })
+        expect(marks()).toBe('')
+        expect(screen.getByText('Move canceled, moves are paused while the board is offline')).toBeInTheDocument()
+      } finally {
+        mockSocketStatus = 'connected'
+      }
     })
   })
 

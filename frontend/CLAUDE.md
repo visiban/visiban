@@ -202,7 +202,8 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **View menu rows (#2388, #2390)** — Boolean View menu options are native checkboxes, label left and box right. → `frontend/ui-conventions/board-grid.md`
 - **Column policy editor and confirm-on-entry checklist (#1101)** — `EditColumnModal` has Settings, Stage and Policy tabs; the confirm-on-entry checklist rules. → `frontend/ui-conventions/board-grid.md`
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
-- **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal. → `frontend/ui-conventions/board-grid.md`
+- **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal; the drop forecast marks every refusing cell from drag start (#2930). → `frontend/ui-conventions/board-grid.md`
+- **Board drag state (#2930, #2885, #2931)** — One `resetDragState()` for every drag end, one stable prop per drag cue on `SwimlaneRow`, and the z-order of separator and cell cues. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
 
