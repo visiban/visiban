@@ -898,7 +898,8 @@ test.describe('phone card detail panel (#2377)', () => {
       const t = page.getByRole('button', { name }).first()
       if (await t.count() && (await t.getAttribute('aria-expanded')) !== 'true') await t.tap()
     }
-    await expect(page.getByText('First item')).toBeVisible()
+    // The Next action panel repeats the first open item (#2893), so scope to the checklist row.
+    await expect(page.locator('span').filter({ hasText: /^First item$/ })).toBeVisible()
     expect(await sweep()).toEqual([])
     // The block form (Details tab), then the Comments and History tabs.
     await panel.getByRole('button', { name: 'Block…' }).tap()

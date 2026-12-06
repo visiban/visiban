@@ -215,6 +215,10 @@ test.describe('Custom color picker in the card sheet (#2095)', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openLabelRow(page, 'Half typed')
     const sheet = page.getByRole('dialog').filter({ has: page.getByRole('textbox', { name: 'New label name' }) })
+    // Settle the sheet's scroll before the press: click() scrolls the trigger into view first, and
+    // that scroll event lands a frame after the picker opens, which dismisses it (outer scroll closes the panel).
+    await trigger(page).scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
     await trigger(page).click()
     await expect(panel(page)).toBeVisible()
     // Outside the sheet AND the picker by hit-test, not a fixed point: the sheet may use the

@@ -132,7 +132,7 @@ export function NextActionPanel({ action, typed, canEdit, loading, onSave, onChe
               type="button"
               aria-label={typed ? "Edit next action" : "Add next action"}
               onClick={() => setEditing(true)}
-              className="shrink-0 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis max-sm:min-h-11"
+              className="shrink-0 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
             >
               {typed ? "Edit" : "Add"}
             </button>
