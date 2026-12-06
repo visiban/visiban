@@ -94,5 +94,14 @@ describe('RowSeparator', () => {
     expect(line.className).toContain('z-[11]')
     expect(line.firstElementChild).toHaveStyle({ gridColumn: '1 / -1' })
     expect(screen.getByTestId('lane-drop-label')).toHaveTextContent('Drop here: 2nd of 5')
+    expect(screen.getByTestId('lane-drop-label').className).toContain('-translate-y-1/2')
+  })
+
+  // The first slot sits under the sticky column header, which would clip a label centered on the line.
+  it('keeps the first-slot label inside the separator instead of centering it on the top edge', () => {
+    render(<RowSeparator isAdmin onInsert={vi.fn()} gridTemplate="16px 1fr 1fr" columnCount={2} dropLabel="Drop here: 1st of 5" dropLabelFirst />)
+    const label = screen.getByTestId('lane-drop-label')
+    expect(label.className).toContain('top-0')
+    expect(label.className).not.toContain('-translate-y-1/2')
   })
 })

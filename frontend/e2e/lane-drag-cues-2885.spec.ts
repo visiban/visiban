@@ -59,6 +59,10 @@ test.describe('lane drag cues (#2885)', () => {
     const to = await center(page, 'Reorder Acme')
     await page.mouse.move(to.x, to.y, { steps: 8 })
     await expect(page.getByTestId('lane-drop-label')).toHaveText('Drop here: 1st of 3')
+    // The first slot sits right under the sticky column header (z-25): the label must not poke up under it.
+    const labelBox = (await page.getByTestId('lane-drop-label').boundingBox())!
+    const headerBottom = await page.evaluate(() => document.querySelector('[class*="sticky"][class*="z-[25]"]')!.getBoundingClientRect().bottom)
+    expect(labelBox.y).toBeGreaterThanOrEqual(headerBottom - 0.5)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('lane-drop-line')).toHaveCount(0)
     await expect(page.getByTestId('lane-old-slot')).toHaveCount(0)

@@ -21,9 +21,11 @@ interface Props {
   hoveredSepIndex?: number | null;
   /** Lane drag (#2885): the drop line for a lane dropped at this slot, with its label. Absent: no line. */
   dropLabel?: string | null;
+  /** First slot: nothing but the sticky column header sits above it, which would clip the label's top. */
+  dropLabelFirst?: boolean;
 }
 
-export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeight, gridTemplate, columnCount = 0, hoveredSepIndex, dropLabel }: Props) {
+export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeight, gridTemplate, columnCount = 0, hoveredSepIndex, dropLabel, dropLabelFirst }: Props) {
   const [hovered, setHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startY: number; startHeight: number; dragging: boolean } | null>(null);
@@ -89,7 +91,7 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
             <span className="w-2 h-2 rounded-full bg-info shrink-0" />
             <span className="h-0.5 flex-1 bg-info" />
             <span className="w-2 h-2 rounded-full bg-info shrink-0" />
-            <span className="absolute left-6 top-1/2 -translate-y-1/2 bg-canvas border border-info rounded px-1.5 py-0.5 text-xs font-medium text-fg shadow whitespace-nowrap" data-testid="lane-drop-label">{dropLabel}</span>
+            <span className={`absolute left-6 ${dropLabelFirst ? "top-0" : "top-1/2 -translate-y-1/2"} bg-canvas border border-info rounded px-1.5 py-0.5 text-xs font-medium text-fg shadow whitespace-nowrap`} data-testid="lane-drop-label">{dropLabel}</span>
           </div>
         </div>
       )}

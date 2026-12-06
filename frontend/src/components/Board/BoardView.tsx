@@ -5016,6 +5016,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       columnCount={board.columns.length}
                       hoveredSepIndex={hoveredSepIndex}
                       dropLabel={laneDrop && laneDrop.beforeLaneId === swimlane.id ? laneDropLabel(laneDrop) : null}
+                      dropLabelFirst={idx === 0}
                     />
                     <SwimlaneRow
                       healthAutoEnabled={board.health_auto_enabled}
