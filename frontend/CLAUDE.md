@@ -210,6 +210,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 
 Card density, system signals, card-face chips and links, thresholds, bulk actions and the context menu.
 
+- **Card face: six slots (#2887 slice 1, #2892)** — Fixed slots, density budgets and cut order, the one-lead attention ladder, priority chip, owner last, weight only under an active limit. → `frontend/ui-conventions/cards.md`
 - **Card density (#961)** — The admin `card_density` setting picks one of three card-face tiers and what each one renders. → `frontend/ui-conventions/cards.md`
 - **System signals (#2046)** — Reserved system-signal vocabulary (blocked, overdue, over limit) that user choice colors cannot reuse. → `frontend/ui-conventions/cards.md`
 - **Cards** — Card face rules: lane-team pre-assignment, chips, peek, aging, blocked state and the phone layout. → `frontend/ui-conventions/cards.md`

@@ -3709,7 +3709,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const cardSections = useResolvedCardSections(board.card_sections);
   // #2887: cards show weight only while a limit that uses it is enforced (columns already loaded).
   const weightLimitActive = useMemo(
-    () => hasActiveWeightLimit(board, board.columns, board.swimlanes),
+    () => hasActiveWeightLimit(
+      { enforce_wip_limits: board.enforce_wip_limits, enforce_wip_hard: board.enforce_wip_hard, enforce_weight_limits: board.enforce_weight_limits },
+      board.columns,
+      board.swimlanes,
+    ),
     [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
   );
   const overflowItems: OverflowItem[] = useMemo(() => {

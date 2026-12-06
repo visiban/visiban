@@ -749,7 +749,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       </span>
     );
   };
-  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).map(secondaryGlyph);
+  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).map((k) => secondaryGlyph(k));
   const weightNode = showWeight ? (
     <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`} data-testid="card-weight">
       <span className="sr-only">Weight </span>{card.weight}
@@ -1367,7 +1367,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
               <>
                 {leadNode(true)}
                 {secondaryGlyphs}
-                {pinnedFields.filter((d) => d.id === denseFieldId).map(renderPinnedChip)}
+                {pinnedFields.filter((d) => d.id === denseFieldId).map((d) => renderPinnedChip(d))}
               </>
             )}
 
