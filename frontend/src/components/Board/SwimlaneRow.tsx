@@ -465,7 +465,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               // without hover.
               // #2926: the non-admin name is focusable (tabIndex 0, it opens the name tooltip), so it draws the
               // focus ring; p-0.5 -m-0.5 keeps the ring inside the clip box. The admin rename button has its own.
-              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full ${isAdmin ? "" : "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"}`}
+              // #2940: no max-w-full here. The wrapper is only as wide as the text (the margins cancel the
+              // padding), so a 100% cap on this border box left the text 4px short and every short name read
+              // "North Ame…". The wrapper's own min-w-0 max-w-full is the cap: when the band runs out of room
+              // the wrapper shrinks and this min-w-0 flex item shrinks and truncates with it.
+              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate ${isAdmin ? "" : "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
               tabIndex={isAdmin ? undefined : 0}

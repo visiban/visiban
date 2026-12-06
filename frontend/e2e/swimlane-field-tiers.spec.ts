@@ -40,6 +40,38 @@ for (const role of ['admin', 'member'] as const) {
   })
 }
 
+// #2940 — a short lane name reads in full on the band, with or without Band fields, for the admin's
+// rename button and the member's plain name. The `swimlane-name` span's `p-0.5 -m-0.5` (focus ring room)
+// once met `max-w-full` inside the tooltip wrapper, which is only as wide as the text: the span's border
+// box was capped at the text width and its content came out 4px short, so "North America" read "North Ame…".
+for (const role of ['admin', 'member'] as const) {
+  for (const withBand of [true, false]) {
+    test(`a short lane name is not truncated for a ${role}, ${withBand ? 'with' : 'without'} Band fields (#2940)`, async ({ page }) => {
+      const board = {
+        ...BOARD_FULL,
+        current_user_role: role,
+        lane_details_cap: 6,
+        swimlane_custom_field_definitions: withBand ? [def(91, 'Regional VP', 0, 'band')] : [],
+        swimlanes: [{ ...SWIMLANE, name: 'North America', custom_field_values: withBand ? [{ field_definition: 91, value: 'Avery Brooks' }] : [] }],
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await routeAuth(page)
+      await routeBoard(page, board as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+      const band = page.getByTestId('swimlane-band')
+      if (withBand) await expect(band.getByTestId('swimlane-band-fields')).toContainText('Avery Brooks')
+      const name = band.getByTestId('swimlane-name')
+      // The element that truncates: the rename button for an admin, the name span for everyone else.
+      const clipper = role === 'admin' ? name.getByRole('button', { name: /North America/ }) : name
+      const { scroll, client } = await clipper.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+      expect(scroll).toBeLessThanOrEqual(client)
+      expect(Math.round((await band.boundingBox())!.height)).toBe(38)
+    })
+  }
+}
+
 // #2940 — the band stays one fixed-height line however long the lane name and the Band values are: the
 // Band fields sit inline and truncate inside the band, and a field past the fit is first in Details.
 test('a long lane name and long Band values keep the band one 38px line; overflow fields are first in Details (#2940)', async ({ page }) => {
@@ -53,7 +85,8 @@ test('a long lane name and long Band values keep the band one 38px line; overflo
     swimlane_custom_field_definitions: names.map((name, i) => def(81 + i, name, i, 'band')),
     swimlanes: [{
       ...SWIMLANE,
-      name: 'Northern Hemisphere Strategic Enterprise Accounts and Partnerships',
+      // Wider than the whole 1280px band on its own, so the name must truncate.
+      name: 'Northern Hemisphere Strategic Enterprise Accounts and Partnerships' + ', Channel Resellers and Alliances'.repeat(6),
       health_status: 'at_risk', effective_health_status: 'at_risk', wip_limit: 1,
       custom_field_values: values.map((value, i) => ({ field_definition: 81 + i, value })),
     }],
@@ -74,6 +107,14 @@ test('a long lane name and long Band values keep the band one 38px line; overflo
   const box = (await fields.boundingBox())!
   const bandBox = (await band.boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(bandBox.x + bandBox.width)
+  // The fields group gave up its free space first and sits at its min-w-24 floor; only then does the name shrink.
+  expect(Math.round(box.width)).toBe(96)
+  // The long name still truncates (#2926), and focusing it shows the full name in the tooltip.
+  const renameButton = band.getByTestId('swimlane-name').getByRole('button', { name: /Northern Hemisphere/ })
+  const { scroll, client } = await renameButton.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  expect(scroll).toBeGreaterThan(client)
+  await renameButton.focus()
+  await expect(band.getByTestId('swimlane-name-tooltip')).toHaveText(board.swimlanes[0].name)
   await band.getByTestId('swimlane-fields-toggle').click()
   await expect(page.getByTestId('swimlane-details')).toContainText('Overflow value')
   await expect(page.getByTestId('swimlane-details')).not.toContainText('Europe and Africa')
