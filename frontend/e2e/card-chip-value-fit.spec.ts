@@ -16,11 +16,12 @@ const notes = { ...base, id: 931, uid: 'cfuid0000931', name: 'Notes', field_type
 const SEVEN = 'Acme Co'
 const FORTY = 'A customer with a forty character name x'
 
-async function openAt(page: import('@playwright/test').Page, density: 'comfortable' | 'standard' | 'dense', opts: { width?: number; overdue?: boolean } = {}) {
+async function openAt(page: import('@playwright/test').Page, density: 'comfortable' | 'standard' | 'dense', opts: { width?: number; overdue?: boolean; plannedColumn?: string } = {}) {
   const width = opts.width ?? 155
   const card = {
     ...CARD,
     ...(opts.overdue ? { due_date: '2020-01-01' } : {}),
+    ...(opts.plannedColumn ? { planned: true, due_date: null, parent: { hidden: false, column_name: opts.plannedColumn }, needed_at_column: 5, needed_at_column_name: opts.plannedColumn } : {}),
     custom_field_values: [{ field_definition: customer.id, value: SEVEN }, { field_definition: notes.id, value: FORTY }],
   }
   await routeAuth(page)
@@ -104,3 +105,18 @@ test('a wide card shows the 40-character value whole', async ({ page }) => {
   await expect(forty).toBeVisible()
   expect(await forty.evaluate(whole)).toBe(true)
 })
+
+// A planned lead is `min-w-0 truncate`: it shrinks itself, so its measured box under-counts what the
+// field slot must clear. A long column name must not let the slot clip the value (#2910).
+for (const width of [280, 420]) {
+  test(`dense ${width} px with a long planned lead: the value is whole in the slot or absent and spoken`, async ({ page }) => {
+    const cardEl = await openAt(page, 'dense', { width, plannedColumn: 'Proposal review and executive sign off stage' })
+    await expect(cardEl.getByTestId('card-status-line')).toBeVisible()
+    const slot = cardEl.getByTestId('card-dense-field')
+    if (await slot.count()) {
+      await expectDenseValueUnclipped(cardEl)
+    } else {
+      await expect(cardEl.getByTestId('card-dense-field-sr')).toHaveText(`Customer: ${SEVEN}`)
+    }
+  })
+}
