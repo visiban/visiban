@@ -156,7 +156,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
     const ids = Array.from(region().querySelectorAll('[data-testid]')).map((el) => el.getAttribute('data-testid'))
     expect(ids).toEqual(['ok', 'warn', 'fail'])
     // DOM order is the drawn order; never CSS-reversed (#2908, WCAG 2.4.3).
-    expect(region().className).not.toContain('flex-col-reverse')
+    expect(region().className).not.toMatch(/reverse|(^|\s)order-/)
     expect(region().className).toContain('flex-col')
     const dismiss = within(region()).getAllByRole('button', { name: 'Dismiss notification' })
     expect(dismiss).toHaveLength(3)
