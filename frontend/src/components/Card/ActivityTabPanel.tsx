@@ -362,7 +362,17 @@ export default function ActivityTabPanel({
 
       {/* Error state */}
       {!loading && error && (
-        <p className="text-sm text-danger text-center py-4">Failed to load activity.</p>
+        // #2905 States: a failed section names itself and offers Retry, never its empty state.
+        <div className="flex flex-col items-center gap-2 py-4">
+          <p role="alert" className="text-sm text-danger text-center">Failed to load history. Please try again.</p>
+          <button
+            type="button"
+            onClick={() => fetchPage(0, true)}
+            className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       {/* Empty state — no events at all */}

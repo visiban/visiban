@@ -273,8 +273,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // parent-tier board, or a leftover parent on a board whose switch was turned off
   // (#2446). A remembered or linked Children tab on any other card opens Details.
   const canHaveChildren = cardCanHaveChildren(board, card);
-  const CARD_DETAIL_TABS = cardDetailTabsFor(board, card);
-  const tab: CardDetailTab = CARD_DETAIL_TABS.includes(rawTab) ? rawTab : "details";
+  const visibleTabs = cardDetailTabsFor(board, card);
+  const tab: CardDetailTab = visibleTabs.includes(rawTab) ? rawTab : "details";
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
   const selectTab = (t: CardDetailTab) => {
     if (t !== tab && bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
@@ -1776,7 +1776,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (!adjacentCardIds || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     if (e.defaultPrevented || shouldIgnoreShortcut(e.target)) return;
-    if (e.target instanceof HTMLElement && e.target.closest('[data-shortcut-scope="popover"]')) return;
+    // A listbox, menu or combobox owns its arrows (Alt+↓ opens a combobox), even one portaled without the popover scope.
+    if (e.target instanceof HTMLElement && e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [role="option"], [role="menuitem"], [role="grid"]')) return;
     e.preventDefault();
     stepCard(e.key === "ArrowUp" ? "previous" : "next");
   };
@@ -1786,13 +1787,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setFocusFirstHistoryEntry(true);
   };
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const i = CARD_DETAIL_TABS.indexOf(tab);
-    const last = CARD_DETAIL_TABS.length - 1;
+    const i = visibleTabs.indexOf(tab);
+    const last = visibleTabs.length - 1;
     const next =
-      e.key === "ArrowRight" ? CARD_DETAIL_TABS[i === last ? 0 : i + 1]
-      : e.key === "ArrowLeft" ? CARD_DETAIL_TABS[i === 0 ? last : i - 1]
-      : e.key === "Home" ? CARD_DETAIL_TABS[0]
-      : e.key === "End" ? CARD_DETAIL_TABS[last]
+      e.key === "ArrowRight" ? visibleTabs[i === last ? 0 : i + 1]
+      : e.key === "ArrowLeft" ? visibleTabs[i === 0 ? last : i - 1]
+      : e.key === "Home" ? visibleTabs[0]
+      : e.key === "End" ? visibleTabs[last]
       : null;
     if (!next) return;
     e.preventDefault();
@@ -2023,7 +2024,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-keyshortcuts="Alt+ArrowUp"
                 aria-disabled={adjacentCardIds.previous == null || undefined}
                 aria-label={adjacentCardIds.previous == null ? "Previous card, this is the first card" : "Previous card"}
-                title={`Previous card (${formatShortcut({ alt: true, key: "↑" })})`}
+                title={`Previous card (${formatShortcut({ alt: true, key: "↑" })})${adjacentCardIds.previous == null ? ", this is the first card" : ""}`}
                 onClick={() => stepCard("previous")}
                 className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
@@ -2037,7 +2038,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 aria-keyshortcuts="Alt+ArrowDown"
                 aria-disabled={adjacentCardIds.next == null || undefined}
                 aria-label={adjacentCardIds.next == null ? "Next card, this is the last card" : "Next card"}
-                title={`Next card (${formatShortcut({ alt: true, key: "↓" })})`}
+                title={`Next card (${formatShortcut({ alt: true, key: "↓" })})${adjacentCardIds.next == null ? ", this is the last card" : ""}`}
                 onClick={() => stepCard("next")}
                 className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
@@ -2072,7 +2073,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             is part of the tab's name ("Comments, 4") and is left out while
             unknown, never shown as 0. */}
         <div role="tablist" aria-label="Card sections" className="flex border-b border-line text-sm">
-          {CARD_DETAIL_TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
               <button
@@ -2082,19 +2083,19 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 role="tab"
                 id={`card-tab-${t}-${card.id}`}
                 aria-selected={tab === t}
-                // "Comments, 4": an explicit name, because a visually hidden
+                // "Comments and history, 4": an explicit name, because a visually hidden
                 // comma span gets padded with spaces by name computation.
                 aria-label={count !== undefined ? `${TAB_LABELS[t]}, ${count}` : undefined}
                 aria-controls={`card-tabpanel-${card.id}`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => selectTab(t)}
                 onKeyDown={handleTabKeyDown}
-                className={`${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
+                className={`${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 whitespace-nowrap font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
                   tab === t ? "border-b-2 border-info text-info" : "text-fg-muted hover:text-fg-secondary"
                 }`}
               >
                 {TAB_LABELS[t]}
-                {/* A real space, not ml-1: the aria-label above must contain the visible "Comments 0" (#2467). */}
+                {/* A real space, not ml-1: the aria-label above must contain the visible "Comments and history 0" (#2467). */}
                 {count !== undefined && " "}
                 {count !== undefined && (
                   <span className="font-normal text-fg-tertiary" data-testid={`card-tab-count-${t}`}>{count}</span>
@@ -3000,7 +3001,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 </div>
                 {/* History under the thread (#2905): one tab for "what was said and what changed". The
                     timeline leaves comments out, since the thread above already lists them. */}
-                <h3 className="mt-5 mb-2 text-xs font-semibold text-fg-secondary">History</h3>
+                <h3 className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">History</h3>
                 <ActivityTabPanel
                   boardId={board.id}
                   cardId={card.id}

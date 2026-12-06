@@ -240,6 +240,16 @@ describe("ActivityTabPanel", () => {
     const toggle = (name: RegExp) => within(group()).getByRole("button", { name });
     const lastParams = () => mockGetTimeline.mock.calls[mockGetTimeline.mock.calls.length - 1][2];
 
+    it("a failed load names the section and Retry fetches again (#2905)", async () => {
+      mockGetTimeline.mockRejectedValueOnce(new Error("boom"));
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      render(<ActivityTabPanel boardId={1} cardId={1} />);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load history. Please try again.");
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => screen.getByText("To Do → In Progress"));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
     it("excludeGroups: neither offers nor fetches the left-out type, and ignores the unfiltered first page (#2905)", async () => {
       const initialPage = { ...makeTimelinePage([makeMoveEntry({ id: 9 })]), counts: COUNTS };
       mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });

@@ -513,6 +513,11 @@ describe('CardDetail', () => {
       fireEvent.keyDown(dialog, { key: 'ArrowDown', altKey: true, metaKey: true })
       fireEvent.keyDown(dialog, { key: 'ArrowLeft', altKey: true })
       fireEvent.keyDown(screen.getByLabelText('Card title'), { key: 'ArrowDown', altKey: true })
+      const listbox = document.createElement('div')
+      listbox.setAttribute('role', 'listbox')
+      listbox.tabIndex = 0
+      dialog.appendChild(listbox)
+      fireEvent.keyDown(listbox, { key: 'ArrowDown', altKey: true })
       expect(ev.ids()).toEqual([8, 3])
       ev.off()
     })
