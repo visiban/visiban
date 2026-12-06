@@ -67,7 +67,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   // after the limits were switched to card counts, asks first (inline, no dialog).
   const [weightPrompt, setWeightPrompt] = useState<{ kind: "off" | "restore"; limits: WeightLimitItem[] } | null>(null);
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
-  const [weightBusy, setWeightBusy] = useState(false);
+  // The action whose request is running, or null: only that button shows progress.
+  const [weightBusy, setWeightBusy] = useState<WeightLimitsAction | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const weightSwitchId = `${baseId}-weight-switch`;
   const promptTitleId = `${baseId}-weight-prompt-title`;
@@ -87,6 +88,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   };
   useEscapeStack(() => {
     if (!weightPrompt) return false;
+    // Swallowed while a request runs: closing would read as a cancel (#2054).
+    if (weightBusy) return true;
     closeWeightPrompt(weightPrompt.kind === "off" ? outcomeMessage("keep_weight", weightPrompt.limits) : null);
     return true;
   }, WEIGHT_CHOICE_ESCAPE_PRIORITY);
@@ -104,14 +107,14 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
       if (kind === "restore" && !state.restorable) return false;
       setWeightPrompt({ kind, limits: state.limits });
     } catch {
-      setError("Couldn't load this board's weight limits. Try again.");
+      setError("Failed to load the weight limits. Please try again.");
     }
     return true;
   };
 
   const chooseWeight = async (action: WeightLimitsAction) => {
-    if (!weightPrompt) return;
-    setWeightBusy(true);
+    if (!weightPrompt || weightBusy) return;
+    setWeightBusy(action);
     try {
       const result = await applyWeightLimits(board.id, action);
       const nextSections = resolveCardSections(result.board.card_sections);
@@ -124,14 +127,14 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
       });
       closeWeightPrompt(outcomeMessage(action, result.limits));
     } catch {
-      setError("Couldn't change the weight limits. Try again.");
+      setError("Failed to change the weight limits. Please try again.");
     } finally {
-      setWeightBusy(false);
+      setWeightBusy(null);
     }
   };
 
   const keepCardCounts = async () => {
-    if (!weightPrompt) return;
+    if (!weightPrompt || weightBusy) return;
     const limits = weightPrompt.limits;
     await saveSections({ weight: true });
     closeWeightPrompt(outcomeMessage("keep_counts", limits));
@@ -278,7 +281,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                       switchDescId={switchDescId}
                       removeDescId={removeDescId}
                       onChoose={(a) => { void chooseWeight(a); }}
-                      onKeepWeight={() => closeWeightPrompt(outcomeMessage("keep_weight", weightPrompt.limits))}
+                      onKeepWeight={() => { if (!weightBusy) closeWeightPrompt(outcomeMessage("keep_weight", weightPrompt.limits)); }}
                       onKeepCounts={() => { void keepCardCounts(); }}
                     />
                   )}
@@ -335,7 +338,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
 
 interface WeightPromptProps {
   prompt: { kind: "off" | "restore"; limits: WeightLimitItem[] };
-  busy: boolean;
+  busy: WeightLimitsAction | null;
   primaryRef: React.RefObject<HTMLButtonElement | null>;
   titleId: string;
   switchDescId: string;
@@ -360,9 +363,11 @@ function WeightPrompt({ prompt, busy, primaryRef, titleId, switchDescId, removeD
         <p id={switchDescId} className="mt-1 text-fg-secondary">
           Restore turns weight limits back on: {joinNames(prompt.limits.map((l) => `${limitName(l)} ${l.weight_limit}`))}. The card-count limits stay; change them in column and lane settings.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button ref={primaryRef} type="button" disabled={busy} aria-describedby={switchDescId} onClick={() => onChoose("restore")} className={buttonClasses("primary")}>Restore</button>
-          <button type="button" disabled={busy} onClick={onKeepCounts} className={buttonClasses("quiet")}>Keep card counts</button>
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <button type="button" aria-disabled={busy !== null} onClick={onKeepCounts} className={buttonClasses("quiet")}>Keep card counts</button>
+          <button ref={primaryRef} type="button" aria-disabled={busy !== null} aria-describedby={switchDescId} onClick={() => onChoose("restore")} className={buttonClasses("primary")}>
+            {busy === "restore" ? "Restoring…" : "Restore"}
+          </button>
         </div>
       </div>
     );
@@ -374,14 +379,15 @@ function WeightPrompt({ prompt, busy, primaryRef, titleId, switchDescId, removeD
       <p id={removeDescId} className="mt-1 text-fg-secondary">
         Remove: the {n} weight {n === 1 ? "limit is" : "limits are"} deleted and cannot be restored. Card weights are kept either way.
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button ref={primaryRef} type="button" disabled={busy} aria-describedby={switchDescId} onClick={() => onChoose("card_counts")} className={buttonClasses("primary")}>
-          Switch these limits to card counts
+      {/* #2054 order: Cancel (Quiet), the outcome that can break something (Danger), the one that can't (Primary, focused). */}
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button type="button" aria-disabled={busy !== null} onClick={onKeepWeight} className={buttonClasses("quiet")}>Keep weight on</button>
+        <button type="button" aria-disabled={busy !== null} aria-describedby={removeDescId} onClick={() => onChoose("remove")} className={buttonClasses("danger")}>
+          {busy === "remove" ? "Removing…" : "Remove these limits"}
         </button>
-        <button type="button" disabled={busy} aria-describedby={removeDescId} onClick={() => onChoose("remove")} className={buttonClasses("danger")}>
-          Remove these limits
+        <button ref={primaryRef} type="button" aria-disabled={busy !== null} aria-describedby={switchDescId} onClick={() => onChoose("card_counts")} className={buttonClasses("primary")}>
+          {busy === "card_counts" ? "Switching…" : "Switch these limits to card counts"}
         </button>
-        <button type="button" disabled={busy} onClick={onKeepWeight} className={buttonClasses("quiet")}>Keep weight on</button>
       </div>
     </div>
   );

@@ -243,6 +243,36 @@ the switches; everyone else sees which sections are shown or hidden.
 The public share page follows the same switches: a section that is off is not drawn there
 either (the priority stripe, the due date, the checklist count and the weight).
 
+### Turning weight off on a board with weight limits
+
+If a column or swimlane on the board limits work by weight, turning **Weight** off would
+leave those limits refusing moves by a number nobody can see. So when a board admin turns
+Weight off while any weight limit is enforced, a choice opens under the switch,
+**This board limits work by weight**, with three answers:
+
+- **Switch these limits to card counts.** Weight enforcement turns off and every weight limit
+  is kept, unused. Each limited column or swimlane that has no WIP limit gets one:
+  the weight limit divided by the average weight of the open cards it counts, rounded up
+  (cards with weight 0 are left out; a swimlane counts the columns its limits count). With no
+  weighted card there, the board's average is used, and with none on the board, one card per
+  weight point. A WIP limit that is already set is kept as it is. This covers swimlanes that
+  chose their own **When the row is full** rule too: their weight limit stops applying, and
+  their WIP rule stays.
+- **Remove these limits.** Every weight limit on the board's columns and swimlanes is
+  deleted. This cannot be undone. Other limits are unchanged.
+- **Keep weight on** (or Escape). Nothing changes.
+
+Card weights are kept either way. After a switch to card counts, turning **Weight** back on
+asks **Restore the N weight limits?**: **Restore** turns weight enforcement back on and the
+kept weight limits apply again (the card-count limits the switch set stay; change them in
+column and swimlane settings), and **Keep card counts** just shows weight again. Turning
+**Enforce weight limits** on in **Rules & limits** also restores them. A board whose weight
+enforcement was simply off, rather than switched, is never offered a restore.
+
+Each outcome is one change, recorded in the board's setting history with every limit it set
+or removed. Only board admins can choose; the API is
+[`/boards/{id}/weight-limits/`](../api/boards.md).
+
 ## Find the rest of the board docs
 
 Each link opens that topic's section on its own page.

@@ -9,7 +9,7 @@ import {
   ALL_SECTIONS_ON, CardSectionsContext, dimensionsLockReason, useResolvedCardSections, matchSetup, resolveCardSections, setupPatch, CARD_SECTION_SETUPS,
 } from '../components/Board/cardSections'
 import { SETTINGS_INDEX, SECTION_GROUPS, SECTION_LABELS } from '../components/Board/boardSettingsSections'
-import type { BoardFull, Card, CardSections, CustomFieldDefinition, Swimlane, WeightLimitItem } from '../types'
+import type { Board, BoardFull, Card, CardSections, CustomFieldDefinition, Swimlane, WeightLimitItem } from '../types'
 import { applyWeightLimits, getWeightLimits } from '../api/boards'
 import { outcomeMessage, switchSummary } from '../components/Board/weightLimitsCopy'
 import { swimlaneLimitModes } from '../utils/placementLimits'
@@ -432,7 +432,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const onMerge = vi.fn()
     vi.mocked(applyWeightLimits).mockResolvedValue({
       action: 'card_counts', limits: ITEMS,
-      board: { enforce_weight_limits: false, weight_limits_suspended: true, card_sections: { ...ALL_SECTIONS_ON, weight: false } } as unknown as BoardFull,
+      board: { enforce_weight_limits: false, weight_limits_suspended: true, card_sections: { ...ALL_SECTIONS_ON, weight: false } } as unknown as Board,
     })
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={vi.fn()} onMergeBoardFields={onMerge} />)
     fireEvent.click(sw('weight'))
@@ -451,7 +451,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const onMerge = vi.fn()
     vi.mocked(applyWeightLimits).mockResolvedValue({
       action: 'remove', limits: ITEMS,
-      board: { enforce_weight_limits: true, weight_limits_suspended: false, card_sections: { ...ALL_SECTIONS_ON, weight: false } } as unknown as BoardFull,
+      board: { enforce_weight_limits: true, weight_limits_suspended: false, card_sections: { ...ALL_SECTIONS_ON, weight: false } } as unknown as Board,
     })
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={vi.fn()} onMergeBoardFields={onMerge} />)
     fireEvent.click(sw('weight'))
@@ -491,7 +491,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const onUpdate = vi.fn()
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load this board's weight limits.")
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the weight limits. Please try again.')
     expect(onUpdate).not.toHaveBeenCalled()
   })
 
@@ -499,7 +499,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const onUpdate = vi.fn().mockResolvedValue(null)
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={onUpdate} />)
     const setup = CARD_SECTION_SETUPS.find((x) => !x.on.includes('weight'))!
-    fireEvent.click(screen.getByRole('radio', { name: new RegExp(setup.name) }))
+    fireEvent.click(screen.getByRole('radio', { name: (n) => n.includes(setup.name) }))
     await screen.findByRole('group', { name: 'This board limits work by weight' })
     expect(onUpdate).toHaveBeenCalledTimes(1)
     expect(onUpdate.mock.calls[0][0].card_sections).not.toHaveProperty('weight')
@@ -518,7 +518,7 @@ describe('Weight off with weight limits (#2894)', () => {
     it('offers to restore and restores', async () => {
       vi.mocked(applyWeightLimits).mockResolvedValue({
         action: 'restore', limits: ITEMS,
-        board: { enforce_weight_limits: true, weight_limits_suspended: false, card_sections: { ...ALL_SECTIONS_ON } } as unknown as BoardFull,
+        board: { enforce_weight_limits: true, weight_limits_suspended: false, card_sections: { ...ALL_SECTIONS_ON } } as unknown as Board,
       })
       render(<CardSectionsSettings board={switched()} isAdmin onUpdate={vi.fn()} onMergeBoardFields={vi.fn()} />)
       fireEvent.click(sw('weight'))
@@ -546,6 +546,24 @@ describe('Weight off with weight limits (#2894)', () => {
       await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: true } }))
       expect(getWeightLimits).not.toHaveBeenCalled()
     })
+  })
+
+  it('swallows Escape and repeat clicks while the request runs, and says so on failure', async () => {
+    let reject: (e: Error) => void = () => {}
+    vi.mocked(applyWeightLimits).mockImplementation(() => new Promise((_, r) => { reject = r }))
+    render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={vi.fn()} />)
+    fireEvent.click(sw('weight'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove these limits' }))
+    const running = await screen.findByRole('button', { name: 'Removing…' })
+    expect(running).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch these limits to card counts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep weight on' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByRole('group', { name: 'This board limits work by weight' })).toBeInTheDocument()
+    expect(applyWeightLimits).toHaveBeenCalledTimes(1)
+    reject(new Error('500'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to change the weight limits. Please try again.')
+    expect(screen.getByRole('button', { name: 'Remove these limits' })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('copy helpers handle one limit and the no-weight fallback', () => {
