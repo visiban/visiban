@@ -2070,6 +2070,7 @@ def _validate_json_import_values(data):
         ("weight", _int_error),
         ("position", _int_error),
         ("blocked_reason", _text(_field_max_length(Card, "blocked_reason"))),
+        ("next_action", _text(_field_max_length(Card, "next_action"))),
         # Sub-column index in its stage (#1102); range-checked below.
         ("gates_passed", _int_error),
     )
@@ -3537,6 +3538,7 @@ class BoardImportExportMixin:
                     swimlane=swimlane,
                     title=card_data["title"],
                     description=card_data.get("description", ""),
+                    next_action=(card_data.get("next_action") or "").strip(),
                     priority=priority,
                     assignee=assignee,
                     due_date=card_data.get("due_date") or None,
@@ -4996,6 +4998,9 @@ class BoardImportExportMixin:
                 cards_data.append({
                     "title": card.title,
                     "description": card.description,
+                    # Next action (#2893). Additive: schema_version stays 2,
+                    # and an importer that predates the key ignores it.
+                    "next_action": card.next_action,
                     "column": card.column.name,
                     "swimlane": card.swimlane.name,
                     "priority": card.priority,

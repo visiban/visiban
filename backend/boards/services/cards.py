@@ -1526,6 +1526,7 @@ def update_card(
         old_assignee_id = card.assignee_id
         old_assignee_name = card.assignee.username if card.assignee else "Unassigned"
         old_description = card.description
+        old_next_action = card.next_action
         # _card_labels(), not card.labels.all() (#1223): `card` came from
         # CardViewSet.get_object(), i.e. _card_queryset(), whose labels
         # prefetch is now parked with to_attr — .all() on the M2M manager
@@ -1585,6 +1586,11 @@ def update_card(
             activities.append(CardActivity(
                 card=card, event_type=ET.TITLE_CHANGE,
                 from_value=old_title, to_value=card.title, actor=actor,
+            ))
+        if old_next_action != card.next_action and "next_action" in submitted:
+            activities.append(CardActivity(
+                card=card, event_type=ET.NEXT_ACTION_CHANGE,
+                from_value=old_next_action, to_value=card.next_action, actor=actor,
             ))
         if old_priority != card.priority:
             activities.append(CardActivity(

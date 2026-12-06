@@ -1091,6 +1091,19 @@ class Card(models.Model):
     # description; prevents duplicate notifications when the description is
     # edited without removing an existing @username.
     mentioned_user_ids = models.JSONField(default=list, blank=True)
+    # Next action (#2893): what the owner says happens next, shown on the
+    # opened card's first screen. Optional free text; "" means "not typed",
+    # and the client then falls back to the first open checklist item and the
+    # first open child card the viewer can open (never computed on board
+    # load). db_default so an INSERT from an older release during a rolling
+    # upgrade still succeeds. Distinct from CardDimensionPlan.next_action,
+    # which stays per dimension and is not part of the fallback chain.
+    next_action = models.CharField(
+        max_length=200,  # pragma: no mutate -- schema constant (migration-check)
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+        default="",
+        db_default="",
+    )
     # Manual blocked state (#1149), denormalized from the open ``CardBlock``
     # row so the board payload reads it from the card row with no join. Both
     # are written only by ``services.cards.block_card`` / ``unblock_card``,
@@ -1681,6 +1694,10 @@ class CardActivity(models.Model):
         REFERENCE_REMOVED = "reference_removed", "Link removed"
         REFERENCE_CHANGED = "reference_changed", "Link changed"
         ATTACHMENT_CHANGED = "attachment_changed", "Attachment changed"
+        # #2893: the card's typed Next action changed. from/to are the old and
+        # new text ("" = none typed); the text is the card's own data, at most
+        # 200 characters, like a title change.
+        NEXT_ACTION_CHANGE = "next_action_change", "Next action changed"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on

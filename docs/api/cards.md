@@ -175,6 +175,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `swimlane` | integer | no | no | Swimlane FK ID; update via the [move endpoint](#move) only |
 | `title` | string | no | no | Card title |
 | `description` | string | no | no | Rich-text description (plain text or Markdown); empty string if unset |
+| `next_action` | string | no | no | *Added in 1.3* (#2893). The typed Next action, at most 200 characters; `""` when none was typed. Writable with the same permission as `title`; a change records a `next_action_change` history row and broadcasts `card.updated`. Clients fall back to the first open checklist item, then the first open child card the viewer can open, when it is empty; the server never computes a fallback. Carried by JSON export and import and by the MCP card shape. |
 | `priority` | string | no | no | One of `"low"`, `"medium"`, `"high"`, `"urgent"` |
 | `assignee` | object / null | yes | yes | Assignee user — `{ id, username, display_name, avatar_url }` or `null` |
 | `assignee_id` | integer / null | write-only | yes | Write-only FK for setting the assignee; omitted from responses |
@@ -219,6 +220,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "swimlane": 1,
   "title": "Fix login bug",
   "description": "Steps to reproduce: ...",
+  "next_action": "",
   "priority": "high",
   "assignee": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
   "labels": [{ "id": 3, "uid": "lb_abc123", "name": "Bug", "color": "#EF4444" }],

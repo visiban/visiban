@@ -582,6 +582,8 @@ def _serialize_card(card):
         "version": card.version,
         "title": card.title,
         "description": card.description,
+        # Next action (#2893), additive: a column on the card row, no query.
+        "next_action": card.next_action,
         "priority": card.priority,
         "assignee": _serialize_user(card.assignee) if card.assignee_id else None,
         "labels": sorted(label.name for label in card.labels.all()),
