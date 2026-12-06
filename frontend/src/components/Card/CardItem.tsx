@@ -1436,6 +1436,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
               {shownCounts}
               {secondaryGlyph("stale", false)}
+              {/* #2906 decision: an unmet entry requirement below the lead marks the footer with the lock, like
+                  the stale clock, so it is not spoken-only on the full faces; its words are in card-secondary-sr. */}
+              {secondaryGlyph("entry", false)}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {weightNode}

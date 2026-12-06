@@ -283,3 +283,12 @@ describe('CardItem — #2906 face details', () => {
     expect(screen.getByTestId('card-dense-row')).toHaveClass('[container-type:inline-size]')
   })
 })
+
+describe('CardItem — #2906 unmet entry requirement as a secondary signal', () => {
+  it('marks the footer with the lock when an entry requirement is below the lead', () => {
+    render(<CardItem card={makeCard({ blocker_count: 1 } as Partial<Card>)} entryUnmet={2} density="comfortable" />)
+    expect(screen.getByTestId('card-status-row')).toHaveTextContent(/Blocked/)
+    expect(screen.getByTestId('card-footer').querySelector('[data-testid="card-secondary-entry"]')).not.toBeNull()
+    expect(screen.getByTestId('card-secondary-sr').textContent).not.toBe('')
+  })
+})
