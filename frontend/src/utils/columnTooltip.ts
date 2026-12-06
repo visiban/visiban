@@ -35,7 +35,7 @@ export function columnTooltipLines(s: ColumnStats): string[] {
   if (overWip) lines.push(s.hardWip ? "WIP hard limit, no override possible" : "Over WIP limit");
   if (overWeight) lines.push("Over weight budget");
   if (s.entryText) lines.push(s.entryText);
-  if (s.entryText && (s.entryUnmet ?? 0) > 0) lines.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} don't meet them`);
+  if (s.entryText && (s.entryUnmet ?? 0) > 0) lines.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them`);
   return lines;
 }
 
@@ -46,6 +46,6 @@ export function columnStatSentence(s: ColumnStats): string {
   if (s.weightLimit !== null) parts.push(`weight ${s.totalWeight} of ${s.weightLimit}`);
   if (overWip) parts.push(s.hardWip ? "over hard WIP limit" : "over WIP limit");
   if (overWeight) parts.push("over weight budget");
-  if (s.entryText && (s.entryUnmet ?? 0) > 0) parts.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} don't meet entry requirements`);
+  if (s.entryText && (s.entryUnmet ?? 0) > 0) parts.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet entry requirements`);
   return parts.join(", ");
 }

@@ -3035,7 +3035,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return new Set([...hiddenSwimlaneIds, ...laneFilterHiddenIds, ...(unmatchedLaneIds ?? [])]);
   }, [hiddenSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds]);
   // #2926 — "Showing X of N": X is the cards drawn after the chip and the Filters (archived excluded,
-  // like N; cards in lanes the lane rules or View hide are not drawn, so not counted; collapsed lanes still draw squares); null with no chip and no filter, when the count text reads the whole board instead.
+  // like N; cards in lanes the lane rules or View hide are not drawn, so not counted; collapsed lanes still draw squares,
+  // and a column hidden through View or collapsed still draws its count in each lane, so both are counted); null with no chip and no filter, when the count text reads the whole board instead.
   const drawnCardCount = useMemo(
     () => (filteredCardIds === null ? null : board.cards.reduce((n, c) => n + (!c.archived_at && !renderHiddenSwimlaneIds.has(c.swimlane) && filteredCardIds.has(c.id) ? 1 : 0), 0)),
     [filteredCardIds, board.cards, renderHiddenSwimlaneIds],

@@ -218,8 +218,12 @@ describe('columnTooltipLines / columnStatSentence (#2926)', () => {
     expect(columnTooltipLines({ ...over, hardWip: true })).toContain('WIP hard limit, no override possible')
     expect(columnStatSentence({ ...over, hardWip: true })).toBe('8 of 6 cards, weight 91 of 81, over hard WIP limit, over weight budget')
     const entry = { ...base, entryText: 'Entry: Block', entryUnmet: 1 }
-    expect(columnTooltipLines(entry).slice(-2)).toEqual(['Entry: Block', "1 card don't meet them"])
-    expect(columnStatSentence(entry)).toBe("13 of 23 cards, weight 45 of 81, 1 card don't meet entry requirements")
+    expect(columnTooltipLines(entry).slice(-2)).toEqual(['Entry: Block', "1 card doesn't meet them"])
+    expect(columnStatSentence(entry)).toBe("13 of 23 cards, weight 45 of 81, 1 card doesn't meet entry requirements")
+    // Plural agreement: "doesn't" for one card, "don't" for more.
+    const entry3 = { ...entry, entryUnmet: 3 }
+    expect(columnTooltipLines(entry3).slice(-1)).toEqual(["3 cards don't meet them"])
+    expect(columnStatSentence(entry3)).toBe("13 of 23 cards, weight 45 of 81, 3 cards don't meet entry requirements")
   })
   it('#1075 — no entry text: unmet is ignored', () => {
     expect(columnTooltipLines({ ...base, entryText: null, entryUnmet: 4 })).toHaveLength(3)

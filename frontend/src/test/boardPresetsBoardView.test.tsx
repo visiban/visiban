@@ -963,6 +963,17 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 2 of 3')
   })
 
+  // #2926 round 2 (owner default): a column hidden through View still draws its count in each lane, so
+  // its cards are counted in X, the same rule as a collapsed lane (a number is still drawn).
+  it('#2926 — X still counts the cards of a column hidden through View', () => {
+    const board = twoLanes()
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenColumnIds: [10] }))
+    renderBoard(board, 'show=overdue')
+    // Both overdue cards sit in column 10, which View hides: still 2 drawn of 3.
+    expect(screen.queryByText('Overdue shown')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 2 of 3')
+  })
+
   it('ANDs with an active Filter-panel filter: only cards matching both stay', () => {
     // Two overdue cards, only one high priority; a high-priority card that is not overdue.
     renderBoard(

@@ -121,6 +121,22 @@ describe('SwimlaneRow', () => {
     expect(container.querySelector('[data-current-card-id="7"]')).not.toBeNull()
   })
 
+  // #2926 round 2: the non-admin name is a tab stop (it opens the name tooltip), so it must draw a
+  // focus ring (focus:, never focus-visible:); the admin name is a rename button with its own ring.
+  it('the focusable non-admin lane name draws a focus ring; the admin span does not add a second one', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const name = screen.getByTestId('swimlane-name')
+    expect(name).toHaveAttribute('tabindex', '0')
+    for (const c of ['focus:outline-none', 'focus:ring-2', 'focus:ring-primary-emphasis', 'rounded', 'p-0.5', '-m-0.5']) expect(name).toHaveClass(c)
+    expect(name.className).not.toContain('focus-visible:')
+    cleanup()
+    render(<SwimlaneRow {...defaultProps()} isAdmin />)
+    const adminName = screen.getByTestId('swimlane-name')
+    expect(adminName).not.toHaveAttribute('tabindex')
+    expect(adminName).not.toHaveClass('focus:ring-2')
+    expect(adminName.querySelector('button')).toHaveClass('focus:ring-2')
+  })
+
   it('shows the name at 15px semibold and no card count (#2328: the band ends at the rollup)', () => {
     render(<SwimlaneRow {...defaultProps()} cards={[makeCard({ id: 1 }), makeCard({ id: 2 })]} />)
     expect(screen.getByTestId('swimlane-name').className).toContain('text-[15px]')

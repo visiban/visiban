@@ -463,7 +463,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               // fields and stats to a second line.
               // #2722: opening the band toggle lifts the cap and wraps, so the full name is readable
               // without hover.
-              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full`}
+              // #2926: the non-admin name is focusable (tabIndex 0, it opens the name tooltip), so it draws the
+              // focus ring; p-0.5 -m-0.5 keeps the ring inside the clip box. The admin rename button has its own.
+              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full ${isAdmin ? "" : "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
               tabIndex={isAdmin ? undefined : 0}

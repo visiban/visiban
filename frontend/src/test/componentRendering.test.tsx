@@ -919,7 +919,9 @@ describe('ColumnHeader', () => {
     expect(calm.container.querySelector('.border-t-warning-emphasis')).not.toBeInTheDocument()
   })
 
-  it('renders collapsed state with vertical column name', () => {
+  // #2926: the strip no longer draws a vertical name (it cannot fit the compact header row); the count
+  // is drawn and the name is in the Expand button's tooltip and accessible name.
+  it('renders collapsed state with its count, and the name in the Expand tooltip', () => {
     render(
       <ColumnHeader
         column={makeColumn({ name: 'Done' })}
@@ -932,8 +934,9 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.getByText('DON')).toBeInTheDocument()
-    expect(screen.getByTitle('Expand "Done"')).toBeInTheDocument()
+    expect(screen.queryByText('DON')).not.toBeInTheDocument()
+    expect(screen.getByTestId('collapsed-column-count')).toHaveTextContent('0')
+    expect(screen.getByTitle('Expand "Done"')).toHaveAccessibleName('Expand Done')
   })
 
   it('collapsed column is keyboard-accessible with role=button and tabIndex', () => {
@@ -1148,7 +1151,8 @@ describe('SwimlaneRow', () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByText('Customer A')).toBeInTheDocument()
+    // #2926: focus returns to the rename button, whose tooltip repeats the name; read the name span.
+    expect(screen.getByTestId('swimlane-name')).toHaveTextContent('Customer A')
   })
 
   // #1373 — commitRename's updateSwimlane() call used to be a floating promise:
@@ -1172,7 +1176,8 @@ describe('SwimlaneRow', () => {
 
     expect(await screen.findByText('Failed to rename swimlane. Please try again.')).toBeInTheDocument()
     expect(onSwimlaneUpdated).not.toHaveBeenCalled()
-    expect(screen.getByText('Customer A')).toBeInTheDocument()
+    // #2926: focus returns to the rename button, whose tooltip repeats the name; read the name span.
+    expect(screen.getByTestId('swimlane-name')).toHaveTextContent('Customer A')
   })
 
   it('lane menu "Edit swimlane…" opens the EditSwimlaneModal when isAdmin', async () => {
