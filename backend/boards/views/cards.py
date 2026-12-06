@@ -1827,6 +1827,8 @@ class CardViewSet(viewsets.ModelViewSet):
         "field": [
             "priority_change", "weight_change", "assignee_change",
             "label_change", "title_change", "description_change", "due_date_change",
+            # The typed Next action (#2893).
+            "next_action_change",
             # Manual block state (#1149) is a field of the card.
             "blocked", "unblocked",
             # Every custom field value change (#1921), dimension or not.

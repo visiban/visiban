@@ -94,7 +94,7 @@ class NextActionRbacTests(_NextActionBase):
 
     def test_viewer_cannot_write(self):
         resp = self._patch({"next_action": "Sneaky"}, client=self._client_for("viewer"))
-        self.assertIn(resp.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND))
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
         self.card.refresh_from_db()
         self.assertEqual(self.card.next_action, "")
 
@@ -102,9 +102,23 @@ class NextActionRbacTests(_NextActionBase):
         stranger = APIClient()
         stranger.force_authenticate(_make_user("na_stranger"))
         resp = self._patch({"next_action": "Sneaky"}, client=stranger)
-        self.assertIn(resp.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND))
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
         self.card.refresh_from_db()
         self.assertEqual(self.card.next_action, "")
+
+
+    def test_member_cannot_write_on_a_card_they_did_not_create(self):
+        # The ownership rule (_require_own_content) applies as for the title.
+        resp = self._patch({"next_action": "Sneaky"}, client=self._client_for("member"))
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.next_action, "")
+
+    def test_member_can_write_on_their_own_card(self):
+        client = self._client_for("member")
+        self.card.created_by = client.handler._force_user
+        self.card.save(update_fields=["created_by"])
+        self.assertEqual(self._patch({"next_action": "Mine"}, client=client).status_code, status.HTTP_200_OK)
 
 
 class NextActionBroadcastTests(_NextActionBase):

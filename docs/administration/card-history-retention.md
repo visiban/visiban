@@ -101,7 +101,7 @@ The selector that picks movement and block records also picks the card's [change
 
 **What changes:** in each matching `card.created`, `card.updated`, `card.unarchived` and `card.moved` event, the card's content values become `null`:
 
-- the card's `title`, `description` and `blocked_reason` (the free-text reason of a manual block, since 1.3);
+- the card's `title`, `description`, `blocked_reason` (the free-text reason of a manual block, since 1.3) and `next_action` (the typed Next action, since 1.3);
 - the `value` of each `custom_field_values` entry (the entry and its `field_definition` stay);
 - the `next_action` of each `dimension_plans` entry (since 1.3; `field_id`, `owner`, `target_date` and `updated_at` stay);
 - the `ref` and `url` of `external_ref` (`provider` stays);
