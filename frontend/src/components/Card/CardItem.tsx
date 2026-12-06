@@ -514,7 +514,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #2910: the width a pinned chip's value is reserved against: the card body's content box, or the
   // Dense row (the container its 30% field slot is measured in). 0 = unknown (before layout, jsdom).
   const bodyRef = useRef<HTMLDivElement>(null);
-  const fitWidth = useContentWidth(bodyRef, !compact && customFieldDefinitions.some((d) => d.show_on_card), denseRow ? '[data-testid="card-dense-row"]' : null);
+  // Observed only on a card with a populated pinned value: a ghost's "—" always fits, so a card
+  // without values needs no ResizeObserver (boards of 100+ cards, regression-check).
+  const hasPinnedValue = !compact && customFieldDefinitions.some((d) => d.show_on_card && card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
+  const fitWidth = useContentWidth(bodyRef, hasPinnedValue, denseRow ? '[data-testid="card-dense-row"]' : null);
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
@@ -1039,7 +1042,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             data-testid="card-label-chip"
             className="inline-flex items-center gap-1 max-w-full min-w-0 border border-line text-xs text-fg-secondary px-1.5 py-0.5 rounded leading-tight"
           >
-            <span aria-hidden="true" data-testid="card-label-dot" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
+            <span aria-hidden="true" data-testid="card-label-dot" className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
             <span className="min-w-0 break-words">{label.name}</span>
           </span>
         ),
