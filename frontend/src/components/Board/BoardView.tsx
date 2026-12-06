@@ -3940,7 +3940,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {tierOneButtons}
     </div>
   );
-  const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode) => (
+  // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
+  // (the tab's content needs the width; the strip alone fits the 320px row).
+  const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
@@ -3950,7 +3952,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <div className="flex-1 max-sm:hidden" />
           {/* On a phone the tab's own controls take a full row under tier 1, so they come last in the DOM too (#2861). */}
           {!isPhone && tabControls}
-          {tierOneRight}
+          {withTierOne && tierOneRight}
           {isPhone && tabControls}
         </div>
       </nav>
@@ -4007,7 +4009,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <SectionErrorBoundary section="Summary">
           <SummaryView boardId={board.id} columns={board.columns.map((c) => c.name)} />
         </SectionErrorBoundary>
-      </>)
+      </>, undefined, !isPhone)
     );
   }
 
@@ -4082,7 +4084,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         )}
-      </>)
+      </>, undefined, !isPhone)
     );
   }
 

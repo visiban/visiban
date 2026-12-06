@@ -103,6 +103,8 @@ test.describe('Lens toolbar', () => {
       await page.goto(`/boards/${BOARD_FULL.id}?view=${view.toLowerCase()}`, { timeout: 60_000 })
       await showsView(page, view)
       await showsContent(page, view)
+      // Owner decision on #2763: a phone's Summary and Analytics keep the tab strip alone, as on main; History keeps tier 1.
+      await expect(page.getByTestId('board-actions'), `${view} tier-1 buttons on a phone`).toHaveCount(view === 'History' ? 1 : 0)
       const box = await boxOf(strip)
       expect(Math.abs(box.y - base.y), `${view} tab y`).toBeLessThanOrEqual(1)
       expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(1)

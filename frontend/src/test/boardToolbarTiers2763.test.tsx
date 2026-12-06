@@ -15,6 +15,8 @@ import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 
 
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 vi.mock('@dnd-kit/core', () => ({
   DndContext: ({ children, sensors }: { children: React.ReactNode; sensors?: unknown[] }) => <div data-testid="dnd" data-sensors={sensors?.length ?? 0}>{children}</div>,
   DragOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -406,6 +408,7 @@ describe('the two tiers (#2763)', () => {
     vi.clearAllMocks()
     localStorage.clear()
     mockBoardContextValue = defaultContext({ board: makeBoard() })
+    phone.on = false
   })
 
   it('tier 1 reads Live, Activity, Export, Settings, then ⋮, after the tabs', () => {
@@ -442,4 +445,23 @@ describe('the two tiers (#2763)', () => {
       expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
     })
   }
+
+  // Owner decision on #2763: on a phone Summary and Analytics draw no tier-1 buttons, as on main.
+  for (const tab of ['summary', 'analytics'] as const) {
+    it(`on a phone, ${tab} keeps the tab strip alone: no tier-1 buttons`, () => {
+      phone.on = true
+      mount(`/boards/1?view=${tab}`)
+      expect(screen.getByTestId('board-toolbar')).toBeInTheDocument()
+      expect(screen.queryByTestId('board-actions')).toBeNull()
+      for (const name of ['Activity and history', 'Export', 'Settings', 'More board actions']) {
+        expect(screen.queryByRole('button', { name })).toBeNull()
+      }
+    })
+  }
+
+  it('on a phone, history keeps tier 1', () => {
+    phone.on = true
+    mount('/boards/1?view=history')
+    expect(screen.getByTestId('board-actions')).toBeInTheDocument()
+  })
 })
