@@ -74,7 +74,7 @@ import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { isImeComposing } from "../../utils/imeComposition";
 import { markCardSheetKey, shouldIgnoreShortcut } from "../../utils/keyboard";
-import { formatShortcut } from "../../utils/platform";
+import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import HelpLink from "../Common/HelpLink";
@@ -2047,7 +2047,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <button
                 type="button"
                 data-testid="card-sheet-previous"
-                aria-keyshortcuts="Alt+ArrowUp"
+                aria-keyshortcuts={formatAriaKeyshortcuts({ alt: true, key: "ArrowUp" })}
                 aria-disabled={adjacentCardIds.previous == null || undefined}
                 aria-label={adjacentCardIds.previous == null ? "Previous card, this is the first card" : "Previous card"}
                 title={`Previous card (${formatShortcut({ alt: true, key: "↑" })})${adjacentCardIds.previous == null ? ", this is the first card" : ""}`}
@@ -2061,7 +2061,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <button
                 type="button"
                 data-testid="card-sheet-next"
-                aria-keyshortcuts="Alt+ArrowDown"
+                aria-keyshortcuts={formatAriaKeyshortcuts({ alt: true, key: "ArrowDown" })}
                 aria-disabled={adjacentCardIds.next == null || undefined}
                 aria-label={adjacentCardIds.next == null ? "Next card, this is the last card" : "Next card"}
                 title={`Next card (${formatShortcut({ alt: true, key: "↓" })})${adjacentCardIds.next == null ? ", this is the last card" : ""}`}

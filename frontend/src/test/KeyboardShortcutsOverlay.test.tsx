@@ -46,7 +46,6 @@ describe('KeyboardShortcutsOverlay', () => {
     expect(rows('Card sheet')).toEqual([
       expect.stringMatching(/^(Alt\+|⌥)↑ \| Open the previous card$/),
       expect.stringMatching(/^(Alt\+|⌥)↓ \| Open the next card$/),
-      "← → / Home / End | On a tab, move between the card's tabs",
     ])
     expect(rows('Card Children tab')).toEqual(expect.arrayContaining([
       'Enter | On a child card, open its board preview in place',

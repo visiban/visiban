@@ -57,4 +57,36 @@ describe('adjacentCardIds (#2905)', () => {
     const b = card(2, 10, 1, 5, { gates_passed: 0 } as Partial<Card>)
     expect(adjacentCardIds([a, b], gated, lanes, { id: 2 })).toEqual({ previous: null, next: 1 })
   })
+
+  describe('only cards the board draws with a face', () => {
+    const none = { hiddenColumnIds: new Set<number>(), collapsedColumnIds: new Set<number>(), collapsedLaneIds: new Set<number>(), showSubColumns: true }
+    const step = (id: number, drawn: Partial<typeof none>) => adjacentCardIds(cards, columns, lanes, { id }, null, { ...none, ...drawn })
+
+    it('is unchanged when nothing is hidden or collapsed', () => {
+      expect(step(3, {})).toEqual({ previous: 2, next: 5 })
+    })
+    it('skips a hidden column', () => {
+      expect(step(1, { hiddenColumnIds: new Set([10]) })).toEqual({ previous: null, next: 5 })
+      expect(step(5, { hiddenColumnIds: new Set([10]) })).toEqual({ previous: null, next: null })
+    })
+    it('skips a collapsed column', () => {
+      expect(step(5, { collapsedColumnIds: new Set([10]) })).toEqual({ previous: null, next: null })
+    })
+    it('skips a collapsed lane, and every lane but the focused one under lane focus', () => {
+      expect(step(1, { collapsedLaneIds: new Set([2]) })).toEqual({ previous: null, next: 2 })
+      expect(step(2, { collapsedLaneIds: new Set([2]) })).toEqual({ previous: 1, next: 5 })
+      // Lane focus on lane 2 collapses lane 1: card 3 steps only to the other cards in lane 2.
+      expect(step(3, { collapsedLaneIds: new Set([1]) })).toEqual({ previous: null, next: null })
+    })
+    it('the open card always counts, even in a hidden column or collapsed lane', () => {
+      expect(step(1, { hiddenColumnIds: new Set([10]) }).next).toBe(5)
+      expect(step(3, { collapsedLaneIds: new Set([2]) })).toEqual({ previous: 2, next: 5 })
+    })
+    it('ignores sub-columns when Show sub-columns is off', () => {
+      const gated = [{ id: 10, position: 0, sub_columns: [{ name: 'Doing' }, { name: 'Done' }] }] as never
+      const a = card(1, 10, 1, 0, { gates_passed: 1 } as Partial<Card>)
+      const b = card(2, 10, 1, 5, { gates_passed: 0 } as Partial<Card>)
+      expect(adjacentCardIds([a, b], gated, lanes, { id: 2 }, null, { ...none, showSubColumns: false })).toEqual({ previous: 1, next: null })
+    })
+  })
 })

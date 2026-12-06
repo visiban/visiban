@@ -130,7 +130,6 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       rows: [
         { key: formatShortcut({ alt: true, key: "↑" }), description: "Open the previous card" },
         { key: formatShortcut({ alt: true, key: "↓" }), description: "Open the next card" },
-        { key: "← → / Home / End", description: "On a tab, move between the card's tabs" },
       ],
     },
     {

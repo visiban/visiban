@@ -12,7 +12,7 @@ Open a card's **Comments and history** tab to see every movement and field chang
 
 ## Viewing history
 
-Open a card and click **History** in its detail panel. Each entry shows what changed (from → to), who changed it, and when (for example "3 days ago").
+Open a card and open its **Comments and history** tab. Each entry shows what changed (from → to), who changed it, and when (for example "3 days ago").
 
 Column and swimlane names are kept even after a rename or delete. A deleted column shows in italic red with a **Deleted —** prefix and a tooltip.
 
@@ -35,7 +35,7 @@ Some entries say more:
 
 - The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the card's history (moves, field changes, checklist, attachments and system events; comments are not listed twice), with the comment box pinned at the bottom. It shows its entry count, such as "Comments and history 23", once loaded, never a placeholder 0.
 - The panel reopens on your last tab until you reload the page, so you can step through cards on **Comments and history**.
-- A link that names a tab, such as `?card=42&tab=comments`, opens that tab. Links written before 1.3 keep working: `tab=details` opens **Card**, and `tab=history` opens **Comments and history**.
+- A link that names a tab, such as `?card=42&tab=comments`, opens that tab. Tab links are new in 1.3. The values are `card`, `comments` and `children`; the earlier 1.3 spellings `details` and `history` still open **Card** and **Comments and history**.
 - **Card** ends with a **Last activity** line, such as "Last activity: Jordan moved to Review · 2h ago". Click it to open **Comments and history** at the newest entry.
 - **Previous** and **Next** in the panel's header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, open the card above or below: the visible cards of a column top to bottom, then the next column. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
 - With a tab focused, Left and Right move between tabs, and Home and End go to the first and last.

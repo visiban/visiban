@@ -2235,6 +2235,36 @@ describe('BoardView', () => {
         localStorage.removeItem(`board:${board.id}:view-prefs`)
       })
 
+      // Lane focus collapses every other lane through these same prefs (enterFocus), so this covers it.
+      it.each([
+        ['a collapsed lane', { collapsedSwimlaneIds: [21] }],
+      ])('skips a card in %s: the board draws no face for it', (_name, prefs) => {
+        const board = setup()
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify(prefs))
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',3')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
+      it.each([
+        ['hidden', { hiddenColumnIds: [11] }],
+        ['collapsed', { collapsedColumnIds: [11] }],
+      ])('skips a card in a %s column', (_name, prefs) => {
+        const board = setup()
+        const other = board.columns.find((c) => c.id !== deepCard.column)
+        if (!other) throw new Error('fixture needs a second column')
+        // Both neighbors sit in the other column, so without the skip the next stop is card 2.
+        const moved = board.cards.map((c) => (c.id === 2 || c.id === 3 ? { ...c, column: other.id } : c))
+        const withMoved = { ...board, cards: moved }
+        const key = Object.keys(prefs)[0] as keyof typeof prefs
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ [key]: [other.id] }))
+        mockBoardContextValue = defaultContext({ board: withMoved })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
       it('follows the lane sort when it is on', () => {
         const board = setup()
         mockSearchParams = new URLSearchParams('card=1&lsort=name&lsort_dir=r')

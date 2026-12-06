@@ -98,8 +98,7 @@ In an open card. None of these fire while a text field, a select or an open menu
 | Shortcut | Action |
 |---|---|
 | <kbd>Alt</kbd>+<kbd>↑</kbd> (<kbd>⌥↑</kbd> on a Mac) | Open the previous card: the card above in the column, or the last card of the column before |
-| <kbd>Alt</kbd>+<kbd>↓</kbd> (<kbd>⌥↓</kbd> on a Mac) | Open the next card: the card below in the column, or the first card of the next column |
-| <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | With a tab focused, move between the **Card**, **Children** and **Comments and history** tabs |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> (<kbd>⌥↓</kbd> on a Mac) | Open the next card: the card below in the column, or the first card of the next column. Cards the board shows only as a count (in a hidden or collapsed column or a collapsed lane, including the lanes collapsed by lane focus) are skipped; with **Show sub-columns** off, the order ignores sub-columns |
 
 Previous and Next follow the cards you can see: archived cards and cards the active filter hides are skipped, and the step stops at the first and last card rather than wrapping. The **Previous card** and **Next card** buttons in the card's header do the same.
 

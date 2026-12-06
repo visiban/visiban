@@ -3361,6 +3361,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A gated stage (#1102) takes one column's width per sub-column (#2531) while "Show sub-columns"
   // is on (#2278); off, it renders at normal width with progress bars.
   const showSubColumns = viewPrefs.showSubColumns !== false;
+  // What the board draws with a face, for Previous / Next in the card sheet (#2905): the same hidden / collapsed state the grid renders from.
+  const cardStepDrawn = useMemo(
+    () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
+    [hiddenColumnIds, collapsedColumnIds, collapsedSwimlaneIds, showSubColumns],
+  );
   const gridTracks = useMemo<BoardTrack[]>(
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
@@ -4114,7 +4119,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
-            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds, cardStepDrawn)}
             stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
@@ -5156,7 +5161,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
-            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds, cardStepDrawn)}
             stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
