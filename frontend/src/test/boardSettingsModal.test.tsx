@@ -4415,6 +4415,11 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       const id = box.getAttribute('aria-controls')
       expect(id).toBe('board-settings-find-results')
       expect(document.getElementById(id!)).not.toBeNull()
+      await user.clear(box)
+      expect(box).not.toHaveAttribute('aria-controls')
+      await user.type(box, 'zzzzqq')
+      expect(document.getElementById(box.getAttribute('aria-controls')!)).toHaveTextContent(/No setting matches/)
+      expect(box).not.toHaveAttribute('aria-activedescendant')
     })
 
     it('lists matches for a setting label and jumps to its section on Enter', async () => {
