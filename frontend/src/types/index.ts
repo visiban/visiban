@@ -1713,7 +1713,9 @@ export type CardActivityEventType =
   | "reference_added"
   | "reference_removed"
   | "reference_changed"
-  | "attachment_changed";
+  | "attachment_changed"
+  /** #2893: the typed Next action changed; from/to are the old and new text ("" = none). */
+  | "next_action_change";
 
 export interface CardActivity {
   id: number;
