@@ -47,7 +47,7 @@ const EMPTY_DEFS: CustomFieldDefinition[] = [];
 
 interface Props {
   card: Card;
-  /** `{ peek: true }` (Shift+click, Shift+Enter, the Summary button) asks for the read-only peek (#2358). */
+  /** `{ peek: true }` (Shift+click, Shift+Enter, the Summary menu action) asks for the card summary (#2358, #2892). */
   onClick?: (opts?: { peek?: boolean }) => void;
   overlay?: boolean;
   selected?: boolean;
@@ -277,7 +277,7 @@ function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): b
 }
 
 // Keys that never end a hover (#2508): they arm a click (Shift+click opens the
-// peek sheet, #2358) rather than act on their own.
+// summary, #2358, #2892) rather than act on their own.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
@@ -312,7 +312,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // useDraggable must be called unconditionally (hook rules). When readOnly,
   // we do not attach its ref or event listeners so the card is non-draggable.
   // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
-  // Summary, More actions, quick-edit chips and the MR/PR link, and a button's children are
+  // More actions, quick-edit chips and the MR/PR link, and a button's children are
   // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
   const draggable = useDraggable({ id: card.id, disabled: readOnly, attributes: { role: "group" } });
   const { attributes, listeners, setNodeRef, isDragging } = draggable;
@@ -351,7 +351,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     return { top: r.top, bottom: r.bottom, left: r.left };
   };
   const menuEnabled = !!onOpenMenu && !readOnly && !overlay;
-  // Title padding for the Summary button follows the card, not the menu: BoardView drops
+  // Title padding for the face's overlay controls follows the card, not the menu: BoardView drops
   // onOpenMenu while a sheet is open, and gating on it would re-wrap every title on open/close (#2358).
   const boardFace = !readOnly && (!!onClick || !!overlay);
   // The card's keys, as its accessible description (#2560): a group does not announce that it opens.
@@ -416,7 +416,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   }, []);
   const handleMouseLeave = endHover;
 
-  // #2508 — a hover (the in-place expansion, the aging tooltip and the peek)
+  // #2508 — a hover (the aging tooltip and the hover peek)
   // must never outlive the pointer. React's onMouseLeave is synthesized from a
   // native `mouseout` on the card, and nothing else ends a hover: no key press,
   // scroll or window blur dismisses it. Demonstrated mechanism: the peek is

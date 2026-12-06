@@ -1,6 +1,6 @@
 /**
- * BoardView wiring of the card peek sheet (#2273): Shift+click, Shift+Enter or Show summary peeks, Open card
- * hands off to the detail sheet, and the peek never shows with the activity
+ * BoardView wiring of the card summary (#2273, #2892): Shift+click, Shift+Enter or the menu's Summary action
+ * opens it, Open card hands off to the detail sheet, and it never shows with the activity
  * drawer or the detail sheet. Mock setup mirrors boardViewGridOverlay.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -302,7 +302,7 @@ describe('BoardView card peek (#2273)', () => {
     expect(screen.getByRole('heading', { name: 'Card 1' })).toBeInTheDocument()
   })
 
-  it('the Show summary menu action opens the peek (#2358)', async () => {
+  it('the menu's Summary action opens the summary (#2358)', async () => {
     render(<BoardView />)
     act(() => {
       window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'summary' } }))

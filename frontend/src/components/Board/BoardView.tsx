@@ -1518,9 +1518,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [dndAnnouncement, setDndAnnouncement] = useState("");
   const dndHoverThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
-  // Card peek (#2273): the read-only side sheet that Shift+click, Shift+Enter and Show summary open. Open card
+  // Card summary (#2273, #2892): the editable or read-only side sheet that Shift+click, Shift+Enter and the
+  // menu's Summary action open (it replaced the peek sheet; the state keeps the "peek" name). Open card
   // hands the card to selectedCard (the full detail sheet); the two never show
-  // together, and neither does the peek with the activity drawer.
+  // together, and neither does the summary with the activity drawer.
   const [peekCardId, setPeekCardId] = useState<number | null>(null);
   // Bumped whenever a `card.updated` socket event arrives for the currently
   // open card, so CardDetail can refetch its comments/checklist/attachments
@@ -4103,7 +4104,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             movesPaused={movesPaused}
-            // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
+            // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}

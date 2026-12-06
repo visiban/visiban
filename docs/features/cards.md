@@ -42,11 +42,13 @@ Any board member, not just admins, can flip **Use my own density** in **Board Se
 
 Empty cells show a dashed border to indicate they are valid drop targets even when no cards are present.
 
-### Card peek sheet
+### Card summary
+
+<a id="card-peek-sheet"></a>
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary** (the former peek sheet). A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Summary** in the card's [actions menu](#card-actions-menu), the touch path. The summary is a 400 px sheet that does not trap focus: pinned dropdown and checkbox fields edit in place, **Move to…** moves the card, and **Open card** opens the detail panel. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
+Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary** (it replaced the 1.2 peek sheet). A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Summary** in the card's [actions menu](#card-actions-menu), the touch path. The summary is a 400 px sheet that does not trap focus: pinned dropdown and checkbox fields edit in place, **Move to…** moves the card, and **Open card** opens the detail panel. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
 
 - the swimlane name and a **Close** button, then the title and a short description;
 - a banner when the card is overdue (**Was due Nov 12**) or stale (**No movement for 39 days**);
@@ -54,13 +56,13 @@ Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open 
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
 - **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card).
 
-The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the peek to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the peek sheet, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
+The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the summary to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the summary, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
 
 ### Card detail panel
 
 <a id="checklist"></a>
 
-Click a card to open its **detail panel** (from the peek sheet, click **Open card**; focus lands on that button when the peek opens). Where it opens depends on the window width.
+Click a card to open its **detail panel** (from the summary, click **Open card**; focus lands on that button when the summary opens). Where it opens depends on the window width.
 
 - **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), to its right if there is room, otherwise to its left. A small tail on the panel's outer edge points at the card (the panel gets a thin blue outline), and the card gets a thick blue border and ring while it is open. The board is not dimmed. If neither side has room (the panel never covers the swimlane names), the card's column is scrolled off to the side, or the card isn't on the board (for example, it is filtered out or its swimlane is collapsed), the panel opens at the right edge instead. A card scrolled out of view up or down keeps the panel next to its column; the tail then becomes a wedge near the panel's top or bottom corner, pointing up or down toward the card.
 - **641 to 1279 px:** the panel opens at the right edge of the window, over a lightly dimmed board.
@@ -157,7 +159,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**,
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
 - **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins).
-- **Move earlier** / **Move later** in the card's peek sheet, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
+- **Move earlier** / **Move later** in the card's summary, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.
 
