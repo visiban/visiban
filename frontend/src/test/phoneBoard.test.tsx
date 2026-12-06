@@ -85,6 +85,11 @@ describe('PhoneBoard (#2277)', () => {
     expect(screen.queryByText('Card 1')).not.toBeInTheDocument()
   })
 
+  it('the sticky column strip stacks above a hovered card (z-20) (#2933)', () => {
+    setup()
+    expect(screen.getByTestId('phone-column-switcher')).toHaveClass('z-[25]')
+  })
+
   it('shows the selected column limit line and an over-limit warning', () => {
     setup()
     const limit = screen.getByTestId('phone-column-limit')

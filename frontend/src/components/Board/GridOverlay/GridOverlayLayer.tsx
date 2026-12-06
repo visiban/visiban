@@ -48,7 +48,7 @@ export default function GridOverlayLayer({ overlayLabel, cell, valueAnnouncedByC
           z-auto badge earlier in DOM order paints *underneath* the first card and the
           value would be invisible on every populated cell. 5 clears the cards while
           staying below the sticky swimlane label panel (`z-10`) and the sticky header
-          row (`z-20`), which a badge must never cover when the grid is scrolled
+          row (`z-[25]`), which a badge must never cover when the grid is scrolled
           horizontally. A hovered card (`hover:z-20`) still lifts above it, which is
           what keeps the card's own selection checkbox usable in the same corner.
 

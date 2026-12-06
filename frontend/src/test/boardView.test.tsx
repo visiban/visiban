@@ -671,7 +671,7 @@ describe('BoardView', () => {
       expect(row).toHaveClass('sticky', 'top-0', 'bg-sunken')
     })
 
-    it('header row stacks above a hovered card (z-20) and below the legend (z-30) (#2933)', () => {
+    it('header row is z-[25], above the z-20 of a hovered card (#2933)', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByTestId('board-header-row')).toHaveClass('z-[25]')
     })
