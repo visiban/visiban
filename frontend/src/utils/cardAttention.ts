@@ -105,7 +105,8 @@ export function secondaryLabel(signal: AttentionSignal): string {
     case "due-soon": return "Also due soon";
     case "stale": return "Also stale";
     case "entry": return "Also has unmet entry requirements";
-    default: return `Also ${signal.text.toLowerCase()}`;
+    // Lowercase only the sentence's first letter: the rest holds column names ("Planned for QA Review").
+    default: return `Also ${signal.text.charAt(0).toLowerCase()}${signal.text.slice(1)}`;
   }
 }
 

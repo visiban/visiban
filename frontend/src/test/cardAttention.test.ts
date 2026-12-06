@@ -39,6 +39,14 @@ describe("buildAttention (#2892 ladder)", () => {
   });
 });
 
+describe("secondaryLabel keeps interpolated names intact", () => {
+  it("lowercases only the first letter, never a column name", () => {
+    const a = buildAttention({ ...base, status: overdue, planned: planned("planned", "Planned for QA Review") });
+    const sec = a.secondary.find((s) => s.kind === "planned")!;
+    expect(secondaryLabel(sec)).toBe("Also planned for QA Review");
+  });
+});
+
 describe("blockedFaceText", () => {
   it("cuts the reason at the label max", () => {
     const text = blockedFaceText({ blockedAt: "2026-12-01T00:00:00Z", blockedReason: "x".repeat(300), now: base.now });

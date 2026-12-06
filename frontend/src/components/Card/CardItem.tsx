@@ -1139,7 +1139,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? "opacity-25 !shadow-none !translate-y-0" : ""}
         ${overlay ? "rotate-2 opacity-95 !-translate-y-1 shadow-2xl motion-reduce:rotate-0 motion-reduce:!translate-y-0" : ""}
-        ${current ? "border-2 -m-px border-primary-emphasis ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken" : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
+        ${current ? `${isOverdueCard ? "" : "border-2 -m-px border-primary-emphasis"} ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken` : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
         ${arrived ? `outline outline-2 outline-dashed outline-info motion-safe:animate-pulse ${current || contextTarget || highlighted || selected ? "outline-offset-[5px]" : "outline-offset-0"}` : ""}
       `}
       onMouseEnter={handleMouseEnter}
@@ -1154,9 +1154,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       }}
       onBlur={() => setShowTooltip(false)}
       style={{
-        // The open card's border is the primary-emphasis class above; the
-        // -m-px offsets its extra pixel so the card stack does not shift.
-        borderColor: current ? undefined : borderColor,
+        // The open card's border is the primary-emphasis class above (the -m-px offsets its
+        // extra pixel so the card stack does not shift); an overdue open card keeps its danger
+        // border and only adds the ring (ring outside, overdue border inside, #2892).
+        borderColor,
         // The lifted copy takes the spec's deep shadow as the `shadow-2xl` token (#2326),
         // so it is left to the class here; an inline value would override it.
         boxShadow: isDragging && !overlay

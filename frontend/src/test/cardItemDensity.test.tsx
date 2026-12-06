@@ -18,6 +18,7 @@ vi.mock('../components/Common/Avatar', () => ({
 
 const TODAY = new Date()
 const TWO_DAYS_FROM_NOW = new Date(TODAY.getTime() + 2 * 86_400_000).toISOString().slice(0, 10)
+const FAR_DUE = new Date(TODAY.getTime() + 14 * 86_400_000).toISOString().slice(0, 10)
 const FIVE_DAYS_AGO = new Date(TODAY.getTime() - 5 * 86_400_000).toISOString().slice(0, 10)
 const TWELVE_HOURS_AGO = new Date(TODAY.getTime() - 12 * 60 * 60 * 1000).toISOString()
 
@@ -316,12 +317,20 @@ describe('CardItem — card_density (#961)', () => {
   })
 
   describe('assignee avatar placement (#2272)', () => {
-    it('puts the owner last in the footer, not absolutely positioned (#2892)', () => {
-      render(<CardItem card={makeCard()} density="standard" />)
+    it('puts the owner last in the footer, after weight and due date (#2892)', () => {
+      render(
+        <WeightLimitActiveContext.Provider value>
+          <CardItem card={makeCard({ weight: 5, due_date: FAR_DUE })} density="standard" />
+        </WeightLimitActiveContext.Provider>,
+      )
       const avatar = screen.getByTestId('avatar')
       const footer = screen.getByTestId('card-footer')
-      expect(footer).toContainElement(avatar)
-      expect(footer.lastElementChild?.lastElementChild).toBe(avatar)
+      const order = Array.from(footer.children[1].children)
+      const weight = screen.getByTitle('Weight: 5')
+      const due = screen.getByTitle(`Due ${FAR_DUE}`)
+      expect(order.findIndex((n) => n.contains(weight))).toBeLessThan(order.findIndex((n) => n.contains(due)))
+      expect(order.findIndex((n) => n.contains(due))).toBeLessThan(order.findIndex((n) => n.contains(avatar)))
+      expect(order[order.length - 1]).toContainElement(avatar)
       expect(avatar.className).not.toContain('absolute')
     })
 
@@ -438,4 +447,60 @@ describe('planned lead never leaks the date with Due date off (#2891)', () => {
     expect(container.textContent).not.toMatch(/counts once needed/)
   })
 })
+})
+
+describe('section switches gate the face (#2891, #2892)', () => {
+  const ref = { provider: 'github' as const, ref: 'acme/app#9', url: 'https://github.com/acme/app/pull/9' }
+  const cases: [string, Partial<typeof ALL_SECTIONS_ON>, () => HTMLElement | null][] = [
+    ['priority', { priority: false }, () => screen.queryByTestId('card-priority-chip')],
+    ['weight', { weight: false }, () => screen.queryByTitle('Weight: 5')],
+    ['pull_requests', { pull_requests: false }, () => screen.queryByText('acme/app#9')],
+    ['checklist', { checklist: false }, () => screen.queryByTitle('2/5 checklist items')],
+  ]
+  it.each(cases)('shows the %s element with the switch on and drops it with the switch off', (_n, off, find) => {
+    const card = makeCard({ priority: 'urgent', weight: 5, external_ref: ref })
+    const ui = (sections: typeof ALL_SECTIONS_ON) => (
+      <CardSectionsContext.Provider value={sections}>
+        <WeightLimitActiveContext.Provider value><CardItem card={card} density="comfortable" /></WeightLimitActiveContext.Provider>
+      </CardSectionsContext.Provider>
+    )
+    const { unmount } = render(ui(ALL_SECTIONS_ON))
+    expect(find()).not.toBeNull()
+    unmount()
+    render(ui({ ...ALL_SECTIONS_ON, ...off }))
+    expect(find()).toBeNull()
+    expect(screen.getByText('Density test')).toBeInTheDocument()
+  })
+})
+
+describe('links and files count (#2892)', () => {
+  it('adds reference_count to attachment_count under one paperclip count', () => {
+    render(<CardItem card={makeCard({ reference_count: 2, attachment_count: 3 })} density="standard" />)
+    const el = screen.getByTestId('card-links-files')
+    expect(el).toHaveTextContent('📎5')
+    expect(el).toHaveAttribute('title', '2 links, 3 files')
+  })
+  it('re-renders the face when only reference_count changes (memo comparator)', () => {
+    const { rerender } = render(<CardItem card={makeCard({ reference_count: 1, attachment_count: 0 })} density="standard" />)
+    expect(screen.getByTestId('card-links-files')).toHaveTextContent('📎1')
+    rerender(<CardItem card={makeCard({ reference_count: 4, attachment_count: 0 })} density="standard" />)
+    expect(screen.getByTestId('card-links-files')).toHaveTextContent('📎4')
+  })
+})
+
+describe('open card border (#2892)', () => {
+  const root = (container: HTMLElement) => container.querySelector('[aria-current="true"]') as HTMLElement
+  it('keeps the danger border and adds only the ring on an overdue open card', () => {
+    const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" current />)
+    const el = root(container)
+    expect(el.style.borderColor).toBe('rgb(var(--danger-emphasis))')
+    expect(el.className).toContain('ring-primary-emphasis')
+    expect(el.className).not.toContain('border-primary-emphasis')
+  })
+  it('gives a not-overdue open card the primary emphasis border', () => {
+    const { container } = render(<CardItem card={makeCard()} density="comfortable" current />)
+    const el = root(container)
+    expect(el.className).toContain('border-primary-emphasis')
+    expect(el.style.borderColor).toBe('')
+  })
 })
