@@ -1101,3 +1101,57 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     }
   })
 })
+
+describe('BoardView — chrome header variant and tab order (#2926)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+    vi.setSystemTime(NOW)
+    localStorage.clear()
+    urlHistory.length = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+  })
+
+  const scroller = () => document.querySelector('[data-board-scroll]') as HTMLElement
+  const withSubColumns = () => {
+    const base = makeBoard()
+    return makeBoard({ columns: base.columns.map((c, i) => (i === 0 ? { ...c, sub_columns: [
+      { id: 1, uid: 'subuid000001', position: 0, name: 'Doing' },
+      { id: 2, uid: 'subuid000002', position: 1, name: 'Review' },
+    ] } : c)) })
+  }
+
+  it('the header row is the one-line variant without a split column and the sub-line variant with one', () => {
+    const { unmount } = renderBoard(makeBoard())
+    expect(scroller()).toHaveAttribute('data-header-variant', 'one-line')
+    unmount()
+    renderBoard(withSubColumns())
+    expect(scroller()).toHaveAttribute('data-header-variant', 'sub-line')
+  })
+
+  const wideMatches = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn((q: string) => ({ matches: q.includes('min-width: 1280px') ? wide : false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  })
+  const tabStops = () => Array.from(screen.getByTestId('board-controls').querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex]'))
+    .filter((el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'))
+
+  it.each([[true], [false]])('tab order inside the toolbar row follows the visual order (wide=%s)', (wide) => {
+    wideMatches(wide)
+    const base = makeBoard()
+    renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
+    const stops = tabStops()
+    // One entry per tab stop, in DOM order: the mode switch, Lanes, [chips and Clear,] Collapse all, Filters, View.
+    const names = stops.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\d+\s*cards?$/, '').trim())
+    const group = (re: RegExp) => names.findIndex((n) => re.test(n))
+    const key = names.map((n) => (/^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^(Overdue|Stale|Due soon)$/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : n === 'Filters' ? 'filters' : n === 'View' ? 'view' : n))
+    const mode = ['mode', 'mode', 'lanes']
+    expect(group(/^Lanes/)).toBe(2)
+    expect(key).toEqual(wide
+      ? [...mode, 'chip', 'chip', 'chip', 'clear', 'collapse', 'filters', 'view']
+      : [...mode, 'collapse', 'filters', 'view', 'chip', 'chip', 'chip', 'clear'])
+  })
+})
