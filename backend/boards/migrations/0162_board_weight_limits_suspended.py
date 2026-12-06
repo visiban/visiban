@@ -13,7 +13,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0160_board_card_sections'),
+        ('boards', '0161_card_next_action'),
     ]
 
     operations = [
