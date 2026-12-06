@@ -593,12 +593,6 @@ _OVERVIEW_LIST_LIMIT = 300
 _OVERVIEW_QUERY = f"days={_OVERVIEW_DAYS}&limit={_OVERVIEW_LIST_LIMIT}"
 
 
-def _aged_drill_down_day(today=None):
-    """A UTC day about 18 months back, mid-history on the 3-year aged fixture (#2444)."""
-    today = today or datetime.now(timezone.utc).date()
-    return (today - timedelta(days=540)).isoformat()
-
-
 def _history_midpoint_day(oldest_movement, today=None):
     """The UTC day halfway between *oldest_movement* (an ISO timestamp) and today, or None.
 
@@ -620,6 +614,69 @@ def _drill_down_cards(body):
         return sum(len(band["card_uids"]) for band in body["columns"])
     except (KeyError, TypeError):
         return None
+
+
+def _read_history_start(session, root, timeout=None):
+    """The aged board's oldest movement time (the last row of the newest-first history), or None.
+
+    The nightly's equivalent of ``_ExitOps._oldest_movement`` (#2884): the day the drill-down asks
+    for comes from the seeded history, so it lands inside it at any LOAD_TEST_AGED_GENERATIONS.
+    """
+    timeout = EXIT_FIXTURE_TIMEOUT_SECONDS if timeout is None else timeout
+    try:
+        first = session.get(f"{root}/movements/", timeout=timeout)
+        first.raise_for_status()
+        count = first.json().get("count")
+        if not isinstance(count, int) or count < 1:
+            return None
+        last = session.get(f"{root}/movements/?offset={count - 1}", timeout=timeout)
+        last.raise_for_status()
+        return last.json()["results"][-1]["moved_at"]
+    except Exception:  # noqa: BLE001 -- None; the caller fails saying no day could be picked
+        return None
+
+
+# The one untimed read of the drill-down: a single aged request costs seconds.
+_DRILL_DOWN_PROBE_TIMEOUT = 300
+
+
+def _run_aged_scenarios(session, root, endpoints_for, measure_one, today=None):
+    """Measure the aged scenarios, failing unless the day drill-down lists cards (#2884).
+
+    *endpoints_for(day)* returns the aged scenarios for the day picked from the oldest movement;
+    *measure_one(name, url)* times one. Returns (day, cards, urls). The two small movements pages are
+    read first and fail the run before anything heavy is timed. The drill-down itself is read once,
+    untimed, right before aged_flow_cumulative_flow_day is measured, so it runs after
+    aged_flow_cumulative_flow and adds no heap ahead of the earlier aged scenarios, whose absolute
+    peak-RSS budgets depend on that order. Pulled out of run() so --self-test can drive each path.
+    """
+    day = _history_midpoint_day(_read_history_start(session, root), today)
+    if day is None:
+        _check_drill_down_lists_cards(day, None)  # raises: no day could be picked
+    urls = endpoints_for(day)
+    cards = None
+    for name, url in urls.items():
+        if name == "aged_flow_cumulative_flow_day":
+            probe = session.get(url, timeout=_DRILL_DOWN_PROBE_TIMEOUT)
+            probe.raise_for_status()
+            cards = _check_drill_down_lists_cards(day, probe.json())
+        measure_one(name, url)
+    return day, cards, urls
+
+
+def _check_drill_down_lists_cards(day, body):
+    """Raise unless the ``?date=<day>`` response lists at least one card (#2884).
+
+    An empty drill-down measures an almost empty response, which a budget would then record as fast.
+    """
+    if day is None:
+        raise RuntimeError("the aged board's oldest movement was not read, so no drill-down day could be picked (#2884)")
+    cards = _drill_down_cards(body)
+    if not cards:
+        raise RuntimeError(
+            f"aged_flow_cumulative_flow_day: ?date={day} lists {'no readable cards' if cards is None else 'no cards'}; "
+            "it would time an empty response (#2884). Check the aged fixture's history.")
+    return cards
 
 
 # The server's one line per analytics request (analytics_admission, #2780). Its user id is
@@ -658,9 +715,19 @@ def _server_requests_since(path, mark):
         return None
 
 
-def _aged_endpoints(base_url, board_id):
-    """The scenarios measured on the aged board (#2430), name -> URL."""
+def _aged_endpoints(base_url, board_id, drill_down_day=None):
+    """The scenarios measured on the aged board (#2430), name -> URL.
+
+    *drill_down_day* is the ``?date=`` day, taken from the seeded history (#2884). With no day the
+    drill-down scenario is left out, never given a guessed one: the exit run sets its own.
+    """
     root = f"{base_url}/api/v1/boards/{board_id}"
+    # The day drill-down, mid-history (#2444, #2884): every filtered card, finished work from any
+    # year included, each from at most four rows. Kept after aged_flow_cumulative_flow: scenario
+    # order is part of the fixture, because the committed peak-RSS budgets are absolute peaks.
+    day_scenarios = {} if not drill_down_day else {
+        "aged_flow_cumulative_flow_day": f"{root}/metrics/cumulative-flow/?date={drill_down_day}",
+    }
     return {
         "aged_board_summary": f"{root}/summary/",
         # ?days=90&limit=300: what the Analytics overview sends (DEFAULT_DAYS, #2430; the cap,
@@ -674,9 +741,7 @@ def _aged_endpoints(base_url, board_id):
         # rows; the live and recent cards are still a range load that holds their whole history,
         # counted against ANALYTICS_MAX_MOVEMENTS, so a large enough board is refused with 422 (#2595).
         "aged_flow_cumulative_flow": f"{root}/metrics/cumulative-flow/",
-        # The day drill-down, mid-history (#2444): every filtered card, finished work from any
-        # year included, each from at most four rows.
-        "aged_flow_cumulative_flow_day": f"{root}/metrics/cumulative-flow/?date={_aged_drill_down_day()}",
+        **day_scenarios,
         "aged_flow_wip_age": f"{root}/metrics/wip-age/",
         "aged_flow_dwell": f"{root}/metrics/dwell/",
         "aged_flow_blocked": f"{root}/metrics/blocked/",
@@ -1099,7 +1164,97 @@ def _self_test():
         failures.append("memory off with a committed memory budget must fail the run")
     if _raises(_check_memory_measured, _on, _mem_committed):
         failures.append("memory on must never trip the memory guard")
-    aged = _aged_endpoints("http://x", 7)
+    aged = _aged_endpoints("http://x", 7, "2025-06-01")
+    if aged["aged_flow_cumulative_flow_day"] != "http://x/api/v1/boards/7/metrics/cumulative-flow/?date=2025-06-01" \
+            or "aged_flow_cumulative_flow_day" in _aged_endpoints("http://x", 7):
+        failures.append("_aged_endpoints must send the day it is given, and name no drill-down without one (#2884)")
+    if _raises(_check_drill_down_lists_cards, "2025-06-01", {"columns": [{"card_uids": ["a"]}]}) \
+            or _check_drill_down_lists_cards("2025-06-01", {"columns": [{"card_uids": ["a", "b"]}]}) != 2:
+        failures.append("nightly drill-down: a response listing cards must pass and return its count (#2884)")
+    for _label, _day, _body in (("no cards", "2025-06-01", {"columns": [{"card_uids": []}]}),
+                                ("an unreadable body", "2025-06-01", {}),
+                                ("no day", None, None)):
+        if not isinstance(_raises(_check_drill_down_lists_cards, _day, _body), str):
+            failures.append(f"nightly drill-down: {_label} did not fail the check (#2884)")
+    class _HistSession:
+        def __init__(self, count, last):
+            self.count, self.last = count, last
+        def get(self, url, timeout=None):
+            outer = self
+            class _R:
+                def raise_for_status(self): pass
+                def json(self):
+                    return {"count": outer.count} if url.endswith("/movements/") \
+                        else {"results": [{"moved_at": outer.last}]}
+            return _R()
+    if _read_history_start(_HistSession(5, "2025-01-01T10:00:00Z"), "http://x/b") != "2025-01-01T10:00:00Z" \
+            or _read_history_start(_HistSession(0, "x"), "http://x/b") is not None \
+            or _read_history_start(object(), "http://x/b") is not None:
+        failures.append("nightly drill-down: _read_history_start misread the movement history (#2884)")
+    # The day drill-down runs right after aged_flow_cumulative_flow, as it always has; the rest follow
+    # _AGED_SCENARIOS. Order is part of the fixture: peak-RSS budgets are absolute (#2884).
+    _expected_order = [n for n in _AGED_SCENARIOS if n != "aged_flow_cumulative_flow_day"]
+    _expected_order.insert(_expected_order.index("aged_flow_cumulative_flow") + 1, "aged_flow_cumulative_flow_day")
+    if list(aged) != _expected_order:
+        failures.append(f"_aged_endpoints scenario order changed: {list(aged)} (#2884)")
+    class _DayRows:
+        """A fake aged board: *cards* uids listed on the drill-down day, *count* movements.
+
+        It answers only ``movements/`` (the count) and ``movements/?offset=<count-1>`` (the oldest
+        row); the newest row, any other offset and any other URL raise, so reading the wrong movement
+        fails instead of passing quietly.
+        """
+        def __init__(self, count, cards):
+            self.count, self.cards, self.urls = count, cards, []
+        def get(self, url, timeout=None):
+            outer = self
+            outer.urls.append((url, timeout))
+            class _R:
+                def raise_for_status(self): pass
+                def json(self):
+                    if "cumulative-flow" in url:
+                        return {"columns": [{"card_uids": ["c"] * outer.cards}]}
+                    if url.endswith("/movements/"):
+                        return {"count": outer.count}
+                    if url.endswith(f"/movements/?offset={outer.count - 1}"):
+                        return {"results": [{"moved_at": "2025-01-01T10:00:00Z"}]}
+                    raise AssertionError(f"unexpected read {url}")
+            return _R()
+    _today = datetime(2025, 4, 1).date()
+    def _pp(session, seen=None):
+        seen = [] if seen is None else seen
+        return _run_aged_scenarios(session, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+                                   lambda name, url: (seen.append(name), session.get(url)), _today)
+    _ok = _DayRows(5, 3)
+    _seen = []
+    _day, _n, _urls = _pp(_ok, _seen)
+    _want = _history_midpoint_day("2025-01-01T10:00:00Z", today=_today)
+    _probe = f"http://x/api/v1/boards/7/metrics/cumulative-flow/?date={_want}"
+    _reads = [u for u, t in _ok.urls]
+    _first_agg = _reads.index("http://x/api/v1/boards/7/metrics/cumulative-flow/")
+    if _n != 3 or _day != _want or _urls["aged_flow_cumulative_flow_day"] != _probe \
+            or _ok.urls[:2] != [("http://x/api/v1/boards/7/movements/", EXIT_FIXTURE_TIMEOUT_SECONDS),
+                                ("http://x/api/v1/boards/7/movements/?offset=4", EXIT_FIXTURE_TIMEOUT_SECONDS)] \
+            or _ok.urls[_reads.index(_probe)][1] != _DRILL_DOWN_PROBE_TIMEOUT \
+            or not _first_agg < _reads.index(_probe) \
+            or _seen != list(_urls):
+        failures.append(f"nightly drill-down: a listed day did not pass with the probe timeouts: {_day, _n, _ok.urls}")
+    # The untimed drill-down read comes after the aged_flow_cumulative_flow request and before the day is
+    # measured, so it adds no heap ahead of the earlier aged scenarios (#2884).
+    _log = _DayRows(5, 3)
+    _run_aged_scenarios(_log, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+                        lambda name, url: _log.get(url), _today)
+    _log_urls = [u for u, t in _log.urls]
+    if _log_urls.index(_probe) != _log_urls.index("http://x/api/v1/boards/7/metrics/cumulative-flow/") + 1 \
+            or _log_urls.count(_probe) != 2:
+        failures.append(f"nightly drill-down: the drill-down read is not right after aged_flow_cumulative_flow: {_log_urls}")
+    for _label, _sess in (("an empty day", _DayRows(5, 0)), ("an unreadable history", _DayRows(0, 3))):
+        if not isinstance(_raises(_pp, _sess), str):
+            failures.append(f"nightly drill-down: {_label} did not fail the run (#2884)")
+    _nd = _DayRows(0, 3)
+    _raises(_pp, _nd)
+    if any("cumulative-flow" in u for u, t in _nd.urls):
+        failures.append("nightly drill-down: an unreadable history still probed a drill-down URL (#2884)")
     if set(aged) != set(_AGED_SCENARIOS) or not aged["aged_board_analytics_365"].endswith("/boards/7/analytics/?days=365"):
         failures.append("_aged_endpoints and _AGED_SCENARIOS disagree, or the 365-day scenario lost its range")
     if aged["aged_board_analytics"] != "http://x/api/v1/boards/7/analytics/?days=90&limit=300":
@@ -3640,9 +3795,16 @@ def run(args):
                     args.aged_iterations, args.aged_warmup)
         # Few iterations: each aged request costs seconds, and p95 over ten samples is
         # the slowest one, which is what a "does it still fit" gate wants anyway.
-        for name, url in _aged_endpoints(base_url, aged_board["id"]).items():
-            measure(name, lambda url=url: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
-                    args.aged_iterations, args.aged_warmup)
+        # The drill-down day comes from the seeded history and is read once, untimed, just before
+        # aged_flow_cumulative_flow_day is measured; an empty one fails the run there, not a fast read (#2884).
+        drill_day, drill_cards, _aged_urls = _run_aged_scenarios(
+            analytics_session, f"{base_url}/api/v1/boards/{aged_board['id']}",
+            lambda day: _aged_endpoints(base_url, aged_board["id"], day),
+            lambda name, url: measure(
+                name, lambda: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
+                args.aged_iterations, args.aged_warmup))
+        fixture["aged_drill_down_day"] = drill_day
+        fixture["aged_drill_down_cards"] = drill_cards
         measure(
             "aged_analytics_overview",
             lambda: _fan_out_samples(dict(analytics_session.headers), _overview_urls(base_url, aged_board["id"]),
