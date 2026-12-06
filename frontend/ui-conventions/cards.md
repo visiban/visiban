@@ -167,7 +167,7 @@ Source of truth: `docs/development/board-redesign.md` § Cards and `components.p
 - **Calm-face omission rule.** Every piece of metadata a density drops from the face must stay reachable by keyboard and screen reader, and this section names the surface that carries it. Do not drop a field from a density without adding a row here.
   | Field | Dropped at | Carried by |
   |---|---|---|
-  | Labels | Dense | `sr-only` text on the face (`card-dense-sr`); the hover peek's labels row (`card-peek-labels`) and the summary's Labels row (`card-summary-labels`), both `colorChipStyle` chips with the full name (#2391, owner decision 2026-11-19); the card detail sheet |
+  | Labels | Dense | `sr-only` text on the face (`card-dense-sr`); the hover peek's labels row (`card-peek-labels`) and the summary's Labels row (`card-summary-sheet-labels`), both `colorChipStyle` chips with the full name (#2391, owner decision 2026-11-19); the card detail sheet |
   | Checklist progress | Dense | `sr-only` text; hover peek progress bar |
   | Attachments, weight | Comfortable, Dense | `sr-only` text (Dense); the hover peek metrics line `Weight 5 · 3 attachments` |
   | Reference link (MR/PR) | Dense (glyph only at Comfortable) | `sr-only` text (Dense); the hover peek metrics line; the face's `<a>` at Comfortable and Standard |

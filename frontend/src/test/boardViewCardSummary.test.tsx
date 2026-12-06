@@ -302,7 +302,7 @@ describe('BoardView card peek (#2273)', () => {
     expect(screen.getByRole('heading', { name: 'Card 1' })).toBeInTheDocument()
   })
 
-  it('the menu's Summary action opens the summary (#2358)', async () => {
+  it('the Summary menu action opens the summary (#2358)', async () => {
     render(<BoardView />)
     act(() => {
       window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'summary' } }))
