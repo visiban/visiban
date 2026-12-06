@@ -1,6 +1,6 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
-import { CardSectionsContext, useResolvedCardSections } from "./cardSections";
+import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -39,7 +39,7 @@ import { SortableContext, horizontalListSortingStrategy, verticalListSortingStra
 import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
-import { placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
+import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -3707,6 +3707,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // object each render would change the context value and re-render every
   // CardItem past its memo.
   const cardSections = useResolvedCardSections(board.card_sections);
+  // #2887: cards show weight only while a limit that uses it is enforced (columns already loaded).
+  const weightLimitActive = useMemo(
+    () => hasActiveWeightLimit(board, board.columns, board.swimlanes),
+    [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
+  );
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
 
@@ -4296,6 +4301,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   return (
     <CardSectionsContext.Provider value={cardSections}>
+    <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
       {/* Toolbar (#2269, #2763): tier 1 is the tabs on the left and, on the right, the connection status first, then
           Activity, Export, Settings and the overflow menu (`tierOneRight`); Filter and View are tier 2 on desktop.
@@ -5295,6 +5301,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         );
       })()}
     </RollupLoadingContext.Provider>
+    </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
   );
 }

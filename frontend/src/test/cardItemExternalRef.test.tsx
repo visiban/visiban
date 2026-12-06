@@ -53,9 +53,9 @@ describe('CardItem — MR/PR badge (#352)', () => {
     expect(screen.getByText('acme/web#12')).toBeInTheDocument()
   })
 
-  it('shows the glyph only at comfortable density, keeping the accessible name', () => {
+  it('shows the glyph and the reference at comfortable density too (#2892), with the accessible name', () => {
     render(<CardItem card={makeCard()} density="comfortable" />)
-    expect(screen.queryByText('acme/web#12')).not.toBeInTheDocument()
+    expect(screen.getByText('acme/web#12')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'acme/web#12, GitHub, opens in new tab' })).toBeInTheDocument()
   })
 

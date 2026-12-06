@@ -128,3 +128,13 @@ export const CardSectionsContext = createContext<CardSections>(ALL_SECTIONS_ON);
 export function useCardSections(): CardSections {
   return useContext(CardSectionsContext);
 }
+
+/**
+ * Whether an enforced weight limit exists on the board (`hasActiveWeightLimit`, #2887): a card shows its weight
+ * only then. Provided by BoardView; false (no weight) when no provider.
+ */
+export const WeightLimitActiveContext = createContext<boolean>(false);
+
+export function useWeightLimitActive(): boolean {
+  return useContext(WeightLimitActiveContext);
+}

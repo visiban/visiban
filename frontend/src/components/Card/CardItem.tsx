@@ -36,7 +36,9 @@ import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
 import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
-import { useCardSections } from "../Board/cardSections";
+import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
+import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
+import { fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
 
 
 
@@ -166,6 +168,8 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.card.last_moved_at !== next.card.last_moved_at ||
     prev.card.last_move_is_creation !== next.card.last_move_is_creation ||
     prev.card.attachment_count !== next.card.attachment_count ||
+    // #2892: links and files is one count, reference_count + attachment_count.
+    prev.card.reference_count !== next.card.reference_count ||
     prev.card.checklist_total !== next.card.checklist_total ||
     prev.card.checklist_done !== next.card.checklist_done ||
     // #445: the face suffix reads these; a remote assign or due change must re-render.
@@ -288,6 +292,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
+  const weightLimitActive = useWeightLimitActive();
   const checklistTotal = sections.checklist ? card.checklist_total : 0;
   const customFieldDefinitions = useMemo(() => allFieldDefinitions.filter((d) => !isDimensionField(d)), [allFieldDefinitions]);
   const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates), [card, allFieldDefinitions, trackStates]);
@@ -306,17 +311,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   //   dense       → one row (see `denseRow`); the booleans below only gate the non-dense faces
   // The middle tier is named ``standard`` rather than ``compact`` to avoid
   // colliding with the per-user *Card layout: Compact / Expanded* toolbar pref.
-  const showDueDatePill = density !== "comfortable";
-  const showAttachments = density !== "comfortable";
-  const showWeight = density !== "comfortable" && sections.weight;
-  // Compact layout only: the dense row draws neither, and the non-compact faces never did.
-  const showRecentlyMovedDot = density === "dense";
-  const showPriorityBadge = density === "dense" && sections.priority;
-  // MR/PR badge (#352): glyph + ref at standard/dense, glyph only at
-  // comfortable (the ref is in the accessible name, title, and peek).
-  const showExternalRefText = density !== "comfortable";
+  // #2892: weight shows only while an enforced limit uses it (and its section is on); due date is a footer slot at every tier.
+  const showWeight = sections.weight && weightLimitActive;
+  // The first pull/merge request reference (#352), glyph and ref at every tier (#2892).
+  const showExternalRefText = true;
   const externalRef = sections.pull_requests ? (card.external_ref ?? null) : null;
-  const labelLimit = density === "standard" ? 2 : 1;
+  const linkFileCount = (card.reference_count ?? 0) + card.attachment_count;
   // useDraggable must be called unconditionally (hook rules). When readOnly,
   // we do not attach its ref or event listeners so the card is non-draggable.
   // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
@@ -568,15 +568,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     }
   }, [peekSuppressed]);
 
-  // 24h is intentional here — it represents "moved in the current working session",
-  // not the board's staleness threshold. The two concepts are independent:
-  // staleness_threshold_days flags cards that need attention; the 24h window
-  // controls which cards show a dot (very recent) vs. a text label (older).
-  // A creation-only history is not a move (#1576): no dot, no "moved" text.
-  const isRecent = card.last_moved_at && !card.last_move_is_creation
-    ? Date.now() - new Date(card.last_moved_at).getTime() < 86_400_000
-    : false;
-
   // Graduated aging ramp (#1841): agingTint is the single source for the stage,
   // the idle days and the tint classes — never recompute the ratio here.
   // A card in a done column is finished, not idle: no tint, tooltip or Stale
@@ -614,9 +605,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const withValue = pinned.find((d) => card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
     return (withValue ?? pinned[0])?.id ?? null;
   })();
-  // The face puts the assignee avatar at the end of the label row; the
-  // compact layout keeps the absolutely-positioned bottom-right avatar (#1411).
-  const avatarInRow = !compact && !!card.assignee;
+  // The Dense row ends with weight and owner (#2892); the full faces draw the owner last in the footer;
+  // the compact layout keeps the absolutely-positioned bottom-right avatar (#1411).
+  const avatarInRow = denseRow;
   const AvatarWrap: React.ElementType = avatarInRow ? "div" : Fragment;
   // The overdue rule (#2313): finished work (a Done column, or archived) is never overdue.
   const cardClosed = inDoneColumn || !!card.archived_at;
@@ -636,16 +627,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     : "";
   const blockedLabel = isCardBlocked(card) ? blockedIndicatorLabel(card) : "";
 
-  // Worst-offender urgency (#961), computed for comfortable / standard only.
-  // Dense is the one-row calm face (#2272): it has no urgency badge, and its
-  // status and due date come from the status line and the sr-only text below.
-  // With a status line the badge only ever shows the calm "Just moved" cue.
-  const urgency = density === "dense"
-    ? null
-    : classifyCardUrgency(
-        { due_date: activeDue, closed: cardClosed, is_stale: card.is_stale && !inDoneColumn, last_moved_at: card.last_moved_at, last_move_is_creation: card.last_move_is_creation },
-        urgencyNow,
-      );
   // The status line (#2272) is the one place the status shows,
   // at every density: a text line under the metadata at Comfortable, inline in
   // the row at Standard, a short form at Dense. The compact layout keeps the
@@ -669,24 +650,35 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     : null;
   // #2656: the entry-requirements line sits after the status, in the same row.
   const showEntry = !compact && entryUnmet > 0;
-  const statusInline = (status !== null || planned !== null || showEntry) && density !== "comfortable";
-  const statusRow = (status !== null || planned !== null || showEntry) && density === "comfortable";
-  // The badge is only ever the calm "Just moved" cue (#2393). `urgency` and
-  // `statusUrgency` classify the same inputs at the same instant and differ only
-  // in `last_moved_at`, which decides nothing but the lowest-priority "recent"
-  // kind, so whenever `urgency` is overdue, due soon or stale the status line
-  // already shows that kind. `cardUrgencyAgreement.test.ts` pins this.
-  const justMovedBadge = !status && urgency?.kind === "recent" ? urgency : null;
-  const dueAlreadyInUrgency = status?.kind === "overdue" || status?.kind === "due-soon";
+  // #2892: one lead signal (the ladder in cardAttention.ts); the rest are secondary glyphs in their home slots.
+  const attention = buildAttention({
+    blocked: isCardBlocked(card),
+    blockedAt: card.blocked_at ?? null,
+    blockedReason: card.blocked_reason ?? null,
+    status,
+    planned,
+    entryUnmet: showEntry ? entryUnmet : 0,
+    entryText: entryFaceText(entryUnmet, !!card.entry_override_at, false),
+    entryShortText: entryFaceText(entryUnmet, !!card.entry_override_at, true),
+    now: urgencyNow,
+  });
+  const lead = attention.lead;
+  // The footer date is dropped when the lead already carries it.
+  const dueAlreadyInUrgency = lead?.kind === "overdue" || lead?.kind === "due-soon";
+  const staleBadgeShown = !compact && lead?.kind === "stale";
   // The one-row Dense face draws none of these, so each is carried as words for
   // assistive technology (visible: the hover peek / peek panel).
+  const linkFileTitle = [
+    (card.reference_count ?? 0) > 0 ? `${card.reference_count} link${card.reference_count === 1 ? "" : "s"}` : "",
+    card.attachment_count > 0 ? `${card.attachment_count} file${card.attachment_count === 1 ? "" : "s"}` : "",
+  ].filter(Boolean).join(", ");
   const denseSrText = (() => {
     if (!denseRow) return "";
     const parts: string[] = [];
     if (card.labels.length > 0) parts.push(`Labels: ${card.labels.map((l) => l.name).join(", ")}`);
     if (checklistTotal > 0) parts.push(`Checklist ${card.checklist_done} of ${card.checklist_total}`);
-    if (card.attachment_count > 0) parts.push(`${card.attachment_count} attachment${card.attachment_count === 1 ? "" : "s"}`);
-    if (sections.weight && card.weight > 1) parts.push(`Weight ${card.weight}`);
+    if (linkFileCount > 0) parts.push(linkFileTitle);
+    if (sections.weight && card.weight > 1 && !showWeight) parts.push(`Weight ${card.weight}`);
     // The Dense status text is only "Overdue" or "Due soon" (no date), so the date
     // is always spoken here whatever the status kind is.
     // `dueInfo.label` already starts with "Due" ("Due tomorrow", "Due 01/15/2099").
@@ -694,28 +686,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     if (externalRef) parts.push(`${PROVIDER_LABELS[externalRef.provider] ?? externalRef.provider} ${externalRef.ref}`);
     return parts.length > 0 ? `, ${parts.join(". ")}` : "";
   })();
-  // Comfortable draws no on-track due date (the status line carries only an
-  // overdue or due-soon one), so the date is spoken here instead (#2399, owner
-  // decision): the face stays calm and the hover peek shows it visibly.
-  const comfortableDueSrText = !compact && density === "comfortable" && dueInfo && !dueAlreadyInUrgency
-    ? `, ${dueInfo.label}`
-    : "";
-  // The standalone due pill (Standard, outside the status line) is always a
-  // plain, on-track date (#2393). Any date `formatDueDate` calls past (the
-  // user's zone) is overdue or due soon under `classifyCardUrgency` (the
-  // instance zone), whose status line then carries the date and hides the pill,
-  // so the pill never needs an urgency glyph or tone.
-
-  // Suppress the recently-moved dot when urgency is already showing "Just moved".
-  const recentAlreadyInUrgency = urgency?.kind === "recent";
-  // The badge sits on the card's aging tint whenever one is shown, so its text
-  // uses an on-tint token that clears 4.5:1 on that stage (#1550, #1841).
-  const justMovedToneClass = justMovedBadge ? urgencyBadgeToneClass(justMovedBadge.tone, aging.stage) : "";
-  // Wherever that badge is not on the card face, the title carries the
-  // AgingCue stage glyph instead, so an aging tint (including the yellow
-  // warning stage, which never gets the badge) is never color-only (#1843, #1863).
-  const staleBadgeShown = status?.kind === "stale";
-
+  // Wherever the stale line is not on the card face, the title carries the AgingCue stage glyph instead,
+  // so an aging tint is never color-only (#1843, #1863).
   // Pinned custom fields (#371, Direction A). Quick-edit is only wired when
   // the caller opted in by passing both boardId and onCardUpdated — the
   // share page / any read-only render simply omits them and gets plain,
@@ -735,7 +707,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const ghostVisible = (quickEditEnabled || (!!overlay && canEdit && !readOnly)) && (d.field_type === "checkbox" || d.field_type === "dropdown");
     return (v && v.value !== "") || density === "dense" || ghostVisible;
   };
-  const hasVisibleCustomFieldChips = pinnedFields.some((pinnedField) => showsPinnedChip(pinnedField));
 
   const commitCustomFieldValue = async (fieldId: number, value: string) => {
     if (boardId === undefined || !onCardUpdated) return;
@@ -826,23 +797,342 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     </span>
   ) : null;
 
-  const hasMetadataRow =
-    !!card.assignee ||
-    isCardBlocked(card) ||
-    (denseRow && (statusInline || denseFieldId !== null)) ||
-    (!denseRow && showRecentlyMovedDot && isRecent && !recentAlreadyInUrgency) ||
-    (!denseRow && showPriorityBadge && card.priority !== "low") ||
-    (!compact && !denseRow && (
-      card.labels.length > 0 ||
-      checklistTotal > 0 ||
-      (showAttachments && card.attachment_count > 0) ||
-      (showDueDatePill && !!dueInfo && !dueAlreadyInUrgency) ||
-      (showWeight && card.weight > 1) ||
-      !!justMovedBadge ||
-      statusInline ||
-      hasVisibleCustomFieldChips ||
-      !!externalRef
-    ));
+  // Blocked leads with its own indicator (role=img carries the full label).
+  const blockedNode = lead?.kind === "blocked" ? (
+    <span
+      role="img"
+      aria-label={blockedLabel}
+      title={blockedLabel}
+      data-testid="card-blocked-indicator"
+      className="inline-flex items-start gap-1 text-xs font-semibold text-danger min-w-0 break-words"
+    >
+      <svg className="w-3 h-3 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+      </svg>
+      <span className="min-w-0">{density === "dense" ? lead.shortText : lead.text}</span>
+    </span>
+  ) : null;
+  // The lead, as words (#2892): the one place the status shows at every tier.
+  const leadNode = (_short: boolean): React.ReactNode => {
+    if (!lead) return null;
+    if (lead.kind === "blocked") return blockedNode;
+    if (lead.kind === "entry") return entryNode;
+    return statusNode;
+  };
+  // Secondary signals mark their home slot by glyph only, with sr-only words (#2892).
+  const secondaryGlyph = (kind: "overdue" | "due-soon" | "stale" | "entry") => {
+    const sig = attention.secondary.find((x) => x.kind === kind);
+    if (!sig) return null;
+    return (
+      <span key={`sec-${kind}`} className="inline-flex items-center shrink-0" data-testid={`card-secondary-${kind}`} title={kind === "stale" ? agingTooltip ?? undefined : undefined}>
+        {kind === "entry" ? <LockGlyph className="w-3 h-3" /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? "text-danger" : ""}`} />}
+        <span className="sr-only">{secondaryLabel(sig)}</span>
+      </span>
+    );
+  };
+  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).map(secondaryGlyph);
+  const weightNode = showWeight ? (
+    <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`} data-testid="card-weight">
+      <span className="sr-only">Weight </span>{card.weight}
+    </span>
+  ) : null;
+  // Owner always last; the unassigned marker is an 18px dashed circle (#2892).
+  const ownerNode = card.assignee ? (
+    <Avatar user={card.assignee} size="xs" className="shrink-0" />
+  ) : (
+    <span data-testid="card-unassigned" className="inline-block w-[18px] h-[18px] rounded-full border border-dashed border-line-strong shrink-0">
+      <span className="sr-only">Unassigned</span>
+    </span>
+  );
+                const externalRefNode = !externalRef ? null : (() => {
+                  const label = PROVIDER_LABELS[externalRef.provider] ?? externalRef.provider;
+                  const content = (
+                    <>
+                      {/* Glyph-only at comfortable density makes it the sole
+                          visible indicator and click target, so it steps up
+                          from the decorative w-3 size (frontend/CLAUDE.md). */}
+                      <ExternalRefGlyph className={showExternalRefText ? "w-3 h-3 shrink-0" : "w-3.5 h-3.5 shrink-0"} />
+                      {showExternalRefText && <span className="truncate font-mono min-w-0">{externalRef.ref}</span>}
+                    </>
+                  );
+                  return isHttpUrl(externalRef.url) ? (
+                    <a
+                      href={externalRef.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${externalRef.ref}, ${label}, opens in new tab`}
+                      // The real host is in the tooltip because provider/ref are
+                      // free text an editor chooses — "GitHub acme/api#42" could
+                      // point anywhere, and the tooltip is where a reader checks.
+                      title={`${label} ${externalRef.ref} — ${new URL(externalRef.url).host} (opens in new tab)`}
+                      onClick={(e) => e.stopPropagation()}
+                      // Mouse/touch too: the card's drag sensors start on those (#1287).
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
+                      // shrink-0 is intentional and unlike the custom-field chips
+                      // (#1411): this badge is deliberately first in the row (see
+                      // the comment above) so it's never hidden by the row's
+                      // right-to-left clip — overflow-hidden + the inner span's
+                      // min-w-0 (above) just stop its own text bleeding past its
+                      // own max-w-[10rem] edge, the same fix applied there.
+                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    >
+                      {content}
+                    </a>
+                  ) : (
+                    <span
+                      role="img"
+                      aria-label={`${externalRef.ref}, ${label}`}
+                      title={`${label} ${externalRef.ref}`}
+                      // Same shrink-0-is-intentional note as the <a> branch above.
+                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[10rem] min-w-0 overflow-hidden"
+                    >
+                      {content}
+                    </span>
+                  );
+                })();
+const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
+                  const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+                  const populated = entry && entry.value !== "";
+                  const interactive = isQuickEditable(def);
+
+                  if (!populated) {
+                    // Empty-value handling (`showsPinnedChip`, #2193): dense
+                    // shows a dashed ghost for every type; comfortable and
+                    // standard show one only where quick edit can set the
+                    // value, since a text/number/date ghost there would be
+                    // inert clutter with no card-face path to act on.
+                    // Checkbox/dropdown ghosts open the same toggle/popover
+                    // as a set chip. The server pin cap (PIN_CAP) bounds how
+                    // many ghosts a card can add. From an unset state the
+                    // checkbox label names the outcome ("set it to Yes"),
+                    // not a vague "toggle".
+                    if (!showsPinnedChip(def)) return null;
+                    return (
+                      <span
+                        key={def.id}
+                        role={interactive ? "button" : undefined}
+                        tabIndex={interactive ? 0 : undefined}
+                        onClick={interactive ? (e) => {
+                          e.stopPropagation();
+                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
+                          setQuickEditFieldId(def.id);
+                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                        } : undefined}
+                        onKeyDown={interactive ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
+                            setQuickEditFieldId(def.id);
+                            setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                          }
+                        } : undefined}
+                        aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
+                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                        title={`${def.name}: not set`}
+                      >
+                        <span className="truncate min-w-0">{def.name}</span>
+                        <span className={interactive ? "border-b border-dotted border-fg-tertiary shrink-0" : "shrink-0"}>—</span>
+                      </span>
+                    );
+                  }
+
+                  const value = entry!.value;
+                  const valid = isValidForType(def, value);
+                  const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
+                  // #2387: a number reads in compact form on the face ($33k); the
+                  // title keeps the full value ($33,000). Its value span is
+                  // `shrink-0 max-w-full`: flexbox shrinks every shrinkable item at
+                  // once (by shrink factor x base size), so a shrinkable value would
+                  // lose width alongside the name ("$3…"). Pinned, the name is the
+                  // only item that shrinks (down to nothing, ellipsizing as it goes);
+                  // the value ellipsizes only when it alone is wider than the chip.
+                  const isNumber = valid && def.field_type === "number";
+                  const faceText = isNumber
+                    ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
+                    : displayText;
+                  const multiEntries = valid && def.field_type === "multi_select" ? parseMultiSelect(value) : null;
+                  // #1391: explicit choice color → tinted badge (no dot);
+                  // otherwise the automatic hash dot, exactly as before.
+                  const colorKey = valid && def.field_type === "dropdown" ? explicitChoiceColor(def, value) : null;
+                  const dot = valid && def.field_type === "dropdown" && !colorKey ? <ChoiceDot choice={value} /> : null;
+                  // #1122: threshold mark — shape and weight only, never a
+                  // hue (red/amber mean urgency on the card face). The words
+                  // ride in `title` and an sr-only suffix; the chevron is
+                  // aria-hidden.
+                  const level = thresholdLevel(def, value, new Date(), userTimezone);
+                  const phrase = thresholdPhrase(def, level);
+
+                  return (
+                    <span
+                      key={def.id}
+                      role={interactive ? "button" : undefined}
+                      tabIndex={interactive ? 0 : undefined}
+                      onClick={interactive ? (e) => {
+                        e.stopPropagation();
+                        if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
+                        setQuickEditFieldId(def.id);
+                        setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                      } : undefined}
+                      onKeyDown={interactive ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
+                          setQuickEditFieldId(def.id);
+                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
+                        }
+                      } : undefined}
+                      // An aria-label replaces the subtree's text, so the
+                      // sr-only threshold phrase below would not be read on
+                      // an editable chip; carry it in the label too (#1122).
+                      // Today only checkbox/dropdown are editable and only
+                      // number/date carry thresholds, so `phrase` is empty
+                      // here; this keeps the words if number/date ever gain
+                      // quick edit.
+                      aria-label={interactive ? `${def.name}: ${displayText}${phrase ? `, ${phrase}` : ""}. Press Enter to ${def.field_type === "checkbox" ? "toggle" : "edit"}.` : undefined}
+                      data-threshold-level={level === "none" ? undefined : level}
+                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                      title={phrase ? `${def.name}: ${displayText} (${phrase})` : `${def.name}: ${displayText}`}
+                    >
+                      {dot}
+                      {/* #1391: on a multi-select chip the name yields width before the value chips do. */}
+                      <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
+                      {/* Firm VoC requirement — the editable-badge affordance
+                          (dotted underline) stays visible at rest, never
+                          hover-reveal-only, so an occasional user can
+                          discover it without training. */}
+                      {def.field_type === "url" ? (
+                        // #1390: hostname-only link. `url` is never a
+                        // quick-edit type, so the chip itself is inert and
+                        // the link stops propagation so it neither opens the
+                        // card nor starts a dnd-kit drag.
+                        <CustomFieldLink value={value} variant="host" maxHostChars={16} stopPropagation />
+                      ) : multiEntries ? (
+                        // #1391: read-only here (no quick edit, no dotted
+                        // underline) — a multi-select is edited in card detail.
+                        <MultiSelectChips entries={multiEntries} definition={def} max={2} />
+                      ) : colorKey ? (
+                        // The quick-edit hint stays on a tinted badge, as a
+                        // dotted text underline in the badge's own fg
+                        // (currentColor) — a border would grow the badge and
+                        // a fixed gray would vanish on some tints.
+                        <ChoiceBadge colorKey={colorKey}>
+                          {interactive ? (
+                            <span className="underline decoration-dotted underline-offset-2" data-quick-edit-hint>
+                              {chipValueText(def, displayText, 16)}
+                            </span>
+                          ) : chipValueText(def, displayText, 16)}
+                        </ChoiceBadge>
+                      ) : (
+                        <>
+                          <ThresholdMark level={level} direction={def.threshold_direction ?? ""} />
+                          <span
+                            className={`truncate ${isNumber ? "shrink-0 max-w-full" : "min-w-0"} ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
+                            data-testid={isNumber ? "card-field-number" : undefined}
+                            // A compacted number ($33k) is spoken in full ($33,000) by
+                            // the sr-only twin below; `title` alone never reaches
+                            // keyboard, touch or most screen readers (#2387).
+                            aria-hidden={faceText !== displayText ? true : undefined}
+                          >
+                            {chipValueText(def, faceText, 16)}
+                          </span>
+                          {faceText !== displayText && <span className="sr-only" data-testid="card-field-number-sr">{displayText}</span>}
+                        </>
+                      )}
+                      {phrase && <span className="sr-only">, {phrase}</span>}
+                    </span>
+                  );
+};
+  // One-row faces: Dense and the compact layout. The full faces use the slots below.
+  const hasMetadataRow = denseRow || (compact && (!!card.assignee || isCardBlocked(card) || showWeight));
+
+  // Slot 4, chips (#2892): priority (High and Urgent only) -> pinned fields -> labels -> +N, cut to the tier's budget.
+  const fullFace = !compact && !denseRow;
+  const tierBudget = density === "standard" ? FACE_BUDGET.standard : FACE_BUDGET.comfortable;
+  const chipEntries: { kind: ChipKind; key: string; node: React.ReactNode }[] = [];
+  if (fullFace) {
+    if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
+      chipEntries.push({
+        kind: "priority", key: "priority",
+        node: (
+          <span
+            key="priority"
+            data-testid="card-priority-chip"
+            className="text-xs font-semibold shrink-0 capitalize px-1.5 py-0.5 rounded leading-none"
+            style={{ backgroundColor: priorityColor, color: readableTextOn(priorityColor) }}
+            title={`Priority: ${card.priority}`}
+          >
+            {card.priority}
+          </span>
+        ),
+      });
+    }
+    for (const def of pinnedFields) {
+      const node = renderPinnedChip(def);
+      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, node });
+    }
+    for (const label of card.labels) {
+      const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
+      chipEntries.push({
+        kind: "label", key: `l${label.id}`,
+        node: (
+          <span
+            key={`l${label.id}`}
+            className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
+            style={colorChipStyle(label.color, aging.stage)}
+            title={label.name}
+          >
+            {display}
+          </span>
+        ),
+      });
+    }
+  }
+  const { shown: shownChips, hidden: hiddenChips } = fitChips(chipEntries, tierBudget.chips);
+
+  // Slot 5, footer left: counts with glyphs, cut to the tier's budget (links and files, checklist, first PR reference).
+  const countNodes: React.ReactNode[] = [];
+  if (fullFace) {
+    if (linkFileCount > 0) {
+      countNodes.push(
+        <span key="links" className="text-xs text-fg-tertiary shrink-0" title={linkFileTitle || `${linkFileCount} links and files`} data-testid="card-links-files">
+          <span aria-hidden="true">📎{linkFileCount}</span>
+          <span className="sr-only">{linkFileTitle || `${linkFileCount} links and files`}</span>
+        </span>,
+      );
+    }
+    if (checklistTotal > 0) {
+      countNodes.push(
+        <span key="checklist" className="inline-flex items-center gap-1 shrink-0">
+          <span
+            className={`text-xs font-medium ${card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"}`}
+            title={`${card.checklist_done}/${card.checklist_total} checklist items`}
+          >
+            <span aria-hidden="true">✓{card.checklist_done}/{card.checklist_total}</span>
+            <span className="sr-only">Checklist {card.checklist_done} of {card.checklist_total}</span>
+          </span>
+          {checklistSuffix && (checklistSuffix.kind === "overdue" ? (
+            <span className="text-xs font-medium text-danger" title={`${checklistSuffix.count} overdue checklist item${checklistSuffix.count === 1 ? "" : "s"}`} data-testid="checklist-suffix">
+              <span aria-hidden="true">· <UrgencyGlyph kind="overdue" className="inline-block w-3 h-3 align-[-0.125em]" /> {checklistSuffix.count}</span>
+              <span className="sr-only">{checklistSuffix.count} overdue checklist item{checklistSuffix.count === 1 ? "" : "s"}</span>
+            </span>
+          ) : (
+            <span className="text-xs text-fg-tertiary" title={`${checklistSuffix.count} checklist item${checklistSuffix.count === 1 ? "" : "s"} assigned to you`} data-testid="checklist-suffix">
+              <span aria-hidden="true">· mine {checklistSuffix.count}</span>
+              <span className="sr-only">{checklistSuffix.count} checklist item{checklistSuffix.count === 1 ? "" : "s"} assigned to you</span>
+            </span>
+          ))}
+        </span>,
+      );
+    }
+    if (externalRefNode) countNodes.push(<Fragment key="pr">{externalRefNode}</Fragment>);
+  }
+  const shownCounts = countNodes.slice(0, tierBudget.counts);
+  const showFooterDue = fullFace && !!dueInfo && !dueAlreadyInUrgency;
 
   return (
     <>
@@ -1050,8 +1340,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
             truncating. Text, not a link: the whole face is one control. A
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
-        {!compact && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug truncate ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${boardFace ? (denseRow ? " [@media(pointer:fine)]:pr-12" : " [@media(pointer:fine)]:pr-14") : ""}${selectionPad}${
+        {!compact && density === "comfortable" && card.parent && (
+          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${boardFace ? (denseRow ? " [@media(pointer:fine)]:pr-12" : " [@media(pointer:fine)]:pr-14") : ""}${selectionPad}${
             menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
           }`}>
             {card.parent.hidden ? (
@@ -1062,6 +1352,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
             ) : (
               <>
                 <span className="sr-only">Parent: </span>
+                <span aria-hidden="true">↳ </span>
                 {card.parent.title}
               </>
             )}
@@ -1147,7 +1438,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                 relation-only block keeps the icon-only form above, with its
                 numeral from 2 up; when both apply the duration wins the
                 visible slot and the relation count stays in the name. */}
-            {isCardBlocked(card) && (
+            {compact && isCardBlocked(card) && (
               <span
                 role="img"
                 aria-label={blockedLabel}
@@ -1169,354 +1460,33 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                 bits — blocked glyph, recently-moved dot, priority badge, assignee —
                 regardless of density; it has no urgency badge, so its age cue is
                 the AgingCue glyph in the title (#1843). */}
-            {!compact && (
+            {denseRow && (
               <>
-                {/* MR/PR link badge (#352) — first in the non-compact row so the
-                    right-to-left clip never hides it. A real <a> nested in the
-                    clickable card, because one-click to the PR is the point of
-                    the feature: click/pointer-down/key-down stop propagation so
-                    it never opens the card or starts a drag (no preventDefault,
-                    so cmd/middle-click still work). The href is re-checked with
-                    isHttpUrl() even though the server validates it — an href is
-                    an XSS sink. */}
-                {!denseRow && externalRef && (() => {
-                  const label = PROVIDER_LABELS[externalRef.provider] ?? externalRef.provider;
-                  const content = (
-                    <>
-                      {/* Glyph-only at comfortable density makes it the sole
-                          visible indicator and click target, so it steps up
-                          from the decorative w-3 size (frontend/CLAUDE.md). */}
-                      <ExternalRefGlyph className={showExternalRefText ? "w-3 h-3 shrink-0" : "w-3.5 h-3.5 shrink-0"} />
-                      {showExternalRefText && <span className="truncate font-mono min-w-0">{externalRef.ref}</span>}
-                    </>
-                  );
-                  return isHttpUrl(externalRef.url) ? (
-                    <a
-                      href={externalRef.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${externalRef.ref}, ${label}, opens in new tab`}
-                      // The real host is in the tooltip because provider/ref are
-                      // free text an editor chooses — "GitHub acme/api#42" could
-                      // point anywhere, and the tooltip is where a reader checks.
-                      title={`${label} ${externalRef.ref} — ${new URL(externalRef.url).host} (opens in new tab)`}
-                      onClick={(e) => e.stopPropagation()}
-                      // Mouse/touch too: the card's drag sensors start on those (#1287).
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onTouchStart={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
-                      // shrink-0 is intentional and unlike the custom-field chips
-                      // (#1411): this badge is deliberately first in the row (see
-                      // the comment above) so it's never hidden by the row's
-                      // right-to-left clip — overflow-hidden + the inner span's
-                      // min-w-0 (above) just stop its own text bleeding past its
-                      // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <span
-                      role="img"
-                      aria-label={`${externalRef.ref}, ${label}`}
-                      title={`${label} ${externalRef.ref}`}
-                      // Same shrink-0-is-intentional note as the <a> branch above.
-                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[10rem] min-w-0 overflow-hidden"
-                    >
-                      {content}
-                    </span>
-                  );
-                })()}
-
-                {/* The status line (#2272) carries overdue, due soon and stale;
-                    the one badge left is the calm "Just moved" cue (#961, #2393). */}
-                {statusInline && statusNode}
-                {statusInline && entryNode}
-                {justMovedBadge && (
-                  <span className={`text-xs font-semibold shrink-0 ${justMovedToneClass}`} title={justMovedBadge.label}>
-                    {justMovedBadge.label}
-                  </span>
-                )}
-
-                {/* Label pills — density-capped: comfortable=1, standard=2; the dense row has none (words only).
-                    Exception to the "filled pill" rule: labels use user-assigned colors
-                    that may be light or low-contrast against white text. Tint + colored
-                    border keeps the label readable across any hue. See frontend/CLAUDE.md. */}
-                {!denseRow && card.labels.slice(0, labelLimit).map((label) => {
-                  const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
-                  return (
-                    <span
-                      key={label.id}
-                      className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
-                      style={colorChipStyle(label.color, aging.stage)}
-                      title={label.name}
-                    >
-                      {display}
-                    </span>
-                  );
-                })}
-                {!denseRow && card.labels.length > labelLimit && (
-                  <span className="text-xs text-fg-tertiary shrink-0">+{card.labels.length - labelLimit}</span>
-                )}
-
-                {/* Pinned custom fields (#371, Direction A) — bordered chip,
-                    same tier as labels (high priority to see). Rendered
-                    inline here rather than through `CustomFieldValueDisplay`
-                    because the populated case needs the quick-edit click
-                    handler / keyboard affordance / dotted-underline marking
-                    that a pure read-only renderer shouldn't know about;
-                    `CustomFieldValueDisplay` stays reusable for card-detail
-                    and any future read-only surface. */}
-                {pinnedFields.map((def) => {
-                  if (denseRow && def.id !== denseFieldId) return null;
-                  const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
-                  const populated = entry && entry.value !== "";
-                  const interactive = isQuickEditable(def);
-
-                  if (!populated) {
-                    // Empty-value handling (`showsPinnedChip`, #2193): dense
-                    // shows a dashed ghost for every type; comfortable and
-                    // standard show one only where quick edit can set the
-                    // value, since a text/number/date ghost there would be
-                    // inert clutter with no card-face path to act on.
-                    // Checkbox/dropdown ghosts open the same toggle/popover
-                    // as a set chip. The server pin cap (PIN_CAP) bounds how
-                    // many ghosts a card can add. From an unset state the
-                    // checkbox label names the outcome ("set it to Yes"),
-                    // not a vague "toggle".
-                    if (!showsPinnedChip(def)) return null;
-                    return (
-                      <span
-                        key={def.id}
-                        role={interactive ? "button" : undefined}
-                        tabIndex={interactive ? 0 : undefined}
-                        onClick={interactive ? (e) => {
-                          e.stopPropagation();
-                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
-                          setQuickEditFieldId(def.id);
-                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
-                        } : undefined}
-                        onKeyDown={interactive ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, "true"); return; }
-                            setQuickEditFieldId(def.id);
-                            setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
-                          }
-                        } : undefined}
-                        aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
-                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
-                        title={`${def.name}: not set`}
-                      >
-                        <span className="truncate min-w-0">{def.name}</span>
-                        <span className={interactive ? "border-b border-dotted border-fg-tertiary shrink-0" : "shrink-0"}>—</span>
-                      </span>
-                    );
-                  }
-
-                  const value = entry!.value;
-                  const valid = isValidForType(def, value);
-                  const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
-                  // #2387: a number reads in compact form on the face ($33k); the
-                  // title keeps the full value ($33,000). Its value span is
-                  // `shrink-0 max-w-full`: flexbox shrinks every shrinkable item at
-                  // once (by shrink factor x base size), so a shrinkable value would
-                  // lose width alongside the name ("$3…"). Pinned, the name is the
-                  // only item that shrinks (down to nothing, ellipsizing as it goes);
-                  // the value ellipsizes only when it alone is wider than the chip.
-                  const isNumber = valid && def.field_type === "number";
-                  const faceText = isNumber
-                    ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
-                    : displayText;
-                  const multiEntries = valid && def.field_type === "multi_select" ? parseMultiSelect(value) : null;
-                  // #1391: explicit choice color → tinted badge (no dot);
-                  // otherwise the automatic hash dot, exactly as before.
-                  const colorKey = valid && def.field_type === "dropdown" ? explicitChoiceColor(def, value) : null;
-                  const dot = valid && def.field_type === "dropdown" && !colorKey ? <ChoiceDot choice={value} /> : null;
-                  // #1122: threshold mark — shape and weight only, never a
-                  // hue (red/amber mean urgency on the card face). The words
-                  // ride in `title` and an sr-only suffix; the chevron is
-                  // aria-hidden.
-                  const level = thresholdLevel(def, value, new Date(), userTimezone);
-                  const phrase = thresholdPhrase(def, level);
-
-                  return (
-                    <span
-                      key={def.id}
-                      role={interactive ? "button" : undefined}
-                      tabIndex={interactive ? 0 : undefined}
-                      onClick={interactive ? (e) => {
-                        e.stopPropagation();
-                        if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
-                        setQuickEditFieldId(def.id);
-                        setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
-                      } : undefined}
-                      onKeyDown={interactive ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          if (def.field_type === "checkbox") { void commitCustomFieldValue(def.id, value === "true" ? "false" : "true"); return; }
-                          setQuickEditFieldId(def.id);
-                          setQuickEditAnchor((e.currentTarget as HTMLElement).getBoundingClientRect());
-                        }
-                      } : undefined}
-                      // An aria-label replaces the subtree's text, so the
-                      // sr-only threshold phrase below would not be read on
-                      // an editable chip; carry it in the label too (#1122).
-                      // Today only checkbox/dropdown are editable and only
-                      // number/date carry thresholds, so `phrase` is empty
-                      // here; this keeps the words if number/date ever gain
-                      // quick edit.
-                      aria-label={interactive ? `${def.name}: ${displayText}${phrase ? `, ${phrase}` : ""}. Press Enter to ${def.field_type === "checkbox" ? "toggle" : "edit"}.` : undefined}
-                      data-threshold-level={level === "none" ? undefined : level}
-                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
-                      title={phrase ? `${def.name}: ${displayText} (${phrase})` : `${def.name}: ${displayText}`}
-                    >
-                      {dot}
-                      {/* #1391: on a multi-select chip the name yields width before the value chips do. */}
-                      <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
-                      {/* Firm VoC requirement — the editable-badge affordance
-                          (dotted underline) stays visible at rest, never
-                          hover-reveal-only, so an occasional user can
-                          discover it without training. */}
-                      {def.field_type === "url" ? (
-                        // #1390: hostname-only link. `url` is never a
-                        // quick-edit type, so the chip itself is inert and
-                        // the link stops propagation so it neither opens the
-                        // card nor starts a dnd-kit drag.
-                        <CustomFieldLink value={value} variant="host" maxHostChars={16} stopPropagation />
-                      ) : multiEntries ? (
-                        // #1391: read-only here (no quick edit, no dotted
-                        // underline) — a multi-select is edited in card detail.
-                        <MultiSelectChips entries={multiEntries} definition={def} max={2} />
-                      ) : colorKey ? (
-                        // The quick-edit hint stays on a tinted badge, as a
-                        // dotted text underline in the badge's own fg
-                        // (currentColor) — a border would grow the badge and
-                        // a fixed gray would vanish on some tints.
-                        <ChoiceBadge colorKey={colorKey}>
-                          {interactive ? (
-                            <span className="underline decoration-dotted underline-offset-2" data-quick-edit-hint>
-                              {chipValueText(def, displayText, 16)}
-                            </span>
-                          ) : chipValueText(def, displayText, 16)}
-                        </ChoiceBadge>
-                      ) : (
-                        <>
-                          <ThresholdMark level={level} direction={def.threshold_direction ?? ""} />
-                          <span
-                            className={`truncate ${isNumber ? "shrink-0 max-w-full" : "min-w-0"} ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
-                            data-testid={isNumber ? "card-field-number" : undefined}
-                            // A compacted number ($33k) is spoken in full ($33,000) by
-                            // the sr-only twin below; `title` alone never reaches
-                            // keyboard, touch or most screen readers (#2387).
-                            aria-hidden={faceText !== displayText ? true : undefined}
-                          >
-                            {chipValueText(def, faceText, 16)}
-                          </span>
-                          {faceText !== displayText && <span className="sr-only" data-testid="card-field-number-sr">{displayText}</span>}
-                        </>
-                      )}
-                      {phrase && <span className="sr-only">, {phrase}</span>}
-                    </span>
-                  );
-                })}
-
-                {/* Checklist — comfortable and standard (dense carries it as words); a quick progress signal */}
-                {!denseRow && checklistTotal > 0 && (
-                  <span
-                    className={`text-xs font-medium shrink-0 ${
-                      card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"
-                    }`}
-                    title={`${card.checklist_done}/${card.checklist_total} checklist items`}
-                  >
-                    <span aria-hidden="true">✓{card.checklist_done}/{card.checklist_total}</span>
-                    <span className="sr-only">Checklist {card.checklist_done} of {card.checklist_total}</span>
-                  </span>
-                )}
-                {/* #445: at most one suffix, overdue item first, else items
-                    assigned to the viewer. Never feeds the urgency badge or
-                    border (A-Q9); the word or glyph carries it, not color alone. */}
-                {!denseRow && checklistTotal > 0 && checklistSuffix && (
-                  checklistSuffix.kind === "overdue" ? (
-                    <span
-                      className="text-xs font-medium shrink-0 text-danger"
-                      title={`${checklistSuffix.count} overdue checklist item${checklistSuffix.count === 1 ? "" : "s"}`}
-                      data-testid="checklist-suffix"
-                    >
-                      <span aria-hidden="true">· <UrgencyGlyph kind="overdue" className="inline-block w-3 h-3 align-[-0.125em]" /> {checklistSuffix.count}</span>
-                      <span className="sr-only">{checklistSuffix.count} overdue checklist item{checklistSuffix.count === 1 ? "" : "s"}</span>
-                    </span>
-                  ) : (
-                    <span
-                      className="text-xs shrink-0 text-fg-tertiary"
-                      title={`${checklistSuffix.count} checklist item${checklistSuffix.count === 1 ? "" : "s"} assigned to you`}
-                      data-testid="checklist-suffix"
-                    >
-                      <span aria-hidden="true">· mine {checklistSuffix.count}</span>
-                      <span className="sr-only">{checklistSuffix.count} checklist item{checklistSuffix.count === 1 ? "" : "s"} assigned to you</span>
-                    </span>
-                  )
-                )}
-
-                {/* Attachments — standard only (the dense row carries them as words); comfortable folds into peek */}
-                {!denseRow && showAttachments && card.attachment_count > 0 && (
-                  <span className="text-xs text-fg-tertiary shrink-0" title={`${card.attachment_count} attachment(s)`}>
-                    <span aria-hidden="true">📎{card.attachment_count}</span>
-                    <span className="sr-only">{card.attachment_count} attachment{card.attachment_count === 1 ? "" : "s"}</span>
-                  </span>
-                )}
-
-                {/* Due date — Standard only, and only when the status line does
-                    not already carry it. At Comfortable the face draws no
-                    on-track date (sr-only text below carries it, #2399). */}
-                {!denseRow && showDueDatePill && dueInfo && !dueAlreadyInUrgency && (
-                  <span className="text-xs font-medium shrink-0 text-fg-tertiary" title={`Due ${card.due_date}`}>
-                    {dueInfo.label}
-                  </span>
-                )}
-
-                {/* Weight — standard, only when > 1 (dense carries it as words) */}
-                {!denseRow && showWeight && card.weight > 1 && (
-                  <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`}>
-                    {card.weight}
-                  </span>
-                )}
+                {leadNode(true)}
+                {secondaryGlyphs}
+                {pinnedFields.filter((d) => d.id === denseFieldId).map(renderPinnedChip)}
               </>
             )}
 
-            {/* Recently moved dot — compact layout at dense only (the dense row never
-                draws it); other faces use the urgency badge's "Just moved" tone. */}
-            {!denseRow && showRecentlyMovedDot && isRecent && !recentAlreadyInUrgency && (
-              <span className="w-2 h-2 rounded-full bg-primary-emphasis shrink-0" title="Recently moved" />
-            )}
-
-            {/* Priority badge — compact layout at dense only. Every other face says
-                priority in the accessible name and the peek, never as a badge. */}
-            {!denseRow && showPriorityBadge && card.priority !== "low" && (
-              <span
-                className="text-xs font-semibold shrink-0 capitalize px-1 py-0.5 rounded leading-none"
-                style={{ backgroundColor: priorityColor, color: readableTextOn(priorityColor) }}
-                title={`Priority: ${card.priority}`}
-              >
-                {card.priority}
-              </span>
-            )}
+            {compact && weightNode}
           </div>
-          {avatarInRow && card.assignee && <Avatar user={card.assignee} size="xs" className="shrink-0" />}
+          {denseRow && weightNode}
+          {denseRow && ownerNode}
           </AvatarWrap>
         )}
         </RowWrap>
 
-        {statusRow && (
-          <div
-            data-testid="card-status-row"
-            className={`mt-1.5 flex items-center ${card.assignee && !avatarInRow ? "pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
-          >
-            {statusNode}
-            {entryNode}
+        {/* Slot 3, attention (#2892): the one lead signal, glyph + word + reason; empty when nothing needs attention. Names and reasons wrap. */}
+        {fullFace && lead && (
+          <div data-testid="card-status-row" className={`mt-1.5 flex items-start min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+            {leadNode(false)}
+          </div>
+        )}
+        {/* Slot 4, chips: priority (High, Urgent) -> pinned fields -> labels -> +N. Admin colors only on chips. */}
+        {fullFace && shownChips.length > 0 && (
+          <div data-testid="card-metadata-row" className={`mt-1.5 flex items-center gap-1 flex-wrap min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+            {shownChips.map((c) => c.node)}
+            {hiddenChips > 0 && <span className="text-xs text-fg-tertiary shrink-0">+{hiddenChips}</span>}
           </div>
         )}
 
@@ -1528,20 +1498,40 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
         )}
         {!compact && !card.children_rollup && rollupLoading && <CardChildrenRollupSkeleton density={density} />}
 
+        {/* Slots 5 and 6, footer (#2892): counts left; weight, due date, owner right. Owner always last. */}
+        {fullFace && (
+          <div data-testid="card-footer" className={`mt-1.5 flex items-center gap-2 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+              {shownCounts}
+              {secondaryGlyph("stale")}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {weightNode}
+              {showFooterDue && (
+                <span className="inline-flex items-center gap-0.5 text-xs font-medium text-fg-tertiary" title={`Due ${card.due_date}`}>
+                  {secondaryGlyph("overdue")}
+                  {secondaryGlyph("due-soon")}
+                  {dueInfo!.label}
+                </span>
+              )}
+              {ownerNode}
+            </div>
+          </div>
+        )}
+
         {/* Assignee avatar — positioned against the content wrapper
             (`relative`, above), not a flex child of the metadata row. The row
             is `overflow-hidden` with no wrap at rest, so an avatar rendered as
             its last flex child was the first thing silently clipped when the
             row overflowed — backwards, since it's the one metadata element
             with no density gate (#1411). */}
-        {card.assignee && !avatarInRow && (
+        {compact && card.assignee && (
           <Avatar user={card.assignee} size="xs" className="absolute bottom-1.5 right-1.5 z-10" />
         )}
         {/* Dense face omissions: words for what the one-row face does not draw, so the
             card's accessible name stays whole (frontend/CLAUDE.md § Cards, calm-face
             omission rule). */}
         {denseSrText && <span className="sr-only" data-testid="card-dense-sr">{denseSrText}</span>}
-        {comfortableDueSrText && <span className="sr-only" data-testid="card-due-sr">{comfortableDueSrText}</span>}
         {/* The priority suffix closes the card's accessible content (#2279). */}
         {prioritySuffix && <span className="sr-only" data-testid="card-priority-sr">{prioritySuffix}</span>}
       </div>

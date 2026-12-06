@@ -508,8 +508,8 @@ describe("Card face parent line (#1104)", () => {
   it("shows the parent title above the title, in link color", () => {
     render(<CardItem card={makeCard({ parent: visibleParent })} />);
     const line = screen.getByTestId("card-parent-line");
-    expect(line).toHaveTextContent("Parent: Initech: security review");
-    expect(line).toHaveClass("text-info", "truncate");
+    expect(line).toHaveTextContent("Initech: security review");
+    expect(line).toHaveClass("text-info", "break-words");
   });
 
   it("shows only the shared string with a lock for a hidden parent", () => {

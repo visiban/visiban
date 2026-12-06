@@ -588,7 +588,7 @@ describe("CardItem — colored choices on the card face (#1391)", () => {
     makeDefinition({ field_type: "dropdown", name: "Stage", choices: ["Beta", "GA"], choice_colors: { Beta: "amber" }, ...overrides });
 
   it("renders an explicitly colored dropdown value as a tinted badge inside the neutral chip, label shown", () => {
-    const { container } = render(
+    render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "Beta" }] })}
         customFieldDefinitions={[stage()]}
@@ -602,7 +602,7 @@ describe("CardItem — colored choices on the card face (#1391)", () => {
     expect(badge).toHaveAttribute("data-choice-color", "amber");
     expect(badge!.style.getPropertyValue("--cf-bg-dark")).toBe("#4D4330");
     // The automatic dot is replaced, not doubled up.
-    expect(container.querySelector(".rounded-full")).toBeNull();
+    expect(chip.querySelector(".rounded-full")).toBeNull();
   });
 
   it("keeps the dotted quick-edit underline on a tinted badge", () => {
@@ -739,7 +739,7 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
     vi.mocked(Avatar).mockImplementation((() => null) as unknown as typeof Avatar);
   });
 
-  it("renders the avatar after the metadata row in the same flex wrapper (#2272)", () => {
+  it("renders the chips in their row and the avatar last in the footer (#2892)", () => {
     const { container } = render(
       <CardItem
         card={makeCard({
@@ -755,17 +755,11 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
         ]}
       />
     );
-
-    expect(screen.getByTitle("Sprint: 14")).toBeInTheDocument();
-    expect(screen.getByTitle("Stage: Beta")).toBeInTheDocument();
-
-    const avatarStub = screen.getByTestId("avatar-stub");
     const row = container.querySelector('[data-testid="card-metadata-row"]')!;
-    expect(row).not.toBeNull();
-    // A sibling of the row inside the shared wrapper, in flow rather than positioned.
-    expect(row.contains(avatarStub)).toBe(false);
-    expect(avatarStub.parentElement).toBe(row.parentElement);
-    expect(avatarStub.className).not.toMatch(/\babsolute\b/);
+    expect(row).toContainElement(screen.getByTitle("Sprint: 14"));
+    expect(row).toContainElement(screen.getByTitle("Stage: Beta"));
+    const footer = container.querySelector('[data-testid="card-footer"]')!;
+    expect(footer.lastElementChild?.lastElementChild).toBe(screen.getByTestId("avatar-stub"));
   });
 
   it("the compact layout keeps the avatar bottom-right, absolutely positioned (#1411)", () => {
@@ -782,42 +776,21 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
     expect(avatarStub.className).toMatch(/\bright-1\.5\b/);
   });
 
-  it("still renders an (empty) metadata row when the card has only an assignee, with min-h-5 + pr-7 reserving the avatar's footprint (#1411 ux-review blocker)", () => {
-    // card.assignee deliberately stays in the hasMetadataRow OR-chain even
-    // though the avatar itself renders outside the row: the row is the only
-    // thing reserving the avatar's space, so an assignee-only card must still
-    // render the row — with no chips in it — or the absolutely-positioned
-    // avatar has nothing stopping it from sitting on the title. An empty row
-    // has zero height, so `pr-7` alone reserves nothing vertically: the row
-    // also needs `min-h-5` (the xs Avatar's 20px) to actually clear the title.
+  it("an assignee-only card draws the avatar in the footer (#2892)", () => {
     const { container } = render(
       <CardItem
-        card={makeCard({
-          assignee: { id: 9, username: "jordan", display_name: "Jordan", avatar_url: "" },
-        })}
+        card={makeCard({ assignee: { id: 9, username: "jordan", display_name: "Jordan", avatar_url: "" } })}
         customFieldDefinitions={[]}
       />
     );
-
-    expect(screen.getByTestId("avatar-stub")).toBeInTheDocument();
-    const row = container.querySelector('[data-testid="card-metadata-row"]');
-    expect(row).not.toBeNull();
-    // The avatar sits at the end of the row, so the row reserves no footprint for it.
-    expect(row).not.toHaveClass("pr-7");
+    expect(container.querySelector('[data-testid="card-footer"]')).toContainElement(screen.getByTestId("avatar-stub"));
   });
 
-  it("does not reserve avatar space (min-h-5 / pr-7) on the metadata row when the card has no assignee (#1411)", () => {
+  it("an unassigned card draws the unassigned marker in the footer and reserves no avatar space (#2892)", () => {
     const { container } = render(
-      <CardItem
-        card={makeCard({ assignee: null, checklist_total: 2, checklist_done: 1 })}
-        customFieldDefinitions={[]}
-      />
+      <CardItem card={makeCard({ assignee: null, checklist_total: 2, checklist_done: 1 })} customFieldDefinitions={[]} />
     );
-
-    const row = container.querySelector('[data-testid="card-metadata-row"]');
-    expect(row).not.toBeNull();
-    expect(row).not.toHaveClass("min-h-5");
-    expect(row).not.toHaveClass("pr-7");
+    expect(container.querySelector('[data-testid="card-footer"] [data-testid="card-unassigned"]')).not.toBeNull();
   });
 });
 

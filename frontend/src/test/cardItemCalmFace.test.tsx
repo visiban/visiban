@@ -17,7 +17,6 @@ vi.mock('../components/Common/Avatar', () => ({
 const TODAY = new Date()
 const TWO_DAYS_FROM_NOW = new Date(TODAY.getTime() + 2 * 86_400_000).toISOString().slice(0, 10)
 const FIVE_DAYS_AGO = new Date(TODAY.getTime() - 5 * 86_400_000).toISOString().slice(0, 10)
-const TWELVE_HOURS_AGO = new Date(TODAY.getTime() - 12 * 60 * 60 * 1000).toISOString()
 
 function makeCard(overrides: Partial<Card> = {}): Card {
   return {
@@ -125,18 +124,13 @@ describe('CardItem — calm face (#2272)', () => {
 
   it('puts the status inline in the metadata row at Standard, and on its own row at Comfortable', () => {
     const std = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="standard" />)
-    expect(std.container.querySelector('[data-testid="card-metadata-row"] [data-testid="card-status-line"]')).not.toBeNull()
-    expect(std.container.querySelector('[data-testid="card-status-row"]')).toBeNull()
+    // #2892: the lead signal has its own attention row (slot 3) at every tier.
+    expect(std.container.querySelector('[data-testid="card-status-row"] [data-testid="card-status-line"]')).not.toBeNull()
     std.unmount()
     const comfy = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" />)
-    expect(comfy.container.querySelector('[data-testid="card-metadata-row"] [data-testid="card-status-line"]')).toBeNull()
     expect(comfy.container.querySelector('[data-testid="card-status-row"] [data-testid="card-status-line"]')).not.toBeNull()
   })
 
-  it('still shows the calm "Just moved" cue as a badge', () => {
-    render(<CardItem card={makeCard({ last_moved_at: TWELVE_HOURS_AGO })} density="comfortable" />)
-    expect(screen.getByText('Just moved')).toBeInTheDocument()
-  })
 
   it('has no status line in the compact layout', () => {
     const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" compact />)
@@ -170,7 +164,7 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
     expect(sr).toHaveClass('sr-only')
     expect(sr.textContent).toContain('Labels: backend, security, q2-goal')
     expect(sr.textContent).toContain('Checklist 2 of 5')
-    expect(sr.textContent).toContain('3 attachments')
+    expect(sr.textContent).toContain('3 files')
     expect(sr.textContent).toContain('Weight 5')
     expect(sr.textContent).toContain('Due ')
     expect(sr.textContent).toContain('acme/api#42')
@@ -205,15 +199,10 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
 
   it('Comfortable speaks an on-track due date the face does not draw (#2399)', () => {
     const { container } = render(<CardItem card={makeCard({ due_date: '2099-01-15' })} density="comfortable" />)
-    const sr = container.querySelector('[data-testid="card-due-sr"]') as HTMLElement
-    expect(sr).toHaveClass('sr-only')
-    expect(sr.textContent).toBe(', Due 01/15/2099')
-    // The face stays calm: no visible date and no status line.
+    // #2892: the footer draws the on-track date visibly (no sr-only twin); there is no status line.
+    expect(container.querySelector('[data-testid="card-due-sr"]')).toBeNull()
     expect(container.querySelector('[data-testid="card-status-line"]')).toBeNull()
-    expect(screen.queryByText('Due 01/15/2099')).toBeNull()
-    // It precedes the priority suffix, which stays the last sr-only text.
-    const priority = container.querySelector('[data-testid="card-priority-sr"]') as HTMLElement
-    expect(sr.compareDocumentPosition(priority) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Due 01/15/2099')).toBeInTheDocument()
   })
 
   it('Comfortable adds no due sr text when the status line carries the date, or there is no date', () => {
@@ -249,9 +238,9 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
     const checklist = container.querySelector('[title="2/5 checklist items"]') as HTMLElement
     expect(checklist.querySelector('[aria-hidden="true"]')?.textContent).toBe('✓2/5')
     expect(checklist.querySelector('.sr-only')?.textContent).toBe('Checklist 2 of 5')
-    const attachments = container.querySelector('[title="3 attachment(s)"]') as HTMLElement
+    const attachments = container.querySelector('[title="3 files"]') as HTMLElement
     expect(attachments.querySelector('[aria-hidden="true"]')?.textContent).toBe('📎3')
-    expect(attachments.querySelector('.sr-only')?.textContent).toBe('3 attachments')
+    expect(attachments.querySelector('.sr-only')?.textContent).toBe('3 files')
   })
 
   it('the priority suffix is the last sr-only text in the card, after the dense metadata words', () => {

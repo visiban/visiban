@@ -42,14 +42,15 @@ describe('CardItem — blocked indicator (#1149)', () => {
   it('shows the glyph with elapsed time and names the reason', () => {
     render(<CardItem card={makeCard(manual)} density="standard" />)
     const indicator = screen.getByRole('img', { name: 'Blocked 3d 5h: Waiting on customer' })
-    expect(indicator).toHaveTextContent('3d')
+    expect(indicator).toHaveTextContent('Blocked · Waiting on customer')
     expect(indicator).toHaveAttribute('title', 'Blocked 3d 5h: Waiting on customer')
     expect(indicator).toHaveClass('text-danger')
   })
 
   it.each(['comfortable', 'standard', 'dense'] as const)('renders at %s density', (density) => {
     render(<CardItem card={makeCard(manual)} density={density} />)
-    expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent('3d')
+    // #2892: the lead reads `Blocked · <reason>`; the one-row Dense face keeps the short word.
+    expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent(density === 'dense' ? /^Blocked$/ : 'Blocked · Waiting on customer')
   })
 
   it('renders in the compact layout too', () => {
@@ -63,21 +64,21 @@ describe('CardItem — blocked indicator (#1149)', () => {
         <CardItem card={makeCard({ blocker_count: 2, is_blocked: true })} density="standard" />
       </CardSectionsContext.Provider>,
     )
-    expect(screen.getByRole('img', { name: 'Blocked by 2 cards' })).toHaveTextContent('2')
+    expect(screen.getByRole('img', { name: 'Blocked by 2 cards' })).toHaveTextContent('Blocked')
   })
 
   it('keeps the relation-only form unchanged: icon, numeral from 2, no duration', () => {
     const { rerender } = render(<CardItem card={makeCard({ blocker_count: 1, is_blocked: true })} density="standard" />)
     const one = screen.getByRole('img', { name: 'Blocked by 1 card' })
-    expect(one.textContent).toBe('')
+    expect(one.textContent).toBe('Blocked')
     rerender(<CardItem card={makeCard({ blocker_count: 2, is_blocked: true })} density="standard" />)
-    expect(screen.getByRole('img', { name: 'Blocked by 2 cards' })).toHaveTextContent('2')
+    expect(screen.getByRole('img', { name: 'Blocked by 2 cards' })).toHaveTextContent(/^Blocked$/)
   })
 
   it('shows the duration and keeps the relation count in the name when both apply', () => {
     render(<CardItem card={makeCard({ ...manual, blocker_count: 2 })} density="standard" />)
     const indicator = screen.getByRole('img', { name: 'Blocked 3d 5h: Waiting on customer. Also blocked by 2 cards' })
-    expect(indicator).toHaveTextContent('3d')
+    expect(indicator).toHaveTextContent('Blocked · Waiting on customer')
     expect(indicator).not.toHaveTextContent('2')
   })
 
