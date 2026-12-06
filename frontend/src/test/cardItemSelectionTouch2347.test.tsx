@@ -9,7 +9,8 @@ import { CARD as FIXTURE } from '../../e2e/fixtures/board'
 import type { Card } from '../types'
 
 const CARD = FIXTURE as unknown as Card
-const PAD = '[@media(hover:none)]:pr-4'
+// #2892: the selection box is top-left, so the title clears it on the left.
+const PAD = 'pl-5'
 
 describe('card selection checkbox on a device with no hover (#2347)', () => {
   it('is shown, and the title keeps clear of it', () => {

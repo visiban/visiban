@@ -94,22 +94,23 @@ describe('CardItem — context menu entry points (#2059)', () => {
     expect(onOpenMenu).not.toHaveBeenCalled()
   })
 
-  it('renders the ⋯ More actions button, coarse-pointer only, which opens the menu without opening the card', () => {
+  it('renders the ⋯ More actions button (hover or focus at fine pointers, always at coarse), which opens the menu without opening the card', () => {
     const onOpenMenu = vi.fn()
     const onClick = vi.fn()
     render(<CardItem card={makeCard()} onOpenMenu={onOpenMenu} onClick={onClick} />)
     const button = screen.getByRole('button', { name: 'More actions' })
     expect(button).toHaveAttribute('aria-haspopup', 'menu')
-    // Hidden by default; shown only under (pointer: coarse) on a focused card.
-    expect(button).toHaveClass('hidden', 'w-11', 'h-11', '[@media(pointer:coarse)]:group-focus-within:flex')
+    // #2892: top-right; hidden at rest on a fine pointer, shown on hover or focus; always shown, 44px, at coarse.
+    expect(button).toHaveClass('hidden', 'right-1', 'group-focus-within:flex', '[@media(hover:hover)]:group-hover:flex', '[@media(pointer:coarse)]:flex', '[@media(pointer:coarse)]:w-11', '[@media(pointer:coarse)]:h-11')
     fireEvent.click(button)
     expect(onOpenMenu).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it('on a selected card the ⋯ button shows at coarse pointer without focus', () => {
-    render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} selected />)
-    expect(screen.getByRole('button', { name: 'More actions' })).toHaveClass('[@media(pointer:coarse)]:flex')
+  it('the selection box is top-left and the title clears it and the coarse ⋯ (#2892)', () => {
+    render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} onSelect={vi.fn()} />)
+    expect(screen.getByRole('checkbox')).toHaveClass('left-1')
+    expect(screen.getByText('Fix payout rounding')).toHaveClass('pl-5', '[@media(pointer:coarse)]:pr-11')
   })
 
   it('outlines the card while the menu targets it alone', () => {

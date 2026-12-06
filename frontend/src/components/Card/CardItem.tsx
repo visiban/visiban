@@ -515,7 +515,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const denseRow = !compact && density === "dense";
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
-  const selectionPad = onSelect && !(menuEnabled && selected) ? " [@media(hover:none)]:pr-4" : "";
+  // #2892: the selection box sits top-left and ⋯ top-right over the padding; the title clears whichever shows.
+  const selectionPad = `${onSelect ? " pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = denseRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
@@ -799,7 +800,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       // right-to-left clip — overflow-hidden + the inner span's
                       // min-w-0 (above) just stop its own text bleeding past its
                       // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       {content}
                     </a>
@@ -853,7 +854,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                           }
                         } : undefined}
                         aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
-                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] [@media(pointer:coarse)]:min-h-11 text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                         title={`${def.name}: not set`}
                       >
                         <span className="truncate min-w-0">{def.name}</span>
@@ -917,7 +918,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                       // quick edit.
                       aria-label={interactive ? `${def.name}: ${displayText}${phrase ? `, ${phrase}` : ""}. Press Enter to ${def.field_type === "checkbox" ? "toggle" : "edit"}.` : undefined}
                       data-threshold-level={level === "none" ? undefined : level}
-                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden [@media(pointer:coarse)]:min-h-11 ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                       title={phrase ? `${def.name}: ${displayText} (${phrase})` : `${def.name}: ${displayText}`}
                     >
                       {dot}
@@ -1179,7 +1180,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-label={`Select card ${card.title}`}
           aria-checked={selected}
           tabIndex={0}
-          className={`absolute top-[7px] right-1 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+          className={`absolute top-[7px] left-1 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
             [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-[5px] [@media(hover:none)]:after:content-['']
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"}
@@ -1201,7 +1202,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       )}
       {/* ⋯ More actions (#2059): the guaranteed touch path to the context menu,
           on the selected or focused card at coarse pointer only. Never a
-          hover reveal (§ Hover-reveal controls); 44px target. Presses stop
+          hover reveal on its own: it shows on hover or focus at fine pointers and always, 44px, at coarse ones. Presses stop
           here so they neither open the card nor start a drag (#1287). */}
       {menuEnabled && (
         <button
@@ -1214,11 +1215,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-0 right-5 z-10 w-11 h-11 items-center justify-center rounded-full text-fg-secondary hidden ${
-            selected ? "[@media(pointer:coarse)]:flex" : "[@media(pointer:coarse)]:group-focus-within:flex"
-          } focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          className={`absolute top-[7px] right-1 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
-          <span aria-hidden="true" className="w-7 h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
+          <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
