@@ -27,7 +27,17 @@ would set the restore marker on a board whose limits were never switched.
   (never on when it was off: on such a board only the lanes with their own
   ``limit_enforcement`` enforced a weight limit, and only they do again), and
   the Weight section goes back on. The card-count limits the switch set are
-  kept: the admin sees and edits them in column and lane settings.
+  kept (the rule, not an open question): a restore brings back the weight
+  limits and the prior enforcement only, so an admin's later edits to those
+  card-count limits are never overwritten; the admin changes them in column
+  and lane settings.
+
+The switch never changes WIP enforcement. On a board with WIP limits off the
+card counts it sets are informational (nothing refuses a move by them), and
+on a hard-WIP board, or a lane whose own mode is hard, they are limits an admin
+cannot override, where the weight limit could be. Both are deliberate and are
+disclosed per item (``card_count_enforced``, ``card_count_hard``), computed by
+the same mode functions the placement checks use.
 
 Why a board field and not just ``enforce_weight_limits``: a lane with its own
 ``limit_enforcement`` (block or hard) enforces its weight limit whatever the
@@ -86,8 +96,19 @@ class LimitProposal:
     proposed_wip_limit: int
     # True when the row already has a WIP limit, which the switch keeps.
     has_wip_limit: bool
+    # The WIP mode the placement checks apply to this row's card-count limit
+    # (``_column_limit_modes`` / ``_swimlane_limit_modes``): None, block or
+    # hard. The switch never changes WIP enforcement, so on a board with WIP
+    # limits off the card count it sets is informational (the admin must be
+    # told, not misled), and on a hard-WIP board it becomes a limit an admin
+    # cannot override, where the weight limit could be. WIP mode does not
+    # depend on the weight flags or the suspension, so it reads the same
+    # before and after the switch.
+    card_count_mode: str | None = None
 
     def as_dict(self):
+        from .cards import _HARD
+
         return {
             "kind": self.kind,
             "uid": self.obj.uid,
@@ -98,6 +119,8 @@ class LimitProposal:
             "average_source": self.average_source,
             "proposed_wip_limit": self.proposed_wip_limit,
             "keeps_wip_limit": self.has_wip_limit,
+            "card_count_enforced": self.card_count_mode is not None,
+            "card_count_hard": self.card_count_mode == _HARD,
         }
 
 
@@ -125,7 +148,7 @@ def _ceil_div(a, b):
     return -(-a // b)
 
 
-def _proposal(kind, obj, n, total, board_n, board_total):
+def _proposal(kind, obj, n, total, board_n, board_total, card_count_mode):
     """``ceil(weight_limit / average)`` with the average ``total / n`` taken
     exactly (integers, no float rounding). With no weighted card in the row,
     the board's average is used; with none on the board either, an average of
@@ -141,6 +164,7 @@ def _proposal(kind, obj, n, total, board_n, board_total):
     return LimitProposal(
         kind=kind, obj=obj, weight_limit=obj.weight_limit, average_weight=average,
         average_source=source, proposed_wip_limit=wip, has_wip_limit=obj.wip_limit is not None,
+        card_count_mode=card_count_mode,
     )
 
 
@@ -154,7 +178,10 @@ def proposals(board, *, columns=None, lanes=None):
         lanes = stored_lanes if lanes is None else lanes
     if not columns and not lanes:
         return []
+    from .cards import _column_limit_modes, _swimlane_limit_modes
+
     weighted = _open_weighted(board)
+    column_wip_mode = _column_limit_modes(board)[0]
     board_agg = weighted.aggregate(n=Count("pk"), total=Sum("weight"))
     board_n, board_total = board_agg["n"], board_agg["total"] or 0
     per_column = {
@@ -162,12 +189,15 @@ def proposals(board, *, columns=None, lanes=None):
         for row in weighted.filter(column__in=columns).values("column_id").annotate(n=Count("pk"), total=Sum("weight"))
     }
     out = [
-        _proposal("column", col, *per_column.get(col.pk, (0, 0)), board_n, board_total)
+        _proposal("column", col, *per_column.get(col.pk, (0, 0)), board_n, board_total, column_wip_mode)
         for col in columns
     ]
     for lane in lanes:
         agg = _lane_counted(weighted, lane).aggregate(n=Count("pk"), total=Sum("weight"))
-        out.append(_proposal("swimlane", lane, agg["n"], agg["total"] or 0, board_n, board_total))
+        out.append(_proposal(
+            "swimlane", lane, agg["n"], agg["total"] or 0, board_n, board_total,
+            _swimlane_limit_modes(board, lane)[0],
+        ))
     return out
 
 

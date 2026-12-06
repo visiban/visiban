@@ -401,6 +401,114 @@ class EnforcementOffBeforeTheSwitchTests(_Fixture, TestCase):
         self.assertEqual(self.platform.weight_limit, 50)
 
 
+class CardCountEnforcementTests(TestCase):
+    """The switch never changes WIP enforcement (maintainer ruling on #2894):
+    on a board with WIP limits off, the card counts it sets are informational,
+    and on a hard-WIP board they become limits an admin cannot override, where
+    the weight limit could be. Both outcomes are deliberate and are disclosed
+    per item as ``card_count_enforced`` / ``card_count_hard``, computed by the
+    same mode functions the placement checks use."""
+
+    def _setup(self, **flags):
+        self.admin = User.objects.create_user(username="admin-cc-2894", password="p")
+        self.board = _make_board(self.admin, enforce_weight_limits=True, **flags)
+        self.src = Column.objects.create(board=self.board, name="Src", position=0, allow_card_creation=True)
+        self.col = Column.objects.create(board=self.board, name="Ready", position=1, weight_limit=4)
+        self.lane = Swimlane.objects.create(board=self.board, name="L", position=0)
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+        for _ in range(2):
+            Card.objects.create(
+                board=self.board, column=self.col, swimlane=self.lane, title="x",
+                created_by=self.admin, weight=2, position=0,
+            )
+        self.extra = Card.objects.create(
+            board=self.board, column=self.src, swimlane=self.lane, title="y",
+            created_by=self.admin, weight=2, position=0,
+        )
+
+    def _move(self, *, force=False):
+        q = "?force=true" if force else ""
+        return self.client.post(
+            f"/api/v1/boards/{self.board.pk}/cards/{self.extra.pk}/move/{q}",
+            {"column_id": self.col.pk, "swimlane_id": self.lane.pk, "position": 0}, format="json",
+        )
+
+    def _switch(self):
+        res = self.client.post(f"/api/v1/boards/{self.board.pk}/weight-limits/", {"action": "card_counts"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        return {i["name"]: i for i in res.data["limits"]}
+
+    def _get_items(self):
+        res = self.client.get(f"/api/v1/boards/{self.board.pk}/weight-limits/")
+        return {i["name"]: i for i in res.data["limits"]}
+
+    def test_wip_off_board_switch_sets_an_informational_card_count(self):
+        self._setup(enforce_wip_limits=False, enforce_wip_hard=False)
+        self.assertFalse(self._get_items()["Ready"]["card_count_enforced"])
+        self.assertEqual(self._move().status_code, 409)  # 4 + 2 > 4: the weight limit refuses
+        items = self._switch()
+        self.col.refresh_from_db()
+        self.assertEqual(self.col.wip_limit, 2)  # ceil(4 / 2)
+        self.assertEqual((items["Ready"]["card_count_enforced"], items["Ready"]["card_count_hard"]), (False, False))
+        # Deliberate (maintainer ruling on #2894): the switch never turns WIP
+        # enforcement on, so on a board with WIP limits off the card count it
+        # set is informational and the same move now succeeds. The response
+        # says so (card_count_enforced false) and the UI tells the admin.
+        self.assertEqual(self._move().status_code, 200)
+
+    def test_a_kept_wip_limit_is_reported_as_it_is_enforced(self):
+        self._setup(enforce_wip_limits=False, enforce_wip_hard=False)
+        Column.objects.filter(pk=self.col.pk).update(wip_limit=9)
+        item = self._switch()["Ready"]
+        self.assertEqual((item["keeps_wip_limit"], item["card_count_enforced"]), (True, False))
+
+    def test_wip_on_board_reports_enforced_not_hard(self):
+        self._setup(enforce_wip_limits=True, enforce_wip_hard=False)
+        item = self._switch()["Ready"]
+        self.assertEqual((item["card_count_enforced"], item["card_count_hard"]), (True, False))
+        self.assertEqual(self._move().status_code, 409)  # 2 cards at a card-count limit of 2
+
+    def test_mixed_board_lane_with_its_own_mode_is_enforced_the_column_is_not(self):
+        self._setup(enforce_wip_limits=False, enforce_wip_hard=False)
+        block = Swimlane.objects.create(
+            board=self.board, name="Block", position=1, weight_limit=10,
+            limit_enforcement=Swimlane.LimitEnforcement.BLOCK,
+        )
+        hard = Swimlane.objects.create(
+            board=self.board, name="Hard", position=2, weight_limit=10,
+            limit_enforcement=Swimlane.LimitEnforcement.HARD,
+        )
+        Swimlane.objects.create(board=self.board, name="Inherits", position=3, weight_limit=10)
+        before = self._get_items()
+        items = self._switch()
+        # WIP limits are off on the board: the column and the inheriting lane
+        # get informational card counts; the lanes that chose their own mode
+        # enforce theirs (block, or hard: no admin override).
+        flags = {n: (i["card_count_enforced"], i["card_count_hard"]) for n, i in items.items()}
+        self.assertEqual(flags, {
+            "Ready": (False, False), "Block": (True, False), "Hard": (True, True), "Inherits": (False, False),
+        })
+        self.assertEqual({n: (i["card_count_enforced"], i["card_count_hard"]) for n, i in before.items()}, flags)
+        block.refresh_from_db(), hard.refresh_from_db()
+        self.assertIsNotNone(block.wip_limit)
+        self.assertIsNotNone(hard.wip_limit)
+
+    def test_hard_wip_board_card_count_cannot_be_overridden(self):
+        self._setup(enforce_wip_limits=True, enforce_wip_hard=True)
+        # Before: the weight limit is a block an admin may override.
+        self.assertEqual(self._move(force=True).status_code, 200)
+        Card.objects.filter(pk=self.extra.pk).update(column=self.src)
+        items = self._switch()
+        self.assertEqual((items["Ready"]["card_count_enforced"], items["Ready"]["card_count_hard"]), (True, True))
+        # Deliberate (maintainer ruling on #2894): the switch keeps the board's
+        # hard WIP mode, so the card count it set refuses even a forced admin
+        # move. Disclosed by card_count_hard and in the UI copy.
+        res = self._move(force=True)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.data["code"], "wip_hard_blocked")
+
+
 class ExportImportTests(_Fixture, TestCase):
     """The weight enforcement settings and a switch to card counts ride along
     with a JSON export, so an imported switched board does not enforce the

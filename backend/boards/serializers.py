@@ -8323,6 +8323,20 @@ class WeightLimitItemSerializer(serializers.Serializer):
     keeps_wip_limit = serializers.BooleanField(help_text=(
         "True when a WIP limit is already set: switching to card counts keeps it."
     ))
+    # Computed from the WIP mode the placement checks apply to this row
+    # (_column_limit_modes / _swimlane_limit_modes): the switch never changes
+    # WIP enforcement, so the admin is told when the card count it sets (or
+    # keeps) will not refuse anything, or will refuse even a forced admin move.
+    card_count_enforced = serializers.BooleanField(help_text=(
+        "True when this row's card-count limit (the one the switch sets, or the WIP limit it "
+        "keeps) is enforced: a column on a board with WIP limits (soft or hard) on, or a lane "
+        "with its own limit_enforcement or inheriting such a board. False means the card "
+        "count is informational: nothing refuses a move by it."
+    ))
+    card_count_hard = serializers.BooleanField(help_text=(
+        "True when that card-count limit is a hard limit (enforce_wip_hard, or a lane whose "
+        "own limit_enforcement is hard): even an admin cannot override it, unlike a weight limit."
+    ))
 
 
 class WeightLimitsStateSerializer(serializers.Serializer):
