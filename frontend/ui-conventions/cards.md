@@ -15,7 +15,9 @@ Every fact has a fixed place, top to bottom: **1 Context** (parent "↳ title", 
 - **Weight shows only under an active weight limit** (`hasActiveWeightLimit`, provided to cards by `WeightLimitActiveContext`), and only with the Weight section on.
 - **Omitted is still spoken.** Every secondary signal renders sr-only words on every tier and every section-switch state (`card-secondary-sr`); never rely on the border alone. A `+N` carries sr-only "more"; a label chip cut to eight characters carries an sr-only full name. A secondary glyph on an aging tint takes the on-tint token (`urgencyBadgeToneClass`), like the lead. Stale as a secondary suppresses the title `AgingCue` (one stale mark, not two).
 - **Lead-slot text wraps** (`break-words min-w-0`); `truncate` is allowed only on the Dense short form.
-- **Not built yet in this slice (tracked on #2892):** the read-only and editable summary modes, the arrival cue, selection box top-left with the always-reachable ⋯, and the column header `Weight 13 / 13`.
+- **Arrival cue (#2892).** When someone else moves a card, its face shows a `ring-2 ring-info` and the word "Moved" (`card-arrival`) for 4 s (`ARRIVAL_CUE_MS`, `utils/arrivalCue.ts`, a per-card store so only that card re-renders). `motion-safe:animate-pulse` only; with reduced motion it is static. Never for the viewer's own move (BoardView compares `movement.moved_by` with the current user; an unknown actor stays quiet). The ring is last in the stacking chain, under open-card, context-target, search highlight and selected. Announced once through `useLiveAnnouncer`: "Moved to <column> by <name>", a burst within `ANNOUNCE_COALESCE_MS` coalesced to "N cards were moved by <name|others>".
+- **Selection box top-left, ⋯ top-right, over the padding.** The box shows on hover or focus; ⋯ shows on hover or focus at fine pointers. At coarse pointers both are always shown and 44px, the title carries `pl-5` and `pr-11` so neither covers it, and the pull-request link and pinned-field chips are `min-h-11`.
+- **A column header with a weight limit always reads `Weight 13 / 13`** (`column-weight`), neutral until over, then warning tone.
 
 ## Card density (#961)
 

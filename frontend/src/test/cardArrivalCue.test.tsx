@@ -52,3 +52,29 @@ describe('arrival cue', () => {
     expect(arrivalAnnouncement([...two, { cardId: 3, columnName: 'Done', actorName: 'Jo' }])).toBe('3 cards were moved by others')
   })
 })
+
+// #2892: ring and border stacking, outermost first: open-card ring, context target, search highlight (replaces the
+// selected ring), selected ring, then the arrival ring. Overdue changes the border only, never the ring chain.
+describe('ring stacking order', () => {
+  const ringOf = (c: Record<string, boolean>) => {
+    const { container } = render(<CardItem card={card} {...c} />)
+    markArrivalNow()
+    return (container.querySelector('[data-card-id="7"]') as HTMLElement).className
+  }
+  const markArrivalNow = () => act(() => markArrival(7))
+
+  it('open card beats selected, which beats the arrival ring', () => {
+    expect(ringOf({ current: true, selected: true })).toContain('ring-primary-emphasis')
+    expect(ringOf({ current: true, selected: true })).not.toContain('ring-info')
+  })
+  it('the search highlight replaces the selected ring while active', () => {
+    const cls = ringOf({ highlighted: true, selected: true })
+    expect(cls).toContain('ring-offset-1')
+    expect(cls).not.toContain('bg-primary-emphasis/20')
+  })
+  it('selected beats the arrival ring', () => {
+    const cls = ringOf({ selected: true })
+    expect(cls).toContain('ring-primary-soft')
+    expect(cls).not.toContain('ring-info')
+  })
+})
