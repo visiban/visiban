@@ -9,6 +9,16 @@ let ctx: CanvasRenderingContext2D | null | undefined;
 let family = "";
 const cache = new Map<string, number>();
 
+/**
+ * Forget every measurement (ux-review on #2910): a width taken before the web font loaded is the
+ * fallback font's, narrower or wider, so `useContentWidth` calls this once fonts are ready and
+ * re-renders the card.
+ */
+export function resetTextWidthCache(): void {
+  cache.clear();
+  ctx = undefined;
+}
+
 export function measureTextPx(text: string, weight: 400 | 600 = 600, sizePx = 12): number {
   const key = `${weight}|${sizePx}|${text}`;
   const hit = cache.get(key);

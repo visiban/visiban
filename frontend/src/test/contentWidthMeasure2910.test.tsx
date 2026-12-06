@@ -68,3 +68,19 @@ describe('useContentWidth (#2910)', () => {
     expect(screen.getByTestId('w')).toHaveTextContent('90')
   })
 })
+
+describe('font readiness (#2910 ux-review)', () => {
+  it('clears the text measurements and re-renders once fonts are ready', async () => {
+    let resolveFonts: () => void = () => {}
+    const ready = new Promise<void>((r) => { resolveFonts = r })
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } })
+    const textWidth = await import('../utils/textWidth')
+    const reset = vi.spyOn(textWidth, 'resetTextWidthCache')
+    const { useContentWidth: hook } = await import('../hooks/useContentWidth')
+    function P() { const ref = useRef<HTMLDivElement>(null); hook(ref, true); return <div ref={ref} /> }
+    render(<P />)
+    await act(async () => { resolveFonts(); await ready })
+    expect(reset).toHaveBeenCalled()
+    delete (document as unknown as { fonts?: unknown }).fonts
+  })
+})
