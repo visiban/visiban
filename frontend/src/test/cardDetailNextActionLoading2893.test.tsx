@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import CardDetail from '../components/Card/CardDetail'
@@ -86,5 +87,18 @@ describe('Next action panel while children load (#2893)', () => {
 
     await act(async () => { settle({ count: 0, visible: true, offset: 0, limit: 50, results: [] }) })
     expect(await screen.findByText('Not set')).toBeInTheDocument()
+  })
+
+  it('a failed children read shows Retry, never Not set, and Retry reads the children again (#2905)', async () => {
+    const children = getCardChildren as ReturnType<typeof vi.fn>
+    children.mockRejectedValueOnce(new Error('boom'))
+    children.mockResolvedValue({ count: 0, visible: true, offset: 0, limit: 50, results: [] })
+    render(<CardDetail card={card} board={board} onClose={vi.fn()} onDeleted={vi.fn()} onUpdated={vi.fn()} onArchived={vi.fn()} />)
+    expect(await screen.findByText('Failed to load the next action. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText('Not set')).not.toBeInTheDocument()
+    const calls = children.mock.calls.length
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Not set')).toBeInTheDocument()
+    expect(children.mock.calls.length).toBeGreaterThan(calls)
   })
 })

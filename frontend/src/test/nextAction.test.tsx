@@ -110,6 +110,22 @@ describe("NextActionPanel (#2893)", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("a failed children read shows the failure and Retry, never Not set (#2905)", () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} onSave={vi.fn()} failed onRetry={onRetry} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load the next action. Please try again.");
+    expect(screen.queryByText("Not set")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    // A value found before the children (typed or checklist) still shows: the failure does not matter then.
+    rerender(<NextActionPanel action={{ kind: "typed", text: "Ship it" }} typed="Ship it" canEdit={false} onSave={vi.fn()} failed onRetry={onRetry} />);
+    expect(screen.getByText("Ship it")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // While loading, the loading text wins over a stale failure.
+    rerender(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} onSave={vi.fn()} failed loading />);
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+
   it("an editor types one and saves it on Enter", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit onSave={onSave} />);

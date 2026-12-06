@@ -242,4 +242,5 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 - The editor's Escape is on the escape stack at priority 41 (cancels the edit, never the sheet); focus returns to the trigger after the edit closes; a failed save keeps the editor open with the draft and an error tied by `aria-describedby`, cleared on `onChange`.
 - The checklist-source checkbox is controlled and always unchecked (`checked={false}`, `accent-primary`, 24 px hit area, 44 px on phone), so a refused toggle never leaves it ticked.
 - The panel heading is an `h3` with the card-body section heading classes.
+- A failed children read (the chain's last step) with nothing found before it shows "Failed to load the next action. Please try again." (`role="alert"`, danger text) and a Retry button that calls `useCardChildren`'s `reload`, never "Not set": an empty state there would claim the card has no next action (#2905). Loading wins over a stale failure; a typed or checklist value still shows when the children read failed.
 

@@ -2160,6 +2160,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 typed={localCard.next_action ?? ""}
                 canEdit={canEdit}
                 loading={loading || childrenState.loading}
+                failed={childrenState.error}
+                onRetry={childrenState.reload}
                 onSave={(value) => save({ next_action: value })}
                 onCheckItem={canEdit ? (id) => {
                   const item = checklist.find((i) => i.id === id);
