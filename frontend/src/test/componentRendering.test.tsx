@@ -623,7 +623,7 @@ describe('ColumnHeader', () => {
     expect(screen.getByTestId('column-meter-fill')).toHaveStyle({ width: '100%' })
   })
 
-  it('over limit: "8 / 6 over" in warning text and a full warning meter', () => {
+  it('over limit: "⚠ 8/6" in warning text and a full warning meter ("8 / 6 over" before #2926)', () => {
     renderHeader({ wip_limit: 6 }, cardsOf(8))
     const count = screen.getByTestId('column-count')
     // #2926: the marker and the warning tone on the line; "over" in the sentence and the tooltip.

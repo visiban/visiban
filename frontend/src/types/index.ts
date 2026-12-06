@@ -1835,7 +1835,7 @@ export interface Board {
   show_wip_at_limit: boolean;
   /** #1418 — when false, swimlane row chips show field values without the `{name}:` label. */
   show_row_chip_field_names: boolean;
-  /** #2439 — the most swimlane fields a lane's "Show N more" details hold (4, 6, 9, 12 or 16; default 6). */
+  /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
@@ -2061,7 +2061,7 @@ export interface BoardFull {
   show_wip_at_limit: boolean;
   /** #1418 — when false, swimlane row chips show field values without the `{name}:` label. */
   show_row_chip_field_names: boolean;
-  /** #2439 — the most swimlane fields a lane's "Show N more" details hold (4, 6, 9, 12 or 16; default 6). */
+  /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
