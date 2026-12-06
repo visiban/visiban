@@ -72,18 +72,20 @@ export function buildPlannedStatusLine(
     is_stale: boolean; parent?: { hidden: boolean; column_name?: string } | null;
   },
   today: string,
+  /** #2891: with the Due date section off the signal stays, the date does not. */
+  showDate = true,
 ): PlannedStatusLine | null {
   const due = card.due_date ? card.due_date.slice(0, 10) : null;
   if (card.planned) {
     if (due && due < today) {
-      const text = `${formatShortMonthDay(due)} passed while planned`;
+      const text = showDate ? `${formatShortMonthDay(due)} passed while planned` : "Passed while planned";
       return { kind: "planned-passed", tone: "warning", text, shortText: text };
     }
     const name = card.needed_at_column_name;
     const stage = name ? `Planned for ${name}` : "Planned for a later stage";
     return {
       kind: "planned", tone: "tertiary",
-      text: due ? `${stage} · ${formatShortMonthDay(due)}, counts once needed` : stage,
+      text: due && showDate ? `${stage} · ${formatShortMonthDay(due)}, counts once needed` : stage,
       shortText: name ? `Planned · ${name}` : "Planned",
     };
   }

@@ -569,7 +569,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     : null;
   // #2371: the planned-child line, only when there is no overdue, due-soon or stale line.
   const planned = !compact && !status && !cardClosed
-    ? buildPlannedStatusLine(card, todayInTimezone(instanceTimezone(), new Date(urgencyNow)))
+    ? buildPlannedStatusLine(card, todayInTimezone(instanceTimezone(), new Date(urgencyNow)), sections.due_date)
     : null;
   // #2656: the entry-requirements line sits after the status, in the same row.
   const showEntry = !compact && entryUnmet > 0;

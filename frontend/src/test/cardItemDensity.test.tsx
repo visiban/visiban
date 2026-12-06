@@ -408,4 +408,34 @@ describe('secondary signals are always spoken (#2892 ux-review)', () => {
     expect(screen.getByTestId('card-secondary-sr')).toHaveTextContent('Also overdue')
   })
 })
+
+describe('planned lead never leaks the date with Due date off (#2891)', () => {
+  const planned = { planned: true, needed_at_column_name: 'QA', due_date: FIVE_DAYS_AGO } as Partial<Card>
+  const dateText = new Date(FIVE_DAYS_AGO + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+  it('keeps the passed signal but not the date', () => {
+    const { container } = render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard(planned)} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(container.textContent).toMatch(/Passed while planned/)
+    expect(container.textContent).not.toContain(dateText)
+  })
+
+  it('shows the date with the section on', () => {
+    const { container } = render(<CardItem card={makeCard(planned)} density="comfortable" />)
+    expect(container.textContent).toContain(`${dateText} passed while planned`)
+  })
+
+  it('drops the date from a future planned line', () => {
+    const { container } = render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard({ ...planned, due_date: TWO_DAYS_FROM_NOW })} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(container.textContent).toMatch(/Planned for QA/)
+    expect(container.textContent).not.toMatch(/counts once needed/)
+  })
+})
 })
