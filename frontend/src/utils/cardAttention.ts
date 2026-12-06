@@ -1,0 +1,120 @@
+/**
+ * The card face's attention ladder (#2887 slice 1, #2892): one lead signal and,
+ * below it, secondary signals that mark their home slot by glyph only.
+ *
+ * Rank order (first that applies leads): 1 Blocked, 2 Overdue, 3 Due soon,
+ * 4 Date passed while planned, 5 Needed now, 6 Stale, 7 Planned, 8 Unmet entry
+ * requirement. Pure, so the copy is testable on its own; the face decides where
+ * each glyph is drawn. Only overdue ever changes the card border (the caller's
+ * job); blocked never does.
+ */
+import {
+  BLOCKED_LABEL_REASON_MAX, blockedElapsedMs, formatBlockedDuration, isManuallyBlocked,
+} from "./blockedState";
+import type { CardStatusLine, PlannedStatusLine } from "./cardStatusLine";
+
+export type AttentionKind =
+  | "blocked" | "overdue" | "due-soon" | "planned-passed" | "needed-now" | "stale" | "planned" | "entry";
+
+export type AttentionGlyph = "blocked" | "overdue" | "due-soon-flag" | "stale" | "lock" | null;
+export type AttentionTone = "danger" | "warning" | "secondary" | "tertiary";
+
+export interface AttentionSignal {
+  kind: AttentionKind;
+  rank: number;
+  glyph: AttentionGlyph;
+  tone: AttentionTone;
+  /** The face text at Comfortable and Standard. */
+  text: string;
+  /** The Dense and compact word. */
+  shortText: string;
+  /** Screen-reader prefix when the short text alone would not name the state. */
+  srPrefix: string;
+}
+
+export interface AttentionInput {
+  blocked: boolean;
+  blockedAt: string | null;
+  blockedReason: string | null;
+  /** Overdue, due soon or stale, from `buildCardStatusLine`. */
+  status: CardStatusLine | null;
+  /** Planned, passed or needed now, from `buildPlannedStatusLine`. */
+  planned: PlannedStatusLine | null;
+  /** Entry requirements the card does not meet (0 hides the signal). */
+  entryUnmet: number;
+  entryText: string;
+  entryShortText: string;
+  now?: number;
+}
+
+/** `Blocked · <reason>` (cut), `Blocked 3d` for a manual block with no reason, `Blocked` for a relation-only block. */
+export function blockedFaceText(
+  input: Pick<AttentionInput, "blockedAt" | "blockedReason" | "now">,
+): string {
+  const full = (input.blockedReason ?? "").trim();
+  if (full) {
+    const reason = full.length > BLOCKED_LABEL_REASON_MAX
+      ? `${full.slice(0, BLOCKED_LABEL_REASON_MAX - 1).trimEnd()}…`
+      : full;
+    return `Blocked · ${reason}`;
+  }
+  if (input.blockedAt != null && isManuallyBlocked({ blocked_at: input.blockedAt })) {
+    return `Blocked ${formatBlockedDuration(blockedElapsedMs(input.blockedAt, input.now), 1)}`;
+  }
+  return "Blocked";
+}
+
+export function buildAttentionSignals(input: AttentionInput): AttentionSignal[] {
+  const out: AttentionSignal[] = [];
+  if (input.blocked) {
+    out.push({
+      kind: "blocked", rank: 1, glyph: "blocked", tone: "danger",
+      text: blockedFaceText(input), shortText: "Blocked", srPrefix: "",
+    });
+  }
+  const s = input.status;
+  if (s?.kind === "overdue") {
+    out.push({ kind: "overdue", rank: 2, glyph: "overdue", tone: "danger", text: s.text, shortText: s.shortText, srPrefix: s.shortSrPrefix });
+  } else if (s?.kind === "due-soon") {
+    out.push({ kind: "due-soon", rank: 3, glyph: "due-soon-flag", tone: "secondary", text: s.text, shortText: s.shortText, srPrefix: s.shortSrPrefix });
+  }
+  const p = input.planned;
+  if (p?.kind === "planned-passed") {
+    out.push({ kind: "planned-passed", rank: 4, glyph: null, tone: "warning", text: p.text, shortText: p.shortText, srPrefix: "" });
+  } else if (p?.kind === "needed-now") {
+    out.push({ kind: "needed-now", rank: 5, glyph: null, tone: "warning", text: p.text, shortText: p.shortText, srPrefix: "" });
+  }
+  if (s?.kind === "stale") {
+    out.push({ kind: "stale", rank: 6, glyph: "stale", tone: "warning", text: s.text, shortText: s.shortText, srPrefix: s.shortSrPrefix });
+  }
+  if (p?.kind === "planned") {
+    out.push({ kind: "planned", rank: 7, glyph: null, tone: "tertiary", text: p.text, shortText: p.shortText, srPrefix: "" });
+  }
+  if (input.entryUnmet > 0) {
+    // Warning tone, never danger; never above rank 8 (#2656).
+    out.push({ kind: "entry", rank: 8, glyph: "lock", tone: "warning", text: input.entryText, shortText: input.entryShortText, srPrefix: "" });
+  }
+  return out.sort((a, b) => a.rank - b.rank);
+}
+
+/** Words for a secondary signal's sr-only text ("Also overdue"). */
+export function secondaryLabel(signal: AttentionSignal): string {
+  switch (signal.kind) {
+    case "blocked": return "Also blocked";
+    case "overdue": return "Also overdue";
+    case "due-soon": return "Also due soon";
+    case "stale": return "Also stale";
+    case "entry": return "Also has unmet entry requirements";
+    default: return `Also ${signal.text.toLowerCase()}`;
+  }
+}
+
+export interface Attention {
+  lead: AttentionSignal | null;
+  secondary: AttentionSignal[];
+}
+
+export function buildAttention(input: AttentionInput): Attention {
+  const [lead = null, ...secondary] = buildAttentionSignals(input);
+  return { lead, secondary };
+}
