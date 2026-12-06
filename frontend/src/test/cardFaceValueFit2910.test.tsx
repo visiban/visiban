@@ -131,4 +131,35 @@ describe('CardItem pinned chip value reservation (#2910)', () => {
     expect(screen.queryByText('Qualified')).toBeNull()
     expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', expect.stringContaining('Stage: Qualified'))
   })
+  it('url field: the whole host is reserved, never sliced with an ellipsis; too wide drops it into +N', () => {
+    const link = { ...def(5, 'Site'), field_type: 'url' } as unknown as CustomFieldDefinition
+    const url = 'https://a-rather-long-company-host.example.com/path'
+    const host = 'a-rather-long-company-host.example.com' // 38 chars: 266 px
+    width.px = 117
+    const { unmount } = render(<CardItem card={makeCard([{ field_definition: 5, value: url }])} customFieldDefinitions={[link]} />)
+    expect(screen.queryByText(host)).toBeNull()
+    expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', `Site: ${url}`)
+    unmount()
+    // Negative control: a row wide enough shows the host whole, with no ellipsis.
+    width.px = 400
+    render(<CardItem card={makeCard([{ field_definition: 5, value: url }])} customFieldDefinitions={[link]} />)
+    expect(screen.getByText(host)).toBeInTheDocument()
+    expect(screen.queryByText(/…/)).toBeNull()
+  })
+
+  it('multi-select field: the shown entries are reserved whole (no 6rem cut); too wide drops it into +N', () => {
+    const tags = { ...def(6, 'Tags'), field_type: 'multi_select', choices: ['Infrastructure', 'Compliance'] } as unknown as CustomFieldDefinition
+    const value = JSON.stringify(['Infrastructure', 'Compliance'])
+    width.px = 117
+    const { unmount } = render(<CardItem card={makeCard([{ field_definition: 6, value }])} customFieldDefinitions={[tags]} />)
+    expect(screen.queryByText('Infrastructure')).toBeNull()
+    expect(screen.getByTestId('card-chip-overflow')).toHaveAttribute('title', expect.stringContaining('Tags: '))
+    unmount()
+    width.px = 300
+    render(<CardItem card={makeCard([{ field_definition: 6, value }])} customFieldDefinitions={[tags]} />)
+    const entry = screen.getByText('Infrastructure')
+    expect(entry).toBeInTheDocument()
+    expect(entry).not.toHaveClass('truncate')
+    expect(entry).not.toHaveClass('max-w-[6rem]')
+  })
 })

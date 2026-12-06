@@ -26,7 +26,7 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { updateCard } from "../../api/cards";
@@ -868,8 +868,22 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     if (!entry || entry.value === "") return true; // a ghost's value is "—"
     const value = entry.value;
     const valid = isValidForType(def, value);
-    // A URL chip shows its host as a link (#1390) and a multi-select its own +N (#1391): neither shows a value fragment.
-    if (valid && (def.field_type === "url" || def.field_type === "multi_select")) return true;
+    // A URL chip shows its host (#1390) and a multi-select its first two entries and its own +N (#1391):
+    // both are measured whole, never cut to a fragment (#2910). An entry or host that cannot fit drops the chip into +N.
+    if (valid && def.field_type === "url") {
+      const normalized = normalizeUrl(value);
+      const hostText = normalized.ok && isHttpUrl(normalized.url) ? urlDisplayHostname(normalized.url) : value;
+      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth);
+    }
+    if (valid && def.field_type === "multi_select") {
+      const entries = parseMultiSelect(value);
+      const shown = entries.slice(0, 2);
+      const hidden = entries.length - shown.length;
+      // Each entry is a chip (px-1.5 = 12) with gap-1 (4) between items; the cap is the chip's own 14rem.
+      const entriesPx = shown.reduce((n, e) => n + measureTextPx(e, 400) + 12, 0) + (shown.length - 1) * 4 + (hidden > 0 ? measureTextPx(`+${hidden}`, 400) + 4 : 0);
+      const cap = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+      return chipValueFits(entriesPx, 0, Math.min(cap, 224));
+    }
     const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
     const faceText = valid && def.field_type === "number"
       ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
@@ -997,11 +1011,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         // quick-edit type, so the chip itself is inert and
                         // the link stops propagation so it neither opens the
                         // card nor starts a dnd-kit drag.
-                        <CustomFieldLink value={value} variant="host" maxHostChars={16} stopPropagation />
+                        <CustomFieldLink value={value} variant="host" className="shrink-0 whitespace-nowrap" stopPropagation />
                       ) : multiEntries ? (
                         // #1391: read-only here (no quick edit, no dotted
                         // underline) — a multi-select is edited in card detail.
-                        <MultiSelectChips entries={multiEntries} definition={def} max={2} />
+                        <MultiSelectChips entries={multiEntries} definition={def} max={2} whole />
                       ) : colorKey ? (
                         // The quick-edit hint stays on a tinted badge, as a
                         // dotted text underline in the badge's own fg
