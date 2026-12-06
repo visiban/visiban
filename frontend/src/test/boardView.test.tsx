@@ -671,6 +671,11 @@ describe('BoardView', () => {
       expect(row).toHaveClass('sticky', 'top-0', 'bg-sunken')
     })
 
+    it('header row stacks above a hovered card (z-20) and below the legend (z-30) (#2933)', () => {
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('board-header-row')).toHaveClass('z-[25]')
+    })
+
     it('the header add-card button asks the chosen lane cell in its column to open its input', () => {
       render(<BoardView {...defaultProps()} />)
       const first = document.createElement('div')
