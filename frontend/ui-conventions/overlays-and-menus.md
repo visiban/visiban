@@ -211,3 +211,5 @@ When a destructive admin action has preconditions requiring data collection (e.g
 9. **A phone sheet's Escape closes the innermost open menu first (#2702).** The sheet's Escape handler defers to a nested dropdown through the escape-priority stack and closes the sheet only when no inner menu is open.
 
 **A result raised inside a modal surface is inline status, not a toast** (#2765). From inside an `aria-modal` drawer or dialog, a result whose effect is not visible (Copy link) is inline text in a persistent `role="status"` element beside the control, not a toast: the toast region sits outside the focus trap and is inert while the modal is open. The text is `text-xs text-fg-tertiary`, the element is always mounted with only its text conditional, and it clears when what it describes changes. Example: FlowDrillDrawer Copy link ("Link copied" / "Could not copy the link").
+
+- **A control that unmounts when it reveals a form hands focus to the form's first field in the same commit, and back to the control on close (#2892).** In a non-modal panel (the card summary's "Move to…") focus would otherwise fall to `<body>`.

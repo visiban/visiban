@@ -148,6 +148,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     // eslint-disable-next-line react-hooks/exhaustive-deps -- card.id is fixed for this instance (`key={peekCard.id}`)
   }, []);
   const [moveOpen, setMoveOpen] = useState(false);
+  // The Move to… button unmounts when the form opens, so focus moves to the form's first field in the same commit (#2892 ux-review).
+  const moveFirstRef = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => { if (moveOpen) moveFirstRef.current?.focus(); }, [moveOpen]);
   // Move targets are stops (#2278): a plain column, or one sub-column of a gated stage.
   const stops = useMemo(() => moveStops(board.columns), [board.columns]);
   const ownStop = currentStopIndex(card, board.columns, stops);
@@ -720,7 +723,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
             <label className="block text-xs text-fg-secondary">
               Column
-              <select className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
+              <select ref={moveFirstRef} className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => <option key={stopKey(s)} value={stopKey(s)}>{s.label}</option>)}
               </select>
             </label>
@@ -773,7 +776,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 aria-describedby={refusalId}
                 onClick={() => (overrideNeedsReason ? setReasonOpen(true) : void forceMove())}
                 aria-disabled={moving}
-                className="max-sm:min-h-11 text-xs text-warning hover:text-warning underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                className="max-sm:min-h-11 text-xs text-warning-on-tint hover:text-fg underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
               >{moving ? "Moving anyway…" : overrideLabel(eligibility)}</button>
             )}
             </div>}

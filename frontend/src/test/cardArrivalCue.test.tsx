@@ -26,6 +26,8 @@ describe('arrival cue', () => {
     expect(queryByTestId('card-arrival')).toBeNull()
     act(() => markArrival(7))
     expect(queryByTestId('card-arrival')).toHaveTextContent('Moved')
+    // The live region announces the move, so the word stays out of the card's accessible name (#2892).
+    expect(queryByTestId('card-arrival')).toHaveAttribute('aria-hidden', 'true')
     expect(face.className).toContain('outline-dashed')
     expect(face.className).toContain('motion-safe:animate-pulse')
     expect(face.className).not.toMatch(/(^|\s)animate-pulse/)

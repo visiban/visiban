@@ -142,6 +142,12 @@ describe('CardSummary', () => {
     expect(p.onOpenCard).toHaveBeenCalledWith(card)
   })
 
+  it('opening the Move form moves focus to its Column field, since the button unmounts (#2892)', async () => {
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    expect(screen.getByLabelText('Column')).toHaveFocus()
+  })
+
   it('Move reuses the move action, appends to the cell, and closes on success', async () => {
     const p = setup()
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
