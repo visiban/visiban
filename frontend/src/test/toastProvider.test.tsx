@@ -146,7 +146,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
     expect(within(region()).getByTestId('toast-waiting')).toHaveTextContent('+1 waiting')
   })
 
-  it('stacks the highest priority nearest the anchor (first in the DOM)', () => {
+  it('stacks the highest priority nearest the anchor (last in the DOM, so DOM order = paint order)', () => {
     setup()
     act(() => {
       api.notify({ variant: 'success', title: 'ok', testId: 'ok' })
@@ -154,8 +154,26 @@ describe('ToastProvider — region and announcements (#2060)', () => {
       api.notify({ variant: 'warning', title: 'warn', testId: 'warn' })
     })
     const ids = Array.from(region().querySelectorAll('[data-testid]')).map((el) => el.getAttribute('data-testid'))
-    expect(ids).toEqual(['fail', 'warn', 'ok'])
-    expect(region().className).toContain('flex-col-reverse')
+    expect(ids).toEqual(['ok', 'warn', 'fail'])
+    // DOM order is the drawn order; never CSS-reversed (#2908, WCAG 2.4.3).
+    expect(region().className).not.toMatch(/reverse|(^|\s)order-/)
+    expect(region().className).toContain('flex-col')
+    const dismiss = within(region()).getAllByRole('button', { name: 'Dismiss notification' })
+    expect(dismiss).toHaveLength(3)
+    expect(dismiss[0].closest('[data-testid]')?.getAttribute('data-testid')).toBe('ok')
+    expect(dismiss[2].closest('[data-testid]')?.getAttribute('data-testid')).toBe('fail')
+  })
+
+  it('renders the +N waiting line before the toasts in the DOM (#2908)', () => {
+    setup()
+    act(() => {
+      api.notify({ variant: 'blocked', title: 'a' })
+      api.notify({ variant: 'danger', title: 'b' })
+      api.notify({ variant: 'blocked', title: 'c' })
+      api.notify({ variant: 'success', title: 'd' })
+    })
+    const waiting = within(region()).getByTestId('toast-waiting')
+    expect(region().firstElementChild).toBe(waiting)
   })
 
   it('renders in a ToastRegionSlot when one is mounted', () => {

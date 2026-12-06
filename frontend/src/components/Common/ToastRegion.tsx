@@ -183,21 +183,25 @@ export default function ToastRegion({
       // --bulk-toolbar-h; with no toolbar the -0.5rem fallback leaves 1rem.
       style={{ bottom: "calc(1.5rem + var(--bulk-toolbar-h, -0.5rem))" }}
       className={[
-        "fixed z-[55] flex flex-col-reverse gap-2 pointer-events-none",
+        "fixed z-[55] flex flex-col gap-2 pointer-events-none",
         "left-1/2 -translate-x-1/2 w-max max-w-[min(24rem,calc(100%-2rem))]",
         "max-[820px]:left-4 max-[820px]:right-4 max-[820px]:translate-x-0 max-[820px]:mx-auto max-[820px]:w-auto max-[820px]:max-w-[28rem]",
         "max-[820px]:pb-[env(safe-area-inset-bottom)] max-[640px]:max-w-none",
       ].join(" ")}
     >
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} pending={pendingIds.has(t.id)} onClose={onClose} onAction={onAction} />
-      ))}
       {waiting > 0 && (
-        // Last in the DOM, so with flex-col-reverse it sits at the top of the stack.
+        // First in the DOM and drawn at the top of the stack, so DOM order
+        // equals paint order (#2908).
         <p className="pointer-events-auto self-center rounded bg-surface px-2 py-0.5 text-xs text-fg-tertiary shadow" data-testid="toast-waiting">
           +{waiting} waiting
         </p>
       )}
+      {/* `toasts` arrives bottom-first (the slot nearest the anchor); the DOM runs
+          top to bottom, so Tab follows the drawn order. Reverse the array, never
+          the CSS (WCAG 2.4.3). */}
+      {[...toasts].reverse().map((t) => (
+        <ToastItem key={t.id} toast={t} pending={pendingIds.has(t.id)} onClose={onClose} onAction={onAction} />
+      ))}
     </section>
   );
 }
