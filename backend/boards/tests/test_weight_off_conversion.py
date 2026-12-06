@@ -7,11 +7,14 @@ the average behind ``ceil(weight_limit / average)``, swimlanes with their own
 gate, the audit rows, the broadcasts and the row-lock serialization.
 """
 
+import json
 import threading
 from unittest import skipUnless
 from unittest.mock import patch
 
 from django.db import connection, connections
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -132,6 +135,7 @@ class SwitchToCardCountsTests(_Fixture, TestCase):
         self.platform.refresh_from_db()
         self.assertFalse(self.board.enforce_weight_limits)
         self.assertTrue(self.board.weight_limits_suspended)
+        self.assertTrue(self.board.weight_limits_restore_enforcement)  # it was on
         self.assertFalse(self.board.card_sections["weight"])
         self.assertEqual((self.ready.weight_limit, self.ready.wip_limit), (12, 6))
         self.assertEqual((self.doing.weight_limit, self.doing.wip_limit), (8, 3))  # kept its WIP limit
@@ -230,9 +234,15 @@ class LaneOwnEnforcementTests(_Fixture, TestCase):
         self.platform.save(update_fields=["limit_enforcement"])
         self._post(self.admin, "card_counts")
         self.client.force_authenticate(self.admin)
-        self.client.patch(f"/api/v1/boards/{self.board.pk}/", {"enforce_weight_limits": True}, format="json")
+        res = self.client.patch(f"/api/v1/boards/{self.board.pk}/", {"enforce_weight_limits": True}, format="json")
         self.board.refresh_from_db()
         self.assertFalse(self.board.weight_limits_suspended)
+        # The limits it enforces again are shown again, in the same write.
+        self.assertTrue(self.board.card_sections["weight"])
+        self.assertTrue(res.data["card_sections"]["weight"])
+        self.assertTrue(BoardSettingChange.objects.filter(
+            board=self.board, setting="card_sections.weight", old_value="false", new_value="true",
+        ).exists())
         # Turned off again by hand: plain "off", no stale suspension, no restore.
         self.client.patch(f"/api/v1/boards/{self.board.pk}/", {"enforce_weight_limits": False}, format="json")
         self.board.refresh_from_db()
@@ -271,6 +281,7 @@ class RemoveAndRestoreTests(_Fixture, TestCase):
         self.ready.refresh_from_db()
         self.assertTrue(self.board.enforce_weight_limits)
         self.assertFalse(self.board.weight_limits_suspended)
+        self.assertFalse(self.board.weight_limits_restore_enforcement)
         self.assertTrue(self.board.card_sections["weight"])
         self.assertEqual((self.ready.weight_limit, self.ready.wip_limit), (12, 12))
         self.assertEqual(
@@ -292,6 +303,183 @@ class RemoveAndRestoreTests(_Fixture, TestCase):
         self.board.refresh_from_db()
         self.assertTrue(wl.has_active_weight_limit(self.board))
         self.assertFalse(self._get(self.admin).data["restorable"])
+
+
+class EnforcementOffBeforeTheSwitchTests(_Fixture, TestCase):
+    """A board with ``enforce_weight_limits`` already off: a column's stored
+    weight limit is informational, and only a lane with its own
+    ``limit_enforcement`` enforces one. The switch and the restore act on that
+    lane alone, and the restore never turns the board flag on."""
+
+    def setUp(self):
+        super().setUp()
+        Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=False)
+        self.board.refresh_from_db()
+        # Ready keeps weight_limit 12 (informational); In progress 8 (informational).
+        self.ready.weight_limit = 3
+        self.ready.save(update_fields=["weight_limit"])
+        self.platform.weight_limit = 50
+        self.platform.limit_enforcement = Swimlane.LimitEnforcement.BLOCK
+        self.platform.save(update_fields=["weight_limit", "limit_enforcement"])
+
+    def _create(self, weight):
+        self.client.force_authenticate(self.admin)
+        return self.client.post(
+            f"/api/v1/boards/{self.board.pk}/cards/",
+            {"title": "t", "column": self.ready.pk, "swimlane": self.platform.pk, "weight": weight}, format="json",
+        )
+
+    def test_switch_and_restore_leave_the_informational_column_limit_alone(self):
+        self.assertEqual(self._create(5).status_code, 201)  # 5 > 3: the column limit is informational
+        state = self._get(self.admin).data
+        self.assertTrue(state["active"])
+        self.assertEqual([i["name"] for i in state["limits"]], ["Platform"])
+        res = self._post(self.admin, "card_counts")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual([i["name"] for i in res.data["limits"]], ["Platform"])
+        self.ready.refresh_from_db()
+        self.board.refresh_from_db()
+        self.assertIsNone(self.ready.wip_limit)  # never enforced, never converted
+        self.assertFalse(self.board.weight_limits_restore_enforcement)
+        Swimlane.objects.filter(pk=self.platform.pk).update(wip_limit=None)
+        state = self._get(self.admin).data
+        self.assertTrue(state["restorable"])
+        self.assertEqual([i["name"] for i in state["limits"]], ["Platform"])
+        res = self._post(self.admin, "restore")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.board.refresh_from_db()
+        self.ready.refresh_from_db()
+        self.assertFalse(self.board.enforce_weight_limits)  # off before the switch, off after the restore
+        self.assertFalse(self.board.weight_limits_suspended)
+        self.assertTrue(self.board.card_sections["weight"])
+        self.assertIsNone(self.ready.wip_limit)
+        # The column's limit stays informational...
+        self.assertEqual(self._create(1).status_code, 201)
+        # ...and the lane's own weight limit refuses again: 5 + 1 + 45 > 50.
+        res = self._create(45)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.data["code"], "swimlane_weight_limit_exceeded")
+
+    def test_remove_clears_only_the_enforced_limit(self):
+        self.assertEqual(self._post(self.admin, "remove").status_code, 200)
+        self.ready.refresh_from_db()
+        self.platform.refresh_from_db()
+        self.assertEqual((self.ready.weight_limit, self.platform.weight_limit), (3, None))
+
+    def test_nothing_enforced_is_409_and_changes_nothing(self):
+        self.platform.limit_enforcement = None  # inherits the board flag: off
+        self.platform.save(update_fields=["limit_enforcement"])
+        self.assertFalse(self._get(self.admin).data["active"])
+        self.assertEqual(self._get(self.admin).data["limits"], [])
+        for action in (wl.CARD_COUNTS, wl.REMOVE):
+            res = self._post(self.admin, action)
+            self.assertEqual(res.status_code, 409, action)
+            self.assertEqual(res.data["code"], "no_enforced_weight_limit")
+        self.board.refresh_from_db()
+        self.ready.refresh_from_db()
+        self.platform.refresh_from_db()
+        self.assertFalse(self.board.weight_limits_suspended)
+        self.assertFalse(self.board.weight_limits_restore_enforcement)
+        self.assertTrue(self.board.card_sections["weight"])
+        self.assertEqual((self.ready.weight_limit, self.ready.wip_limit), (3, None))
+        self.assertEqual((self.platform.weight_limit, self.platform.wip_limit), (50, None))
+        self.assertFalse(BoardSettingChange.objects.filter(board=self.board).exists())
+        self.assertFalse(self._get(self.admin).data["restorable"])
+
+    def test_a_second_switch_is_409_and_keeps_the_first_marker(self):
+        Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=True)
+        self.assertEqual(self._post(self.admin, "card_counts").status_code, 200)
+        self.assertEqual(self._post(self.admin, "card_counts").status_code, 409)
+        self.board.refresh_from_db()
+        self.assertTrue(self.board.weight_limits_restore_enforcement)
+
+
+class ExportImportTests(_Fixture, TestCase):
+    """The weight enforcement settings and a switch to card counts ride along
+    with a JSON export, so an imported switched board does not enforce the
+    weight limits its hidden Weight section no longer shows."""
+
+    def _export(self):
+        self.client.force_authenticate(self.admin)
+        res = self.client.get(f"/api/v1/boards/{self.board.pk}/export/", {"format": "json"})
+        self.assertEqual(res.status_code, 200)
+        return json.loads(res.content)
+
+    def _import(self, data):
+        cache.clear()  # the import throttle
+        self.client.force_authenticate(self.admin)
+        upload = SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json")
+        return self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+
+    def test_a_switched_board_round_trips_switched(self):
+        self.platform.limit_enforcement = Swimlane.LimitEnforcement.BLOCK
+        self.platform.save(update_fields=["limit_enforcement"])
+        self._card(self.backlog, 18, lane=self.platform)
+        self.assertEqual(self._post(self.admin, "card_counts").status_code, 200)
+        data = self._export()
+        self.assertEqual(
+            (data["enforce_weight_limits"], data["weight_limits_suspended"], data["weight_limits_restore_enforcement"]),
+            (False, True, True),
+        )
+        res = self._import(data)
+        self.assertEqual(res.status_code, 201, res.content)
+        imported = Board.objects.get(pk=res.data["id"])
+        self.assertEqual(
+            (imported.enforce_weight_limits, imported.weight_limits_suspended, imported.weight_limits_restore_enforcement),
+            (False, True, True),
+        )
+        lane = imported.swimlanes.get(name="Platform")
+        Swimlane.objects.filter(pk=lane.pk).update(wip_limit=None)
+        column = imported.columns.get(name="Backlog")
+        self.client.force_authenticate(self.admin)
+        res = self.client.post(
+            f"/api/v1/boards/{imported.pk}/cards/",
+            {"title": "t", "column": column.pk, "swimlane": lane.pk, "weight": 5}, format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)  # 18 + 5 > 20, but suspended
+        # And the restore is on offer there, putting enforcement back on.
+        self.client.force_authenticate(self.admin)
+        res = self.client.post(f"/api/v1/boards/{imported.pk}/weight-limits/", {"action": "restore"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        imported.refresh_from_db()
+        self.assertTrue(imported.enforce_weight_limits)
+
+    def test_an_older_file_without_the_keys_imports_as_before(self):
+        data = self._export()
+        for key in ("enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement"):
+            data.pop(key)
+        res = self._import(data)
+        self.assertEqual(res.status_code, 201, res.content)
+        imported = Board.objects.get(pk=res.data["id"])
+        self.assertEqual(
+            (imported.enforce_weight_limits, imported.weight_limits_suspended, imported.weight_limits_restore_enforcement),
+            (True, False, False),
+        )
+
+    def test_enforcement_off_without_a_switch_round_trips(self):
+        Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=False)
+        res = self._import(self._export())
+        self.assertEqual(res.status_code, 201, res.content)
+        imported = Board.objects.get(pk=res.data["id"])
+        self.assertEqual((imported.enforce_weight_limits, imported.weight_limits_suspended), (False, False))
+
+    def test_an_impossible_or_invalid_combination_is_400(self):
+        base = self._export()
+        before = Board.objects.count()
+        for patch_ in (
+            {"weight_limits_suspended": True},  # with enforcement on
+            {"enforce_weight_limits": False, "weight_limits_suspended": False, "weight_limits_restore_enforcement": True},
+            {"enforce_weight_limits": "false"},
+            {"weight_limits_suspended": 1, "enforce_weight_limits": False},
+            {"weight_limits_restore_enforcement": "yes"},
+        ):
+            res = self._import({**base, **patch_})
+            self.assertEqual(res.status_code, 400, patch_)
+        # Suspended with the board flag absent: the default (on) makes it impossible too.
+        data = {**base, "weight_limits_suspended": True}
+        data.pop("enforce_weight_limits")
+        self.assertEqual(self._import(data).status_code, 400)
+        self.assertEqual(Board.objects.count(), before)
 
 
 class PermissionTests(_Fixture, TestCase):
@@ -345,7 +533,7 @@ class ConversionRaceTests(_Fixture, TransactionTestCase):
     """Two conversions serialize on the board row: the second waits for the
     first and acts on its result, never on the state the first replaced."""
 
-    def test_remove_waits_for_card_counts_and_sees_its_result(self):
+    def test_restore_waits_for_card_counts_and_sees_its_result(self):
         WAIT = 10
         holding = threading.Event()
         release = threading.Event()
@@ -375,22 +563,25 @@ class ConversionRaceTests(_Fixture, TransactionTestCase):
             t_switch = threading.Thread(target=call, args=("switch", wl.CARD_COUNTS), name="switch-2894")
             t_switch.start()
             self.assertTrue(holding.wait(WAIT))
-            t_remove = threading.Thread(target=call, args=("remove", wl.REMOVE), name="remove-2894")
-            t_remove.start()
+            # Before the switch commits, a restore has nothing to restore (409):
+            # its 200 below proves it waited and acted on the switch's result.
+            t_restore = threading.Thread(target=call, args=("restore", wl.RESTORE), name="restore-2894")
+            t_restore.start()
             try:
-                assert_blocked_on_lock(self, t_remove, "remove did not wait on the board row lock")
+                assert_blocked_on_lock(self, t_restore, "restore did not wait on the board row lock")
             finally:
                 release.set()
                 t_switch.join(WAIT)
-                t_remove.join(WAIT)
-        self.assertEqual(results, {"switch": 200, "remove": 200})
+                t_restore.join(WAIT)
+        self.assertEqual(results, {"switch": 200, "restore": 200})
         self.board.refresh_from_db()
         self.ready.refresh_from_db()
-        # Remove ran second: the switch's WIP limits stay, every weight limit is gone.
-        self.assertEqual((self.ready.weight_limit, self.ready.wip_limit), (None, 12))
+        # Restore ran second: the switch's WIP limits stay, enforcement is back on.
+        self.assertEqual((self.ready.weight_limit, self.ready.wip_limit), (12, 12))
+        self.assertTrue(self.board.enforce_weight_limits)
         self.assertFalse(self.board.weight_limits_suspended)
         settings_rows = list(
             BoardSettingChange.objects.filter(board=self.board, setting="weight_limits")
             .order_by("id").values_list("new_value", flat=True)
         )
-        self.assertEqual(settings_rows, ["card_counts", "removed"])
+        self.assertEqual(settings_rows, ["card_counts", "weight"])

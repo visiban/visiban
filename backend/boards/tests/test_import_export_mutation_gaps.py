@@ -1751,6 +1751,8 @@ class ExportJsonShapeTests(ExportBase):
                 "cards_can_have_children",
                 "allow_assignee_override",  # #1923, additive
                 "card_sections",  # #2891, additive
+                # #2894, additive
+                "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
                 # #2761, additive
                 "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset",
                 "health_status", "health_status_note", "health_review_days", "health_auto_enabled",

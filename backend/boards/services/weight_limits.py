@@ -6,18 +6,28 @@ admin who turns Weight off while a column or lane has a weight limit chooses
 one of three outcomes (the third, "keep weight on", changes nothing and never
 reaches the server):
 
+Both acting outcomes act only on the weight limits **enforced right now**
+(``enforced_limits``): a column's stored limit on a board with
+``enforce_weight_limits`` off, or an inheriting lane's there, is informational
+and neither outcome touches it. With no enforced weight limit both are refused
+(``NothingEnforced``, 409): there is nothing to switch or remove, and a switch
+would set the restore marker on a board whose limits were never switched.
+
 * ``card_counts``: switch the limits to card counts. ``enforce_weight_limits``
-  goes off, the Weight section goes off, and ``weight_limits_suspended`` goes
-  on. Every ``weight_limit`` stays stored, inactive. Where a limited column or
-  lane has no WIP limit, it gets ``ceil(weight_limit / average card weight)``
-  (``_proposal``); an existing WIP limit is never changed.
-* ``remove``: every ``weight_limit`` on the board's columns and lanes is set to
-  NULL and the Weight section goes off. Cannot be restored; card weights are
-  kept.
-* ``restore``: only after ``card_counts``. ``enforce_weight_limits`` and the
-  Weight section go back on and the suspension ends, so the stored limits are
-  enforced again. The card-count limits the switch set are kept: the admin
-  sees and edits them in column and lane settings.
+  goes off, the Weight section goes off, ``weight_limits_suspended`` goes on,
+  and ``weight_limits_restore_enforcement`` records whether
+  ``enforce_weight_limits`` was on. Every ``weight_limit`` stays stored,
+  inactive. Where an enforced column or lane limit has no WIP limit, it gets
+  ``ceil(weight_limit / average card weight)`` (``_proposal``); an existing
+  WIP limit is never changed.
+* ``remove``: the enforced ``weight_limit`` values are set to NULL and the
+  Weight section goes off. Cannot be restored; card weights are kept.
+* ``restore``: only after ``card_counts``. The suspension ends,
+  ``enforce_weight_limits`` goes back to the value it had before the switch
+  (never on when it was off: on such a board only the lanes with their own
+  ``limit_enforcement`` enforced a weight limit, and only they do again), and
+  the Weight section goes back on. The card-count limits the switch set are
+  kept: the admin sees and edits them in column and lane settings.
 
 Why a board field and not just ``enforce_weight_limits``: a lane with its own
 ``limit_enforcement`` (block or hard) enforces its weight limit whatever the
@@ -26,7 +36,9 @@ choice also sets the lane's WIP mode, so it cannot be cleared without changing
 WIP. ``weight_limits_suspended`` switches the lane's weight off (and only
 weight), and doubles as the restore marker: a board that was merely configured
 with ``enforce_weight_limits`` off, before or without this switch, is never
-offered a restore.
+offered a restore. ``weight_limits_restore_enforcement`` (internal) records
+the board flag the switch turned off, so the restore turns back on only what
+was enforced before it.
 
 Atomic and serialized: the board row is locked first (the same ``FOR NO KEY
 UPDATE`` the other board-scoped writes take), then the board's columns and
@@ -38,6 +50,7 @@ whose limit changed.
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from django.db.models import Count, Sum
 
@@ -53,6 +66,10 @@ ACTIONS = (CARD_COUNTS, REMOVE, RESTORE)
 
 class NothingToRestore(Exception):
     """``restore`` on a board whose weight limits were not switched to card counts."""
+
+
+class NothingEnforced(Exception):
+    """``card_counts`` or ``remove`` on a board with no weight limit enforced."""
 
 
 @dataclass
@@ -128,12 +145,13 @@ def _proposal(kind, obj, n, total, board_n, board_total):
 
 
 def proposals(board, *, columns=None, lanes=None):
-    """Every column and lane with a weight limit and its card-count proposal,
-    columns in board order then lanes in board order."""
-    if columns is None:
-        columns = list(board.columns.filter(weight_limit__isnull=False).order_by("position", "pk"))
-    if lanes is None:
-        lanes = list(board.swimlanes.filter(weight_limit__isnull=False).order_by("position", "pk"))
+    """The card-count proposal for each of ``columns`` and ``lanes`` (by
+    default every column and lane with a weight limit), columns in board order
+    then lanes in board order."""
+    if columns is None or lanes is None:
+        stored_columns, stored_lanes = _stored_limits(board)
+        columns = stored_columns if columns is None else columns
+        lanes = stored_lanes if lanes is None else lanes
     if not columns and not lanes:
         return []
     weighted = _open_weighted(board)
@@ -153,39 +171,72 @@ def proposals(board, *, columns=None, lanes=None):
     return out
 
 
-def has_active_weight_limit(board, *, columns=None, lanes=None):
-    """Whether any weight limit on ``board`` is enforced right now."""
-    from .cards import _column_limit_modes, _swimlane_limit_modes
-
-    if columns is None:
-        columns = board.columns.filter(weight_limit__isnull=False)
-    if lanes is None:
-        lanes = board.swimlanes.filter(weight_limit__isnull=False)
-    if _column_limit_modes(board)[1] and any(c.weight_limit is not None for c in columns):
-        return True
-    return any(
-        lane.weight_limit is not None and _swimlane_limit_modes(board, lane)[1] for lane in lanes
+def _stored_limits(board):
+    return (
+        list(board.columns.filter(weight_limit__isnull=False).order_by("position", "pk")),
+        list(board.swimlanes.filter(weight_limit__isnull=False).order_by("position", "pk")),
     )
 
 
+def enforced_limits(flags, columns, lanes):
+    """The ``columns`` and ``lanes`` whose weight limit ``flags`` enforce,
+    by the same rule the placement checks use (``services/cards.py``
+    ``_column_limit_modes`` / ``_swimlane_limit_modes``). ``flags`` is the
+    board, or ``_restored_flags(board)`` for what a restore would enforce."""
+    from .cards import _column_limit_modes, _swimlane_limit_modes
+
+    column_weight = _column_limit_modes(flags)[1]
+    return (
+        [c for c in columns if c.weight_limit is not None and column_weight],
+        [s for s in lanes if s.weight_limit is not None and _swimlane_limit_modes(flags, s)[1]],
+    )
+
+
+def _restored_flags(board):
+    """The limit flags ``board`` has after a restore."""
+    return SimpleNamespace(
+        enforce_wip_hard=board.enforce_wip_hard,
+        enforce_wip_limits=board.enforce_wip_limits,
+        enforce_weight_limits=bool(board.weight_limits_restore_enforcement),
+        weight_limits_suspended=False,
+    )
+
+
+def has_active_weight_limit(board, *, columns=None, lanes=None):
+    """Whether any weight limit on ``board`` is enforced right now."""
+    if columns is None or lanes is None:
+        columns, lanes = _stored_limits(board)
+    return any(enforced_limits(board, columns, lanes))
+
+
+def _suspended(board):
+    from .cards import _weight_limits_suspended
+
+    return _weight_limits_suspended(board)
+
+
 def state(board):
-    """What the settings UI needs: the limits, whether any is enforced, and
-    whether a restore is on offer."""
-    items = proposals(board)
+    """What the settings UI needs: whether any weight limit is enforced,
+    whether a restore is on offer, and the limits the offered outcome acts on:
+    while the limits are switched to card counts, the ones a restore enforces
+    again; otherwise the ones enforced now (what a switch or a remove acts on)."""
+    columns, lanes = _stored_limits(board)
+    suspended = _suspended(board)
+    acted_columns, acted_lanes = enforced_limits(
+        _restored_flags(board) if suspended else board, columns, lanes,
+    )
     return {
-        "limits": [p.as_dict() for p in items],
-        "active": has_active_weight_limit(
-            board, columns=[p.obj for p in items if p.kind == "column"],
-            lanes=[p.obj for p in items if p.kind == "swimlane"],
-        ),
-        "restorable": restorable(board, has_limits=bool(items)),
+        "limits": [p.as_dict() for p in proposals(board, columns=acted_columns, lanes=acted_lanes)],
+        "active": has_active_weight_limit(board, columns=columns, lanes=lanes),
+        "restorable": suspended and bool(acted_columns or acted_lanes),
     }
 
 
-def restorable(board, *, has_limits):
+def restorable(board, *, columns, lanes):
     """A restore is offered only for limits this switch suspended: the marker
-    is set, enforcement is still off, and a weight limit is still stored."""
-    return bool(board.weight_limits_suspended) and not board.enforce_weight_limits and has_limits
+    is set, enforcement is still off, and at least one stored weight limit is
+    enforced again by the restore."""
+    return _suspended(board) and any(enforced_limits(_restored_flags(board), columns, lanes))
 
 
 def _audit(board, actor, setting, old, new):
@@ -198,7 +249,8 @@ def apply(board, *, action, actor):
 
     Returns ``(items, changed_columns, changed_lanes)``: the proposals the
     action acted on, and the rows it saved (for the caller's broadcasts).
-    Raises ``NothingToRestore`` for a restore with nothing suspended.
+    Raises ``NothingToRestore`` for a restore with nothing suspended, and
+    ``NothingEnforced`` for a switch or a remove with no weight limit enforced.
     """
     if action not in ACTIONS:
         raise ValueError(action)
@@ -218,15 +270,25 @@ def apply(board, *, action, actor):
     changed_columns, changed_lanes = [], []
 
     if action == RESTORE:
-        if not restorable(board, has_limits=bool(columns or lanes)):
+        if not restorable(board, columns=columns, lanes=lanes):
             raise NothingToRestore()
-        items = proposals(board, columns=columns, lanes=lanes)
-        board.enforce_weight_limits = True
+        restored_columns, restored_lanes = enforced_limits(_restored_flags(board), columns, lanes)
+        items = proposals(board, columns=restored_columns, lanes=restored_lanes)
+        # Back to the enforcement the switch turned off, never further.
+        board.enforce_weight_limits = bool(board.weight_limits_restore_enforcement)
         board.weight_limits_suspended = False
+        board.weight_limits_restore_enforcement = False
         board.card_sections = {**sections, "weight": True}
         audit.append(_audit(board, actor, "weight_limits", CARD_COUNTS, "weight"))
-    elif action == CARD_COUNTS:
-        items = proposals(board, columns=columns, lanes=lanes)
+        _save(board, actor, before, audit)
+        return items, changed_columns, changed_lanes
+
+    # A switch or a remove acts on the limits enforced now, and only on them.
+    columns, lanes = enforced_limits(board, columns, lanes)
+    if not (columns or lanes):
+        raise NothingEnforced()
+    items = proposals(board, columns=columns, lanes=lanes)
+    if action == CARD_COUNTS:
         for p in items:
             if p.has_wip_limit:
                 continue  # only where the WIP limit is empty
@@ -234,12 +296,13 @@ def apply(board, *, action, actor):
             p.obj.save(update_fields=["wip_limit"])
             (changed_columns if p.kind == "column" else changed_lanes).append(p.obj)
             audit.append(_audit(board, actor, f"{p.kind}:{p.obj.uid}:wip_limit", "", p.proposed_wip_limit))
+        # Recorded before it goes off: a restore puts back exactly this.
+        board.weight_limits_restore_enforcement = board.enforce_weight_limits
         board.enforce_weight_limits = False
         board.weight_limits_suspended = True
         board.card_sections = {**sections, "weight": False}
         audit.append(_audit(board, actor, "weight_limits", "weight", CARD_COUNTS))
     else:  # REMOVE
-        items = proposals(board, columns=columns, lanes=lanes)
         for p in items:
             audit.append(_audit(board, actor, f"{p.kind}:{p.obj.uid}:weight_limit", p.weight_limit, ""))
             p.obj.weight_limit = None
@@ -247,11 +310,19 @@ def apply(board, *, action, actor):
         Swimlane.objects.filter(pk__in=[s.pk for s in lanes]).update(weight_limit=None)
         changed_columns, changed_lanes = columns, lanes
         board.weight_limits_suspended = False
+        board.weight_limits_restore_enforcement = False
         board.card_sections = {**sections, "weight": False}
         audit.append(_audit(board, actor, "weight_limits", len(items), "removed"))
 
-    board.save(update_fields=["enforce_weight_limits", "weight_limits_suspended", "card_sections", "updated_at"])
+    _save(board, actor, before, audit)
+    return items, changed_columns, changed_lanes
+
+
+def _save(board, actor, before, audit):
+    board.save(update_fields=[
+        "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
+        "card_sections", "updated_at",
+    ])
     setting_changes.record_board_setting_changes(board=board, actor=actor, before=before)
     BoardSettingChange.objects.bulk_create(audit)
-    return items, changed_columns, changed_lanes
 

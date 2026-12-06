@@ -8326,10 +8326,14 @@ class WeightLimitItemSerializer(serializers.Serializer):
 
 
 class WeightLimitsStateSerializer(serializers.Serializer):
-    limits = WeightLimitItemSerializer(many=True)
+    limits = WeightLimitItemSerializer(many=True, help_text=(
+        "The weight limits the offered outcome acts on: the ones enforced now, or, while "
+        "the limits are switched to card counts, the ones a restore enforces again."
+    ))
     active = serializers.BooleanField(help_text="Whether any weight limit is enforced right now.")
     restorable = serializers.BooleanField(help_text=(
-        "Whether the weight limits were switched to card counts and can be restored."
+        "Whether the weight limits were switched to card counts and a restore enforces "
+        "at least one of them again."
     ))
 
 

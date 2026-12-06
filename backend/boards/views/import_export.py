@@ -912,6 +912,22 @@ def _validate_import_parent_settings(data):
             # _encodable: a lone surrogate in an unknown key would 500 the renderer.
             return None, f"'card_sections' {_encodable(reason)}"
         out["card_sections"] = stored_card_sections(sections)
+    # #2894: weight enforcement and a switch to card counts ride along. Without
+    # them a switched board imports with the model default (enforced), so every
+    # weight limit, a lane's own included, refuses by a weight the hidden
+    # Weight section no longer shows. Absent keys (an older file) keep the
+    # defaults: enforced, not switched. The markers are only valid as the
+    # service writes them: switched requires enforcement off, and the
+    # restore marker requires a switch.
+    for key in ("enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement"):
+        if data.get(key) is not None:
+            if not isinstance(data[key], bool):
+                return None, f"'{key}' must be true or false."
+            out[key] = data[key]
+    if out.get("weight_limits_suspended") and out.get("enforce_weight_limits", True):
+        return None, "'weight_limits_suspended' is true only with 'enforce_weight_limits' false."
+    if out.get("weight_limits_restore_enforcement") and not out.get("weight_limits_suspended"):
+        return None, "'weight_limits_restore_enforcement' is true only with 'weight_limits_suspended' true."
     return out, None
 
 
@@ -4711,6 +4727,9 @@ class BoardImportExportMixin:
                         "cards_can_have_children": drf_serializers.BooleanField(),
                         "allow_assignee_override": drf_serializers.BooleanField(),
                         "card_sections": CardSectionsSchemaSerializer(),
+                        "enforce_weight_limits": drf_serializers.BooleanField(),
+                        "weight_limits_suspended": drf_serializers.BooleanField(),
+                        "weight_limits_restore_enforcement": drf_serializers.BooleanField(),
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
@@ -5092,6 +5111,11 @@ class BoardImportExportMixin:
                 # a file without it keeps every section on.
                 # ``child_cards`` is the derived mirror of cards_can_have_children.
                 "card_sections": board_card_sections(board),
+                # #2894. Additive; an older importer ignores them, and an import
+                # of a file without them enforces weight limits, as before.
+                "enforce_weight_limits": board.enforce_weight_limits,
+                "weight_limits_suspended": board.weight_limits_suspended,
+                "weight_limits_restore_enforcement": board.weight_limits_restore_enforcement,
                 # #2761. Additive keys; an older file imports with the defaults.
                 # The commitment column and rollup field are carried by name
                 # (a file keys columns and fields by name; import mints ids).

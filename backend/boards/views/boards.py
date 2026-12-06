@@ -836,13 +836,17 @@ class BoardViewSet(
         methods=["GET"],
         summary="Weight limits and their card-count proposals",
         description=(
-            "What turning weight off would do to this board's weight limits (#2894): "
-            "every column and swimlane with a weight_limit, the average weight of the "
-            "open cards it counts (weight above 0), and ceil(weight_limit / average) as "
-            "a card-count limit. active is whether any weight limit is enforced now (a "
-            "swimlane with its own limit_enforcement enforces its weight limit even with "
-            "enforce_weight_limits off); restorable is whether the limits were switched "
-            "to card counts and can be restored. Board admins only."
+            "What turning weight off would do to this board's weight limits (#2894). "
+            "limits lists the weight limits the offered outcome acts on: the ones enforced "
+            "now (what card_counts and remove act on), or, while the limits are switched to "
+            "card counts, the ones a restore enforces again. Each has the average weight of "
+            "the open cards it counts (weight above 0) and ceil(weight_limit / average) as "
+            "a card-count limit. A stored weight limit that is not enforced (a column's, or "
+            "an inheriting swimlane's, with enforce_weight_limits off) is informational and "
+            "not listed. active is whether any weight limit is enforced now (a swimlane "
+            "with its own limit_enforcement enforces its weight limit even with "
+            "enforce_weight_limits off); restorable is whether the limits were switched to "
+            "card counts and a restore enforces at least one again. Board admins only."
         ),
         responses={200: WeightLimitsStateSerializer},
     )
@@ -851,15 +855,18 @@ class BoardViewSet(
         summary="Switch, remove or restore the board's weight limits",
         description=(
             "One atomic write, board admins only, recorded in the board's setting "
-            "changes (#2894). card_counts: weight limits are kept but inactive "
-            "(enforce_weight_limits off, weight_limits_suspended on, swimlanes with their "
-            "own limit_enforcement included), the Weight card section is turned off, and "
-            "each limited column or swimlane with no wip_limit gets proposed_wip_limit. "
-            "remove: every weight_limit is cleared (cannot be restored; card weights are "
-            "kept) and the Weight section is turned off. restore: after card_counts only "
-            "(else 409 nothing_to_restore); enforce_weight_limits and the Weight section "
-            "go back on and the card-count limits are kept. Broadcasts board.updated and "
-            "column.updated / swimlane.updated for each row it changed."
+            "changes (#2894). card_counts and remove act only on the weight limits "
+            "enforced now (409 no_enforced_weight_limit when there is none). card_counts: "
+            "weight limits are kept but inactive (enforce_weight_limits off, "
+            "weight_limits_suspended on, swimlanes with their own limit_enforcement "
+            "included), the Weight card section is turned off, and each enforced column or "
+            "swimlane limit with no wip_limit gets proposed_wip_limit. remove: the enforced "
+            "weight limits are cleared (cannot be restored; card weights are kept) and the "
+            "Weight section is turned off. restore: after card_counts only (else 409 "
+            "nothing_to_restore); the suspension ends, enforce_weight_limits goes back to "
+            "the value it had before the switch (never on when it was off), the Weight "
+            "section goes back on, and the card-count limits are kept. Broadcasts "
+            "board.updated and column.updated / swimlane.updated for each row it changed."
         ),
         request=WeightLimitsActionSerializer,
         responses={200: WeightLimitsResultSerializer},
@@ -888,6 +895,11 @@ class BoardViewSet(
             except _weight_limits.NothingToRestore:
                 return Response(
                     {"code": "nothing_to_restore", "detail": "These weight limits were not switched to card counts."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            except _weight_limits.NothingEnforced:
+                return Response(
+                    {"code": "no_enforced_weight_limit", "detail": "No weight limit on this board is enforced."},
                     status=status.HTTP_409_CONFLICT,
                 )
             self._broadcast_limit_rows(board.pk, changed_columns, changed_lanes)
