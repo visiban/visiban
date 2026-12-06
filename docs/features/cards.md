@@ -22,7 +22,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 <a id="overdue"></a>**Overdue:** a card is overdue when it has a due date, that date is before today, and the card is still open: a card in a done column or an archived card is never overdue, and has no *Due soon* status either. "Today" is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC unless your administrator sets it; see [Instance time zone](../administration/configuration.md#instance-time-zone)), so a card due today is *Due soon* until midnight in that zone, then *Overdue*. The card's Overdue status line and border, the Show chips, the lane counts, the **Overdue** filter and [auto health status](health-status.md) use this rule. Two things still follow your personal time zone: the due date's own label (*Due today*, *Due tomorrow*) and the **Due today** and **Due this week** filters, so around midnight a card can match neither **Overdue** nor **Due today**. The card list's `?overdue=` API filter applies only the date part, as it always has, so combine it with the column and archive filters for the full rule. The due-soon notification skips cards in a done column too.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable it sits on its own row under the card's details; at Standard it shares the row with labels and fields; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. A "Just moved" (within 24 h) cue still appears as a small badge.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable it sits on its own row under the card's details; at Standard it shares the row with labels and fields; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. The card face no longer shows a "Just moved" badge.
 
 ### Show chips
 
@@ -119,7 +119,7 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | Mode | Description |
 |---|---|
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
-| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. On a board set to Dense density a priority badge and the recently-moved dot also appear. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
+| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
 
 The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
 

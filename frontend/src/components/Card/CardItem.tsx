@@ -1360,7 +1360,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
             {/* The non-compact (per-user layout) branch shows the full density-driven
                 metadata row. compact (single-line layout) keeps only the universal
-                bits — blocked glyph, recently-moved dot, priority badge, assignee —
+                bits — blocked glyph, weight, assignee —
                 regardless of density; it has no urgency badge, so its age cue is
                 the AgingCue glyph in the title (#1843). */}
             {denseRow && (
