@@ -25,6 +25,8 @@ _EXPORT_KEYS = [
     "schema_version", "name", "description", "lane_details_cap",
     "parent_name_singular", "parent_name_plural", "cards_can_have_children", "allow_assignee_override",
     "card_sections",  # #2891
+    # #2894
+    "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
     # #2761
     "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset", "health_status",
     "health_status_note", "health_review_days", "health_auto_enabled", "health_off_track_cards",
@@ -72,6 +74,8 @@ class ExportSchemaDeclarationTests(TestCase):
         self.assertEqual(component["properties"]["parent_name_singular"], {"type": "string"})
         self.assertEqual(component["properties"]["parent_name_plural"], {"type": "string"})
         self.assertEqual(component["properties"]["cards_can_have_children"], {"type": "boolean"})
+        for key in ("enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement"):
+            self.assertEqual(component["properties"][key], {"type": "boolean"}, key)  # #2894
         self.assertEqual(component["properties"]["allow_assignee_override"], {"type": "boolean"})
         # #2891: the typed switch map, the same component as the board field.
         self.assertEqual(

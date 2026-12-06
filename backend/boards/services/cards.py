@@ -629,14 +629,31 @@ def _swimlane_limit_modes(board, swimlane):
     so a board that never touches the setting behaves as it always has.
     Weight has no hard mode, for rows as for columns: under ``hard`` the row's
     weight limit is still a block an admin can override.
+
+    Weight limits switched to card counts (#2894, ``weight_limits_suspended``
+    with ``enforce_weight_limits`` off) are inactive here too: the row's own
+    choice keeps its WIP mode, but its stored ``weight_limit`` is not enforced
+    until the weight limits are restored. Without this, a row that chose a
+    mode would keep refusing by a weight the board no longer shows.
     """
     chosen = swimlane.limit_enforcement
     if chosen is None:
         return _column_limit_modes(board)
+    weight = None if _weight_limits_suspended(board) else _BLOCK
     if chosen == Swimlane.LimitEnforcement.BLOCK:
-        return _BLOCK, _BLOCK
+        return _BLOCK, weight
     # HARD, and fail closed on a value only a raw ORM write could store.
-    return _HARD, _BLOCK
+    return _HARD, weight
+
+
+def _weight_limits_suspended(board):
+    """Whether the board's weight limits were switched to card counts (#2894).
+
+    Effective only while ``enforce_weight_limits`` is off: a stale marker
+    under an enforcing board (a raw ORM write; ``Board.save`` clears it) never
+    switches a limit off.
+    """
+    return bool(getattr(board, "weight_limits_suspended", False)) and not board.enforce_weight_limits
 
 
 def _source_counts_for_swimlane(swimlane, source):

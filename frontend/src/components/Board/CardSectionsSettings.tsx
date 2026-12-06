@@ -5,8 +5,14 @@
 // signals (Overdue, Due soon, Blocked) still derive from the stored fields.
 // Child cards is not a switch here: it *is* `cards_can_have_children`, with its
 // own turn-off confirm (#2446), and this row links to it.
-import { useEffect, useId, useState } from "react";
-import type { BoardFull, CardSections } from "../../types";
+import { useEffect, useId, useRef, useState } from "react";
+import type { BoardFull, CardSections, WeightLimitItem, WeightLimitsAction } from "../../types";
+import { joinNames, limitName, mergedRows, outcomeMessage, switchSummary } from "./weightLimitsCopy";
+import { applyWeightLimits, getWeightLimits } from "../../api/boards";
+import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { columnLimitModes, swimlaneLimitModes, weightLimitsSuspended } from "../../utils/placementLimits";
+import { buttonClasses } from "../Page/buttonClasses";
 import {
   CARD_SECTION_ROWS, CARD_SECTION_SETUPS, dimensionsLockReason, matchSetup, resolveCardSections, setupPatch,
 } from "./cardSections";
@@ -28,6 +34,11 @@ function saveErrorMessage(result: unknown): string | null {
 
 const SETUP_SELECTED = "border-primary-emphasis bg-primary-emphasis/10";
 
+// #2894: the inline choice under the Weight switch sits with the inline
+// confirmations (useEscapeStack's 20): above the settings modal, below menus.
+export const WEIGHT_CHOICE_ESCAPE_PRIORITY = 20;
+
+
 interface Props {
   board: BoardFull;
   isAdmin: boolean;
@@ -35,9 +46,11 @@ interface Props {
   onUpdate?: (patch: { card_sections: Partial<CardSections> }) => void | Promise<unknown>;
   /** Opens Child cards settings (Rules & limits) and moves focus to that setting. */
   onOpenChildCards?: () => void;
+  /** #2894: merges the board fields a weight-limits outcome changed. */
+  onMergeBoardFields?: (patch: Partial<BoardFull>) => void;
 }
 
-export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenChildCards }: Props) {
+export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenChildCards, onMergeBoardFields }: Props) {
   const baseId = useId();
   const [sections, setSections] = useState<CardSections>(() => resolveCardSections(board.card_sections));
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +63,104 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const childCardsOn = board.cards_can_have_children;
   const readOnly = !isAdmin || !onUpdate;
 
+  // #2894: turning Weight off while a weight limit is enforced, or back on
+  // after the limits were switched to card counts, asks first (inline, no dialog).
+  const [weightPrompt, setWeightPrompt] = useState<{ kind: "off" | "restore"; limits: WeightLimitItem[] } | null>(null);
+  const [weightStatus, setWeightStatus] = useState<string | null>(null);
+  // The action whose request is running, or null: only that button shows progress.
+  const [weightBusy, setWeightBusy] = useState<WeightLimitsAction | "keep_counts" | null>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const weightSwitchId = `${baseId}-weight-switch`;
+  const promptTitleId = `${baseId}-weight-prompt-title`;
+  const switchDescId = `${baseId}-weight-prompt-switch`;
+  const removeDescId = `${baseId}-weight-prompt-remove`;
+  const columns = board.columns ?? [];
+  const lanes = board.swimlanes ?? [];
+  const activeWeightLimit = (columnLimitModes(board).weight !== null && columns.some((c) => c.weight_limit != null))
+    || lanes.some((l) => l.weight_limit != null && swimlaneLimitModes(board, l).weight !== null);
+  const restorable = weightLimitsSuspended(board) && (columns.some((c) => c.weight_limit != null) || lanes.some((l) => l.weight_limit != null));
+
+  const closeWeightPrompt = (status: string | null) => {
+    setWeightPrompt(null);
+    setWeightStatus(status);
+    // Focus returns to the switch that opened the choice.
+    requestAnimationFrame(() => document.getElementById(weightSwitchId)?.focus());
+  };
+  useEscapeStack(() => {
+    if (!weightPrompt) return false;
+    // Swallowed while a request runs: closing would read as a cancel (#2054).
+    if (weightBusy) return true;
+    closeWeightPrompt(weightPrompt.kind === "off" ? outcomeMessage("keep_weight", weightPrompt.limits) : null);
+    return true;
+  }, WEIGHT_CHOICE_ESCAPE_PRIORITY);
+  useConfirmAnnouncement(weightPrompt
+    ? (weightPrompt.kind === "off" ? "This board limits work by weight." : `Restore the ${weightPrompt.limits.length} weight limits?`)
+    : weightStatus);
+  useEffect(() => { if (weightPrompt) primaryRef.current?.focus(); }, [weightPrompt]);
+
+  const openWeightPrompt = async (kind: "off" | "restore") => {
+    setError(null);
+    setWeightStatus(null);
+    try {
+      const state = await getWeightLimits(board.id);
+      if (kind === "off" && !state.active) return false;
+      if (kind === "restore" && !state.restorable) return false;
+      setWeightPrompt({ kind, limits: state.limits });
+    } catch {
+      setError("Failed to load the weight limits. Please try again.");
+    }
+    return true;
+  };
+
+  const chooseWeight = async (action: WeightLimitsAction) => {
+    if (!weightPrompt || weightBusy) return;
+    setWeightBusy(action);
+    try {
+      const result = await applyWeightLimits(board.id, action);
+      const nextSections = resolveCardSections(result.board.card_sections);
+      setSections(nextSections);
+      onMergeBoardFields?.({
+        enforce_weight_limits: result.board.enforce_weight_limits,
+        weight_limits_suspended: result.board.weight_limits_suspended,
+        card_sections: nextSections,
+        ...mergedRows(board, result),
+      });
+      closeWeightPrompt(outcomeMessage(action, result.limits));
+    } catch {
+      setError("Failed to change the weight limits. Please try again.");
+    } finally {
+      setWeightBusy(null);
+    }
+  };
+
+  const keepCardCounts = async () => {
+    if (!weightPrompt || weightBusy) return;
+    const limits = weightPrompt.limits;
+    // A Keep that writes follows the same rule as the other outcomes: progress on
+    // the clicked button, close only on success, the error stays in the group.
+    setWeightBusy("keep_counts");
+    const ok = await saveSections({ weight: true });
+    setWeightBusy(null);
+    if (ok) closeWeightPrompt(outcomeMessage("keep_counts", limits));
+  };
+
   const save = async (patch: Partial<CardSections>) => {
+    if (isAdmin && patch.weight === false && sections.weight && activeWeightLimit) {
+      const { weight: _weight, ...rest } = patch;
+      if (Object.keys(rest).length > 0) await saveSections(rest);
+      if (await openWeightPrompt("off")) return;
+      return saveSections({ weight: false });
+    }
+    if (isAdmin && patch.weight === true && !sections.weight && restorable) {
+      const { weight: _weight, ...rest } = patch;
+      if (Object.keys(rest).length > 0) await saveSections(rest);
+      if (await openWeightPrompt("restore")) return;
+      return saveSections({ weight: true });
+    }
+    return saveSections(patch);
+  };
+
+  const saveSections = async (patch: Partial<CardSections>) => {
     const before = sections;
     setSections((current) => ({ ...current, ...patch }));
     setError(null);
@@ -58,11 +168,11 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
     // change to a different switch is never overwritten (useBoard deep-merges too).
     const result = await onUpdate?.({ card_sections: patch });
     const message = saveErrorMessage(result);
-    if (message) {
-      const reverted = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof CardSections]]));
-      setSections((current) => ({ ...current, ...reverted }));
-      setError(message);
-    }
+    if (!message) return true;
+    const reverted = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof CardSections]]));
+    setSections((current) => ({ ...current, ...reverted }));
+    setError(message);
+    return false;
   };
 
   const hiddenWithValues = CARD_SECTION_ROWS.filter((r) => r.key !== "child_cards" && !sections[r.key]).map((r) => r.name);
@@ -113,11 +223,11 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
 
         <section aria-labelledby={`${baseId}-sections`}>
           <h3 id={`${baseId}-sections`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Card sections</h3>
-          {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
+          {error && !weightPrompt && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
           <ul className="flex flex-col divide-y divide-line">
             {CARD_SECTION_ROWS.map((row) => {
               const labelId = `${baseId}-${row.key}-label`;
-              const switchId = `${baseId}-${row.key}-switch`;
+              const switchId = row.key === "weight" ? weightSwitchId : `${baseId}-${row.key}-switch`;
               const descId = `${baseId}-${row.key}-desc`;
               const reasonId = `${baseId}-${row.key}-reason`;
               if (row.key === "child_cards") {
@@ -140,7 +250,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
               const refused = !readOnly && row.key === "dimensions" && sections.dimensions && lockReason !== null;
               const count = !sections[row.key] && row.hasValue ? (board.cards ?? []).filter((c) => row.hasValue!(c, dimensionIds)).length : 0;
               return (
-                <li key={row.key} className="flex items-center justify-between gap-4 py-3" data-testid={`card-section-${row.key}`}>
+                <li key={row.key} className="flex flex-wrap items-center justify-between gap-4 py-3" data-testid={`card-section-${row.key}`}>
                   <div className="min-w-0 flex-1">
                     {readOnly
                       ? <span className="block text-sm text-fg-secondary">{row.name}: {sections[row.key] ? "shown" : "hidden"}</span>
@@ -159,12 +269,29 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                       size="lg"
                       id={switchId}
                       checked={sections[row.key]}
-                      ariaDisabled={refused}
+                      ariaDisabled={refused || (row.key === "weight" && weightPrompt !== null)}
                       aria-labelledby={labelId}
                       aria-describedby={refused ? `${descId} ${reasonId}` : descId}
                       onChange={(next) => { void save({ [row.key]: next }); }}
                       data-testid={`card-section-switch-${row.key}`}
                     />
+                  )}
+                  {row.key === "weight" && weightPrompt && (
+                    <WeightPrompt
+                      prompt={weightPrompt}
+                      busy={weightBusy}
+                      error={error}
+                      primaryRef={primaryRef}
+                      titleId={promptTitleId}
+                      switchDescId={switchDescId}
+                      removeDescId={removeDescId}
+                      onChoose={(a) => { void chooseWeight(a); }}
+                      onKeepWeight={() => { if (!weightBusy) closeWeightPrompt(outcomeMessage("keep_weight", weightPrompt.limits)); }}
+                      onKeepCounts={() => { void keepCardCounts(); }}
+                    />
+                  )}
+                  {row.key === "weight" && !weightPrompt && weightStatus && (
+                    <p role="status" className="basis-full text-sm text-fg-secondary" data-testid="weight-limits-status">{weightStatus}</p>
                   )}
                 </li>
               );
@@ -210,6 +337,68 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
           <p className="text-fg-muted">{hiddenWithValues.length > 0 ? `Hidden on this board: ${hiddenWithValues.join(", ")}` : "Nothing is hidden on this board."}</p>
         </div>
       </aside>
+    </div>
+  );
+}
+
+interface WeightPromptProps {
+  prompt: { kind: "off" | "restore"; limits: WeightLimitItem[] };
+  busy: WeightLimitsAction | "keep_counts" | null;
+  error: string | null;
+  primaryRef: React.RefObject<HTMLButtonElement | null>;
+  titleId: string;
+  switchDescId: string;
+  removeDescId: string;
+  onChoose: (action: WeightLimitsAction) => void;
+  onKeepWeight: () => void;
+  onKeepCounts: () => void;
+}
+
+/**
+ * #2894: the inline choice under the Weight switch (no dialog). A confirm whose
+ * answer is a choice names each outcome on its button and describes it in a
+ * paragraph the button points to (#2054, ui-conventions/overlays-and-menus.md).
+ */
+function WeightPrompt({ prompt, busy, error, primaryRef, titleId, switchDescId, removeDescId, onChoose, onKeepWeight, onKeepCounts }: WeightPromptProps) {
+  const n = prompt.limits.length;
+  const box = "basis-full rounded border border-line-strong bg-surface p-3 text-sm";
+  if (prompt.kind === "restore") {
+    return (
+      <div role="group" aria-labelledby={titleId} className={box} data-testid="weight-restore-prompt">
+        <p id={titleId} className="font-medium text-fg">Restore the {n} weight {n === 1 ? "limit" : "limits"}?</p>
+        <p id={switchDescId} className="mt-1 text-fg-secondary">
+          Restore turns weight limits back on: {joinNames(prompt.limits.map((l) => `${limitName(l)} ${l.weight_limit}`))}. The card-count limits stay; change them in column and lane settings.
+        </p>
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <button type="button" aria-disabled={busy !== null} onClick={onKeepCounts} className={buttonClasses("quiet")}>
+            {busy === "keep_counts" ? "Keeping…" : "Keep card counts"}
+          </button>
+          <button ref={primaryRef} type="button" aria-disabled={busy !== null} aria-describedby={switchDescId} onClick={() => onChoose("restore")} className={buttonClasses("primary")}>
+            {busy === "restore" ? "Restoring…" : "Restore"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div role="group" aria-labelledby={titleId} className={box} data-testid="weight-off-prompt">
+      <p id={titleId} className="font-medium text-fg">This board limits work by weight</p>
+      <p id={switchDescId} className="mt-1 text-fg-secondary">{switchSummary(prompt.limits)}</p>
+      <p id={removeDescId} className="mt-1 text-fg-secondary">
+        Remove: the {n} weight {n === 1 ? "limit is" : "limits are"} deleted and cannot be restored. Card weights are kept either way.
+      </p>
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {/* #2054 order: Cancel (Quiet), the outcome that can break something (Danger), the one that can't (Primary, focused). */}
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button type="button" aria-disabled={busy !== null} onClick={onKeepWeight} className={buttonClasses("quiet")}>Keep weight on</button>
+        <button type="button" aria-disabled={busy !== null} aria-describedby={removeDescId} onClick={() => onChoose("remove")} className={buttonClasses("danger")}>
+          {busy === "remove" ? "Removing…" : "Remove these limits"}
+        </button>
+        <button ref={primaryRef} type="button" aria-disabled={busy !== null} aria-describedby={switchDescId} onClick={() => onChoose("card_counts")} className={buttonClasses("primary")}>
+          {busy === "card_counts" ? "Switching…" : "Switch these limits to card counts"}
+        </button>
+      </div>
     </div>
   );
 }

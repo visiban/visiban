@@ -2617,6 +2617,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 isAdmin={isAdmin}
                 onUpdate={onUpdateBoardSettings ? (patch) => onUpdateBoardSettings(patch) : undefined}
                 onOpenChildCards={() => selectTab("rules", () => setFocusChildCards(true))}
+                onMergeBoardFields={onMergeBoardFields}
               />
             </DemoInert>
           )}

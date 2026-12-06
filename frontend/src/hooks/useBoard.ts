@@ -6,7 +6,7 @@ import { getBoardFull, patchBoard as apiPatchBoard, reorderColumns as apiReorder
 import { moveCard as apiMoveCard, getArchivedCards } from "../api/cards";
 import { failureReason } from "../utils/moveFailure";
 import { alsoSentences } from "../components/Board/moveBlockedMessages";
-import { placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
+import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
 import { dropUnknownLabels } from "../utils/cardLabels";
 import { isStaleCard } from "../utils/cardVersion";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
@@ -1798,11 +1798,21 @@ export function useBoard() {
     // this was recorded for (#2130).
     // `card_sections` is a partial map (only the switches being set, #2891), so it
     // merges into the held one; a shallow spread would read unsent keys as on.
-    writeBoard((b) => dropEmptyRollupsOnChildCardsOff(b, {
-      ...b,
-      ...patch,
-      ...(patch.card_sections ? { card_sections: { ...b.card_sections, ...(patch.card_sections as object) } as BoardFull["card_sections"] } : {}),
-    }));
+    writeBoard((b) => {
+      const sections = patch.card_sections ? { ...b.card_sections, ...(patch.card_sections as object) } as BoardFull["card_sections"] : undefined;
+      // #2894: turning weight enforcement on over a switch to card counts ends
+      // it and shows Weight again, as the server's save does.
+      const endsSwitch = endsWeightLimitsSwitch(b, patch);
+      return dropEmptyRollupsOnChildCardsOff(b, {
+        ...b,
+        ...patch,
+        ...(sections ? { card_sections: sections } : {}),
+        ...(endsSwitch ? {
+          weight_limits_suspended: false,
+          card_sections: { ...(sections ?? b.card_sections), weight: true } as BoardFull["card_sections"],
+        } : {}),
+      });
+    });
     try {
       await apiPatchBoard(boardId, patch);
       return null;

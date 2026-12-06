@@ -53,6 +53,7 @@ from ..serializers import (
     BoardSerializer, BoardEventSerializer, BoardFullSerializer,
     BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
+    WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
 from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
@@ -69,7 +70,7 @@ from ..services.feed import (
 from ..services.notifications import create_notifications
 from ..utils import create_template_columns, resolve_board_template
 from ._helpers import (
-    CONTAINER_CHANGED_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
+    CONTAINER_CHANGED_409, WEIGHT_LIMITS_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
     get_accessible_boards_queryset, lock_board_row_or_404, lock_container_cascade,
     publish_blocked_peers, require_present_or_404,
 )
@@ -830,6 +831,102 @@ class BoardViewSet(
             )
             board_data = self._persist_and_broadcast_board_updated(board.pk, board.group_id)
         return Response(board_data)
+
+    @extend_schema(
+        methods=["GET"],
+        summary="Weight limits and their card-count proposals",
+        description=(
+            "What turning weight off would do to this board's weight limits (#2894). "
+            "limits lists the weight limits the offered outcome acts on: the ones enforced "
+            "now (what card_counts and remove act on), or, while the limits are switched to "
+            "card counts, the ones a restore enforces again. Each has the average weight of "
+            "the open cards it counts (weight above 0) and ceil(weight_limit / average) as "
+            "a card-count limit. A stored weight limit that is not enforced (a column's, or "
+            "an inheriting swimlane's, with enforce_weight_limits off) is informational and "
+            "not listed. active is whether any weight limit is enforced now (a swimlane "
+            "with its own limit_enforcement enforces its weight limit even with "
+            "enforce_weight_limits off); restorable is whether the limits were switched to "
+            "card counts and a restore enforces at least one again. Board admins only."
+        ),
+        responses={200: WeightLimitsStateSerializer},
+    )
+    @extend_schema(
+        methods=["POST"],
+        summary="Switch, remove or restore the board's weight limits",
+        description=(
+            "One atomic write, board admins only, recorded in the board's setting "
+            "changes (#2894). card_counts and remove act only on the weight limits "
+            "enforced now (409 no_enforced_weight_limit when there is none). card_counts: "
+            "weight limits are kept but inactive (enforce_weight_limits off, "
+            "weight_limits_suspended on, swimlanes with their own limit_enforcement "
+            "included), the Weight card section is turned off, and each enforced column or "
+            "swimlane limit with no wip_limit gets proposed_wip_limit. remove: the enforced "
+            "weight limits are cleared (cannot be restored; card weights are kept) and the "
+            "Weight section is turned off. restore: after card_counts only (else 409 "
+            "nothing_to_restore); the suspension ends, enforce_weight_limits goes back to "
+            "the value it had before the switch (never on when it was off), the Weight "
+            "section goes back on, and the card-count limits are kept. Broadcasts "
+            "board.updated and column.updated / swimlane.updated for each row it changed."
+        ),
+        request=WeightLimitsActionSerializer,
+        responses={200: WeightLimitsResultSerializer, 409: WEIGHT_LIMITS_409},
+    )
+    @action(detail=True, methods=["get", "post"], url_path="weight-limits")
+    def weight_limits(self, request, pk=None):
+        from ..services import weight_limits as _weight_limits
+
+        board = self.get_object()
+        # Admin check before the body is validated, as update() does (#2009).
+        self._require_board_settings_admin(board)
+        if request.method == "GET":
+            return Response(_weight_limits.state(board))
+        body = WeightLimitsActionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        action_name = body.validated_data["action"]
+        with transaction.atomic():
+            # Board row first (#1602), refreshed, then the columns and lanes
+            # the service rewrites: two conversions, or a conversion and a
+            # restore, serialize here and the second acts on the first's result.
+            board = lock_board_row_or_404(board, no_key=True)
+            try:
+                items, changed_columns, changed_lanes = _weight_limits.apply(
+                    board, action=action_name, actor=request.user,
+                )
+            except _weight_limits.NothingToRestore:
+                return Response(
+                    {"code": "nothing_to_restore", "detail": "These weight limits were not switched to card counts."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            except _weight_limits.NothingEnforced:
+                return Response(
+                    {"code": "no_enforced_weight_limit", "detail": "No weight limit on this board is enforced."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            self._broadcast_limit_rows(board.pk, changed_columns, changed_lanes)
+            board_data = self._persist_and_broadcast_board_updated(board.pk, board.group_id)
+        return Response({"action": action_name, "limits": [p.as_dict() for p in items], "board": board_data})
+
+    def _broadcast_limit_rows(self, board_id, columns, lanes):
+        """``column.updated`` / ``swimlane.updated`` for rows whose limits
+        changed, deferred to commit by ``record_board_event``, in the same
+        payload shape the column and swimlane PATCH views send."""
+        from django.db.models import prefetch_related_objects
+
+        from .. import broadcast as _broadcast
+        from ..serializers import ColumnSerializer, entry_requirements_prefetch
+        from .swimlanes import _refetch_swimlane
+
+        if columns:
+            prefetch_related_objects(columns, "sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
+        for column in columns:
+            _broadcast.record_board_event(
+                board_id, _broadcast.EVT_COLUMN_UPDATED, ColumnSerializer(column).data, actor_id=self.request.user.id,
+            )
+        for lane in lanes:
+            _broadcast.record_board_event(
+                board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(_refetch_swimlane(lane)).data,
+                actor_id=self.request.user.id,
+            )
 
     @extend_schema(
         summary="List the board's health status changes",

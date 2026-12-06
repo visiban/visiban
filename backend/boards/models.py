@@ -132,6 +132,42 @@ class Board(models.Model):
             "?force=true (not in the Django admin). Board import is not checked."
         ),
     )
+    # #2894: weight limits switched to card counts. Every ``weight_limit``
+    # stays stored but none is enforced, including a swimlane that chose its
+    # own ``limit_enforcement`` (that choice otherwise overrides the board
+    # flag, ``services/cards.py::_swimlane_limit_modes``). Set only by
+    # ``services.weight_limits`` "card_counts"; it is also the marker that
+    # lets turning weight back on offer to restore them, so a board that was
+    # merely configured with ``enforce_weight_limits`` off is never offered a
+    # restore. Effective only while ``enforce_weight_limits`` is off; turning
+    # that flag on through any save clears it (``Board.save``).
+    # ``db_default`` so the add is zero-downtime and older pods' INSERTs work.
+    weight_limits_suspended = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Weight limits were switched to card counts (#2894): every column and swimlane "
+            "weight limit is kept but not enforced, a swimlane's own limit_enforcement "
+            "included, until they are restored. Cleared when enforce_weight_limits is "
+            "turned on."
+        ),
+    )
+    # #2894: whether ``enforce_weight_limits`` was on when the weight limits
+    # were switched to card counts, so a restore puts back exactly the
+    # enforcement the switch turned off and never turns on a board flag that
+    # was off (on such a board only the lanes with their own
+    # ``limit_enforcement`` enforced a weight limit; a column's stored limit
+    # was informational and must stay so). Internal: never on a serializer.
+    # Meaningful only while ``weight_limits_suspended`` is set; cleared with it.
+    weight_limits_restore_enforcement = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Internal (#2894): enforce_weight_limits was on when the weight limits were "
+            "switched to card counts, so restoring them turns it back on. Meaningful only "
+            "while weight_limits_suspended is set."
+        ),
+    )
     # #1923: off by default so existing installs keep "only board admins can
     # force" (CLAUDE.md § Settings). ``db_default`` so an older pod's INSERT
     # mid-rolling-deploy survives. Never on a public serializer.
@@ -500,6 +536,26 @@ class Board(models.Model):
     })
     #: The share-link columns, for ``update_fields`` and ``refresh_from_db``.
     SHARE_LINK_FIELDS = tuple(SHARE_LINK_CLEARED)
+
+    def save(self, *args, **kwargs):
+        # #2894: turning weight enforcement on, through any path (the board
+        # PATCH, the Django admin, a template), ends a switch to card counts,
+        # so a later turn-off never revives a stale suspension. It also shows
+        # the Weight card section again, as a restore does: weight limits
+        # enforced while weight is hidden refuse moves by a number nobody can
+        # see, the state the switch exists to prevent.
+        if self.enforce_weight_limits and self.weight_limits_suspended:
+            from .card_sections import stored_card_sections
+
+            self.weight_limits_suspended = False
+            self.weight_limits_restore_enforcement = False
+            self.card_sections = {**stored_card_sections(self.card_sections), "weight": True}
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {
+                    *update_fields, "weight_limits_suspended", "weight_limits_restore_enforcement", "card_sections",
+                }
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

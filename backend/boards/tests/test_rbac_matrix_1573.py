@@ -190,6 +190,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{id}/saved-filters/{filter_pk}/"): "any_member",
     ("DELETE", "/api/v1/boards/{id}/share/"): "admin",
     ("POST", "/api/v1/boards/{id}/share/"): "admin",
+    ("POST", "/api/v1/boards/{id}/weight-limits/"): "admin",
     ("DELETE", "/api/v1/boards/{id}/star/"): "any_member",
     ("POST", "/api/v1/boards/{id}/star/"): "any_member",
     ("POST", "/api/v1/groups/"): "authenticated",

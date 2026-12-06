@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  columnLimitModes, laneCountsColumn, laneLimitState, laneUsage, placementVerdict,
+  columnLimitModes, endsWeightLimitsSwitch, laneCountsColumn, laneLimitState, laneUsage, placementVerdict,
   pruneLaneLimitColumn, swimlaneLimitModes, trippedLimitLabel, trippedLimitSentence,
   type LimitFlags,
 } from '../utils/placementLimits'
@@ -176,5 +176,17 @@ describe('trippedLimitSentence override wording (#1923)', () => {
     expect(trippedLimitSentence(t, false)).toBe('Column "Doing" is at its WIP limit (1/1), admins can override.')
     expect(trippedLimitSentence(t)).toContain(', admins can override.')
     expect(trippedLimitSentence({ ...t, mode: 'hard' }, true)).toContain(', no one can override it.')
+  })
+})
+
+describe('endsWeightLimitsSwitch (#2894)', () => {
+  const flags = (suspended: boolean): LimitFlags => ({
+    enforce_wip_limits: true, enforce_wip_hard: false, enforce_weight_limits: false, weight_limits_suspended: suspended,
+  })
+  it('is true only when enforcement is turned on over a switch', () => {
+    expect(endsWeightLimitsSwitch(flags(true), { enforce_weight_limits: true })).toBe(true)
+    expect(endsWeightLimitsSwitch(flags(false), { enforce_weight_limits: true })).toBe(false)
+    expect(endsWeightLimitsSwitch(flags(true), { enforce_weight_limits: false })).toBe(false)
+    expect(endsWeightLimitsSwitch(flags(true), {})).toBe(false)
   })
 })

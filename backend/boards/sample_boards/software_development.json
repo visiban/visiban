@@ -18,6 +18,9 @@
     "dimensions": true,
     "child_cards": false
   },
+  "enforce_weight_limits": true,
+  "weight_limits_suspended": false,
+  "weight_limits_restore_enforcement": false,
   "time_zone": null,
   "commitment_column": null,
   "swimlane_rollup_field": null,

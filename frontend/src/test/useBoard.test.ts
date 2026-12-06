@@ -2060,6 +2060,34 @@ describe('useBoard', () => {
     expect(result.current.board!.card_sections).toEqual({ ...allOn, priority: false, weight: false })
   })
 
+  it('updateBoardSettings: enforcing weight over a switch to card counts ends it and shows Weight (#2894)', async () => {
+    const allOn = { priority: true, due_date: true, weight: true, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true }
+    mockGetBoardFull.mockResolvedValue(makeBoard({
+      card_sections: { ...allOn, weight: false }, enforce_weight_limits: false, weight_limits_suspended: true,
+    }))
+    mockPatchBoard.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+
+    await act(async () => { await result.current.updateBoardSettings({ enforce_weight_limits: true }) })
+
+    expect(mockPatchBoard).toHaveBeenCalledWith(1, { enforce_weight_limits: true })
+    expect(result.current.board!.weight_limits_suspended).toBe(false)
+    expect(result.current.board!.card_sections).toEqual(allOn)
+  })
+
+  it('updateBoardSettings: enforcing weight with no switch leaves the Weight section alone (#2894)', async () => {
+    const allOn = { priority: true, due_date: true, weight: true, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true }
+    mockGetBoardFull.mockResolvedValue(makeBoard({ card_sections: { ...allOn, weight: false }, enforce_weight_limits: false }))
+    mockPatchBoard.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+
+    await act(async () => { await result.current.updateBoardSettings({ enforce_weight_limits: true }) })
+
+    expect(result.current.board!.card_sections!.weight).toBe(false)
+  })
+
   it('updateBoardSettings reloads fresh state when the patch API call fails', async () => {
     mockGetBoardFull.mockResolvedValueOnce(makeBoard())
     mockPatchBoard.mockRejectedValue(new Error('validation failed'))

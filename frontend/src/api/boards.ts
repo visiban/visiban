@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix } from "../types";
+import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -150,6 +150,14 @@ export const updateBoard = (id: number, data: Partial<Board>) =>
 
 export const patchBoard = (id: number, data: Record<string, unknown>) =>
   client.patch<Board>(`/api/v1/boards/${id}/`, data).then((r) => r.data);
+
+/** #2894: the board's weight limits and what switching them to card counts would set. Board admins only. */
+export const getWeightLimits = (id: number) =>
+  client.get<WeightLimitsState>(`/api/v1/boards/${id}/weight-limits/`).then((r) => r.data);
+
+/** #2894: switch the weight limits to card counts, remove them, or restore them after a switch. */
+export const applyWeightLimits = (id: number, action: WeightLimitsAction) =>
+  client.post<WeightLimitsResult>(`/api/v1/boards/${id}/weight-limits/`, { action }).then((r) => r.data);
 
 export const deleteBoard = (id: number) =>
   client.delete(`/api/v1/boards/${id}/`);

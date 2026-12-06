@@ -431,6 +431,8 @@ class BoardFullMembersSchemaTests(TestCase):
             # Additive (#2570): custom field sets.
             "custom_field_sets",
             "card_sections",
+            # Additive (#2894): weight limits switched to card counts, read-only.
+            "weight_limits_suspended",
         ])
         self.assertIsInstance(body["allowed_priorities"], list)
         self.assertEqual(body["current_user_role"], "admin")

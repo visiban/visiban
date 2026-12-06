@@ -248,7 +248,7 @@ class RestoreEnforcementTests(_LimitFixture):
 
     def test_weight_limit_on_restore(self):
         self._set_weight_limit(self.free, 4)
-        archived = self._card(self.free, weight=3, archived=True)
+        archived = self._card(self.free, weight=3, archived=True, created_by=self.member)
         self._fill(self.free, 1, weight=2)
         r = self._restore(self.admin, archived)
         self.assertEqual(r.status_code, 409)
@@ -693,3 +693,113 @@ class ImportExemptTests(_LimitFixture):
         r = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(Card.objects.filter(board_id=r.data["id"]).count(), 3)
+
+
+# ---------------------------------------------------------------------------
+# Weight limits switched to card counts (#2894)
+# ---------------------------------------------------------------------------
+
+class WeightLimitsSwitchedToCardCountsTests(_LimitFixture):
+    """Every write path stops enforcing a weight limit once the board's weight
+    limits are switched to card counts, including a swimlane whose own
+    ``limit_enforcement`` otherwise overrides ``enforce_weight_limits`` for
+    weight, and enforces it again after a restore (#2894).
+
+    The swimlane ``General`` limits weight to 5 and holds 4; every case places
+    weight 3 in the unlimited ``Backlog`` column, so only the lane can refuse.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.other_lane = Swimlane.objects.create(board=self.board, name="Other", position=1)
+        self.swimlane.weight_limit = 5
+        self.swimlane.wip_limit = 50  # set, so the switch adds no card-count limit
+        self.swimlane.save(update_fields=["weight_limit", "wip_limit"])
+        self._card(self.free, weight=4)
+
+    def _lane_mode(self, mode):
+        self.swimlane.limit_enforcement = mode
+        self.swimlane.save(update_fields=["limit_enforcement"])
+
+    def _apply(self, action):
+        from django.db import transaction
+
+        from boards.services import weight_limits
+        from boards.views._helpers import lock_board_row_or_404
+
+        with transaction.atomic():
+            board = lock_board_row_or_404(self.board, no_key=True)
+            weight_limits.apply(board, action=action, actor=self.admin)
+        self.board.refresh_from_db()
+
+    def _paths(self):
+        """Each path's status for placing weight 3 in the lane, as a member."""
+        self.client.force_authenticate(self.member)
+        out = {}
+        out["create"] = self.client.post(
+            f"/api/v1/boards/{self.board.pk}/cards/",
+            {"title": "n", "column": self.free.pk, "swimlane": self.swimlane.pk, "weight": 3}, format="json",
+        ).status_code
+        mover = Card.objects.create(
+            board=self.board, column=self.free, swimlane=self.other_lane, title="m",
+            created_by=self.admin, weight=3, position=9,
+        )
+        out["move"] = self.client.post(
+            f"/api/v1/boards/{self.board.pk}/cards/{mover.pk}/move/",
+            {"column_id": self.free.pk, "swimlane_id": self.swimlane.pk, "position": 0}, format="json",
+        ).status_code
+        archived = self._card(self.free, weight=3, archived=True, created_by=self.member)
+        out["restore"] = self.client.post(f"/api/v1/boards/{self.board.pk}/cards/{archived.pk}/unarchive/").status_code
+        light = self._card(self.free, weight=0, created_by=self.member)
+        out["weight_change"] = self.client.patch(
+            f"/api/v1/boards/{self.board.pk}/cards/{light.pk}/", {"weight": 3}, format="json",
+        ).status_code
+        form = CardAdmin(Card, AdminSite()).get_form(None)(data={
+            "board": self.board.pk, "column": self.free.pk, "swimlane": self.swimlane.pk,
+            "title": "admin card", "description": "", "priority": "medium",
+            "weight": 3, "position": 0, "created_by": self.admin.pk, "version": 1,
+        })
+        out["admin_form"] = "valid" if form.is_valid() else "invalid"
+        # Leave the lane as it was for the next round.
+        Card.objects.filter(board=self.board).exclude(title="c", weight=4).delete()
+        return out
+
+    REFUSED = {"create": 409, "move": 409, "restore": 409, "weight_change": 409, "admin_form": "invalid"}
+    ADMITTED = {"create": 201, "move": 200, "restore": 200, "weight_change": 200, "admin_form": "valid"}
+
+    def _assert_round_trip(self):
+        self.assertEqual(self._paths(), self.REFUSED)
+        self._apply("card_counts")
+        self.assertEqual(self._paths(), self.ADMITTED)
+        self._apply("restore")
+        self.assertEqual(self._paths(), self.REFUSED)
+
+    def test_lane_inheriting_the_board_flag(self):
+        self._assert_round_trip()
+
+    def test_lane_with_its_own_block_enforcement(self):
+        self._lane_mode(Swimlane.LimitEnforcement.BLOCK)
+        self._assert_round_trip()
+
+    def test_lane_with_its_own_hard_enforcement(self):
+        self._lane_mode(Swimlane.LimitEnforcement.HARD)
+        self._assert_round_trip()
+
+    def test_column_weight_limit(self):
+        self.swimlane.weight_limit = None
+        self.swimlane.save(update_fields=["weight_limit"])
+        self.free.weight_limit = 5
+        self.free.wip_limit = 50
+        self.free.save(update_fields=["weight_limit", "wip_limit"])
+        out = self._paths()
+        self.assertEqual({k: out[k] for k in ("create", "restore", "weight_change", "admin_form")},
+                         {k: self.REFUSED[k] for k in ("create", "restore", "weight_change", "admin_form")})
+        self._apply("card_counts")
+        out = self._paths()
+        self.assertEqual({k: out[k] for k in ("create", "restore", "weight_change", "admin_form")},
+                         {k: self.ADMITTED[k] for k in ("create", "restore", "weight_change", "admin_form")})
+
+    def test_removed_limits_admit_everywhere(self):
+        self._lane_mode(Swimlane.LimitEnforcement.BLOCK)
+        self._apply("remove")
+        self.assertEqual(self._paths(), self.ADMITTED)

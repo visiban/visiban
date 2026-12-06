@@ -1919,6 +1919,12 @@ export interface Board {
   cards_can_have_children: boolean;
   /** #2891: card section switches; absent from an older server (read as all on). */
   card_sections?: CardSections;
+  /**
+   * #2894: weight limits switched to card counts: every weight limit is kept but
+   * none is enforced (a lane with its own limit_enforcement included) while
+   * enforce_weight_limits is off. Read-only; absent from an older server.
+   */
+  weight_limits_suspended?: boolean;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -2142,6 +2148,12 @@ export interface BoardFull {
   cards_can_have_children: boolean;
   /** #2891: card section switches; absent from an older server (read as all on). */
   card_sections?: CardSections;
+  /**
+   * #2894: weight limits switched to card counts: every weight limit is kept but
+   * none is enforced (a lane with its own limit_enforcement included) while
+   * enforce_weight_limits is off. Read-only; absent from an older server.
+   */
+  weight_limits_suspended?: boolean;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -3594,4 +3606,35 @@ export interface BoardFlowLink {
 
 export interface BoardFlows {
   links: BoardFlowLink[];
+}
+
+/** #2894: one column or lane weight limit and its card-count proposal (GET/POST /boards/{id}/weight-limits/). */
+export interface WeightLimitItem {
+  kind: "column" | "swimlane";
+  uid: string;
+  name: string;
+  weight_limit: number | null;
+  wip_limit: number | null;
+  average_weight: number | null;
+  average_source: "own" | "board" | "none";
+  proposed_wip_limit: number;
+  keeps_wip_limit: boolean;
+  /** Whether the card-count limit the switch sets (or the WIP limit it keeps) is enforced; false = informational (WIP limits off). */
+  card_count_enforced: boolean;
+  /** Whether that card-count limit is hard: even an admin cannot override it. */
+  card_count_hard: boolean;
+}
+
+export interface WeightLimitsState {
+  limits: WeightLimitItem[];
+  active: boolean;
+  restorable: boolean;
+}
+
+export type WeightLimitsAction = "card_counts" | "remove" | "restore";
+
+export interface WeightLimitsResult {
+  action: WeightLimitsAction;
+  limits: WeightLimitItem[];
+  board: Board;
 }
