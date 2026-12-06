@@ -256,7 +256,7 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
       data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
-      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:scroll-pe-6 ${
+      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:min-w-20 max-sm:scroll-pe-6 ${
         fade ? "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
       }`}
     >
@@ -3855,7 +3855,27 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const items: OverflowItem[] = [];
 
     // #2763: the menu holds only what the toolbar does not show. Export and Board settings stay labeled
-    // toolbar buttons (#2435), so their #2450 copies here are gone; Full history replaces the History tab.
+    // toolbar buttons (#2435), so their #2450 copies are gone on a desktop; Full history replaces the History tab.
+    // #2907: a phone toolbar shows neither (at 320px, offline, they left the view tab strip 0px wide), so there
+    // the menu is where they live. Same gating as the toolbar buttons: canExport, isAdmin.
+    if (isPhone && canExport) {
+      items.push({
+        id: "export-board",
+        label: "Export board",
+        icon: ExportIcon,
+        shortcut: formatShortcut({ mod: true, shift: true, key: "E" }),
+        onSelect: () => setShowExport(true),
+      });
+    }
+    if (isPhone && isAdmin) {
+      items.push({
+        id: "board-settings",
+        label: "Board settings",
+        icon: SettingsIcon,
+        shortcut: formatShortcut({ mod: true, key: "," }),
+        onSelect: () => setShowSettings(true),
+      });
+    }
     items.push({
       id: "full-history",
       label: "Full history",
@@ -3874,8 +3894,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     });
 
     return items;
-    // setView is read through setViewRef, so the once-built memo never holds a stale copy (see setViewRef).
-  }, []);
+    // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
+    // setters are stable.
+  }, [isPhone, canExport, isAdmin]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -3914,7 +3935,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <span className="max-sm:sr-only">Activity</span>
         </button>
       </Tooltip>
-      {canExport && (
+      {canExport && !isPhone && (
         <Tooltip content={`Export board ${formatShortcut({ mod: true, shift: true, key: "E" })}`}>
           <button type="button"
             onClick={() => setShowExport(true)}
@@ -3927,7 +3948,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           </button>
         </Tooltip>
       )}
-      {isAdmin && (
+      {isAdmin && !isPhone && (
         <Tooltip content={`Board settings ${formatShortcut({ mod: true, key: "," })}`}>
           <button type="button"
             onClick={() => setShowSettings(true)}
@@ -3951,6 +3972,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const liveStatus = (
       <ConnectionStatus
         hideWhenHealthyOnPhone
+        iconOnlyOnPhone
         // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
         // row, where 4px decides whether the Board tab fits at 320px (#2395).
         className="sm:mr-1 max-sm:contents"

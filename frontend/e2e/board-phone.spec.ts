@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
 
@@ -1139,7 +1139,7 @@ test.describe('phone ModalWrapper modals (#2407)', () => {
       await page.getByRole('button', { name: 'Delete card', exact: true }).dispatchEvent('click')
     }],
     ['Export Board', 'Export Board', async (page) => {
-      await page.getByRole('button', { name: 'Export', exact: true }).dispatchEvent('click')
+      await openToolbarAction(page, 'Export')
     }],
     ['Import board', 'Import Board', async (page) => {
       await page.goto('/')

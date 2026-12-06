@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2436 / #2435: grouped Board settings sidebar, Find a setting, and the toolbar Export / Settings buttons.
@@ -12,7 +12,7 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
   })
 
   test('the toolbar Settings button opens Board settings; arrow keys walk the sidebar', async ({ page }) => {
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     await expect(dialog).toBeVisible()
     const members = dialog.getByRole('tab', { name: /^Members/ })
@@ -38,7 +38,7 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
   })
 
   test('the toolbar Export button opens the export modal', async ({ page }) => {
-    await page.getByRole('button', { name: 'Export' }).click()
+    await openToolbarAction(page, 'Export')
     await expect(page.getByRole('button', { name: 'Export JSON' })).toBeVisible()
   })
 })
@@ -46,19 +46,23 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
 test.describe('toolbar at 390px (#2435)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('Export and Settings fit without sideways scroll and keep their names', async ({ page }) => {
+  // #2907: a phone toolbar has no Export or Settings button; the More menu holds them as 44px items.
+  test('Export and Settings are 44px items in the More menu, with no sideways scroll', async ({ page }) => {
     await routeAuth(page)
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
-    for (const name of ['Export', 'Settings']) {
-      const btn = toolbar.getByRole('button', { name })
-      await expect(btn).toBeVisible()
-      const box = await btn.boundingBox()
-      expect(box!.width).toBeGreaterThanOrEqual(43.5)
+    await expect(toolbar.getByRole('button', { name: 'Export' })).toHaveCount(0)
+    await expect(toolbar.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await toolbar.getByRole('button', { name: 'More board actions' }).click()
+    for (const name of [/^Export board/, /^Board settings/]) {
+      const item = page.getByRole('menuitem', { name })
+      await expect(item).toBeVisible()
+      const box = await item.boundingBox()
       expect(box!.height).toBeGreaterThanOrEqual(43.5)
     }
+    await page.keyboard.press('Escape')
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflowX).toBeLessThanOrEqual(0)
     const toolbarScroll = await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth)

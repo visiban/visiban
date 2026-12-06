@@ -70,9 +70,9 @@ The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow 
 
 **View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
-**Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they show only their icons. The shortcuts are `⌘⇧E` and `⌘,`.
+**Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they are not in the toolbar: **Export board** and **Board settings** are in the `...` menu, which keeps the tabs wide enough to show the current view. The shortcuts are `⌘⇧E` and `⌘,`.
 
-**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above, except on a phone, where the menu also holds them). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
 ## Collapsed columns
 
