@@ -2571,7 +2571,9 @@ The weight limits the offered outcome acts on, each with its card-count proposal
       "average_weight": 3.5,
       "average_source": "own",
       "proposed_wip_limit": 6,
-      "keeps_wip_limit": false
+      "keeps_wip_limit": false,
+      "card_count_enforced": true,
+      "card_count_hard": false
     }
   ],
   "active": true,
@@ -2589,6 +2591,8 @@ The weight limits the offered outcome acts on, each with its card-count proposal
 | `limits[].average_source` | string | `"own"` (this column's or lane's cards), `"board"` (none here, so the board's average) or `"none"` (no weighted card on the board, so an average of 1) |
 | `limits[].proposed_wip_limit` | integer | `ceil(weight_limit / average)`, at least `1` |
 | `limits[].keeps_wip_limit` | boolean | `true` when a `wip_limit` is already set; `card_counts` keeps it |
+| `limits[].card_count_enforced` | boolean | `true` when the row's card-count limit (the `proposed_wip_limit` that `card_counts` sets, or the `wip_limit` it keeps) is enforced: a column on a board with `enforce_wip_limits` or `enforce_wip_hard` on, a swimlane with its own `limit_enforcement`, or a swimlane inheriting such a board. `false` means it is informational: `card_counts` never turns WIP enforcement on, so nothing refuses a move by it |
+| `limits[].card_count_hard` | boolean | `true` when that card-count limit is hard (`enforce_wip_hard`, or a swimlane whose own `limit_enforcement` is `hard`): a forced move refuses it even for an admin, where the weight limit could be overridden |
 | `active` | boolean | Whether any weight limit is enforced now (a swimlane with its own `limit_enforcement` counts, even with `enforce_weight_limits` off) |
 | `restorable` | boolean | Whether the limits were switched to card counts and `restore` enforces at least one of them again |
 
@@ -2600,14 +2604,14 @@ One atomic write, recorded in the board's setting changes.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `action` | string | yes | `card_counts` and `remove` act only on the weight limits enforced now. `card_counts`: the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](#card-sections-since-13) is turned off, and each enforced column or swimlane limit with no `wip_limit` gets its `proposed_wip_limit`. `remove`: the enforced weight limits are cleared (cannot be restored; card weights are kept), any earlier switch to card counts is ended (`weight_limits_suspended` off), and the Weight section is turned off. `restore`: only after `card_counts`; the suspension ends, `enforce_weight_limits` goes back to the value it had before the switch (it stays off if it was off, and then only swimlanes with their own `limit_enforcement` enforce their weight limit again), the Weight section goes back on, and the card-count limits are kept. |
+| `action` | string | yes | `card_counts` and `remove` act only on the weight limits enforced now. `card_counts`: the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](#card-sections-since-13) is turned off, and each enforced column or swimlane limit with no `wip_limit` gets its `proposed_wip_limit`. `remove`: the enforced weight limits are cleared (cannot be restored; card weights are kept), any earlier switch to card counts is ended (`weight_limits_suspended` off), and the Weight section is turned off. `restore`: only after `card_counts`; the suspension ends, `enforce_weight_limits` goes back to the value it had before the switch (it stays off if it was off, and then only swimlanes with their own `limit_enforcement` enforce their weight limit again), the Weight section goes back on, and the card-count limits are kept (a restore never overwrites them, including any edited since the switch). `card_counts` never changes WIP enforcement: see `card_count_enforced` and `card_count_hard`. |
 
 **Response** `200`
 
 ```json
 {
   "action": "card_counts",
-  "limits": [ { "kind": "column", "uid": "a1b2c3d4e5f60718", "name": "In progress", "weight_limit": 20, "wip_limit": null, "average_weight": 3.5, "average_source": "own", "proposed_wip_limit": 6, "keeps_wip_limit": false } ],
+  "limits": [ { "kind": "column", "uid": "a1b2c3d4e5f60718", "name": "In progress", "weight_limit": 20, "wip_limit": null, "average_weight": 3.5, "average_source": "own", "proposed_wip_limit": 6, "keeps_wip_limit": false, "card_count_enforced": true, "card_count_hard": false } ],
   "board": { "id": 12, "enforce_weight_limits": false, "weight_limits_suspended": true, "card_sections": { "weight": false } }
 }
 ```

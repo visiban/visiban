@@ -259,6 +259,20 @@ Weight off while any weight limit is enforced, a choice opens under the switch,
   weight point. A WIP limit that is already set is kept as it is. This covers swimlanes that
   chose their own **When the row is full** rule too: their weight limit stops applying, and
   their WIP rule stays.
+
+  The switch never changes how WIP limits are enforced, and the choice says what that means
+  for each limit before you pick it:
+
+  - **WIP limits off.** On a board with **Enforce WIP limits** and hard WIP limits both off,
+    a column's card count (or that of a swimlane following the board settings) is
+    informational: nothing refuses a move by it. The choice marks it "not enforced while WIP
+    limits are off", and after the switch the status line says the limits now have card
+    counts but nothing enforces them. A swimlane with its own **When the row is full** rule
+    enforces its card count whatever the board setting is.
+  - **Hard WIP limits.** On a board with hard WIP limits on, or for a swimlane whose own
+    rule is hard, the card count is a hard limit: even an admin cannot override it, while a
+    weight limit can be overridden. The choice marks it "hard: an admin cannot override it",
+    and the status line says so too.
 - **Remove these limits.** The enforced weight limits are deleted. This cannot be undone.
   Other limits are unchanged.
 - **Keep weight on** (or Escape). Nothing changes.
@@ -271,8 +285,10 @@ as they were.
 
 Card weights are kept either way. After a switch to card counts, turning **Weight** back on
 asks **Restore the N weight limits?**: **Restore** puts weight enforcement back the way it
-was before the switch and the kept weight limits that were enforced apply again (the
-card-count limits the switch set stay; change them in column and swimlane settings). If
+was before the switch and the kept weight limits that were enforced apply again. The
+card-count limits the switch set stay: a restore brings back only the weight limits and how
+they were enforced, so it never overwrites a card-count limit you have changed since; change
+them in column and swimlane settings. If
 **Enforce weight limits** was off before the switch, it stays off, and only the swimlanes
 with their own rule enforce their weight limit again. **Keep card counts** just shows weight
 again. Turning **Enforce weight limits** on in **Rules & limits** also ends the switch: every
