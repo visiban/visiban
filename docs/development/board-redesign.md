@@ -82,7 +82,7 @@ All three use the existing dropdown primitives and focus containment rules.
 
 Screenshots: `board-dark.png`, `components.png`.
 
-All cards, Overdue, Stale, Due soon. Each shows a color swatch, a label and a count for the whole board. Exactly one is active; All cards is the default.
+All cards, Overdue, Stale, Due soon. Each shows a color swatch, a label and a count for the whole board. Exactly one is active; All cards is the default. *(Superseded by #2926 on desktop: see § Toolbar and header.)*
 
 - Choosing a chip hides non-matching cards. Column counts, WIP meters and lane counts keep showing the whole column and lane.
 - The swatches are the legend for collapsed-lane squares.
@@ -115,7 +115,7 @@ A full-width band replaces the left label panel. Left to right:
 - lane color square and lane name (17px, semibold);
 - the lane's health status (the pill when set, the unset icon when not: one slot), then the lane actions beside the name (#2353): **Focus** (everyone) and a `⋮` menu (admins) holding "Edit swimlane…" and "Change field order…". Two additions (#2370): **Children** (everyone, on every band of a board where cards can have children, with the lane's in-progress count, "Children 12 in progress"; it opens Children mode at that lane) and **Copy link** (Children mode only; copies `?show=children&lane=<lane id>`). The Children-mode band keeps Focus (it shows only that lane) and the admin `⋮`, in the order Focus, Copy link, `⋮`. There is no action cluster at the far right;
 - lane fields as "Label value": the Band fields (below; a board with no tiers set derives them by position, #2658);
-- a "Show N more" toggle that opens the lane details on their own line in the band (#2354, #2439; the pre-1.3 "N fields" toggle is gone since #2658);
+- a "Show N more" toggle that opens the lane details on their own line in the band (#2354, #2439; the pre-1.3 "N fields" toggle is gone since #2658); *(Superseded by #2926 on desktop: see § Toolbar and header.)*
   on a board whose fields have a Show tier (#2439), the band shows its **Band** fields (up to 6, as many as the screen fits, #2663) and the toggle reads "Show N more" / "Hide details" (N = Band fields that did not fit + Details + Hidden the viewer may see); open, it shows the Details grid (`LaneFieldGrid`, capped by `Board.lane_details_cap`), a muted "Hidden on band" group labeled with `aria-labelledby`, and the footer "N in details · N hidden on band" then "Manage swimlane fields" with no separator, a zero count left out (#2662; the link is admin-only). A board whose tiers are all null keeps the #2354 band unchanged. Tiers resolve through `resolveLaneTiers` (`utils/laneBand.ts`), pinned to the backend by `backend/boards/tests/fixtures/lane_field_tiers.json`;
   - Until #2356 ships, the toggle sits after the name and health pill and renders only when eligible fields exceed the two inline ones. The truncated-slot rule and the fixed-x-on-every-lane rule arrive with #2356 (fixed left zone, K slots, toggle track).
 - at the right: overdue count (danger text), stale count (warning text), lane WIP "WIP 9 / 10" (warning text and the word "over" when over), and the number rollup "$413k open".
@@ -246,7 +246,7 @@ Screenshot: `components.png`, "Cells and drag and drop".
 ## Keyboard
 
 - No new shortcut keys. Existing board shortcuts and the command palette keep working.
-- Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order.
+- Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order. *(Superseded by #2926 on desktop: see § Toolbar and header.)*
 - Enter or Space on a card opens the detail panel, Shift+Enter opens the editable summary; Escape closes it and returns focus to the card.
 - The existing keyboard move path gains sub-columns as stops between columns.
 - Every click target here has keyboard parity (§ Click handlers need keyboard parity).
