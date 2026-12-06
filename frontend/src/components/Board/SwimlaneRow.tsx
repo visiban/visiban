@@ -599,7 +599,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               a long value truncates and never wraps the one-line band (p-0.5 keeps a link's focus ring
               inside the clip). They stay while the lane is collapsed. */}
           {bandFields.length > 0 && (
-            <div className="flex flex-1 basis-0 min-w-0 items-center gap-x-3 p-0.5 -m-0.5 overflow-hidden" data-testid="swimlane-band-fields">
+            <div className="flex flex-1 basis-0 min-w-24 items-center gap-x-3 p-0.5 -m-0.5 overflow-clip" data-testid="swimlane-band-fields">
               {bandFields.map((bandField) => renderField(bandField))}
             </div>
           )}

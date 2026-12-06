@@ -971,7 +971,7 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(fields).toHaveTextContent('value 1')
     expect(fields).toHaveTextContent('value 2')
     expect(fields).not.toHaveTextContent('value 3')
-    expect(fields.className).toMatch(/overflow-hidden/)
+    expect(fields.className).toMatch(/overflow-clip/)
     expect(band.className).toContain('flex-nowrap')
     const toggle = screen.getByRole('button', { name: 'Show details for Customer A' })
     expect(fields.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -1030,7 +1030,7 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     const long = 'x'.repeat(80)
     render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, custom_field_values: [{ field_definition: 1, value: long }] }} swimlaneFieldDefinitions={defs} />)
     const group = screen.getByTestId('swimlane-band-fields')
-    expect(group.className).toMatch(/min-w-0/)
+    expect(group.className).toMatch(/min-w-24/)
     expect(group.querySelector(`[title*="${long}"]`)).not.toBeNull()
   })
 
