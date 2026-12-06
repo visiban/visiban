@@ -1269,11 +1269,11 @@ describe('SwimlaneRow', () => {
     expect(container.querySelector('.border-l-4')).not.toBeInTheDocument()
   })
 
-  it('swimlane name is 17px semibold text-fg per the band spec (#2271)', () => {
+  it('swimlane name is 15px semibold (#2926; was 17px) text-fg per the band spec (#2271)', () => {
     render(<SwimlaneRow swimlane={makeSwimlane()} isAdmin={false} {...swimlaneRowBaseProps} />)
     const name = screen.getByText('Customer A')
     expect(name.className).toContain('text-fg')
-    expect(name.className).toContain('text-[17px]')
+    expect(name.className).toContain('text-[15px]')
     expect(name.className).toContain('font-semibold')
   })
 })

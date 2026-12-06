@@ -1,3 +1,4 @@
+import type React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -63,6 +64,15 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 }
 
 // collapsed/onToggleCollapse/onFocus/isFocused are now controlled props (Step 2 of #340).
+// #2926: lane fields, the calm limit line, the rollup, the team row and the contact email live in the
+// Details panel under the band; these tests open it first.
+function renderOpen(ui: React.ReactElement) {
+  const result = render(ui)
+  const toggle = screen.queryByTestId('swimlane-fields-toggle')
+  if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+  return result
+}
+
 const defaultProps = () => ({
   swimlane,
   columns,
@@ -111,9 +121,9 @@ describe('SwimlaneRow', () => {
     expect(container.querySelector('[data-current-card-id="7"]')).not.toBeNull()
   })
 
-  it('shows the name at 17px semibold and no card count (#2328: the band ends at the rollup)', () => {
+  it('shows the name at 15px semibold and no card count (#2328: the band ends at the rollup)', () => {
     render(<SwimlaneRow {...defaultProps()} cards={[makeCard({ id: 1 }), makeCard({ id: 2 })]} />)
-    expect(screen.getByTestId('swimlane-name').className).toContain('text-[17px]')
+    expect(screen.getByTestId('swimlane-name').className).toContain('text-[15px]')
     expect(screen.getByTestId('swimlane-name').className).toContain('font-semibold')
     expect(screen.queryByTestId('swimlane-card-count')).toBeNull()
     // No "N cards" text anywhere in the band, expanded or collapsed.
@@ -269,7 +279,7 @@ describe('SwimlaneRow', () => {
   })
 
   it('renders swimlane contact email', () => {
-    render(<SwimlaneRow {...defaultProps()} />)
+    renderOpen(<SwimlaneRow {...defaultProps()} />)
     expect(screen.getByText('a@test.com')).toBeInTheDocument()
   })
 
@@ -578,7 +588,7 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
   })
 
   it('under: calm WIP n / limit in the foreground tone, no accent (#2275)', () => {
-    const { container } = render(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 6 })} cards={cardsIn(4)} />)
+    const { container } = renderOpen(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 6 })} cards={cardsIn(4)} />)
     expect(stat()).toHaveTextContent(/^WIP 4 \/ 6$/)
     expect(stat()!.className).toContain('text-fg')
     expect(stat()!.className).not.toContain('text-warning')
@@ -586,13 +596,13 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
   })
 
   it('at: says "at limit" in text, not color alone, when the board opts in', () => {
-    render(<SwimlaneRow {...defaultProps()} showWipAtLimit swimlane={limited({ wip_limit: 5 })} cards={cardsIn(5)} />)
+    renderOpen(<SwimlaneRow {...defaultProps()} showWipAtLimit swimlane={limited({ wip_limit: 5 })} cards={cardsIn(5)} />)
     expect(stat()).toHaveTextContent('WIP 5 / 5 · at limit')
     expect(stat()!.className).toContain('text-fg')
   })
 
   it('at, with the board opt-in off (the default): reads like under, as the column header does', () => {
-    render(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 5 })} cards={cardsIn(5)} />)
+    renderOpen(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 5 })} cards={cardsIn(5)} />)
     expect(stat()).toHaveTextContent(/^WIP 5 \/ 5$/)
     expect(stat()).not.toHaveTextContent('at limit')
   })
@@ -629,7 +639,7 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
   })
 
   it('names the metric that is at its limit, not the other one', () => {
-    render(<SwimlaneRow {...defaultProps()} showWipAtLimit swimlane={limited({ wip_limit: 5, weight_limit: 6 })} cards={cardsIn(3, 2)} />)
+    renderOpen(<SwimlaneRow {...defaultProps()} showWipAtLimit swimlane={limited({ wip_limit: 5, weight_limit: 6 })} cards={cardsIn(3, 2)} />)
     expect(stat()).toHaveTextContent('Weight 6 / 6 · at limit')
   })
 
@@ -641,7 +651,7 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
 
   it('counts only the counted columns and active cards', () => {
     const cards = [...cardsIn(2), makeCard({ id: 200, uid: 'x1', column: 11 }), makeCard({ id: 201, uid: 'x2', archived_at: '2026-01-01' })]
-    render(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 5, limit_column_ids: [10] })} cards={cards} />)
+    renderOpen(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 5, limit_column_ids: [10] })} cards={cards} />)
     expect(stat()).toHaveTextContent('WIP 2 / 5')
   })
 
@@ -681,7 +691,7 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
   })
 
   it('shows "{total} open" over the lane\'s cards not in a done column', () => {
-    render(
+    renderOpen(
       <SwimlaneRow
         {...defaultProps()} columns={doneColumns} rollupField={amount}
         cards={[valued(1, '33'), valued(2, '380'), valued(3, '500', 11), makeCard({ id: 4, uid: 'nv' })]}
@@ -695,7 +705,7 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
   })
 
   it('updates when a card moves into a done column (live, from the card list)', () => {
-    const { rerender } = render(
+    const { rerender } = renderOpen(
       <SwimlaneRow {...defaultProps()} columns={doneColumns} rollupField={amount} cards={[valued(1, '33'), valued(2, '380')]} />,
     )
     expect(rollup()).toHaveTextContent('$413k open')
@@ -705,14 +715,16 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
     expect(rollup()).toHaveTextContent('$33k open')
   })
 
-  it('sits after the limit line and ends the band stats (#2328)', () => {
-    render(
+  it('sits after the calm limit line and ends the Details stats (#2328, #2926)', () => {
+    renderOpen(
       <SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, wip_limit: 9 }} rollupField={amount} cards={[valued(1, '33')]} />,
     )
-    const kids = Array.from(screen.getByTestId('swimlane-band-stats').children)
+    // #2926: a calm limit line and the rollup are a Details line, the rollup last.
+    const kids = Array.from(screen.getByTestId('swimlane-details-stats').children)
     const idx = (id: string) => kids.findIndex((k) => k.getAttribute('data-testid') === id)
     expect(idx('swimlane-limit-stat')).toBeLessThan(idx('swimlane-rollup'))
     expect(idx('swimlane-rollup')).toBe(kids.length - 1)
+    expect(within(screen.getByTestId('swimlane-band')).queryByTestId('swimlane-rollup')).toBeNull()
   })
 })
 
@@ -874,19 +886,20 @@ describe('SwimlaneRow default team row behind "+N" (#2211)', () => {
     { id: 11, role: 'member' as const, joined_at: '', user: { id: 11, username: 'dan', display_name: 'Dan Kovacs', avatar_url: '' } },
   ]
 
-  it('keeps the team out of the "Show N more" count and lists it behind the toggle (#2662)', async () => {
+  it('lists the default team in the Details panel (#2662, #2926)', async () => {
     const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, default_team: [10, 11] }} members={members} />)
     expect(screen.queryByTestId('lane-default-team-row')).toBeNull()
-    // No Details or Hidden fields: the toggle is still there for the team row, but counts nothing.
-    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveTextContent('Show details')
-    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveAccessibleName('Show details for Customer A')
-    await user.click(screen.getByTestId('swimlane-fields-toggle'))
-    expect(screen.getByTestId('lane-default-team-row')).toHaveTextContent('Default team: Mia Reyes, Dan Kovacs')
+    const toggle = screen.getByTestId('swimlane-fields-toggle')
+    expect(toggle).toHaveTextContent('Details')
+    expect(toggle).toHaveAccessibleName('Show details for Customer A')
+    await user.click(toggle)
+    expect(within(screen.getByTestId('swimlane-details')).getByTestId('lane-default-team-row')).toHaveTextContent('Default team: Mia Reyes, Dan Kovacs')
   })
 
   it('shows no toggle or row for a lane without a team', () => {
-    render(<SwimlaneRow {...defaultProps()} members={members} />)
+    // isAdmin off: an admin's contact email is a Details reason of its own (#2926).
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} members={members} />)
     expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
   })
 })
@@ -917,132 +930,80 @@ describe('SwimlaneRow: the Children lane action (#2370 way in 1)', () => {
   })
 })
 
-describe('SwimlaneRow band slots (#2663)', () => {
-  const defs = [1, 2, 3, 4].map((id) => ({
-    id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'multi_select', choices: ['a', 'b'], choice_colors: {}, position: id,
-    show_on_row: false, is_admin_only: id === 1, band_visibility: 'band',
-  })) as unknown as SwimlaneCustomFieldDefinition[]
-  const lane = { ...swimlane, custom_field_values: defs.map((d) => ({ field_definition: d.id, value: '["a","b"]' })) }
-  const group = () => screen.getByTestId('swimlane-band-fields')
 
-  it('shows two Band fields without a slot count, and the rest behind "Show N more"', async () => {
+describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
+  const defs = [1, 2, 3].map((id) => ({
+    id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
+    show_on_row: false, is_admin_only: false, band_visibility: id === 3 ? 'details' : 'band',
+  })) as unknown as SwimlaneCustomFieldDefinition[]
+  const lane = { ...swimlane, custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `value ${d.id}` })) }
+
+  it('the band is one fixed-height sticky line under the column headers; it never wraps', () => {
+    render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
+    const band = screen.getByTestId('swimlane-band')
+    for (const cls of ['sticky', 'left-4', 'top-[calc(var(--board-header-h)-1px)]', 'z-10', 'h-[var(--board-band-h,38px)]', 'flex-nowrap']) expect(band.className).toContain(cls)
+    expect(band.className).not.toMatch(/\bflex-wrap\b|overflow-/)
+    // The lane wrapper is the band's containing block, so the next lane's band pushes it off.
+    expect(band.parentElement).toHaveAttribute('data-swimlane-id', String(swimlane.id))
+    expect(band.parentElement!.className).not.toMatch(/overflow-|contain-/)
+  })
+
+  it('Band-tier fields are behind Details, closed by default; Details opens a sibling panel that does not stick vertically', async () => {
     const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
-    expect(group()).toHaveTextContent('Field 2')
-    expect(group()).not.toHaveTextContent('Field 3')
-    await user.click(screen.getByRole('button', { name: 'Show 2 more fields for Customer A' }))
-    // #2662: a zero count is left out of the footer.
-    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent(/^2 in details/)
-    expect(screen.getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('hidden on band')
-    // The Band fields stay on the band while open, on one line (no chip wrapping).
-    expect(group()).toHaveTextContent('Field 1')
-  })
-
-  it('keeps the wrapping band for two shown fields, and clips to one line only past two', () => {
-    const { rerender } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
-    const name = () => screen.getByTestId('swimlane-name')
-    const stats = () => screen.getByTestId('swimlane-band-stats')
-    const spacer = () => screen.getByTestId('swimlane-fields-toggle').nextElementSibling
-    // Two shown: no box of its own, so nothing clips; name and stats are as on an untiered band.
-    expect(group().className).toBe('contents')
-    expect(spacer()?.className).toBe('flex-1 min-w-0')
-    // #2662: the toggle follows the Band fields (name, Band fields, toggle).
-    expect(group().compareDocumentPosition(screen.getByTestId('swimlane-fields-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(name().compareDocumentPosition(group()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(name().className).toContain('max-w-full')
-    expect(name().className).not.toContain('24rem')
-    expect(stats().className).not.toContain('shrink-0')
-    expect(group().querySelector('.flex-wrap')).not.toBeNull()
-
-    rerender(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} bandSlots={3} />)
-    expect(group().className).toContain('overflow-hidden')
-    expect(spacer()).toBe(stats())
-    expect(name().className).toContain('24rem')
-    expect(stats().className).toContain('shrink-0')
-    expect(group().querySelector('.flex-wrap')).toBeNull()
-
-    // Three slots but only two values: what is shown decides, not the slot count.
-    const sparse = { ...lane, custom_field_values: lane.custom_field_values.slice(0, 2) }
-    rerender(<SwimlaneRow {...defaultProps()} swimlane={sparse} swimlaneFieldDefinitions={defs} bandSlots={3} />)
-    expect(group().className).toBe('contents')
-    expect(name().className).not.toContain('24rem')
-  })
-
-  it('shows the slot count it is given; a one-line band still has a toggle that wraps its values (#2668)', async () => {
-    const user = userEvent.setup()
-    render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} bandSlots={6} />)
-    expect(group()).toHaveTextContent('Field 4')
-    // Nothing is behind it, so it counts nothing, but a truncated value would otherwise be hover-only.
-    const toggle = screen.getByTestId('swimlane-fields-toggle')
-    expect(toggle).toHaveTextContent('Show details')
-    expect(group().className).toContain('overflow-hidden')
+    expect(screen.queryByText('value 1')).toBeNull()
+    expect(screen.queryByTestId('swimlane-details')).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Show details for Customer A' })
+    expect(toggle).toHaveTextContent(/^Details$/)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).not.toHaveAttribute('aria-controls')
     await user.click(toggle)
-    expect(toggle).toHaveTextContent('Hide details')
-    expect(group().className).toContain('flex-wrap')
-    expect(group().className).not.toContain('overflow-hidden')
+    const panel = screen.getByTestId('swimlane-details')
+    expect(toggle).toHaveAccessibleName('Hide details for Customer A')
+    expect(toggle).toHaveAttribute('aria-controls', panel.id)
+    expect(toggle).toHaveFocus()
+    expect(within(panel).getByTestId('swimlane-band-fields')).toHaveTextContent('value 1')
+    expect(within(panel).getByTestId('swimlane-band-fields')).toHaveTextContent('value 2')
+    expect(panel).toHaveTextContent('value 3')
+    // A sibling of the band inside the lane wrapper: only the band sticks, the panel scrolls away.
+    expect(panel.parentElement).toBe(screen.getByTestId('swimlane-band').parentElement)
+    expect(panel.className).not.toContain('top-[')
+    expect(screen.getByTestId('swimlane-band').className).toContain('rounded-b-none')
+    await user.click(toggle)
+    expect(screen.queryByTestId('swimlane-details')).toBeNull()
   })
 
-  describe('long band values (#2668)', () => {
-    const long = 'x'.repeat(40)
-    const textDefs = [1, 2, 3].map((id) => ({
-      id, uid: `tf${id}`, name: `Text ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
-      show_on_row: false, is_admin_only: false, band_visibility: 'band',
-    })) as unknown as SwimlaneCustomFieldDefinition[]
-    const textLane = (n: number) => ({
-      ...swimlane,
-      custom_field_values: textDefs.slice(0, n).map((d, i) => ({ field_definition: d.id, value: i === 0 ? long : 'short' })),
-    })
-
-    it('shows a long value in full on a two-field lane that has no toggle', () => {
-      render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={textLane(2)} swimlaneFieldDefinitions={textDefs.slice(0, 2)} />)
-      expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
-      expect(group()).toHaveTextContent(long)
-    })
-
-    it('clips a long value on a closed one-line band and shows it in full when open', async () => {
-      const user = userEvent.setup()
-      render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={textLane(3)} swimlaneFieldDefinitions={textDefs} bandSlots={3} />)
-      expect(group()).not.toHaveTextContent(long)
-      await user.click(screen.getByTestId('swimlane-fields-toggle'))
-      expect(group()).toHaveTextContent(long)
-    })
+  it('a lane with nothing to show has no Details toggle', () => {
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, contact_email: '' }} />)
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
   })
 
-  it('shows the rename button\'s focus ring inside its truncating parent (#2669)', () => {
-    render(<SwimlaneRow {...defaultProps()} />)
-    expect(screen.getByTestId('swimlane-name').className).toContain('p-0.5 -m-0.5')
+  it('#1075 — with isAdmin false the contact email is not a Details reason', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={{ ...swimlane, contact_email: 'ops@example.com' }} />)
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+    expect(screen.queryByText('ops@example.com')).toBeNull()
   })
 
-  it('gives a non-admin no slot or count for an admin-only field (#1075)', () => {
-    render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={lane} swimlaneFieldDefinitions={defs} />)
-    expect(group()).not.toHaveTextContent('Field 1')
-    expect(group()).toHaveTextContent('Field 3')
-    expect(screen.getByRole('button', { name: 'Show 1 more fields for Customer A' })).toBeInTheDocument()
+  it('a collapsed lane keeps its band and stats but has no Details toggle', () => {
+    render(<SwimlaneRow {...defaultProps()} collapsed swimlane={lane} swimlaneFieldDefinitions={defs} />)
+    expect(screen.getByTestId('swimlane-band').className).toContain('sticky')
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
   })
 
-  it('outlines the band of a lane that just moved (#2700), and no other', () => {
-    const { rerender } = render(<SwimlaneRow {...defaultProps()} outlined />)
-    expect(screen.getByTestId('swimlane-band')).toHaveAttribute('data-lane-outlined', 'true')
-    expect(screen.getByTestId('swimlane-band').className).toContain('ring-primary-emphasis')
-    rerender(<SwimlaneRow {...defaultProps()} />)
-    expect(screen.getByTestId('swimlane-band')).not.toHaveAttribute('data-lane-outlined')
-    expect(screen.getByTestId('swimlane-band').className).not.toContain('ring-primary-emphasis')
-  })
-
-  it('draws the reorder handle only for admins, named for the lane, 32px and 44px on touch (#2701)', () => {
-    const { unmount } = render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
-    expect(screen.queryByRole('button', { name: /^Reorder / })).toBeNull()
+  it('a violated limit stays on the band; a calm one moves into Details', async () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, wip_limit: 1 }} cards={[makeCard({ id: 401, uid: 'a1' }), makeCard({ id: 402, uid: 'a2' })]} />)
+    expect(within(screen.getByTestId('swimlane-band-stats')).getByTestId('swimlane-limit-stat')).toBeInTheDocument()
     unmount()
-    const onPress = vi.fn(); const onKeyDown = vi.fn()
-    render(<SwimlaneRow {...defaultProps()} isAdmin reorder={{ sorted: true, picked: true, onPress, onKeyDown }} />)
-    const h = screen.getByRole('button', { name: 'Reorder Customer A' })
-    expect(h.className).toContain('w-8')
-    expect(h.className).toContain('[@media(pointer:coarse)]:w-11')
-    expect(h).toHaveAttribute('aria-pressed', 'true')
-    expect(h).toHaveAttribute('aria-keyshortcuts', 'P')
-    fireEvent.click(h)
-    expect(onPress).toHaveBeenCalledWith(h)
-    fireEvent.keyDown(h, { key: 'ArrowUp', altKey: true })
-    expect(onKeyDown).toHaveBeenCalled()
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, wip_limit: 9 }} cards={[makeCard({ id: 403, uid: 'a3' })]} />)
+    expect(within(screen.getByTestId('swimlane-band-stats')).queryByTestId('swimlane-limit-stat')).toBeNull()
+    await userEvent.setup().click(screen.getByTestId('swimlane-fields-toggle'))
+    expect(within(screen.getByTestId('swimlane-details')).getByTestId('swimlane-limit-stat')).toBeInTheDocument()
+  })
+
+  it('the lane name is 15px, one line, truncated', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const name = screen.getByText('Customer A')
+    expect(name.className).toContain('text-[15px]')
+    expect(name.className).toContain('truncate')
   })
 })

@@ -23,7 +23,7 @@ import type { LimitFlags, TrippedLimit } from "../../utils/placementLimits";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
-import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, laneToggleState, type LaneBandField } from "../../utils/laneBand";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
@@ -206,7 +206,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const focusTriggerRef = useRef(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const heightResizeState = useRef<{ startY: number; startHeight: number } | null>(null);
-  // The "Show N more" toggle opens the lane details (#2354, #2439).
+  // The Details toggle opens the lane details panel (#2354, #2439, #2926). Not persisted.
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const extraFieldsId = useId();
 
@@ -223,16 +223,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // the toggle but is not counted.
   const moreCount = tiers.details.length + tiers.hidden.length;
   const bandFields = tiers.band;
-  // #2663: only more than the default two share one clipping line (and cap the name to make room).
-  // Two or fewer keep the wrapping band, so a narrow screen shows them in full.
-  const oneLine = bandFields.length > BAND_DEFAULT_COUNT;
-  // Per lane: the toggle shows when the lane has more fields behind it or a team row, or when its Band
-  // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
-  const showFieldToggle = laneToggleState(moreCount, teamRows, bandFields.length).show;
-
-  // #2747: a lane with no toggle has nothing to open, so its name and email always wrap; otherwise
-  // they would be readable through a hover-only `title` alone.
-  const fullIdentity = fieldsOpen || !showFieldToggle;
+  // #2926 — the band is one fixed-height line (name, Details, overdue and stale), so it can stick under
+  // the column headers. The Band-tier fields moved behind Details with everything else.
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -245,6 +237,13 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const limit = laneBandLimit(swimlane, columns, cards, limitFlags, collapsed);
   // Number rollup (#2275); null when the board chose no number field.
   const rollup = laneRollup(swimlane.id, rollupField, columns, cards);
+  // #2926 — only a violated limit stays on the band; a calm one is a Details line with the rollup.
+  const limitViolated = limit !== null && (limit.reading.state === "overWip" || limit.reading.state === "overWeight");
+  const contactShown = isAdmin && !!swimlane.contact_email;
+  // The Details toggle shows only when the panel would have something in it; a collapsed lane has none
+  // (its open state is kept for when it expands).
+  const showFieldToggle = !collapsed && (bandFields.length > 0 || moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated) || rollup !== null);
+  const detailsOpen = showFieldToggle && fieldsOpen;
 
   const startRenaming = () => {
     setDraft(swimlane.name);
@@ -359,13 +358,13 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
-      // #2663: a one-line band does not wrap a multi-select.
-      singleLine={oneLine && !fieldsOpen}
-      // #2668: opened, the band shows each label and value in full. A wrapping band (two or fewer
-      // Band fields) has no one-line clip, and may have no toggle, so it is always in full.
-      full={fieldsOpen || !oneLine}
+      // #2926: Band fields render only in the open Details panel, each label and value in full (#2668).
+      singleLine={false}
+      full
     />
   );
+
+  const bandTint = color ? { backgroundColor: `color-mix(in srgb, ${color} 12%, rgb(var(--surface)))`, borderColor: `color-mix(in srgb, ${color} 45%, rgb(var(--border)))` } : {};
 
   return (
     <>
@@ -380,18 +379,19 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       >
         {/* Swimlane band (#2271): a full-width header tinted with the lane color,
             aligned to the grid (the 16px margins are the first and last gutters).
-            It wraps to a second line when it runs out of room.
+            #2926: one line of fixed height (--board-band-h, never wraps), sticky under the column
+            headers (top = --board-header-h - 1px) until the next lane's band pushes it off: the lane
+            wrapper is its containing block, so bands never stack, with no scroll listener. Nothing
+            between it and the scroller may set overflow, contain or content-visibility. Outside
+            the board grid the variable is unset, so `top` is invalid and it does not stick.
             Pinned while the grid scrolls sideways (#2305): `sticky left-4` holds it at
             the left gutter and BAND_MAX_WIDTH caps it to the visible width, so the
             name, fields and the stats at its right stay on screen. When the grid fits
             the window the cap equals the band's own width and nothing moves. The
             cells below are not part of the band, so column alignment is untouched. */}
         <div
-          className={`group sticky left-4 mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
-          style={{
-            maxWidth: BAND_MAX_WIDTH,
-            ...(color ? { backgroundColor: `color-mix(in srgb, ${color} 12%, rgb(var(--surface)))`, borderColor: `color-mix(in srgb, ${color} 45%, rgb(var(--border)))` } : {}),
-          }}
+          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-10 focus-within:z-[15] has-[[aria-expanded=true]]:z-[15] mx-4 h-[var(--board-band-h,38px)] box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
+          style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
           data-lane-outlined={outlined || undefined}
@@ -459,7 +459,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               // fields and stats to a second line.
               // #2722: opening the band toggle lifts the cap and wraps, so the full name is readable
               // without hover.
-              className={`min-w-0 p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${fullIdentity ? "break-words" : "truncate"} ${oneLine && !fieldsOpen ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
+              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
             >
@@ -468,7 +468,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 <button
                   type="button"
                   ref={renameTriggerRef}
-                  className={`block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fullIdentity ? "break-words" : "truncate"}`}
+                  className="block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis truncate"
                   title={`${swimlane.name} (click to rename)`}
                   onClick={(e) => { e.stopPropagation(); startRenaming(); }}
                 >
@@ -479,7 +479,6 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               )}
             </span>
           )}
-          {!collapsed && isAdmin && swimlane.contact_email && <span className={`text-xs text-fg-secondary min-w-0 ${fullIdentity ? "break-all" : "truncate max-w-48"}`} title={swimlane.contact_email} data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
 
           {/* Health status (#2243), after the name. Collapsed: shape only. The stop on
               double-click is required: the band's double-click opens the edit modal for
@@ -579,19 +578,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
-          {/* The lane fields as "Label value". They stay in the band when the lane
-              is collapsed (the band is the collapsed lane's header). */}
-          {/* Band fields stay while open. More than two (#2663) share one group that takes
-              the free space and truncates, so they never push the stats to a second line; the p-0.5
-              keeps a link's focus ring inside the clip. Two or fewer: `contents`, no box, so they
-              wrap with the band like any other item. */}
-          {bandFields.length > 0 && (
-            <div className={oneLine ? `flex flex-1 basis-0 min-w-48 items-center gap-x-3 p-0.5 -m-0.5 ${fieldsOpen ? "flex-wrap gap-y-1" : "overflow-hidden"}` : "contents"} data-testid="swimlane-band-fields">
-              {bandFields.map((bandField) => renderField(bandField))}
-            </div>
-          )}
-          {/* The "Show N more" toggle follows the Band fields (#2662, canvas LaneFields order: name,
-              Band fields, toggle) as a borderless text button. */}
+          {/* #2926 — Details (canvas Flow-1-Top): a borderless text toggle that opens the panel under the
+              band, which holds the Band and Details tier fields, the default team, the contact email,
+              a calm limit line and the rollup. Shown only when there is something to open. */}
           {showFieldToggle && (
             <button
               type="button"
@@ -599,15 +588,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               aria-expanded={fieldsOpen}
               aria-controls={fieldsOpen ? extraFieldsId : undefined}
               // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
-              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : moreCount > 0 ? `Show ${moreCount} more fields for ${swimlane.name}` : `Show details for ${swimlane.name}`}
+              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : `Show details for ${swimlane.name}`}
               data-testid="swimlane-fields-toggle"
               className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              {fieldsOpen ? "Hide details" : laneToggleState(moreCount, teamRows, bandFields.length).text}
+              Details
               <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
             </button>
           )}
-          {!oneLine && <div className="flex-1 min-w-0" />}
+          <div className="flex-1 min-w-0" />
 
           {/* Trailing stats (tiers: frontend/CLAUDE.md § Swimlane bands, #2335): overdue and
               stale (secondary, omitted at zero), the limit line (#1150; tertiary: a calm one
@@ -618,12 +607,43 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
-          <div className={`flex flex-wrap items-center justify-end gap-x-3 text-sm font-semibold ${oneLine ? "shrink-0 max-w-full" : ""}`} data-testid="swimlane-band-stats">
+          <div className="flex flex-nowrap items-center justify-end gap-x-3 text-sm font-semibold shrink-0" data-testid="swimlane-band-stats">
             {overdueCount > 0 && <span className="text-danger-on-tint whitespace-nowrap" data-testid="swimlane-overdue-count">{overdueCount} {STATUS_LABEL.overdue}</span>}
             {staleCount > 0 && <span className="text-warning-on-tint whitespace-nowrap" data-testid="swimlane-stale-count">{staleCount} {STATUS_LABEL.stale}</span>}
-            {limit !== null && (
+            {limit !== null && limitViolated && (
               <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
             )}
+          </div>
+          )}
+
+        </div>
+
+        {/* #2926 — the Details panel: a sibling of the band inside the lane wrapper, so only the band sticks
+            and the panel scrolls away under it. Same tint, border and width as the band, continuing it. */}
+        {detailsOpen && (
+          <div
+            id={extraFieldsId}
+            data-testid="swimlane-details"
+            className={`sticky left-4 mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
+            data-no-pan
+          >
+            {teamNames.length > 0 && (
+              <p className="w-full text-xs text-fg-secondary" data-testid="lane-default-team-row">
+                <span className="font-medium">Default team:</span> {teamNames.join(", ")}
+              </p>
+            )}
+            {bandFields.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="swimlane-band-fields">
+                {bandFields.map((bandField) => renderField(bandField))}
+              </div>
+            )}
+            {contactShown && <span className="text-xs text-fg-secondary min-w-0 break-all" data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
+            {((limit !== null && !limitViolated) || rollup !== null) && (
+              <div className="flex flex-wrap items-center gap-x-3 text-sm font-semibold" data-testid="swimlane-details-stats">
+                {limit !== null && !limitViolated && (
+                  <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
+                )}
             {/* Number rollup (#2275): the board's chosen number field summed over the
                 lane's cards not in a done column. Hidden with no (number) field chosen. */}
             {rollup !== null && (
@@ -633,19 +653,12 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
               </span>
             )}
+              </div>
+            )}
+            {/* The aligned field grid (#2354). */}
+            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
           </div>
-          )}
-
-          {showFieldToggle && fieldsOpen && teamNames.length > 0 && (
-            <p className="w-full text-xs text-fg-secondary" data-testid="lane-default-team-row">
-              <span className="font-medium">Default team:</span> {teamNames.join(", ")}
-            </p>
-          )}
-          {/* The aligned field grid: last in the band, on its own line (#2354). */}
-          {showFieldToggle && fieldsOpen && (
-            <LaneTierDetails id={extraFieldsId} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
-          )}
-        </div>
+        )}
 
         {/* Grid row. Expanded: one cell per column. Collapsed: a strip of count + status
             squares per column, aligned to the same grid. None when nothing matches (#2324). */}
