@@ -354,6 +354,12 @@ REQUIRED_ENV=(
   FRONTEND_URL SITE_DOMAIN
 )
 
+# Variables the chart injects for the C library or the runtime, not for backend
+# code: glibc reads MALLOC_ARENA_MAX itself (#2879), so no `env("...")` lookup
+# exists or should. Exact names only; a typo of one (MALLOC_ARENA_MAXX) is
+# still rejected. Add a name here only if a non-Python reader consumes it.
+PLATFORM_READ_ENV=(MALLOC_ARENA_MAX)
+
 check_env_contract() {
   section "3. Chart env vars are read by backend code"
 
@@ -392,6 +398,7 @@ check_env_contract() {
   local unread=0
   while IFS= read -r name; do
     [ -z "$name" ] && continue
+    if grep -qFx -- "$name" <<< "$(printf '%s\n' "${PLATFORM_READ_ENV[@]}")"; then continue; fi
     if ! grep -qE "(env|env\.[a-z_]+|os\.getenv|os\.environ\.get)\([[:space:]]*[\"']${name}[\"']|os\.environ\[[[:space:]]*[\"']${name}[\"']|_env_alias_name\([[:space:]]*([\"'][A-Z0-9_]+[\"'][[:space:]]*,[[:space:]]*)?[\"']${name}[\"']" "$blob"; then
       fail "chart injects '$name' but nothing under backend/ LOOKS IT UP — the value silently reaches nothing, which is #1038 blocker 1 verbatim"
       unread=$((unread + 1))

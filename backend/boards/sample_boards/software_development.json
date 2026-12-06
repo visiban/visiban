@@ -339,10 +339,10 @@
       "number_suffix": "",
       "number_decimals": null,
       "choice_colors": {
-        "Story": "blue",
         "Bug": "red",
         "Chore": "slate",
-        "Spike": "violet"
+        "Spike": "violet",
+        "Story": "blue"
       },
       "threshold_direction": "",
       "threshold_warn": null,

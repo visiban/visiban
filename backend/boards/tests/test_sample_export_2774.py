@@ -232,6 +232,13 @@ class SampleExportHelperTests(SimpleTestCase):
         self.assertEqual(out["comments"][0]["author"], "demo2")
         self.assertEqual(out["comments"][0]["body"], "@demo4 please look; admin-only field")
 
+    def test_choice_colors_are_key_sorted_wherever_they_nest(self):
+        # PostgreSQL jsonb reorders keys, SQLite keeps insertion order: sorting makes both export alike (#2774).
+        data = {"fields": [{"choice_colors": {"Story": "blue", "Bug": "red", "Spike": "violet"}, "other": {"b": 1, "a": 2}}]}
+        out = sample_export.sort_choice_colors(data)
+        self.assertEqual(list(out["fields"][0]["choice_colors"]), ["Bug", "Spike", "Story"])
+        self.assertEqual(list(out["fields"][0]["other"]), ["b", "a"])  # only choice_colors is reordered
+
     def test_a_gallery_entry_must_be_complete_and_unique(self):
         spec = {"name": "X", "gallery": {"id": "x"}}
         with self.assertRaisesMessage(ValueError, "gallery is missing"):

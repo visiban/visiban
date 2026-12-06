@@ -48,6 +48,9 @@ case_ "spec without a sections field FAILS" fail "hook" "names no check section"
 case_ "a section that does not catch the defect FAILS" fail "image_pins|hook|$HOOK" "section(s) image_pins still passed"
 case_ "every named section must catch it, not just one" fail "migrate_placement image_pins|hook|$HOOK" "image_pins still passed"
 case_ "a fixture that changes nothing still FAILS" fail "migrate_placement|noop|templates/tests/api-connection.yaml|s/NO_SUCH_TEXT_2493/x/" "changed nothing"
+# #2879: MALLOC_ARENA_MAX is read by glibc and exempt from the lookup rule, but
+# only by exact name: a misspelled one has no reader and must still be caught.
+case_ "env_contract exempts only the exact platform-read names" pass "env_contract|malloc_typo|templates/_backend-env.tpl|s/- name: MALLOC_ARENA_MAX/- name: MALLOC_ARENA_MAXX/" "is detected (env_contract)"
 case_ "a fixture that breaks rendering still FAILS" fail "migrate_placement|norender|templates/_helpers.tpl|s/{{- define/{{- definex/" "does not render"
 
 # run_case <i>: run case i in <TMP>/r<i>; write r<i>/verdict ("ok" or a FAIL line).
