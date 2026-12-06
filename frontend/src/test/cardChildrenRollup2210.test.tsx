@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { act, render, screen } from "@testing-library/react";
-import CardChildrenRollup, { CardChildrenCount, CardChildrenCountSkeleton, CardChildrenRollupSkeleton } from "../components/Card/CardChildrenRollup";
+import CardChildrenRollup, { CardChildrenCount, CardChildrenCountSkeleton } from "../components/Card/CardChildrenRollup";
 import { movementLine, relativeAge, rollupSentence, shortAge } from "../components/Card/childrenRollup";
 import { carryParent } from "../hooks/useBoard";
 import type { Card, CardChildrenRollupVisible } from "../types";
@@ -47,13 +47,6 @@ describe("children rollup helpers (#2210)", () => {
       .toBe("Children: all 5 done, last done 1 day ago");
     expect(rollupSentence(r({ total: 0, done: 0, doing: 0, todo: 0, blocked: 0 }), null)).toBe("Children: none");
     expect(rollupSentence({ visible: false, total: 3 }, null)).toBe("Children: 3 on a board you can't open");
-  });
-});
-
-describe("CardChildrenRollupSkeleton footprint (#2210)", () => {
-  it.each([["comfortable", 2], ["standard", 1], ["dense", 1]] as const)("%s draws %i row(s), matching the real footer", (density, rows) => {
-    const { container } = render(<CardChildrenRollupSkeleton density={density} />);
-    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(rows);
   });
 });
 
@@ -148,14 +141,6 @@ describe("CardChildrenRollup (#2210)", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("the skeleton keeps the footprint, announces once, and is busy", () => {
-    render(<CardChildrenRollupSkeleton />);
-    const status = screen.getByRole("status");
-    expect(status).toHaveAttribute("aria-busy", "true");
-    expect(status).toHaveTextContent("Loading children");
-    expect(status).toHaveClass("border-t", "border-line");
   });
 
   it("the shared clock ages the movement line and clears its timer on unmount", () => {

@@ -537,7 +537,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
     setDenseOthersPx((prev) => (prev === next ? prev : next));
-  });
+    // `card` and `entryUnmet` change the lead, glyphs, weight and owner; `fitWidth` follows a resize and a font load.
+  }, [denseRow, hasPinnedValue, fitWidth, card, entryUnmet, trackStates]);
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.

@@ -5,28 +5,6 @@ import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 
-/**
- * Same footprint as the real footer at each density so a card never jumps (#2210):
- * comfortable draws two rows, standard and dense one. Announced once.
- */
-export function CardChildrenRollupSkeleton({ density = "comfortable" }: { density?: CardDensity }) {
-  return (
-    <div role="status" aria-busy="true" data-testid="card-children-rollup-loading" className="mt-1.5 pt-1.5 border-t border-line">
-      <span className="sr-only">Loading children</span>
-      <div aria-hidden="true" className="flex items-center gap-1.5 h-4">
-        <span className="h-3 w-3 rounded-sm bg-surface-hover animate-pulse motion-reduce:animate-none" />
-        <span className="h-2.5 w-14 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
-        <span className="h-1.5 flex-1 rounded-sm bg-surface-hover animate-pulse motion-reduce:animate-none" />
-      </div>
-      {density === "comfortable" && (
-        <div aria-hidden="true" className="mt-0.5 flex items-center h-4">
-          <span className="h-2.5 w-32 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
-        </div>
-      )}
-    </div>
-  );
-}
-
 const StackGlyph = () => (
   <svg data-testid="rollup-stack-glyph" aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
     <rect x="5" y="2" width="9" height="9" rx="1.5" />

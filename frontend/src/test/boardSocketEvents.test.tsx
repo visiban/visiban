@@ -82,7 +82,7 @@ vi.mock('../components/Board/ColumnHeader', () => ({
 }))
 // Stands in for the card the rollup loading context feeds (#2210): parent 7.
 function RollupProbe() {
-  return useRollupLoading(7) ? <span data-testid="card-children-rollup-loading" /> : null
+  return useRollupLoading(7) ? <span data-testid="card-children-count-loading" /> : null
 }
 vi.mock('../components/Board/SwimlaneRow', () => ({
   default: ({ swimlane, onExitFocus: _onExitFocus, compact: _compact }: { swimlane: { name: string }; onExitFocus?: () => void; compact?: boolean }) => <div>{swimlane.name}<RollupProbe /></div>,
@@ -1364,11 +1364,11 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [parentCard] }) })
       render(<BoardView />)
       await act(async () => {})
-      expect(screen.queryByTestId('card-children-rollup-loading')).toBeNull()
+      expect(screen.queryByTestId('card-children-count-loading')).toBeNull()
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_changed', data: { parent_id: 7 } }) })
-      expect(screen.getByTestId('card-children-rollup-loading')).toBeInTheDocument()
+      expect(screen.getByTestId('card-children-count-loading')).toBeInTheDocument()
       await act(async () => { resolve(rollup) })
-      expect(screen.queryByTestId('card-children-rollup-loading')).toBeNull()
+      expect(screen.queryByTestId('card-children-count-loading')).toBeNull()
       spy.mockRestore()
     })
 
@@ -1379,9 +1379,9 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
       render(<BoardView />)
       await act(async () => {})
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_changed', data: { parent_id: 7 } }) })
-      expect(screen.getByTestId('card-children-rollup-loading')).toBeInTheDocument()
+      expect(screen.getByTestId('card-children-count-loading')).toBeInTheDocument()
       await act(async () => { reject(new Error('x')) })
-      expect(screen.queryByTestId('card-children-rollup-loading')).toBeNull()
+      expect(screen.queryByTestId('card-children-count-loading')).toBeNull()
       spy.mockRestore()
     })
 
@@ -1391,13 +1391,13 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
       const { unmount } = render(<BoardView />)
       await act(async () => {})
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_changed', data: { parent_id: 7 } }) })
-      expect(screen.queryByTestId('card-children-rollup-loading')).toBeNull()
+      expect(screen.queryByTestId('card-children-count-loading')).toBeNull()
       unmount()
       mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: false, cards: [parentCard] }) })
       render(<BoardView />)
       await act(async () => {})
       await act(async () => { getOnEvent.dispatch({ event: 'card.children_changed', data: { parent_id: 7 } }) })
-      expect(screen.queryByTestId('card-children-rollup-loading')).toBeNull()
+      expect(screen.queryByTestId('card-children-count-loading')).toBeNull()
       spy.mockRestore()
     })
   })

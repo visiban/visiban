@@ -144,7 +144,7 @@ A full-screen phone sheet's footer buttons and text inputs carry `max-sm:min-h-1
 
 **Where it renders (#2906):** the card face shows the rollup only as a `1/3` footer count (`CardChildrenCount`, see `cards.md` § Card anatomy); the full footer below (bar, movement line, warnings) renders in the read-only hover summary and in the editable summary, at Comfortable density.
 
-A parent card on a board whose cards can have children ends in a footer under a 1px `border-line` hairline (`CardChildrenRollup`). Its segment bar draws one segment per child, `flex-1` and 6px tall with 2px gaps so the bar fills the row, in board order (planned, to do, blocked, doing, done); above 8 children it becomes one proportional meter. The key, which never relies on color alone:
+In the read-only and editable summaries, a parent card on a board whose cards can have children ends in a footer under a 1px `border-line` hairline (`CardChildrenRollup`); the card face itself carries only the `1/3` count. Its segment bar draws one segment per child, `flex-1` and 6px tall with 2px gaps so the bar fills the row, in board order (planned, to do, blocked, doing, done); above 8 children it becomes one proportional meter. The key, which never relies on color alone:
 
 | Segment | Meaning | Look |
 |---|---|---|
