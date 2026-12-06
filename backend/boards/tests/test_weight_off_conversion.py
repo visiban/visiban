@@ -643,6 +643,41 @@ class PermissionTests(_Fixture, TestCase):
             wl.apply(self.board, action=None, actor=self.admin)
 
 
+class WeightLimitsSchemaTests(_Fixture, TestCase):
+    """The OpenAPI schema documents every status the POST really answers
+    (the schema fuzz found the undocumented 409 on a restore of a board that
+    was never switched)."""
+
+    def _documented(self):
+        from drf_spectacular.generators import SchemaGenerator
+
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        return schema["paths"]["/api/v1/boards/{id}/weight-limits/"]["post"]["responses"], schema
+
+    def test_the_409_is_documented_with_both_codes(self):
+        responses, schema = self._documented()
+        self.assertIn("409", responses)
+        ref = responses["409"]["content"]["application/json"]["schema"]["$ref"]
+        body = schema["components"]["schemas"][ref.rsplit("/", 1)[1]]
+        self.assertEqual(set(body["properties"]), {"code", "detail"})
+        code = body["properties"]["code"]
+        if "$ref" in code:  # drf-spectacular lifts a ChoiceField into its own component
+            code = schema["components"]["schemas"][code["$ref"].rsplit("/", 1)[1]]
+        self.assertEqual(sorted(code["enum"]), ["no_enforced_weight_limit", "nothing_to_restore"])
+
+    def test_every_live_status_is_documented_and_matches_the_body_shape(self):
+        responses, _ = self._documented()
+        Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=False)
+        res = self._post(self.admin, "restore")  # never switched
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(set(res.data), {"code", "detail"})
+        self.assertIn(str(res.status_code), responses)
+        for denied, who in ((403, self.viewer), (404, self.outsider)):
+            res = self._post(who, "restore")
+            self.assertEqual(res.status_code, denied)
+            self.assertIn(str(denied), responses)
+
+
 @skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")
 class ConversionRaceTests(_Fixture, TransactionTestCase):
     """Two conversions serialize on the board row: the second waits for the

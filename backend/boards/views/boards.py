@@ -70,7 +70,7 @@ from ..services.feed import (
 from ..services.notifications import create_notifications
 from ..utils import create_template_columns, resolve_board_template
 from ._helpers import (
-    CONTAINER_CHANGED_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
+    CONTAINER_CHANGED_409, WEIGHT_LIMITS_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
     get_accessible_boards_queryset, lock_board_row_or_404, lock_container_cascade,
     publish_blocked_peers, require_present_or_404,
 )
@@ -869,7 +869,7 @@ class BoardViewSet(
             "board.updated and column.updated / swimlane.updated for each row it changed."
         ),
         request=WeightLimitsActionSerializer,
-        responses={200: WeightLimitsResultSerializer},
+        responses={200: WeightLimitsResultSerializer, 409: WEIGHT_LIMITS_409},
     )
     @action(detail=True, methods=["get", "post"], url_path="weight-limits")
     def weight_limits(self, request, pk=None):

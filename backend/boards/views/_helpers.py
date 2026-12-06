@@ -103,6 +103,25 @@ LINKS_CHANGED_409 = OpenApiResponse(
 )
 
 
+# The 409s the weight-limits POST answers (#2894): a restore with nothing
+# switched to card counts, or a switch/remove with no weight limit enforced.
+WEIGHT_LIMITS_409 = OpenApiResponse(
+    description=(
+        "`nothing_to_restore` — action `restore` on a board whose weight limits "
+        "were not switched to card counts; or `no_enforced_weight_limit` — "
+        "action `card_counts` or `remove` on a board with no weight limit "
+        "enforced now. Nothing was changed."
+    ),
+    response=inline_serializer(
+        name="WeightLimitsConflict",
+        fields={
+            "code": _drf_serializers.ChoiceField(choices=["nothing_to_restore", "no_enforced_weight_limit"]),
+            "detail": _drf_serializers.CharField(),
+        },
+    ),
+)
+
+
 def missing_limit_columns(board_id, column_ids):
     """The ids in a swimlane's ``limit_column_ids`` that are no longer columns
     of the board (#1150), read now.
