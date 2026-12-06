@@ -226,8 +226,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // the toggle but is not counted.
   const moreCount = tiers.details.length + tiers.hidden.length;
   const bandFields = tiers.band;
-  // #2926 — the band is one fixed-height line (name, Details, overdue and stale), so it can stick under
-  // the column headers. The Band-tier fields moved behind Details with everything else.
+  // #2926 — the band is one fixed-height line, so it can stick under the column headers. #2940: the
+  // Band fields (as many as `bandSlots` fit) stay on it as `Label value` pairs that truncate; the ones
+  // that did not fit are already first in `tiers.details`, so the Details panel never repeats the rest.
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -245,7 +246,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const contactShown = isAdmin && !!swimlane.contact_email;
   // The Details toggle shows only when the panel would have something in it; a collapsed lane has none
   // (its open state is kept for when it expands).
-  const showFieldToggle = !collapsed && (bandFields.length > 0 || moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated) || rollup !== null);
+  const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated) || rollup !== null);
   const detailsOpen = showFieldToggle && fieldsOpen;
 
   const startRenaming = () => {
@@ -361,9 +362,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
-      // #2926: Band fields render only in the open Details panel, each label and value in full (#2668).
-      singleLine={false}
-      full
+      // #2940: inline on the one-line band; a long value truncates (its `title` carries the full text).
+      singleLine
     />
   );
 
@@ -594,8 +594,17 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
+          {/* #2940 — the Band fields as "Label value" pairs, after the name and health and before Details.
+              The same count on every lane (`bandSlots`, #2663). The group takes the free space and clips, so
+              a long value truncates and never wraps the one-line band (p-0.5 keeps a link's focus ring
+              inside the clip). They stay while the lane is collapsed. */}
+          {bandFields.length > 0 && (
+            <div className="flex flex-1 basis-0 min-w-0 items-center gap-x-3 p-0.5 -m-0.5 overflow-hidden" data-testid="swimlane-band-fields">
+              {bandFields.map((bandField) => renderField(bandField))}
+            </div>
+          )}
           {/* #2926 — Details (canvas Flow-1-Top): a borderless text toggle that opens the panel under the
-              band, which holds the Band and Details tier fields, the default team, the contact email,
+              band, which holds the Band fields that did not fit, the Details tier fields, the default team, the contact email,
               a calm limit line and the rollup. Shown only when there is something to open. */}
           {showFieldToggle && (
             <button
@@ -612,7 +621,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
             </button>
           )}
-          <div className="flex-1 min-w-0" />
+          {bandFields.length === 0 && <div className="flex-1 min-w-0" />}
 
           {/* Trailing stats (tiers: frontend/CLAUDE.md § Swimlane bands, #2335): overdue and
               stale (secondary, omitted at zero), the limit line (#1150; tertiary: a calm one
@@ -648,11 +657,6 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               <p className="w-full text-xs text-fg-secondary" data-testid="lane-default-team-row">
                 <span className="font-medium">Default team:</span> {teamNames.join(", ")}
               </p>
-            )}
-            {bandFields.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="swimlane-band-fields">
-                {bandFields.map((bandField) => renderField(bandField))}
-              </div>
             )}
             {contactShown && <span className="text-xs text-fg-secondary min-w-0 break-all" data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
             {((limit !== null && !limitViolated) || rollup !== null) && (

@@ -964,11 +964,23 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(band.parentElement!.className).not.toMatch(/overflow-|contain-/)
   })
 
-  it('Band-tier fields are behind Details, closed by default; Details opens a sibling panel that does not stick vertically', async () => {
+  it('Band fields render inline on the one-line band, before Details; the closed panel is absent (#2940)', () => {
+    render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
+    const band = screen.getByTestId('swimlane-band')
+    const fields = within(band).getByTestId('swimlane-band-fields')
+    expect(fields).toHaveTextContent('value 1')
+    expect(fields).toHaveTextContent('value 2')
+    expect(fields).not.toHaveTextContent('value 3')
+    expect(fields.className).toMatch(/overflow-hidden/)
+    expect(band.className).toContain('flex-nowrap')
+    const toggle = screen.getByRole('button', { name: 'Show details for Customer A' })
+    expect(fields.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('swimlane-details')).toBeNull()
+  })
+
+  it('Details opens a sibling panel with the Details tier only; fitting Band fields are not repeated (#2940)', async () => {
     const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
-    expect(screen.queryByText('value 1')).toBeNull()
-    expect(screen.queryByTestId('swimlane-details')).toBeNull()
     const toggle = screen.getByRole('button', { name: 'Show details for Customer A' })
     expect(toggle).toHaveTextContent(/^Details$/)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -978,15 +990,48 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(toggle).toHaveAccessibleName('Hide details for Customer A')
     expect(toggle).toHaveAttribute('aria-controls', panel.id)
     expect(toggle).toHaveFocus()
-    expect(within(panel).getByTestId('swimlane-band-fields')).toHaveTextContent('value 1')
-    expect(within(panel).getByTestId('swimlane-band-fields')).toHaveTextContent('value 2')
     expect(panel).toHaveTextContent('value 3')
+    expect(within(panel).queryByText('value 1')).toBeNull()
+    expect(within(panel).queryByText('value 2')).toBeNull()
+    expect(screen.getAllByText('value 1')).toHaveLength(1)
     // A sibling of the band inside the lane wrapper: only the band sticks, the panel scrolls away.
     expect(panel.parentElement).toBe(screen.getByTestId('swimlane-band').parentElement)
     expect(panel.className).not.toContain('top-[')
     expect(screen.getByTestId('swimlane-band').className).toContain('rounded-b-none')
     await user.click(toggle)
     expect(screen.queryByTestId('swimlane-details')).toBeNull()
+  })
+
+  it('Band fields past bandSlots are first in Details, in order, and the same count shows on every lane (#2940)', async () => {
+    const user = userEvent.setup()
+    const four = [1, 2, 3, 4].map((id) => ({ id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id, show_on_row: false, is_admin_only: false, band_visibility: 'band' })) as unknown as SwimlaneCustomFieldDefinition[]
+    const laneOf = (n: number) => ({ ...swimlane, id: n, custom_field_values: four.map((d) => ({ field_definition: d.id, value: `v${n}-${d.id}` })) })
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={laneOf(1)} swimlaneFieldDefinitions={four} bandSlots={3} />)
+    expect(within(screen.getByTestId('swimlane-band-fields')).getAllByText(/^v1-\d$/)).toHaveLength(3)
+    await user.click(screen.getByTestId('swimlane-fields-toggle'))
+    const panel = screen.getByTestId('swimlane-details')
+    expect(panel).toHaveTextContent('v1-4')
+    expect(within(panel).queryByText('v1-1')).toBeNull()
+    unmount()
+    // A lane with an empty value still holds its slot: the count stays the same on every lane.
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...laneOf(2), custom_field_values: [{ field_definition: 1, value: 'v2-1' }, { field_definition: 4, value: 'v2-4' }] }} swimlaneFieldDefinitions={four} bandSlots={3} />)
+    expect(screen.getByTestId('swimlane-fields-toggle')).toBeInTheDocument()
+    expect(within(screen.getByTestId('swimlane-band-fields')).getAllByText(/^v2-\d$/)).toHaveLength(1)
+  })
+
+  it('a lane whose only content is fitting Band fields has no Details toggle (#2940)', () => {
+    const two = defs.slice(0, 2)
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, contact_email: '' }} swimlaneFieldDefinitions={two} />)
+    expect(screen.getByTestId('swimlane-band-fields')).toHaveTextContent('value 1')
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+  })
+
+  it('a long Band value truncates inside the clipped group and keeps its full text in a title (#2940)', () => {
+    const long = 'x'.repeat(80)
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, custom_field_values: [{ field_definition: 1, value: long }] }} swimlaneFieldDefinitions={defs} />)
+    const group = screen.getByTestId('swimlane-band-fields')
+    expect(group.className).toMatch(/min-w-0/)
+    expect(group.querySelector(`[title*="${long}"]`)).not.toBeNull()
   })
 
   it('a lane with nothing to show has no Details toggle', () => {
@@ -1000,9 +1045,10 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(screen.queryByText('ops@example.com')).toBeNull()
   })
 
-  it('a collapsed lane keeps its band and stats but has no Details toggle', () => {
+  it('a collapsed lane keeps its band, Band fields and stats but has no Details toggle (#2940)', () => {
     render(<SwimlaneRow {...defaultProps()} collapsed swimlane={lane} swimlaneFieldDefinitions={defs} />)
     expect(screen.getByTestId('swimlane-band').className).toContain('sticky')
+    expect(screen.getByTestId('swimlane-band-fields')).toHaveTextContent('value 1')
     expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
   })
 
