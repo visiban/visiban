@@ -116,7 +116,7 @@ test.describe('fine pointer: selection hit area (#2923)', () => {
     await busy.hover()
     await expect(busy.getByRole('checkbox')).toBeVisible()
     const r = await busy.evaluate((card, title) => {
-      const p = [...card.querySelectorAll('p')].find((e) => e.textContent?.includes(title))!
+      const p = Array.from(card.querySelectorAll('p')).find((e) => e.textContent?.includes(title))!
       const cb = card.querySelector('[role="checkbox"]')!
       const box = cb.getBoundingClientRect()
       const after = getComputedStyle(cb, '::after')
