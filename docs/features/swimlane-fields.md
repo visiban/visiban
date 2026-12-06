@@ -80,7 +80,7 @@ Band fields that do not fit show first in the lane's **Details** panel, so none 
 
 ### Swimlane fields in the lane band
 
-A swimlane's header is a full-width [band](swimlanes.md#swimlanes) of one line: the lane name, the Band fields (the first **two** by default, up to six on a wide board; see [how many fit](#band-fit)) as `Label value` pairs right after the name in the order set on the Swimlane fields tab, a **Details** toggle, and the overdue and stale counts. The band never wraps and stays pinned under the column headers; long values are shortened and carry the full text in a tooltip.
+A swimlane's header is a full-width [band](swimlanes.md#swimlanes) of one line: the lane name, the Band fields (the first **two** by default, up to six on a wide board; see [how many fit](#band-fit)) as `Label value` pairs right after the name in the order set on the Swimlane fields tab, a **Details** toggle, and the overdue and stale counts and the rollup total. The band never wraps and stays pinned under the column headers; long values are shortened and carry the full text in a tooltip.
 
 - **Details** opens the panel under the band; the toggle reads **Details** whether open or closed, and its state is announced to screen readers. The panel lists the Band fields that did not fit first, then the Details fields; a Band field that fits on the band is not listed again. **Details** appears only when there is something behind it.
 - **The details grid** opens in the panel under the band: one row per Details field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. Then comes the **Hidden on band** group. The grid always shows field names.
