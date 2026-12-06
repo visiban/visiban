@@ -499,15 +499,16 @@ describe("CardItem — pinned multi-select chips (#1391)", () => {
     expect(document.querySelector(".border-dotted")).toBeNull();
   });
 
-  it("gives each sub-chip span min-w-0 so its truncate ellipsis actually engages (#1411)", () => {
+  it("never cuts a sub-chip on the card face (#2910): no cap, no ellipsis; the reservation drops the chip instead", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: '["web","ios"]' }] })}
         customFieldDefinitions={[msDef()]}
       />
     );
-    expect(screen.getByText("web")).toHaveClass("truncate", "min-w-0");
-    expect(screen.getByText("ios")).toHaveClass("truncate", "min-w-0");
+    expect(screen.getByText("web")).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(screen.getByText("web")).not.toHaveClass("truncate");
+    expect(screen.getByText("ios")).toHaveClass("shrink-0", "whitespace-nowrap");
   });
 });
 
