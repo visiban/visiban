@@ -18,6 +18,8 @@ AUDITED_BOARD_SETTINGS = (
     "enforce_wip_limits",
     "enforce_wip_hard",
     "enforce_weight_limits",
+    # #2894: weight limits switched to card counts (and the restore marker).
+    "weight_limits_suspended",
 )
 
 # Card section switches (#2891), one audit row per switch that changed, named

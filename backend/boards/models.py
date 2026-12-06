@@ -132,6 +132,26 @@ class Board(models.Model):
             "?force=true (not in the Django admin). Board import is not checked."
         ),
     )
+    # #2894: weight limits switched to card counts. Every ``weight_limit``
+    # stays stored but none is enforced, including a swimlane that chose its
+    # own ``limit_enforcement`` (that choice otherwise overrides the board
+    # flag, ``services/cards.py::_swimlane_limit_modes``). Set only by
+    # ``services.weight_limits`` "card_counts"; it is also the marker that
+    # lets turning weight back on offer to restore them, so a board that was
+    # merely configured with ``enforce_weight_limits`` off is never offered a
+    # restore. Effective only while ``enforce_weight_limits`` is off; turning
+    # that flag on through any save clears it (``Board.save``).
+    # ``db_default`` so the add is zero-downtime and older pods' INSERTs work.
+    weight_limits_suspended = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Weight limits were switched to card counts (#2894): every column and swimlane "
+            "weight limit is kept but not enforced, a swimlane's own limit_enforcement "
+            "included, until they are restored. Cleared when enforce_weight_limits is "
+            "turned on."
+        ),
+    )
     # #1923: off by default so existing installs keep "only board admins can
     # force" (CLAUDE.md § Settings). ``db_default`` so an older pod's INSERT
     # mid-rolling-deploy survives. Never on a public serializer.
@@ -500,6 +520,17 @@ class Board(models.Model):
     })
     #: The share-link columns, for ``update_fields`` and ``refresh_from_db``.
     SHARE_LINK_FIELDS = tuple(SHARE_LINK_CLEARED)
+
+    def save(self, *args, **kwargs):
+        # #2894: turning weight enforcement on, through any path (the board
+        # PATCH, the Django admin, a template), ends a switch to card counts,
+        # so a later turn-off never revives a stale suspension.
+        if self.enforce_weight_limits and self.weight_limits_suspended:
+            self.weight_limits_suspended = False
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "weight_limits_suspended"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

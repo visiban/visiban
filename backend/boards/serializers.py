@@ -5880,8 +5880,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections"]
-        read_only_fields = ["uid", "created_at", "updated_at"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
+        read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
         list_serializer_class = BoardListSerializer
@@ -6586,10 +6586,12 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "custom_field_sets",
             # Additive (#2891): card section switches; written via PATCH /boards/{id}/.
             "card_sections",
+            # Additive (#2894): read-only; written by POST /boards/{id}/weight-limits/.
+            "weight_limits_suspended",
         ]
         # `group` is read-only here: this serializer only renders /full/, and a
         # group change goes through BoardSerializer.validate_group or move-group.
-        read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections"]
+        read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
         extra_kwargs = _BOARD_ENFORCEMENT_EXTRA_KWARGS
 
     def get_archived_card_count(self, obj) -> int:
@@ -8294,3 +8296,50 @@ class ComputedValueResultSerializer(serializers.Serializer):
         help_text="True when the value counts only the shown cards the request named.",
     )
     lanes = ComputedValueLaneResultSerializer(many=True)
+
+
+# ---------------------------------------------------------------------------
+# Weight limits when weight is turned off (#2894)
+# ---------------------------------------------------------------------------
+
+
+class WeightLimitItemSerializer(serializers.Serializer):
+    """One column or lane weight limit and its card-count proposal (#2894)."""
+
+    kind = serializers.ChoiceField(choices=["column", "swimlane"])
+    uid = serializers.CharField()
+    name = serializers.CharField()
+    weight_limit = serializers.IntegerField(allow_null=True)
+    wip_limit = serializers.IntegerField(allow_null=True)
+    average_weight = serializers.FloatField(allow_null=True, help_text=(
+        "Average weight of the open cards with a weight above 0 that this limit counts, "
+        "to one decimal; null when there are none on the board either."
+    ))
+    average_source = serializers.ChoiceField(choices=["own", "board", "none"], help_text=(
+        "own: this column's or lane's cards; board: none here, so the board's average; "
+        "none: no weighted card on the board, so an average of 1."
+    ))
+    proposed_wip_limit = serializers.IntegerField(help_text="ceil(weight_limit / average), at least 1.")
+    keeps_wip_limit = serializers.BooleanField(help_text=(
+        "True when a WIP limit is already set: switching to card counts keeps it."
+    ))
+
+
+class WeightLimitsStateSerializer(serializers.Serializer):
+    limits = WeightLimitItemSerializer(many=True)
+    active = serializers.BooleanField(help_text="Whether any weight limit is enforced right now.")
+    restorable = serializers.BooleanField(help_text=(
+        "Whether the weight limits were switched to card counts and can be restored."
+    ))
+
+
+class WeightLimitsActionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["card_counts", "remove", "restore"])
+
+
+class WeightLimitsResultSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["card_counts", "remove", "restore"])
+    limits = WeightLimitItemSerializer(many=True, help_text=(
+        "The limits the action acted on, as they were before it, with their proposals."
+    ))
+    board = BoardSerializer()
