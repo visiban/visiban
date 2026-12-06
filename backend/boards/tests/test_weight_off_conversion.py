@@ -386,12 +386,19 @@ class EnforcementOffBeforeTheSwitchTests(_Fixture, TestCase):
         self.assertFalse(BoardSettingChange.objects.filter(board=self.board).exists())
         self.assertFalse(self._get(self.admin).data["restorable"])
 
-    def test_a_second_switch_is_409_and_keeps_the_first_marker(self):
+    def test_a_second_switch_or_a_remove_while_switched_is_409(self):
         Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=True)
         self.assertEqual(self._post(self.admin, "card_counts").status_code, 200)
         self.assertEqual(self._post(self.admin, "card_counts").status_code, 409)
+        # Nothing is enforced while switched, so remove is refused too and the
+        # kept limits stay restorable (the UI offers remove only while enforced).
+        res = self._post(self.admin, "remove")
+        self.assertEqual((res.status_code, res.data["code"]), (409, "no_enforced_weight_limit"))
         self.board.refresh_from_db()
+        self.platform.refresh_from_db()
         self.assertTrue(self.board.weight_limits_restore_enforcement)
+        self.assertTrue(self.board.weight_limits_suspended)
+        self.assertEqual(self.platform.weight_limit, 50)
 
 
 class ExportImportTests(_Fixture, TestCase):
