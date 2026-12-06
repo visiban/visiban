@@ -742,9 +742,9 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     await showFilterBar()
     const filterBar = screen.getByTestId('filter-bar')
-    const toolbar = screen.getByTestId('board-toolbar')
-    // FilterBar should not be a descendant of the toolbar row
-    expect(toolbar.contains(filterBar)).toBe(false)
+    // FilterBar should not be a descendant of either toolbar tier (#2763)
+    expect(screen.getByTestId('board-toolbar').contains(filterBar)).toBe(false)
+    expect(screen.getByTestId('board-controls').contains(filterBar)).toBe(false)
   })
 
   it('renders Filters button', () => {
@@ -3121,13 +3121,16 @@ describe('BoardView', () => {
   })
 
   describe('toolbar zone layout', () => {
-    it('toolbar carries tabs plus Filter, View and Activity buttons, with no zone dividers (#2269)', () => {
+    it('tier 1 carries tabs and Activity, tier 2 Filter and View, with no zone dividers (#2269, #2763)', () => {
       render(<BoardView {...defaultProps()} />)
       const toolbar = screen.getByTestId('board-toolbar')
+      const controls = screen.getByTestId('board-controls')
       expect(toolbar.querySelectorAll('.w-px')).toHaveLength(0)
+      expect(controls.querySelectorAll('.w-px')).toHaveLength(0)
       expect(within(toolbar).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-      for (const name of [/^Filters/, 'View', 'Activity and history']) {
-        expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
+      expect(within(toolbar).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      for (const name of [/^Filters/, 'View']) {
+        expect(within(controls).getByRole('button', { name })).toBeInTheDocument()
       }
       // Controls that left the toolbar are not direct buttons any more.
       expect(screen.queryByRole('button', { name: 'Show archived cards' })).not.toBeInTheDocument()
@@ -3180,19 +3183,18 @@ describe('BoardView', () => {
       expect(statusRegions.length).toBeGreaterThanOrEqual(1)
     })
 
-    it('Row 2 is a <nav> landmark labeled "Board toolbar" with a 40px minimum height', () => {
+    it('Row 2 is a <nav> landmark labeled "Board toolbar" whose tier 1 row has a 40px minimum height', () => {
       render(<BoardView {...defaultProps()} />)
       const nav = screen.getByRole('navigation', { name: 'Board toolbar' })
       expect(nav.tagName).toBe('NAV')
-      expect(nav.className).toMatch(/(^|\s)min-h-10(\s|$)/)
+      expect(screen.getByTestId('board-toolbar').className).toMatch(/(^|\s)min-h-10(\s|$)/)
       expect(nav.className).toMatch(/bg-surface/)
     })
 
     it('the toolbar row wraps instead of scrolling sideways', () => {
       render(<BoardView {...defaultProps()} />)
-      const nav = screen.getByRole('navigation', { name: 'Board toolbar' })
-      const row = screen.getByTestId('board-toolbar')
-      for (const el of [nav, row]) {
+      expect(screen.getByRole('navigation', { name: 'Board toolbar' }).className).not.toMatch(/overflow-x-auto|min-w-max/)
+      for (const el of [screen.getByTestId('board-toolbar'), screen.getByTestId('board-controls')]) {
         expect(el.className).toMatch(/(^|\s)flex-wrap(\s|$)/)
         expect(el.className).not.toMatch(/overflow-x-auto|min-w-max/)
       }
@@ -5278,7 +5280,7 @@ describe('BoardView phone layout (#2277)', () => {
     await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 20], [20, 21], { reason: 'manual' }))
     expect(ctx.reorderSwimlanes).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Phone B'), { shiftKey: true })
-    const sheet = await screen.findByTestId('card-peek-sheet')
+    const sheet = await screen.findByTestId('card-summary')
     expect(within(sheet).getByRole('button', { name: 'Move later' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Move earlier' }))
     expect(ctx.moveCard).toHaveBeenCalledWith(502, 10, 20, 0)
@@ -5302,17 +5304,17 @@ describe('BoardView phone layout (#2277)', () => {
     render(<BoardView currentUser={fakeUser} />)
     expect(screen.queryByText('Hidden One')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Filt B'), { shiftKey: true })
-    let sheet = await screen.findByTestId('card-peek-sheet')
+    let sheet = await screen.findByTestId('card-summary')
     // Move later passes the hidden card: right after C (its position 3, + 1).
     fireEvent.click(within(sheet).getByRole('button', { name: 'Move later' }))
     expect(ctx.moveCard).toHaveBeenLastCalledWith(602, 10, 20, 4)
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Move earlier' })).not.toHaveAttribute('aria-disabled'))
     fireEvent.click(within(sheet).getByRole('button', { name: 'Move earlier' }))
     await waitFor(() => expect(ctx.moveCard).toHaveBeenLastCalledWith(602, 10, 20, 0))
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close card peek' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close summary' }))
     // C is the last visible card: Move later is off though a hidden card follows it.
     fireEvent.click(screen.getByText('Filt C'), { shiftKey: true })
-    sheet = await screen.findByTestId('card-peek-sheet')
+    sheet = await screen.findByTestId('card-summary')
     expect(within(sheet).getByRole('button', { name: 'Move later' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Move earlier' }))
     await waitFor(() => expect(ctx.moveCard).toHaveBeenLastCalledWith(604, 10, 20, 1))
@@ -5447,15 +5449,15 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     const user = userEvent.setup()
     const moveSpy = setupBoard()
     act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'summary' } })) })
-    await screen.findByTestId('card-peek-sheet')
-    await user.click(screen.getByRole('button', { name: 'Move' }))
-    const form = within(await screen.findByTestId('card-peek-move-form'))
+    await screen.findByTestId('card-summary')
+    await user.click(screen.getByRole('button', { name: /^Move to/ }))
+    const form = within(await screen.findByTestId('card-summary-move-form'))
     await user.selectOptions(form.getByLabelText('Column'), 'Review: Ready')
     await user.click(form.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 9999, 1))
     expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: 'Move' }))
-    const form2 = within(await screen.findByTestId('card-peek-move-form'))
+    await user.click(await screen.findByRole('button', { name: /^Move to/ }))
+    const form2 = within(await screen.findByTestId('card-summary-move-form'))
     await user.selectOptions(form2.getByLabelText('Column'), 'Done')
     await user.click(form2.getByRole('button', { name: 'Move card' }))
     await waitFor(() => expect(moveSpy).toHaveBeenCalledTimes(2))

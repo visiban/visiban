@@ -61,6 +61,11 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   const flowsSeq = useRef(0);
   const flowsPending = useRef(false);
   const flowsLoadedAt = useRef(0);
+  // The last read started before the drawer last closed, until a later one
+  // lands: that later read may bring what changed while the drawer was closed,
+  // so a poll must not mark it. A reopen within 30s skips the read on open,
+  // which makes the poll that read (#2871).
+  const flowsSeqAtClose = useRef<number | null>(null);
   const flowsStatusRef = useRef(flowsStatus);
   flowsStatusRef.current = flowsStatus;
   // A drawer open refetches at most every 30s (perf-check, #2643): the pairs
@@ -70,7 +75,11 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   // keeps the last pairs without a notice. No server-side cache: it would need invalidating on every
   // link, archive and membership change, and a stale entry could list a pair
   // the viewer may no longer see.
-  const reloadFlows = useCallback((mode: boolean | "poll" = false) => {
+  const reloadFlows = useCallback((mode: boolean | "poll" | "closed" = false) => {
+    if (mode === "closed") {
+      flowsSeqAtClose.current = flowsSeq.current;
+      return;
+    }
     const poll = mode === "poll";
     if (poll && (flowsStatusRef.current !== "loaded" || flowsPending.current)) return;
     if (!mode && flowsStatusRef.current === "loaded" && Date.now() - flowsLoadedAt.current < 30_000) return;
@@ -85,7 +94,8 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
         if (seq !== flowsSeq.current) return;
         flowsPending.current = false;
         flowsLoadedAt.current = Date.now();
-        setFlowsFromPoll(poll);
+        setFlowsFromPoll(poll && flowsSeqAtClose.current === null);
+        if (flowsSeqAtClose.current !== null && seq > flowsSeqAtClose.current) flowsSeqAtClose.current = null;
         setFlows(links);
         setFlowsStatus("loaded");
       })
@@ -98,6 +108,30 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   useEffect(() => {
     reloadFlows();
   }, [reloadFlows]);
+
+  // A pair can name a board someone else created or shared after the page
+  // loaded (#2871), which the flow index would drop. Reread the lists once per
+  // such id and add only what is new, so a local add or remove is never undone.
+  // An id the list still lacks is not asked for again while pairs keep naming it.
+  const askedBoardIds = useRef(new Set<number>());
+  useEffect(() => {
+    if (loading) return;
+    const named = new Set(flows.flatMap((l) => [l.upstream, l.downstream]));
+    for (const id of askedBoardIds.current) if (!named.has(id)) askedBoardIds.current.delete(id);
+    const known = new Set(boardsRef.current.map((b) => b.id));
+    const missing = [...named].filter((id) => !known.has(id) && !askedBoardIds.current.has(id));
+    if (missing.length === 0) return;
+    for (const id of missing) askedBoardIds.current.add(id);
+    Promise.all([listGroups(), listAllBoards()])
+      .then(([g, b]) => {
+        setGroups((prev) => [...prev, ...g.filter((x) => !prev.some((p) => p.id === x.id))]);
+        setBoards((prev) => [...prev, ...b.filter((x) => missing.includes(x.id) && !prev.some((p) => p.id === x.id))]);
+      })
+      // The next read of the pairs asks again.
+      .catch(() => {
+        for (const id of missing) askedBoardIds.current.delete(id);
+      });
+  }, [flows, loading]);
 
   useEffect(() => {
     listStarredBoards().then(setStarredBoards).catch(() => {});

@@ -392,3 +392,9 @@ export function frontierLane(store: LaneStore): number | null {
 
 /** How many rows the main read had loaded: a live re-read follows next_cursor until it covers them again. */
 export const pageRowCount = (store: LaneStore) => Object.values(store).reduce((n, v) => n + (v.owner === "page" ? v.rows.length : 0), 0);
+
+/** The collapsed empty-lanes row (#2862): the first three lane names, then how many more. */
+export function emptyLaneNames(names: string[]): string {
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? `${shown}, +${names.length - 3}` : shown;
+}

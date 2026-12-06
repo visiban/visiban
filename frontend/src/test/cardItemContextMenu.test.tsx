@@ -94,22 +94,24 @@ describe('CardItem — context menu entry points (#2059)', () => {
     expect(onOpenMenu).not.toHaveBeenCalled()
   })
 
-  it('renders the ⋯ More actions button, coarse-pointer only, which opens the menu without opening the card', () => {
+  it('renders the ⋯ More actions button (hover or focus at fine pointers, always at coarse), which opens the menu without opening the card', () => {
     const onOpenMenu = vi.fn()
     const onClick = vi.fn()
     render(<CardItem card={makeCard()} onOpenMenu={onOpenMenu} onClick={onClick} />)
     const button = screen.getByRole('button', { name: 'More actions' })
     expect(button).toHaveAttribute('aria-haspopup', 'menu')
-    // Hidden by default; shown only under (pointer: coarse) on a focused card.
-    expect(button).toHaveClass('hidden', 'w-11', 'h-11', '[@media(pointer:coarse)]:group-focus-within:flex')
+    // #2892: top-right; hidden at rest on a fine pointer, shown on hover or focus; always shown, 44px, at coarse.
+    expect(button).toHaveClass('hidden', 'right-0.5', 'group-focus-within:flex', '[@media(hover:hover)]:group-hover:flex', '[@media(pointer:coarse)]:flex', '[@media(pointer:coarse)]:w-11', '[@media(pointer:coarse)]:h-11')
     fireEvent.click(button)
     expect(onOpenMenu).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it('on a selected card the ⋯ button shows at coarse pointer without focus', () => {
-    render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} selected />)
-    expect(screen.getByRole('button', { name: 'More actions' })).toHaveClass('[@media(pointer:coarse)]:flex')
+  it('the selection box is top-left and the title clears it and the coarse ⋯ (#2892)', () => {
+    render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} onSelect={vi.fn()} />)
+    expect(screen.getByRole('checkbox')).toHaveClass('left-0.5', 'top-[7px]')
+    expect(screen.getByText('Fix payout rounding')).toHaveClass('[@media(pointer:coarse)]:pl-5', '[@media(pointer:coarse)]:pr-11')
+    expect(screen.getByText('Fix payout rounding').className).not.toMatch(/(^|\s)(pl-5|pr-14)(\s|$)/)
   })
 
   it('outlines the card while the menu targets it alone', () => {
@@ -141,7 +143,7 @@ describe('CardItem — context menu entry points (#2059)', () => {
 })
 
 describe('CardItem — Escape from a control on the card reaches the Escape stack (#2826)', () => {
-  it.each(['card-more-actions', 'card-show-summary', 'external-ref'])('%s', (which) => {
+  it.each(['card-more-actions', 'external-ref'])('%s', (which) => {
     const onLower = vi.fn()
     const card = makeCard({ external_ref: { provider: 'github', ref: 'acme/api#42', url: 'https://github.com/acme/api/pull/42' } } as Partial<Card>)
     render(<><EscapeLowerHandlers onLower={onLower} /><CardItem card={card} onClick={vi.fn()} onOpenMenu={vi.fn()} /></>)

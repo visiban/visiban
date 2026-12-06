@@ -17,7 +17,7 @@ const base = {
 const deal = { ...base, id: 920, uid: 'cfuid0000920', name: 'Deal value', field_type: 'number', position: 0, number_prefix: '$', number_suffix: '' }
 const prob = { ...base, id: 921, uid: 'cfuid0000921', name: 'Probability', field_type: 'number', position: 1, number_prefix: '', number_suffix: '%' }
 
-test('a 165px card keeps both compact numbers whole and ellipsizes the field names (#2387)', async ({ page }) => {
+test('a 165px card keeps both compact numbers whole and inside the card (#2387, #2892)', async ({ page }) => {
   const card = {
     ...CARD,
     custom_field_values: [{ field_definition: deal.id, value: '33000' }, { field_definition: prob.id, value: '25' }],
@@ -44,9 +44,16 @@ test('a 165px card keeps both compact numbers whole and ellipsizes the field nam
     expect(m.client, 'number value is laid out').toBeGreaterThan(0)
     expect(m.scroll, 'number value is not truncated').toBeLessThanOrEqual(m.client)
   }
-  // The squeeze is real: the names are the ones that give up width.
+  // The redesigned face wraps its chip row (#2892), so two chips no longer
+  // share one line and nothing needs to give up width: the names stay whole
+  // and every chip sits inside the card. Name ellipsis for a chip wider than
+  // the card is tracked by the #2906 follow-up.
+  const cardBox = (await cardEl.boundingBox())!
   for (const name of ['Deal value:', 'Probability:']) {
-    const m = await cardEl.getByText(name, { exact: true }).evaluate(overflow)
-    expect(m.scroll, `${name} is the truncated item`).toBeGreaterThan(m.client)
+    const nameEl = cardEl.getByText(name, { exact: true })
+    const m = await nameEl.evaluate(overflow)
+    expect(m.scroll, `${name} is not clipped`).toBeLessThanOrEqual(m.client)
+    const box = (await nameEl.boundingBox())!
+    expect(box.x + box.width, `${name} stays inside the card`).toBeLessThanOrEqual(cardBox.x + cardBox.width)
   }
 })

@@ -83,7 +83,8 @@ describe('Children mode canvas rules (#2370 fix round B)', () => {
     expect(parts[3]).toHaveAttribute('data-pad')
     expect(screen.getByText('Done column')).toBeInTheDocument()
     expect(screen.queryByTestId('children-board-total')).toBeNull()
-    expect(onBoardTotal).toHaveBeenCalledWith(25)
+    // With its blocked label for tier 2's "N in progress · none blocked" (#2763).
+    expect(onBoardTotal).toHaveBeenCalledWith(25, '3 blocked')
     unmount()
     expect(onBoardTotal).toHaveBeenLastCalledWith(null)
   })
@@ -104,7 +105,7 @@ describe('Children mode canvas rules (#2370 fix round B)', () => {
       mo.observe(document.body, { childList: true, subtree: true })
     })
     render(<ChildrenModeView {...base} onBoardTotal={onBoardTotal} />)
-    expect(await atGrid).toEqual([[null], [25]])
+    expect(await atGrid).toEqual([[null, null], [25, '3 blocked']])
   })
 
   it('drops the band actions and shows idle work on a collapsed lane', async () => {

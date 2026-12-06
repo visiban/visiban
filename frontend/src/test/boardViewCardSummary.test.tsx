@@ -1,6 +1,6 @@
 /**
- * BoardView wiring of the card peek sheet (#2273): Shift+click, Shift+Enter or Show summary peeks, Open card
- * hands off to the detail sheet, and the peek never shows with the activity
+ * BoardView wiring of the card summary (#2273, #2892): Shift+click, Shift+Enter or the menu's Summary action
+ * opens it, Open card hands off to the detail sheet, and it never shows with the activity
  * drawer or the detail sheet. Mock setup mirrors boardViewGridOverlay.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -281,13 +281,13 @@ describe('BoardView card peek (#2273)', () => {
 
   it('opens the peek on a Shift+click, marks the card current, and Escape closes it', async () => {
     render(<BoardView />)
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
     await peekClick('open Card 1')
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     expect(screen.getByTestId('swim-20')).toHaveAttribute('data-current', '1')
     expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
     expect(screen.getByTestId('swim-20')).toHaveAttribute('data-current', 'null')
   })
 
@@ -295,19 +295,19 @@ describe('BoardView card peek (#2273)', () => {
     render(<BoardView />)
     await peekClick('open Card 1')
     await plainClick('open Card 2')
-    expect(screen.getAllByTestId('card-peek-sheet')).toHaveLength(1)
+    expect(screen.getAllByTestId('card-summary')).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Card 2' })).toBeInTheDocument()
     expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
     await peekClick('open Card 1')
     expect(screen.getByRole('heading', { name: 'Card 1' })).toBeInTheDocument()
   })
 
-  it('the Show summary menu action opens the peek (#2358)', async () => {
+  it('the Summary menu action opens the summary (#2358)', async () => {
     render(<BoardView />)
     act(() => {
       window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [2], action: 'summary' } }))
     })
-    expect(await screen.findByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(await screen.findByTestId('card-summary')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Card 2' })).toBeInTheDocument()
   })
 
@@ -315,7 +315,7 @@ describe('BoardView card peek (#2273)', () => {
     render(<BoardView />)
     await plainClick('open Card 1')
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 1')
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('Shift+click while the detail panel is open swaps the panel, not the peek (#2358)', async () => {
@@ -323,19 +323,19 @@ describe('BoardView card peek (#2273)', () => {
     await plainClick('open Card 1')
     await peekClick('open Card 2')
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 2')
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('Open card closes the peek and opens the detail sheet', async () => {
     render(<BoardView />)
     await peekClick('open Card 1')
     await userEvent.click(screen.getByRole('button', { name: 'Open card' }))
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 1')
     // With the detail sheet open, a card click swaps it rather than peeking.
     await plainClick('open Card 2')
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 2')
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('never shows with the activity drawer: opening the peek closes it and the drawer closes the peek', async () => {
@@ -345,9 +345,9 @@ describe('BoardView card peek (#2273)', () => {
     expect(within(screen.getByRole('complementary', { name: 'Activity' })).getByLabelText('Close activity drawer')).toBeInTheDocument()
     await peekClick('open Card 1')
     expect(screen.getByRole('button', { name: 'Activity and history', pressed: false })).toBeInTheDocument()
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('Activity and history'))
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('closes when the card disappears from the board', async () => {
@@ -355,7 +355,7 @@ describe('BoardView card peek (#2273)', () => {
     await peekClick('open Card 1')
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(2, 10, 20)] }) })
     rerender(<BoardView />)
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('suspends drag-and-drop while the peek is open and restores it on close', async () => {
@@ -371,10 +371,10 @@ describe('BoardView card peek (#2273)', () => {
   it('never shows with the Archived panel: it closes the peek, and a card click closes it', async () => {
     render(<BoardView />)
     await peekClick('open Card 1')
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'y' })
     expect(await screen.findByTestId('archived-panel')).toBeInTheDocument()
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
     await plainClick('open Card 2')
     expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 2')
     expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
@@ -391,13 +391,13 @@ describe('BoardView card peek (#2273)', () => {
   it('clears the peek when the view leaves the board, so returning does not reopen it', async () => {
     render(<BoardView />)
     await peekClick('open Card 1')
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'b' })
     expect(await screen.findByTestId('swim-20')).toBeInTheDocument()
-    expect(screen.queryByTestId('card-peek-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 
   it('withholds the card context menu while the peek is open and restores it on close', async () => {
@@ -427,7 +427,7 @@ describe('BoardView card peek (#2273)', () => {
     mockBoardContextValue = defaultContext({ board: boardFor('Priya') })
     const { rerender } = render(<BoardView />)
     await peekClick('open Card 1')
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     mockBoardContextValue = defaultContext({ board: boardFor('Sam') })
     rerender(<BoardView />)
     expect(screen.queryByTestId('swim-20')).not.toBeInTheDocument()

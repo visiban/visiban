@@ -142,6 +142,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const reorderBlocked = !!sort;
   // #2699 — admins only, only while a sort is on, never in the phone reorder list.
   const canSave = isAdmin && !!sort && !!onSaveAsBoardOrder && mode !== "reorder";
+  const saveButton = canSave ? (
+    <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(() => triggerRef.current); }}>Save as board order…</button>
+  ) : null;
   const startReorder = () => {
     if (reorderBlocked) return;
     setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
@@ -403,11 +406,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
               ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
               : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-sm:hidden" />}
             <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-              {/* Desktop: Done, then Save. Phone: Save stacked above Done (canvas screens 3 and 8). */}
-              <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0 max-sm:order-last`} onClick={() => close(true)}>Done</button>
-              {canSave && (
-                <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(() => triggerRef.current); }}>Save as board order…</button>
-              )}
+              {/* Desktop: Done, then Save. Phone: Save stacked above Done (canvas screens 3 and 8). The DOM order is the
+                  drawn order in both, so Tab follows the eye (WCAG 2.4.3, #2861): no CSS `order-*` here. */}
+              {isPhone && saveButton}
+              <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
+              {!isPhone && saveButton}
             </div>
           </div>
         </div>

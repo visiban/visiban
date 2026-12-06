@@ -9,20 +9,21 @@ import { CARD as FIXTURE } from '../../e2e/fixtures/board'
 import type { Card } from '../types'
 
 const CARD = FIXTURE as unknown as Card
-const PAD = '[@media(hover:none)]:pr-4'
+// #2892: the selection box is top-left, so the title clears it on the left.
+const PAD = '[@media(pointer:coarse)]:pl-5'
 
-describe('card selection checkbox on a device with no hover (#2347)', () => {
+describe('card selection checkbox on a coarse pointer (#2347)', () => {
   it('is shown, and the title keeps clear of it', () => {
     render(<CardItem card={CARD} onSelect={vi.fn()} />)
-    expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass('[@media(hover:none)]:opacity-100')
+    expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass('[@media(pointer:coarse)]:opacity-100')
     expect(screen.getByText('First task')).toHaveClass(PAD)
   })
 
-  // jsdom has no layout: -5px each side of the 14px padding box measured 24px in Chromium.
-  it('has a 24px hit area on touch', () => {
+  // jsdom has no layout: -15px each side of the 14px padding box is 44px (#2892; it was -5px, 24px).
+  it('has a 44px hit area on coarse pointers, like the more-actions button', () => {
     render(<CardItem card={CARD} onSelect={vi.fn()} />)
     expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass(
-      '[@media(hover:none)]:after:absolute', '[@media(hover:none)]:after:-inset-[5px]', "[@media(hover:none)]:after:content-['']",
+      '[@media(pointer:coarse)]:after:absolute', '[@media(pointer:coarse)]:after:-inset-[15px]', "[@media(pointer:coarse)]:after:content-['']",
     )
   })
 

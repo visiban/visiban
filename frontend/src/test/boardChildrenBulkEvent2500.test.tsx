@@ -798,13 +798,17 @@ describe('BoardView — Children mode shows only the controls it honors (#2370 r
       render(<BoardView />)
       await act(async () => {})
       expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
-      expect(within(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })).getByTestId('active-mark')).toBeInTheDocument()
-      // #2877: an idle segment renders no check or empty slot, and pads by the slot's room instead.
+      // #2763: the active segment is shown by fill alone (no check), and every segment is the same w-24 with its
+      // label centered, so switching never changes the control's width. The group is named "Show on board".
+      expect(screen.getByRole('group', { name: 'Show on board' })).toBe(screen.getByTestId('show-mode'))
+      const active = within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })
       const idle = within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Cards' })
+      expect(active).toHaveAttribute('aria-pressed', 'true')
       expect(idle).toHaveAttribute('aria-pressed', 'false')
-      expect(idle.querySelector('[aria-hidden="true"]')).toBeNull()
-      expect(idle).toHaveClass('px-[1.25rem]')
-      expect(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })).toHaveClass('px-3')
+      expect(screen.getByTestId('show-mode').querySelector('[data-testid="active-mark"], [aria-hidden="true"]')).toBeNull()
+      for (const b of [active, idle]) expect(b).toHaveClass('w-24', 'justify-center')
+      expect(active).toHaveClass('bg-primary')
+      expect(within(screen.getByTestId('show-mode')).queryByText('Show')).toBeNull()
       fireEvent.keyDown(document, { key: 'e' })
       fireEvent.keyDown(document, { key: 'c' })
       await act(async () => {})
@@ -928,6 +932,54 @@ describe('BoardView — the Matrix layout (#1924)', () => {
     } finally {
       liveParams.on = false
       localStorage.clear()
+    }
+  })
+})
+
+describe('BoardView — toolbar DOM order follows the screen (#2861)', () => {
+  // The Show control has its own row above the tabs on a phone and sits after them elsewhere. DOM order must
+  // follow (WCAG 2.4.3), so it moves in the tree instead of being reordered with CSS.
+  it.each([
+    [true, Node.DOCUMENT_POSITION_PRECEDING],
+    [false, Node.DOCUMENT_POSITION_FOLLOWING],
+  ])('places the Show control by viewport (phone: %s)', async (phone, relation) => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: phone && query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+      render(<BoardView />)
+      await act(async () => {})
+      const tabs = screen.getByTestId('view-tab-strip')
+      const show = screen.getByTestId('show-mode')
+      expect(tabs.compareDocumentPosition(show) & relation).toBeTruthy()
+      expect(show.className).not.toContain('order-')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+})
+
+describe('tier 2 board-wide count (#2763)', () => {
+  it('reads "N in progress · none blocked" in tier 2 in Children mode, and is absent in Cards mode', async () => {
+    const total = (blocked: number) => ({ board_total: { in_progress: 1, total: 2, blocked, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null })
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(total(0))
+    try {
+      mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+      mockSearchParams = new URLSearchParams('show=children')
+      const { unmount } = render(<BoardView />)
+      await act(async () => {})
+      const count = within(screen.getByTestId('board-controls')).getByTestId('children-board-total')
+      expect(count).toHaveTextContent(/^1 in progress · none blocked$/)
+      unmount()
+      view.mockResolvedValue(total(1))
+      render(<BoardView />)
+      await act(async () => {})
+      expect(screen.getByTestId('children-board-total')).toHaveTextContent(/^1 in progress · All blocked$/)
+    } finally {
+      view.mockRestore()
+      mockSearchParams = new URLSearchParams()
     }
   })
 })

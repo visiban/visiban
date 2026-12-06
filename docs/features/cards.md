@@ -6,7 +6,7 @@ Add, read, move, and act on cards.
 
 ## Cards
 
-Cards are calm so the urgent ones stand out. The bold title is the text before ` -- ` (a company name, for example) and the text after it is a subtitle at Comfortable density. Only an **overdue** card has a colored (red) border; every other card keeps a neutral border, and priority is read from the card's accessible name and the peek. The status line is the one place a card's status shows: **Overdue Nov 12** (red text, flag icon), **Stale 39d** (amber text, clock icon) or **Due in 3 days** (secondary text, flag icon). Every status carries words and an icon as well as color. **How much metadata appears on each card depends on the board's *Card density* setting** (Comfortable / Standard / Dense; see [Card density](#card-density) below). The assignee avatar sits at the end of the label row. Every [preset](filtering.md#board-presets), including **Classic**, shows this same card face; a preset changes only the density.
+Cards are calm so the urgent ones stand out. The bold title is the text before ` -- ` (a company name, for example) and the text after it is a subtitle at Comfortable density. Only an **overdue** card has a colored (red) border; every other card keeps a neutral border, and priority shows on the card at High and Urgent only (the first chip in the chip row; every priority is also in the card's accessible name and the peek). The status line is the one place a card's status shows: **Overdue Nov 12** (red text, flag icon), **Stale 39d** (amber text, clock icon) or **Due in 3 days** (secondary text, flag icon). Every status carries words and an icon as well as color. **How much metadata appears on each card depends on the board's *Card density* setting** (Comfortable / Standard / Dense; see [Card density](#card-density) below). The assignee avatar sits at the end of the label row. Every [preset](filtering.md#board-presets), including **Classic**, shows this same card face; a preset changes only the density.
 
 ### Card density
 
@@ -16,13 +16,13 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 | Tier | Best for | What appears on the card face |
 |---|---|---|
-| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line (Overdue · Due soon · Stale) under the details, one primary label + `+N` overflow pill, checklist progress, assignee avatar. A due date that is not overdue or due soon is not drawn: a screen reader hears it in the card's name, and the hover peek shows it |
-| **Standard** | Mid-density boards — extra signal without the full wall | Adds a second label, due date (when not folded into the status line), weight pill (when `>1`), attachment count |
-| **Dense** *(default for boards upgraded from 1.0)* | Power users who use every field every day | A single row: the title, a short status (*Overdue*, *Due soon* or *39d*) and the first pinned field with a value, with the assignee avatar at the end. Labels, checklist, attachments, weight, the reference link and the full due date are not drawn. A screen reader hears each of them in the card's name; the hover peek shows the due date, the labels, checklist progress, weight, attachments and the reference link, and the peek sheet and the detail panel show the labels and the due date. Priority, the description icon, the moved-N-days text and the recently-moved dot are not drawn at Dense either |
+| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line (Overdue, Due soon, Stale and the like) under the title, a chip row (priority at High and Urgent, pinned fields and labels, at most 3 chips in total, then `+N`), and a footer: one paperclip count for links and files, checklist progress, weight (only while the board has an active weight limit), the due date and the assignee avatar |
+| **Standard** | Mid-density boards — extra signal without the full wall | The same footer at a tighter budget: up to 2 chips + `+N` and 2 counts, no subtitle; the due date, weight (only under an active weight limit) and the assignee stay |
+| **Dense** *(default for boards upgraded from 1.0)* | Power users who use every field every day | A single row: the title, a short status (*Overdue*, *Due soon* or *39d*) and the first pinned field with a value, with the assignee avatar at the end. Labels, checklist, attachments, the reference link and the full due date are not drawn, and weight shows only under an active weight limit. A screen reader hears each of them in the card's name; the hover peek shows the due date, the labels, checklist progress, weight, attachments and the reference link, and the summary and the detail panel show the labels and the due date. Priority, the description icon, the moved-N-days text and the recently-moved dot are not drawn at Dense either |
 
 <a id="overdue"></a>**Overdue:** a card is overdue when it has a due date, that date is before today, and the card is still open: a card in a done column or an archived card is never overdue, and has no *Due soon* status either. "Today" is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC unless your administrator sets it; see [Instance time zone](../administration/configuration.md#instance-time-zone)), so a card due today is *Due soon* until midnight in that zone, then *Overdue*. The card's Overdue status line and border, the Show chips, the lane counts, the **Overdue** filter and [auto health status](health-status.md) use this rule. Two things still follow your personal time zone: the due date's own label (*Due today*, *Due tomorrow*) and the **Due today** and **Due this week** filters, so around midnight a card can match neither **Overdue** nor **Due today**. The card list's `?overdue=` API filter applies only the date part, as it always has, so combine it with the column and archive filters for the full rule. The due-soon notification skips cards in a done column too.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable it sits on its own row under the card's details; at Standard it shares the row with labels and fields; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. A "Just moved" (within 24 h) cue still appears as a small badge.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable and Standard it is the card's one lead line under the title; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. The card face no longer shows a "Just moved" badge.
 
 ### Show chips
 
@@ -30,7 +30,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 A **Show** row above the column headers has four chips: **All cards**, **Overdue**, **Stale** and **Due soon**, each with the number of cards on the whole board. Click one to hide every card that does not match, in every swimlane and sub-column. The colored squares on a collapsed swimlane use the same colors as the chip swatches. The active chip is shown by bolder text and a blue border, not by color alone. A chip is a quick view rather than a saved filter: it is kept in the page address (`?show=overdue`, `?show=stale` or `?show=due_soon`) so you can share it, it is not remembered between visits, and it combines with the Filter panel. Column counts, WIP meters and lane counts keep counting the whole column or lane. The board totals (swimlanes, columns and cards) are shown at the right of the row. A **Collapse all lanes** button in the same row mirrors the **View** menu's **Collapse all** and **Expand all** items for swimlanes; its label changes to **Expand all lanes** when every lane is collapsed. Screen readers announce "Collapsed all N lanes" or "Expanded all N lanes" when you use it; the **View** menu's swimlane **Collapse all** and **Expand all** items, and the **Expand all swimlanes** button on the strip that appears when lanes are collapsed, announce the same "Collapsed all N lanes" or "Expanded all N lanes" message ("Collapsed all lanes" when the count is not known).
 
-Fields hidden from the card face at Comfortable / Standard (weight, attachment count) still appear on the **card peek** (hover for 600 ms) as a single muted line — `Weight 5 · 3 attachments`. The full detail panel always shows everything.
+Fields the card face omits (for example weight when the board has no active weight limit, and everything Dense drops) still appear on the **card peek** (hover for 600 ms) as a single muted line — `Weight 5 · 3 attachments`. The full detail panel always shows everything.
 
 **Upgrading from 1.0:** existing boards are migrated to **Dense** so they keep their compact density until an admin chooses otherwise. Per-user per-field hide preferences from 1.0 (browser-stored) are silently dropped. The board admin's setting is now the default density for everyone, unless a member sets their own personal override (see below).
 
@@ -42,33 +42,33 @@ Any board member, not just admins, can flip **Use my own density** in **Board Se
 
 Empty cells show a dashed border to indicate they are valid drop targets even when no cards are present.
 
-### Card peek sheet
+### Card summary
+
+<a id="card-peek-sheet"></a>
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its **peek sheet**. A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Show summary** in the card's [actions menu](#card-actions-menu), or press the **Show summary** (eye) button on the card face, which appears on hover or focus and, on touch screens, next to **⋯ More actions**. The peek sheet is a 400 px read-only sheet. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
+Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary** (it replaced the 1.2 peek sheet). A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Summary** in the card's [actions menu](#card-actions-menu), the touch path. The summary is a 400 px sheet that does not trap focus: pinned dropdown and checkbox fields edit in place, **Move to…** moves the card, and **Open card** opens the detail panel. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
 
 - the swimlane name and a **Close** button, then the title and a short description;
 - a banner when the card is overdue (**Was due Nov 12**) or stale (**No movement for 39 days**);
 - **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
-- **Time in each column**: one segmented bar and a list of days per column, with the current column in bold. A column the card visited twice is added up;
-- **History**: the card's moves, including moves between the sub-columns of a stage, newest first, each with a relative time (**39 d ago**) and the exact date and time on hover;
-- **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move** (a column and swimlane picker; shown to people who can edit the card).
+- **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card).
 
-The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the peek to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the peek sheet, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
+The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the summary to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the summary, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
 
 ### Card detail panel
 
 <a id="checklist"></a>
 
-Click a card to open its **detail panel** (from the peek sheet, click **Open card**; focus lands on that button when the peek opens). Where it opens depends on the window width.
+Click a card to open its **detail panel** (from the summary, click **Open card**; focus lands on that button when the summary opens). Where it opens depends on the window width.
 
 - **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), to its right if there is room, otherwise to its left. A small tail on the panel's outer edge points at the card (the panel gets a thin blue outline), and the card gets a thick blue border and ring while it is open. The board is not dimmed. If neither side has room (the panel never covers the swimlane names), the card's column is scrolled off to the side, or the card isn't on the board (for example, it is filtered out or its swimlane is collapsed), the panel opens at the right edge instead. A card scrolled out of view up or down keeps the panel next to its column; the tail then becomes a wedge near the panel's top or bottom corner, pointing up or down toward the card.
 - **641 to 1279 px:** the panel opens at the right edge of the window, over a lightly dimmed board.
 - **640 px and narrower:** the panel fills the screen, with a **‹ Board** button to go back.
 
-**Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, the panel header has a **Dock to edge** button just left of **×**. Click it to keep the panel at the right edge of the window at any width instead of next to the card's column; the button then reads **Open next to card** and shows a short underline bar, a border, and a different icon. Your choice is remembered in this browser and applies to every card you open afterward, including when you switch cards, and to the [peek sheet](#card-peek-sheet) too. The button is not shown at 640 px and narrower, where the panel fills the screen.
+**Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, the panel header has a **Dock to edge** button just left of **×**. Click it to keep the panel at the right edge of the window at any width instead of next to the card's column; the button then reads **Open next to card** and shows a short underline bar, a border, and a different icon. Your choice is remembered in this browser and applies to every card you open afterward, including when you switch cards, and to the [summary](#card-peek-sheet) too. The button is not shown at 640 px and narrower, where the panel fills the screen.
 
 **Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls. It shows the card's column (with the swimlane when the board has more than one), the assignee, and the due date (marked with ⚑ when overdue), followed by any [pinned custom fields](custom-fields.md) that have a value, such as a deal value. A fact that does not apply to the card is left out. Click a fact to jump to its field: the panel switches to **Details** if needed, scrolls the field to the top of the body, and moves keyboard focus to the field (or to the section itself when you can't edit it, for example as a viewer). The column fact opens the same **Move** popover as the Move button; people who cannot move the card see it as plain text. Viewers can use every other fact, because jumping is reading. If the facts need more than two lines, the rest collapse into a **+N** button that expands the row in place. In a window shorter than 720 px the row is limited to one line, so the details keep at least half of the panel; the full-screen panel on a phone keeps two lines.
 
@@ -94,10 +94,10 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 |---|---|
 | Title | Required |
 | Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote); stored as markdown. See [Card Descriptions](card-descriptions.md). |
-| Priority | `low` / `medium` / `high` / `urgent`; read from the card's accessible name and the peek (only overdue cards have a colored border; no density draws a priority badge on the card) |
+| Priority | `low` / `medium` / `high` / `urgent`; High and Urgent draw the first chip in the card's chip row at Comfortable and Standard; every priority is also read from the card's accessible name and the peek (only overdue cards have a colored border) |
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as truncated pills (up to 7 characters) |
-| Due date | Optional date; past dates are disabled in the picker; shown on the card in the status line (for example *Overdue Nov 12* or *Due in 3 days*) with a flag icon; only an overdue card has a colored (red) border |
+| Due date | Optional date; past dates are disabled in the picker; shown in the card's footer at Comfortable and Standard (words, with a flag icon when overdue), and as *Overdue Nov 12* or *Due in 3 days* in the status line when it applies; only an overdue card has a colored (red) border |
 | Weight | Numeric effort estimate (default 1). At Standard [density](#card-density) the card face shows it only when it is above 1 |
 | Checklist | Sub-tasks with checked/unchecked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. A line under the add-item field reads "Steps for this card only."; on a card that can have children it adds "For work with its own workflow on another board, use the Children tab." For work that needs its own workflow, or a check every card in the column needs, see [Breaking work down: which tool?](breaking-work-down.md) |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
@@ -116,7 +116,7 @@ A line under the value says where it came from (for example "checklist item 4 of
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Hover over a card for 600 ms to open a read-only **peek popover** showing the card's description (rendered as markdown), its due date and labels, checklist progress (`done / total`), and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, and it never covers the toolbar or filter row. No interaction is possible inside it; click the card to open its detail panel, or Shift+click it for the [peek sheet](#card-peek-sheet). The popover footer carries the hint "Shift+click for summary".
+Hover over a card for 600 ms to open a read-only **peek popover** showing the card's description (rendered as markdown), its due date and labels, checklist progress (`done / total`), and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, and it never covers the toolbar or filter row. No interaction is possible inside it; click the card to open its detail panel, or Shift+click it for the editable [summary](#card-peek-sheet). The popover footer carries the hint "Shift+Enter to edit · Enter to open".
 
 - The peek is not shown on any card while the card detail panel is open, so it never covers the fields you are editing. Closing the panel does not bring a peek back; hover a card again to see it.
 - The 600 ms delay means casual scrolling and rapid drag-and-drop do not trigger the popover unintentionally.
@@ -128,7 +128,7 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | Mode | Description |
 |---|---|
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
-| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. On a board set to Dense density a priority badge and the recently-moved dot also appear. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
+| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
 
 The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
 
@@ -168,7 +168,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**,
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
 - **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins).
-- **Move earlier** / **Move later** in the card's peek sheet, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
+- **Move earlier** / **Move later** in the card's summary, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.
 
@@ -222,7 +222,7 @@ Right-click the empty space in any board cell to open an inline card creation in
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Right-click a card to act on it without opening it: show its read-only summary (**Show summary**, the touch path to the peek sheet), move it, assign it, set its priority, block it, archive it, and more.
+Right-click a card to act on it without opening it: show its read-only summary (**Summary**, the touch path to the editable summary), move it, assign it, set its priority, block it, archive it, and more.
 
 **How to open it:**
 

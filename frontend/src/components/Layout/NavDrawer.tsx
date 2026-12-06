@@ -138,7 +138,9 @@ export default function NavDrawer({ user }: { user: User }) {
     writeDownstreamPref(next);
   };
   useEffect(() => {
-    if (open) reloadFlows?.();
+    if (!open) return;
+    reloadFlows?.();
+    return () => reloadFlows?.("closed");
   }, [open, reloadFlows]);
   useFlowsPoll(open, reloadFlows);
   const addedNow = useAddedNow(open, flowIndex.down, !!flowsFromPoll);
@@ -305,13 +307,13 @@ export default function NavDrawer({ user }: { user: User }) {
             to={href}
             data-nav-group={node.group.id}
             aria-current={current ? "page" : undefined}
-            className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}
+            className={`group ${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}
             style={depth > 0 ? { paddingLeft: `${0.75 + stepIndentRem(depth)}rem` } : undefined}
           >
             <FolderIcon className="w-4 h-4 text-fg-tertiary" />
             <span className="flex-1 truncate">{node.group.name}</span>
             <span className="sr-only">, group, </span>
-            <span className="text-xs text-fg-tertiary tabular-nums">
+            <span className={`text-xs tabular-nums ${current ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>
               {countBoards(node)}<span className="sr-only">{countBoards(node) === 1 ? " board" : " boards"}</span>
             </span>
           </Link>

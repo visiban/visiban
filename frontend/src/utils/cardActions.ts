@@ -253,7 +253,7 @@ export function cardActionEntries(cards: Card[], ctx: CardActionContext): CardAc
 
   return [
     entry("open", "Open card", single ? undefined : SELECT_ONE_REASON),
-    entry("summary", "Show summary", single ? undefined : SELECT_ONE_REASON),
+    entry("summary", "Summary", single ? undefined : SELECT_ONE_REASON),
     entry("copy-link", "Copy link to card", single ? undefined : SELECT_ONE_REASON),
     // The server refuses a move only for a card assigned to someone else that
     // the user did not create (backend move_card); disabled only when every

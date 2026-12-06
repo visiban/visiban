@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { render, screen } from '@testing-library/react'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import CardItem from '../components/Card/CardItem'
@@ -78,11 +79,6 @@ describe('CardItem — compact vs expanded rendering', () => {
 
   // --- Creation is not a move (#1576) ---
 
-  it('shows "Just moved" for a card moved in the last 24h', () => {
-    const card = makeCard({ last_moved_at: new Date(Date.now() - 60_000).toISOString() })
-    render(<CardItem density="comfortable" card={card} />)
-    expect(screen.getByText('Just moved')).toBeInTheDocument()
-  })
 
   it('does not show "Just moved" when the only movement is the card creation', () => {
     const card = makeCard({
@@ -193,7 +189,7 @@ describe('CardItem — compact vs expanded rendering', () => {
 
   it('weight indicator is shown in expanded mode when weight > 1', () => {
     const card = makeCard({ weight: 5 })
-    render(<CardItem density="standard" card={card} compact={false} />)
+    render(<WeightLimitActiveContext.Provider value><CardItem density="standard" card={card} compact={false} /></WeightLimitActiveContext.Provider>)
     expect(screen.getByTitle('Weight: 5')).toBeInTheDocument()
   })
 
@@ -231,18 +227,7 @@ describe('CardItem — compact vs expanded rendering', () => {
     expect(root.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
   })
 
-  it('recently moved dot is shown in compact mode for cards moved <24h ago', () => {
-    const recentlyMovedAt = new Date(Date.now() - 60_000).toISOString()
-    const card = makeCard({ last_moved_at: recentlyMovedAt, is_stale: false })
-    const { container } = render(<CardItem density="dense" card={card} compact />)
-    expect(container.querySelector('[title="Recently moved"]')).toBeInTheDocument()
-  })
 
-  it('priority badge for medium priority is shown in compact mode', () => {
-    const card = makeCard({ priority: 'medium' })
-    render(<CardItem density="dense" card={card} compact />)
-    expect(screen.getByTitle('Priority: medium')).toBeInTheDocument()
-  })
 
   it('priority badge is not shown for low priority in either mode', () => {
     const card = makeCard({ priority: 'low' })
@@ -354,7 +339,7 @@ describe('CardItem — embedded label changes (#1888)', () => {
   it('re-renders when a label is recolored without its id or name changing', () => {
     const bug = { id: 1, uid: 'lbluid000001', name: 'Bug', color: '#EF4444' }
     const { rerender } = render(<CardItem density="comfortable" card={makeCard({ labels: [bug] })} compact={false} />)
-    const dot = () => screen.getByText('Bug').closest('span') as HTMLElement
+    const dot = () => screen.getByText('Bug').closest('.cf-choice-badge') as HTMLElement
     const before = dot().outerHTML
     rerender(<CardItem density="comfortable" card={makeCard({ labels: [{ ...bug, color: '#00FF00' }] })} compact={false} />)
     expect(dot().outerHTML).not.toBe(before)

@@ -199,3 +199,5 @@ A cue that appears in response to a user filter or setting change (for example "
 - **Editable and removable chips.** A chip that is both editable and removable makes its edit surface, not only its ×, at least 44px tall under `max-sm` (`FilterChip`: `max-sm:min-h-11`).
 - **`aria-haspopup` on an editable chip** is valid only when the chip opens that popup surface. If it redirects focus to another surface, name the destination in the accessible name or omit `aria-haspopup` (a bar chip opens the Filters panel and omits it).
 - **One active fill.** The same selected or active filter uses one fill token across the bar chip and the panel row (`bg-primary-emphasis/10 text-info-on-tint border-info/40`), or the difference is documented here. The non-color cue is the chip's × and the panel row's `font-semibold` plus ActiveMark.
+
+- **A transient visual cue whose meaning a live region already announces is `aria-hidden` (#2892).** The card's arrival word "Moved" is inside the card body, which names the card, so left exposed it would prefix the title for four seconds.

@@ -58,9 +58,9 @@ The column grid is one CSS grid template shared by the header row, every lane's 
 Screenshots: `board-dark.png`, `menus.png`.
 
 - **Tabs:** Board, Summary, Analytics (#2763 removed History). Full history keeps its URL (`?view=history`) and `h`; it opens from the Activity drawer footer's **Full history** button and the `⋯` menu, and while open the tab row ends with a non-interactive "History" location marker. The active tab is bold with a 2px `primary` underline.
-- **Buttons, right-aligned:** Filter, View, Activity, Export (download icon), Settings (gear icon), then the `⋯` kebab. No divider: Row 2 has none. Bordered, 36px tall, icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘⇧E" and "Board settings ⌘," (#2435). A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters.
+- **Two tiers (#2763):** tier 1, on every tab (on a phone, Summary and Analytics keep the tab strip alone, as before): tabs, then the connection status, **Activity**, **Export** (download icon), **Settings** (gear icon), then the `⋯` kebab, all borderless (`text-fg-secondary`, hover fill) and 36px tall with icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘⇧E" and "Board settings ⌘," (#2435). Tier 2, on the Board tab only: the Cards / Children / Matrix switch (equal segments, fill-only active state, `aria-label="Show on board"`), the Children-mode count "**N** in progress · none blocked", then **Filter** and **View**, which stay bordered because they open panels. A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters. No dividers.
 - **Overflow menu:** exactly Full history and Keyboard shortcuts (#2763). #2450's Export board and Board settings items are superseded: Export and Settings stay labeled toolbar buttons (#2435), so the copies only made the menu look like a second Settings. The Activity button is named "Activity and history".
-- **Connection status:** the existing `ConnectionStatus` component, last in the row.
+- **Connection status:** the existing `ConnectionStatus` component, first in tier 1's right-hand group (#2763).
 - **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "\<board\>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
 - **Board status pill:** beside the star in Row 1. Same data and menu as today.
 - **Board search:** in Row 1, centered, a 38px field with placeholder "Search cards, people, labels, fields" and the ⌘K keycap. Off a board the same field reads "Jump to a board or action" (#2473).
@@ -175,16 +175,17 @@ Overdue is the only state with a colored border. Stale and due-soon thresholds a
 
 Screenshot: `board-peek.png`.
 
-Shift+click, Shift+Enter, the card-face Show summary button or the card menu's Show summary opens a 400px sheet over the right side of the board. It does not push the grid. Top to bottom:
+Shift+click, Shift+Enter or the card menu's Summary item opens the **editable summary** (#2892), a 400px non-modal sheet over the right side of the board. It does not push the grid. Top to bottom:
 
 - lane name, close button;
 - title and subtitle;
 - status banner when overdue or stale ("No movement for 39 days", "Was due Nov 12");
 - **Status:** the previous stage, the current stage or sub-columns with the current one marked, and the next stage; then one row per track with its state;
 - **Fields:** every custom field, "Not set" in tertiary text for empty ones, and a note "2 of 8 pinned to the card";
-- **Time in each column:** one segmented bar and a list with days per column, current column bold;
-- **History:** the card's moves, newest first;
-- actions: Open card (primary), Move.
+- pinned dropdown and checkbox fields edit in place; the per-column time and history moved to the opened card;
+- actions: Open card (primary), **Move to…** (with the admin override).
+
+The read-only mode (the pointer resting 600 ms; a touch long-press is planned, #2906) shows the same signals in words with no controls and the hint "Shift+Enter to edit · Enter to open".
 
 Placement, focus return and Escape follow § Card detail sheet placement. Clicking another card swaps the peek (§ Swapping the open card). **Deviation (#2358):** the canvas opens the peek on a plain click; shipped, a plain click or Enter opens the detail panel and the peek is opt-in, because editing is the more frequent reason to click a card. Focus lands on Open card; a never-moved card reads "Never moved". **Deviation (#2391, owner decision 2026-11-19):** the sheet's field list carries a Labels row after Due date ("None" when the card has none), and the hover peek gains Due date and Labels rows too, because the Dense face draws no labels and the Comfortable face draws no on-track due date (#2399).
 
@@ -246,7 +247,7 @@ Screenshot: `components.png`, "Cells and drag and drop".
 
 - No new shortcut keys. Existing board shortcuts and the command palette keep working.
 - Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order.
-- Enter or Space on a card opens the detail panel, Shift+Enter opens the peek; Escape closes it and returns focus to the card.
+- Enter or Space on a card opens the detail panel, Shift+Enter opens the editable summary; Escape closes it and returns focus to the card.
 - The existing keyboard move path gains sub-columns as stops between columns.
 - Every click target here has keyboard parity (§ Click handlers need keyboard parity).
 

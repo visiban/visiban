@@ -39,7 +39,7 @@ The board is a CSS grid with columns on the x-axis and swimlane rows on the y-ax
 - Column headers stay visible when the board scrolls vertically, and the grid scrolls sideways inside its own box when the window is narrow.
 - Columns share the board's width, and the header row, every swimlane and every collapsed swimlane use the same column grid, so columns line up in every row. Below 1240 px of board width, or once a column would get narrower than 160 px (on a board with many columns, or after one column is widened far past the rest), the grid scrolls sideways inside its own box; the page never scrolls sideways. A board nobody has resized splits its width equally; drag a column separator to resize the column to its left (its edge follows the pointer), and the column keeps that width relative to the others (a column dragged to twice the default width stays twice as wide as a default one at any window width). Column widths persist per board in localStorage.
 - On a board wider than the window, each swimlane's header band stays pinned to the left edge while the grid scrolls sideways, so the lane name, its fields and its counts at the right stay in view.
-- Each column header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis when long; the full name is its tooltip), an add-card button, a thin WIP meter and a count line. With no limit the line reads `2 cards` and there is no meter; under a limit it reads `2 / 4` with the meter in the column color; at the limit `4 / 4` with a full meter; over the limit `8 / 6 over` in warning text with a full warning-colored meter. A weight budget that is exceeded adds `Weight 14/10` to the same line.
+- Each column header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis when long; the full name is its tooltip), an add-card button, a thin WIP meter and a count line. With no limit the line reads `2 cards` and there is no meter; under a limit it reads `2 / 4` with the meter in the column color; at the limit `4 / 4` with a full meter; over the limit `8 / 6 over` in warning text with a full warning-colored meter. A weight budget that is exceeded adds `Weight 14 / 10` to the same line.
 - When enforcement is enabled, moves into a full column are blocked (`409` error); board admins (or the card's assignee, when enabled) can override with `?force=true` (soft) or are denied entirely under hard mode.
 
 ### Adding a card to a cell
@@ -54,13 +54,19 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 ### Board toolbar layout
 
-The board toolbar (Row 2) is one row that wraps onto a second line on narrow screens instead of scrolling sideways. From left to right it holds:
+The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow screens instead of scrolling sideways.
+
+**Tier 1** is the board as a whole. It shows on every tab on a desktop; on a phone the Summary and Analytics tabs draw no buttons, only the tab strip. From left to right it holds:
 
 - **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
+- The **connection status**, placed before Activity. A healthy connection is a quiet dot; on a phone it is drawn only when the connection is not healthy
+- **Activity**, then **Export** and **Settings** where you are allowed to use them
+- The overflow menu (`...`), which ends the row
+
+**Tier 2** holds the controls of the tab you are on. On the Board tab these are:
+
 - **Filters** button, which opens the [Filter panel](filtering.md#filter-panel) (press `f` to toggle the filter bar instead)
 - **View** button, which opens the View menu
-- **Activity** button, which opens the activity drawer
-- The overflow menu (`...`) and the connection status, always visible
 
 **View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
@@ -177,7 +183,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 ## Real-time indicator
 
-The board toolbar shows a **ConnectionStatus** indicator in the top-right corner:
+The board toolbar shows a **ConnectionStatus** indicator in the toolbar, just before **Activity**:
 
 - **Healthy** — quiet: a small dot with the word "Live" (visible at wider viewports)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
@@ -270,7 +276,7 @@ Each link opens that topic's section on its own page.
 - <a id="card-density"></a>[Card density](cards.md#card-density)
 - <a id="show-chips"></a>[Show chips](cards.md#show-chips)
 - <a id="personal-density-override"></a>[Personal density override](cards.md#personal-density-override)
-- <a id="card-peek-sheet"></a>[Card peek sheet](cards.md#card-peek-sheet)
+- <a id="card-peek-sheet"></a>[Card summary](cards.md#card-peek-sheet)
 - <a id="card-detail-panel"></a>[Card detail panel](cards.md#card-detail-panel)
 - <a id="card-peek"></a>[Card peek](cards.md#card-peek)
 - <a id="drag-and-drop"></a>[Drag and drop](cards.md#drag-and-drop)

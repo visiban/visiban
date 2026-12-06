@@ -298,3 +298,7 @@ dispositioned. It gets its own ledger line, so gate yield can be measured separa
 `n/a` means the fix round was docs, tests, comments, or changelog only; `skipped` means it
 applied and the user declined it. Never loop: findings from this pass are fixed and the
 branch is pushed.
+
+A fix-diff re-check run by `/fix-mr` to turn a red job green is marked with a `fix-mr` item
+in the parenthetical (`(model: sonnet; fix-mr; blocking 0)`) so a reader can tell it from
+the branch's own audit (`.claude/skills/fix-mr/SKILL.md`, *Tier 2 / 3*).

@@ -83,7 +83,7 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       heading: "Cards",
       rows: [
         { key: "Enter / Space", description: "Open the focused card's detail panel" },
-        { key: `Shift+click / ${shiftEnter}`, description: "Show the focused or clicked card's read-only summary (peek)" },
+        { key: `Shift+click / ${shiftEnter}`, description: "Open the focused or clicked card's editable summary" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
         { key: "Esc", description: "In an open card, cancel the open edit or prompt, then close the card" },
         { key: modEnter, description: "In the override reason box, submit the reason" },

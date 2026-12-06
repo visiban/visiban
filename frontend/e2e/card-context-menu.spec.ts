@@ -62,10 +62,10 @@ test.describe('card context menu', () => {
     await page.keyboard.press('Shift+F10')
     const menu = page.getByRole('menu', { name: `Card actions: ${CARD.title}` })
     await expect(menu).toBeVisible()
-    // Typeahead cycles forward from the focused item: "s" lands on Show summary
+    // Typeahead cycles forward from the focused item: "s" lands on Summary
     // (#2358), and a second "s" on Set priority.
     await page.keyboard.press('s')
-    await expect(menu.getByRole('menuitem', { name: /Show summary/ })).toBeFocused()
+    await expect(menu.getByRole('menuitem', { name: /Summary/ })).toBeFocused()
     await page.keyboard.press('s')
     await expect(menu.getByRole('menuitem', { name: /Set priority/ })).toBeFocused()
     // …and only the menu: the bare-letter S (Summary view) did not fire.

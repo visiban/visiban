@@ -508,8 +508,8 @@ describe("Card face parent line (#1104)", () => {
   it("shows the parent title above the title, in link color", () => {
     render(<CardItem card={makeCard({ parent: visibleParent })} />);
     const line = screen.getByTestId("card-parent-line");
-    expect(line).toHaveTextContent("Parent: Initech: security review");
-    expect(line).toHaveClass("text-info", "truncate");
+    expect(line).toHaveTextContent("Initech: security review");
+    expect(line).toHaveClass("text-info", "break-words");
   });
 
   it("shows only the shared string with a lock for a hidden parent", () => {
@@ -531,7 +531,8 @@ describe("Card face parent line (#1104)", () => {
   it("reserves the controls' width on the parent line at coarse pointers, like the title", () => {
     render(<CardItem card={makeCard({ parent: visibleParent })} onClick={vi.fn()} onOpenMenu={vi.fn()} />);
     const line = screen.getByTestId("card-parent-line");
-    expect(line).toHaveClass("[@media(pointer:fine)]:pr-14", "[@media(pointer:coarse)]:group-focus-within:pr-28");
+    expect(line).toHaveClass("[@media(pointer:coarse)]:group-focus-within:pr-28");
+    expect(line.className).not.toContain("pointer:fine");
   });
 
   it("re-renders when only the parent changes", () => {

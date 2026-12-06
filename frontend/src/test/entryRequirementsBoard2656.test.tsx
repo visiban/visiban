@@ -58,12 +58,12 @@ describe('card face line', () => {
   })
 
   it.each([
-    ['stale', 20.5, 'text-warning-on-tint'],
-    ['stale2x', 30.5, 'text-danger-on-tint'],
-    ['stale3x', 45.5, 'text-danger-on-tint'],
-  ] as const)('on a %s tint takes the stage tone, not a bare warning-on-tint (ux-review)', (_stage, idle, tone) => {
-    // Amber on-tint measures 3.94:1 on the red 3x stage, so the line follows
-    // urgencyBadgeToneClass("warning", stage) like the status line beside it.
+    ['stale', 20.5],
+    ['stale2x', 30.5],
+    ['stale3x', 45.5],
+  ] as const)('on a %s card the stale lead wins and the unmet entry is a spoken secondary (#2892)', (_stage, idle) => {
+    // One lead signal (#2892): Stale outranks the unmet entry requirement, which drops to a glyph and is
+    // spoken as "Also has unmet entry requirements"; the lead line carries the stage tone.
     const at = new Date(Date.now() - idle * 86_400_000).toISOString()
     render(
       <CardItem
@@ -71,9 +71,9 @@ describe('card face line', () => {
         entryUnmet={2} staleness_threshold_days={14} stale_warning_pct={50}
       />,
     )
-    const line = screen.getByTestId('card-entry-unmet')
-    expect(line.className).toContain(tone)
-    if (tone === 'text-danger-on-tint') expect(line.className).not.toContain('text-warning-on-tint')
+    expect(screen.queryByTestId('card-entry-unmet')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-status-line')).toHaveTextContent(/Stale/)
+    expect(screen.getByTestId('card-secondary-sr')).toHaveTextContent('Also has unmet entry requirements')
   })
 
   it('singular, and "Overridden · N unmet" when entry_override_at is set', () => {
@@ -90,10 +90,10 @@ describe('card face line', () => {
     expect(line).toHaveTextContent('Overridden, Entry requirements: 2 unmet')
   })
 
-  it('standard density shows it inline in the metadata row', () => {
+  it('standard density shows it as the lead in the attention row (#2892)', () => {
     render(<CardItem card={makeCard()} entryUnmet={3} density="standard" />)
     expect(screen.getByTestId('card-entry-unmet')).toHaveTextContent('3 requirements unmet')
-    expect(screen.queryByTestId('card-status-row')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-status-row')).toContainElement(screen.getByTestId('card-entry-unmet'))
   })
 
   it('hidden at 0 and on the compact layout', () => {

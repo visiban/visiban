@@ -407,6 +407,7 @@ describe('card metadata on an aging tint (#1844)', () => {
   it('every non-text utility on a rebound token is listed with a reason', () => {
     const intended = new Set([
       'border-fg-tertiary', // dotted quick-edit underline under a chip value: follows the rescoped text tone
+      'outline-info', // arrival cue dashed outline on the card root (#2892), outside the metadata row; a non-text mark
       'ring-info', // transient context-menu target outline on the card root (#2059), outside the metadata row
       'bg-info', // context-target bg-info/10 fill on the card root (CardItem), outside the metadata row (and dropped under a tint)
       'border-info', // CardChildrenRollup Doing segment outline (#2210): a >=3:1 non-text mark (5.75 dark / 5.17 light on the card), drawn in the footer, not the metadata row

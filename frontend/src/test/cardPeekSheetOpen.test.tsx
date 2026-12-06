@@ -57,25 +57,25 @@ describe('card hover peek with the detail sheet open (#1918)', () => {
     const props = baseProps()
     const { rerender } = render(<BoardCell {...props} currentCardId={1} />)
     const other = await hoverCard('Card 2')
-    expect(screen.queryByText(/Click to open/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Shift\+Enter to edit/)).not.toBeInTheDocument()
 
     // Closing the sheet does not re-show the peek for the card still under the pointer.
     rerender(<BoardCell {...props} currentCardId={null} />)
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByText(/Click to open/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Shift\+Enter to edit/)).not.toBeInTheDocument()
 
     fireEvent.mouseLeave(other)
     await hoverCard('Card 2')
-    expect(screen.getByText(/Click to open/)).toBeInTheDocument()
+    expect(screen.getByText(/Shift\+Enter to edit/)).toBeInTheDocument()
   })
 
   it('unmounts a visible peek when a card becomes selected', async () => {
     const props = baseProps()
     const { rerender } = render(<BoardCell {...props} currentCardId={null} />)
     await hoverCard('Card 2')
-    expect(screen.getByText(/Click to open/)).toBeInTheDocument()
+    expect(screen.getByText(/Shift\+Enter to edit/)).toBeInTheDocument()
     rerender(<BoardCell {...props} currentCardId={1} />)
-    expect(screen.queryByText(/Click to open/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Shift\+Enter to edit/)).not.toBeInTheDocument()
   })
 })
 

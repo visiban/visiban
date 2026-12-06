@@ -50,62 +50,37 @@ describe('CardItem keyboard open (#2273)', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it('passes peek for Shift+Enter, Shift+click and the Show summary button (#2358)', () => {
+  it('passes peek (the editable summary) for Shift+Enter and Shift+click (#2892)', () => {
     const onClick = vi.fn()
-    const { container, getByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
+    const { container, queryByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
     fireEvent.keyDown(face(container), { key: 'Enter', shiftKey: true })
     expect(onClick).toHaveBeenLastCalledWith({ peek: true })
     fireEvent.click(face(container), { shiftKey: true })
     expect(onClick).toHaveBeenLastCalledWith({ peek: true })
     fireEvent.click(face(container))
     expect(onClick).toHaveBeenLastCalledWith(undefined)
-    onClick.mockClear()
-    const btn = getByRole('button', { name: 'Show summary' })
-    expect(btn).toHaveAttribute('title', 'Show summary (Shift+click)')
-    fireEvent.click(btn)
-    expect(onClick).toHaveBeenCalledTimes(1)
-    expect(onClick).toHaveBeenCalledWith({ peek: true })
+    // The Show summary button is gone: the touch path is the card menu's Summary item.
+    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
   })
 
-  it('presses on Show summary neither open the card nor start a drag (#2358)', () => {
-    const onClick = vi.fn()
-    const { getByRole } = render(<CardItem card={makeCard()} onClick={onClick} onOpenMenu={() => {}} />)
-    const btn = getByRole('button', { name: 'Show summary' })
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    fireEvent.pointerDown(btn)
-    fireEvent.mouseDown(btn)
-    fireEvent.touchStart(btn)
-    expect(onClick).not.toHaveBeenCalled()
-    expect(dnd.onMouseDown).not.toHaveBeenCalled()
-  })
-
-  it('reserves title padding at fine pointers without waiting for hover (#2358)', () => {
+  it('reserves no title padding at fine pointers: the controls overlay the card padding (#2892)', () => {
     const { container, rerender } = render(<CardItem card={makeCard()} onClick={() => {}} onOpenMenu={() => {}} />)
     const title = () => container.querySelector('p.leading-snug') as HTMLElement
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
-    expect(title().className).not.toContain('group-hover:pr-14')
-    // The menu is dropped while a sheet is open; the padding must stay so titles do not re-wrap.
+    expect(title().className).not.toContain('pointer:fine')
+    expect(title().className).not.toMatch(/(^|\s)pr-14(\s|$)/)
+    expect(title().className).toContain('[@media(pointer:coarse)]:pr-11')
     rerender(<CardItem card={makeCard()} onClick={() => {}} />)
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
+    expect(title().className).not.toContain('pointer:fine')
     rerender(<CardItem card={makeCard()} overlay />)
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
-    rerender(<CardItem card={makeCard()} onClick={() => {}} readOnly />)
-    expect(title().className).not.toContain('[@media(pointer:fine)]:pr-14')
+    expect(title().className).not.toContain('pointer:fine')
   })
 
-  it('dense density reserves the space on the row, not the title (#2358)', () => {
+  it('dense row reserves nothing at fine pointers (#2892)', () => {
     // Publish the Default preset as BoardView does; the dense row is the only dense face (#2279).
     act(() => publishActivePreset({ boardId: 7, activePresetId: 'default', modified: false }))
     const { container, getByTestId } = render(<CardItem card={makeCard()} boardId={7} onClick={() => {}} density="dense" />)
-    expect(getByTestId('card-dense-row').className).toContain('[@media(pointer:fine)]:pr-12')
+    expect(getByTestId('card-dense-row').className).not.toContain('pointer:fine')
     expect((container.querySelector('p.leading-snug') as HTMLElement).className).not.toContain('pr-14')
     act(() => publishActivePreset(null))
-  })
-
-  it('has no Show summary button without a menu, and none on a read-only card', () => {
-    const { queryByRole, rerender } = render(<CardItem card={makeCard()} onClick={() => {}} />)
-    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
-    rerender(<CardItem card={makeCard()} onClick={() => {}} onOpenMenu={() => {}} readOnly />)
-    expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
   })
 })

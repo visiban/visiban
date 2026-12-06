@@ -27,7 +27,7 @@ Some entries say more:
 - " · Assigned by" appears only on assignee overrides, and names whoever had assigned the card at that moment. It is left out on admin overrides, older and imported entries, and once that account is deleted.
 - When a stage's settings change removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
 - A move that enters a stage past its first sub-column says so on the column move entry ("entered at sub-column 3").
-- The [card peek sheet](cards.md#card-peek-sheet) lists the same sub-column moves.
+- The opened card lists the same sub-column moves.
 
 ### Tabs, counts and the last-activity line
 

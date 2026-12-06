@@ -316,7 +316,7 @@ wait on nothing, and page-wide queries too slow for the timeout):
   Tab, not the loop's own test.
 - [ ] **Wait for what the next line asserts (#2608).** A `findBy*` for text the first render already
   shows (a column name in a status strip) waits on nothing; the lines after it race the fetch.
-  Wait for the fetched state itself (`No history yet.`), as `cardPeekSheet.test.tsx` does.
+  Wait for the fetched state itself (`No history yet.`), as `cardSummary.test.tsx` does.
 - [ ] **Keep a large fixture cheap (#2608).** A page-wide `getByRole` or `getByLabelText` walks the
   whole document, and every extra row is also rendered on each update; a test on a 50-row Users
   page can pass locally and exceed the 5 s timeout on a loaded runner. Query `within()` the form

@@ -89,7 +89,7 @@ describe('CardContextMenu', () => {
     expect(item(/Delete card…/)).toHaveClass('focus:ring-danger-emphasis')
     expect(item(/Open card/)).toHaveFocus()
     expect(within(item(/Open card/)).getByText('Enter')).toBeInTheDocument()
-    expect(within(item(/Show summary/)).getByText('Shift+Enter')).toBeInTheDocument()
+    expect(within(item(/Summary/)).getByText('Shift+Enter')).toBeInTheDocument()
   })
 
   it('shows Unblock card for a manually blocked card', () => {
