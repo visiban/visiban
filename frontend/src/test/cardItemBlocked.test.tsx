@@ -53,9 +53,11 @@ describe('CardItem — blocked indicator (#1149)', () => {
     expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent(density === 'dense' ? /^Blocked$/ : 'Blocked · Waiting on customer')
   })
 
-  it('renders in the compact layout too', () => {
+  it('renders in the compact layout too, as the short word with the full label in its name (#2906)', () => {
     render(<CardItem card={makeCard(manual)} density="standard" compact />)
-    expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent('3d')
+    const ind = screen.getByTestId('card-blocked-indicator')
+    expect(ind).toHaveTextContent(/^Blocked$/)
+    expect(ind.getAttribute('aria-label')).toBeTruthy()
   })
 
   it('still shows Blocked on the face with the Relations section off (#2891)', () => {

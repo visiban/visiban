@@ -1,7 +1,7 @@
-import { Fragment, useId, useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
+import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, memo } from "react";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
-import CardChildrenRollup, { CardChildrenRollupSkeleton } from "./CardChildrenRollup";
+import { CardChildrenCount, CardChildrenCountSkeleton } from "./CardChildrenRollup";
 import { useRollupLoading } from "./rollupLoading";
 import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSuffix";
@@ -10,9 +10,10 @@ import { useDraggable } from "@dnd-kit/core";
 import type { Card, CardDensity, CustomFieldDefinition } from "../../types";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
-  blockedElapsedMs, blockedIndicatorLabel, formatBlockedDuration, isCardBlocked, isManuallyBlocked,
+  blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
 } from "../../utils/blockedState";
 import Avatar from "../Common/Avatar";
+import { getInitials } from "../Common/avatarText";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
 import { agingReference, agingTint, formatAgingTooltip, staleBadgeToneClass, urgencyBadgeToneClass } from "../../utils/agingTint";
 import AgingCue from "./AgingCue";
@@ -25,13 +26,12 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { chipValueText, explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, parseMultiSelect, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase, withCustomFieldValue } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { updateCard } from "../../api/cards";
 import { PROVIDER_LABELS, isHttpUrl } from "../../utils/externalRef";
 import ExternalRefGlyph from "./ExternalRefGlyph";
-import { colorChipStyle } from "../../utils/colorContrast";
 import type { CardMenuAnchor } from "./CardContextMenu";
 import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
@@ -39,7 +39,9 @@ import { isDimensionField, trackStateLabel, type CardTrackState } from "../../ut
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
-import { fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { chipValueFits, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { measureTextPx } from "../../utils/textWidth";
+import { useContentWidth } from "../../hooks/useContentWidth";
 
 
 
@@ -510,12 +512,43 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // assignee at the end). Everything else Dense used to carry moves to the hover peek.
   const rollupLoading = useRollupLoading(card.id);
   const denseRow = !compact && density === "dense";
+  // #2906: Dense and the compact layout are both one row: glyph + short word + secondary glyphs, then
+  // weight and owner (the budget table in #2892). The compact layout has no pinned-field slot.
+  const oneRow = denseRow || compact;
+  // #2910: the width a pinned chip's value is reserved against: the card body's content box, or the
+  // Dense row (the container its 30% field slot is measured in). 0 = unknown (before layout, jsdom).
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Observed only on a card with a populated pinned value: a ghost's "—" always fits, so a card
+  // without values needs no ResizeObserver (boards of 100+ cards, regression-check).
+  const hasPinnedValue = !compact && customFieldDefinitions.some((d) => d.show_on_card && card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
+  const fitWidth = useContentWidth(bodyRef, hasPinnedValue, denseRow ? '[data-testid="card-dense-row"]' : null);
+  // #2910: at Dense the field slot gets what the lead, glyphs, weight and owner leave of the right-hand
+  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. The glyphs, weight and owner never shrink; the planned
+  // and entry spans are `min-w-0 truncate` and give way first. Their measured width (plus the flex gaps) is the same
+  // whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
+  const [denseOthersPx, setDenseOthersPx] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: it only sets state when the measured number changed (see the end of the effect)
+  useLayoutEffect(() => {
+    if (!denseRow || !hasPinnedValue) return;
+    const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
+    const wrap = row?.parentElement;
+    if (!row || !wrap) return;
+    const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.testid !== "card-dense-field" && el.dataset.testid !== "card-dense-field-sr" && !el.classList.contains("sr-only"));
+    const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
+    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
+    // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
+    const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
+    setDenseOthersPx((prev) => (prev === next ? prev : next));
+    // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
+    // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
+    // measured number changed, so a stable row settles after one extra pass and never loops.
+  });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
   const selectionPad = `${onSelect ? " [@media(pointer:coarse)]:pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
-  const RowWrap: React.ElementType = denseRow ? "div" : Fragment;
+  const RowWrap: React.ElementType = oneRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
   // value, else the first pinned field as a dashed ghost (#2193), so an unset
   // dropdown or checkbox can still be set from the card face without a second row.
@@ -527,7 +560,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   })();
   // The Dense row ends with weight and owner (#2892); the full faces draw the owner last in the footer;
   // the compact layout keeps the absolutely-positioned bottom-right avatar (#1411).
-  const avatarInRow = denseRow;
+  const avatarInRow = oneRow;
   const AvatarWrap: React.ElementType = avatarInRow ? "div" : Fragment;
   // The overdue rule (#2313): finished work (a Done column, or archived) is never overdue.
   const cardClosed = inDoneColumn || !!card.archived_at;
@@ -551,9 +584,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // at every density: a text line under the metadata at Comfortable, inline in
   // the row at Standard, a short form at Dense. The compact layout keeps the
   // AgingCue glyph and has no status line.
-  const statusUrgency = !compact
-    ? classifyCardUrgency({ due_date: activeDue, closed: cardClosed, is_stale: card.is_stale && !inDoneColumn, last_moved_at: null }, urgencyNow)
-    : null;
+  // The compact layout's stale signal stays the AgingCue glyph before the title (#1843), so its lead
+  // never takes the stale rung (one stale glyph per card, not two).
+  const statusUrgency = classifyCardUrgency({ due_date: activeDue, closed: cardClosed, is_stale: !compact && card.is_stale && !inDoneColumn, last_moved_at: null }, urgencyNow);
   const status = statusUrgency && (statusUrgency.kind === "overdue" || statusUrgency.kind === "due-soon" || statusUrgency.kind === "stale")
     ? buildCardStatusLine({
         kind: statusUrgency.kind as CardStatusKind,
@@ -565,10 +598,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       })
     : null;
   // #2371: the planned-child line, only when there is no overdue, due-soon or stale line.
-  const planned = !compact && !status && !cardClosed
+  const planned = !status && !cardClosed
     ? buildPlannedStatusLine(card, todayInTimezone(instanceTimezone(), new Date(urgencyNow)), sections.due_date)
     : null;
   // #2656: the entry-requirements line sits after the status, in the same row.
+  // The compact layout never draws the entry line (its one row is unchanged); the full faces keep it and the lock glyph.
   const showEntry = !compact && entryUnmet > 0;
   // #2892: one lead signal (the ladder in cardAttention.ts); the rest are secondary glyphs in their home slots.
   const attention = buildAttention({
@@ -604,6 +638,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     // `dueInfo.label` already starts with "Due" ("Due tomorrow", "Due 01/15/2099").
     if (dueInfo) parts.push(dueInfo.label);
     if (externalRef) parts.push(`${PROVIDER_LABELS[externalRef.provider] ?? externalRef.provider} ${externalRef.ref}`);
+    // #2906: Dense draws no counts, so the child rollup is spoken here (its bar is in the summary).
+    if (card.children_rollup?.visible && card.children_rollup.total > 0) parts.push(`Children: ${card.children_rollup.done} of ${card.children_rollup.total} done`);
     return parts.length > 0 ? `, ${parts.join(". ")}` : "";
   })();
   // Wherever the stale line is not on the card face, the title carries the AgingCue stage glyph instead,
@@ -677,7 +713,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
-      {density === "dense" ? (
+      {oneRow ? (
         <>
           {status.shortSrPrefix && <span className="sr-only">{status.shortSrPrefix}</span>}
           {status.shortText}
@@ -693,9 +729,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       // A column name is user text of any length: the line truncates and carries the full text in `title`, and
       // Dense shows the short form (#2371 ux-review).
       title={planned.text}
-      className={`min-w-0 max-w-full ${density === "dense" ? "truncate" : "break-words"} text-xs font-semibold ${planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary"}`}
+      className={`min-w-0 max-w-full ${oneRow ? "truncate" : "break-words"} text-xs font-semibold ${planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary"}`}
     >
-      {density === "dense" ? planned.shortText : planned.text}
+      {oneRow ? planned.shortText : planned.text}
     </span>
   ) : null;
 
@@ -703,10 +739,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-entry-unmet"
       data-overridden={card.entry_override_at ? "true" : undefined}
-      className={`min-w-0 ${density === "dense" ? "truncate" : "break-words"} text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
+      className={`min-w-0 ${oneRow ? "truncate" : "break-words"} text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
       title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
     >
-      {density === "dense" ? (
+      {oneRow ? (
         <>
           <span className="sr-only">{card.entry_override_at ? "Overridden, " : ""}Entry requirements: </span>
           {entryFaceText(entryUnmet, !!card.entry_override_at, true)}
@@ -729,7 +765,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       <svg className="w-3 h-3 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
       </svg>
-      <span className="min-w-0">{density === "dense" ? lead.shortText : lead.text}</span>
+      <span className="min-w-0">{oneRow ? lead.shortText : lead.text}</span>
     </span>
   ) : null;
   // The lead, as words (#2892): the one place the status shows at every tier.
@@ -758,7 +794,15 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   ) : null;
   // Owner always last; the unassigned marker is an 18px dashed circle (#2892).
   const ownerNode = card.assignee ? (
-    <Avatar user={card.assignee} size="xs" className="shrink-0" />
+    compact ? (
+      // #2906: the compact layout shows the owner's initials as text, not the 20px avatar.
+      <span data-testid="card-owner-initials" title={card.assignee.display_name || card.assignee.username} className="text-xs font-semibold text-fg-secondary shrink-0">
+        <span aria-hidden="true">{getInitials(card.assignee)}</span>
+        <span className="sr-only">{`Assigned to ${card.assignee.display_name || card.assignee.username}`}</span>
+      </span>
+    ) : (
+      <Avatar user={card.assignee} size="xs" className="shrink-0" />
+    )
   ) : (
     <span data-testid="card-unassigned" className="inline-block w-[18px] h-[18px] rounded-full border border-dashed border-line-strong shrink-0">
       <span className="sr-only">Unassigned</span>
@@ -813,6 +857,47 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                     </span>
                   );
                 })();
+  // The full "Name: value" a pinned chip stands for, for +N's `title` and words (#2910).
+  const pinnedChipText = (def: CustomFieldDefinition): string => {
+    const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+    if (!entry || entry.value === "") return `${def.name}: not set`;
+    return `${def.name}: ${isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat) : entry.value}`;
+  };
+  // #2910: the value-width reservation. A chip whose value cannot render whole (in the row; at Dense,
+  // in the 30% field slot) is dropped into +N (Dense: into the row's spoken words), never clipped to
+  // a fragment. The name gives way first, by layout: the value span never shrinks.
+  const pinnedValueFits = (def: CustomFieldDefinition): boolean => {
+    if (fitWidth <= 0) return true;
+    const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
+    if (!entry || entry.value === "") return true; // a ghost's value is "—"
+    const value = entry.value;
+    const valid = isValidForType(def, value);
+    // A URL chip shows its host (#1390) and a multi-select its first two entries and its own +N (#1391):
+    // both are measured whole, never cut to a fragment (#2910). An entry or host that cannot fit drops the chip into +N.
+    if (valid && def.field_type === "url") {
+      const normalized = normalizeUrl(value);
+      const hostText = normalized.ok && isHttpUrl(normalized.url) ? urlDisplayHostname(normalized.url) : value;
+      return chipValueFits(measureTextPx(hostText, 400), 0, denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth);
+    }
+    if (valid && def.field_type === "multi_select") {
+      const entries = parseMultiSelect(value);
+      const shown = entries.slice(0, 2);
+      const hidden = entries.length - shown.length;
+      // Each entry is a chip (px-1.5 = 12) with gap-1 (4) between items; the cap is the chip's own 14rem.
+      const entriesPx = shown.reduce((n, e) => n + measureTextPx(e, 400) + 12, 0) + (shown.length - 1) * 4 + (hidden > 0 ? measureTextPx(`+${hidden}`, 400) + 4 : 0);
+      const cap = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+      return chipValueFits(entriesPx, 0, Math.min(cap, 224));
+    }
+    const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
+    const faceText = valid && def.field_type === "number"
+      ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
+      : displayText;
+    // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
+    const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
+    // Dense: the smaller of the 30% share and what the right-hand wrapper (60% of the row) has left.
+    const available = denseRow ? Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx)) : fitWidth;
+    return chipValueFits(measureTextPx(faceText), extra, available);
+  };
 const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
                   const populated = entry && entry.value !== "";
@@ -851,7 +936,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                           }
                         } : undefined}
                         aria-label={interactive ? `${def.name}: not set. Press Enter to ${def.field_type === "checkbox" ? "set it to Yes" : "edit"}.` : undefined}
-                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden min-w-[3.5rem] max-w-[10rem] [@media(pointer:coarse)]:min-h-11 text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                        className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-dashed border-line overflow-hidden max-w-full [@media(pointer:coarse)]:min-h-11 text-fg-tertiary ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                         title={`${def.name}: not set`}
                       >
                         <span className="truncate min-w-0">{def.name}</span>
@@ -915,7 +1000,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                       // quick edit.
                       aria-label={interactive ? `${def.name}: ${displayText}${phrase ? `, ${phrase}` : ""}. Press Enter to ${def.field_type === "checkbox" ? "toggle" : "edit"}.` : undefined}
                       data-threshold-level={level === "none" ? undefined : level}
-                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden [@media(pointer:coarse)]:min-h-11 ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-[10rem] min-w-[3.5rem]"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
+                      className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden [@media(pointer:coarse)]:min-h-11 ${multiEntries ? "max-w-[14rem] min-w-[4rem]" : "max-w-full"} ${interactive ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
                       title={phrase ? `${def.name}: ${displayText} (${phrase})` : `${def.name}: ${displayText}`}
                     >
                       {dot}
@@ -930,35 +1015,36 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         // quick-edit type, so the chip itself is inert and
                         // the link stops propagation so it neither opens the
                         // card nor starts a dnd-kit drag.
-                        <CustomFieldLink value={value} variant="host" maxHostChars={16} stopPropagation />
+                        <CustomFieldLink value={value} variant="host" className="shrink-0 whitespace-nowrap" stopPropagation />
                       ) : multiEntries ? (
                         // #1391: read-only here (no quick edit, no dotted
                         // underline) — a multi-select is edited in card detail.
-                        <MultiSelectChips entries={multiEntries} definition={def} max={2} />
+                        <MultiSelectChips entries={multiEntries} definition={def} max={2} whole />
                       ) : colorKey ? (
                         // The quick-edit hint stays on a tinted badge, as a
                         // dotted text underline in the badge's own fg
                         // (currentColor) — a border would grow the badge and
                         // a fixed gray would vanish on some tints.
-                        <ChoiceBadge colorKey={colorKey}>
+                        <ChoiceBadge colorKey={colorKey} className="shrink-0">
                           {interactive ? (
                             <span className="underline decoration-dotted underline-offset-2" data-quick-edit-hint>
-                              {chipValueText(def, displayText, 16)}
+                              {displayText}
                             </span>
-                          ) : chipValueText(def, displayText, 16)}
+                          ) : displayText}
                         </ChoiceBadge>
                       ) : (
                         <>
                           <ThresholdMark level={level} direction={def.threshold_direction ?? ""} />
                           <span
-                            className={`truncate ${isNumber ? "shrink-0 max-w-full" : "min-w-0"} ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
+                            // #2910: the value is whole or the chip is not drawn (`pinnedValueFits`), so it never shrinks or clips.
+                            className={`shrink-0 whitespace-nowrap ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}
                             data-testid={isNumber ? "card-field-number" : undefined}
                             // A compacted number ($33k) is spoken in full ($33,000) by
                             // the sr-only twin below; `title` alone never reaches
                             // keyboard, touch or most screen readers (#2387).
                             aria-hidden={faceText !== displayText ? true : undefined}
                           >
-                            {chipValueText(def, faceText, 16)}
+                            {faceText}
                           </span>
                           {faceText !== displayText && <span className="sr-only" data-testid="card-field-number-sr">{displayText}</span>}
                         </>
@@ -967,17 +1053,19 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     </span>
                   );
 };
+  const denseField = denseFieldId === null ? null : pinnedFields.find((d) => d.id === denseFieldId) ?? null;
+  const denseFieldFits = !!denseField && pinnedValueFits(denseField);
   // One-row faces: Dense and the compact layout. The full faces use the slots below.
-  const hasMetadataRow = denseRow || (compact && (!!card.assignee || isCardBlocked(card) || showWeight));
+  const hasMetadataRow = oneRow;
 
   // Slot 4, chips (#2892): priority (High and Urgent only) -> pinned fields -> labels -> +N, cut to the tier's budget.
   const fullFace = !compact && !denseRow;
   const tierBudget = density === "standard" ? FACE_BUDGET.standard : FACE_BUDGET.comfortable;
-  const chipEntries: { kind: ChipKind; key: string; node: React.ReactNode }[] = [];
+  const chipEntries: { kind: ChipKind; key: string; text: string; fits?: boolean; node: React.ReactNode }[] = [];
   if (fullFace) {
     if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
       chipEntries.push({
-        kind: "priority", key: "priority",
+        kind: "priority", key: "priority", text: `Priority: ${card.priority}`,
         node: (
           <span
             key="priority"
@@ -993,31 +1081,29 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     }
     for (const def of pinnedFields) {
       const node = renderPinnedChip(def);
-      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, node });
+      if (node) chipEntries.push({ kind: "pinned", key: `f${def.id}`, text: pinnedChipText(def), fits: pinnedValueFits(def), node });
     }
+    // Labels (#2906): the admin color is a dot on a neutral chip, never a tinted fill, and the name is
+    // never cut: it wraps inside the chip, and a label that does not fit the budget goes to +N.
     for (const label of card.labels) {
-      const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
       chipEntries.push({
-        kind: "label", key: `l${label.id}`,
+        kind: "label", key: `l${label.id}`, text: label.name,
         node: (
           <span
             key={`l${label.id}`}
-            className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
-            style={colorChipStyle(label.color, aging.stage)}
-            title={label.name}
+            data-testid="card-label-chip"
+            className="inline-flex items-center gap-1 max-w-full min-w-0 border border-line text-xs text-fg-secondary px-1.5 py-0.5 rounded leading-tight"
           >
-            {display !== label.name ? (
-              <>
-                <span aria-hidden="true">{display}</span>
-                <span className="sr-only">{label.name}</span>
-              </>
-            ) : label.name}
+            <span aria-hidden="true" data-testid="card-label-dot" className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
+            <span className="min-w-0 break-words">{label.name}</span>
           </span>
         ),
       });
     }
   }
   const { shown: shownChips, hidden: hiddenChips } = fitChips(chipEntries, tierBudget.chips);
+  // What +N stands for, in full ("Deal value: $1,250,000"), for its `title` and the sr-only words (#2910).
+  const hiddenChipText = chipEntries.filter((c) => !shownChips.includes(c)).map((c) => c.text).join(", ");
 
   // Slot 5, footer left: counts with glyphs, cut to the tier's budget (links and files, checklist, first PR reference).
   const countNodes: React.ReactNode[] = [];
@@ -1054,9 +1140,25 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         </span>,
       );
     }
+    // #2906: the child rollup is a footer count (`1/3`), not its own block above the footer. Only a
+    // parent-tier board's per-viewer reads carry `children_rollup` (#2210), so a plain board draws nothing.
+    if (card.children_rollup) {
+      countNodes.push(<CardChildrenCount key="children" rollup={card.children_rollup} stalenessDays={staleness_threshold_days} />);
+    } else if (rollupLoading) {
+      countNodes.push(<CardChildrenCountSkeleton key="children" />);
+    }
     if (externalRefNode) countNodes.push(<Fragment key="pr">{externalRefNode}</Fragment>);
   }
-  const shownCounts = countNodes.slice(0, tierBudget.counts);
+  // Cut order for counts (#2892): child rollup, then PR reference, then checklist, then links and
+  // files. The survivors keep their display order.
+  const countCutRank = (n: React.ReactNode) => {
+    const k = (n as React.ReactElement | null)?.key;
+    return k === "children" ? 0 : k === "pr" ? 1 : k === "checklist" ? 2 : 3;
+  };
+  const keptCounts = new Set(
+    countNodes.map((n, i) => ({ i, r: countCutRank(n) })).sort((a, b) => b.r - a.r || a.i - b.i).slice(0, tierBudget.counts).map((x) => x.i),
+  );
+  const shownCounts = countNodes.filter((_, i) => keptCounts.has(i));
   const showFooterDue = fullFace && !!dueInfo && !dueAlreadyInUrgency;
 
   return (
@@ -1184,7 +1286,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
-            [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-[15px] [@media(pointer:coarse)]:after:content-['']
+            after:absolute after:-inset-1 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
           `}
@@ -1212,18 +1314,20 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           type="button"
           aria-label="More actions"
           aria-haspopup="menu"
+          // The menu is open exactly while this card is the context target (#2906, N3).
+          aria-expanded={contextTarget}
           data-testid="card-more-actions"
           onClick={(e) => { e.stopPropagation(); onOpenMenu?.(card, rectAnchor(e.currentTarget)); }}
           onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          className={`absolute top-0.5 right-0.5 z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
-      <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
+      <div id={bodyId} ref={bodyRef} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
         {arrived && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
         {/* The title reserves room for the overlay controls at coarse pointers only (always shown there); at fine pointers they overlay the card padding on hover and focus, so hover never re-wraps the title. */}
@@ -1232,7 +1336,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
             menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
           }`}>
             {card.parent.hidden ? (
@@ -1249,19 +1353,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             )}
           </p>
         )}
-        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
-        <p title={!compact && density !== "comfortable" ? card.title : undefined} className={`leading-snug ${denseRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${density === "comfortable" ? "line-clamp-2" : "line-clamp-1"}`}${
+        <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row" } : {})}>
+        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
-        }${denseRow ? "" : selectionPad}`}>
+        }${oneRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} />}
-          {/* The compact layout has no status line, so the overdue border would be
-              the only signal; a flag and words keep it from resting on color alone (#2272). */}
-          {isOverdueCard && compact && (
-            <>
-              <UrgencyGlyph kind="overdue" className="inline-block w-3 h-3 mr-1 align-[-0.125em] text-danger" />
-              <span className="sr-only">Overdue, </span>
-            </>
-          )}
           {!compact ? (splitTitle ? splitTitle.head : card.title) : card.title}
         </p>
 
@@ -1281,7 +1377,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {/* Description exists — indicator only; full content shown in card detail */}
 
         {hasMetadataRow && (
-          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 ${denseRow ? "shrink-0 max-w-[60%]" : "mt-1.5"}` } : {})}>
+          <AvatarWrap {...(avatarInRow ? { className: "flex items-center gap-1 shrink-0 max-w-[60%]" } : {})}>
           {/* metaClass (#1844): on a tinted card, `card-aging-meta` rescopes every
           // metadata text token in this row to its on-tint value, so the row
           // clears 4.5:1 on every aging stage. Empty on an untinted card, where
@@ -1324,40 +1420,31 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                 relation-only block keeps the icon-only form above, with its
                 numeral from 2 up; when both apply the duration wins the
                 visible slot and the relation count stays in the name. */}
-            {compact && isCardBlocked(card) && (
-              <span
-                role="img"
-                aria-label={blockedLabel}
-                title={blockedLabel}
-                data-testid="card-blocked-indicator"
-                className="inline-flex items-center gap-0.5 text-xs font-semibold text-danger shrink-0"
-              >
-                <svg className="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
-                </svg>
-                {card.blocked_at != null
-                  ? formatBlockedDuration(blockedElapsedMs(card.blocked_at), 1)
-                  : card.blocker_count > 1 && card.blocker_count}
-              </span>
-            )}
 
             {/* The non-compact (per-user layout) branch shows the full density-driven
                 metadata row. compact (single-line layout) keeps only the universal
                 bits — blocked glyph, weight, assignee —
                 regardless of density; it has no urgency badge, so its age cue is
                 the AgingCue glyph in the title (#1843). */}
-            {denseRow && (
+            {oneRow && (
               <>
                 {leadNode(true)}
                 {secondaryGlyphs}
-                {pinnedFields.filter((d) => d.id === denseFieldId).map((d) => renderPinnedChip(d))}
+                {/* The Dense field slot is at most 30% of the row (#2892 budget; `cqw` of the row's container). */}
+                {denseRow && denseField && (denseFieldFits ? (
+                  <span data-testid="card-dense-field" className="flex min-w-0 max-w-[30cqw] overflow-hidden">
+                    {renderPinnedChip(denseField)}
+                  </span>
+                ) : (
+                  // #2910: the value does not fit the slot whole, so the face drops it and speaks it.
+                  <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                ))}
               </>
             )}
 
-            {compact && weightNode}
           </div>
-          {denseRow && weightNode}
-          {denseRow && ownerNode}
+          {oneRow && weightNode}
+          {oneRow && ownerNode}
           </AvatarWrap>
         )}
         </RowWrap>
@@ -1369,20 +1456,18 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           </div>
         )}
         {/* Slot 4, chips: priority (High, Urgent) -> pinned fields -> labels -> +N. Admin colors only on chips. */}
-        {fullFace && shownChips.length > 0 && (
+        {/* A lone chip that cannot fit is still announced by the +N, so the row draws for hidden chips too. */}
+        {fullFace && (shownChips.length > 0 || hiddenChips > 0) && (
           <div data-testid="card-metadata-row" className={`mt-1.5 flex items-center gap-1 flex-wrap min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
             {shownChips.map((c) => c.node)}
-            {hiddenChips > 0 && <span className="text-xs text-fg-tertiary shrink-0">+{hiddenChips}<span className="sr-only"> more</span></span>}
+            {hiddenChips > 0 && (
+              <span className="text-xs text-fg-tertiary shrink-0" data-testid="card-chip-overflow" title={hiddenChipText}>
+                <span aria-hidden="true">+{hiddenChips}</span>
+                <span className="sr-only">{`, also ${hiddenChipText}`}</span>
+              </span>
+            )}
           </div>
         )}
-
-        {/* Child progress footer (#2210): only a parent-tier board's per-viewer
-            reads carry `children_rollup`, so a plain board and a share link
-            draw nothing. Under the status line, after a hairline. */}
-        {!compact && card.children_rollup && (
-          <CardChildrenRollup rollup={card.children_rollup} density={density} stalenessDays={staleness_threshold_days} />
-        )}
-        {!compact && !card.children_rollup && rollupLoading && <CardChildrenRollupSkeleton density={density} />}
 
         {/* Slots 5 and 6, footer (#2892): counts left; weight, due date, owner right. Owner always last. */}
         {fullFace && (
@@ -1390,6 +1475,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
               {shownCounts}
               {secondaryGlyph("stale", false)}
+              {/* #2906 decision: an unmet entry requirement below the lead marks the footer with the lock, like
+                  the stale clock, so it is not spoken-only on the full faces; its words are in card-secondary-sr. */}
+              {secondaryGlyph("entry", false)}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {weightNode}
@@ -1410,15 +1498,6 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           </div>
         )}
 
-        {/* Assignee avatar — positioned against the content wrapper
-            (`relative`, above), not a flex child of the metadata row. The row
-            is `overflow-hidden` with no wrap at rest, so an avatar rendered as
-            its last flex child was the first thing silently clipped when the
-            row overflowed — backwards, since it's the one metadata element
-            with no density gate (#1411). */}
-        {compact && card.assignee && (
-          <Avatar user={card.assignee} size="xs" className="absolute bottom-1.5 right-1.5 z-10" />
-        )}
         {/* Dense face omissions: words for what the one-row face does not draw, so the
             card's accessible name stays whole (frontend/CLAUDE.md § Cards, calm-face
             omission rule). */}
@@ -1439,6 +1518,14 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         userDateFormat={userDateFormat}
         userTimezone={userTimezone}
         laneNotApplicableIds={laneNotApplicableIds}
+        stalenessDays={staleness_threshold_days}
+        // Every signal in words: the lead as the face says it; a secondary one through `secondaryLabel` without
+        // "Also", plus its own text when that adds a date or count ("Overdue · Jan 15").
+        signals={lead ? [lead.text, ...attention.secondary.map((x) => {
+          const w = secondaryLabel(x).replace(/^Also /, "");
+          const words = w.charAt(0).toUpperCase() + w.slice(1);
+          return x.text.toLowerCase().startsWith(w.toLowerCase()) ? x.text : words.includes(x.text) ? words : `${words} · ${x.text}`;
+        })] : []}
       />,
       document.body,
     )}

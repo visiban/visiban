@@ -144,7 +144,7 @@ for (const theme of THEMES) for (const size of SIZES) {
 for (const theme of THEMES) {
   test.describe(`child progress bar on the narrowest card (${theme}, 390px)`, () => {
     test.use({ viewport: { width: 390, height: 844 } })
-    test('an 8-child bar with a blocked chip stays inside the footer row and the card', async ({ page }) => {
+    test('an 8-child bar with a blocked chip stays inside the summary row and the summary; the count inside the card', async ({ page }) => {
       const rollup = { visible: true, total: 8, done: 2, doing: 2, todo: 3, blocked: 1, last_moved_at: new Date(Date.now() - 86_400_000).toISOString() }
       const parent = { ...CARD, id: 11, uid: 'card000011c', title: 'Parent epic', position: 5, children_rollup: rollup }
       await routeAuth(page)
@@ -152,14 +152,23 @@ for (const theme of THEMES) {
       const board = { ...BOARD_FULL, card_density: 'comfortable', cards_can_have_children: true, cards: [parent] }
       await routeBoard(page, board as typeof BOARD_FULL)
       await page.goto(`/boards/${board.id}`)
-      const footer = page.getByTestId('card-children-rollup').first()
-      await expect(footer).toBeVisible()
+      // #2906: the face shows the `2/8` count inside the card; the bar is in the read-only summary.
+      const count = page.getByTestId('card-children-count').first()
+      await expect(count).toBeVisible()
+      const cardBox = (await count.locator('xpath=ancestor::*[@data-card-id][1]').boundingBox())!
+      const countBox = (await count.boundingBox())!
+      expect(countBox.x + countBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
+      // A phone has no hover summary: Shift+Enter opens the editable one, which carries the rollup too.
+      await count.locator('xpath=ancestor::*[@data-card-id][1]').focus()
+      await page.keyboard.press('Shift+Enter')
+      const footer = page.locator('[data-card-summary]').getByTestId('card-children-rollup')
+      await expect(footer).toBeVisible({ timeout: 3_000 })
       const bar = (await footer.getByTestId('rollup-segments').boundingBox())!
       const row = (await footer.locator('> div').first().boundingBox())!
       const segs = footer.locator('[data-segment]')
       await expect(segs).toHaveCount(8)
       const last = (await segs.last().boundingBox())!
-      const card = (await footer.locator('xpath=ancestor::*[@data-card-id][1]').boundingBox())!
+      const card = (await page.locator('[data-card-summary]').boundingBox())!
       console.log(`BAR ${theme} bar=${bar.width.toFixed(1)} lastRight=${(last.x + last.width).toFixed(1)} rowRight=${(row.x + row.width).toFixed(1)} cardRight=${(card.x + card.width).toFixed(1)}`)
       expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 0.5)
       expect(last.x + last.width).toBeLessThanOrEqual(card.x + card.width + 0.5)

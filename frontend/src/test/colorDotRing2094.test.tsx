@@ -83,10 +83,11 @@ describe('color-dot ring on rendered dots (#2094)', () => {
     expectChip(screen.getByText('Bug'))
   })
 
-  it('CardItem label chip', () => {
+  // #2906: the card face's label is a neutral chip whose admin color is a dot, so the dot carries the ring.
+  it.each(['#000000', '#FFFFFF'])('CardItem label dot (%s) carries the color-dot ring', (color) => {
     const card = {
       id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'T', description: '', priority: 'low',
-      assignee: null, labels: [{ id: 1, uid: 'l1', name: 'Bug', color: '#000000' }], due_date: null, weight: 1,
+      assignee: null, labels: [{ id: 1, uid: 'l1', name: 'Bug', color }], due_date: null, weight: 1,
       position: 0, created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' },
       created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null,
       attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false, custom_field_values: [],
@@ -94,7 +95,9 @@ describe('color-dot ring on rendered dots (#2094)', () => {
       archived_at: null, version: 1,
     } as Card
     render(<CardItem density="comfortable" card={card} />)
-    expectChip(screen.getByText('Bug'))
+    const dot = screen.getByText('Bug').closest('[data-testid="card-label-chip"]')!.querySelector('[data-testid="card-label-dot"]') as HTMLElement
+    expect(dot).toHaveClass('color-dot')
+    expect(dot).toHaveStyle({ backgroundColor: color })
   })
 })
 
@@ -124,7 +127,7 @@ describe('source scan: dots and chips (#2094)', () => {
   })
 
   it.each([
-    'components/Board/trello/TrelloReviewStep.tsx', 'components/Card/CardItem.tsx',
+    'components/Board/trello/TrelloReviewStep.tsx', // CardItem's face label is a neutral chip with a color-dot since #2906 (tested above)
     'components/Card/CardDetail.tsx', 'components/Board/Lens/LensIssueCard.tsx', 'pages/ShareBoardPage.tsx',
     'pages/GroupDetail.tsx', // shared labels are chips since #2478
   ])('%s: label chips use colorChipStyle with cf-choice-badge, not raw color + alpha', (file) => {

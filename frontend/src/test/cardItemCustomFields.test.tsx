@@ -499,15 +499,16 @@ describe("CardItem — pinned multi-select chips (#1391)", () => {
     expect(document.querySelector(".border-dotted")).toBeNull();
   });
 
-  it("gives each sub-chip span min-w-0 so its truncate ellipsis actually engages (#1411)", () => {
+  it("never cuts a sub-chip on the card face (#2910): no cap, no ellipsis; the reservation drops the chip instead", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: '["web","ios"]' }] })}
         customFieldDefinitions={[msDef()]}
       />
     );
-    expect(screen.getByText("web")).toHaveClass("truncate", "min-w-0");
-    expect(screen.getByText("ios")).toHaveClass("truncate", "min-w-0");
+    expect(screen.getByText("web")).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(screen.getByText("web")).not.toHaveClass("truncate");
+    expect(screen.getByText("ios")).toHaveClass("shrink-0", "whitespace-nowrap");
   });
 });
 
@@ -520,7 +521,7 @@ describe("CardItem — formatted number chips (#1391)", () => {
       />
     );
     // The face shows the compact form (#2387), suffix whole; the title keeps the full value.
-    expect(screen.getByText("$1.2M USD")).toHaveClass("truncate", "shrink-0", "max-w-full");
+    expect(screen.getByText("$1.2M USD")).toHaveClass("shrink-0", "whitespace-nowrap");
     expect(screen.getByTitle("Budget: $1,234,567.50 USD")).toBeInTheDocument();
   });
 
@@ -539,9 +540,10 @@ describe("CardItem — formatted number chips (#1391)", () => {
     for (const el of screen.getAllByTestId("card-field-number")) {
       // Flexbox shrinks every shrinkable item at once, so a shrinkable value would lose
       // width alongside the name ("$3…"). shrink-0 leaves the name as the only item that
-      // shrinks; max-w-full + truncate ellipsize the value only when it alone is wider
-      // than the chip. jsdom has no layout: e2e/card-number-chip-compact.spec.ts measures it.
-      expect(el).toHaveClass("truncate", "shrink-0", "max-w-full");
+      // shrinks; the value never clips (#2910): a value too wide for the row drops the chip
+      // into +N instead. jsdom has no layout: e2e/card-number-chip-compact.spec.ts measures it.
+      expect(el).toHaveClass("shrink-0", "whitespace-nowrap");
+      expect(el).not.toHaveClass("truncate");
       expect(el).not.toHaveClass("min-w-0");
     }
     // The name is the item that yields width; the full grouped value stays in the title.
@@ -555,7 +557,7 @@ describe("CardItem — formatted number chips (#1391)", () => {
     expect(screen.getByText("25%")).not.toHaveAttribute("aria-hidden");
   });
 
-  it("ellipsizes a long uncompacted value only when it alone is wider than the chip, full text in the title (#2387)", () => {
+  it("keeps a long uncompacted value whole, full text in the title (#2387, #2910)", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "999.123456789" }] })}
@@ -563,23 +565,24 @@ describe("CardItem — formatted number chips (#1391)", () => {
       />
     );
     const value = screen.getByTestId("card-field-number");
-    // Not character-sliced: the value is never shrunk by flex, but max-w-full caps it at
-    // the chip's width, where truncate ellipsizes it (the name has shrunk to nothing).
+    // Not character-sliced and never clipped (#2910): the value is whole, or the chip is dropped into +N.
     expect(value).toHaveTextContent("USD 999.1234567890 per month");
-    expect(value).toHaveClass("truncate", "shrink-0", "max-w-full");
+    expect(value).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(value).not.toHaveClass("truncate");
     expect(value).not.toHaveClass("min-w-0", "shrink-[3]");
     expect(screen.getByText("Rate:")).toHaveClass("truncate", "min-w-0", "shrink-[3]");
     expect(screen.getByTitle("Rate: USD 999.1234567890 per month")).toBeInTheDocument();
   });
 
-  it("still slices an unformatted long number at 16 characters, as before", () => {
+  it("never slices a long value to a fragment (#2910): it renders whole when it fits", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "12345678901234567890" }] })}
         customFieldDefinitions={[makeDefinition({ name: "Big", field_type: "number" })]}
       />
     );
-    expect(screen.getByText("1234567890123456…")).toBeInTheDocument();
+    expect(screen.getByText("12345678901234567890")).toBeInTheDocument();
+    expect(screen.queryByText("1234567890123456…")).toBeNull();
   });
 });
 
@@ -685,7 +688,7 @@ describe("CardItem — colored choices on the card face (#1391)", () => {
 });
 
 describe("CardItem — chip clipping, not overlap, when the card face is narrow (#1411)", () => {
-  it("gives a populated non-multi chip's name and value spans a min-w-0-bearing truncate class", () => {
+  it("lets a populated non-multi chip's name truncate and keeps its value whole (#1411, #2910)", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "Reporter count" }] })}
@@ -696,7 +699,9 @@ describe("CardItem — chip clipping, not overlap, when the card face is narrow 
     const nameSpan = chip.querySelector("span.text-fg-tertiary")!;
     const valueSpan = screen.getByText("Reporter count");
     expect(nameSpan).toHaveClass("truncate", "min-w-0");
-    expect(valueSpan).toHaveClass("truncate", "min-w-0");
+    // #2910: the value never clips; a value too wide for the row drops the chip into +N.
+    expect(valueSpan).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(valueSpan).not.toHaveClass("truncate");
   });
 
   it("gives a populated non-multi chip's outer span overflow-hidden and never shrink-0 (regression guard)", () => {
@@ -762,7 +767,7 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
     expect(footer.lastElementChild?.lastElementChild).toBe(screen.getByTestId("avatar-stub"));
   });
 
-  it("the compact layout keeps the avatar bottom-right, absolutely positioned (#1411)", () => {
+  it("the compact layout ends its one row with the owner's initials, never clipped (#1411, #2906)", () => {
     render(
       <CardItem
         card={makeCard({ assignee: { id: 9, username: "jordan", display_name: "Jordan", avatar_url: "" } })}
@@ -770,10 +775,10 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
         compact
       />
     );
-    const avatarStub = screen.getByTestId("avatar-stub");
-    expect(avatarStub.className).toMatch(/\babsolute\b/);
-    expect(avatarStub.className).toMatch(/\bbottom-1\.5\b/);
-    expect(avatarStub.className).toMatch(/\bright-1\.5\b/);
+    const owner = screen.getByTestId("card-owner-initials");
+    // Owner sits in the row's non-shrinking end group, so a long title gives way first.
+    expect(owner.className).toMatch(/\bshrink-0\b/);
+    expect(owner.parentElement?.className).toMatch(/\bshrink-0\b/);
   });
 
   it("an assignee-only card draws the avatar in the footer (#2892)", () => {

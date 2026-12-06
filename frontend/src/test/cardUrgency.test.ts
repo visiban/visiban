@@ -64,17 +64,9 @@ describe('classifyCardUrgency (#961)', () => {
     expect(result?.kind).toBe('overdue')
   })
 
-  it('recent (≤24h since last move) is the calmest cue', () => {
+  it('a recent move is no longer a cue (the recent kind was removed, #2906)', () => {
     const result = classifyCardUrgency(
       { due_date: null, is_stale: false, last_moved_at: '2026-05-02T06:00:00Z' },
-      NOW,
-    )
-    expect(result).toEqual({ kind: 'recent', label: 'Just moved', tone: 'info' })
-  })
-
-  it('recent does not fire when the only movement is the card creation (#1576)', () => {
-    const result = classifyCardUrgency(
-      { due_date: null, is_stale: false, last_moved_at: '2026-05-02T11:59:00Z', last_move_is_creation: true },
       NOW,
     )
     expect(result).toBeNull()
@@ -88,15 +80,7 @@ describe('classifyCardUrgency (#961)', () => {
     expect(result?.kind).toBe('stale')
   })
 
-  it('recent does not fire 25h after last move', () => {
-    const result = classifyCardUrgency(
-      { due_date: null, is_stale: false, last_moved_at: '2026-05-01T11:00:00Z' },
-      NOW,
-    )
-    expect(result).toBeNull()
-  })
-
-  it('stale beats recent', () => {
+  it('stale still classifies after a recent move', () => {
     const result = classifyCardUrgency(
       { due_date: null, is_stale: true, last_moved_at: '2026-05-02T11:00:00Z' },
       NOW,

@@ -46,8 +46,8 @@ test('a 165px card keeps both compact numbers whole and inside the card (#2387, 
   }
   // The redesigned face wraps its chip row (#2892), so two chips no longer
   // share one line and nothing needs to give up width: the names stay whole
-  // and every chip sits inside the card. Name ellipsis for a chip wider than
-  // the card is tracked by the #2906 follow-up.
+  // and every chip sits inside the card. A chip whose value cannot fit the row
+  // is dropped into +N (#2910, e2e/card-chip-value-fit.spec.ts).
   const cardBox = (await cardEl.boundingBox())!
   for (const name of ['Deal value:', 'Probability:']) {
     const nameEl = cardEl.getByText(name, { exact: true })

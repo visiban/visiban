@@ -167,7 +167,7 @@ Rows, top to bottom, at Comfortable density:
 
 Overdue is the only state with a colored border. Stale and due-soon thresholds are the existing ones.
 
-**Density:** Standard shows the title on one line, then the status line and pinned fields on one row. Dense is a single row: title, short status ("39d"), first pinned field.
+**Density:** Standard shows the title on up to two lines (#2906), then the status line and pinned fields on one row. Dense is a single row: title, short status ("39d"), first pinned field.
 
 **Interaction states:** hover (stronger border, lifts 1px), keyboard focus (the standard focus ring outside the card), selected while its peek or detail panel is open (selection border), dragging, and the dimmed source. All are drawn in `components.png`. Motion follows § Motion and reduced motion.
 

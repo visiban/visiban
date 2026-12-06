@@ -2,7 +2,8 @@
  * Worst-offender urgency classification for the card-density redesign (#961).
  *
  * Replaces the wall-of-icons metadata layout with a single most-urgent badge.
- * Priority order, highest to lowest: overdue > due-soon > stale > recent.
+ * Priority order, highest to lowest: overdue > due-soon > stale. The calmest
+ * "recent" (Just moved) kind was removed with the Just moved badge (#2892, #2906).
  * Returns ``null`` when none of the conditions apply.
  *
  * The classifier is *pure*: it consumes already-resolved card fields plus a
@@ -25,7 +26,7 @@
 import { todayInTimezone } from "./date";
 import { instanceTimezone } from "./instanceTimezone";
 
-export type CardUrgencyKind = "overdue" | "due-soon" | "stale" | "recent";
+export type CardUrgencyKind = "overdue" | "due-soon" | "stale";
 
 export type CardUrgencyTone = "danger" | "warning" | "info";
 
@@ -35,7 +36,7 @@ export interface CardUrgency {
    * Default human-readable label. Date-based kinds (overdue / due-soon) are
    * rendered with the formatted ``dueInfo.label`` at the call site so the
    * badge carries the actual date — e.g. ``Due 10/30/2026`` (after a flag
-   * glyph) rather than ``Overdue``. This default is used for ``stale`` and ``recent`` and as
+   * glyph) rather than ``Overdue``. This default is used for ``stale`` and as
    * a fallback when ``dueInfo`` is not yet computed.
    */
   label: string;
@@ -46,8 +47,9 @@ export interface CardUrgency {
 interface ClassifyInput {
   due_date: string | null;
   is_stale: boolean;
-  last_moved_at: string | null;
-  /** Newest movement is the card's creation, not a move (#1576). */
+  /** Not classified since the recent kind went (#2906); kept so existing callers still type-check. */
+  last_moved_at?: string | null;
+  /** Not classified since the recent kind went (#2906). */
   last_move_is_creation?: boolean;
   /**
    * The card is in a Done column, or archived: finished work carries no
@@ -73,7 +75,6 @@ export function isOverdue(
 }
 
 const DUE_SOON_WINDOW_MS = 72 * 60 * 60 * 1000; // 72h
-const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 
 export function classifyCardUrgency(card: ClassifyInput, now: number = Date.now()): CardUrgency | null {
   // Overdue beats everything — a date-based hard signal that doesn't bend on
@@ -99,18 +100,6 @@ export function classifyCardUrgency(card: ClassifyInput, now: number = Date.now(
   // glance next to a calm card.
   if (card.is_stale) {
     return { kind: "stale", label: "Stale", tone: "warning" };
-  }
-
-  // Recently-moved is the calmest cue — useful as a "this just changed"
-  // heads-up at lower densities where last-moved-text is hidden from the
-  // card face. We only surface it for cards moved in the last 24h.
-  // A card's creation is recorded as a movement, but a brand-new card has not
-  // "moved" — suppress the cue until a real move lands (#1576).
-  if (card.last_moved_at && !card.last_move_is_creation) {
-    const moved = Date.parse(card.last_moved_at);
-    if (!Number.isNaN(moved) && now - moved < RECENT_WINDOW_MS) {
-      return { kind: "recent", label: "Just moved", tone: "info" };
-    }
   }
 
   return null;

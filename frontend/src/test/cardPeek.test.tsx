@@ -267,22 +267,21 @@ describe('Card peek popover', () => {
     await act(async () => { vi.advanceTimersByTime(600) })
     const tooltip = screen.getByRole('tooltip')
     expect(tooltip).toHaveTextContent('Weight 5')
-    expect(tooltip).toHaveTextContent('3 attachments')
+    expect(tooltip).toHaveTextContent('3 files')
     // Single line — verify "·" separator is used (discipline check)
-    expect(tooltip.textContent).toMatch(/Weight 5 · 3 attachments/)
+    expect(tooltip.textContent).toMatch(/Weight 5 · 3 files/)
     // last_moved_at is intentionally NOT in the metrics line — the footer already
     // shows "Last activity 2d ago" so listing it twice is noise.
     expect(tooltip.textContent).not.toMatch(/Moved 2d ago/)
   })
 
-  it('peek metrics line uses singular "1 attachment" for a single attachment', async () => {
-    const card = makeCard({ weight: 1, attachment_count: 1, last_moved_at: null })
+  it('peek metrics line counts links and files, singular at one (#2906 reference_count)', async () => {
+    const card = makeCard({ weight: 1, attachment_count: 1, reference_count: 1, last_moved_at: null })
     const { container } = render(<CardItem card={card} density="comfortable" />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
     const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).toHaveTextContent('1 attachment')
-    expect(tooltip).not.toHaveTextContent('1 attachments')
+    expect(tooltip.textContent).toMatch(/1 link · 1 file(?!s)/)
   })
 
   it('peek omits the metrics line entirely when no metric applies', async () => {
@@ -291,7 +290,7 @@ describe('Card peek popover', () => {
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
     const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).not.toHaveTextContent(/Weight \d|attachment/)
+    expect(tooltip).not.toHaveTextContent(/Weight \d|attachment|\d files?\b/)
   })
 })
 
@@ -343,7 +342,9 @@ describe('Card peek popover — custom fields (#1308)', () => {
     const tooltip = await openPeek(reportedCard(), [SA, AE])
     const line = within(tooltip).getByTestId('card-peek-custom-fields')
     expect(line).toHaveTextContent(/^Other fields — AE: Bob$/)
-    expect(tooltip).not.toHaveTextContent('SA: Glenda')
+    // #2906: the pinned field is listed once, in its own list (the face may drop it into +N), never in "Other fields".
+    expect(line).not.toHaveTextContent('SA: Glenda')
+    expect(within(tooltip).getByTestId('card-peek-pinned')).toHaveTextContent(/^SA: Glenda$/)
   })
 
   it('omits the label when no field is pinned (no card-face chip to confuse it with)', async () => {
@@ -526,5 +527,58 @@ describe('priority pill text color (#2466)', () => {
   it.each(['medium', 'high', 'urgent'] as const)('CardPeekPopover %s pill uses readableTextOn(its fill)', (priority) => {
     render(<CardPeekPopover card={makeCard({ priority })} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
     expect(screen.getByText(priority, { selector: 'span.capitalize' })).toHaveStyle({ color: readableTextOn(PRIORITY_COLORS[priority]) })
+  })
+})
+
+describe('read-only summary: child rollup in full (#2906)', () => {
+  it('draws the full rollup (bar and sentence) that the face shows only as a count', () => {
+    const rect = { top: 100, bottom: 160, left: 10, right: 250, width: 240, height: 60, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+    const children_rollup = { visible: true as const, total: 3, done: 1, doing: 1, todo: 1, blocked: 0, last_moved_at: null }
+    render(<CardPeekPopover card={makeCard({ children_rollup })} anchorRect={rect} stalenessDays={7} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    const full = screen.getByTestId('card-children-rollup')
+    expect(full).toHaveAttribute('aria-label', expect.stringMatching(/^Children: 1 of 3 done/))
+    expect(full.querySelectorAll('[data-segment]')).toHaveLength(3)
+  })
+
+  it('draws no rollup for a card without children', () => {
+    const rect = { top: 100, bottom: 160, left: 10, right: 250, width: 240, height: 60, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+    render(<CardPeekPopover card={makeCard()} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    expect(screen.queryByTestId('card-children-rollup')).toBeNull()
+  })
+})
+
+describe('read-only summary: signals in words and every pinned field (#2906)', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+  const rect = { top: 100, bottom: 160, left: 10, right: 250, width: 240, height: 60, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+
+  it('lists every signal in words, lead first, from the card face', async () => {
+    const past = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10)
+    const card = makeCard({ is_blocked: true, blocker_count: 1, blocked_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), blocked_reason: 'Waiting on legal', due_date: past })
+    const { container } = render(<CardItem card={card} density="comfortable" />)
+    fireEvent.mouseEnter(getCardEl(container))
+    await act(async () => { vi.advanceTimersByTime(600) })
+    const items = within(screen.getByTestId('card-peek-signals')).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items[0]).toMatch(/^Blocked · Waiting on legal/)
+    // The secondary signal is words, never a bare date.
+    expect(items[1]).toMatch(/^[A-Z][a-z]+[a-z ]* · |^[A-Z][a-z]+ [a-z]/)
+    expect(items[1]).not.toMatch(/^[A-Z][a-z]{2} \d+$/)
+  })
+
+  it('draws no signal list when nothing needs attention', () => {
+    render(<CardPeekPopover card={makeCard()} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    expect(screen.queryByTestId('card-peek-signals')).toBeNull()
+  })
+
+  it('lists every populated pinned field in full, so a chip dropped into +N is readable here', () => {
+    const defs = [
+      { id: 1, name: 'Deal value', field_type: 'text', show_on_card: true, position: 0, choices: [] },
+      { id: 2, name: 'Region', field_type: 'text', show_on_card: true, position: 1, choices: [] },
+      { id: 3, name: 'Empty', field_type: 'text', show_on_card: true, position: 2, choices: [] },
+    ] as unknown as CustomFieldDefinition[]
+    const long = 'A forty character value that never fits!'
+    render(<CardPeekPopover card={makeCard({ custom_field_values: [{ field_definition: 1, value: '$4,250,000' }, { field_definition: 2, value: long }] })} anchorRect={rect} customFieldDefinitions={defs} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    const items = within(screen.getByTestId('card-peek-pinned')).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toEqual(['Deal value: $4,250,000', `Region: ${long}`])
   })
 })

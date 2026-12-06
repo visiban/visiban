@@ -160,9 +160,9 @@ describe('AgingCue on cards without a visible stale status line (#1843)', () => 
     expect(container.querySelector('.mt-1\\.5')).toBeNull()
   })
 
-  it('a compact card keeps its metadata row for what compact does render (blocked glyph)', () => {
-    const { container } = renderAged(2, { blocker_count: 1 })
-    expect(container.querySelector('.mt-1\\.5')).not.toBeNull()
+  it('a compact card is one row that leads with the blocked glyph (#2906)', () => {
+    renderAged(2, { blocker_count: 1 })
+    expect(screen.getByTestId('card-compact-row')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Blocked by 1 card' })).toBeInTheDocument()
   })
 })

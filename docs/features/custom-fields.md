@@ -96,7 +96,7 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 - **Checkbox:** **Yes** or **No**.
 - **URL:** just the site's hostname (for example `wiki.example.com`) as a link.
 - **Multi-select:** up to two picks as small chips, with a `+N` marker for the rest (hover it to see them all).
-- **Long values:** truncated with an ellipsis; hover the chip for the full value.
+- **Long values:** a pinned value is never cut on the card face: when it does not fit, the field moves into the "+N" after the chips (hover it for the full value). Elsewhere, long values are truncated with an ellipsis; hover the chip for the full value.
 
 **Unset pinned fields:** a pinned field with no value can show as a dashed "ghost" chip (the field name and a dash):
 
@@ -227,9 +227,9 @@ A choice named **Blocked**, in any color, is only a chip. Cards have a built-in 
 
 ## Hover peek
 
-Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). Beside weight, attachment count, and last-moved information, it lists every **non-pinned** custom field value that has data, so a value is never hidden for want of a pin.
+Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). Beside weight, links and files, and last-moved information, it lists every **non-pinned** custom field value that has data, so a value is never hidden for want of a pin.
 
-- **Own line:** custom fields get a separate line. Pinned fields aren't repeated, since they show on the card face.
+- **Own line:** custom fields get a separate line. This line lists non-pinned fields only; pinned fields are listed in full as `Name: value` in the peek's **Pinned fields** list, since the card face may drop a pinned value that does not fit into +N.
 - **"Other fields —" prefix:** when the board pins at least one field, the line starts with **Other fields —**. A card showing `SA: Glenda` on its face peeks as `Other fields — AE: Bob`.
 - **Hover an entry** to see the full value plus the field's help text, if set. Help text on a short-named field (for example `SA` → "Solutions Architect") tells everyone what the abbreviation means.
 - **Cap:** 6 entries; a `+N more` marker summarizes the rest, and hovering it lists the hidden fields' names.

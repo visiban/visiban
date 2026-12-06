@@ -52,8 +52,14 @@ for (const width of [390, 1280]) {
       await page.emulateMedia({ colorScheme: scheme })
       await setup(page)
       await page.goto(`/boards/${BOARD.id}`)
-      const footer = page.getByTestId('card-children-rollup').first()
-      await expect(footer).toBeVisible({ timeout: 10_000 })
+      // #2906: the face shows a `0/2` count; the bar and the warning are in the read-only summary.
+      const count = page.getByTestId('card-children-count').first()
+      await expect(count).toBeVisible({ timeout: 10_000 })
+      // A phone has no hover summary: Shift+Enter opens the editable one, which carries the rollup too.
+      await count.locator('xpath=ancestor::*[@data-card-id][1]').focus()
+      await page.keyboard.press('Shift+Enter')
+      const footer = page.locator('[data-card-summary]').getByTestId('card-children-rollup')
+      await expect(footer).toBeVisible({ timeout: 3_000 })
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       await expect(footer).toHaveAttribute('aria-label', /1 planned for later columns; Qualify: 1 child not started/)
       const seg = footer.locator('[data-segment="planned"]')

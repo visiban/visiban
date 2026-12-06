@@ -15,6 +15,8 @@ interface Props {
   wrap?: boolean;
   /** Let each chip's text wrap rather than truncate (the lane band in full mode, #2668). */
   fullText?: boolean;
+  /** Never cut an entry (#2910): the caller has measured that they fit, so no cap and no ellipsis. */
+  whole?: boolean;
 }
 
 /**
@@ -28,7 +30,7 @@ interface Props {
  * with its full text in `title`; the `+N` overflow pill's `title` lists every
  * entry, so nothing is reachable only by opening the card.
  */
-export default function MultiSelectChips({ entries, definition, max, wrap = false, fullText = false }: Props) {
+export default function MultiSelectChips({ entries, definition, max, wrap = false, fullText = false, whole = false }: Props) {
   if (entries.length === 0) return null;
   const shown = max === undefined ? entries : entries.slice(0, max);
   const hidden = entries.length - shown.length;
@@ -37,11 +39,11 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
       {shown.map((entry) => {
         // Wrapping surfaces (row header, detail, editor trigger) give a
         // chip the full line; the one-line card face caps it at 6rem.
-        const width = wrap ? "max-w-full" : "max-w-[6rem]";
+        const width = wrap ? "max-w-full" : whole ? "shrink-0 whitespace-nowrap" : "max-w-[6rem]";
         const colorKey = definition ? explicitChoiceColor(definition, entry) : null;
         if (colorKey) {
           return (
-            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={entry} wrap={fullText}>
+            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={entry} wrap={fullText || whole}>
               {entry}
             </ChoiceBadge>
           );
@@ -49,7 +51,7 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
         return (
           <span
             key={entry}
-            className={`text-xs px-1.5 py-0.5 rounded ${fullText ? "break-words" : "truncate"} bg-surface-hover text-fg-secondary min-w-0 ${width}`}
+            className={`text-xs px-1.5 py-0.5 rounded ${fullText ? "break-words" : whole ? "" : "truncate"} bg-surface-hover text-fg-secondary min-w-0 ${width}`}
             title={entry}
           >
             {entry}
