@@ -54,13 +54,19 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 ### Board toolbar layout
 
-The board toolbar (Row 2) is one row that wraps onto a second line on narrow screens instead of scrolling sideways. From left to right it holds:
+The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow screens instead of scrolling sideways.
+
+**Tier 1** is the board as a whole. It shows on every tab on a desktop; on a phone the Summary and Analytics tabs draw no buttons, only the tab strip. From left to right it holds:
 
 - **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
+- The **connection status**, placed before Activity. A healthy connection is a quiet dot; on a phone it is drawn only when the connection is not healthy
+- **Activity**, then **Export** and **Settings** where you are allowed to use them
+- The overflow menu (`...`), which ends the row
+
+**Tier 2** holds the controls of the tab you are on. On the Board tab these are:
+
 - **Filters** button, which opens the [Filter panel](filtering.md#filter-panel) (press `f` to toggle the filter bar instead)
 - **View** button, which opens the View menu
-- **Activity** button, which opens the activity drawer
-- The overflow menu (`...`) and the connection status, always visible
 
 **View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
@@ -177,7 +183,7 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 ## Real-time indicator
 
-The board toolbar shows a **ConnectionStatus** indicator in the top-right corner:
+The board toolbar shows a **ConnectionStatus** indicator in the toolbar, just before **Activity**:
 
 - **Healthy** — quiet: a small dot with the word "Live" (visible at wider viewports)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed

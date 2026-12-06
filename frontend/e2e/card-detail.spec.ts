@@ -228,7 +228,10 @@ test.describe('card detail', () => {
   })
 
   test.describe('key facts row on a short window (#1916)', () => {
-    test.use({ viewport: { width: 1366, height: 600 } })
+    // A short window is one whose anchored sheet is about 440px tall. The sheet starts below the board
+    // chrome, which grew by tier 2's 49px row with the two-tier toolbar (#2763), so the window that gives
+    // that sheet is 650px tall now, not 600px.
+    test.use({ viewport: { width: 1366, height: 650 } })
 
     test('collapses to one line plus +N and leaves the body at least half the sheet', async ({ page }) => {
       const defs = [0, 1, 2, 3, 4].map((i) => ({

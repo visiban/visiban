@@ -115,6 +115,16 @@ describe('BoardSwitcher (#2473)', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/boards/3')
   })
 
+  it('lifts an option meta to fg-secondary on the highlight fill (#2871)', () => {
+    renderSwitcher()
+    fireEvent.click(screen.getByRole('button', { name: 'Alpha, switch board' }))
+    const meta = () => screen.getByRole('option', { selected: true }).querySelector('.text-xs')
+    fireEvent.mouseEnter(screen.getByRole('option', { selected: true }))
+    expect(meta()).toHaveClass('text-fg-secondary')
+    fireEvent.mouseEnter(screen.getAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'false')!)
+    expect(meta()).toHaveClass('text-fg-tertiary')
+  })
+
   it('makes each option focusable and opens it with Space when the option itself has focus (#2526)', () => {
     renderSwitcher()
     fireEvent.click(screen.getByRole('button', { name: 'Alpha, switch board' }))
@@ -170,6 +180,15 @@ function renderDrawer(opts: { user?: User; navData?: ShellNavData; path?: string
 }
 
 describe('NavDrawer (#2473)', () => {
+  // fg-tertiary is below 4.5:1 on the hover and current-page fills (#2871).
+  it('keeps the group board count readable on hover and on the current page (#2871)', () => {
+    renderDrawer({ path: '/groups/10' })
+    const count = (name: RegExp) => screen.getByRole('link', { name }).querySelector('.tabular-nums')
+    expect(count(/^Team\s*,\s*group/)).toHaveClass('text-fg-secondary')
+    expect(count(/^Sub\s*,\s*group/)).toHaveClass('text-fg-tertiary', 'group-hover:text-fg-secondary')
+    expect(screen.getByRole('link', { name: /^Sub\s*,\s*group/ })).toHaveClass('group')
+  })
+
   it('is a modal dialog with Home, Starred, Groups (with counts), Personal boards and a footer', () => {
     renderDrawer()
     const drawer = screen.getByRole('dialog', { name: 'Main navigation' })

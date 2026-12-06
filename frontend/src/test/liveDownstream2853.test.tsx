@@ -9,8 +9,9 @@ import { useLoadShellNavData } from '../hooks/useLoadShellNavData'
 import type { Board, BoardFlowLink, Group, User } from '../types'
 
 const mockListBoardFlows = vi.fn()
+const mockListAllBoards = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]))
 vi.mock('../api/boards', () => ({
-  listAllBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: () => mockListAllBoards(),
   listStarredBoards: vi.fn(() => Promise.resolve([])),
   listBoardFlows: () => mockListBoardFlows(),
 }))
@@ -65,6 +66,8 @@ beforeEach(() => {
   open = true
   reloadFlows.mockReset()
   mockListBoardFlows.mockReset()
+  mockListAllBoards.mockReset()
+  mockListAllBoards.mockResolvedValue([])
   localStorage.clear()
   localStorage.setItem('visiban.navDownstream', JSON.stringify({ open: [1, 4], all: [] }))
 })
@@ -87,7 +90,8 @@ describe('drawer poll (#2853)', () => {
     open = false
     view.read([pair(1, 2)])
     act(() => { vi.advanceTimersByTime(90_000) })
-    expect(reloadFlows).toHaveBeenCalledTimes(1)
+    // Closing is reported once (#2871); nothing polls after it.
+    expect(reloadFlows.mock.calls).toEqual([['poll'], ['closed']])
   })
 })
 
@@ -260,5 +264,88 @@ describe('useLoadShellNavData poll (#2853)', () => {
     act(() => result.current.reloadFlows!('poll'))
     await flush()
     expect(result.current.flows).toEqual([])
+  })
+})
+
+describe('useLoadShellNavData follow-ups (#2871)', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
+  const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  const load = async () => {
+    const hook = renderHook(() => useLoadShellNavData(user, 0), { wrapper })
+    await flush()
+    return hook.result
+  }
+  const poll = async (result: Awaited<ReturnType<typeof load>>, links: BoardFlowLink[]) => {
+    mockListBoardFlows.mockResolvedValueOnce(links)
+    act(() => result.current.reloadFlows!('poll'))
+    await flush()
+  }
+  const ids = (result: Awaited<ReturnType<typeof load>>) => result.current.boards.map((b) => b.id)
+
+  it('rereads the lists once for a board it does not have, adding only that board', async () => {
+    mockListAllBoards.mockResolvedValueOnce([boards[0]])
+    mockListBoardFlows.mockResolvedValueOnce([])
+    const result = await load()
+    expect(mockListAllBoards).toHaveBeenCalledTimes(1)
+    mockListAllBoards.mockResolvedValue([boards[0], boards[1], boards[2]])
+    await poll(result, [pair(1, 2)])
+    expect(ids(result)).toEqual([1, 2])
+    await poll(result, [pair(1, 2)])
+    expect(mockListAllBoards).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not keep asking for a board the list lacks, until its pair leaves and returns', async () => {
+    mockListBoardFlows.mockResolvedValueOnce([pair(1, 99)])
+    mockListAllBoards.mockResolvedValue([boards[0]])
+    const result = await load()
+    expect(mockListAllBoards).toHaveBeenCalledTimes(2)
+    await poll(result, [pair(1, 99)])
+    expect(mockListAllBoards).toHaveBeenCalledTimes(2)
+    await poll(result, [])
+    await poll(result, [pair(1, 99)])
+    expect(mockListAllBoards).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks again on the next read when the reread fails', async () => {
+    mockListAllBoards.mockResolvedValueOnce([boards[0]])
+    mockListBoardFlows.mockResolvedValueOnce([])
+    const result = await load()
+    mockListAllBoards.mockRejectedValueOnce(new Error('boom'))
+    await poll(result, [pair(1, 2)])
+    expect(ids(result)).toEqual([1])
+    mockListAllBoards.mockResolvedValueOnce([boards[0], boards[1]])
+    await poll(result, [pair(1, 2)])
+    expect(ids(result)).toEqual([1, 2])
+  })
+
+  it('does not call the first poll fresh after a close and a reopen that skipped its read', async () => {
+    mockListBoardFlows.mockResolvedValueOnce([pair(1, 2)])
+    const result = await load()
+    // The first open: nothing was closed yet, so a poll marks as usual.
+    act(() => result.current.reloadFlows!())
+    await poll(result, [pair(1, 2)])
+    expect(result.current.flowsFromPoll).toBe(true)
+    // A reopen inside the 30s window: no read, so the next one covers the closed time.
+    act(() => result.current.reloadFlows!('closed'))
+    act(() => result.current.reloadFlows!())
+    await poll(result, [pair(1, 2), pair(1, 3)])
+    expect(mockListBoardFlows).toHaveBeenCalledTimes(3)
+    expect(result.current.flowsFromPoll).toBe(false)
+    await poll(result, [pair(1, 2)])
+    expect(result.current.flowsFromPoll).toBe(true)
+  })
+
+  it('holds the mark back when a read in flight at close lands after it', async () => {
+    mockListBoardFlows.mockResolvedValueOnce([pair(1, 2)])
+    const result = await load()
+    let resolve!: (links: BoardFlowLink[]) => void
+    mockListBoardFlows.mockReturnValueOnce(new Promise<BoardFlowLink[]>((r) => { resolve = r }))
+    act(() => result.current.reloadFlows!('poll'))
+    await flush()
+    act(() => result.current.reloadFlows!('closed'))
+    await act(async () => { resolve([pair(1, 2)]) })
+    expect(result.current.flowsFromPoll).toBe(false)
+    await poll(result, [pair(1, 2), pair(1, 3)])
+    expect(result.current.flowsFromPoll).toBe(false)
   })
 })

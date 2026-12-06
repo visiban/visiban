@@ -171,7 +171,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Home status page (#2474)** — Home (`Dashboard.tsx`) is the reference Overview page; signals never show 0 for "no data". → `frontend/ui-conventions/shell-and-navigation.md`
 - **Sidebar and tab navigation** — Page sidebar section buttons carry the focus ring and `aria-current` on the active item. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Top chrome — two-row composition** — Keep the two-row chrome skeleton and its landmarks on every route; features land inside the rows. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Board navigation bar** — Row 2 board toolbar controls, menus and their order, per the board redesign spec. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Board navigation bar** — the two-tier board toolbar (tier 1 on every tab, tier 2 on Board only), its controls, menus and their order, per the board redesign spec. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Avatar chips** — Avatar chip shape, size and deterministic per-user palette color. → `frontend/ui-conventions/shell-and-navigation.md`
 - **User menu (top-chrome)** — `UserMenu` is the single entry point for account-scoped actions. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Connection status indicator** — `ConnectionStatus` is the only component that surfaces WebSocket state. → `frontend/ui-conventions/shell-and-navigation.md`

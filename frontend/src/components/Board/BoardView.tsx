@@ -71,8 +71,6 @@ import type { OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
-import ActiveMark from "../Common/ActiveMark";
-import { segmentPadding } from "../Common/segmentPadding";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
@@ -252,7 +250,7 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
       data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
-      className={`min-w-0 max-w-full overflow-x-auto max-sm:order-1 max-sm:flex-1 ${
+      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:scroll-pe-6 ${
         fade ? "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
       }`}
     >
@@ -1834,7 +1832,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const effectiveFiltersRef = useRef(filters);
 
   // Sync filter changes to both localStorage and URL params.
-  const setFilters = useCallback((next: typeof filters) => {
+  // `toView` switches tab in the same URL update: a second setSearchParams in one tick would overwrite this one.
+  const setFilters = useCallback((next: typeof filters, toView?: "board") => {
     setPersistedFilters(next);
     setFiltersState(next);
     setSearchParams((prev) => {
@@ -1879,6 +1878,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_due_from");
       if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
       else prev.delete("f_due_to");
+      if (toView) {
+        prev.set("view", toView);
+        clearAnalyticsParams(prev);
+      }
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
@@ -2001,6 +2004,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // setSearchParams is stable; view + showLensTab are the decision inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setSearchParams intentionally excluded, see comment above
   }, [view, showLensTab]);
+  // The drawer mounts on every tab (#2763) and is full screen on a phone, so arriving at Full history closes it.
+  useEffect(() => {
+    if (view === "history") setDrawerView(null);
+  }, [view]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
   const lastHoveredSwimlaneId = useRef<number | null>(null);
@@ -2880,7 +2887,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The Children lane action's counts (#2370 way in 1), read only in Cards mode on the Board tab.
   const childrenLaneCounts = useChildrenLaneCounts(board.id, childrenModeAvailable && !childrenMode && view === "board", null, childrenViewTick);
   const [childrenEditLaneId, setChildrenEditLaneId] = useState<number | null>(null);
-  const [childrenTotal, setChildrenTotal] = useState<number | null>(null);
+  const [childrenTotal, setChildrenTotalState] = useState<number | null>(null);
+  // "none blocked" / "3 blocked" / "All blocked" for tier 2's board-wide count (#2763).
+  const [childrenBlocked, setChildrenBlocked] = useState<string | null>(null);
+  const setChildrenTotal = useCallback((n: number | null, blocked?: string | null) => {
+    setChildrenTotalState(n);
+    setChildrenBlocked(blocked ?? null);
+  }, []);
   const childrenEditLane = childrenMode && isAdmin ? board.swimlanes.find((l) => l.id === childrenEditLaneId) ?? null : null;
   const [childrenOptions, setChildrenOptionsState] = useState<ChildrenModeOptions>(() => loadChildrenOptions(board.id));
   const setChildrenOptions = useCallback((next: ChildrenModeOptions) => {
@@ -3732,6 +3745,226 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </div>
   );
 
+  // #2763 tier 1: the board-wide controls render on EVERY tab (Board, Lens, Summary, Analytics and the full
+  // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are
+  // built here, above the per-tab branches, and every branch mounts them. Before, only the Board branch mounted
+  // them, and on the other tabs the toolbar held the view tabs alone.
+  const tierOneButtons = (
+    <>
+      {/* #2763: one name in both states, "Activity and history", since the drawer now holds the Full history
+          entry point; aria-pressed carries open/closed. It is also the tour's history step. */}
+      <Tooltip content={`Activity and history (${formatShortcut({ mod: true, key: "\\" })})`}>
+        <button type="button"
+          ref={activityButtonRef}
+          onClick={() => setDrawerOpen((v) => !v)}
+          aria-pressed={drawerOpen}
+          aria-label="Activity and history"
+          aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
+          data-tour-step="history"
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+            drawerOpen ? "text-info-on-tint bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
+          }`}
+        >
+          {ActivityDrawerIcon}
+          {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
+          <span className="max-sm:sr-only">Activity</span>
+        </button>
+      </Tooltip>
+      {canExport && (
+        <Tooltip content={`Export board ${formatShortcut({ mod: true, shift: true, key: "E" })}`}>
+          <button type="button"
+            onClick={() => setShowExport(true)}
+            aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, shift: true, key: "E" })}
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            {ExportIcon}
+            {/* Icon-only on phones, like Activity; the text stays in the DOM as the accessible name (WCAG 2.5.3). */}
+            <span className="max-sm:sr-only">Export</span>
+          </button>
+        </Tooltip>
+      )}
+      {isAdmin && (
+        <Tooltip content={`Board settings ${formatShortcut({ mod: true, key: "," })}`}>
+          <button type="button"
+            onClick={() => setShowSettings(true)}
+            aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "," })}
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            {SettingsIcon}
+            <span className="max-sm:sr-only">Settings</span>
+          </button>
+        </Tooltip>
+      )}
+      <OverflowMenu
+        items={overflowItems}
+        showDot={!overflowSeen}
+        onDismissDot={markOverflowSeen}
+        externalOpen={overflowOpen}
+        onExternalOpenChange={setOverflowOpen}
+      />
+    </>
+  );
+  const liveStatus = (
+      <ConnectionStatus
+        hideWhenHealthyOnPhone
+        // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
+        // row, where 4px decides whether the Board tab fits at 320px (#2395).
+        className="sm:mr-1 max-sm:contents"
+        status={socketStatus}
+        lastEventAt={socketLastEventAt}
+        reconnectAttempt={socketReconnectAttempt}
+        reconnectingLabel="Offline"
+        onRefresh={silentReload}
+        tourStep="live-indicator"
+      />
+  );
+  const activityDrawer = drawerOpen && (
+    <BoardActivityDrawer
+      feed={drawerFeed.entries}
+      historyStatus={savedActivity.status}
+      onRetryHistory={savedActivity.retry}
+      truncated={savedActivity.truncated || drawerFeed.truncated}
+      onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
+      onClose={() => setDrawerOpen(false)}
+      // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
+      onOpenHistory={() => { setDrawerView(null); setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true }); }}
+      tab={drawerView ?? "recent"}
+      onTabChange={setDrawerView}
+      archivedContent={
+        <ArchivedCardsPanel
+          board={board}
+          onClose={() => setDrawerView(null)}
+          onUnarchived={(card) => { onCardUnarchived(card); }}
+          currentUser={currentUser}
+          subscribeCardEvents={subscribeCardEvents}
+        />
+      }
+    />
+  );
+  const boardWideOverlays = (
+    <>
+    {showSettings && (
+      <BoardSettingsModal
+        board={board}
+        isAdmin={isAdmin}
+        bandSlots={bandSlots}
+        onFieldSetsUpdated={onFieldSetsApplied}
+        onClose={closeSettings}
+        initialTab={settingsInitialTab}
+        initialEntryColumnId={settingsEntryColumnId}
+        focusFirstStoppedWebhook={webhookDeepLink}
+        webhookChange={webhookChange}
+        webhookReconnectSignal={socketReconnectSeq}
+        webhookSocketStatus={socketStatus}
+        currentUserHasPassword={currentUser?.has_usable_password !== false}
+        viewPrefs={viewPrefs}
+        onToggleHiddenColumn={toggleHiddenColumn}
+        onToggleHiddenSwimlane={toggleHiddenSwimlane}
+        onBoardDeleted={onBoardDeleted}
+        onBoardDeleting={() => { selfDeletingRef.current = true; }}
+        onBoardDeleteFailed={() => { selfDeletingRef.current = false; }}
+        currentUserId={currentUser?.id ?? null}
+        onDeleteForbidden={silentReload}
+        onUpdateBoardSettings={onUpdateBoardSettings}
+        onShowChildCards={() => { closeSettings(); setFilters({ ...effectiveFiltersRef.current, parentFilter: "any" }, "board"); }}
+        onMergeBoardFields={mergeBoardState}
+        cardDensityOverride={cardDensityOverride}
+        onSetCardDensityOverride={setCardDensityOverride}
+        densityPresetSource={boardPreset.densitySource}
+        effectiveCardDensity={effectiveCardDensity}
+        gitLensEnabled={gitLensEnabled}
+        lensConnection={lensConnection}
+        onManageLens={() => { closeSettings(); setShowLensModal(true); }}
+        onFieldsUpdated={onCustomFieldDefinitionsApplied}
+        onSwimlaneFieldsUpdated={onSwimlaneFieldDefinitionsApplied}
+        onUpdateSwimlane={onSwimlaneUpdated}
+        demoMode={demoMode}
+        currentUserIsSiteAdmin={currentUser?.is_site_admin === true}
+        inviteReloadSignal={inviteReloadSignal}
+        onMembersAdded={reloadForMemberFlag}
+        // #1935: share-link state (never the token) back into board state.
+        onShareChanged={mergeBoardState}
+        shareLinkIssuedAt={shareLinkIssuedAt}
+        onColumnUpdated={handleColumnUpdated}
+      />
+    )}
+  
+    {showLensModal && isAdmin && gitLensEnabled && (
+      <LensConnectionModal
+        boardId={board.id}
+        connection={lensConnection}
+        onSaved={(conn) => { setLensConnection(conn); setShowLensModal(false); }}
+        onRemoved={() => {
+          setLensConnection(null);
+          setShowLensModal(false);
+          // No explicit view fallback needed: clearing the connection flips
+          // showLensTab false, and the effect above redirects lens → board.
+        }}
+        onClose={() => setShowLensModal(false)}
+      />
+    )}
+  
+    {showShortcuts && (
+      <KeyboardShortcutsOverlay
+        onClose={() => setShowShortcuts(false)}
+        onRestartTour={currentUser ? async () => {
+          await replayTour();
+          // The tour mounts on the Board tab only, and the overlay opens from every tab (#2763).
+          setViewRef.current("board");
+          setShowShortcuts(false);
+        } : undefined}
+        showLens={showLensTab}
+      />
+    )}
+  
+    {/* CommandPalette is owned by GlobalCommandPalette at the BoardPage /
+        shell level. BoardView consumes its events via the window listener
+        registered above (visiban:open-card / filter-my-cards / show-history /
+        open-settings / open-shortcuts). See #869. */}
+  
+    {showExport && (
+      <BoardExportModal
+        boardId={board.id}
+        onClose={() => setShowExport(false)}
+      />
+    )}
+    </>
+  );
+  // The tab shell every non-Board branch shares: tier 1 (tabs, then the board-wide controls) over the tab's
+  // content, which the Activity drawer overlays as it does the board grid.
+  // Live first, then the borderless Activity, Export and Settings, then ⋮ (#2763 tier 1). On a phone Live shows only
+  // when the connection is not healthy (hideWhenHealthyOnPhone).
+  const tierOneRight = (
+    <div data-testid="board-actions" className="flex items-center gap-1 shrink-0">
+      {liveStatus}
+      {tierOneButtons}
+    </div>
+  );
+  // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
+  // (the tab's content needs the width; the strip alone fits the 320px row).
+  const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
+    <div className="relative flex-1 flex flex-col min-h-0">
+      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
+          <ViewTabStrip view={view}>
+            <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
+          </ViewTabStrip>
+          <div className="flex-1 max-sm:hidden" />
+          {/* On a phone the tab's own controls take a full row under tier 1, so they come last in the DOM too (#2861). */}
+          {!isPhone && tabControls}
+          {withTierOne && tierOneRight}
+          {isPhone && tabControls}
+        </div>
+      </nav>
+      {cardActionNotice}
+      <div className="relative flex-1 flex flex-col min-h-0">
+        {content}
+        {activityDrawer}
+      </div>
+      {boardWideOverlays}
+    </div>
+  );
+
   // Lens view — read-only GitHub/GitLab issue mirror. If the tab disappears
   // while it's active (flag flipped off, or connection removed), fall back to
   // the board view rather than rendering a dead tab.
@@ -3741,22 +3974,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!showLensTab || !lensConnection) {
       return null;
     }
-    return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        {/* Shared Row 2 (#2302) — the SAME wrapping structure as the board's
-            toolbar below, so switching Board↔Lens does not shift the tabs and
-            the row never scrolls sideways. */}
-        <nav aria-label="Board toolbar" className="min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3">
-          <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
-            <ViewTabStrip view={view}>
-              <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
-            </ViewTabStrip>
-            <div className="flex-1 max-sm:hidden" />
-            {/* Inside its own Lens boundary: before the toolbar was split out of
-                LensView, all lens chrome sat inside the boundary below. Without
-                this, a throw from LensToolbar escapes the Lens section and takes
-                down the whole board page instead of just the lens pane. */}
-            <div className="contents max-sm:block max-sm:order-3 max-sm:w-full">
+    // Shared tier 1 (#2302, #2763): the same structure as the board's toolbar, so switching tabs does not shift the
+    // tabs and the row never scrolls sideways. The Lens toolbar sits between the tabs and the board-wide controls.
+    return tabShell(<>
+        <SectionErrorBoundary section="Lens">
+          <LensView
+            boardId={board.id}
+            connection={lensConnection}
+            cardLayout={cardLayout}
+            showFilters={lensShowFilters}
+            onHideFilters={() => { setLensShowFilters(false); focusFiltersTrigger(); }}
+            onLaneCountChange={setLensLaneCount}
+          />
+        </SectionErrorBoundary>
+      </>, (
+        <div className="contents max-sm:block max-sm:w-full">
               <SectionErrorBoundary section="Lens">
                 <LensToolbar
                   connection={lensConnection}
@@ -3768,64 +4000,32 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 />
               </SectionErrorBoundary>
             </div>
-          </div>
-        </nav>
-        {cardActionNotice}
-        <SectionErrorBoundary section="Lens">
-          <LensView
-            boardId={board.id}
-            connection={lensConnection}
-            cardLayout={cardLayout}
-            showFilters={lensShowFilters}
-            onHideFilters={() => { setLensShowFilters(false); focusFiltersTrigger(); }}
-            onLaneCountChange={setLensLaneCount}
-          />
-        </SectionErrorBoundary>
-      </div>
-    );
+      ));
   }
 
   if (view === "summary") {
     return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        <nav aria-label="Board toolbar" className="min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3">
-          <ViewTabStrip view={view}>
-            <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
-          </ViewTabStrip>
-        </nav>
-        {cardActionNotice}
+      tabShell(<>
         <SectionErrorBoundary section="Summary">
           <SummaryView boardId={board.id} columns={board.columns.map((c) => c.name)} />
         </SectionErrorBoundary>
-      </div>
+      </>, undefined, !isPhone)
     );
   }
 
   if (view === "history") {
     return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        <nav aria-label="Board toolbar" className="min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3">
-          <ViewTabStrip view={view}>
-            <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
-          </ViewTabStrip>
-        </nav>
-        {cardActionNotice}
+      tabShell(<>
         <SectionErrorBoundary section="Movement history">
           <MovementHistoryView board={board} currentUser={currentUser} />
         </SectionErrorBoundary>
-      </div>
+      </>)
     );
   }
 
   if (view === "analytics") {
     return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        <nav aria-label="Board toolbar" className="min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3">
-          <ViewTabStrip view={view}>
-            <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
-          </ViewTabStrip>
-        </nav>
-        {cardActionNotice}
+      tabShell(<>
         <SectionErrorBoundary section="Analytics">
           <AnalyticsView
             boardId={board.id}
@@ -3884,7 +4084,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         )}
-      </div>
+      </>, undefined, !isPhone)
     );
   }
 
@@ -3906,269 +4106,232 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
+  // Tier 2's Cards / Children / Matrix switch (#2763): equal w-24 segments with the label centered, the active one
+  // shown by fill alone, so switching never changes the control's width. No visible "Show" label; the group keeps
+  // its name. On a phone it is its own row above the view tabs, rendered there so DOM order follows what is on
+  // screen and the toolbar never uses CSS `order` (WCAG 2.4.3, #2861).
+  const showModeControl = boardLayouts.length > 1 && view === "board" && (
+    <div role="group" aria-label="Show on board" data-testid="show-mode" className="flex max-sm:basis-full max-sm:pt-1">
+      <div className="inline-flex rounded-md border border-line-boundary p-0.5 gap-0.5">
+        {boardLayouts.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={m === currentLayout}
+            onClick={() => setShowMode(m)}
+            className={`w-24 inline-flex items-center justify-center text-sm rounded h-11 sm:[@media(pointer:fine)]:h-7 ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          >
+            {m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  // Filters and View open panels over the board, so they stay bordered and live in tier 2 (#2763); on a phone they
+  // stay in the one toolbar row (#2348).
+  const filtersAndView = (
+    <>
+              {childrenMode ? (
+                // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
+                // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
+                // options, as the design ruling says, and opens them directly.
+                isPhone && (
+                  <button
+                    type="button"
+                    data-filters-trigger
+                    aria-haspopup="dialog"
+                    aria-label="View options"
+                    onClick={(e) => openViewFromFilter(e.currentTarget)}
+                    className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    {FilterIcon}
+                  </button>
+                )
+              ) : (
+              <FilterPanel
+                phoneOrder={isPhone}
+                currentUserId={currentUser?.id ?? null}
+                board={board}
+                filters={effectiveFilters}
+                onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
+                onChangeUndoable={changeWithUndo}
+                request={panelRequest}
+                resultCount={filterResultCount}
+                appliedFilter={appliedFilter}
+                activeCount={activeCount}
+                icon={FilterIcon}
+                savedFilters={savedFilters}
+                savedFiltersLoading={savedFiltersLoading}
+                activeFilterId={activeFilterId}
+                onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setAppliedFilterId(sf.id); }}
+                filterBarShown={showFilters}
+                onToggleFilterBar={() => setShowFilters((v) => !v)}
+                onOpenLaneFilters={openLaneFilters}
+                laneCardFilterActive={filteredCardIds !== null}
+                ignoredLaneRuleCount={ignoredLaneRuleCount}
+                onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
+                userDateFormat={userDateFormat}
+                onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
+              />
+              )}
+              <span ref={presetPickerRef} className="contents">
+                <BoardViewMenu
+                  icon={ViewMenuIcon}
+                  phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
+                  childrenOptions={childrenMode ? (
+                    <div role="group" aria-label="Children" className="space-y-2">
+                      <div>
+                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
+                      <SingleSelectDropdown<number>
+                        label="Lanes"
+                        ariaLabel="Lanes"
+                        portalMenu
+                        className="w-full"
+                        escapePriority={26}
+                        options={[{ value: 0, label: "All lanes" }, ...board.swimlanes.map((l) => ({ value: l.id, label: l.name }))]}
+                        selected={focusedSwimlaneId ?? 0}
+                        onChange={(v) => setChildrenFocus(v ? v : null)}
+                      />
+                      </div>
+                      {/* Phone: switches in the Filter and view sheet (canvas 2f g); desktop: the View menu's checkbox rows. */}
+                      {([["showDone", "Show done cards"], ["blockedOnly", "Blocked only"]] as const).map(([key, label]) => isPhone ? (
+                        <div key={key} className="flex min-h-11 flex-col justify-center">
+                          <ToggleField label={label} checked={childrenOptions[key]} onChange={(v) => setChildrenOptions({ ...childrenOptions, [key]: v })} />
+                        </div>
+                      ) : (
+                        <label key={key} className="flex items-center gap-2 text-sm text-fg min-h-11 sm:[@media(pointer:fine)]:min-h-8">
+                          <input type="checkbox" className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={childrenOptions[key]} onChange={(e) => setChildrenOptions({ ...childrenOptions, [key]: e.target.checked })} />
+                          {label}
+                        </label>
+                      ))}
+                      <div>
+                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Planned</span>
+                      <SingleSelectDropdown<PlannedOption>
+                        label="Planned"
+                        ariaLabel="Planned"
+                        portalMenu
+                        className="w-full"
+                        escapePriority={26}
+                        options={[{ value: "any", label: "Any" }, { value: "hide", label: "Hide planned" }, { value: "only", label: "Only planned" }]}
+                        selected={childrenOptions.planned}
+                        onChange={(v) => setChildrenOptions({ ...childrenOptions, planned: v ?? "any" })}
+                      />
+                      </div>
+                    </div>
+                  ) : undefined}
+                  presetPicker={
+                    <SingleSelectDropdown<BoardPresetId>
+                      label="Preset"
+                      ariaLabel={activePreset ? "Preset" : undefined}
+                      ariaLabelDetail={presetModified ? "modified" : undefined}
+                      optionRole="menuitemradio"
+                      triggerPrefix={PresetIcon}
+                      portalMenu
+                      className="w-full"
+                      labelClassName="truncate min-w-0"
+                      triggerTitle={activePreset?.name}
+                      escapePriority={26}
+                      options={presetOptions}
+                      selected={activePreset?.id ?? null}
+                      onChange={handlePresetChange}
+                      triggerSuffix={
+                        presetModified ? (
+                          <span data-testid="preset-modified-tag" className="shrink-0 border border-dashed border-line-strong rounded px-1 text-fg-secondary">
+                            Modified
+                          </span>
+                        ) : undefined
+                      }
+                      menuHeader={
+                        presetModified && activePreset ? (
+                          <>
+                            <span className="block font-medium text-fg-secondary">Modified from “{activePreset.name}”</span>
+                            {boardPreset.differences.map((d) => (
+                              <span key={d.element} className="block">{formatPresetDifference(d)}</span>
+                            ))}
+                          </>
+                        ) : undefined
+                      }
+                      menuActions={presetMenuActions}
+                    />
+                  }
+                  density={effectiveCardDensity}
+                  onDensityChange={setCardDensityOverride}
+                  cardLayout={cardLayout}
+                  onCardLayoutChange={setCardLayout}
+                  overlayPicker={
+                    <SingleSelectDropdown
+                      label="Overlay"
+                      triggerPrefix={OverlayIcon}
+                      portalMenu
+                      className="w-full"
+                      escapePriority={26}
+                      unselectedLabel="None"
+                      ariaLabel="Overlay"
+                      options={gridOverlayOptions}
+                      selected={gridOverlayId === NONE_OVERLAY_ID ? null : gridOverlayId}
+                      onChange={handleGridOverlayChange}
+                    />
+                  }
+                  allSwimlanesCollapsed={allLanesCollapsed}
+                  allSwimlanesExpanded={allSwimlanesExpanded}
+                  allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
+                  allColumnsExpanded={allColumnsExpanded}
+                  laneCount={board.swimlanes.length}
+                  columnCount={board.columns.length}
+                  onCollapseSwimlanes={onHideAllSwimlanes}
+                  onExpandSwimlanes={onShowAllSwimlanes}
+                  onCollapseColumns={onHideAllColumns}
+                  onExpandColumns={onShowAllColumns}
+                  showArchived={showArchived}
+                  onToggleArchived={() => setShowArchived((v) => !v)}
+                  showSubColumns={showSubColumns}
+                  onShowSubColumnsChange={board.columns.some((element) => isGatedStage(element)) ? setShowSubColumns : undefined}
+                  cardFieldNames={board.custom_field_definitions.filter(isPinnedValueField).map((d) => d.name)}
+                  onChangeCardFields={isAdmin ? openCardFields : undefined}
+                />
+              </span>
+    </>
+  );
+
   return (
     <CardSectionsContext.Provider value={cardSections}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
-      {/* Primary toolbar row (#2269): tabs on the left; Filter, View, Activity,
-          the overflow menu and the connection status on the right. Nothing
-          folds by viewport: the row wraps instead, so no control is ever
-          hidden and the page never scrolls sideways. Connection status is the
-          last item and stays pinned to the trailing edge (on phones it is
-          drawn only when not healthy, see below). */}
-      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
+      {/* Toolbar (#2269, #2763): tier 1 is the tabs on the left and, on the right, the connection status first, then
+          Activity, Export, Settings and the overflow menu (`tierOneRight`); Filter and View are tier 2 on desktop.
+          Nothing folds by viewport: the row wraps instead, so no control is ever hidden and the page never scrolls
+          sideways. On a phone the status is drawn only when not healthy, see below. */}
+      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity, Export, Settings and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
-      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${boardLayouts.length > 1 && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
-        <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
+      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+        {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). */}
+        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
+          {isPhone && showModeControl}
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
-          {boardLayouts.length > 1 && view === "board" && (
-            <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:order-first max-sm:basis-full max-sm:pt-1">
-              <span className="text-xs text-fg-secondary">Show</span>
-              <div className="flex border border-line-strong rounded overflow-hidden">
-                {boardLayouts.map((m, i) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={m === currentLayout}
-                    onClick={() => setShowMode(m)}
-                    className={`text-sm ${segmentPadding(m === currentLayout, "px-3")} h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
-                  >
-                    <span className="inline-flex items-center gap-1">{m === currentLayout && <ActiveMark active />}{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {childrenMode && view === "board" && !isPhone && childrenTotal != null && (
-            <span data-testid="children-board-total" className="text-xs text-fg-secondary">{childrenTotal} in progress</span>
-          )}
+          {/* Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs instead of a tier 2 row. */}
+          {isPhone && <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>}
           <div className="flex-1 max-sm:hidden" />
-          <div className="flex items-center gap-2 flex-wrap max-sm:order-2 max-sm:flex-nowrap max-sm:gap-1 max-sm:shrink-0">
-            {childrenMode ? (
-              // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
-              // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
-              // options, as the design ruling says, and opens them directly.
-              isPhone && (
-                <button
-                  type="button"
-                  data-filters-trigger
-                  aria-haspopup="dialog"
-                  aria-label="View options"
-                  onClick={(e) => openViewFromFilter(e.currentTarget)}
-                  className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {FilterIcon}
-                </button>
-              )
-            ) : (
-            <FilterPanel
-              phoneOrder={isPhone}
-              currentUserId={currentUser?.id ?? null}
-              board={board}
-              filters={effectiveFilters}
-              onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
-              onChangeUndoable={changeWithUndo}
-              request={panelRequest}
-              resultCount={filterResultCount}
-              appliedFilter={appliedFilter}
-              activeCount={activeCount}
-              icon={FilterIcon}
-              savedFilters={savedFilters}
-              savedFiltersLoading={savedFiltersLoading}
-              activeFilterId={activeFilterId}
-              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setAppliedFilterId(sf.id); }}
-              filterBarShown={showFilters}
-              onToggleFilterBar={() => setShowFilters((v) => !v)}
-              onOpenLaneFilters={openLaneFilters}
-              laneCardFilterActive={filteredCardIds !== null}
-              ignoredLaneRuleCount={ignoredLaneRuleCount}
-              onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
-              userDateFormat={userDateFormat}
-              onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
-            />
+          {tierOneRight}
+        </div>
+        {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
+        {!isPhone && (
+          <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 border-t border-line">
+            {showModeControl}
+            {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
+            {childrenMode && childrenTotal != null && (
+              <span data-testid="children-board-total" className="text-sm text-fg-secondary">
+                <span className="font-semibold text-fg">{childrenTotal}</span> in progress{childrenBlocked ? ` · ${childrenBlocked}` : ""}
+              </span>
             )}
-            <span ref={presetPickerRef} className="contents">
-              <BoardViewMenu
-                icon={ViewMenuIcon}
-                phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
-                childrenOptions={childrenMode ? (
-                  <div role="group" aria-label="Children" className="space-y-2">
-                    <div>
-                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
-                    <SingleSelectDropdown<number>
-                      label="Lanes"
-                      ariaLabel="Lanes"
-                      portalMenu
-                      className="w-full"
-                      escapePriority={26}
-                      options={[{ value: 0, label: "All lanes" }, ...board.swimlanes.map((l) => ({ value: l.id, label: l.name }))]}
-                      selected={focusedSwimlaneId ?? 0}
-                      onChange={(v) => setChildrenFocus(v ? v : null)}
-                    />
-                    </div>
-                    {/* Phone: switches in the Filter and view sheet (canvas 2f g); desktop: the View menu's checkbox rows. */}
-                    {([["showDone", "Show done cards"], ["blockedOnly", "Blocked only"]] as const).map(([key, label]) => isPhone ? (
-                      <div key={key} className="flex min-h-11 flex-col justify-center">
-                        <ToggleField label={label} checked={childrenOptions[key]} onChange={(v) => setChildrenOptions({ ...childrenOptions, [key]: v })} />
-                      </div>
-                    ) : (
-                      <label key={key} className="flex items-center gap-2 text-sm text-fg min-h-11 sm:[@media(pointer:fine)]:min-h-8">
-                        <input type="checkbox" className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={childrenOptions[key]} onChange={(e) => setChildrenOptions({ ...childrenOptions, [key]: e.target.checked })} />
-                        {label}
-                      </label>
-                    ))}
-                    <div>
-                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Planned</span>
-                    <SingleSelectDropdown<PlannedOption>
-                      label="Planned"
-                      ariaLabel="Planned"
-                      portalMenu
-                      className="w-full"
-                      escapePriority={26}
-                      options={[{ value: "any", label: "Any" }, { value: "hide", label: "Hide planned" }, { value: "only", label: "Only planned" }]}
-                      selected={childrenOptions.planned}
-                      onChange={(v) => setChildrenOptions({ ...childrenOptions, planned: v ?? "any" })}
-                    />
-                    </div>
-                  </div>
-                ) : undefined}
-                presetPicker={
-                  <SingleSelectDropdown<BoardPresetId>
-                    label="Preset"
-                    ariaLabel={activePreset ? "Preset" : undefined}
-                    ariaLabelDetail={presetModified ? "modified" : undefined}
-                    optionRole="menuitemradio"
-                    triggerPrefix={PresetIcon}
-                    portalMenu
-                    className="w-full"
-                    labelClassName="truncate min-w-0"
-                    triggerTitle={activePreset?.name}
-                    escapePriority={26}
-                    options={presetOptions}
-                    selected={activePreset?.id ?? null}
-                    onChange={handlePresetChange}
-                    triggerSuffix={
-                      presetModified ? (
-                        <span data-testid="preset-modified-tag" className="shrink-0 border border-dashed border-line-strong rounded px-1 text-fg-secondary">
-                          Modified
-                        </span>
-                      ) : undefined
-                    }
-                    menuHeader={
-                      presetModified && activePreset ? (
-                        <>
-                          <span className="block font-medium text-fg-secondary">Modified from “{activePreset.name}”</span>
-                          {boardPreset.differences.map((d) => (
-                            <span key={d.element} className="block">{formatPresetDifference(d)}</span>
-                          ))}
-                        </>
-                      ) : undefined
-                    }
-                    menuActions={presetMenuActions}
-                  />
-                }
-                density={effectiveCardDensity}
-                onDensityChange={setCardDensityOverride}
-                cardLayout={cardLayout}
-                onCardLayoutChange={setCardLayout}
-                overlayPicker={
-                  <SingleSelectDropdown
-                    label="Overlay"
-                    triggerPrefix={OverlayIcon}
-                    portalMenu
-                    className="w-full"
-                    escapePriority={26}
-                    unselectedLabel="None"
-                    ariaLabel="Overlay"
-                    options={gridOverlayOptions}
-                    selected={gridOverlayId === NONE_OVERLAY_ID ? null : gridOverlayId}
-                    onChange={handleGridOverlayChange}
-                  />
-                }
-                allSwimlanesCollapsed={allLanesCollapsed}
-                allSwimlanesExpanded={allSwimlanesExpanded}
-                allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
-                allColumnsExpanded={allColumnsExpanded}
-                laneCount={board.swimlanes.length}
-                columnCount={board.columns.length}
-                onCollapseSwimlanes={onHideAllSwimlanes}
-                onExpandSwimlanes={onShowAllSwimlanes}
-                onCollapseColumns={onHideAllColumns}
-                onExpandColumns={onShowAllColumns}
-                showArchived={showArchived}
-                onToggleArchived={() => setShowArchived((v) => !v)}
-                showSubColumns={showSubColumns}
-                onShowSubColumnsChange={board.columns.some((element) => isGatedStage(element)) ? setShowSubColumns : undefined}
-                cardFieldNames={board.custom_field_definitions.filter(isPinnedValueField).map((d) => d.name)}
-                onChangeCardFields={isAdmin ? openCardFields : undefined}
-              />
-            </span>
-            {/* #2763: one name in both states, "Activity and history", since the drawer now holds the Full history
-                entry point; aria-pressed carries open/closed. It is also the tour's history step. */}
-            <Tooltip content={`Activity and history (${formatShortcut({ mod: true, key: "\\" })})`}>
-              <button type="button"
-                ref={activityButtonRef}
-                onClick={() => setDrawerOpen((v) => !v)}
-                aria-pressed={drawerOpen}
-                aria-label="Activity and history"
-                aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
-                data-tour-step="history"
-                className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                  drawerOpen ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
-                }`}
-              >
-                {ActivityDrawerIcon}
-                {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
-                <span className="max-sm:sr-only">Activity</span>
-              </button>
-            </Tooltip>
-            {canExport && (
-              <Tooltip content={`Export board ${formatShortcut({ mod: true, shift: true, key: "E" })}`}>
-                <button type="button"
-                  onClick={() => setShowExport(true)}
-                  aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, shift: true, key: "E" })}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 text-fg border-line-strong hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {ExportIcon}
-                  {/* Icon-only on phones, like Activity; the text stays in the DOM as the accessible name (WCAG 2.5.3). */}
-                  <span className="max-sm:sr-only">Export</span>
-                </button>
-              </Tooltip>
-            )}
-            {isAdmin && (
-              <Tooltip content={`Board settings ${formatShortcut({ mod: true, key: "," })}`}>
-                <button type="button"
-                  onClick={() => setShowSettings(true)}
-                  aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "," })}
-                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 text-fg border-line-strong hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {SettingsIcon}
-                  <span className="max-sm:sr-only">Settings</span>
-                </button>
-              </Tooltip>
-            )}
-            <OverflowMenu
-              items={overflowItems}
-              showDot={!overflowSeen}
-              onDismissDot={markOverflowSeen}
-              externalOpen={overflowOpen}
-              onExternalOpenChange={setOverflowOpen}
-            />
+            <div className="flex-1" />
+            <div className="flex items-center gap-2 flex-wrap">
+              {filtersAndView}
+            </div>
           </div>
-        </div>
-        <div className="flex items-center shrink-0 ml-auto max-sm:order-3 max-sm:ml-0">
-          <ConnectionStatus
-            hideWhenHealthyOnPhone
-            status={socketStatus}
-            lastEventAt={socketLastEventAt}
-            reconnectAttempt={socketReconnectAttempt}
-            reconnectingLabel="Offline"
-            onRefresh={silentReload}
-            tourStep="live-indicator"
-          />
-        </div>
+        )}
       </nav>
 
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
@@ -4391,6 +4554,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {childrenMode ? (
+        <div className="relative flex-1 flex flex-col min-h-0">
+        {/* The Activity drawer opens over Children mode as it does over the grid (#2763). */}
         <SectionErrorBoundary section="Children mode">
           <ChildrenModeView
             boardId={board.id}
@@ -4431,6 +4596,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             />
           )}
         </SectionErrorBoundary>
+        {activityDrawer}
+        </div>
       ) : matrixMode ? (
         <SectionErrorBoundary section="Dimension matrix">
           <DimensionMatrixView
@@ -4777,29 +4944,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             (z-50 vs z-30), so it never covers the activity drawer. */}
         </div>{/* end legend anchor */}
 
-        {drawerOpen && (
-          <BoardActivityDrawer
-            feed={drawerFeed.entries}
-            historyStatus={savedActivity.status}
-            onRetryHistory={savedActivity.retry}
-            truncated={savedActivity.truncated || drawerFeed.truncated}
-            onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
-            onClose={() => setDrawerOpen(false)}
-            // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
-            onOpenHistory={() => setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true })}
-            tab={drawerView ?? "recent"}
-            onTabChange={setDrawerView}
-            archivedContent={
-              <ArchivedCardsPanel
-                board={board}
-                onClose={() => setDrawerView(null)}
-                onUnarchived={(card) => { onCardUnarchived(card); }}
-                currentUser={currentUser}
-                subscribeCardEvents={subscribeCardEvents}
-              />
-            }
-          />
-        )}
+        {activityDrawer}
         </div>{/* end flex-row wrapper */}
 
         <DragOverlay>
@@ -4998,90 +5143,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         />
       )}
 
-      {showSettings && (
-        <BoardSettingsModal
-          board={board}
-          isAdmin={isAdmin}
-          bandSlots={bandSlots}
-          onFieldSetsUpdated={onFieldSetsApplied}
-          onClose={closeSettings}
-          initialTab={settingsInitialTab}
-          initialEntryColumnId={settingsEntryColumnId}
-          focusFirstStoppedWebhook={webhookDeepLink}
-          webhookChange={webhookChange}
-          webhookReconnectSignal={socketReconnectSeq}
-          webhookSocketStatus={socketStatus}
-          currentUserHasPassword={currentUser?.has_usable_password !== false}
-          viewPrefs={viewPrefs}
-          onToggleHiddenColumn={toggleHiddenColumn}
-          onToggleHiddenSwimlane={toggleHiddenSwimlane}
-          onBoardDeleted={onBoardDeleted}
-          onBoardDeleting={() => { selfDeletingRef.current = true; }}
-          onBoardDeleteFailed={() => { selfDeletingRef.current = false; }}
-          currentUserId={currentUser?.id ?? null}
-          onDeleteForbidden={silentReload}
-          onUpdateBoardSettings={onUpdateBoardSettings}
-          onShowChildCards={() => { closeSettings(); setFilters({ ...effectiveFiltersRef.current, parentFilter: "any" }); }}
-          onMergeBoardFields={mergeBoardState}
-          cardDensityOverride={cardDensityOverride}
-          onSetCardDensityOverride={setCardDensityOverride}
-          densityPresetSource={boardPreset.densitySource}
-          effectiveCardDensity={effectiveCardDensity}
-          gitLensEnabled={gitLensEnabled}
-          lensConnection={lensConnection}
-          onManageLens={() => { closeSettings(); setShowLensModal(true); }}
-          onFieldsUpdated={onCustomFieldDefinitionsApplied}
-          onSwimlaneFieldsUpdated={onSwimlaneFieldDefinitionsApplied}
-          onUpdateSwimlane={onSwimlaneUpdated}
-          demoMode={demoMode}
-          currentUserIsSiteAdmin={currentUser?.is_site_admin === true}
-          inviteReloadSignal={inviteReloadSignal}
-          onMembersAdded={reloadForMemberFlag}
-          // #1935: share-link state (never the token) back into board state.
-          onShareChanged={mergeBoardState}
-          shareLinkIssuedAt={shareLinkIssuedAt}
-          onColumnUpdated={handleColumnUpdated}
-        />
-      )}
-
-      {showLensModal && isAdmin && gitLensEnabled && (
-        <LensConnectionModal
-          boardId={board.id}
-          connection={lensConnection}
-          onSaved={(conn) => { setLensConnection(conn); setShowLensModal(false); }}
-          onRemoved={() => {
-            setLensConnection(null);
-            setShowLensModal(false);
-            // No explicit view fallback needed: clearing the connection flips
-            // showLensTab false, and the effect above redirects lens → board.
-            // (This modal only mounts in the board-view render path anyway.)
-          }}
-          onClose={() => setShowLensModal(false)}
-        />
-      )}
-
-      {showShortcuts && (
-        <KeyboardShortcutsOverlay
-          onClose={() => setShowShortcuts(false)}
-          onRestartTour={currentUser ? async () => {
-            await replayTour();
-            setShowShortcuts(false);
-          } : undefined}
-          showLens={showLensTab}
-        />
-      )}
-
-      {/* CommandPalette is owned by GlobalCommandPalette at the BoardPage /
-          shell level. BoardView consumes its events via the window listener
-          registered above (visiban:open-card / filter-my-cards / show-history /
-          open-settings / open-shortcuts). See #869. */}
-
-      {showExport && (
-        <BoardExportModal
-          boardId={board.id}
-          onClose={() => setShowExport(false)}
-        />
-      )}
+      {boardWideOverlays}
 
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour

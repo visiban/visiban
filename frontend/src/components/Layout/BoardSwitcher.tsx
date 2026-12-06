@@ -156,6 +156,8 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                   {s.options.map((o, oi) => {
                     const i = offsets[si] + oi;
                     const current = o.id === board.id;
+                    // fg-tertiary is below 4.5:1 on the highlight fill (#2871).
+                    const metaTone = i === active ? "text-fg-secondary" : "text-fg-tertiary";
                     return (
                       <div
                         key={o.id}
@@ -176,9 +178,9 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                         <StatusDot tone={o.tone} />
                         <span className={`flex-1 truncate${current ? " font-medium text-fg" : ""}`}>{o.name}</span>
                         {o.meta && o.metaIsGroup && <span className="sr-only">, in </span>}
-                        {o.meta && <span className="shrink-0 max-w-[10rem] truncate text-xs text-fg-tertiary">{o.meta}</span>}
-                        {!o.meta && current && <span className="text-xs text-fg-tertiary">Current</span>}
-                        {!o.meta && !current && o.ago && <span className="text-xs text-fg-tertiary">{o.ago}</span>}
+                        {o.meta && <span className={`shrink-0 max-w-[10rem] truncate text-xs ${metaTone}`}>{o.meta}</span>}
+                        {!o.meta && current && <span className={`text-xs ${metaTone}`}>Current</span>}
+                        {!o.meta && !current && o.ago && <span className={`text-xs ${metaTone}`}>{o.ago}</span>}
                         {/* Context for screen readers goes after the visible text, not in an aria-label, so the
                             accessible name always contains what is on screen (WCAG 2.5.3, axe label-content-name-mismatch). */}
                         {o.label && <span className="sr-only">, {o.label}</span>}

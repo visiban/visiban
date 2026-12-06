@@ -60,8 +60,9 @@ export interface ShellNavData {
   /**
    * Refetch the pairs: on drawer open (links change on other boards), from Retry
    * (`true`) and every 30s while the drawer is open (`"poll"`, quiet).
+   * `"closed"` reads nothing: it records that the drawer closed (#2871).
    */
-  reloadFlows?: (mode?: boolean | "poll") => void;
+  reloadFlows?: (mode?: boolean | "poll" | "closed") => void;
 }
 
 export const EMPTY_SHELL_NAV_DATA: ShellNavData = {
