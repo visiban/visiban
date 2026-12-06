@@ -14,7 +14,7 @@ The bell in the navbar collects your in-app notifications. Choose which ones you
 
 ## Notification bell
 
-The navbar shows a bell icon with an unread count badge. Clicking it opens a dropdown feed of **unread** notifications. Each notification is a deep link: clicking it marks it read (removing it from the dropdown), navigates to the board, and opens the card detail panel. A mention in a comment opens the panel on the **Comments** tab; a mention in the description, and any mention notification from before 1.3, opens it on the tab you last used. The notification email links to the same place.
+The navbar shows a bell icon with an unread count badge. Clicking it opens a dropdown feed of **unread** notifications. Each notification is a deep link: clicking it marks it read (removing it from the dropdown), navigates to the board, and opens the card detail panel. A mention in a comment opens the panel on the **Comments and history** tab; a mention in the description, and any mention notification from before 1.3, opens it on the tab you last used. The notification email links to the same place.
 
 Click **Mark all read** to dismiss all notifications at once. Read notifications do not reappear after a page refresh or navigation.
 

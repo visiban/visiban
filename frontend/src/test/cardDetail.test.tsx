@@ -427,6 +427,22 @@ describe('CardDetail', () => {
       expect(screen.getByTestId('activity-tab-panel')).toHaveAttribute('data-focus-first', 'true')
     })
 
+    it('Last activity focuses the newest comment in the thread when the newest activity is a comment (#2905)', async () => {
+      const at = new Date(Date.now() - 3600_000).toISOString()
+      timeline().mockResolvedValue({ count: 1, next: null, previous: null, counts: COUNTS, results: [{
+        id: 9, kind: 'activity', ts: at, actor: { id: 2, username: 'jordan', display_name: 'Jordan', avatar_url: '' },
+        event_type: 'comment', imported_from_username: null, data: { body: 'hello' },
+      }] })
+      ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        { id: 11, author: fakeUser, body: 'old', created_at: '2026-01-01T00:00:00Z', updated_at: '' },
+        { id: 12, author: fakeUser, body: 'new', created_at: at, updated_at: '' },
+      ])
+      render(<CardDetail {...defaultProps()} />)
+      await userEvent.setup().click(await screen.findByTestId('card-last-activity'))
+      await waitFor(() => expect(document.querySelector('[data-comment-id="12"]')).toHaveFocus())
+      expect(screen.getByTestId('activity-tab-panel')).toHaveAttribute('data-focus-first', 'false')
+    })
+
     it('shows no Last activity line when the card has no history', async () => {
       timeline().mockResolvedValue({ count: 0, next: null, previous: null, results: [], counts: { ...COUNTS, move: 0, comment: 0, field: 0 } })
       render(<CardDetail {...defaultProps()} />)
@@ -520,6 +536,28 @@ describe('CardDetail', () => {
       fireEvent.keyDown(listbox, { key: 'ArrowDown', altKey: true })
       expect(ev.ids()).toEqual([8, 3])
       ev.off()
+    })
+
+    it('ignores Alt+↑ / Alt+↓ from a dialog opened inside the sheet, such as the Delete confirmation (#2905)', async () => {
+      const ev = opened()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: /delete/i }))
+      const confirm = screen.getAllByRole('dialog').find((d) => d !== screen.getByTestId('card-detail-dialog'))!
+      expect(confirm).toBeTruthy()
+      fireEvent.keyDown(confirm, { key: 'ArrowDown', altKey: true })
+      expect(ev.spy).not.toHaveBeenCalled()
+      // Negative control: the sheet's own panel still steps.
+      fireEvent.keyDown(screen.getByTestId('card-detail-dialog'), { key: 'ArrowDown', altKey: true })
+      expect(ev.ids()).toEqual([8])
+      ev.off()
+    })
+
+    it('puts focus back on the Previous / Next button that stepped, and on Close for any other open (#2905)', () => {
+      const { unmount } = render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} stepFocus="next" />)
+      expect(screen.getByTestId('card-sheet-next')).toHaveFocus()
+      unmount()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} />)
+      expect(screen.getByTestId('card-sheet-next')).not.toHaveFocus()
     })
 
     it('without adjacentCardIds there are no step buttons and the keys do nothing', () => {

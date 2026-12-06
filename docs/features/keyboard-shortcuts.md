@@ -263,9 +263,10 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
+| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Scrolling the page (macOS Option+arrow); Visiban prevents that default while the card sheet has focus. No known browser default in Chrome, Firefox or Edge | Use the **Previous card** and **Next card** buttons in the sheet header |
 | <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | On Windows, <kbd>Alt+Shift</kbd> pressed and released alone switches the keyboard layout; with an arrow in between it does not | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
 
-<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The lane reorder chords are the only 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>), and they act only while focus is on a lane's reorder handle. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>) are the lane reorder chords, which act only while focus is on a lane's reorder handle, and Previous / Next card, which acts only inside the open card sheet and never from a text field, a menu or a dialog opened from the sheet. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
 
 ## Accessibility
 

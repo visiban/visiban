@@ -37,14 +37,15 @@ test.describe('card sheet keys (#2905)', () => {
 
     await dialog.getByRole('button', { name: 'Next card', exact: true }).click()
     await expect(dialog.getByRole('textbox', { name: 'Card title' })).toHaveValue(SECOND.title)
+    // Focus stays on the button that stepped, so a second press steps again instead of closing the sheet.
+    await expect(dialog.getByTestId('card-sheet-next')).toBeFocused()
 
-    // Alt+↓ from the sheet (focus on its Close button) goes on to the next column.
-    await dialog.getByRole('button', { name: 'Close' }).focus()
+    // Alt+↓ goes on to the next column.
     await page.keyboard.press('Alt+ArrowDown')
     await expect(dialog.getByRole('textbox', { name: 'Card title' })).toHaveValue(THIRD.title)
     await expect(dialog.getByRole('button', { name: /^Next card/ })).toHaveAccessibleName('Next card, this is the last card')
 
-    await dialog.getByRole('button', { name: 'Close' }).focus()
+    await expect(dialog.getByTestId('card-sheet-next')).toBeFocused()
     await page.keyboard.press('Alt+ArrowUp')
     await expect(dialog.getByRole('textbox', { name: 'Card title' })).toHaveValue(SECOND.title)
 

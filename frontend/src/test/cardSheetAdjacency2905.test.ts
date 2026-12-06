@@ -10,10 +10,8 @@ const columns = [
   { id: 20, position: 1, sub_columns: [] },
   { id: 10, position: 0, sub_columns: [] },
 ]
-const lanes = [
-  { id: 2, position: 1 },
-  { id: 1, position: 0 },
-]
+// In the order the board draws them: the util follows the list it is given.
+const lanes = [{ id: 1 }, { id: 2 }]
 
 describe('adjacentCardIds (#2905)', () => {
   const cards = [
@@ -44,6 +42,13 @@ describe('adjacentCardIds (#2905)', () => {
     expect(adjacentCardIds(cards, columns, lanes, { id: 404 })).toEqual({ previous: null, next: null })
     const flat = [card(1, 10, null, 1), card(2, 10, null, 0)]
     expect(adjacentCardIds(flat, columns, undefined, { id: 2 })).toEqual({ previous: null, next: 1 })
+  })
+
+  it('follows the lane order it is given (a lane sort) and skips cards in lanes it is not given (hidden lanes)', () => {
+    expect(adjacentCardIds(cards, columns, [{ id: 2 }, { id: 1 }], { id: 3 })).toEqual({ previous: null, next: 1 })
+    expect(adjacentCardIds(cards, columns, [{ id: 1 }], { id: 2 })).toEqual({ previous: 1, next: 5 })
+    // The open card still has neighbors when its own lane is no longer drawn (it leads its column).
+    expect(adjacentCardIds(cards, columns, [{ id: 1 }], { id: 3 })).toEqual({ previous: null, next: 1 })
   })
 
   it('orders a gated stage by sub-column inside a lane', () => {

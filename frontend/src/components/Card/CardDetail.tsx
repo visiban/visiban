@@ -156,6 +156,11 @@ interface Props {
    */
   adjacentCardIds?: { previous: number | null; next: number | null };
   /**
+   * Set when this card was opened by Previous or Next (#2905): focus starts on the button that was
+   * used, so a second Enter steps again instead of landing on Close. Any other open focuses Close.
+   */
+  stepFocus?: "previous" | "next" | null;
+  /**
    * The parent card whose Children tab opened this card (#2209): when it is this card's visible parent, the
    * header shows "‹ <parent title>" (named "Back to <parent title>"), which reopens that Children tab with
    * focus on this card. Any other value, or a parent the viewer cannot open, shows the ordinary header.
@@ -247,7 +252,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, adjacentCardIds, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -371,8 +376,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   // Focus moves to the close button on open (#1914); the dialog is announced
   // through it. Passive effect: placement has already run, before paint.
+  // After Previous / Next the sheet remounts for the new card; focus returns to the button used so the
+  // key can be pressed again (#2905). Without that button (full screen) it falls back to Close.
   useEffect(() => {
-    (closeButtonRef.current ?? panelRef.current)?.focus();
+    const stepButton = stepFocus ? panelRef.current?.querySelector<HTMLElement>(`[data-testid="card-sheet-${stepFocus}"]`) : null;
+    (stepButton ?? closeButtonRef.current ?? panelRef.current)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: the sheet remounts per card
   }, []);
   // #1732 — aria-modal panel must keep Tab inside and restore focus on close.
   // Focus returns to the opener (the card that was clicked), else to the
@@ -1768,7 +1777,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const stepCard = (dir: "previous" | "next") => {
     const id = adjacentCardIds?.[dir];
     if (id == null) return;
-    window.dispatchEvent(new CustomEvent("visiban:open-card", { detail: { cardId: id } }));
+    window.dispatchEvent(new CustomEvent("visiban:open-card", { detail: { cardId: id, via: dir } }));
   };
   // Alt+↑ / Alt+↓ anywhere in the sheet (#2893 § Keys), never while a text field, select or popover
   // has the key: Alt+↓ opens a native select, and a text field owns its arrows (#2767).
@@ -1776,16 +1785,33 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (!adjacentCardIds || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     if (e.defaultPrevented || shouldIgnoreShortcut(e.target)) return;
+    // A dialog opened from the sheet (Delete confirmation, bulk add) is portaled or nested but its
+    // events still bubble here through React: only the sheet's own panel may step.
+    if (e.target instanceof HTMLElement) {
+      const owner = e.target.closest('[aria-modal="true"], [role="dialog"]');
+      if (owner && owner !== panelRef.current) return;
+    }
     // A listbox, menu or combobox owns its arrows (Alt+↓ opens a combobox), even one portaled without the popover scope.
     if (e.target instanceof HTMLElement && e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [role="option"], [role="menuitem"], [role="grid"]')) return;
     e.preventDefault();
     stepCard(e.key === "ArrowUp" ? "previous" : "next");
   };
   const lastHistoryEntry = historyPage?.results[0] ?? null;
+  // The timeline leaves comments to the thread (#2905), so when the newest activity is a comment the
+  // line's jump focuses that comment in the thread; otherwise the newest entry the timeline shows.
+  const [focusNewestComment, setFocusNewestComment] = useState(false);
   const goToLatestHistory = () => {
     selectTab("comments");
-    setFocusFirstHistoryEntry(true);
+    if (lastHistoryEntry?.event_type === "comment") setFocusNewestComment(true);
+    else setFocusFirstHistoryEntry(true);
   };
+  useEffect(() => {
+    if (!focusNewestComment || tab !== "comments" || pendingSections.comments) return;
+    const newest = comments.reduce<CardComment | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
+    const el = newest ? panelRef.current?.querySelector<HTMLElement>(`[data-comment-id="${newest.id}"]`) : null;
+    el?.focus();
+    setFocusNewestComment(false);
+  }, [focusNewestComment, tab, comments, pendingSections.comments]);
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     const i = visibleTabs.indexOf(tab);
     const last = visibleTabs.length - 1;
@@ -2920,7 +2946,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     // author name is metadata text, never a user (frontend/CLAUDE.md).
                     const imported = importedNote(c.imported_from_username);
                     return (
-                      <div key={c.id} className="flex gap-2.5 group">
+                      <div key={c.id} data-comment-id={c.id} tabIndex={-1} className="flex gap-2.5 group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis">
                         <Avatar user={c.author} size="sm" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">

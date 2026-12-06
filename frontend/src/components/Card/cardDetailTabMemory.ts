@@ -2,10 +2,10 @@
  * Which card detail tab opens (#967, design A-Q7).
  *
  * Kept in module memory, not storage: it lasts for the page session, across
- * card swaps (BoardView remounts CardDetail per card) and closes, so Jordan
- * can step through cards on History. It is deliberately not persisted: a
- * stored "History" would hide comments from an occasional user on their next
- * visit. A deep link (`?card=…&tab=comments`) overrides it.
+ * card swaps (BoardView remounts CardDetail per card) and closes. It is
+ * deliberately not persisted: a stored "Comments and history" would hide the
+ * Card tab from an occasional user on their next visit. A deep link
+ * (`?card=…&tab=comments`) overrides it.
  */
 export type CardDetailTab = "details" | "children" | "comments";
 

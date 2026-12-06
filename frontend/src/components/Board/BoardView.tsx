@@ -1519,6 +1519,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [dndAnnouncement, setDndAnnouncement] = useState("");
   const dndHoverThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
+  const [sheetStep, setSheetStep] = useState<{ cardId: number; via: "previous" | "next" } | null>(null);
+  useEffect(() => { if (!selectedCard) setSheetStep(null); }, [selectedCard]);
   // Card summary (#2273, #2892): the editable or read-only side sheet that Shift+click, Shift+Enter and the
   // menu's Summary action open (it replaced the peek sheet; the state keeps the "peek" name). Open card
   // hands the card to selectedCard (the full detail sheet); the two never show
@@ -2651,10 +2653,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // result list. (#869)
   useEffect(() => {
     const openCard = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ cardId: number }>).detail;
+      const detail = (ev as CustomEvent<{ cardId: number; via?: "previous" | "next" }>).detail;
       if (!detail) return;
       const card = boardRef.current?.cards.find((c) => c.id === detail.cardId);
       if (card) {
+        // Previous / Next (#2905): the remounted sheet restores focus to the button that stepped.
+        setSheetStep(detail.via === "previous" || detail.via === "next" ? { cardId: card.id, via: detail.via } : null);
         clearSelection();
         setSelectedCard(card);
         // The lens branch renders no CardDetail; a native card must open on the board.
@@ -3082,6 +3086,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     shownOrder: liveLanes.displayed,
   });
   // #2701 — manual lane reorder from the handle: keys, announced results, Undo, the sorted prompt.
+  // The lanes as drawn (hidden removed, lane sort applied): Previous / Next in the card sheet step in this order (#2905).
+  const renderedLanes = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)), [liveLanes.displayed, renderHiddenSwimlaneIds]);
   const laneReorderVisibleIds = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id), [liveLanes.displayed, renderHiddenSwimlaneIds]);
   const laneReorder = useLaneReorder({
     boardId: board.id,
@@ -4108,7 +4114,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
-            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, board.swimlanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
             userTimezone={userTimezone}
@@ -5149,7 +5156,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
-            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, board.swimlanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
+            stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
             userTimezone={userTimezone}

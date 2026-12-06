@@ -2200,6 +2200,51 @@ describe('BoardView', () => {
       expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', '2,3')
     })
 
+    describe('Previous / Next follow the lanes as drawn (#2905)', () => {
+      const lanesFor = () => {
+        const base = makeBoard().swimlanes[0]
+        return [
+          { ...base, id: 20, uid: 'laneuid00020', name: 'Alpha', position: 0 },
+          { ...base, id: 21, uid: 'laneuid00021', name: 'Bravo', position: 1 },
+          { ...base, id: 22, uid: 'laneuid00022', name: 'Charlie', position: 2 },
+        ]
+      }
+      const cardsFor = () => [
+        deepCard,
+        { ...deepCard, id: 2, uid: 'carduid00002', title: 'In Bravo', swimlane: 21 },
+        { ...deepCard, id: 3, uid: 'carduid00003', title: 'In Charlie', swimlane: 22 },
+      ]
+      const setup = () => {
+        mockSearchParams = new URLSearchParams('card=1')
+        return makeBoard({ swimlanes: lanesFor(), cards: cardsFor() })
+      }
+
+      it('steps across lanes in board order', () => {
+        const board = setup()
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',2')
+      })
+
+      it('skips a lane the viewer has hidden', () => {
+        const board = setup()
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenSwimlaneIds: [21] }))
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',3')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
+      it('follows the lane sort when it is on', () => {
+        const board = setup()
+        mockSearchParams = new URLSearchParams('card=1&lsort=name&lsort_dir=r')
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        // Reversed by name the lanes read Charlie, Bravo, Alpha: the open card in Alpha is last.
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', '2,')
+      })
+    })
+
     it('from_parent and focus_child reach CardDetail and leave the URL (#2209 Back link)', () => {
       mockSearchParams = new URLSearchParams('card=1&tab=children&from_parent=900&focus_child=12')
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
