@@ -3619,6 +3619,10 @@ export interface WeightLimitItem {
   average_source: "own" | "board" | "none";
   proposed_wip_limit: number;
   keeps_wip_limit: boolean;
+  /** Whether the card-count limit the switch sets (or the WIP limit it keeps) is enforced; false = informational (WIP limits off). */
+  card_count_enforced: boolean;
+  /** Whether that card-count limit is hard: even an admin cannot override it. */
+  card_count_hard: boolean;
 }
 
 export interface WeightLimitsState {

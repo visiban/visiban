@@ -380,9 +380,9 @@ describe('CardItem reads the switches (#2891 "Off means")', () => {
 // ---------------------------------------------------------------------------
 
 const ITEMS: WeightLimitItem[] = [
-  { kind: 'column', uid: 'colready', name: 'Ready', weight_limit: 12, wip_limit: null, average_weight: 2, average_source: 'own', proposed_wip_limit: 6, keeps_wip_limit: false },
-  { kind: 'column', uid: 'coldoing', name: 'In progress', weight_limit: 8, wip_limit: 4, average_weight: 2, average_source: 'own', proposed_wip_limit: 4, keeps_wip_limit: true },
-  { kind: 'swimlane', uid: 'laneplat', name: 'Platform', weight_limit: 20, wip_limit: null, average_weight: 1.7, average_source: 'board', proposed_wip_limit: 12, keeps_wip_limit: false },
+  { kind: 'column', uid: 'colready', name: 'Ready', weight_limit: 12, wip_limit: null, average_weight: 2, average_source: 'own', proposed_wip_limit: 6, keeps_wip_limit: false, card_count_enforced: true, card_count_hard: false },
+  { kind: 'column', uid: 'coldoing', name: 'In progress', weight_limit: 8, wip_limit: 4, average_weight: 2, average_source: 'own', proposed_wip_limit: 4, keeps_wip_limit: true, card_count_enforced: true, card_count_hard: false },
+  { kind: 'swimlane', uid: 'laneplat', name: 'Platform', weight_limit: 20, wip_limit: null, average_weight: 1.7, average_source: 'board', proposed_wip_limit: 12, keeps_wip_limit: false, card_count_enforced: true, card_count_hard: false },
 ]
 
 function limitedBoard(overrides: Partial<BoardFull> = {}): BoardFull {
@@ -583,6 +583,50 @@ describe('Weight off with weight limits (#2894)', () => {
     expect(outcomeMessage('remove', [one])).toBe('Weight is off. That limit was removed; other limits are unchanged.')
     expect(outcomeMessage('card_counts', [one])).toBe('Weight is off. Ready now limits by card count (12).')
     expect(outcomeMessage('restore', [one])).toBe('Weight is on. The 1 weight limit is back.')
+  })
+
+  // The switch never changes WIP enforcement (#2894 ruling): the copy must say
+  // when a card count is informational (WIP limits off) or hard (no admin override).
+  const OFF = ITEMS.map((l) => ({ ...l, card_count_enforced: false }))
+
+  it('paragraph A and the status line say the card counts are informational when WIP limits are off', async () => {
+    vi.mocked(getWeightLimits).mockResolvedValue({ limits: OFF, active: true, restorable: false })
+    vi.mocked(applyWeightLimits).mockResolvedValue({ action: 'card_counts', limits: OFF, board: limitedBoard() as unknown as Board })
+    render(<CardSectionsSettings board={limitedBoard({ enforce_wip_limits: false })} isAdmin onUpdate={vi.fn()} onMergeBoardFields={vi.fn()} />)
+    fireEvent.click(sw('weight'))
+    const group = await screen.findByRole('group', { name: 'This board limits work by weight' })
+    expect(group).toHaveTextContent('Ready 12 → 6 cards (current average weight 2; not enforced while WIP limits are off), In progress 8 → keeps its 4 cards (not enforced while WIP limits are off)')
+    expect(group).toHaveTextContent('WIP limits are off on this board, so a card count marked not enforced is informational: it refuses no move.')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch these limits to card counts' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now have card counts (6, 4 and 12), but WIP limits are off on this board, so nothing enforces them.')
+  })
+
+  it('the status line separates enforced and informational card counts, and names the hard ones', () => {
+    const mixed: WeightLimitItem[] = [
+      { ...ITEMS[0], card_count_enforced: false },
+      { ...ITEMS[2], card_count_enforced: true, card_count_hard: true },
+    ]
+    expect(outcomeMessage('card_counts', mixed)).toBe(
+      'Weight is off. The Platform lane now limits by card count (12). Ready now has a card count (6), but WIP limits are off on this board, so nothing enforces it. The card count of the Platform lane is hard: an admin cannot override it.',
+    )
+    const summary = switchSummary(mixed)
+    expect(summary).toContain('Platform lane 20 → 12 cards (no weighted cards here; board average weight 1.7; hard: an admin cannot override it)')
+    expect(summary).toContain('it refuses no move.')
+    expect(summary).toContain('A hard card count refuses a move even for an admin, where a weight limit can be overridden.')
+    // All enforced, none hard: the plain sentence, no caveat.
+    expect(switchSummary([ITEMS[0]])).not.toMatch(/not enforced|hard/)
+  })
+
+  it('a hard-WIP board: paragraph A and the status line say an admin cannot override the card counts', async () => {
+    const hard = ITEMS.map((l) => ({ ...l, card_count_hard: true }))
+    vi.mocked(getWeightLimits).mockResolvedValue({ limits: hard, active: true, restorable: false })
+    vi.mocked(applyWeightLimits).mockResolvedValue({ action: 'card_counts', limits: hard, board: limitedBoard() as unknown as Board })
+    render(<CardSectionsSettings board={limitedBoard({ enforce_wip_hard: true })} isAdmin onUpdate={vi.fn()} onMergeBoardFields={vi.fn()} />)
+    fireEvent.click(sw('weight'))
+    const group = await screen.findByRole('group', { name: 'This board limits work by weight' })
+    expect(group).toHaveTextContent('In progress 8 → keeps its 4 cards (hard: an admin cannot override it)')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch these limits to card counts' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now limit by card count (6, 4 and 12). The card counts of Ready, In progress and the Platform lane are hard: an admin cannot override them.')
   })
 
   it('swimlaneLimitModes turns a lane-chosen weight mode off while suspended (mirrors the server)', () => {
