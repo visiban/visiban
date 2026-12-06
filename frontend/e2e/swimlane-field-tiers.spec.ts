@@ -26,12 +26,13 @@ for (const role of ['admin', 'member'] as const) {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
 
-    // #2926: the band is one line; every lane field, Band tier included, is behind Details.
-    await expect(page.getByText('Ada')).toHaveCount(0)
+    // #2940: the Band field is inline on the one-line band; Details and Hidden are behind Details.
+    await expect(page.getByTestId('swimlane-band').getByTestId('swimlane-band-fields').getByText('Ada')).toBeVisible()
     await expect(page.getByText('B-42')).toHaveCount(0)
 
     await page.getByRole('button', { name: /^Show details for General/ }).click()
-    await expect(page.getByTestId('swimlane-details').getByText('Ada')).toBeVisible()
+    await expect(page.getByTestId('swimlane-details').getByText('EMEA')).toBeVisible()
+    await expect(page.getByTestId('swimlane-details').getByText('Ada')).toHaveCount(0)
     const hidden = page.getByRole('region', { name: 'Hidden on band' })
     await expect(hidden).toBeVisible()
     await expect(hidden.getByText('Budget code')).toBeVisible()
@@ -39,11 +40,11 @@ for (const role of ['admin', 'member'] as const) {
   })
 }
 
-// #2926 — the band is one fixed-height line however long the lane name and however many Band fields
-// it has (this replaces the #2663 band-slot and wrapping checks); Details shows the fields in full.
-test('a long lane name keeps the band one 38px line; Details shows the Band fields in full (#2926)', async ({ page }) => {
-  const names = ['Primary account owner', 'Sales operating region']
-  const values = ['Alexandra Lovelace', 'Europe and Africa']
+// #2940 — the band stays one fixed-height line however long the lane name and the Band values are: the
+// Band fields sit inline and truncate inside the band, and a field past the fit is first in Details.
+test('a long lane name and long Band values keep the band one 38px line; overflow fields are first in Details (#2940)', async ({ page }) => {
+  const names = ['Primary account owner', 'Sales operating region', 'Third band field']
+  const values = ['Alexandra Lovelace ' + 'x'.repeat(120), 'Europe and Africa', 'Overflow value']
   const board = {
     ...BOARD_FULL,
     current_user_role: 'admin',
@@ -66,11 +67,15 @@ test('a long lane name keeps the band one 38px line; Details shows the Band fiel
   const band = page.getByTestId('swimlane-band')
   expect(Math.round((await band.boundingBox())!.height)).toBe(38)
   await expect(band.getByTestId('swimlane-band-stats')).toBeAttached()
+  // 1280px fits two Band fields; the third is not on the band.
+  const fields = band.getByTestId('swimlane-band-fields')
+  await expect(fields).toContainText('Europe and Africa')
+  await expect(fields).not.toContainText('Overflow value')
+  const box = (await fields.boundingBox())!
+  const bandBox = (await band.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(bandBox.x + bandBox.width)
   await band.getByTestId('swimlane-fields-toggle').click()
-  const details = page.getByTestId('swimlane-details')
-  for (const text of [...names, ...values]) {
-    const el = details.getByText(text, { exact: true })
-    await expect(el).toBeVisible()
-    expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
-  }
+  await expect(page.getByTestId('swimlane-details')).toContainText('Overflow value')
+  await expect(page.getByTestId('swimlane-details')).not.toContainText('Europe and Africa')
+  expect(Math.round((await band.boundingBox())!.height)).toBe(38)
 })
