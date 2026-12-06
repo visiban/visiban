@@ -23,7 +23,7 @@ vi.mock('../api/cards', () => ({
   deleteCard: vi.fn(),
   archiveCard: vi.fn(),
   getCardComments: vi.fn().mockResolvedValue([]),
-  getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
+  getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [], counts: { move: 0, gate: 0, comment: 0, field: 0, checklist: 0, attachment: 0, system: 0 } }),
   addCardComment: vi.fn(),
   deleteComment: vi.fn(),
   updateCard: vi.fn(),
@@ -865,7 +865,7 @@ describe('CardDetail sheet — click-catcher (#1914)', () => {
     mountBoard()
     const props = defaultProps()
     render(<CardDetail {...props} />)
-    await userEvent.setup().click(screen.getByText('Comments'))
+    await userEvent.setup().click(screen.getByText('Comments and history'))
     expect(props.onClose).not.toHaveBeenCalled()
   })
 })
@@ -921,11 +921,11 @@ describe('CardDetail sheet — loading (#1914, frame 6)', () => {
     render(<CardDetail {...defaultProps()} />)
     // Title, breadcrumb and tabs come from the board card.
     expect(screen.getByDisplayValue('Test Card')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Details' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Card' })).toBeInTheDocument()
     const body = dialog().querySelector('[aria-busy]') as HTMLElement
     expect(body).toHaveAttribute('aria-busy', 'true')
     // #967: comments live on their own tab; while loading, its count is unknown: no number, never 0.
-    expect(screen.getByRole('tab', { name: 'Comments' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Comments and history' })).toBeInTheDocument()
     expect(screen.queryByTestId('card-tab-count-comments')).not.toBeInTheDocument()
     expect(screen.getByTestId('checklist-skeleton')).toBeInTheDocument()
     expect(await screen.findByText('Loading card details')).toBeInTheDocument()
@@ -938,9 +938,9 @@ describe('CardDetail sheet — loading (#1914, frame 6)', () => {
 
     await act(async () => { resolveComments([]) })
     await waitFor(() => expect(body).toHaveAttribute('aria-busy', 'false'))
-    expect(screen.getByRole('tab', { name: 'Comments, 0' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Comments and history, 0' })).toBeInTheDocument()
     // A real space, not a margin: the visible text must be a whole-word match for the name (#2467).
-    expect(screen.getByRole('tab', { name: 'Comments, 0' }).textContent).toBe('Comments 0')
+    expect(screen.getByRole('tab', { name: 'Comments and history, 0' }).textContent).toBe('Comments and history 0')
     expect(screen.queryByText('Loading card details')).not.toBeInTheDocument()
     expect(archive).not.toHaveAttribute('aria-disabled')
     fireEvent.click(archive)

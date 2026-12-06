@@ -125,6 +125,15 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       ],
     },
     {
+      // #2905: keys inside an open card; none fire while a text field has focus.
+      heading: "Card sheet",
+      rows: [
+        { key: formatShortcut({ alt: true, key: "↑" }), description: "Open the previous card" },
+        { key: formatShortcut({ alt: true, key: "↓" }), description: "Open the next card" },
+        { key: "← → / Home / End", description: "On a tab, move between the card's tabs" },
+      ],
+    },
+    {
       heading: "Card Children tab",
       rows: [
         { key: "↑ ↓ ← →", description: "Move between child cards" },

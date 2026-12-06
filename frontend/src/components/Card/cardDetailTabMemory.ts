@@ -7,12 +7,33 @@
  * stored "History" would hide comments from an occasional user on their next
  * visit. A deep link (`?card=…&tab=comments`) overrides it.
  */
-export type CardDetailTab = "details" | "children" | "comments" | "history";
+export type CardDetailTab = "details" | "children" | "comments";
 
-export const CARD_DETAIL_TABS: readonly CardDetailTab[] = ["details", "comments", "history"];
+/**
+ * Two tabs since #2905: "Card" (`details`) and "Comments and history" (`comments`). The values are
+ * the old `?tab=` values, so a link written before the merge keeps its meaning without a rewrite;
+ * only `history` is folded into `comments` by `parseCardDetailTab`.
+ */
+export const CARD_DETAIL_TABS: readonly CardDetailTab[] = ["details", "comments"];
 
-/** A card on a parent-tier board also has the Children tab, after Details (#2209). */
-export const PARENT_CARD_DETAIL_TABS: readonly CardDetailTab[] = ["details", "children", "comments", "history"];
+/** A card with the parent capability also has the Children tab, after Card (#2209). */
+export const PARENT_CARD_DETAIL_TABS: readonly CardDetailTab[] = ["details", "children", "comments"];
+
+/** Visible tab names (#2905). "Activity" is not used: it is the board drawer's name. */
+export const CARD_DETAIL_TAB_LABELS: Record<CardDetailTab, string> = {
+  details: "Card",
+  children: "Children",
+  comments: "Comments and history",
+};
+
+/** `?tab=` values from before #2905, and the new tab names, mapped onto today's tabs. */
+const TAB_ALIASES: Record<string, CardDetailTab> = {
+  details: "details",
+  card: "details",
+  children: "children",
+  comments: "comments",
+  history: "comments",
+};
 
 /**
  * Whether this card has the parent capability: the Children tab, the rollup, Add child and Link existing.
@@ -47,10 +68,13 @@ export function rememberCardDetailTab(tab: CardDetailTab): void {
   lastTab = tab;
 }
 
-/** Parse a `?tab=` value; unknown values are `null` so the caller keeps session memory. */
+/**
+ * Parse a `?tab=` value; unknown values are `null` so the caller keeps session memory. Old links keep
+ * working (#2905): `details` opens Card, `comments` and `history` open Comments and history.
+ */
 export function parseCardDetailTab(value: string | null | undefined): CardDetailTab | null {
-  return PARENT_CARD_DETAIL_TABS.includes(value as CardDetailTab) ? (value as CardDetailTab) : null;
+  return value != null && Object.prototype.hasOwnProperty.call(TAB_ALIASES, value) ? TAB_ALIASES[value] : null;
 }
 
-/** Page size of the History tab, shared so CardDetail's first page matches the panel's paging. */
+/** Page size of the timeline on the Comments and history tab, shared so CardDetail's first page matches the panel's paging. */
 export const HISTORY_PAGE_LIMIT = 50;

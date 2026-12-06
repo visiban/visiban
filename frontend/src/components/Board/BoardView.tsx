@@ -58,6 +58,7 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CardItem from "../Card/CardItem";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
+import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
 import CardDetail from "../Card/CardDetail";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
@@ -4106,6 +4107,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             movesPaused={movesPaused}
             // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
+            // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, board.swimlanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
             userTimezone={userTimezone}
@@ -5145,6 +5148,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             movesPaused={movesPaused}
             // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
+            // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
+            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, board.swimlanes, liveSelectedCard ?? selectedCard, filteredCardIds)}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
             userTimezone={userTimezone}

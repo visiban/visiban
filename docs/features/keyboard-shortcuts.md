@@ -89,6 +89,20 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
 
+## Card sheet
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+In an open card. None of these fire while a text field, a select or an open menu has focus.
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Alt</kbd>+<kbd>↑</kbd> (<kbd>⌥↑</kbd> on a Mac) | Open the previous card: the card above in the column, or the last card of the column before |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> (<kbd>⌥↓</kbd> on a Mac) | Open the next card: the card below in the column, or the first card of the next column |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | With a tab focused, move between the **Card**, **Children** and **Comments and history** tabs |
+
+Previous and Next follow the cards you can see: archived cards and cards the active filter hides are skipped, and the step stops at the first and last card rather than wrapping. The **Previous card** and **Next card** buttons in the card's header do the same.
+
 ## Filter panel
 
 | Shortcut | Action |

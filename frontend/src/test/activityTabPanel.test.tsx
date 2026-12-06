@@ -240,6 +240,23 @@ describe("ActivityTabPanel", () => {
     const toggle = (name: RegExp) => within(group()).getByRole("button", { name });
     const lastParams = () => mockGetTimeline.mock.calls[mockGetTimeline.mock.calls.length - 1][2];
 
+    it("excludeGroups: neither offers nor fetches the left-out type, and ignores the unfiltered first page (#2905)", async () => {
+      const initialPage = { ...makeTimelinePage([makeMoveEntry({ id: 9 })]), counts: COUNTS };
+      mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
+      render(<ActivityTabPanel boardId={1} cardId={1} initialPage={initialPage} excludeGroups={["comment"]} />);
+      await waitFor(() => expect(mockGetTimeline).toHaveBeenCalled());
+      expect(lastParams()).toMatchObject({ event_types: "move,gate,field,checklist,attachment,system", include_counts: true });
+      const buttons = within(group()).getAllByRole("button");
+      expect(buttons.map((b) => b.textContent)).not.toContain("Comments 3");
+      expect(buttons).toHaveLength(6);
+      // Every offered type on is the "all shown" state: no "Show all types" reset.
+      await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
+      await userEvent.setup().click(toggle(/^Field changes/));
+      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate,checklist,attachment,system" }));
+      await userEvent.setup().click(toggle(/^Field changes/));
+      await waitFor(() => expect(lastParams()).toMatchObject({ event_types: "move,gate,field,checklist,attachment,system" }));
+    });
+
     it("shows seven aria-pressed toggles, all on, and fetches unfiltered with counts", async () => {
       mockGetTimeline.mockResolvedValue({ ...makeTimelinePage([makeMoveEntry({ id: 1 })]), counts: COUNTS });
       render(<ActivityTabPanel boardId={1} cardId={1} />);

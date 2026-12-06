@@ -44,7 +44,7 @@ function ExtensionSection({ section, userDateFormat }: { section: CardExtensionS
 
 /**
  * Card-detail extension sections (#2212, experimental): read-only records an in-process extension
- * attaches to a card, rendered in the Details tab after Weight. Plain text only, no colors of its own.
+ * attaches to a card, rendered in the Card tab after Weight. Plain text only, no colors of its own.
  * While loading, after a failed fetch, and when there are no sections, NOTHING renders: no heading,
  * placeholder, skeleton or reserved space, so with no extension registered the tab is unchanged.
  */

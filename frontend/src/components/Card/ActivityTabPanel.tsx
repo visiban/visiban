@@ -24,12 +24,19 @@ interface ActivityTabPanelProps {
   initialPage?: TimelinePage | null;
   /** Bumps when another session changed this card; a filtered view refetches. */
   refreshSignal?: number;
-  /** Every first page this panel fetches, so the History tab count stays current. */
+  /** Every first page this panel fetches, so the Comments and history tab count stays current. */
   onFirstPage?: (page: TimelinePage) => void;
-  /** Set by the Details tab's Last activity line: focus the newest entry once shown. */
+  /** Set by the Card tab's Last activity line: focus the newest entry once shown. */
   focusFirstEntry?: boolean;
   /** Called once that focus has moved, so a later visit to the tab does not move it again. */
   onFirstEntryFocused?: () => void;
+  /**
+   * Types this panel neither offers nor fetches (#2905). The Comments and history tab lists
+   * comments in their own thread above the timeline, so it leaves the comment group out here.
+   * The page CardDetail fetched on open is unfiltered, so with any type left out every first
+   * page is fetched with `event_types`; the per-type counts still come from it.
+   */
+  excludeGroups?: readonly TimelineEventGroup[];
 }
 
 const EVENT_TYPE_OPTIONS: readonly { value: TimelineEventGroup; label: string }[] = [
@@ -158,7 +165,7 @@ function formatDuration(ms: number): string {
 
 export default function ActivityTabPanel({
   boardId, cardId, userDateFormat = "MM/DD/YYYY", user,
-  initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused,
+  initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
 }: ActivityTabPanelProps) {
   const [entries, setEntries] = useState<CardTimelineEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -168,10 +175,15 @@ export default function ActivityTabPanel({
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [selectedTypes, setSelectedTypes] = useState<TimelineEventGroup[]>(ALL_GROUPS);
-  const allShown = selectedTypes.length === ALL_GROUPS.length;
-  const allShownRef = useRef(allShown);
-  allShownRef.current = allShown;
+  const options = excludeGroups?.length ? EVENT_TYPE_OPTIONS.filter((o) => !excludeGroups.includes(o.value)) : EVENT_TYPE_OPTIONS;
+  const offered = options.map((o) => o.value);
+  const [selectedTypes, setSelectedTypes] = useState<TimelineEventGroup[]>(offered);
+  // Every offered type is on: the empty state reads "No history yet", not "No matching events".
+  const allShown = selectedTypes.length === offered.length;
+  // No `event_types` filter at all: only then is CardDetail's unfiltered first page this list.
+  const unfiltered = allShown && offered.length === ALL_GROUPS.length;
+  const allShownRef = useRef(unfiltered);
+  allShownRef.current = unfiltered;
   const onFirstPageRef = useRef(onFirstPage);
   onFirstPageRef.current = onFirstPage;
   const listRef = useRef<HTMLOListElement>(null);
@@ -291,7 +303,7 @@ export default function ActivityTabPanel({
     if (on && selectedTypes.length === 1) return;
     setSelectedTypes(on
       ? selectedTypes.filter((g) => g !== group)
-      : ALL_GROUPS.filter((g) => g === group || selectedTypes.includes(g)));
+      : offered.filter((g) => g === group || selectedTypes.includes(g)));
     // Pagination resets: the first effect above re-fetches.
   };
 
@@ -305,7 +317,7 @@ export default function ActivityTabPanel({
           the card's total for that type; at least one stays on. */}
       <div className="flex flex-col gap-2 mb-4">
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 text-xs">
-          {EVENT_TYPE_OPTIONS.map((o) => {
+          {options.map((o) => {
             const on = selectedTypes.includes(o.value);
             const lastOn = on && selectedTypes.length === 1;
             const count = counts?.[o.value];
@@ -374,7 +386,7 @@ export default function ActivityTabPanel({
           <p className="text-sm text-fg-tertiary">No events match the current filter</p>
           <button
             type="button"
-            onClick={() => setSelectedTypes(ALL_GROUPS)}
+            onClick={() => setSelectedTypes(offered)}
             className="max-sm:min-h-11 py-1 text-xs text-info hover:underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
           >
             Show all types

@@ -190,10 +190,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
-      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, backScroll, focusChildId } = props
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -2184,8 +2184,20 @@ describe('BoardView', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'comments:1')
+      act(() => { mockLiveSetParams?.(new URLSearchParams('card=1&tab=details')) })
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'details:2')
+      // #2905: an old History link opens Comments and history.
       act(() => { mockLiveSetParams?.(new URLSearchParams('card=1&tab=history')) })
-      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'history:2')
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'comments:3')
+    })
+
+    it('hands CardDetail the previous and next visible cards for Alt+↑ / Alt+↓ (#2905)', () => {
+      const above = { ...deepCard, id: 2, uid: 'carduid00002', title: 'Above', position: -1 }
+      const below = { ...deepCard, id: 3, uid: 'carduid00003', title: 'Below', position: 5 }
+      mockSearchParams = new URLSearchParams('card=1')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [below, deepCard, above] }) })
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', '2,3')
     })
 
     it('from_parent and focus_child reach CardDetail and leave the URL (#2209 Back link)', () => {
@@ -2237,11 +2249,11 @@ describe('BoardView', () => {
     })
 
     it('an unknown tab keeps the remembered card tab', () => {
-      rememberCardDetailTab('history')
+      rememberCardDetailTab('comments')
       mockSearchParams = new URLSearchParams('card=1&tab=bogus')
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
       render(<BoardView {...defaultProps()} />)
-      expect(getRememberedCardDetailTab()).toBe('history')
+      expect(getRememberedCardDetailTab()).toBe('comments')
     })
   })
 
