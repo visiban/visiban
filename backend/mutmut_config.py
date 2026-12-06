@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import ast
 import os
+import shutil
 import signal
 import subprocess
 from collections import Counter
@@ -477,6 +478,20 @@ def _restore_backup(source: str | os.PathLike | None) -> None:
     mutmut 2.5.1 rewrites the target in place and copies the original to ``<file>.bak``
     (``mutate_file``), moving it back only in a ``finally`` that SIGTERM/SIGKILL skips.
     ``source`` is the target's own path (never user input), as given to ``--paths-to-mutate``.
+
+    An empty ``.bak`` is never restored (#2929). A non-empty one is treated as truncated, and
+    replaced by the file at git HEAD, only when it is a strict prefix of HEAD's blob. That rule
+    reads the ``.bak`` alone, so it has two known edge cases, both outside CI:
+
+    * a source with an uncommitted edit that made it legitimately *shorter*, whose ``.bak`` is
+      therefore a strict prefix of HEAD, is replaced by HEAD and the edit is lost;
+    * a ``.bak`` cut short from a source with uncommitted edits is not a HEAD prefix, so it
+      is restored, truncated.
+
+    Both need uncommitted edits to the target, which a CI checkout never has. Where git is
+    absent or has no copy of the file (the ``python:3.12-slim`` images run this without git),
+    there is no HEAD to compare with: a non-empty ``.bak`` is restored as it is, and only the
+    empty one is refused.
     """
     if source is None:
         return
@@ -652,34 +667,42 @@ def _supervisor_problems() -> list[str]:
         if src.read_text() != "original\n":
             problems.append("supervisor: an absent .bak changed the source")
         # With a git copy, a truncated non-empty .bak falls back to HEAD's blob.
-        repo = Path(tmp) / "repo"
-        repo.mkdir()
-        git = ["git", "-C", str(repo)]
-        tracked = repo / "t.py"
-        tracked.write_text("original content\n")
-        env = {
-            **os.environ,
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-        }
-        for args in (
-            ["init", "-q"],
-            ["add", "t.py"],
-            ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
-        ):
-            subprocess.run(git + args, check=False, capture_output=True, env=env)
-        here = os.getcwd()
-        try:
-            os.chdir(repo)
-            tracked.write_text("mutated\n")
-            Path("t.py.bak").write_text("orig")
-            _restore_backup("t.py")
-            if tracked.read_text() != "original content\n" or Path("t.py.bak").exists():
-                problems.append(
-                    "supervisor: a truncated .bak was not replaced by the git copy"
-                )
-        finally:
-            os.chdir(here)
+        # The lint-selftests-python image (python:3.12-slim) has no git: skip this case there
+        # with a note rather than crash, and keep the cases above running (#2929).
+        if shutil.which("git") is None:
+            print(
+                "self-test: git not on PATH; skipped the truncated-.bak git HEAD fallback case",
+                flush=True,
+            )
+        else:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            git = ["git", "-C", str(repo)]
+            tracked = repo / "t.py"
+            tracked.write_text("original content\n")
+            env = {
+                **os.environ,
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_SYSTEM": os.devnull,
+            }
+            for args in (
+                ["init", "-q"],
+                ["add", "t.py"],
+                ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+            ):
+                subprocess.run(git + args, check=False, capture_output=True, env=env)
+            here = os.getcwd()
+            try:
+                os.chdir(repo)
+                tracked.write_text("mutated\n")
+                Path("t.py.bak").write_text("orig")
+                _restore_backup("t.py")
+                if tracked.read_text() != "original content\n" or Path("t.py.bak").exists():
+                    problems.append(
+                        "supervisor: a truncated .bak was not replaced by the git copy"
+                    )
+            finally:
+                os.chdir(here)
         sleeper = [sys.executable, "-c", "import time; time.sleep(120)"]
         if _supervise_once(sleeper, time.monotonic() + 1, poll=0.2) != "deadline":
             problems.append("supervisor: a run past its budget was not killed")

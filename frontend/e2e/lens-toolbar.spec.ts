@@ -41,8 +41,6 @@ async function setup(page: Page) {
     ['movements/', MOVEMENTS],
     ['analytics/', ANALYTICS],
     ['metrics/overview/', FLOW_OVERVIEW],
-    // The Analytics view's Break down by > Parent list (#2882); no parents here.
-    ['metrics/parents/', { term: null, term_plural: null, parents: [] }],
   ] as const) {
     // A trailing * covers the query string these reads carry.
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/${path}*`, (route) =>
