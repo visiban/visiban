@@ -95,8 +95,9 @@ function renderRow(
   collapsed = false,
   extra: { isAdmin?: boolean; onEditFieldOrder?: () => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; density?: CardDensity; cards?: Card[]; keepClosed?: boolean } = {},
 ) {
-  // #2926: lane fields live in the Details panel, so most of these tests open it first; the ones
-  // about the toggle itself pass keepClosed.
+  // #2926 / #2940: Band fields that fit are on the band; overflow Band fields and Details fields live
+  // in the Details panel, so most of these tests open it first; the ones about the toggle itself
+  // pass keepClosed.
   const result = render(
     <SwimlaneRow
       swimlane={swimlane}
@@ -137,7 +138,8 @@ function renderRow(
 // so the first two by position are Band and the rest Details.
 // #2926: the band-tier tests of #1140/#2271/#2658/#2663 ("first two on the band", "Show N more",
 // one-line clipping, tab order of the toggle after the band fields) described a band that wrapped and
-// carried fields. The band is now one line with a Details toggle; those rules are covered by
+// carried fields. The band is now one line with a Details toggle, and since #2940 it carries the Band
+// fields that fit bandSlots inline again; those rules are covered by
 // swimlaneRow.test.tsx "one-line sticky band and Details (#2926)" and the tier tests below.
 describe('SwimlaneRow — hidden field names (#1418)', () => {
   const owner = makeDef({ id: 1, name: 'Owner' })
@@ -1639,7 +1641,8 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(laneToggleState(0, 0, 2).show).toBe(false)
   })
 
-  // Ported from the pre-#2926 band tests: the same rules now hold inside the Details panel.
+  // Ported from the pre-#2926 band tests: the same rules hold for Band fields on the band (#2940) and
+  // for overflow and Details fields inside the Details panel.
   it('renders nothing for an empty-string Band value, never a ghost', () => {
     renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '' }] }), [makeDef({ id: 1, name: 'Owner', band_visibility: 'band' })])
     expect(screen.queryByText('Owner')).not.toBeInTheDocument()

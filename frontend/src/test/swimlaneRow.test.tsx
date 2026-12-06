@@ -64,8 +64,9 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 }
 
 // collapsed/onToggleCollapse/onFocus/isFocused are now controlled props (Step 2 of #340).
-// #2926: lane fields, the calm limit line, the rollup, the team row and the contact email live in the
-// Details panel under the band; these tests open it first.
+// #2926 / #2940: Band fields that fit and the rollup are on the band; overflow Band fields, Details
+// fields, the calm limit line, the team row and the contact email live in the Details panel under
+// the band, so these tests open it first.
 function renderOpen(ui: React.ReactElement) {
   const result = render(ui)
   const toggle = screen.queryByTestId('swimlane-fields-toggle')

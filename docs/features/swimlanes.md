@@ -12,7 +12,7 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 - a small square in the swimlane color, then the name in larger semibold type (a set [health status](health-status.md#lane-status) follows the name);
 - the lane's **Band** fields as `Label value` pairs (2 to 6 by board width, see [how many fit](swimlane-fields.md#band-fit)), shortened to fit;
 - a **Details** toggle that opens the rest of the lane's fields under the band (Band fields that did not fit first), with its default team and a lane limit that is not exceeded; admins also see the contact email there
-- at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](#swimlane-limits) line when the row has one, and the swimlane rollup total (`$413k open`) when the board has chosen one.
+- at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](#swimlane-limits) line when it is exceeded, and the swimlane rollup total (`$413k open`) when the board has chosen one.
 
 The band is always one line at a fixed height and never wraps: a long name or field value is shortened to fit, and the full text shows when you hover it (the name also shows on keyboard focus). For board admins the first control is the reorder handle (**Reorder *Lane***), always shown *(1.3+)*. The **Focus** button and, for admins, the **⋮** menu sit next to the swimlane name and appear when you hover over the band or move keyboard focus to them. On a touch device, which has no hover, they are always shown. **Focus** shows only that swimlane. The **⋮** menu (**Actions for swimlane**) holds **Edit swimlane…** and **Change field order…**. On a phone, the swimlane's action row has **Edit** and **Field order** buttons for admins.
 
