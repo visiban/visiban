@@ -96,7 +96,7 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 - **Checkbox:** **Yes** or **No**.
 - **URL:** just the site's hostname (for example `wiki.example.com`) as a link.
 - **Multi-select:** up to two picks as small chips, with a `+N` marker for the rest (hover it to see them all).
-- **Long values:** truncated with an ellipsis; hover the chip for the full value.
+- **Long values:** a pinned value is never cut on the card face: when it does not fit, the field moves into the "+N" after the chips (hover it for the full value). Elsewhere, long values are truncated with an ellipsis; hover the chip for the full value.
 
 **Unset pinned fields:** a pinned field with no value can show as a dashed "ghost" chip (the field name and a dash):
 
