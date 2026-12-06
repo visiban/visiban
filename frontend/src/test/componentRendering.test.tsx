@@ -648,7 +648,7 @@ describe('ColumnHeader', () => {
   })
 
   it('shows Weight n / limit whenever the column has a weight limit, neutral until over (#2892)', () => {
-    renderHeader({ weight_limit: 13 }, cardsOf(5, 8))
+    renderHeader({ weight_limit: 13 }, cardsOf(1, 13))
     const w = screen.getByTestId('column-weight')
     expect(w).toHaveTextContent('Weight 13 / 13')
     expect(w).not.toHaveClass('text-warning-on-tint')
