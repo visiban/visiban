@@ -481,11 +481,46 @@ def _restore_backup(source: str | os.PathLike | None) -> None:
     if source is None:
         return
     bak = Path(f"{source}.bak")
-    if bak.exists():
+    if not bak.exists():
+        return
+    blob = _head_blob(source)
+    data = bak.read_bytes()
+    # mutate_file opens the .bak with mode "w" before writing it, so a SIGKILL in that
+    # window leaves it empty or cut short; replacing the source with it would destroy the
+    # only good copy (#2929). A strict prefix of HEAD's blob is a truncation; a .bak that
+    # merely differs (uncommitted local edits) is still the better copy, so it is kept.
+    truncated = not data or (
+        blob is not None and data != blob and blob.startswith(data)
+    )
+    if not truncated:
         os.replace(bak, source)
         print(
             f"SUPERVISOR: restored {source} from {bak.name} after the kill", flush=True
         )
+    elif blob is not None:
+        Path(source).write_bytes(blob)
+        bak.unlink()
+        print(
+            f"SUPERVISOR: {bak.name} was empty or truncated; restored {source} from git HEAD",
+            flush=True,
+        )
+    else:
+        print(
+            f"SUPERVISOR: {bak.name} is empty or truncated and git HEAD has no copy of "
+            f"{source}; left both untouched, {source} may still be mutated",
+            flush=True,
+        )
+
+
+def _head_blob(source: str | os.PathLike) -> bytes | None:
+    """The file's content at git HEAD (path relative to the cwd), or None when git cannot give it."""
+    try:
+        res = subprocess.run(
+            ["git", "show", f"HEAD:./{source}"], capture_output=True, check=False
+        )
+    except OSError:
+        return None
+    return res.stdout if res.returncode == 0 else None
 
 
 def untested_left(target: Target, rng: tuple[int, int] | None) -> int | None:
@@ -600,6 +635,51 @@ def _supervisor_problems() -> list[str]:
             or Path(f"{src}.bak").exists()
         ):
             problems.append("supervisor: the source was not restored after the kill")
+        # #2929: an empty or truncated .bak (SIGKILL inside mutate_file's open("w")) must not
+        # replace the source; a good .bak still does; no .bak leaves the source alone.
+        bak = Path(f"{src}.bak")
+        src.write_text("mutated\n")
+        bak.write_text("")
+        _restore_backup(src)
+        if src.read_text() != "mutated\n":
+            problems.append("supervisor: an empty .bak overwrote the source")
+        bak.write_text("original\n")
+        _restore_backup(src)
+        if src.read_text() != "original\n" or bak.exists():
+            problems.append("supervisor: a good .bak was not restored")
+        _restore_backup(src)
+        _restore_backup(None)
+        if src.read_text() != "original\n":
+            problems.append("supervisor: an absent .bak changed the source")
+        # With a git copy, a truncated non-empty .bak falls back to HEAD's blob.
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        git = ["git", "-C", str(repo)]
+        tracked = repo / "t.py"
+        tracked.write_text("original content\n")
+        env = {
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+        }
+        for args in (
+            ["init", "-q"],
+            ["add", "t.py"],
+            ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+        ):
+            subprocess.run(git + args, check=False, capture_output=True, env=env)
+        here = os.getcwd()
+        try:
+            os.chdir(repo)
+            tracked.write_text("mutated\n")
+            Path("t.py.bak").write_text("orig")
+            _restore_backup("t.py")
+            if tracked.read_text() != "original content\n" or Path("t.py.bak").exists():
+                problems.append(
+                    "supervisor: a truncated .bak was not replaced by the git copy"
+                )
+        finally:
+            os.chdir(here)
         sleeper = [sys.executable, "-c", "import time; time.sleep(120)"]
         if _supervise_once(sleeper, time.monotonic() + 1, poll=0.2) != "deadline":
             problems.append("supervisor: a run past its budget was not killed")
