@@ -290,7 +290,7 @@ class ListCardsTests(CrudToolsTestCase):
         self.assertEqual(
             set(row),
             {
-                "id", "uid", "version", "title", "description", "priority", "assignee",
+                "id", "uid", "version", "title", "description", "next_action", "priority", "assignee",
                 "labels", "column", "swimlane", "due_date", "position", "created_at",
                 "updated_at",
                 # #1149, additive.
