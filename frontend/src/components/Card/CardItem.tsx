@@ -1480,6 +1480,13 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         userTimezone={userTimezone}
         laneNotApplicableIds={laneNotApplicableIds}
         stalenessDays={staleness_threshold_days}
+        // Every signal in words: the lead as the face says it; a secondary one through `secondaryLabel` without
+        // "Also", plus its own text when that adds a date or count ("Overdue · Jan 15").
+        signals={lead ? [lead.text, ...attention.secondary.map((x) => {
+          const w = secondaryLabel(x).replace(/^Also /, "");
+          const words = w.charAt(0).toUpperCase() + w.slice(1);
+          return x.text.toLowerCase().startsWith(w.toLowerCase()) ? x.text : words.includes(x.text) ? words : `${words} · ${x.text}`;
+        })] : []}
       />,
       document.body,
     )}

@@ -34,12 +34,14 @@ interface CardPeekPopoverProps {
   laneNotApplicableIds?: number[];
   /** The board's stale threshold, for the child rollup's "Work idle" line (#2210). */
   stalenessDays?: number;
+  /** Every attention signal in words, lead first (#2906): the face shows one lead and glyphs only for the rest. */
+  signals?: string[];
 }
 
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14 }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [] }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
@@ -123,6 +125,14 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           </span>
         )}
       </div>
+
+      {/* #2906: every signal in words (Blocked with its reason, Overdue, Needed now, Planned, entry
+          requirements), lead first; the face draws the rest as glyphs only. Names and reasons wrap. */}
+      {signals.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-xs font-medium text-fg-secondary break-words" aria-label="Needs attention" data-testid="card-peek-signals">
+          {signals.map((s) => <li key={s}>{s}</li>)}
+        </ul>
+      )}
 
       {/* Description — truncated to ~3 lines */}
       {card.description && (
@@ -246,6 +256,27 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
         return dims && sections.dimensions ? <PeekDimensionsRow data={dims} /> : null;
       })()}
+      {/* #2906 (revises #1308's rejected idea (a) for the pinned half): the face may drop a pinned chip
+          into `+N` (budget, or a value that cannot render whole, #2910), so the summary lists every
+          populated pinned field in full, `Name: value`, wrapping, never cut. */}
+      {(() => {
+        const pinned = customFieldDefinitions
+          .filter((d) => d.show_on_card)
+          .sort((a, b) => a.position - b.position)
+          .map((d) => {
+            const v = card.custom_field_values.find((cv) => cv.field_definition === d.id);
+            if (!v || v.value === "") return null;
+            const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat) : v.value;
+            return { id: d.id, text: `${d.name}: ${raw}` };
+          })
+          .filter((p): p is NonNullable<typeof p> => p !== null);
+        if (pinned.length === 0) return null;
+        return (
+          <ul className="mt-3 text-xs text-fg-secondary break-words space-y-0.5" aria-label="Pinned fields" data-testid="card-peek-pinned">
+            {pinned.map((p) => <li key={p.id}>{p.text}</li>)}
+          </ul>
+        );
+      })()}
       {(() => {
         const hasPinned = customFieldDefinitions.some((d) => d.show_on_card);
         const populated = [...customFieldDefinitions]
@@ -305,7 +336,10 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
       {(() => {
         const parts: string[] = [];
         if (sections.weight && card.weight > 1) parts.push(`Weight ${card.weight}`);
-        if (card.attachment_count > 0) parts.push(`${card.attachment_count} attachment${card.attachment_count === 1 ? "" : "s"}`);
+        // #2906: links and files together, as the face's paperclip count does (`reference_count`, #2890).
+        const refs = card.reference_count ?? 0;
+        if (refs > 0) parts.push(`${refs} link${refs === 1 ? "" : "s"}`);
+        if (card.attachment_count > 0) parts.push(`${card.attachment_count} file${card.attachment_count === 1 ? "" : "s"}`);
         // MR/PR link (#352) — plain text, never a link: the peek is a hover
         // tooltip, so an anchor here would be unreachable. At comfortable
         // density the card face shows the glyph only, so this is where the
