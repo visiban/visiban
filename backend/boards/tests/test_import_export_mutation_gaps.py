@@ -1889,6 +1889,7 @@ class ExportJsonShapeTests(ExportBase):
             [
                 "title",
                 "description",
+                "next_action",
                 "column",
                 "swimlane",
                 "priority",
