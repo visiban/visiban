@@ -258,9 +258,13 @@ commits, so an uncommitted fix is invisible to the guard and to the agent, and t
 re-check needs a committed, clean, unpushed range. Capture the starting point first:
 
 ```bash
+# Bash state does not persist between calls: re-export OLD_TIP, OLD_BASE, NEW_BASE and
+# BEFORE in each call that uses them, or write them to a file under $TMPDIR and source it.
 BEFORE=$(git rev-parse HEAD)          # BEFORE the first fix commit (after a rebase: the rebased tip)
-git add <fixed files> && git commit -m "fix(ci): <what was fixed>"
 ```
+
+Commit with Step 4's heredoc form (add, then commit with the model trailer), so there is
+one commit recipe.
 
 A rebase (Step 3b) rewrites commits rather than adding one, so `BEFORE..HEAD` does not
 hold its resolution; Tier 1 and the guard read it from `OLD_BASE`, `OLD_TIP` and
@@ -279,7 +283,9 @@ checks. **At most one agent per fix, never a loop.**
 A **test-only fix to a red job** has no tier of its own but is never unchecked: run the
 guard (it is the exact case "a loosened test passes both checks"); no agent unless the
 guard hits something a human cannot settle. The guard runs on **every** fix made to turn a
-job green. When a fix fits two tiers, take the higher one.
+job green. When a fix fits two tiers, take the higher one: a hand-resolved conflict that touches a
+high-risk surface from the Escalation list (migrations, git_lens, `broadcast.py`,
+`consumers.py`, `template_sync.py`) is therefore Tier 3, not Tier 1.
 
 #### Tier 1 — mechanical checks after a hand-resolved conflict
 
@@ -341,7 +347,7 @@ else
   D() { git diff -U0 "$BEFORE"..HEAD | grep -vE '^(\+\+\+|---) '; }
 fi
 git diff --diff-filter=D --name-only "$BEFORE"..HEAD      # deleted files (not for a rebase)
-git diff --name-only "$BEFORE"..HEAD | grep -iE 'allowlist|\.trivyignore|\.gitleaks\.toml|sonar-project\.properties|ci-poison-env|kaizen-declined\.json|compat-baseline/'   # exemption files touched (not for a rebase)
+git diff --name-only "$BEFORE"..HEAD | grep -iE 'allowlist|\.trivyignore|\.gitleaks\.toml|sonar-project\.properties|ci-poison-env|kaizen-declined\.json|compat-baseline/|\.gitlab/(sast|secret-detection)-suppressions\.json|schemathesis-baseline|nightly-load-test-baseline\.json'   # exemption files touched (not for a rebase)
 D | grep -niE '^-.*(assert|expect\(|\bcheck_|\bfail\b|exit 1|raise )'                    # removed assertions
 D | grep -niE '^\+.*(skip|xfail|\|\| true|allow_failure|continue-on-error|nosec|noqa|nosemgrep|pragma: no mutate|eslint-disable|SUPPRESSED-UNTIL|\bALLOW_[A-Z_]+)'   # skips, exemptions
 D | grep -niE '^[-+].*(threshold|max|limit|cap|timeout|retr(y|ies)|fail-under|>=|<=)'    # loosened bounds
@@ -356,7 +362,12 @@ suppression forms that doc lists (`pytest.mark.skip`/`xfail`, `eslint-disable`, 
 or ignore file: `scripts/compat-baseline/allowlist.json` (the API-compat gate),
 `scripts/tests/unwired-allowlist.txt`, `.trivyignore.yaml`, `.gitleaks.toml`,
 `sonar-project.properties`, `scripts/ci-poison-env.sh` (`CI_POISON_EXEMPT`) and
-`.claude/kaizen-declined.json`; `fail-under` covers a lowered coverage floor (the
+`.claude/kaizen-declined.json`, `.gitlab/sast-suppressions.json` (read by
+`scripts/sast-severity-gate.py`), `.gitlab/secret-detection-suppressions.json`
+(`scripts/secret-detection-gate.py`), `backend/schemathesis-baseline.json` and
+`backend/schemathesis-baseline-git-lens.json` (the fuzz jobs' `FUZZ_BASELINE`) and
+`backend/nightly-load-test-baseline.json` (its `pending_budget` entries are suppressions,
+`docs/development/suppressions.md`); `fail-under` covers a lowered coverage floor (the
 aggregate `coverage report --fail-under=90` in `.gitlab-ci.yml`). The `no-changelog` MR
 label is a skip too, but it is set on the MR, not in a diff, so the guard cannot see it.
 A new bypass idiom is not covered until added here. **Any hit is shown to the user (the
@@ -391,8 +402,11 @@ nothing wider:
 > shows, open a new unguarded path, or weaken a check? Do not read or judge the rest of
 > the branch. <failing log tail> <guard output, if any>
 
-Record its result as the existing ledger line in the MR description, **marked `fix-mr`**
-so it is not read as a `completeness-check` rework cycle:
+Record its result by appending a second `completeness-check/fix-diff` line to the MR
+description (a `/wave` MR already carries one, `n/a` or a count), **marked `fix-mr`** so a
+reader can tell it from the branch's own audit. This is an exception to `/mr`'s
+one-line-per-gate rule (it allows two lines only for round 2), and Step 4b's "never edits
+the `## Gates` lines" covers cost records only:
 `- gate: completeness-check/fix-diff — <N> findings (model: <sonnet|opus>; fix-mr; …)`. No new
 gate name: the line's name is the existing `completeness-check/fix-diff`, which
 `scripts/kaizen_gate_ledger.py` already parses; the `fix-mr` field is free text in the
@@ -402,7 +416,9 @@ report) follows the *a pass that did not finish* bullet in
 `.claude/agents/completeness-check.md` and is recorded
 `completeness-check/fix-diff — <N> findings (model: <model>; fix-mr; budget-stopped)`. If it
 reports a **BLOCKER**, stop and put the choice to the user (as `/wave` does); do not fix
-and re-run it. A Tier 0 or Tier 1 fix writes no gate line: add it to the MR's notes
+and re-run it. Its GAPs are fixed on the branch and pushed, with no further pass
+(`.claude/agents/completeness-check.md`, *Fix-diff re-check*: findings from this pass are
+fixed and the branch is pushed). A Tier 0 or Tier 1 fix writes no gate line: add it to the MR's notes
 ("conflict resolved in place; checks: …") so it is visible without inflating the gate
 ledger.
 
@@ -416,7 +432,7 @@ of them. Use a heredoc, and fill the trailer with the model running this session
 do not copy a name from an earlier commit:
 
 ```bash
-git add <fixed files>
+git add <fixed files>   # the commit recipe; Step 3c points here
 git commit -m "$(cat <<'EOF'
 fix(ci): <what was fixed and why>
 
