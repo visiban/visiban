@@ -903,18 +903,16 @@ test.describe('phone card detail panel (#2377)', () => {
     // The Next action panel repeats the first open item (#2893), so scope to the checklist row.
     await expect(page.locator('span').filter({ hasText: /^First item$/ })).toBeVisible()
     expect(await sweep()).toEqual([])
-    // The block form (Details tab), then the Comments and History tabs.
+    // The block form (Card tab), then the Comments and history tab (#2905).
     await panel.getByRole('button', { name: 'Block…' }).tap()
     await expect(panel.getByRole('textbox', { name: /reason/i }).first()).toBeVisible()
     expect(await sweep()).toEqual([])
     await panel.getByRole('button', { name: 'Block…' }).tap()
-    await panel.getByRole('tab', { name: /^Comments/ }).tap()
+    await panel.getByRole('tab', { name: /^Comments and history/ }).tap()
     await expect(page.getByText('A comment')).toBeVisible()
+    await expect(panel.getByRole('heading', { name: 'History' })).toBeVisible()
     expect(await sweep()).toEqual([])
-    await panel.getByRole('tab', { name: /^History/ }).tap()
-    await expect(panel.getByRole('tabpanel')).toBeVisible()
-    expect(await sweep()).toEqual([])
-    await panel.getByRole('tab', { name: /^Details/ }).tap()
+    await panel.getByRole('tab', { name: 'Card', exact: true }).tap()
     // Custom fields is open (its toggle reports it), and its value controls were swept above.
     await expect(page.getByRole('button', { name: /Custom fields/ })).toHaveAttribute('aria-expanded', 'true')
     await expect(panel.getByRole('button', { name: 'Link: https://example.com' }).or(panel.getByText('Open link ↗')).first()).toBeVisible()

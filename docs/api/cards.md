@@ -1060,6 +1060,16 @@ The byte quota uses the same `code` with a different `detail`:
 { "code": "attachment_quota_exceeded", "detail": "This upload would take the card's attachments over its 1 GB limit. Delete an attachment to make room." }
 ```
 
+**Error response (storage budget reached)** — `400 Bad Request` *(since 1.3)*. An operator may cap the attachment bytes stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site (`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default (see [Storage budgets](../administration/limits.md#storage-budgets)). The upload that would go over either is refused and nothing is stored. The per-card quota is checked first, then the board budget, then the site budget. The `detail` names the limit, never the current usage.
+
+```json
+{ "code": "board_storage_quota_exceeded", "detail": "This upload would take the files stored on this board over its 5 GB limit. Delete files from this board's cards to make room." }
+```
+
+```json
+{ "code": "instance_storage_quota_exceeded", "detail": "This upload would take the files stored on this site over its 500 GB limit. Ask a site administrator to free space or raise the limit." }
+```
+
 Branch on `code`, not on `detail`: the message names the configured limit and its wording may change.
 
 **Error response (upload rate limit)** — `429 Too Many Requests` *(since 1.3)*. Uploads have their own per-user limit, the `attachment_upload` throttle scope (default 120 per hour, `ATTACHMENT_THROTTLE_UPLOAD_RATE`), on top of the general per-user API limit. Listing attachments does not count against it. The `Retry-After` header gives the wait in seconds.
@@ -1499,7 +1509,7 @@ Since 1.3, **experimental**: the shape may change before it is declared stable
 (planned once the first real extension ships). Read-only. The card-detail
 extension sections for this card (#2212): records an in-process extension
 registered in `CARD_DETAIL_EXTENSIONS` attaches to the card, rendered in the
-card's Details tab. See [Card-detail extensions](../development/card-detail-extensions.md).
+card's Card tab. See [Card-detail extensions](../development/card-detail-extensions.md).
 
 **Minimum role:** any role on this card's board. Each extension declares its own
 `min_role` (missing or invalid means `admin`); one above your role is never

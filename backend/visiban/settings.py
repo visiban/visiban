@@ -607,6 +607,21 @@ if ATTACHMENT_MAX_PER_CARD < 0 or ATTACHMENT_MAX_BYTES_PER_CARD < 0:
         "ATTACHMENT_MAX_PER_CARD and ATTACHMENT_MAX_BYTES_PER_CARD must be 0 (no limit) or a positive number."
     )
 
+# Per-board and instance-wide byte budgets for stored card files (#2418). The
+# per-card quotas above bound one card; these bound what one board, and the
+# whole site, may store, so files spread over many cards cannot fill the media
+# volume either. Both default to 0 (no limit): an existing install keeps
+# working until the operator sizes them to its volume. Only file bytes count
+# (text content is bounded per row and per card). Enforced by
+# boards.services.storage_budget under advisory locks, so two uploads racing
+# for a board's or the site's last bytes cannot both succeed.
+ATTACHMENT_MAX_BYTES_PER_BOARD = env.int("ATTACHMENT_MAX_BYTES_PER_BOARD", default=0)
+ATTACHMENT_MAX_BYTES_PER_INSTANCE = env.int("ATTACHMENT_MAX_BYTES_PER_INSTANCE", default=0)
+if ATTACHMENT_MAX_BYTES_PER_BOARD < 0 or ATTACHMENT_MAX_BYTES_PER_INSTANCE < 0:
+    raise ImproperlyConfigured(
+        "ATTACHMENT_MAX_BYTES_PER_BOARD and ATTACHMENT_MAX_BYTES_PER_INSTANCE must be 0 (no limit) or a positive number."
+    )
+
 # Analytics limits (#2428): every flow/analytics request is admitted through
 # boards.services.analytics_admission. ANALYTICS_MAX_CONCURRENT is how many
 # run at once in one server process; ANALYTICS_MAX_MOVEMENTS is how many

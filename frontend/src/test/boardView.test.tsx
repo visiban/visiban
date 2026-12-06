@@ -190,10 +190,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
-      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, backScroll, focusChildId } = props
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; adjacentCardIds?: { previous: number | null; next: number | null }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, adjacentCardIds, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-adjacent={adjacentCardIds ? `${adjacentCardIds.previous ?? ''},${adjacentCardIds.next ?? ''}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -2184,8 +2184,95 @@ describe('BoardView', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'comments:1')
+      act(() => { mockLiveSetParams?.(new URLSearchParams('card=1&tab=details')) })
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'details:2')
+      // #2905: an old History link opens Comments and history.
       act(() => { mockLiveSetParams?.(new URLSearchParams('card=1&tab=history')) })
-      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'history:2')
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-tab-request', 'comments:3')
+    })
+
+    it('hands CardDetail the previous and next visible cards for Alt+↑ / Alt+↓ (#2905)', () => {
+      const above = { ...deepCard, id: 2, uid: 'carduid00002', title: 'Above', position: -1 }
+      const below = { ...deepCard, id: 3, uid: 'carduid00003', title: 'Below', position: 5 }
+      mockSearchParams = new URLSearchParams('card=1')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [below, deepCard, above] }) })
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', '2,3')
+    })
+
+    describe('Previous / Next follow the lanes as drawn (#2905)', () => {
+      const lanesFor = () => {
+        const base = makeBoard().swimlanes[0]
+        return [
+          { ...base, id: 20, uid: 'laneuid00020', name: 'Alpha', position: 0 },
+          { ...base, id: 21, uid: 'laneuid00021', name: 'Bravo', position: 1 },
+          { ...base, id: 22, uid: 'laneuid00022', name: 'Charlie', position: 2 },
+        ]
+      }
+      const cardsFor = () => [
+        deepCard,
+        { ...deepCard, id: 2, uid: 'carduid00002', title: 'In Bravo', swimlane: 21 },
+        { ...deepCard, id: 3, uid: 'carduid00003', title: 'In Charlie', swimlane: 22 },
+      ]
+      const setup = () => {
+        mockSearchParams = new URLSearchParams('card=1')
+        return makeBoard({ swimlanes: lanesFor(), cards: cardsFor() })
+      }
+
+      it('steps across lanes in board order', () => {
+        const board = setup()
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',2')
+      })
+
+      it('skips a lane the viewer has hidden', () => {
+        const board = setup()
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenSwimlaneIds: [21] }))
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',3')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
+      // Lane focus collapses every other lane through these same prefs (enterFocus), so this covers it.
+      it.each([
+        ['a collapsed lane', { collapsedSwimlaneIds: [21] }],
+      ])('skips a card in %s: the board draws no face for it', (_name, prefs) => {
+        const board = setup()
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify(prefs))
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',3')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
+      it.each([
+        ['hidden', { hiddenColumnIds: [11] }],
+        ['collapsed', { collapsedColumnIds: [11] }],
+      ])('skips a card in a %s column', (_name, prefs) => {
+        const board = setup()
+        const other = board.columns.find((c) => c.id !== deepCard.column)
+        if (!other) throw new Error('fixture needs a second column')
+        // Both neighbors sit in the other column, so without the skip the next stop is card 2.
+        const moved = board.cards.map((c) => (c.id === 2 || c.id === 3 ? { ...c, column: other.id } : c))
+        const withMoved = { ...board, cards: moved }
+        const key = Object.keys(prefs)[0] as keyof typeof prefs
+        localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ [key]: [other.id] }))
+        mockBoardContextValue = defaultContext({ board: withMoved })
+        render(<BoardView {...defaultProps()} />)
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', ',')
+        localStorage.removeItem(`board:${board.id}:view-prefs`)
+      })
+
+      it('follows the lane sort when it is on', () => {
+        const board = setup()
+        mockSearchParams = new URLSearchParams('card=1&lsort=name&lsort_dir=r')
+        mockBoardContextValue = defaultContext({ board })
+        render(<BoardView {...defaultProps()} />)
+        // Reversed by name the lanes read Charlie, Bravo, Alpha: the open card in Alpha is last.
+        expect(screen.getByTestId('card-detail')).toHaveAttribute('data-adjacent', '2,')
+      })
     })
 
     it('from_parent and focus_child reach CardDetail and leave the URL (#2209 Back link)', () => {
@@ -2237,11 +2324,11 @@ describe('BoardView', () => {
     })
 
     it('an unknown tab keeps the remembered card tab', () => {
-      rememberCardDetailTab('history')
+      rememberCardDetailTab('comments')
       mockSearchParams = new URLSearchParams('card=1&tab=bogus')
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
       render(<BoardView {...defaultProps()} />)
-      expect(getRememberedCardDetailTab()).toBe('history')
+      expect(getRememberedCardDetailTab()).toBe('comments')
     })
   })
 

@@ -100,7 +100,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
       const url = n.action_type === "webhook_disabled"
         ? `/boards/${n.board_id}?settings=webhooks`
         : n.card_id
-          // Only a mention recorded as coming from a comment opens the Comments tab (#2203).
+          // Only a mention recorded as coming from a comment opens the Comments and history tab (#2203).
           // A description mention, or one from before the source was recorded, stays on the
           // default tab. Same rule as the email link (notifications_email.card_link).
           ? `/boards/${n.board_id}?card=${n.card_id}${

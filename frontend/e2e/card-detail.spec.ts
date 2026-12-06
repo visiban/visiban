@@ -138,7 +138,7 @@ test.describe('card detail', () => {
     await page.getByText(CARD.title).first().click()
     await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 5_000 })
 
-    await page.getByRole('tab', { name: /^History/ }).click()
+    await page.getByRole('tab', { name: /^Comments and history/ }).click()
 
     // The timeline dot/label pair should render the move as "From → To"; scope
     // to the dialog so we don't collide with the "Done" column header on the
@@ -147,7 +147,7 @@ test.describe('card detail', () => {
     await expect(dialog.getByText('To Do → Done')).toBeVisible({ timeout: 5_000 })
   })
 
-  test('three tabs: counts in the name, arrow keys, and Last activity jumps to History (#967)', async ({ page }) => {
+  test('two tabs: counts in the name, arrow keys, and Last activity jumps to Comments and history (#967, #2905)', async ({ page }) => {
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/timeline/**`, (route) =>
       route.fulfill({
         status: 200,
@@ -170,25 +170,26 @@ test.describe('card detail', () => {
     await expect(dialog).toBeVisible({ timeout: 5_000 })
 
     // The browser's accessible name keeps the count, separated by a comma.
-    await expect(dialog.getByRole('tab', { name: 'Comments, 0', exact: true })).toBeVisible()
-    await expect(dialog.getByRole('tab', { name: 'History, 3', exact: true })).toBeVisible()
-    await expect(dialog.getByRole('tab', { name: 'Details', exact: true })).toHaveAttribute('aria-selected', 'true')
+    // Timeline total 3 with one comment, the thread empty: 3 - 1 + 0.
+    await expect(dialog.getByRole('tab', { name: 'Comments and history, 2', exact: true })).toBeVisible()
+    await expect(dialog.getByRole('tab', { name: 'Card', exact: true })).toHaveAttribute('aria-selected', 'true')
 
-    await dialog.getByRole('tab', { name: 'Details', exact: true }).focus()
+    await dialog.getByRole('tab', { name: 'Card', exact: true }).focus()
     await page.keyboard.press('ArrowRight')
-    await expect(dialog.getByRole('tab', { name: /^Comments/ })).toBeFocused()
-    await expect(dialog.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(dialog.getByRole('tab', { name: /^Comments and history/ })).toBeFocused()
+    await expect(dialog.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.getByText('No comments yet')).toBeVisible()
     await page.keyboard.press('Home')
-    await expect(dialog.getByRole('tab', { name: 'Details', exact: true })).toBeFocused()
+    await expect(dialog.getByRole('tab', { name: 'Card', exact: true })).toBeFocused()
 
     const line = dialog.getByRole('button', { name: /^Last activity: Jordan moved to Review/ })
     await line.click()
-    await expect(dialog.getByRole('tab', { name: /^History/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(dialog.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.getByRole('tabpanel').getByRole('listitem').first()).toBeFocused()
-    // Seven type toggles (Sub-column moves since #2365), all on, each with its count.
+    // Six type toggles: the seven timeline groups less Comments, which the thread above lists (#2905).
     const show = dialog.getByRole('group', { name: 'Show' })
-    await expect(show.getByRole('button')).toHaveCount(7)
+    await expect(show.getByRole('button')).toHaveCount(6)
+    await expect(show.getByRole('button', { name: /^Comments/ })).toHaveCount(0)
     await expect(show.getByRole('button', { name: /Column moves/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(show.getByRole('button', { name: /Column moves/ })).toContainText('2')
   })
@@ -204,10 +205,10 @@ test.describe('card detail', () => {
     const facts = dialog.getByRole('list', { name: 'Key facts' })
     await expect(facts.getByRole('button')).toHaveCount(3)
 
-    // From another tab, a fact returns to Details and lands focus on the field.
-    await dialog.getByRole('tab', { name: /^Comments/ }).click()
+    // From another tab, a fact returns to Card and lands focus on the field.
+    await dialog.getByRole('tab', { name: /^Comments and history/ }).click()
     await facts.getByRole('button', { name: /Go to Due date/ }).click()
-    await expect(dialog.getByRole('tab', { name: 'Details', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(dialog.getByRole('tab', { name: 'Card', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.getByLabel('Due date', { exact: true }).first()).toBeFocused()
 
     await facts.getByRole('button', { name: /Go to Assignee/ }).click()

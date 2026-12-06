@@ -186,6 +186,16 @@
               "type": "integer",
               "minimum": 0
             },
+            "attachmentMaxBytesPerBoard": {
+              "description": "ATTACHMENT_MAX_BYTES_PER_BOARD — most attachment bytes one board may store (#2418). 0 = no limit (default).",
+              "type": "integer",
+              "minimum": 0
+            },
+            "attachmentMaxBytesPerInstance": {
+              "description": "ATTACHMENT_MAX_BYTES_PER_INSTANCE — most attachment bytes the whole site may store (#2418). 0 = no limit (default).",
+              "type": "integer",
+              "minimum": 0
+            },
             "commentMaxPerCard": {
               "description": "COMMENT_MAX_PER_CARD — most comments one card may hold (#2376). 0 = no limit.",
               "type": "integer",

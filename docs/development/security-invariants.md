@@ -44,6 +44,7 @@ Entry points use file and function names, not line numbers, so the table survive
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
 - Rule 18 also keeps its shared function outside `visiban/authorization.py` (`groups/views.py` `_is_owner_with_admin_membership`, beside the two group actions that call it), a deviation from the same step.
+- Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
 
@@ -1107,6 +1108,38 @@ gated, plus the busy, too-large, order, release and absent-input tests) and
 tool that calls `flow_metrics.load_*` does not open `analytics_slot`;
 `FlowToolsAdmissionTests` covers the refusals; both run only with
 `MCP_SERVER_ENABLED=true`).
+
+## Rule 21: Stored file bytes are admitted through the storage budget on every writer
+
+*Since 1.3 (#2418).* Every write that stores file bytes a user supplied on a
+card calls `boards/services/storage_budget.py` `storage_budget_refusal(board_id,
+incoming_bytes)` inside the `transaction.atomic()` block that stores them, after
+the card row lock and any per-card quota and before the insert, and stores
+nothing when it returns a refusal. The refusal's `code`
+(`board_storage_quota_exceeded`, `instance_storage_quota_exceeded`) is the
+stable error code on every transport. The usage is read under transaction-scoped
+advisory locks (board, then instance; lock order card row -> board -> instance),
+so two writes to different cards cannot both take the last bytes. The helper
+fails closed: no board, a size that is not a non-negative int, or a call outside
+a transaction raises, with the budgets on or off. The refusal names the limit,
+never the usage. Why it is a rule: the budget is only a bound if no writer
+skips it, and the next file writers (paste or drop into a card, images in
+comments, import with files) each add a new surface.
+
+| Surface | Entry point | Enforcement |
+|---|---|---|
+| REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `storage_budget.storage_budget_refusal(board.id, file.size)` after `lock_card_for_write` and `_attachment_quota_error`; a refusal is `400` with `StorageBudgetRefusal.as_body()` |
+| Board import (JSON, CSV, Trello) | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Stores no files today: imports create no `CardAttachment` rows. An import that stores files must call the helper per file |
+| MCP | `mcp_server/tools.py` | No tool stores files today |
+| Django admin | `boards/admin.py` `CardAttachmentAdmin` | Exempt: site admins only (staff-only, loopback-by-default surface), like the per-card caps (#2007, #2376) |
+| Management commands | `boards/management/commands/seed_demo_data.py`, `benchmark.py` | Exempt: operator-run, no user-supplied bytes |
+| Schemathesis fixtures | `schemathesis_hooks.py` | Exempt: test fixture data, never reachable from a request |
+| Card move, copy and duplicate | `boards/views/cards.py`, `boards/services/cards.py` | Carry no attachment bytes between boards today (a card never changes board, and copies do not copy files). A writer that moves or copies files to another board must charge the destination board through the helper |
+
+Tests: `boards/tests/test_storage_budget_2418.py` (`CardAttachmentWriterEntryPointTests` scans backend source for every `CardAttachment` writer and fails, naming the file and this rule, when one outside the exempt list does not call `storage_budget_refusal` in the same function; refusal codes, per-board and
+instance scope, order after the per-card quota, `0` off, lowered budgets keep
+files, absent-input and outside-transaction guards, and the PostgreSQL races for
+a board's and the site's last bytes).
 
 ## How to add a rule
 

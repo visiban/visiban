@@ -211,7 +211,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
+The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **Comments and history** tab — see [Card History](card-history.md)).
 
 ## Card sections
 

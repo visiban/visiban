@@ -243,11 +243,11 @@ describe('CardDetail — manual block (#1149)', () => {
     await waitFor(() => expect(screen.getByTestId('card-blocked-banner')).toHaveTextContent('Remote'))
   })
 
-  it('Block… switches to the Details tab', () => {
+  it('Block… switches to the Card tab', () => {
     render(<CardDetail {...props()} />)
-    fireEvent.click(screen.getByRole('tab', { name: /history/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /comments and history/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Block…' }))
-    expect(screen.getByRole('tab', { name: /details/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('card-block-form')).toBeInTheDocument()
   })
   // #2059 — the card context menu and the ⌘K palette open the sheet with the

@@ -89,6 +89,19 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
 
+## Card sheet
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+In an open card. None of these fire while a text field, a select or an open menu has focus.
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Alt</kbd>+<kbd>↑</kbd> (<kbd>⌥↑</kbd> on a Mac) | Open the previous card: the card above in the column, or the last card of the column before |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> (<kbd>⌥↓</kbd> on a Mac) | Open the next card: the card below in the column, or the first card of the next column. Cards the board shows only as a count (in a hidden or collapsed column or a collapsed lane, including the lanes collapsed by lane focus) are skipped; with **Show sub-columns** off, the order ignores sub-columns |
+
+Previous and Next follow the cards you can see: archived cards and cards the active filter hides are skipped, and the step stops at the first and last card rather than wrapping. The **Previous card** and **Next card** buttons in the card's header do the same.
+
 ## Filter panel
 
 | Shortcut | Action |
@@ -249,9 +262,10 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
+| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Scrolling the page (macOS Option+arrow); Visiban prevents that default while the card sheet has focus. No known browser default in Chrome, Firefox or Edge | Use the **Previous card** and **Next card** buttons in the sheet header |
 | <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | On Windows, <kbd>Alt+Shift</kbd> pressed and released alone switches the keyboard layout; with an arrow in between it does not | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
 
-<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The lane reorder chords are the only 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>), and they act only while focus is on a lane's reorder handle. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>) are the lane reorder chords, which act only while focus is on a lane's reorder handle, and Previous / Next card, which acts only inside the open card sheet and never from a text field, a menu or a dialog opened from the sheet. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
 
 ## Accessibility
 

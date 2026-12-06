@@ -57,7 +57,7 @@ Want a populated board to explore? Import any file from [`backend/boards/sample_
 
 Most Kanban tools give you a single pipeline. Visiban gives you a **grid** — columns on the x-axis (stages), swimlane rows on the y-axis (entities). You can see every customer, account, or project and its current stage in one view, without clicking into anything.
 
-Every time a card moves to a different column or swimlane, Visiban writes a **movement record**: who moved it, when, and from where. No plugins, no manual logging. The card's History tab shows the full timeline alongside comments, priority changes, and other field edits. The board's **Full history** (in the Activity drawer) lets you search and filter movements across all cards at once.
+Every time a card moves to a different column or swimlane, Visiban writes a **movement record**: who moved it, when, and from where. No plugins, no manual logging. The card's **Comments and history** tab shows the comment thread and, under it, the full timeline of moves and field edits. The board's **Full history** (in the Activity drawer) lets you search and filter movements across all cards at once.
 
 All connected users see changes in **real time** over a WebSocket connection. Drag a card and it moves on everyone else's screen immediately.
 

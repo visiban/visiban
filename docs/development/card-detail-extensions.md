@@ -8,7 +8,7 @@
 
 A card-detail extension attaches a typed, **read-only** record to a card (a
 contract, a sales opportunity, an initiative's budget) and Visiban renders it in
-the card's **Details** tab, after Weight. It is the card-level counterpart of
+the card's **Card** tab, after Weight. It is the card-level counterpart of
 `ANALYTICS_EXTENSIONS` panels. OSS stays domain-neutral: the extension owns its
 own model, migrations and admin; OSS only calls it and renders what it returns
 (#2212, epic #2206).
@@ -90,12 +90,12 @@ validates every section on the server and again in the browser:
 
 ## Appearance
 
-Field rows deliberately match the card Details custom-field rows (same label
+Field rows deliberately match the card's custom-field rows (same label
 and value styling), so an extension section reads as part of the tab.
 
 ## Where sections appear
 
-Only `GET /api/v1/boards/{b}/cards/{c}/extensions/`, fetched when the Details
+Only `GET /api/v1/boards/{b}/cards/{c}/extensions/`, fetched when the Card
 tab opens. Never on the card payload, `/full/`, the card list, MCP, exports,
 the public share link or WebSocket frames. Edits write no History row, because
 there are no edits in v1.

@@ -40,7 +40,7 @@ import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 import ActivityTabPanel from "./ActivityTabPanel";
 import { NextActionPanel } from "./NextActionPanel";
 import { resolveNextAction } from "./nextAction";
-import { HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
+import { CARD_DETAIL_TAB_LABELS, HISTORY_PAGE_LIMIT, cardDetailTabsFor, getRememberedCardDetailTab, rememberCardDetailTab, type CardDetailTab, cardCanHaveChildren } from "./cardDetailTabMemory";
 import CardChildrenTab from "./CardChildrenTab";
 import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
@@ -73,7 +73,8 @@ import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DE
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { isImeComposing } from "../../utils/imeComposition";
-import { markCardSheetKey } from "../../utils/keyboard";
+import { markCardSheetKey, shouldIgnoreShortcut } from "../../utils/keyboard";
+import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import HelpLink from "../Common/HelpLink";
@@ -149,6 +150,16 @@ interface Props {
    */
   /** A deep link asking an open card to switch tab; `n` changes on every request (#967). */
   tabRequest?: { tab: CardDetailTab; n: number };
+  /**
+   * The cards Previous and Next (Alt+↑ / Alt+↓) open (#2905), from `adjacentCardIds`. Absent: no
+   * step controls and the keys do nothing (a caller with no board order to step through).
+   */
+  adjacentCardIds?: { previous: number | null; next: number | null };
+  /**
+   * Set when this card was opened by Previous or Next (#2905): focus starts on the button that was
+   * used, so a second Enter steps again instead of landing on Close. Any other open focuses Close.
+   */
+  stepFocus?: "previous" | "next" | null;
   /**
    * The parent card whose Children tab opened this card (#2209): when it is this card's visible parent, the
    * header shows "‹ <parent title>" (named "Back to <parent title>"), which reopens that Children tab with
@@ -230,7 +241,9 @@ function SectionSkeleton({ rows, testId }: { rows: number; testId: string }) {
   );
 }
 
-const TAB_LABELS: Record<CardDetailTab, string> = { details: "Details", children: "Children", comments: "Comments", history: "History" };
+const TAB_LABELS = CARD_DETAIL_TAB_LABELS;
+/** The timeline groups the Comments and history tab leaves to the comment thread (stable reference). */
+const COMMENT_GROUP = ["comment"] as const;
 
 /** The columns after `columnId` in board order (#2371): what Add child's "Needed" offers. */
 function laterParentColumns(columns: { id: number; name: string; position: number }[], columnId: number) {
@@ -239,7 +252,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -265,8 +278,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // parent-tier board, or a leftover parent on a board whose switch was turned off
   // (#2446). A remembered or linked Children tab on any other card opens Details.
   const canHaveChildren = cardCanHaveChildren(board, card);
-  const CARD_DETAIL_TABS = cardDetailTabsFor(board, card);
-  const tab: CardDetailTab = CARD_DETAIL_TABS.includes(rawTab) ? rawTab : "details";
+  const visibleTabs = cardDetailTabsFor(board, card);
+  const tab: CardDetailTab = visibleTabs.includes(rawTab) ? rawTab : "details";
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
   const selectTab = (t: CardDetailTab) => {
     if (t !== tab && bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
@@ -282,7 +295,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   }, [tabRequest]);
   const tabRefs = useRef<Partial<Record<CardDetailTab, HTMLButtonElement | null>>>({});
   // First unfiltered History page, fetched on open (#967, architect R1): it
-  // gives the History tab its count and the Details tab its Last activity
+  // gives the Comments and history tab its count and the Card tab its Last activity
   // line without opening History, and the tab then shows it with no wait.
   const [historyPage, setHistoryPage] = useState<TimelinePage | null>(null);
   const [historyCounts, setHistoryCounts] = useState<TimelineCounts | null>(null);
@@ -363,8 +376,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   // Focus moves to the close button on open (#1914); the dialog is announced
   // through it. Passive effect: placement has already run, before paint.
+  // After Previous / Next the sheet remounts for the new card; focus returns to the button used so the
+  // key can be pressed again (#2905). Without that button (full screen) it falls back to Close.
   useEffect(() => {
-    (closeButtonRef.current ?? panelRef.current)?.focus();
+    const stepButton = stepFocus ? panelRef.current?.querySelector<HTMLElement>(`[data-testid="card-sheet-${stepFocus}"]`) : null;
+    (stepButton ?? closeButtonRef.current ?? panelRef.current)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: the sheet remounts per card
   }, []);
   // #1732 — aria-modal panel must keep Tab inside and restore focus on close.
   // Focus returns to the opener (the card that was clicked), else to the
@@ -618,7 +635,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
     setBodyShadows((p) => (p.above === above && p.below === below ? p : { above, below }));
   };
-  // Content height changes (a section loads, the History tab fills in)
+  // Content height changes (a section loads, the history timeline fills in)
   // without a scroll event; observe it rather than measuring every render.
   useLayoutEffect(() => {
     updateBodyShadows();
@@ -668,7 +685,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   }, [refreshSignal]);
   // Refetched on another session's change, on any saved edit (card.version),
   // and after this session posts a comment, so the count and line stay true.
-  // A failure leaves the count unknown (no number, never 0); the History tab
+  // A failure leaves the count unknown (no number, never 0); the Comments and history tab
   // reports its own load error.
   // Aborted on cleanup, so arrowing past cards or a burst of updates does
   // not leave the server working on pages nobody will see.
@@ -1752,19 +1769,57 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const fullscreen = placement.mode === "fullscreen";
   const commentCount = pendingSections.comments ? undefined : comments.length;
   const historyCount = historyCounts ? Object.values(historyCounts).reduce((a, b) => a + b, 0) : undefined;
-  const lastHistoryEntry = historyPage?.results[0] ?? null;
-  const goToLatestHistory = () => {
-    selectTab("history");
-    setFocusFirstHistoryEntry(true);
+  // The Comments and history tab's number (#2905): the timeline's total, with its comment count swapped
+  // for the thread's live length so a comment posted here counts at once. Unknown until both are known.
+  const commentsAndHistoryCount = historyCounts && commentCount !== undefined ? (historyCount ?? 0) - (historyCounts.comment ?? 0) + commentCount : undefined;
+  // Previous / Next card (#2905): the same window event the command palette dispatches, so BoardView's
+  // `key={card.id}` remount swaps the sheet and every per-card state starts fresh.
+  const stepCard = (dir: "previous" | "next") => {
+    const id = adjacentCardIds?.[dir];
+    if (id == null) return;
+    window.dispatchEvent(new CustomEvent("visiban:open-card", { detail: { cardId: id, via: dir } }));
   };
+  // Alt+↑ / Alt+↓ anywhere in the sheet (#2893 § Keys), never while a text field, select or popover
+  // has the key: Alt+↓ opens a native select, and a text field owns its arrows (#2767).
+  const handleSheetKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!adjacentCardIds || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    if (e.defaultPrevented || shouldIgnoreShortcut(e.target)) return;
+    // A dialog opened from the sheet (Delete confirmation, bulk add) is portaled or nested but its
+    // events still bubble here through React: only the sheet's own panel may step.
+    if (e.target instanceof HTMLElement) {
+      const owner = e.target.closest('[aria-modal="true"], [role="dialog"]');
+      if (owner && owner !== panelRef.current) return;
+    }
+    // A listbox, menu or combobox owns its arrows (Alt+↓ opens a combobox), even one portaled without the popover scope.
+    if (e.target instanceof HTMLElement && e.target.closest('[data-shortcut-scope="popover"], [role="listbox"], [role="menu"], [role="combobox"], [role="option"], [role="menuitem"], [role="grid"]')) return;
+    e.preventDefault();
+    stepCard(e.key === "ArrowUp" ? "previous" : "next");
+  };
+  const lastHistoryEntry = historyPage?.results[0] ?? null;
+  // The timeline leaves comments to the thread (#2905), so when the newest activity is a comment the
+  // line's jump focuses that comment in the thread; otherwise the newest entry the timeline shows.
+  const [focusNewestComment, setFocusNewestComment] = useState(false);
+  const goToLatestHistory = () => {
+    selectTab("comments");
+    if (lastHistoryEntry?.event_type === "comment") setFocusNewestComment(true);
+    else setFocusFirstHistoryEntry(true);
+  };
+  useEffect(() => {
+    if (!focusNewestComment || tab !== "comments" || pendingSections.comments) return;
+    const newest = comments.reduce<CardComment | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
+    const el = newest ? panelRef.current?.querySelector<HTMLElement>(`[data-comment-id="${newest.id}"]`) : null;
+    el?.focus();
+    setFocusNewestComment(false);
+  }, [focusNewestComment, tab, comments, pendingSections.comments]);
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const i = CARD_DETAIL_TABS.indexOf(tab);
-    const last = CARD_DETAIL_TABS.length - 1;
+    const i = visibleTabs.indexOf(tab);
+    const last = visibleTabs.length - 1;
     const next =
-      e.key === "ArrowRight" ? CARD_DETAIL_TABS[i === last ? 0 : i + 1]
-      : e.key === "ArrowLeft" ? CARD_DETAIL_TABS[i === 0 ? last : i - 1]
-      : e.key === "Home" ? CARD_DETAIL_TABS[0]
-      : e.key === "End" ? CARD_DETAIL_TABS[last]
+      e.key === "ArrowRight" ? visibleTabs[i === last ? 0 : i + 1]
+      : e.key === "ArrowLeft" ? visibleTabs[i === 0 ? last : i - 1]
+      : e.key === "Home" ? visibleTabs[0]
+      : e.key === "End" ? visibleTabs[last]
       : null;
     if (!next) return;
     e.preventDefault();
@@ -1892,7 +1947,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   return (
     // `contents`: no box of its own, so each layer below positions itself;
     // the wrapper only marks pointer events from this React tree as inside.
-    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} onKeyDown={handleSheetKeyDown} data-shortcut-scope="card-sheet">
       {/* Docked only: a light dimming layer that is visual, not a click
           target, so the cards behind stay clickable to swap (#1914). Anchored
           and full-screen sheets have none. */}
@@ -1985,6 +2040,40 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               Block…
             </button>
           )}
+          {!fullscreen && adjacentCardIds && (
+            // Previous / Next (#2905), before Dock and Close. At either end the button stays in the tab
+            // order, aria-disabled with the reason in its name, so the row does not shift under the pointer.
+            <>
+              <button
+                type="button"
+                data-testid="card-sheet-previous"
+                aria-keyshortcuts={formatAriaKeyshortcuts({ alt: true, key: "ArrowUp" })}
+                aria-disabled={adjacentCardIds.previous == null || undefined}
+                aria-label={adjacentCardIds.previous == null ? "Previous card, this is the first card" : "Previous card"}
+                title={`Previous card (${formatShortcut({ alt: true, key: "↑" })})${adjacentCardIds.previous == null ? ", this is the first card" : ""}`}
+                onClick={() => stepCard("previous")}
+                className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fillRule="evenodd" d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832 6.29 12.77a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z" clipRule="evenodd" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                data-testid="card-sheet-next"
+                aria-keyshortcuts={formatAriaKeyshortcuts({ alt: true, key: "ArrowDown" })}
+                aria-disabled={adjacentCardIds.next == null || undefined}
+                aria-label={adjacentCardIds.next == null ? "Next card, this is the last card" : "Next card"}
+                title={`Next card (${formatShortcut({ alt: true, key: "↓" })})${adjacentCardIds.next == null ? ", this is the last card" : ""}`}
+                onClick={() => stepCard("next")}
+                className="w-7 h-7 flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </>
+          )}
           {!fullscreen && (
             // Dock toggle (#1915): DOM order equals visual order (Dock, then Close) and focus
             // opens on Close, so Shift+Tab reaches it. The pressed state is not tint alone:
@@ -2010,8 +2099,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             is part of the tab's name ("Comments, 4") and is left out while
             unknown, never shown as 0. */}
         <div role="tablist" aria-label="Card sections" className="flex border-b border-line text-sm">
-          {CARD_DETAIL_TABS.map((t) => {
-            const count = t === "comments" ? commentCount : t === "history" ? historyCount : t === "children" ? childrenCount(childrenState.data) : undefined;
+          {visibleTabs.map((t) => {
+            const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
               <button
                 key={t}
@@ -2020,19 +2109,19 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 role="tab"
                 id={`card-tab-${t}-${card.id}`}
                 aria-selected={tab === t}
-                // "Comments, 4": an explicit name, because a visually hidden
+                // "Comments and history, 4": an explicit name, because a visually hidden
                 // comma span gets padded with spaces by name computation.
                 aria-label={count !== undefined ? `${TAB_LABELS[t]}, ${count}` : undefined}
                 aria-controls={`card-tabpanel-${card.id}`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => selectTab(t)}
                 onKeyDown={handleTabKeyDown}
-                className={`${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
+                className={`${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 whitespace-nowrap font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
                   tab === t ? "border-b-2 border-info text-info" : "text-fg-muted hover:text-fg-secondary"
                 }`}
               >
                 {TAB_LABELS[t]}
-                {/* A real space, not ml-1: the aria-label above must contain the visible "Comments 0" (#2467). */}
+                {/* A real space, not ml-1: the aria-label above must contain the visible "Comments and history 0" (#2467). */}
                 {count !== undefined && " "}
                 {count !== undefined && (
                   <span className="font-normal text-fg-tertiary" data-testid={`card-tab-count-${t}`}>{count}</span>
@@ -2098,6 +2187,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 typed={localCard.next_action ?? ""}
                 canEdit={canEdit}
                 loading={loading || childrenState.loading}
+                failed={childrenState.error}
+                onRetry={childrenState.reload}
                 onSave={(value) => save({ next_action: value })}
                 onCheckItem={canEdit ? (id) => {
                   const item = checklist.find((i) => i.id === id);
@@ -2497,7 +2588,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
                     onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
-                    onOpenHistory={() => selectTab("history")}
+                    onOpenHistory={() => selectTab("comments")}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
                   />
                 </>
@@ -2817,7 +2908,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   <time dateTime={lastHistoryEntry.ts} title={formatDateTimeUser(lastHistoryEntry.ts, currentUser)}>
                     {formatRelativeTime(lastHistoryEntry.ts)}
                   </time>
-                  <span className="sr-only">. Go to History</span>
+                  <span className="sr-only">. Go to Comments and history</span>
                 </button>
               )}
 
@@ -2855,7 +2946,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     // author name is metadata text, never a user (frontend/CLAUDE.md).
                     const imported = importedNote(c.imported_from_username);
                     return (
-                      <div key={c.id} className="flex gap-2.5 group">
+                      <div key={c.id} data-comment-id={c.id} tabIndex={-1} className="flex gap-2.5 group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis">
                         <Avatar user={c.author} size="sm" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
@@ -2934,8 +3025,23 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     );
                   })}
                 </div>
+                {/* History under the thread (#2905): one tab for "what was said and what changed". The
+                    timeline leaves comments out, since the thread above already lists them. */}
+                <h3 className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">History</h3>
+                <ActivityTabPanel
+                  boardId={board.id}
+                  cardId={card.id}
+                  userDateFormat={userDateFormat}
+                  user={currentUser}
+                  initialPage={historyPage}
+                  refreshSignal={refreshSignal}
+                  onFirstPage={(page) => { if (page.counts) setHistoryCounts(page.counts); }}
+                  focusFirstEntry={focusFirstHistoryEntry}
+                  onFirstEntryFocused={clearHistoryFocusRequest}
+                  excludeGroups={COMMENT_GROUP}
+                />
                 {canComment && (
-                  // Pinned to the bottom of the Comments tab (#967 design § 1.4),
+                  // Pinned to the bottom of the Comments and history tab (#967 design § 1.4),
                   // so a note can be written without scrolling the thread.
                   <div className="sticky -bottom-4 -mb-4 pb-4 max-[640px]:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line flex flex-col gap-2">
                     <MentionTextarea
@@ -2972,19 +3078,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   </div>
                 )}
               </div>
-          ) : (
-            <ActivityTabPanel
-              boardId={board.id}
-              cardId={card.id}
-              userDateFormat={userDateFormat}
-              user={currentUser}
-              initialPage={historyPage}
-              refreshSignal={refreshSignal}
-              onFirstPage={(page) => { if (page.counts) setHistoryCounts(page.counts); }}
-              focusFirstEntry={focusFirstHistoryEntry}
-              onFirstEntryFocused={clearHistoryFocusRequest}
-            />
-          )}
+          ) : null}
           </div>
           {/* Scroll shadows (frame 5): the header and footer stay put while
               the body scrolls; each fade shows only while there is more

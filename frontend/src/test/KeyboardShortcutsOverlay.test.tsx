@@ -16,7 +16,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
-      "Reorder lanes (on a lane's handle)", 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
+      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
     ])
   })
 
@@ -42,6 +42,11 @@ describe('KeyboardShortcutsOverlay', () => {
       '⇧Enter | In the panel\'s search box, add the first match and close the panel',
       'F | On a panel row or switch, toggle the filter bar',
     ]))
+    // #2905: previous / next card, with the platform's Alt glyph.
+    expect(rows('Card sheet')).toEqual([
+      expect.stringMatching(/^(Alt\+|⌥)↑ \| Open the previous card$/),
+      expect.stringMatching(/^(Alt\+|⌥)↓ \| Open the next card$/),
+    ])
     expect(rows('Card Children tab')).toEqual(expect.arrayContaining([
       'Enter | On a child card, open its board preview in place',
       'E | Expand or collapse all previews',
