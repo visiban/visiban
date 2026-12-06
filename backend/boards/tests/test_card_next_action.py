@@ -180,3 +180,21 @@ class NextActionTransportParityTests(_NextActionBase):
         f.name = "board.json"
         resp = self.client.post("/api/v1/boards/import/", {"file": f}, format="multipart")
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def _import_with(self, value):
+        resp = self.client.get(f"/api/v1/boards/{self.board.id}/export/?format=json")
+        data = json.loads(resp.content)
+        data["cards"][0]["next_action"] = value
+        f = io.BytesIO(json.dumps(data).encode())
+        f.name = "board.json"
+        return self.client.post("/api/v1/boards/import/", {"file": f}, format="multipart")
+
+    def test_import_coerces_a_number_to_its_text(self):
+        resp = self._import_with(5)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, getattr(resp, "data", resp.content))
+        self.assertEqual(Card.objects.get(board_id=resp.data["id"]).next_action, "5")
+
+    def test_import_rejects_a_list_or_object_value(self):
+        for value in (["a"], {"a": 1}):
+            resp = self._import_with(value)
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, value)
