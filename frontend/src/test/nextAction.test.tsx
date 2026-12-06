@@ -41,7 +41,7 @@ describe("resolveNextAction (#2893)", () => {
   it("prefers the typed value over everything", () => {
     const a = resolveNextAction({ typed: "  Call Jae ", checklist: [item(1)], ownerId: 1, children: children([child(1)]) });
     expect(a).toEqual({ kind: "typed", text: "Call Jae" });
-    expect(nextActionSourceLine(a)).toBe("typed by the owner");
+    expect(nextActionSourceLine(a)).toBe("typed on this card");
   });
 
   it("falls back to the owner's open checklist item first, then by due date", () => {
@@ -84,6 +84,7 @@ describe("resolveNextAction (#2893)", () => {
       children: children([], { count: 2, visible: false }),
     });
     expect(a).toEqual({ kind: "hidden-child", text: LINKED_CARD_HIDDEN });
+    expect(nextActionSourceLine(a)).toBeNull();
   });
 
   it("is none with no source, and with only closed children", () => {
@@ -112,7 +113,7 @@ describe("NextActionPanel (#2893)", () => {
   it("an editor types one and saves it on Enter", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit onSave={onSave} />);
-    fireEvent.click(screen.getByRole("button", { name: "Type one" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add next action" }));
     const input = screen.getByRole("textbox", { name: "Next action" });
     expect(input).toHaveAttribute("maxLength", "200");
     fireEvent.change(input, { target: { value: " Draft the plan " } });
@@ -123,14 +124,21 @@ describe("NextActionPanel (#2893)", () => {
   it("Escape cancels without saving, and a failed save says so", async () => {
     const onSave = vi.fn().mockRejectedValue(new Error("boom"));
     render(<NextActionPanel action={{ kind: "typed", text: "Old" }} typed="Old" canEdit onSave={onSave} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit next action" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Edit next action" }));
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "New" } });
     fireEvent.blur(input);
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save the next action. Please try again.");
+    // The editor stays open with the draft, tied to the error, which clears on typing.
+    expect(input).toHaveValue("New");
+    expect(input).toHaveAttribute("aria-describedby");
+    fireEvent.change(input, { target: { value: "Newer" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("ticks the checklist item it came from", () => {
@@ -139,8 +147,10 @@ describe("NextActionPanel (#2893)", () => {
     render(
       <NextActionPanel action={{ kind: "checklist", text: "Write tests", item: it3, index: 3, total: 5 }} typed="" canEdit onSave={vi.fn()} onCheckItem={onCheckItem} />,
     );
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mark done: Write tests" }));
+    const box = screen.getByRole("checkbox", { name: "Mark done: Write tests" });
+    fireEvent.click(box);
     expect(onCheckItem).toHaveBeenCalledWith(3);
+    expect(box).not.toBeChecked();
     expect(screen.getByText("checklist item 3 of 5")).toBeInTheDocument();
   });
 

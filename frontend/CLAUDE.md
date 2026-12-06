@@ -245,6 +245,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Child progress, live cues and failed reads (#2210, #2448, #2441)** — Child progress live-change ring, live cues and failed reads. → `frontend/ui-conventions/card-detail.md`
 - **Field sets (#2570)** — Field set size toggles use `aria-pressed`; progress excludes some field types. → `frontend/ui-conventions/card-detail.md`
 - **Links and files (#2890)** — One list of links, files and the PR/MR row; names wrap; Remove is a delayed DELETE with Undo; Replace file is upload-then-delete. → `frontend/ui-conventions/card-detail.md`
+- **Next action panel (#2893)** — Plain text, typed → checklist → child; viewers see no controls; Escape at priority 41. → `frontend/ui-conventions/card-detail.md`
 
 ### Modals, menus and toasts — `frontend/ui-conventions/overlays-and-menus.md`
 

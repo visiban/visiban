@@ -89,7 +89,7 @@ function shortDate(iso: string): string {
 export function nextActionSourceLine(action: NextAction): string | null {
   switch (action.kind) {
     case "typed":
-      return "typed by the owner";
+      return "typed on this card";
     case "checklist": {
       const parts = [`checklist item ${action.index} of ${action.total}`];
       if (action.item.assignee) parts.push(action.item.assignee.display_name || action.item.assignee.username);
@@ -102,7 +102,8 @@ export function nextActionSourceLine(action: NextAction): string | null {
       return parts.join(" · ");
     }
     case "hidden-child":
-      return "child card";
+      // The value already says it all; a source line would add nothing.
+      return null;
     default:
       return null;
   }

@@ -134,6 +134,8 @@ A parent card's children all live on **one** board, and no UI path may split the
 
 ### Tokens must exist in `tailwind.config.js` (#2208)
 
+`border-border`, `bg-surface-raised`, `text-accent` and `ring-accent` are not tokens and compile to nothing (the families are `line*`, `raised` and no `accent`; #2893); check every class string of a new component against the config.
+
 An unknown utility such as `text-warning-text`, `text-primary-text` or `bg-primary-bg` compiles to nothing: no build error, no test failure, and the control silently loses its color or fill. Before using a semantic token in new code, confirm it is in `tailwind.config.js` `theme.extend.colors`. Warning text on a tint is `text-warning-on-tint`; link text is `text-info`; a primary fill is `bg-button-primary hover:bg-button-primary-hover`.
 
 A full-screen phone sheet's footer buttons and text inputs carry `max-sm:min-h-11`; the desktop `py-1.5` size is not enough below 640px.
@@ -229,3 +231,13 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 - **Buttons:** Cancel is Quiet; Add link and Save are Primary, disabled while the request is in flight.
 - **Image viewer** uses `useFocusTrap`, at `z-[60]`. Its end stops are `aria-disabled`, not `disabled`, so focus and the arrow keys stay in the dialog. Download saves through an `<a download>`, never `window.open`.
 - **View only and demo:** the list without Add, Upload, Pin, Edit or ⋯; the demo adds the `DEMO_LINK_REASON` line.
+
+## Next action panel (#2893)
+
+- The label is "Next action" everywhere (panel, history, docs). The value is plain text and never a link: the public demo allows this write.
+- First match wins: the typed `Card.next_action`, then the first open checklist item (assigned to the owner first, then by due date), then the first open child card by due date. Resolved in `nextAction.ts`, in the opened card only, never on board load; the child step reads only the viewer-scoped children endpoint, and a child board the viewer cannot open reads exactly `LINKED_CARD_HIDDEN` with no source line.
+- Viewers see the value or "Not set" and no controls (hidden, not disabled). Editors get an "Add"/"Edit" Quiet button (accessible name "Add next action"/"Edit next action").
+- The editor's Escape is on the escape stack at priority 41 (cancels the edit, never the sheet); focus returns to the trigger after the edit closes; a failed save keeps the editor open with the draft and an error tied by `aria-describedby`, cleared on `onChange`.
+- The checklist-source checkbox is controlled and always unchecked (`checked={false}`, `accent-primary`, 24 px hit area, 44 px on phone), so a refused toggle never leaves it ticked.
+- The panel heading is an `h3` with the card-body section heading classes.
+

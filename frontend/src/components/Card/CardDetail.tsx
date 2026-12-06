@@ -2070,6 +2070,22 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {/* Manual blocked state (#1149): first in the body, because a
                   blocked card's most important fact is that it is blocked. */}
+              <CardBlockSection
+                boardId={board.id}
+                card={blockSource}
+                canBlock={canBlock}
+                formMode={blockFormMode}
+                onFormModeChange={setBlockFormMode}
+                unblockTriggerRef={blockTriggerRef("unblock")}
+                onCardUpdated={(updated) => {
+                  if (updated.blocked_at == null) focusBlockButtonNext.current = true;
+                  adoptSaved(updated);
+                  onUpdated(updated);
+                }}
+                userPrefs={currentUser}
+                refreshSignal={refreshSignal}
+              />
+
               {/* Next action (#2893): typed value, else the first open checklist
                   item, else the first open child the viewer can open. */}
               <NextActionPanel
@@ -2087,22 +2103,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   const item = checklist.find((i) => i.id === id);
                   if (item) void handleToggleChecklistItem(item);
                 }}
-              />
-
-              <CardBlockSection
-                boardId={board.id}
-                card={blockSource}
-                canBlock={canBlock}
-                formMode={blockFormMode}
-                onFormModeChange={setBlockFormMode}
-                unblockTriggerRef={blockTriggerRef("unblock")}
-                onCardUpdated={(updated) => {
-                  if (updated.blocked_at == null) focusBlockButtonNext.current = true;
-                  adoptSaved(updated);
-                  onUpdated(updated);
-                }}
-                userPrefs={currentUser}
-                refreshSignal={refreshSignal}
               />
 
               {/* Description */}
