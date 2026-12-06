@@ -3015,13 +3015,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChip]);
-  // #2926 — "Showing X of N": X is the cards drawn after the chip and the Filters (archived excluded,
-  // like N); null with no chip and no filter, when the count text reads the whole board instead.
-  const drawnCardCount = useMemo(
-    () => (filteredCardIds === null ? null : board.cards.reduce((n, c) => n + (!c.archived_at && filteredCardIds.has(c.id) ? 1 : 0), 0)),
-    [filteredCardIds, board.cards],
-  );
-
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
   // Never on an empty board ("No cards yet" owns that) or when the lane rules hide
@@ -3041,6 +3034,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (laneFilterHiddenIds.size === 0 && !unmatchedLaneIds?.size) return hiddenSwimlaneIds;
     return new Set([...hiddenSwimlaneIds, ...laneFilterHiddenIds, ...(unmatchedLaneIds ?? [])]);
   }, [hiddenSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds]);
+  // #2926 — "Showing X of N": X is the cards drawn after the chip and the Filters (archived excluded,
+  // like N; cards in lanes the lane rules or View hide are not drawn, so not counted; collapsed lanes still draw squares); null with no chip and no filter, when the count text reads the whole board instead.
+  const drawnCardCount = useMemo(
+    () => (filteredCardIds === null ? null : board.cards.reduce((n, c) => n + (!c.archived_at && !renderHiddenSwimlaneIds.has(c.swimlane) && filteredCardIds.has(c.id) ? 1 : 0), 0)),
+    [filteredCardIds, board.cards, renderHiddenSwimlaneIds],
+  );
+
   // #2698 — the per-viewer lane sort (URL state only; never a write).
   const laneSort = useLaneSort({
     swimlanes: board.swimlanes,

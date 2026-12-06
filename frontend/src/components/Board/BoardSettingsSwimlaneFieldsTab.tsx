@@ -3,7 +3,7 @@ import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { BoardFull, CustomFieldType, LaneTier, SwimlaneCustomFieldDefinition } from "../../types";
-import { BAND_MAX_COUNT, laneToggleState, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
+import { BAND_MAX_COUNT, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
@@ -123,7 +123,7 @@ function hasChoices(t: CustomFieldType): boolean {
 // authoritative and will 400 regardless; this only drives the local affordance.
 //
 // #2303: no pin control. The swimlane band (#2271, docs/development/board-redesign.md
-// § Swimlane bands) shows each field by its tier (Band, Details behind "Show N more", Hidden; a
+// § Swimlane bands) shows each field by its tier (Band, Details behind the Details toggle, Hidden; a
 // board with no tiers set derives them by position, #2658), so the `show_on_row` pin flag no longer changes anything on the board. The field
 // stays in the API and the TypeScript type (1.0 contract); this tab never sends it,
 // so a saved pin is left as it was.
@@ -470,18 +470,15 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start mb-3 p-3 rounded-lg border border-line bg-sunken" data-testid="swimlane-tier-summary">
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">On the band</p>
-            <p className="text-xs text-fg-muted">Beside the lane name · up to {BAND_MAX_COUNT}</p>
+            <p className="text-xs text-fg-muted">First in lane details · up to {BAND_MAX_COUNT}</p>
             <p className="text-xs font-semibold text-fg mt-1" data-testid="swimlane-band-counter">
               {bandCount} / {BAND_MAX_COUNT}
-              {bandSlots !== undefined && bandCount > bandSlots && <span className="font-normal text-fg-muted"> · {bandSlots} fit on this screen</span>}
             </p>
-            {bandSlots !== undefined && bandCount > bandSlots && (
-              <p className="text-xs text-fg-muted mt-1">Narrower screens show the first fields and move the rest behind “Show N more”.</p>
-            )}
+            <p className="text-xs text-fg-muted mt-1">On phones, Band fields stay beside the lane name.</p>
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">In lane details</p>
-            <p className="text-xs text-fg-muted">Behind “Show N more”</p>
+            <p className="text-xs text-fg-muted">Behind the lane’s Details toggle</p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
               <label htmlFor="lane-details-cap" className="text-xs text-fg-muted whitespace-nowrap"><span className="sr-only">In lane details </span>up to</label>
               <select
@@ -750,42 +747,47 @@ function TierControl({ def, tier, blockedReason, onChange }: {
   );
 }
 
-/** A live band built from the current settings (#2439): the name, the Band fields and "Show N more". */
-function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
+/**
+ * A live lane built from the current settings (#2439, #2926): the desktop lane, i.e. the name and a
+ * Details toggle on the band, and in the opened panel the Band fields first, then Details. Phones still
+ * draw the Band fields beside the name; the copy says so.
+ */
+function TierPreview({ board, fields, tierOf }: {
   board: BoardFull; fields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
 }) {
   const lane = board.swimlanes?.[0];
   const values = new Map((lane?.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
-  const onBand = fields.filter((f) => tierOf(f) === "band");
-  // #2663: as on the lane, fields past this screen's slots count in "Show N more".
-  const band = onBand.slice(0, bandSlots);
+  const band = fields.filter((f) => tierOf(f) === "band");
   const details = fields.filter((f) => tierOf(f) === "details");
   const hidden = fields.filter((f) => tierOf(f) === "hidden");
-  const more = onBand.length - band.length + details.length + hidden.length;
-  // The lane's rule (#2723): no default-team row in a preview.
-  const toggle = laneToggleState(more, 0, band.length);
   return (
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm">
-        <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
-        {band.map((f) => {
-          const v = values.get(f.id);
-          // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
-          return v
-            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
-            : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
-        })}
-        {toggle.show && (
-          // The lane's toggle, drawn inert (#2723): after the Band fields, text-link color, chevron.
+      <div className="rounded border border-line bg-surface text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+          <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
+          {/* The lane's toggle, drawn inert: Details with a chevron (#2926). */}
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-info-on-tint" data-testid="swimlane-tier-preview-toggle">
-            {toggle.text}
+            Details
             <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
           </span>
+          <span className="text-xs text-fg-muted">Overdue and stale counts show here when a lane has them</span>
+        </div>
+        {band.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-2" data-testid="swimlane-tier-preview-band">
+            {band.map((f) => {
+              const v = values.get(f.id);
+              // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
+              return v
+                ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
+                : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
+            })}
+          </div>
         )}
       </div>
-      <p className="mt-1 text-xs text-fg-muted">Details: {more > hidden.length ? [...onBand.slice(band.length), ...details].map((f) => f.name).join(", ") : "none"}</p>
+      <p className="mt-1 text-xs text-fg-muted">Details: {details.length ? details.map((f) => f.name).join(", ") : "none"}</p>
       <p className="text-xs text-fg-muted">Hidden on band: {hidden.length ? hidden.map((f) => f.name).join(", ") : "none"}</p>
+      <p className="text-xs text-fg-muted">On a desktop lane, Band fields are listed first inside Details. Phones still show Band fields on the lane header.</p>
     </div>
   );
 }

@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ToastProvider } from '../contexts/ToastContext'
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User, CustomFieldDefinition } from '../types'
@@ -930,6 +930,37 @@ describe('BoardView — Show chips (#2272)', () => {
     renderBoard(makeBoard({ cards: [makeCard(1, { title: 'Calm one' })] }), 'show=overdue')
     expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 0 of 1')
     expect(screen.getByTestId('show-chips-clear')).toBeInTheDocument()
+  })
+
+  const twoLanes = () => {
+    const base = makeBoard()
+    return makeBoard({
+      swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }],
+      cards: [
+        makeCard(1, { title: 'Overdue shown', due_date: '2026-06-10' }),
+        makeCard(2, { title: 'Overdue hidden lane', due_date: '2026-06-10', swimlane: 21 }),
+        makeCard(3, { title: 'Calm shown' }),
+      ],
+    })
+  }
+
+  it('#2926 — X of "Showing X of N" skips cards in lanes the lane rules hide', () => {
+    const rule = encodeURIComponent('1.[{"f":"name","o":"is","v":"Customer A"}]')
+    renderBoard(twoLanes(), `show=overdue&f_lanes=${rule}`)
+    expect(screen.queryByText('Overdue hidden lane')).not.toBeInTheDocument()
+    // Two overdue cards on the board, one of them in the hidden lane: 1 drawn of 3.
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+  })
+
+  it('#2926 — X skips cards in a lane hidden through View, but still counts a collapsed lane', () => {
+    const board = twoLanes()
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenSwimlaneIds: [21] }))
+    renderBoard(board, 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ collapsedSwimlaneIds: [21] }))
+    cleanup()
+    renderBoard(board, 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 2 of 3')
   })
 
   it('ANDs with an active Filter-panel filter: only cards matching both stay', () => {

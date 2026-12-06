@@ -198,6 +198,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  // #2926 — the band name always truncates; focus shows it in full (as the column header does).
+  const [nameShown, setNameShown] = useState(false);
+  const nameTipId = useId();
   const [draft, setDraft] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -454,6 +457,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               className="min-w-0 w-48 text-[17px] font-semibold bg-sunken text-fg border border-primary-emphasis rounded px-1 py-0 outline-none"
             />
           ) : (
+            <span className="relative min-w-0 max-w-full flex">
             <span
               // #2663: on a one-line band the name stops at 24rem so a long one cannot push the
               // fields and stats to a second line.
@@ -462,12 +466,18 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
+              tabIndex={isAdmin ? undefined : 0}
+              onFocus={() => setNameShown(true)}
+              onBlur={() => setNameShown(false)}
+              aria-describedby={nameShown ? nameTipId : undefined}
             >
               {isAdmin ? (
                 // A real button so keyboard users can reach inline rename with Tab + Enter/Space (#1376).
                 <button
                   type="button"
                   ref={renameTriggerRef}
+                  onFocus={() => setNameShown(true)}
+                  onBlur={() => setNameShown(false)}
                   className="block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis truncate"
                   title={`${swimlane.name} (click to rename)`}
                   onClick={(e) => { e.stopPropagation(); startRenaming(); }}
@@ -477,6 +487,10 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               ) : (
                 swimlane.name
               )}
+            </span>
+            {nameShown && (
+              <span id={nameTipId} role="tooltip" data-testid="swimlane-name-tooltip" className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs font-semibold text-fg break-words pointer-events-none">{swimlane.name}</span>
+            )}
             </span>
           )}
 

@@ -1449,7 +1449,7 @@ describe('lane field tiers (#2439)', () => {
       Array.from({ length: n }, (_, i) => makeDef({ id: i + 1, uid: `sfuid${String(i + 1).padStart(7, '0')}`, name: `F${i}`, position: i, band_visibility: null, ...extra(i) }))
     const valued = (n: number) => makeSwimlane({ custom_field_values: Array.from({ length: n }, (_, i) => ({ field_definition: i + 1, value: `v${i}` })) })
 
-    it('shows the first two on the band, "Show N more", the footer and Manage swimlane fields for an admin', async () => {
+    it('shows the first two on the band, the Details toggle, the footer and Manage swimlane fields for an admin', async () => {
       const onManageSwimlaneFields = vi.fn()
       renderRow(valued(3), unset(3), false, { onManageSwimlaneFields })
       expect(within(screen.getByTestId('swimlane-band-fields')).getByText('v0')).toBeInTheDocument()
@@ -1505,11 +1505,11 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(legacy())} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
     expect(screen.getByText('Choose where each field appears on the lane band. Drag to reorder.')).toBeInTheDocument()
     expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent('2 / 6')
-    expect(screen.getByText('Beside the lane name · up to 6')).toBeInTheDocument()
+    expect(screen.getByText('First in lane details · up to 6')).toBeInTheDocument()
     expect(screen.getByTestId('swimlane-details-counter')).toHaveTextContent('2 / 6')
     expect(within(screen.getByRole('radiogroup', { name: 'Show F2' })).getByRole('radio', { name: 'Band' })).not.toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText(/Every field can be searched and used in filters/)).toBeInTheDocument()
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Show 2 more')
+    expect(screen.getByTestId('swimlane-tier-preview-toggle')).toHaveTextContent(/^Details$/)
   })
 
   it('the preview formats band values with the band renderer, not the raw stored text', () => {
@@ -1566,21 +1566,14 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('says how many band fields fit only when this screen shows fewer, and never when unknown (#2663)', () => {
+  it('no longer counts band slots or mentions "Show N more"; the copy says phones keep Band fields on the header (#2926)', () => {
     const defs = [0, 1, 2, 3].map((i) => makeDef({ id: i + 1, name: `F${i}`, position: i, band_visibility: 'band' }))
-    const helper = 'Narrower screens show the first fields and move the rest behind “Show N more”.'
-    const tab = (bandSlots?: number) => <BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} bandSlots={bandSlots} />
-    const { rerender } = render(tab(3))
-    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent('4 / 6 · 3 fit on this screen')
-    expect(screen.getByText(helper)).toBeInTheDocument()
-    // The preview moves the same fields into "Show N more" as the lane does.
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Show 1 more')
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Details: F3')
-    for (const slots of [4, undefined]) {
-      rerender(tab(slots))
-      expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^4 \/ 6$/)
-      expect(screen.queryByText(helper)).toBeNull()
-    }
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} bandSlots={3} />)
+    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^4 \/ 6$/)
+    expect(screen.queryByText(/Show \d+ more|Show N more|fit on this screen/)).toBeNull()
+    const preview = screen.getByTestId('swimlane-tier-preview')
+    expect(preview).toHaveTextContent('Phones still show Band fields on the lane header')
+    expect(within(screen.getByTestId('swimlane-tier-preview-band')).getAllByText(/^F\d/)).toHaveLength(4)
   })
 
   it('the cap select PATCHes the board and disables caps below the details count; Find narrows the list', async () => {
@@ -1644,14 +1637,58 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(laneToggleState(0, 0, 2).show).toBe(false)
   })
 
-  it('the Preview draws "Show details" at N=0 on a one-line band, with a chevron, and no toggle on a short one', () => {
-    const { unmount } = render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(3))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+  // Ported from the pre-#2926 band tests: the same rules now hold inside the Details panel.
+  it('renders nothing for an empty-string Band value, never a ghost', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '' }] }), [makeDef({ id: 1, name: 'Owner', band_visibility: 'band' })])
+    expect(screen.queryByText('Owner')).not.toBeInTheDocument()
+  })
+
+  it('drops a value whose definition is missing rather than crashing', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 999, value: 'orphan' }] }), [makeDef({ id: 1, band_visibility: 'band' })])
+    expect(screen.queryByText('orphan')).not.toBeInTheDocument()
+  })
+
+  it('marks an admin-only Band field with a padlock in the Details panel, and a public one without', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '480000' }, { field_definition: 2, value: 'EMEA' }] }), [
+      makeDef({ id: 1, name: 'ARR', is_admin_only: true, band_visibility: 'band' }),
+      makeDef({ id: 2, name: 'Region', position: 1, band_visibility: 'band' }),
+    ])
+    expect(screen.getAllByLabelText('Admin-only field')).toHaveLength(1)
+    expect(within(screen.getByTestId('swimlane-band-fields')).getByText('ARR')).toBeInTheDocument()
+  })
+
+  it('the Details toggle works from the keyboard (Enter opens, Space closes)', async () => {
+    const user = userEvent.setup()
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'x' }] }), [makeDef({ id: 1, band_visibility: 'band' })], false, { keepClosed: true })
+    const toggle = screen.getByTestId('swimlane-fields-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it.each([true, false])('focusing a 60-character lane name shows it in full in a tooltip (isAdmin=%s)', async (isAdmin) => {
+    const name = 'N'.repeat(30) + '-' + 'M'.repeat(29)
+    renderRow(makeSwimlane({ name }), [], false, { isAdmin, keepClosed: true })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+    const nameEl = screen.getByTestId('swimlane-name')
+    // The admin's name is a rename button; a member's is a tab stop of its own.
+    const target = isAdmin ? within(nameEl).getByRole('button') : nameEl
+    expect(target.tabIndex).toBe(0)
+    await act(async () => { target.focus() })
+    expect(screen.getByRole('tooltip')).toHaveTextContent(name)
+    await act(async () => { target.blur() })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+  })
+
+  it('the Preview mirrors the desktop lane: name, Details toggle with a chevron, Band fields in the panel (#2926)', () => {
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(3))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
     const toggle = screen.getByTestId('swimlane-tier-preview-toggle')
-    expect(toggle).toHaveTextContent('Show details')
+    expect(toggle).toHaveTextContent(/^Details$/)
     expect(toggle.querySelector('svg')).not.toBeNull()
-    unmount()
-    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(2))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
-    expect(screen.queryByTestId('swimlane-tier-preview-toggle')).toBeNull()
+    expect(screen.getByTestId('swimlane-tier-preview-band')).toHaveTextContent('B0')
   })
 })
 
