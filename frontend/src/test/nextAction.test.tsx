@@ -158,4 +158,24 @@ describe("NextActionPanel (#2893)", () => {
     render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} loading onSave={vi.fn()} />);
     expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
+
+  it("gives a viewer no checklist checkbox even when onCheckItem is passed", () => {
+    const it3 = item(3, { text: "Write tests" });
+    render(
+      <NextActionPanel action={{ kind: "checklist", text: "Write tests", item: it3, index: 3, total: 5 }} typed="" canEdit={false} onSave={vi.fn()} onCheckItem={vi.fn()} />,
+    );
+    expect(screen.getByText("Write tests")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("shows Loading, not the child's title, while the checklist is still loading", () => {
+    const { rerender } = render(
+      <NextActionPanel action={{ kind: "child", text: "Child 1", child: child(1) }} typed="" canEdit loading onSave={vi.fn()} />,
+    );
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("Child 1")).toBeNull();
+    rerender(<NextActionPanel action={{ kind: "typed", text: "Typed" }} typed="Typed" canEdit loading onSave={vi.fn()} />);
+    expect(screen.getByText("Typed")).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).toBeNull();
+  });
 });

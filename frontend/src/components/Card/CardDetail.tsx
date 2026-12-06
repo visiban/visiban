@@ -2099,10 +2099,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 canEdit={canEdit}
                 loading={loading || childrenState.loading}
                 onSave={(value) => save({ next_action: value })}
-                onCheckItem={(id) => {
+                onCheckItem={canEdit ? (id) => {
                   const item = checklist.find((i) => i.id === id);
                   if (item) void handleToggleChecklistItem(item);
-                }}
+                } : undefined}
               />
 
               {/* Description */}

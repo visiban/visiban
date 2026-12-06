@@ -15,7 +15,7 @@ interface Props {
   /** Children or checklist still loading: no fallback is shown until they settle. */
   loading?: boolean;
   onSave: (value: string) => Promise<void>;
-  /** Ticks the checklist item the value came from. Absent for viewers. */
+  /** Ticks the checklist item the value came from. The card omits it for viewers and the panel also checks `canEdit`. */
   onCheckItem?: (itemId: number) => void;
 }
 
@@ -118,7 +118,7 @@ export function NextActionPanel({ action, typed, canEdit, loading, onSave, onChe
             </label>
           )}
           <p className="min-w-0 flex-1 break-words text-sm text-fg">
-            {loading && action.kind === "none" ? (
+            {loading && action.kind !== "typed" ? (
               <span className="text-fg-muted">Loading…</span>
             ) : value ? (
               value
