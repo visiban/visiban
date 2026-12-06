@@ -4297,14 +4297,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   return (
     <CardSectionsContext.Provider value={cardSections}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
-      {/* Primary toolbar row (#2269): tabs on the left; Filter, View, Activity,
-          the overflow menu and the connection status on the right. Nothing
-          folds by viewport: the row wraps instead, so no control is ever
-          hidden and the page never scrolls sideways. Connection status comes
-          first in tier 1's right-hand group, before Activity; the overflow
-          menu ends the row (on phones the status is drawn only when not
-          healthy, see below). */}
-      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
+      {/* Toolbar (#2269, #2763): tier 1 is the tabs on the left and, on the right, the connection status first, then
+          Activity, Export, Settings and the overflow menu (`tierOneRight`); Filter and View are tier 2 on desktop.
+          Nothing folds by viewport: the row wraps instead, so no control is ever hidden and the page never scrolls
+          sideways. On a phone the status is drawn only when not healthy, see below. */}
+      {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity, Export, Settings and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">

@@ -152,4 +152,18 @@ describe('Children empty lanes (#2862)', () => {
     await waitFor(() => expect(section('Harborview')).toBeNull())
     expect(within(screen.getByTestId('children-empty-lanes')).getByRole('button')).toHaveFocus()
   })
+
+  it('the empty row unmounting under focus hands focus to a lane band control, not body', async () => {
+    getChildrenView.mockResolvedValue(view([lane(1, 'Acme'), bare(2, 'Harborview'), bare(3, 'Orion')]))
+    const { rerender } = render(<ChildrenModeView {...base} refreshKey={0} onFocusLane={vi.fn()} />)
+    const toggle = await within(await screen.findByTestId('children-empty-lanes')).findByRole('button')
+    toggle.focus()
+    expect(toggle).toHaveFocus()
+    // A live re-read: Orion gained a parent, leaving one empty lane, so the row is gone.
+    getChildrenView.mockResolvedValue(view([lane(1, 'Acme'), bare(2, 'Harborview'), lane(3, 'Orion')]))
+    rerender(<ChildrenModeView {...base} refreshKey={1} onFocusLane={vi.fn()} />)
+    await waitFor(() => expect(screen.queryByTestId('children-empty-lanes')).toBeNull())
+    expect(document.body).not.toHaveFocus()
+    expect(section('Harborview')).toContainElement(document.activeElement as HTMLElement)
+  })
 })

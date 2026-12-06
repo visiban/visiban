@@ -325,6 +325,30 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     root.querySelector<HTMLElement>("[data-empty-lanes-toggle]")?.focus();
   }, [foldedKey]);
 
+  // The reverse: a live re-read leaves fewer than two empty lanes, so the row itself unmounts under a focused
+  // Show/Hide button. Focus goes to the first lane that was in the row and still draws a band, not <body> (#2862).
+  const rowIds = (() => {
+    if (!head || focusLane != null) return "";
+    const ids = head.lanes.filter((l) => l.parents === 0 && l.hidden === 0 && l.id !== laneId).map((l) => l.id);
+    return ids.length >= 2 ? ids.join(",") : "";
+  })();
+  const prevRowIds = useRef("");
+  const rowFocused = useRef(false);
+  useLayoutEffect(() => {
+    const prev = prevRowIds.current;
+    prevRowIds.current = rowIds;
+    const root = rootRef.current;
+    if (!root || rowIds || !prev || !rowFocused.current) return;
+    rowFocused.current = false;
+    const el = document.activeElement as HTMLElement | null;
+    if (el && el !== document.body && root.contains(el)) return;
+    for (const id of prev.split(",")) {
+      const target = root.querySelector<HTMLElement>(`[data-lane-section="${id}"] button, [data-lane-section="${id}"] [tabindex]`);
+      if (target) { target.focus(); return; }
+    }
+    root.querySelector<HTMLElement>("button")?.focus();
+  }, [rowIds]);
+
   // A focused card that moves keeps focus in its new cell; one that leaves the view hands focus to its row's
   // parent cell, announced. Layout effect, so focus lands before paint (frontend/CLAUDE.md focus restore).
   useLayoutEffect(() => {
@@ -1126,6 +1150,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             type="button"
             aria-expanded={showEmptyLanes}
             data-empty-lanes-toggle
+            onFocus={() => { rowFocused.current = true; }}
+            onBlur={(e) => { const t = e.currentTarget; queueMicrotask(() => { if (t.isConnected) rowFocused.current = false; }); }}
             onClick={() => {
               setShowEmptyLanes((v) => !v);
               setCopied(showEmptyLanes ? `${grouped.size} empty lanes hidden` : `Showing ${grouped.size} empty lanes`);
