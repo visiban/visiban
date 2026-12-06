@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useState, type ComponentProps, type ReactNode } from "react";
 import type AnalyticsView from "./AnalyticsView";
+import { focusSurvivor } from "../../utils/focusSurvivor";
 
 type Props = ComponentProps<typeof AnalyticsView>;
 
@@ -39,7 +40,10 @@ class ChunkBoundary extends Component<BoundaryProps, BoundaryState> {
           <p className="text-fg-tertiary text-xs mb-3">The Analytics view didn&apos;t download. Check your connection and try again.</p>
           <button
             type="button"
-            onClick={() => { View = lazy(load); this.setState({ error: null }); this.props.onRetry(); }}
+            onClick={(e) => {
+              // The card unmounts into a fallback with nothing focusable: hand focus to the landmark first (#2575).
+              focusSurvivor(e.currentTarget.closest<HTMLElement>('main, [role="dialog"]') ?? document.querySelector<HTMLElement>("main"));
+              View = lazy(load); this.setState({ error: null }); this.props.onRetry(); }}
             className="bg-button-primary hover:bg-button-primary-hover text-on-primary text-xs font-medium px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Retry
