@@ -764,13 +764,13 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
           // announces it again nor opens its phone summary sheet over it.
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
-            <label className="block text-xs text-fg-secondary">
+            <label className="block text-sm font-medium text-fg-secondary">
               Column
               <select ref={moveFirstRef} className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => <option key={stopKey(s)} value={stopKey(s)}>{s.label}</option>)}
               </select>
             </label>
-            <label className="block text-xs text-fg-secondary">
+            <label className="block text-sm font-medium text-fg-secondary">
               Swimlane
               <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
