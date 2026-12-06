@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import type { FieldDefinitionShape } from "../../types";
+import CustomFieldValueInput from "./CustomFieldValueInput";
 
 interface Props {
   anchorRect: DOMRect;
@@ -9,9 +11,26 @@ interface Props {
   selected: string;
   onSelect: (value: string) => void;
   onDismiss: () => void;
+  /**
+   * #2921: every other field type edits through the shared `CustomFieldValueInput` (the same editor, validation and
+   * Escape handling as the card detail), held as a draft and saved with Save. Absent keeps the dropdown listbox.
+   */
+  editor?: {
+    definition: FieldDefinitionShape;
+    /** The value the editor opened on; the draft starts here and is never replaced by a later live value. */
+    value: string;
+    /** Resolves when saved (the popover then closes) or rejects (it stays open with the draft). */
+    onSave: (value: string) => void | Promise<void>;
+    /** A refusal to show beside the draft: the card changed under it, or the save failed. */
+    notice: string | null;
+    userDateFormat?: string;
+  };
 }
 
 const POPOVER_WIDTH = 190;
+const EDITOR_WIDTH = 272;
+/** Above the popover (32): the editor's own Escape (revert text, close a menu) runs first; the next Escape closes the popover. */
+const EDITOR_ESCAPE_PRIORITY = 33;
 
 /**
  * The dropdown quick-edit popover for a pinned custom-field chip on the card
@@ -28,12 +47,12 @@ const POPOVER_WIDTH = 190;
  * resize and on any scroll outside the panel (never its own list), and — when the list overflows — a focusable scroll region with a
  * bottom fade that takes focus after placement.
  */
-export default function CustomFieldQuickEditPopover({ anchorRect, choices, selected, onSelect, onDismiss }: Props) {
+export default function CustomFieldQuickEditPopover({ anchorRect, choices, selected, onSelect, onDismiss, editor }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const top = useAnchoredPlacement(ref, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
-    deps: [choices.length],
+    deps: [choices.length, editor?.notice ? 1 : 0],
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
   });
@@ -69,14 +88,28 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
     };
   }, [onDismiss]);
 
-  const wouldOverflowRight = anchorRect.left + POPOVER_WIDTH > window.innerWidth;
+  const [draft, setDraft] = useState(editor?.value ?? "");
+  const [invalid, setInvalid] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const width = editor ? EDITOR_WIDTH : POPOVER_WIDTH;
+  const save = async () => {
+    if (!editor || saving || invalid) return;
+    setSaving(true);
+    try {
+      await editor.onSave(draft);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const wouldOverflowRight = anchorRect.left + width > window.innerWidth;
   const style: React.CSSProperties = {
     position: "fixed",
     top: top ?? 0,
     // Hidden only for the pre-paint measuring pass.
     visibility: top === null ? "hidden" : undefined,
     zIndex: 50,
-    width: POPOVER_WIDTH,
+    width,
     ...(wouldOverflowRight
       ? { right: window.innerWidth - anchorRect.right }
       : { left: anchorRect.left }),
@@ -90,6 +123,33 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
       className="flex flex-col bg-surface border border-line-strong rounded-lg shadow-xl py-1.5"
       onMouseDown={(e) => e.stopPropagation()}
     >
+      {editor ? (
+        <div className="px-2.5 py-1 space-y-2" role="group" aria-label={`Edit ${editor.definition.name}`}>
+          <p className="text-xs font-semibold text-fg-secondary">{editor.definition.name}</p>
+          <CustomFieldValueInput
+            definition={editor.definition}
+            value={draft}
+            onCommit={(v) => { setDraft(v); }}
+            onInvalidChange={setInvalid}
+            size="sm"
+            autoFocus
+            debounceMs={0}
+            escapePriority={EDITOR_ESCAPE_PRIORITY}
+            userDateFormat={editor.userDateFormat}
+          />
+          {editor.notice && <p role="alert" data-testid="quick-edit-notice" className="text-xs text-danger">{editor.notice}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onDismiss} className="max-sm:min-h-11 rounded-md px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+            <button
+              type="button"
+              data-testid="quick-edit-save"
+              aria-disabled={saving || invalid}
+              onClick={() => void save()}
+              className="max-sm:min-h-11 rounded-md bg-button-primary px-2.5 py-1 text-xs font-semibold text-on-primary hover:bg-button-primary-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-60"
+            >Save</button>
+          </div>
+        </div>
+      ) : (
       <div className="relative min-h-0 flex flex-col">
       <div
         ref={listRef}
@@ -129,6 +189,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
         />
       )}
       </div>
+      )}
     </div>
   );
 }
