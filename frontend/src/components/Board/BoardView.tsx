@@ -15,7 +15,7 @@ import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
 import { useJoinedToast } from "../Common/useJoinedToast";
-import AnalyticsView from "./AnalyticsView";
+import AnalyticsView from "./LazyAnalyticsView";
 import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
 import MovementHistoryView from "./MovementHistoryView";
 import { useBoardSocket } from "../../hooks/useBoardSocket";

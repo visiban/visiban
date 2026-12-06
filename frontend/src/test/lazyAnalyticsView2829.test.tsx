@@ -1,0 +1,82 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
+
+// #2829: the Analytics view is a React.lazy chunk with a loading state and a chunk-failure state.
+
+const state = vi.hoisted(() => ({ failLoads: 0, renderThrows: false, loads: 0 }))
+
+import SectionErrorBoundary from '../components/SectionErrorBoundary'
+
+// A fresh module per test: the lazy component caches its first import for the page's lifetime.
+async function freshView() {
+  vi.resetModules()
+  // doMock, not mock: the factory must run again for every fresh import so a load can be made to fail.
+  vi.doMock('../components/Board/AnalyticsView', () => {
+    state.loads += 1
+    if (state.failLoads > 0) {
+      state.failLoads -= 1
+      throw new Error('Failed to fetch dynamically imported module')
+    }
+    return {
+      default: () => {
+        if (state.renderThrows) throw new Error('view blew up')
+        return <div data-testid="analytics-view">Analytics</div>
+      },
+    }
+  })
+  return (await import('../components/Board/LazyAnalyticsView')).default
+}
+
+// The mocked view ignores its props; the cast only satisfies the type.
+const props = {} as ComponentProps<Awaited<ReturnType<typeof freshView>>>
+
+describe('LazyAnalyticsView (#2829)', () => {
+  beforeEach(() => {
+    state.failLoads = 0
+    state.renderThrows = false
+    state.loads = 0
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('announces a loading status, then renders the view once the chunk arrives', async () => {
+    const LazyView = await freshView()
+    render(<LazyView {...props} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Analytics')
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows an alert with Retry when the chunk fails, and Retry loads the view', async () => {
+    state.failLoads = 1
+    const LazyView = await freshView()
+    render(<LazyView {...props} />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Analytics couldn't load")
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('stays on the failure state when Retry fails again', async () => {
+    state.failLoads = 2
+    const LazyView = await freshView()
+    render(<LazyView {...props} />)
+    await screen.findByRole('alert')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+  })
+
+  it('leaves an error thrown while rendering the view to the section boundary', async () => {
+    state.renderThrows = true
+    const LazyView = await freshView()
+    render(<SectionErrorBoundary section="Analytics"><LazyView {...props} /></SectionErrorBoundary>)
+    expect(await screen.findByText('Analytics failed to load')).toBeInTheDocument()
+    expect(screen.getByText('view blew up')).toBeInTheDocument()
+    expect(screen.queryByText("Analytics couldn't load")).not.toBeInTheDocument()
+  })
+})
