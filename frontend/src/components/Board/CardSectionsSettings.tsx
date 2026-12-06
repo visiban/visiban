@@ -68,7 +68,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const [weightPrompt, setWeightPrompt] = useState<{ kind: "off" | "restore"; limits: WeightLimitItem[] } | null>(null);
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   // The action whose request is running, or null: only that button shows progress.
-  const [weightBusy, setWeightBusy] = useState<WeightLimitsAction | null>(null);
+  const [weightBusy, setWeightBusy] = useState<WeightLimitsAction | "keep_counts" | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const weightSwitchId = `${baseId}-weight-switch`;
   const promptTitleId = `${baseId}-weight-prompt-title`;
@@ -136,8 +136,12 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const keepCardCounts = async () => {
     if (!weightPrompt || weightBusy) return;
     const limits = weightPrompt.limits;
-    await saveSections({ weight: true });
-    closeWeightPrompt(outcomeMessage("keep_counts", limits));
+    // A Keep that writes follows the same rule as the other outcomes: progress on
+    // the clicked button, close only on success, the error stays in the group.
+    setWeightBusy("keep_counts");
+    const ok = await saveSections({ weight: true });
+    setWeightBusy(null);
+    if (ok) closeWeightPrompt(outcomeMessage("keep_counts", limits));
   };
 
   const save = async (patch: Partial<CardSections>) => {
@@ -164,11 +168,11 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
     // change to a different switch is never overwritten (useBoard deep-merges too).
     const result = await onUpdate?.({ card_sections: patch });
     const message = saveErrorMessage(result);
-    if (message) {
-      const reverted = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof CardSections]]));
-      setSections((current) => ({ ...current, ...reverted }));
-      setError(message);
-    }
+    if (!message) return true;
+    const reverted = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof CardSections]]));
+    setSections((current) => ({ ...current, ...reverted }));
+    setError(message);
+    return false;
   };
 
   const hiddenWithValues = CARD_SECTION_ROWS.filter((r) => r.key !== "child_cards" && !sections[r.key]).map((r) => r.name);
@@ -219,7 +223,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
 
         <section aria-labelledby={`${baseId}-sections`}>
           <h3 id={`${baseId}-sections`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Card sections</h3>
-          {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
+          {error && !weightPrompt && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
           <ul className="flex flex-col divide-y divide-line">
             {CARD_SECTION_ROWS.map((row) => {
               const labelId = `${baseId}-${row.key}-label`;
@@ -265,7 +269,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                       size="lg"
                       id={switchId}
                       checked={sections[row.key]}
-                      ariaDisabled={refused}
+                      ariaDisabled={refused || (row.key === "weight" && weightPrompt !== null)}
                       aria-labelledby={labelId}
                       aria-describedby={refused ? `${descId} ${reasonId}` : descId}
                       onChange={(next) => { void save({ [row.key]: next }); }}
@@ -276,6 +280,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                     <WeightPrompt
                       prompt={weightPrompt}
                       busy={weightBusy}
+                      error={error}
                       primaryRef={primaryRef}
                       titleId={promptTitleId}
                       switchDescId={switchDescId}
@@ -338,7 +343,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
 
 interface WeightPromptProps {
   prompt: { kind: "off" | "restore"; limits: WeightLimitItem[] };
-  busy: WeightLimitsAction | null;
+  busy: WeightLimitsAction | "keep_counts" | null;
+  error: string | null;
   primaryRef: React.RefObject<HTMLButtonElement | null>;
   titleId: string;
   switchDescId: string;
@@ -353,7 +359,7 @@ interface WeightPromptProps {
  * answer is a choice names each outcome on its button and describes it in a
  * paragraph the button points to (#2054, ui-conventions/overlays-and-menus.md).
  */
-function WeightPrompt({ prompt, busy, primaryRef, titleId, switchDescId, removeDescId, onChoose, onKeepWeight, onKeepCounts }: WeightPromptProps) {
+function WeightPrompt({ prompt, busy, error, primaryRef, titleId, switchDescId, removeDescId, onChoose, onKeepWeight, onKeepCounts }: WeightPromptProps) {
   const n = prompt.limits.length;
   const box = "basis-full rounded border border-line-strong bg-surface p-3 text-sm";
   if (prompt.kind === "restore") {
@@ -363,8 +369,11 @@ function WeightPrompt({ prompt, busy, primaryRef, titleId, switchDescId, removeD
         <p id={switchDescId} className="mt-1 text-fg-secondary">
           Restore turns weight limits back on: {joinNames(prompt.limits.map((l) => `${limitName(l)} ${l.weight_limit}`))}. The card-count limits stay; change them in column and lane settings.
         </p>
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
         <div className="mt-3 flex flex-wrap justify-end gap-2">
-          <button type="button" aria-disabled={busy !== null} onClick={onKeepCounts} className={buttonClasses("quiet")}>Keep card counts</button>
+          <button type="button" aria-disabled={busy !== null} onClick={onKeepCounts} className={buttonClasses("quiet")}>
+            {busy === "keep_counts" ? "Keeping…" : "Keep card counts"}
+          </button>
           <button ref={primaryRef} type="button" aria-disabled={busy !== null} aria-describedby={switchDescId} onClick={() => onChoose("restore")} className={buttonClasses("primary")}>
             {busy === "restore" ? "Restoring…" : "Restore"}
           </button>
@@ -379,6 +388,7 @@ function WeightPrompt({ prompt, busy, primaryRef, titleId, switchDescId, removeD
       <p id={removeDescId} className="mt-1 text-fg-secondary">
         Remove: the {n} weight {n === 1 ? "limit is" : "limits are"} deleted and cannot be restored. Card weights are kept either way.
       </p>
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       {/* #2054 order: Cancel (Quiet), the outcome that can break something (Danger), the one that can't (Primary, focused). */}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <button type="button" aria-disabled={busy !== null} onClick={onKeepWeight} className={buttonClasses("quiet")}>Keep weight on</button>

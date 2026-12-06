@@ -77,6 +77,7 @@ Get board summary. Response includes:
 | `enforce_wip_limits` | boolean | When `true`, moving, creating, or restoring a card into a column at its WIP limit returns `409 Conflict` (default: `true` for new boards); board admins (or the card's assignee, when enabled) can override with `?force=true`. Board import is not checked (by design). Create and restore checked since 1.2 (#1428) |
 | `enforce_wip_hard` | boolean | When `true`, WIP limits on card move, create, and restore cannot be overridden by any role — all users are blocked (default: `false`). Active regardless of `enforce_wip_limits`. Board import is not checked (by design). Create and restore checked since 1.2 (#1428) |
 | `enforce_weight_limits` | boolean | When `true`, moving, creating, or restoring a card, or raising a card's `weight` with PATCH, so that a column would exceed its weight limit returns `409 Conflict` (default: `true` for new boards); board admins (or the card's assignee, when enabled) can override with `?force=true`. Lowering a weight is never blocked. Board import is not checked (by design). Create, restore, and PATCH checked since 1.2 (#1428) |
+| `weight_limits_suspended` | boolean | *(1.3+, #2894)* Read-only. `true` after the board's weight limits were [switched to card counts](#weight-limits-since-13): the limits are kept but inactive, including on a swimlane with its own `limit_enforcement`. Also on `/full/`. Cleared by the `restore` action. Not writable. |
 | `export_min_role` | string | Minimum role required to export this board. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"` (default: `"viewer"`). Owners and site admins always bypass. Limits only the export action and its file formats; it does not restrict ordinary reads (`/cards/`, `/full/`, `/api/v1/cards/`, timeline, MCP), which follow board membership. Admin-only when writing; sending any other value (including `"site_admin"` or `"owner"`) returns `400 Bad Request`. A stored value outside this set is treated as `"admin"` by the export gate. Added in 1.1 (#843). |
 | `card_density` | string | Per-board card layout density. One of `"comfortable"`, `"standard"`, `"dense"` (default: `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual). Drives how much metadata renders on the card face — see the [Card density](../features/cards.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`. Added in 1.1 (#961). |
 | `show_wip_at_limit` | boolean | When `true`, a swimlane row's WIP line shows a calm `at limit` reading once the row's card count exactly equals its `wip_limit` (default: `false`); the expanded column header ignores it, and the collapsed column strip shows a calm `=` cue at the limit (#972). Purely ambient — does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board.md#at-limit-wip-indicator) feature doc. Added in 1.2 (#973). |
@@ -2544,6 +2545,81 @@ cards counted. It takes no row locks and runs in no transaction: nothing is writ
 | `403` | The caller can see the board but is not a board or site admin, or uses a personal access token without write access (this is a `POST`, although it saves nothing). |
 | `404` | The board does not exist or the caller has no access to it, or the column is not on this board. |
 
+## Weight limits (since 1.3)
+
+> **Added in 1.3** (#2894)
+
+Turning weight off on a board that has weight limits would otherwise leave limits nobody can see. These endpoints show what each limit would become as a card-count limit and apply the switch in one write. Board admins only (and site admins); a member or viewer gets `403`, a non-member `404`. The permission check runs before the body is read.
+
+### `GET /api/v1/boards/{id}/weight-limits/`
+
+Every column and swimlane with a `weight_limit`, with its card-count proposal.
+
+```json
+{
+  "limits": [
+    {
+      "kind": "column",
+      "uid": "a1b2c3d4e5f60718",
+      "name": "In progress",
+      "weight_limit": 20,
+      "wip_limit": null,
+      "average_weight": 3.5,
+      "average_source": "own",
+      "proposed_wip_limit": 6,
+      "keeps_wip_limit": false
+    }
+  ],
+  "active": true,
+  "restorable": false
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `limits[].kind` | string | `"column"` or `"swimlane"` |
+| `limits[].uid`, `limits[].name` | string | The column's or swimlane's uid and name |
+| `limits[].weight_limit` | integer | The weight limit |
+| `limits[].wip_limit` | integer / null | The existing card-count limit |
+| `limits[].average_weight` | number / null | Average weight of the open cards with weight above 0 that the limit counts, to one decimal; `null` when the board has none |
+| `limits[].average_source` | string | `"own"` (this column's or lane's cards), `"board"` (none here, so the board's average) or `"none"` (no weighted card on the board, so an average of 1) |
+| `limits[].proposed_wip_limit` | integer | `ceil(weight_limit / average)`, at least `1` |
+| `limits[].keeps_wip_limit` | boolean | `true` when a `wip_limit` is already set; `card_counts` keeps it |
+| `active` | boolean | Whether any weight limit is enforced now (a swimlane with its own `limit_enforcement` counts, even with `enforce_weight_limits` off) |
+| `restorable` | boolean | Whether the limits were switched to card counts and `restore` can undo it |
+
+### `POST /api/v1/boards/{id}/weight-limits/`
+
+One atomic write, recorded in the board's setting changes.
+
+**Request** `{ "action": "card_counts" }`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `action` | string | yes | `card_counts`: the weight limits are kept but inactive (`enforce_weight_limits` off, `weight_limits_suspended` on, swimlanes with their own `limit_enforcement` included), the Weight [card section](#card-sections-since-13) is turned off, and each limited column or swimlane with no `wip_limit` gets its `proposed_wip_limit`. `remove`: every `weight_limit` is cleared (cannot be restored; card weights are kept) and the Weight section is turned off. `restore`: only after `card_counts`; `enforce_weight_limits` and the Weight section go back on and the card-count limits are kept. |
+
+**Response** `200`
+
+```json
+{
+  "action": "card_counts",
+  "limits": [ { "kind": "column", "uid": "a1b2c3d4e5f60718", "name": "In progress", "weight_limit": 20, "wip_limit": null, "average_weight": 3.5, "average_source": "own", "proposed_wip_limit": 6, "keeps_wip_limit": false } ],
+  "board": { "id": 12, "enforce_weight_limits": false, "weight_limits_suspended": true, "card_sections": { "weight": false } }
+}
+```
+
+`limits` are the limits the action acted on, as they were before it. `board` is the board object (abbreviated here).
+
+| Status | Reason |
+|---|---|
+| `400` | `action` missing or not one of the three values |
+| `401` | Not authenticated |
+| `403` | Not a board admin |
+| `404` | Board not found or not visible to you |
+| `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts` |
+
+Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)).
+
 ## Swimlanes
 
 Swimlane objects include a `uid` field — stable across renames, read-only.
@@ -2582,7 +2658,7 @@ Swimlane response objects include the following fields:
 | `custom_field_values` | array | Since 1.2. `[{ "field_definition": <id>, "value": "<string>" }, ...]` — one entry per [swimlane custom field](#swimlane-custom-fields-since-12) definition that has a value **and** is visible to the requesting role (see the `custom_field_values` visibility note above). Values are always strings; numbers as written, dates as `YYYY-MM-DD`, checkboxes as `"true"`/`"false"`. |
 | `wip_limit` | integer or null | Since 1.3 (#1150). Maximum number of active cards in the swimlane's counted columns. `null` (the default) means no limit; the minimum is `1`. Every board role receives it. See [Swimlane limits](#swimlane-limits-since-13). |
 | `weight_limit` | integer or null | Since 1.3. Maximum total weight of active cards in the counted columns. `null` means no limit; minimum `1`. |
-| `limit_enforcement` | string or null | Since 1.3. `"block"` (refused with `409`; board admins (or the card's assignee, when enabled) can override with `?force=true`), `"hard"` (the WIP limit admits no override for any role; the weight limit stays a block), or `null` (the default) to inherit the board's `enforce_wip_limits`, `enforce_wip_hard` and `enforce_weight_limits`, exactly as a column does. A write of `""` is accepted and stored as `null`, so it is never returned. |
+| `limit_enforcement` | string or null | Since 1.3. `"block"` (refused with `409`; board admins (or the card's assignee, when enabled) can override with `?force=true`), `"hard"` (the WIP limit admits no override for any role; the weight limit stays a block), or `null` (the default) to inherit the board's `enforce_wip_limits`, `enforce_wip_hard` and `enforce_weight_limits`, exactly as a column does. A swimlane with its own `limit_enforcement` enforces its `weight_limit` even when `enforce_weight_limits` is off, unless the board's `weight_limits_suspended` is `true` and `enforce_weight_limits` is `false` (*since 1.3, #2894*): then its weight limit is not enforced (its WIP limit still is). A write of `""` is accepted and stored as `null`, so it is never returned. |
 | `health_status` | string or null | Since 1.3 (#2243). The lane's manual [health status](../features/health-status.md#lane-status): `on_track`, `at_risk`, `off_track`, or `null` (the default) for no status. `null` never inherits the board's value. On a board with `health_auto_enabled` *(1.3+, #2245)* the board's `computed_health_status` is the worst of its lanes' effective statuses, so a lane's pin does roll up there (a pin change or a lane delete re-derives the board's value at once); with auto health off it does not. Every member reads it; only board admins and site admins write it (`403` for other roles, before the body is validated). Any other value returns `400` with `{"health_status": [...]}`. Not on the public share-link payload. |
 | `effective_health_status` | string or null | Read-only, since 1.3 (#2245). The lane status shown: the pin (`health_status`) if set, else `computed_health_status`, else `null`. A lane never inherits from its board. |
 | `health_status_origin` | string or null | Read-only, since 1.3 (#2245). `manual` (the pin), `computed`, or `null`. |

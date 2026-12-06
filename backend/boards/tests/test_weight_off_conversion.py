@@ -317,6 +317,13 @@ class PermissionTests(_Fixture, TestCase):
         self.ready.refresh_from_db()
         self.assertEqual(self.ready.weight_limit, 12)
 
+    def test_site_admin_may_and_get_follows_the_same_gate(self):
+        site_admin = User.objects.create_user(username="site-2894", password="pass", is_staff=True, is_superuser=True)
+        self.assertEqual(self._get(site_admin).status_code, 200)
+        self.assertEqual(self._get(self.outsider).status_code, 404)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(f"/api/v1/boards/{self.board.pk}/weight-limits/").status_code, (401, 403))
+
     def test_absent_or_unknown_action_is_400_and_changes_nothing(self):
         # Absent input (#1075): no action never falls through to a default outcome.
         self.client.force_authenticate(self.admin)

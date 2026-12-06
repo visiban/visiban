@@ -1,7 +1,7 @@
 // Per-board card section switches (#2891): the Board settings → Cards section, the
 // shared helpers, and the card face's "Off means" rows.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import CardPeekPopover from '../components/Card/CardPeekPopover'
 import CardSectionsSettings from '../components/Board/CardSectionsSettings'
 import CardItem from '../components/Card/CardItem'
@@ -536,6 +536,17 @@ describe('Weight off with weight limits (#2894)', () => {
       await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: true } }))
       expect(await screen.findByRole('status')).toHaveTextContent('Weight is on. The limits stay as card counts.')
       expect(applyWeightLimits).not.toHaveBeenCalled()
+    })
+
+    it('Keep card counts keeps the prompt open with the error when the save fails', async () => {
+      const onUpdate = vi.fn().mockResolvedValue('Board is gone.')
+      render(<CardSectionsSettings board={switched()} isAdmin onUpdate={onUpdate} />)
+      fireEvent.click(sw('weight'))
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep card counts' }))
+      const group = screen.getByRole('group', { name: 'Restore the 3 weight limits?' })
+      expect(await within(group).findByRole('alert')).toHaveTextContent('Board is gone.')
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(sw('weight')).toHaveAttribute('aria-checked', 'false')
     })
 
     it('never offers a restore to a board merely configured with weight enforcement off', async () => {
