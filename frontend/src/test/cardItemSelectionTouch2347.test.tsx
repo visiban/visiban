@@ -38,6 +38,17 @@ describe('card selection checkbox on a coarse pointer (#2347)', () => {
     expect(screen.getByTestId('card-dense-row')).toHaveClass(PAD)
   })
 
+  // #2923: at fine pointers the box overlays the title's first letters while the card is selected or focused, so both
+  // states reserve the room; an unselected, unfocused card keeps its layout (the hover box only overlays padding).
+  it('reserves the room at fine pointers too while selected or focused, and nothing at rest', () => {
+    const { rerender } = render(<CardItem card={CARD} onSelect={vi.fn()} />)
+    const title = () => screen.getByText('First task')
+    expect(title()).toHaveClass('group-focus-within:pl-5')
+    expect(title().className).not.toMatch(/(^|\s)pl-5(\s|$)/)
+    rerender(<CardItem card={CARD} onSelect={vi.fn()} selected />)
+    expect(title().className).toMatch(/(^|\s)pl-5(\s|$)/)
+  })
+
   it('reserves nothing when the card cannot be selected', () => {
     render(<CardItem card={CARD} />)
     expect(screen.queryByRole('checkbox')).toBeNull()

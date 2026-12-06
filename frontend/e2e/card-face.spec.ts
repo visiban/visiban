@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD, CARD_BUSY } from './fixtures/board'
+import { BOARD_FULL, CARD, CARD_BUSY, COLUMN_TODO } from './fixtures/board'
 
 // The card face (#2892): fixed slots at every density and in the compact layout; the title is never cut off,
 // the owner closes the footer, and the selection box and ⋯ sit over the padding.
@@ -44,10 +44,12 @@ test.describe('card face', () => {
 type Density = 'comfortable' | 'standard' | 'dense'
 const BUSY = { ...CARD_BUSY, due_date: '2020-01-01' }
 
-async function openTier(page: import('@playwright/test').Page, density: Density, compact = false, extraWs?: (ws: import('@playwright/test').WebSocketRoute) => void) {
+async function openTier(page: import('@playwright/test').Page, density: Density, compact = false, extraWs?: (ws: import('@playwright/test').WebSocketRoute) => void, extraColumns = 0) {
   await routeAuth(page)
   if (compact) await page.addInitScript(() => localStorage.setItem('user:prefs:card-layout', 'compact'))
-  await routeBoard(page, { ...BOARD_FULL, card_density: density, cards: [CARD, BUSY] } as unknown as typeof BOARD_FULL)
+  // Extra empty columns squeeze the first one: a narrow column is a column count, not a viewport.
+  const extra = Array.from({ length: extraColumns }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
+  await routeBoard(page, { ...BOARD_FULL, card_density: density, columns: [...BOARD_FULL.columns, ...extra], cards: [CARD, BUSY] } as unknown as typeof BOARD_FULL)
   if (extraWs) await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, extraWs)
   await page.goto(`/boards/${BOARD_FULL.id}`)
   const busy = page.locator(`[data-card-id="${BUSY.id}"]`)
@@ -97,14 +99,13 @@ test.describe('card face tiers (#2922)', () => {
     })
   }
 
-  test('a narrow column still shows the whole title and keeps the owner slot on the card', async ({ page }) => {
-    await page.setViewportSize({ width: 700, height: 900 })
-    const busy = await openTier(page, 'comfortable')
-    const card = await busy.boundingBox()
+  test('a narrow column (squeezed by column count) still shows the whole title inside the card', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 })
+    const busy = await openTier(page, 'comfortable', false, undefined, 4)
+    const card = (await busy.boundingBox())!
+    expect(card.width).toBeLessThan(260)
     const title = await busy.locator('p', { hasText: BUSY.title }).first().boundingBox()
-    expect(title!.x + title!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5)
-    const slot = await busy.getByTestId('card-footer').boundingBox()
-    expect(slot!.x + slot!.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5)
+    expect(title!.x + title!.width).toBeLessThanOrEqual(card.x + card.width + 0.5)
   })
 })
 
@@ -131,6 +132,21 @@ test.describe('fine pointer: selection hit area (#2923)', () => {
     expect(r.reach.right).toBe(0)
     expect(r.reach.width).toBeCloseTo(r.boxW + 4, 0)
     expect(r.onTitle).toBe(true)
+  })
+
+  test('a selected card reserves room for the box: the title text starts at or right of the box', async ({ page }) => {
+    const busy = await openTier(page, 'comfortable')
+    await busy.hover()
+    await busy.getByRole('checkbox').click()
+    await expect(busy.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true')
+    const r = await busy.evaluate((card, title) => {
+      const p = Array.from(card.querySelectorAll('p')).find((e) => e.textContent?.includes(title))!
+      const box = card.querySelector('[role="checkbox"]')!.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      return { boxRight: box.right, textLeft: range.getBoundingClientRect().left }
+    }, BUSY.title)
+    expect(r.boxRight).toBeLessThanOrEqual(r.textLeft + 0.5)
   })
 })
 

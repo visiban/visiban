@@ -183,7 +183,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // Non-modal (#2892): no focus trap. Focus moves in on open (below) and returns to the card's face, else the
   // board region, when the summary closes.
   useEscapeStack(() => {
-    if (quickEdit) { setQuickEdit(null); return; }
+    if (quickEdit) { closeEditor(); return; }
     if (moveOpen) {
       closeMoveForm();
       return;
@@ -206,18 +206,30 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect; base: { version: number; value: string } } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
-  const [announce, setAnnounce] = useState("");
+  // Closing the editor (Save, Cancel, Escape, a pick) returns focus to the field's trigger button, when it still exists.
+  const returnFocusFieldRef = useRef<number | null>(null);
+  const closeEditor = () => {
+    returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
+    setQuickEdit(null);
+  };
+  useEffect(() => {
+    const id = returnFocusFieldRef.current;
+    if (quickEdit || id === null) return;
+    returnFocusFieldRef.current = null;
+    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus();
+  }, [quickEdit]);
   const liveValueOf = (fieldId: number) => card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   // Pinned fields edit in place (same write as the card face's chip); a conflict or failure is shown, not swallowed.
   // Resolves true when saved; false on failure (the caller keeps its editor open with the typed value).
-  const commitField = async (fieldId: number, value: string): Promise<boolean> => {
+  const commitField = async (fieldId: number, value: string, opts: { inEditor?: boolean } = {}): Promise<boolean> => {
     setEditError(null);
     try {
       const updated = await updateCard(board.id, card.id, { custom_field_values: withCustomFieldValue(card.custom_field_values, fieldId, value) });
       onCardUpdated?.(updated);
       return true;
     } catch (err) {
-      setEditError(`Could not save: ${failureReason(err)}.`);
+      // From the popover editor the popover's own alert says it ("Could not save. Your entry is kept."): one channel.
+      if (!opts.inEditor) setEditError(`Could not save: ${failureReason(err)}.`);
       return false;
     }
   };
@@ -229,12 +241,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     if (base && card.version !== base.version && live !== base.value) {
       const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${live}"`}. Your entry is kept. Save again to replace it.`;
       setEditNotice(msg);
-      setAnnounce(msg);
       setQuickEdit((q) => (q ? { ...q, base: { version: card.version, value: live } } : q));
       return;
     }
     setEditNotice(null);
-    if (await commitField(def.id, value)) setQuickEdit(null);
+    if (await commitField(def.id, value, { inEditor: true })) closeEditor();
     else setEditNotice("Could not save. Your entry is kept.");
   };
 
@@ -737,7 +748,6 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       </div>
 
       {editError && <p role="alert" className="px-4 pb-2 text-sm text-danger">{editError}</p>}
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="card-summary-edit-status">{announce}</p>
       {quickEdit && canEdit && (() => {
         const def = (board.custom_field_definitions ?? []).find((d) => d.id === quickEdit.fieldId);
         // No definition, or a checkbox (a switch that never opens an editor): nothing to show.
@@ -747,8 +757,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             anchorRect={quickEdit.rect}
             choices={def.choices}
             selected={liveValueOf(def.id)}
-            onSelect={(v) => { setQuickEdit(null); void commitField(def.id, v); }}
-            onDismiss={() => { setQuickEdit(null); setEditNotice(null); }}
+            onSelect={(v) => { closeEditor(); void commitField(def.id, v); }}
+            onDismiss={() => { closeEditor(); setEditNotice(null); }}
             editor={def.field_type === "dropdown" ? undefined : {
               definition: def,
               value: quickEdit.base.value,

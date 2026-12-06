@@ -171,7 +171,6 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await scan(page, 'board view')
   })
 
-  // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
   // #2922: the card face and both summary modes, light and dark. The face carries the aging tint, an overdue border,
   // a label chip row and the arrival cue's word, so a contrast regression in any of them fails here.
   for (const theme of ['light', 'dark'] as const) {
@@ -180,10 +179,10 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         CARD,
         { ...CARD_BUSY, due_date: '2020-01-01', is_stale: true, last_moved_at: new Date(Date.now() - 40 * 86_400_000).toISOString() },
       ]
-      async function openFace(page: Page): Promise<void> {
+      async function openFace(page: Page, role?: 'viewer'): Promise<void> {
         await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
         await routeAuth(page)
-        await routeBoard(page, { ...BOARD_FULL, cards: FACE_CARDS } as typeof BOARD_FULL)
+        await routeBoard(page, { ...BOARD_FULL, cards: FACE_CARDS, ...(role ? { current_user_role: role } : {}) } as typeof BOARD_FULL)
         await mockCardEndpoints(page)
         await page.goto(`/boards/${BOARD_FULL.id}`)
         await expect(page.getByText(CARD_BUSY.title).first()).toBeVisible({ timeout: 10_000 })
@@ -195,7 +194,8 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       })
 
       test('card summary read-only', async ({ page }) => {
-        await openFace(page)
+        // A viewer, so canEdit is false and the scan covers the read-only summary, not the admin one.
+        await openFace(page, 'viewer')
         await page.locator(`[data-card-id="${CARD_BUSY.id}"]`).click({ modifiers: ['Shift'] })
         await expect(page.getByTestId('card-summary')).toBeVisible()
         await scan(page, 'card summary read-only')
@@ -211,6 +211,7 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     })
   }
 
+  // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
   test('board view with a collapsed column', async ({ page }) => {
     await openBoard(page)
     await page.getByRole('button', { name: /^Collapse column / }).first().click({ force: true })

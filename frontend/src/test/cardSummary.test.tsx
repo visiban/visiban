@@ -895,7 +895,9 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     expect(updateCard).not.toHaveBeenCalled()
     expect(screen.getByTestId('quick-edit-notice')).toHaveTextContent('Notes changed while you were editing; it is now "theirs". Your entry is kept.')
-    expect(screen.getByTestId('card-summary-edit-status')).toHaveTextContent(/changed while you were editing/)
+    // One channel: the popover's role="alert" notice speaks it; there is no second live region repeating it.
+    expect(screen.queryByTestId('card-summary-edit-status')).toBeNull()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'mine' }]) }))
@@ -920,6 +922,22 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     expect(await screen.findByTestId('quick-edit-notice')).toHaveTextContent('Your entry is kept')
     expect(screen.getByDisplayValue('old!')).toBeInTheDocument()
+    // The popover's alert is the only one: the summary's own "Could not save: ..." alert stays silent.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it.each([
+    ['Save', async () => { await userEvent.click(screen.getByTestId('quick-edit-save')) }],
+    ['Escape', async () => { await userEvent.keyboard('{Escape}{Escape}') }],
+  ])('returns focus to the field trigger when the editor closes by %s', async (_name, close) => {
+    updateCard.mockResolvedValue(fieldCard)
+    mounted()
+    const trigger = screen.getByTestId('summary-edit-21')
+    await userEvent.click(trigger)
+    await screen.findByDisplayValue('old')
+    await close()
+    await waitFor(() => expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('summary-edit-21')).toHaveFocus())
   })
 
   it('Escape closes only the editor: the summary stays, the next Escape closes the summary', async () => {
@@ -927,12 +945,12 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     await userEvent.click(screen.getByTestId('summary-edit-21'))
     const input = await screen.findByDisplayValue('old')
     expect(input).toHaveFocus()
-    // First Escape: the focused text input reverts its edit (CardDetail's rule); still nothing closes.
+    // Escape ordering: the first is handled by the focused input (priority 33), which only reverts its edit.
     await userEvent.keyboard('{Escape}')
+    expect(screen.getByTestId('custom-field-quick-edit-popover')).toBeInTheDocument()
     expect(props.onClose).not.toHaveBeenCalled()
-    if (screen.queryByTestId('custom-field-quick-edit-popover')) {
-      await userEvent.keyboard('{Escape}')
-    }
+    // The second reaches the summary's stack entry (32), which closes only the popover.
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
     expect(props.onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()

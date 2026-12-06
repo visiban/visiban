@@ -546,7 +546,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
-  const selectionPad = `${onSelect ? " [@media(pointer:coarse)]:pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // #2923: a selected card shows the box at every pointer and a focused one shows it too, so both reserve the 20px at fine pointers as well; an unselected, unfocused card keeps its layout and the hover-revealed box only overlays padding.
+  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-within:pl-5"}` : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = oneRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
