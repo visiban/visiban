@@ -102,7 +102,7 @@ test.describe('swimlane field order shortcut', () => {
     // #2658: a board with no tiers set renders the tiers too, so the details offer Manage swimlane fields.
     // The accessible name turns into "Hide details for …" once open, so hold it by test id.
     const more = page.getByTestId('swimlane-fields-toggle')
-    await expect(more).toHaveAccessibleName(/^Show 1 more fields for/)
+    await expect(more).toHaveAccessibleName(/^Show details for/)
     await more.click()
     await expect(more).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByText('Tier')).toBeVisible()

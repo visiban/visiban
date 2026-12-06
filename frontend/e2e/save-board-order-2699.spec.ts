@@ -36,7 +36,7 @@ test.describe('save as board order', () => {
 
     await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
-    await page.getByRole('button', { name: /^Lanes: Sorted by Priority/ }).click()
+    await page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ }).click()
     await page.getByRole('button', { name: 'Save as board order…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
     await expect(dialog.getByRole('button', { name: 'Save board order' })).toBeFocused()
@@ -53,7 +53,7 @@ test.describe('save as board order', () => {
 
     await dialog.getByRole('button', { name: 'Save board order' }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('button', { name: /^Lanes: Board order/ })).toBeFocused()
+    await expect(page.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeFocused()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
     expect(bodies).toEqual([{ order: [3, 1, 2], expected_order: [1, 2, 3], board_order: { reason: 'sort', sort_field: 'Priority', card_filters: [] } }])
     const toast = page.getByTestId('toast-region').getByText('Board order saved for 1 member.')
@@ -63,7 +63,7 @@ test.describe('save as board order', () => {
     await page.getByTestId('toast-region').getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('toast-region').getByText('Board order restored.')).toBeVisible()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
-    await expect(page.getByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ })).toBeVisible()
     expect(bodies[1]).toEqual({ order: [1, 2, 3], expected_order: [3, 1, 2], board_order: { reason: 'undo' } })
   })
 
@@ -74,7 +74,7 @@ test.describe('save as board order', () => {
       status: 409, json: { code: 'board_order_changed', detail: 'x', changed_by: 'Dana Okafor', swimlanes: byIds([2, 3, 1]) },
     }))
     await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
-    await page.getByRole('button', { name: /^Lanes: Sorted by Priority/ }).click()
+    await page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ }).click()
     await page.getByRole('button', { name: 'Save as board order…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
     await dialog.getByRole('button', { name: 'Save board order' }).click()

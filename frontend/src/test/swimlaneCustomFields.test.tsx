@@ -89,16 +89,6 @@ function makeSwimlane(overrides: Partial<Swimlane> = {}): Swimlane {
   }
 }
 
-function makeCardFor(id: number, overrides: Partial<Card> = {}): Card {
-  return {
-    id, uid: `carduid${id}`, column: 10, swimlane: 20, title: `Card ${id}`, description: '', priority: 'medium', assignee: null,
-    labels: [], due_date: null, weight: 1, position: id, created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' },
-    created_at: '', updated_at: '', last_moved_at: null, attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
-    archived_at: null, version: 1, custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
-    ...overrides,
-  } as Card
-}
-
 function renderRow(
   swimlane: Swimlane,
   defs: SwimlaneCustomFieldDefinition[],
@@ -175,7 +165,6 @@ describe('SwimlaneRow — hidden field names (#1418)', () => {
   })
 
   it('keeps names in the field grid when names are hidden', async () => {
-    const user = userEvent.setup()
     const defs = [
       makeDef({ id: 1, name: 'Owner', position: 0 }),
       makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }),
@@ -1221,7 +1210,6 @@ describe('Swimlane URL fields (#1390)', () => {
   })
 
   it('renders the url as a link in the field grid too', async () => {
-    const user = userEvent.setup()
     const defs = [
       makeDef({ id: 1, name: 'Owner', position: 0 }),
       makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }),

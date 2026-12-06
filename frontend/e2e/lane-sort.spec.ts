@@ -33,8 +33,8 @@ test.describe('lane sort', () => {
     })
 
     await page.goto(`/boards/${BOARD.id}`)
-    const control = page.getByRole('button', { name: /^Lanes: Board order/ })
-    await expect(control).toHaveText('Lanes: Board order')
+    const control = page.getByRole('button', { name: /^Lanes \(shared\): Board order/ })
+    await expect(control).toHaveText('Lanes (shared): Board order')
     await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
 
     await control.click()
@@ -43,7 +43,7 @@ test.describe('lane sort', () => {
     await dialog.getByRole('radio', { name: 'Priority' }).click()
     await expect(dialog.getByRole('radio', { name: 'Priority' })).toBeChecked()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
-    await expect(page.getByRole('button', { name: /^Lanes: Sorted by Priority, Critical to Low/ })).toHaveText('Lanes: Sorted by Priority ↓')
+    await expect(page.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority, Critical to Low/ })).toHaveText('Lanes (only you): Sorted by Priority ↓')
     await expect(page.getByText('Not saved as board order. Only you see this sort.')).toBeVisible()
     await expect(page).toHaveURL(/lsort=f%3A7/)
 

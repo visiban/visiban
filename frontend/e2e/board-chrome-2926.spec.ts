@@ -1,0 +1,115 @@
+import { test, expect, type Page } from './fixtures/test'
+import { routeAuth } from './helpers'
+import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
+import { BOARD_TOOLBAR_WIDE_PX } from '../src/utils/showChips'
+
+// #2926 — board chrome phase 1: the one toolbar row (and where it wraps), the 390px check folded in
+// from #2763, and the sticky lane bands' handoff at lane boundaries, with Details open and with a
+// collapsed lane. Geometry, so it runs in a real browser; jsdom cannot lay out sticky elements.
+
+const LANES = ['Alpha', 'Bravo', 'Charlie'].map((name, i) => ({ ...SWIMLANE, id: i + 1, uid: `lane0000${i + 1}x`, name, position: i, wip_limit: 50 }))
+const CARDS = LANES.flatMap((lane, li) =>
+  Array.from({ length: 10 }, (_, k) => ({
+    ...CARD, id: 100 + li * 20 + k, uid: `c${li}${String(k).padStart(9, '0')}`, title: `${lane.name} card ${k + 1}`, swimlane: lane.id, position: k, due_date: null,
+  })),
+)
+
+async function openBoard(page: Page) {
+  await routeAuth(page)
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS }) }),
+  )
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+  })
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await expect(page.getByText('Alpha card 1').first()).toBeVisible({ timeout: 10_000 })
+}
+
+const laneOf = (page: Page, name: string) => page.locator(`[data-swimlane-id="${LANES.find((l) => l.name === name)!.id}"]`).first()
+const band = (page: Page, name: string) => laneOf(page, name).getByTestId('swimlane-band')
+const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!
+
+/** Scrolls the board so `name`'s band would sit `past` px above the header's bottom edge. */
+async function scrollBandTo(page: Page, name: string, past: number) {
+  const headerBottom = (await box(page.getByTestId('board-header-row'))).y + (await box(page.getByTestId('board-header-row'))).height
+  const wrapperTop = (await box(laneOf(page, name))).y
+  await page.locator('[data-board-scroll]').evaluate((el, d) => { el.scrollTop += d }, wrapperTop - headerBottom + past)
+  return headerBottom
+}
+
+test.describe('board toolbar row (#2926)', () => {
+  test(`one line at ${BOARD_TOOLBAR_WIDE_PX}px; below it the chips and count take a second line`, async ({ page }) => {
+    await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX, height: 800 })
+    await openBoard(page)
+    const controls = page.getByTestId('board-controls')
+    const chips = controls.getByRole('group', { name: 'Show', exact: true })
+    const filters = controls.locator('[data-filters-trigger]')
+    await expect(page.getByTestId('board-toolbar-second-line')).toHaveCount(0)
+    const centre = async (l: typeof chips) => { const b = await box(l); return b.y + b.height / 2 }
+    expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)
+    await expect(controls.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeVisible()
+    await expect(controls.getByTestId('board-count')).toHaveText(`${CARDS.length} cards · 3 lanes`)
+
+    await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX - 1, height: 800 })
+    const second = page.getByTestId('board-toolbar-second-line')
+    await expect(second).toBeVisible()
+    await expect(second.getByRole('group', { name: 'Show', exact: true })).toBeVisible()
+    expect(await centre(filters)).toBeLessThan(await centre(second.getByRole('group', { name: 'Show', exact: true })))
+    // Nothing scrolls sideways inside the row.
+    expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
+
+  test('390px: the toolbar never scrolls the page sideways (#2763)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await openBoard(page)
+    for (const id of ['board-toolbar']) {
+      expect(await page.getByTestId(id).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+})
+
+test.describe('sticky lane bands (#2926)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openBoard(page)
+  })
+
+  test('a band pins under the column headers, its open Details scroll away, and the next band pushes it off', async ({ page }) => {
+    await band(page, 'Alpha').getByTestId('swimlane-fields-toggle').click()
+    const details = laneOf(page, 'Alpha').getByTestId('swimlane-details')
+    await expect(details).toBeVisible()
+
+    const headerBottom = await scrollBandTo(page, 'Alpha', 200)
+    const alpha = await box(band(page, 'Alpha'))
+    expect(Math.abs(alpha.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
+    // Only the band sticks: the Details panel has scrolled up under it.
+    expect((await box(details)).y).toBeLessThan(alpha.y)
+
+    await scrollBandTo(page, 'Bravo', 20)
+    const alpha2 = await box(band(page, 'Alpha'))
+    const bravo = await box(band(page, 'Bravo'))
+    expect(Math.abs(bravo.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
+    // Handed off, never stacked.
+    expect(alpha2.y + alpha2.height).toBeLessThanOrEqual(bravo.y + 1)
+  })
+
+  test('a collapsed lane keeps a sticky band that hands off to the next lane', async ({ page }) => {
+    await page.getByRole('button', { name: 'Collapse Bravo' }).click()
+    const bravoBand = band(page, 'Bravo')
+    expect(await bravoBand.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
+    const headerBottom = await scrollBandTo(page, 'Charlie', 10)
+    const bravo = await box(bravoBand)
+    const charlie = await box(band(page, 'Charlie'))
+    expect(Math.abs(charlie.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
+    expect(bravo.y + bravo.height).toBeLessThanOrEqual(charlie.y + 1)
+  })
+
+  test('the column header row is 36px with no sub-columns', async ({ page }) => {
+    expect(Math.round((await box(page.getByTestId('board-header-row'))).height)).toBe(36)
+  })
+})

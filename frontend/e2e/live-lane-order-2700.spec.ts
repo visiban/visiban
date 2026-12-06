@@ -117,7 +117,7 @@ test.describe('live lane order', () => {
       await route.fulfill({ json: lanes })
     })
     await page2.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
-    await page2.getByRole('button', { name: /^Lanes: Sorted by Priority/ }).click()
+    await page2.getByRole('button', { name: /^Lanes \(only you\): Sorted by Priority/ }).click()
     await page2.getByRole('button', { name: 'Save as board order…' }).click()
     await page2.getByRole('dialog', { name: 'Save this as the board order?' }).getByRole('button', { name: 'Save board order' }).click()
     await expect(page2.getByTestId('toast-region').getByText('Board order saved for 1 member.')).toBeVisible()
@@ -146,6 +146,6 @@ test.describe('live lane order', () => {
     // The notice's own button (the Lanes control has an icon button with the same name).
     await page.locator('button:not([aria-label])', { hasText: /^Reset to board order$/ }).click()
     await expect.poll(() => laneOrder(page)).toEqual(['2', '1', '3'])
-    await expect(page.getByRole('button', { name: /^Lanes: Board order/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeVisible()
   })
 })
