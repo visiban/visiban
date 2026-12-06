@@ -497,6 +497,9 @@ shellcheck:
   before_script:
     - apk add --no-cache shellcheck
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - scripts/*.sh
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -518,6 +521,9 @@ dockerfile-lint:
     name: ${DOCKERHUB_MIRROR}/hadolint/hadolint:v2.15.1-alpine
     entrypoint: [""]
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - "**/Dockerfile*"
         - .hadolint.yaml
@@ -601,6 +607,9 @@ lint-selftests-alpine:
   needs: []
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - docker-compose*.yml
         - scripts/check-compose-*.sh
@@ -876,6 +885,9 @@ lint-selftests-python:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - scripts/check_mutation_score.py
         - scripts/_paths.py
@@ -941,6 +953,9 @@ backend-lint:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes: &backend-lint-paths
         - backend/**/*
         - requirements*.txt
@@ -1344,6 +1359,9 @@ api-compat-check:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes: &api-compat-paths
         - backend/**/*
         - scripts/check-api-compat.py
@@ -1391,6 +1409,9 @@ migration-check:
   # docs-only or frontend-only merge no longer pays for a full migrate +
   # concurrency/constraint-safety cycle it cannot affect.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - backend/**/*
         - requirements*.txt
@@ -1581,6 +1602,9 @@ backend-schema-validate:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — see migration-check's comment above.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - backend/**/*
   variables:
@@ -2115,6 +2139,9 @@ clients-python-unit:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - clients/**/*
@@ -2145,6 +2172,9 @@ clients-typescript-unit:
     paths: [.npm/]
     policy: pull-push
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - clients/**/*
@@ -2778,6 +2808,9 @@ oidc-smoke:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - backend/accounts/**/*
         - backend/visiban/settings.py
@@ -3550,6 +3583,9 @@ frontend-lint:
     NODE_OPTIONS: "--max-old-space-size=1024"
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - frontend/**/*
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -3599,6 +3635,9 @@ frontend-lint-typeaware:
     NODE_OPTIONS: "--max-old-space-size=1536"
   # No unconditional main fallback (#1266): nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes: &frontend-lint-typeaware-paths
         - frontend/src/**/*
         - frontend/eslint*.config.*
@@ -3657,6 +3696,9 @@ script-tests:
   needs: []
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &script-tests-paths
         - .gitlab-ci.yml
@@ -3744,6 +3786,9 @@ script-tests-glibc:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &script-tests-glibc-paths
         - .gitlab-ci.yml
@@ -3789,6 +3834,9 @@ help-link-anchors:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &help-link-anchors-paths
         - docs/**/*
@@ -3811,6 +3859,9 @@ frontend-claude-md-size:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &frontend-claude-md-paths
         - frontend/CLAUDE.md
@@ -3992,6 +4043,9 @@ serializer-ts-parity:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes: &serializer-ts-parity-paths
         - backend/**/*
         - frontend/src/types/index.ts
@@ -4119,6 +4173,9 @@ added-files-coverage-check-self-test:
   needs: []
   image: ${DOCKERHUB_MIRROR}/node:22-alpine
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - scripts/check-added-files-covered.mjs
@@ -4160,6 +4217,9 @@ playwright-e2e:
   # one of the more expensive ones to run needlessly (browser image pull +
   # full e2e suite).
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - changes:
         - frontend/**/*
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -4205,6 +4265,9 @@ ws-event-reachability:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &ws-event-reachability-paths
         - backend/boards/**/*
@@ -4249,6 +4312,9 @@ rbac-coverage:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &rbac-coverage-paths
         - backend/boards/views/**/*
@@ -4313,6 +4379,9 @@ broadcast-deferral:
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   # No unconditional main fallback (#1266) — nothing needs this job.
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: &broadcast-deferral-paths
         - backend/boards/**/*
@@ -4606,6 +4675,9 @@ backend-sast:
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - backend/**/*.py
@@ -4663,6 +4735,9 @@ frontend-sast:
   needs: []
   image: ${DOCKERHUB_MIRROR}/node:22-alpine
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - frontend/src/**/*.{ts,tsx}
@@ -4721,6 +4796,9 @@ clients-typescript-sast:
     paths: [.npm/]
     policy: pull-push
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - clients/typescript/**/*
@@ -5391,6 +5469,9 @@ backend-docker-build:
     CI_IMAGE_DOCKERFILE: backend/Dockerfile
     CI_IMAGE_DOTENV_VAR: DRILL_BACKEND_IMAGE
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     # Drills' schedule leg (advisory there, like the drills themselves).
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONAR_SCHEDULED != "true"'
       allow_failure: true
@@ -5419,6 +5500,9 @@ frontend-docker-build:
     CI_IMAGE_DOTENV_VAR: DRILL_FRONTEND_IMAGE
     CI_IMAGE_EXTRA_ARGS: "--build-arg NODE_OPTIONS=--max-old-space-size=2048"
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONAR_SCHEDULED != "true"'
       allow_failure: true
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -5445,6 +5529,9 @@ backend-docker-build-prod:
     CI_IMAGE_DOCKERFILE: backend/Dockerfile.prod
     CI_IMAGE_DOTENV_VAR: DRILL_BACKEND_PROD_IMAGE
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONAR_SCHEDULED != "true"'
       allow_failure: true
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -5463,6 +5550,9 @@ frontend-docker-build-prod:
   # scripts/wait-for-main-pipeline.py --check-ci-file reads rules as text and
   # fails closed on an aliased rules value (see backend-test-migrations).
   rules:
+    # #2471: changes: is always true on a schedule, so the Sonar nightly is excluded first.
+    - if: '$SONAR_SCHEDULED == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONAR_SCHEDULED != "true"'
       allow_failure: true
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -6952,6 +7042,10 @@ nightly-load-test:
     LOAD_TEST_SERVER: "runserver"
     # ANALYTICS_MAX_CONCURRENT the exit-run server starts with (the shipped default is 1).
     LOAD_TEST_EXIT_MAX_CONCURRENT: "1"
+    # MALLOC_ARENA_MAX the exit-run server starts with: the value the backend images set
+    # (#2879). This job runs on a python image, not ours, so it must pass it itself. "0"
+    # measures glibc's default. The scheduled nightly's runserver is not given it.
+    LOAD_TEST_EXIT_MALLOC_ARENA_MAX: "2"
     # Overview opens fired together, one per distinct burst user, and how many times. Must exceed
     # the cap above plus the server's 4 waiters (analytics_admission.MAX_WAITERS), or no refusal is forced.
     LOAD_TEST_EXIT_CONCURRENT_OPENS: "8"
@@ -7043,6 +7137,7 @@ nightly-load-test:
     - |
       if [ "${LOAD_TEST_EXIT_RUN}" = "true" ]; then
         DEBUG=False ANALYTICS_MAX_CONCURRENT="${LOAD_TEST_EXIT_MAX_CONCURRENT}" \
+          MALLOC_ARENA_MAX="${LOAD_TEST_EXIT_MALLOC_ARENA_MAX}" \
           CORS_ALLOWED_ORIGINS="https://loadtest.invalid" \
           daphne -b 0.0.0.0 -p 8000 visiban.asgi:application > "${CI_PROJECT_DIR}/nightly-load-test-server.log" 2>&1 &
       else
@@ -7102,6 +7197,7 @@ nightly-load-test:
           --exit-burst-token-dir "${VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR}" \
           --fixture-scale "${LOAD_TEST_SCALE}" \
           --fixture-aged-generations "${LOAD_TEST_AGED_GENERATIONS}" \
+          --exit-server-log "${CI_PROJECT_DIR}/nightly-load-test-server.log" \
           --exit-output nightly-load-test-exit-run.json
         exit $?
       fi

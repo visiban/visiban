@@ -17,6 +17,10 @@ class BoardsConfig(AppConfig):
 
         json_fields.install()  # #2085: lone surrogate in any JSONField -> 400
 
+        from visiban import related_fields
+
+        related_fields.install()  # #2872: 1e999 in any related pk field -> 400
+
         # Process-wide DB plumbing, hooked here because the project package has
         # no AppConfig of its own. It must run before the first query loads a
         # timestamptz value, and ready() runs before any request or command

@@ -69,8 +69,8 @@ class SampleBoardDriftTests(TestCase):
     ``backend-test`` only fires on ``backend/**``.
     """
 
-    # Until the first real `gallery` spec lands (#2774 MR 2) this guards only the manifest and the
-    # two generated docs tables; no demo board is exported yet.
+    # Guards every sample a demo board exports (`_demo_site_gallery.py`), plus the manifest and the
+    # two generated docs tables; the samples the generator still writes are kept as committed.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.
@@ -231,6 +231,13 @@ class SampleExportHelperTests(SimpleTestCase):
         self.assertEqual((out["assignee"], out["created_by"]), ("demo1", "demo3"))
         self.assertEqual(out["comments"][0]["author"], "demo2")
         self.assertEqual(out["comments"][0]["body"], "@demo4 please look; admin-only field")
+
+    def test_choice_colors_are_key_sorted_wherever_they_nest(self):
+        # PostgreSQL jsonb reorders keys, SQLite keeps insertion order: sorting makes both export alike (#2774).
+        data = {"fields": [{"choice_colors": {"Story": "blue", "Bug": "red", "Spike": "violet"}, "other": {"b": 1, "a": 2}}]}
+        out = sample_export.sort_choice_colors(data)
+        self.assertEqual(list(out["fields"][0]["choice_colors"]), ["Bug", "Spike", "Story"])
+        self.assertEqual(list(out["fields"][0]["other"]), ["b", "a"])  # only choice_colors is reordered
 
     def test_a_gallery_entry_must_be_complete_and_unique(self):
         spec = {"name": "X", "gallery": {"id": "x"}}

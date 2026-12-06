@@ -126,6 +126,8 @@ backend:
 
 Analytics also has its own per-process limits, `backend.settings.analyticsMaxConcurrent` and `backend.settings.analyticsMaxMovements` (#2428), and a per-request time limit, `backend.settings.analyticsMaxSeconds` (default 45): a request still running past it is answered `503 analytics_timeout`. Keep the slot wait (8 s) plus `analyticsMaxSeconds` under the proxy read timeout in front of the backend (the chart's frontend nginx sets none for `/api/`, so nginx's 60 s default applies; the Compose stack's nginx allows 90 s). If you raise `limits.memory` for a large board, raise `analyticsMaxMovements` with it, or that board's Analytics stays refused with `analytics_too_large`. See "Analytics limits" in `docs/administration/limits.md`.
 
+The backend runs with `MALLOC_ARENA_MAX=2` (`backend.settings.mallocArenaMax`, #2879), which limits the memory left resident after a heavy request. Set `0` for glibc's default. The figures above were measured without it.
+
 ## Bundled Valkey
 
 `valkey.enabled=true` (the default) runs Valkey as this chart's own StatefulSet

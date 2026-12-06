@@ -599,6 +599,65 @@ def _aged_drill_down_day(today=None):
     return (today - timedelta(days=540)).isoformat()
 
 
+def _history_midpoint_day(oldest_movement, today=None):
+    """The UTC day halfway between *oldest_movement* (an ISO timestamp) and today, or None.
+
+    The exit run's drill-down day (#2878): taken from the seeded history, so it lands
+    inside it whatever LOAD_TEST_AGED_GENERATIONS is. A fixed offset fell before a
+    one-year fixture's history began, and an empty drill-down was recorded as a pass.
+    """
+    try:
+        first = datetime.fromisoformat(oldest_movement.replace("Z", "+00:00")).astimezone(timezone.utc).date()
+    except (ValueError, TypeError, AttributeError):
+        return None
+    today = today or datetime.now(timezone.utc).date()
+    return (first + (today - first) / 2).isoformat()
+
+
+def _drill_down_cards(body):
+    """How many cards a cumulative-flow ``?date=`` response lists across its bands, or None if unreadable."""
+    try:
+        return sum(len(band["card_uids"]) for band in body["columns"])
+    except (KeyError, TypeError):
+        return None
+
+
+# The server's one line per analytics request (analytics_admission, #2780). Its user id is
+# matched but not recorded.
+_REPLAY_LINE = re.compile(
+    r"analytics\.replay user_id=\d+ board_id=(\d+) endpoint=(\S+) movements=(\d+) streamed=(\d+) "
+    r"duration_ms=(\d+) outcome=(\S+)")
+
+
+def _parse_replay_lines(text):
+    """Per-request server times from the ``analytics.replay`` lines in *text* (pure; self-tested)."""
+    return [{"board_id": int(b), "endpoint": e, "movements": int(m), "streamed": int(st),
+             "duration_ms": int(d), "outcome": o}
+            for b, e, m, st, d, o in _REPLAY_LINE.findall(text)]
+
+
+def _server_log_mark(path):
+    """The server log's size now, or None when there is no log to read."""
+    if not path:
+        return None
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return None
+
+
+def _server_requests_since(path, mark):
+    """The requests logged after *mark*; None (not []) when the log could not be read."""
+    if mark is None:
+        return None
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(mark)
+            return _parse_replay_lines(fh.read().decode("utf-8", errors="replace"))
+    except OSError:
+        return None
+
+
 def _aged_endpoints(base_url, board_id):
     """The scenarios measured on the aged board (#2430), name -> URL."""
     root = f"{base_url}/api/v1/boards/{board_id}"
@@ -1172,6 +1231,7 @@ def _self_test():
     stress = {"active_cards": EXIT_MIN_ACTIVE_CARDS, "archived_cards": EXIT_MIN_ACTIVE_CARDS * EXIT_MIN_AGED_GENERATIONS}
     good = {"fixture": dict(stress),
             "cumulative_flow_p95_ms": 2999, "drill_down_peak_rss_mb": 400, "overview_peak_rss_mb": 400,
+            "drill_down_day": "2026-01-01", "drill_down_cards": 40,
             "analytics_365_rss_growth_mb": 149, "analytics_365_ms": 2999, "overview_payload_bytes": 1000,
             "unread_count_p95_ms": 99, "unread_samples": EXIT_MIN_UNREAD_SAMPLES, "concurrent_peak_rss_mb": 400,
             "over_cap": (True, "ok")}
@@ -1369,7 +1429,7 @@ def _self_test():
             return self._go("cf", [1000.0] * 10)
 
         def drill_down(self):
-            return self._go("dd", 111.0)
+            return self._go("dd", (111.0, "2026-01-01", 40))
 
         def overview_open(self):
             return self._go("ov", (222.0, 5000))
@@ -1783,6 +1843,10 @@ def _self_test():
                 return {"count": 120, "results": []}
             if self.url.endswith("/movements/"):
                 return {"count": 150001, "results": []}
+            if "/movements/?offset=" in self.url:
+                return {"count": 150001, "results": [{"moved_at": "2025-01-01T10:00:00Z"}]}
+            if "/cumulative-flow/?date=" in self.url:
+                return {"columns": [{"card_uids": ["a", "b"]}, {"card_uids": ["c"]}]}
             return {"cards": [{}] * 10, "swimlanes": [{}] * 3}
 
     timeouts_used = []
@@ -1821,11 +1885,20 @@ def _self_test():
 
     _one_call("cumulative_flow", rec_ops.cumulative_flow,
               lambda u: u == f"{root9}/metrics/cumulative-flow/")
-    dd = _one_call("drill_down", rec_ops.drill_down,
-                   lambda u: u.startswith(f"{root9}/metrics/cumulative-flow/?date=")
-                   and re.search(r"date=\d{4}-\d{2}-\d{2}$", u))
-    if not math.isclose(dd, hwm_mb):
-        failures.append(f"exit run ops: drill_down returned {dd}, not the peak RSS (high-water mark)")
+    # Before fixture() read the history's start there is no day to ask for: refused, not guessed.
+    try:
+        rec_ops.drill_down()
+        failures.append("exit run ops: drill_down ran with no history start read")
+    except RuntimeError:
+        pass
+    rec_ops.history_start = "2025-01-01T10:00:00Z"
+    del requested[:]
+    dd = rec_ops.drill_down()
+    day = _history_midpoint_day(rec_ops.history_start)
+    if requested != [f"{root9}/metrics/cumulative-flow/?date={day}"] * 2 or dd != (hwm_mb, day, 3):
+        failures.append(f"exit run ops: drill_down requested {requested} and returned {dd}")
+    if rec_ops.memory.get("drill_down_peak_rss_mb") != {"start_rss_mb": 437.0, "rss_growth_mb": 7.0}:
+        failures.append(f"exit run ops: drill_down did not record starting RSS and growth: {rec_ops.memory}")
     ov = _one_call("overview_open", rec_ops.overview_open,
                    lambda u: u.startswith(f"{root9}/metrics/overview/?"))
     ov_peak, ov_bytes = ov
@@ -1858,9 +1931,10 @@ def _self_test():
         failures.append("exit run ops: wait_idle does not run the wired probe")
     del requested[:]
     fx = rec_ops.fixture()
-    if sorted(requested) != sorted([f"{root9}/cards/archived/", f"{root9}/full/", f"{root9}/movements/"]) \
+    if sorted(requested) != sorted([f"{root9}/cards/archived/", f"{root9}/full/", f"{root9}/movements/",
+                                    f"{root9}/movements/?offset=150000"]) \
             or (fx["active_cards"], fx["archived_cards"], fx.get("declared_scale"), fx.get("swimlane_count"),
-                fx.get("movement_count")) != (10, 120, 100, 3, 150001):
+                fx.get("movement_count"), fx.get("history_start")) != (10, 120, 100, 3, 150001, "2025-01-01T10:00:00Z"):
         failures.append(f"exit run ops: fixture() read {requested} -> {fx}")
     # Collected after fixture() ran: before it, no fixture read is in timeouts_used.
     _fixture_timeouts = {t for u, t in timeouts_used
@@ -1879,6 +1953,55 @@ def _self_test():
                       warmup=0).fixture()
     if _nm_fx.get("movement_count", "absent") is not None or _nm_fx.get("active_cards") != 10:
         failures.append(f"exit run ops: a failing movements read gave {_nm_fx}")
+
+    # #2878: the drill-down day comes from the history, and a drill-down listing nothing fails.
+    _today = datetime(2026, 1, 11, tzinfo=timezone.utc).date()
+    if _history_midpoint_day("2026-01-01T23:00:00Z", _today) != "2026-01-06" \
+            or [_history_midpoint_day(v, _today) for v in (None, "", "soon")] != [None, None, None]:
+        failures.append("exit run: the drill-down day is not the history's midpoint, or a bad input gave a day")
+    if [_drill_down_cards(b) for b in ({"columns": [{"card_uids": []}]}, {}, None)] != [0, None, None]:
+        failures.append("exit run: _drill_down_cards misread an empty or unreadable response")
+    for _label, _cards in (("no cards", 0), ("an unread count", None), ("an absent count", "absent")):
+        _in = {**good, "drill_down_cards": _cards}
+        if _cards == "absent":
+            del _in["drill_down_cards"]
+        _rec = {r["check"]: r for r in _evaluate_exit_run(_in)}["drill_down_peak_rss_mb"]
+        if _rec["passed"] or _rec["status"] != STATUS_ERROR or _rec["value"] != 400 or "listed" not in _rec["detail"]:
+            failures.append(f"exit run: a drill-down with {_label} did not fail its check: {_rec}")
+    _mem_recs = {r["check"]: r for r in _evaluate_exit_run(
+        {**good, "memory": {"overview_peak_rss_mb": {"start_rss_mb": 300.0, "rss_growth_mb": 100.0}}})}
+    if (_mem_recs["overview_peak_rss_mb"]["start_rss_mb"], _mem_recs["overview_peak_rss_mb"]["rss_growth_mb"],
+            _mem_recs["concurrent_peak_rss_mb"]["start_rss_mb"]) != (300.0, 100.0, None):
+        failures.append(f"exit run: starting RSS and growth are not beside the peak: {_mem_recs['overview_peak_rss_mb']}")
+    _line = ("analytics.replay user_id=5 board_id=9 endpoint=metrics_overview movements=10 streamed=2 "
+             "duration_ms=1234 outcome=ok")
+    _want_req = [{"board_id": 9, "endpoint": "metrics_overview", "movements": 10, "streamed": 2,
+                  "duration_ms": 1234, "outcome": "ok"}]
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory() as _tmp:
+        _log_path = os.path.join(_tmp, "server.log")
+        with open(_log_path, "w", encoding="utf-8") as fh:
+            fh.write(_line.replace("1234", "9999") + "\n")  # before the burst: not counted
+
+        def _burst_run():
+            with open(_log_path, "a", encoding="utf-8") as fh:
+                fh.write("noise\n" + _line + "\n")
+            return wired_burst, [1.0], [], 55
+
+        _loads = [{"loadavg_1m": 1.0, "cpu_ticks": (0, 0)}, {"loadavg_1m": 2.0, "cpu_ticks": (5, 10)}]
+        _b_ops = _ExitOps(_RecSession(), "https://x", 9, _rec_peak, concurrent=_burst_run, alive=None,
+                          iterations=1, warmup=0, server_log=_log_path, host_snapshot=lambda: _loads.pop(0))
+        _b_ops.concurrent()
+        _want_load = {"loadavg_1m_before": 1.0, "loadavg_1m_after": 2.0, "cpu_busy_fraction": 0.5}
+        if _b_ops.burst != {"host_load": _want_load, "server_requests": _want_req}:
+            failures.append(f"exit run ops: the burst recorded {_b_ops.burst}")
+        _m_burst = _collect_exit_measurements(_StubOps(), n_opens, cap1, n_opens)
+        _m_burst["burst"] = _b_ops.burst
+        if _exit_output(_m_burst, [], n_opens, 2, cap1, n_opens)["burst"] != _b_ops.burst:
+            failures.append("exit run: the artifact does not carry the burst's host load and server times")
+    if _server_requests_since(None, _server_log_mark(None)) is not None \
+            or _server_requests_since("/nonexistent", _server_log_mark("/nonexistent")) is not None:
+        failures.append("exit run: a missing server log was not recorded as null")
 
     # The scale-100 summary probe (#2430): measured / refused / timeout / error / not-applicable,
     # and only measured passes; it never moves the run's own pass/fail and never runs on a small fixture.
@@ -2321,7 +2444,7 @@ _EXIT_CURRENT_USER_URL = "/api/v1/auth/user/"
 # than being lost. The first run's 30 s cut analytics/?days=365 off while the server was still running
 # it. A request slower than this is recorded as a timeout, never as a latency. It applies to the
 # requests the bars are measured on (EXIT_REQUEST_TIMEOUT); the others have their own: the unread-count
-# poller (EXIT_UNREAD_TIMEOUT_SECONDS), each burst open (EXIT_STALL_SECONDS), the three fixture reads
+# poller (EXIT_UNREAD_TIMEOUT_SECONDS), each burst open (EXIT_STALL_SECONDS), the four fixture reads
 # (EXIT_FIXTURE_TIMEOUT_SECONDS) and the idle probe (EXIT_IDLE_PROBE_TIMEOUT).
 EXIT_READ_TIMEOUT_SECONDS = 90
 EXIT_CONNECT_TIMEOUT_SECONDS = 10
@@ -2334,9 +2457,9 @@ EXIT_UNREAD_TIMEOUT_SECONDS = 30
 # warm-up and no repeats: its p95 is that one sample. Worst case inside the job's 3 h (10800 s)
 # timeout, less the 600 s the `timeout` wrapper in .gitlab-ci.yml leaves: seed and server start about
 # 2460 s (41 min, first run) + cumulative flow (2 warm-up + 10) x 90 s = 1080 + drill-down 10 x 90 =
-# 900 + overview 90 + burst (rounds x 60 s, 3 rounds = 180) + five idle waits x 300 = 1500 + the three
-# fixture reads 3 x 120 = 360 (always first) + this request 900 = about 7470 s, under the 10200 s the
-# wrapper allows (about 2730 s headroom). One 900 s request replaces the ten 90 s requests it used to
+# 900 + overview 90 + burst (rounds x 60 s, 3 rounds = 180) + five idle waits x 300 = 1500 + the four
+# fixture reads 4 x 120 = 480 (always first) + the drill-down's card-count read 90 + this request 900 = about 7680 s, under the 10200 s the
+# wrapper allows (about 2520 s headroom). One 900 s request replaces the ten 90 s requests it used to
 # be, so its worst case is the same 900 s. The 900 s is a per-socket-read limit, not an overall cap, so
 # a body that trickles could run longer; if it did, the `timeout` wrapper ends the script with exit 124
 # and the artifact holds the last checkpoint (`complete: false`, no analytics_365 entry).
@@ -2408,6 +2531,9 @@ _ANALYTICS_LIMITS_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__
 # The records fed by the one overview open (#2622, #2854).
 EXIT_OVERVIEW_CHECKS = ("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes")
 EXIT_SUMMARY_PROBE = "summary_scale100_p95_ms"
+# The checks measured from the server's RSS, which also record where it started (#2878).
+EXIT_MEMORY_CHECKS = ("drill_down_peak_rss_mb", "overview_peak_rss_mb", "analytics_365_rss_growth_mb",
+                      "concurrent_peak_rss_mb")
 
 
 def _bar(name, value, limit, unit, lower_is_better=True):
@@ -2719,7 +2845,15 @@ def _evaluate_exit_run(m):
                     "one refused 503 analytics_busy; no stall, no OOM"),
             "unit": "", "passed": bool(over_ok), "detail": over_detail}
     records.append(over)
+    # #2878: the starting RSS and the growth beside each memory figure, so memory an earlier
+    # step left behind is told apart from the measured request's own. None when not read.
+    memory = m.get("memory", {})
     for r in records:
+        if r["check"] in EXIT_MEMORY_CHECKS:
+            at = memory.get(r["check"], {})
+            r["start_rss_mb"], r["rss_growth_mb"] = at.get("start_rss_mb"), at.get("rss_growth_mb")
+        if r["check"] == "drill_down_peak_rss_mb":
+            r["drill_down_day"], r["cards_listed"] = m.get("drill_down_day"), m.get("drill_down_cards")
         if r["check"] in failures:
             r["status"], r["detail"] = failures[r["check"]]
             r["passed"] = False
@@ -2757,6 +2891,13 @@ def _evaluate_exit_run(m):
             r.setdefault("detail", "not measured")
         else:
             r["status"] = STATUS_MEASURED
+        # #2878: a drill-down that lists no cards measured almost nothing, so its peak is no pass.
+        # An absent or unreadable count fails the same way (#1075).
+        if (r["check"] == "drill_down_peak_rss_mb" and r["check"] not in failures
+                and r["value"] is not None and not r.get("cards_listed")):
+            r["status"], r["passed"] = STATUS_ERROR, False
+            listed = "no cards" if r.get("cards_listed") == 0 else "an unread number of cards"
+            r["detail"] = f"the drill-down for {r.get('drill_down_day')} listed {listed}, so its memory figure proves nothing"
     return records
 
 
@@ -2801,7 +2942,7 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
     """Run every exit-run measurement through *ops*, never letting one abort the rest.
 
     *ops* has: fixture() -> {active_cards, archived_cards, ...}, cumulative_flow() -> [ms],
-    drill_down() -> peak_mb, overview_open() -> (peak_mb, payload_bytes), analytics_365() ->
+    drill_down() -> (peak_mb, day, cards_listed), overview_open() -> (peak_mb, payload_bytes), analytics_365() ->
     ([ms], growth_mb), concurrent() -> (outcomes, unread_ms, unread_errors, largest_payload,
     peak_mb), alive() -> bool, wait_idle() -> seconds waited. A measurement that raises (a
     refused request, ``analytics_too_large``, a timeout) is recorded under ``m["failures"]`` as
@@ -2832,6 +2973,8 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
 
     def saved():
         # After each measurement's figures are stored in m, not before.
+        m["memory"] = dict(getattr(ops, "memory", {}))
+        m["burst"] = getattr(ops, "burst", None)
         if checkpoint is not None:
             checkpoint(m)
 
@@ -2847,7 +2990,7 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
     saved()
     dd = attempt(("drill_down_peak_rss_mb",), ops.drill_down)
     if dd is not None:
-        m["drill_down_peak_rss_mb"] = dd
+        m["drill_down_peak_rss_mb"], m["drill_down_day"], m["drill_down_cards"] = dd
     saved()
     ov = attempt(("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes"),
                  ops.overview_open)
@@ -2999,7 +3142,8 @@ def _exit_output(m, records, concurrency, rounds, cap, users, complete=True):
             "read_timeout_seconds": EXIT_READ_TIMEOUT_SECONDS,
             "idle_wait_budget_seconds": EXIT_IDLE_WAIT_SECONDS,
             "idle_waits_s": dict(m.get("idle_waits_s", {})),
-            "measured_so_far": {k: v for k, v in m.items() if k not in ("failures", "idle_waits_s", "fixture")},
+            "burst": m.get("burst"),
+            "measured_so_far": {k: v for k, v in m.items() if k not in ("failures", "idle_waits_s", "fixture", "burst")},
             "failures_so_far": {k: list(v) for k, v in m.get("failures", {}).items()},
             "checks": [],
             "passed": False,
@@ -3016,6 +3160,8 @@ def _exit_output(m, records, concurrency, rounds, cap, users, complete=True):
         "read_timeout_seconds": EXIT_READ_TIMEOUT_SECONDS,
         "idle_wait_budget_seconds": EXIT_IDLE_WAIT_SECONDS,
         "idle_waits_s": m.get("idle_waits_s", {}),
+        # Host load and per-request server time over the concurrent burst (#2878).
+        "burst": m.get("burst"),
         "checks": records,
         # Informational measurements with no bar yet (#2430); never part of "passed".
         "probes": [_evaluate_summary_probe(m)],
@@ -3033,13 +3179,35 @@ class _ExitOps:
     """
 
     def __init__(self, session, base_url, board_id, peak_of, concurrent, alive, iterations, warmup,
-                 declared=None, time_requests=_time_requests, wait_idle=None, log=print):
+                 declared=None, time_requests=_time_requests, wait_idle=None, log=print,
+                 server_log=None, host_snapshot=_host_load_snapshot):
         self.session, self.peak_of, self._concurrent, self._alive = session, peak_of, concurrent, alive
         self.iterations, self.warmup, self.time_requests = iterations, warmup, time_requests
         self._wait_idle, self._log = wait_idle, log
         self.declared = dict(declared or {})
         self.root = f"{base_url}/api/v1/boards/{board_id}"
         self.endpoints = _aged_endpoints(base_url, board_id)
+        self.server_log, self.host_snapshot = server_log, host_snapshot
+        # Filled as the measurements run; _collect_exit_measurements copies them into the artifact.
+        self.memory, self.burst, self.history_start = {}, None, None
+
+    def _peak(self, check, fn):
+        """peak_of(fn), recording the starting RSS and growth under *check* (#2878)."""
+        result, hwm, growth = self.peak_of(fn)
+        self.memory[check] = {"start_rss_mb": round(hwm - growth, 1), "rss_growth_mb": round(growth, 1)}
+        return result, hwm, growth
+
+    def _oldest_movement(self, movement_count):
+        """The board's first movement time: the last row of the newest-first history, or None."""
+        if not isinstance(movement_count, int) or movement_count < 1:
+            return None
+        try:
+            r = self.session.get(f"{self.root}/movements/?offset={movement_count - 1}",
+                                 timeout=EXIT_FIXTURE_TIMEOUT_SECONDS)
+            r.raise_for_status()
+            return r.json()["results"][-1]["moved_at"]
+        except Exception:  # noqa: BLE001 -- recorded as None; the drill-down then fails saying so
+            return None
 
     def fixture(self):
         # The same reads the budget run's aged-board guard uses: the archived page's count, and
@@ -3057,10 +3225,12 @@ class _ExitOps:
             movement_count = moves.json().get("count")
         except Exception:  # noqa: BLE001 -- recorded as None, never fails the fixture read
             movement_count = None
+        self.history_start = self._oldest_movement(movement_count)
         return {**self.declared, "active_cards": len(body.get("cards", [])),
                 "swimlane_count": len(body.get("swimlanes", [])),
                 "archived_cards": _count_of(archived.json()),
-                "movement_count": movement_count}
+                "movement_count": movement_count,
+                "history_start": self.history_start}
 
     def wait_idle(self):
         # Absent input never passes (#1075): with no probe wired there is no idle wait to skip to.
@@ -3088,19 +3258,28 @@ class _ExitOps:
         return self._time("aged_flow_cumulative_flow", self.warmup)
 
     def drill_down(self):
-        # Peak RSS (the high-water mark) during the ?date= drill-down.
-        return self.peak_of(lambda: self._time("aged_flow_cumulative_flow_day", 0))[1]
+        # Peak RSS (the high-water mark) during the ?date= drill-down, on a day inside the seeded
+        # history (#2878); then one more read, outside the RSS window, to count the cards it lists.
+        day = _history_midpoint_day(self.history_start)
+        if day is None:
+            raise RuntimeError("the board's oldest movement was not read, so no drill-down day could be picked")
+        url = f"{self.root}/metrics/cumulative-flow/?date={day}"
+        self.endpoints["aged_flow_cumulative_flow_day"] = url
+        peak = self._peak("drill_down_peak_rss_mb", lambda: self._time("aged_flow_cumulative_flow_day", 0))[1]
+        listed = self.session.get(url, timeout=EXIT_REQUEST_TIMEOUT)
+        listed.raise_for_status()
+        return peak, day, _drill_down_cards(listed.json())
 
     def overview_open(self):
         url = self.endpoints["aged_flow_overview"]
         self._log(f"  measuring aged_flow_overview: {url}")
-        one, peak, _ = self.peak_of(lambda: self.session.get(url, timeout=EXIT_REQUEST_TIMEOUT))
+        one, peak, _ = self._peak("overview_peak_rss_mb", lambda: self.session.get(url, timeout=EXIT_REQUEST_TIMEOUT))
         one.raise_for_status()
         return peak, len(one.content)
 
     def analytics_365(self):
         # RSS GROWTH, not the peak: #2451's bar is how much one request adds.
-        t365, _, growth = self.peak_of(self._time_365)
+        t365, _, growth = self._peak("analytics_365_rss_growth_mb", self._time_365)
         return t365, growth
 
     def summary_probe(self):
@@ -3109,7 +3288,14 @@ class _ExitOps:
         return self._time("aged_board_summary", self.warmup)
 
     def concurrent(self):
-        (outcomes, unread, errors, big), peak, _ = self.peak_of(self._concurrent)
+        # Host load and the server's own per-request times over the burst (#2878), recorded even
+        # when the burst raises.
+        before, mark = self.host_snapshot(), _server_log_mark(self.server_log)
+        try:
+            (outcomes, unread, errors, big), peak, _ = self._peak("concurrent_peak_rss_mb", self._concurrent)
+        finally:
+            self.burst = {"host_load": _host_load_between(before, self.host_snapshot()),
+                          "server_requests": _server_requests_since(self.server_log, mark)}
         return outcomes, unread, errors, big, peak
 
     def alive(self):
@@ -3202,6 +3388,7 @@ def run_exit(args):
         iterations=args.aged_iterations, warmup=args.aged_warmup,
         declared=_exit_declared(args),
         wait_idle=wait_idle, log=lambda msg: print(msg, flush=True),
+        server_log=resolve_within(cli_roots(), args.exit_server_log) if args.exit_server_log else None,
     )
     out_path = resolve_within(cli_roots(), args.exit_output)
 
@@ -3218,6 +3405,12 @@ def run_exit(args):
     for r in records:
         print(f"  {'PASS' if r['passed'] else 'FAIL'}  [{r.get('status')}] {r['check']}: {r['value']} {r['unit']} (bar {r['bar']})"
               + (f" - {r['detail']}" if r.get("detail") else ""))
+        if "start_rss_mb" in r:
+            print(f"        start RSS {r['start_rss_mb']} MB, growth {r['rss_growth_mb']} MB")
+    if m.get("burst"):
+        print(f"  BURST {_format_host_load(m['burst']['host_load'])}")
+        for req in m["burst"]["server_requests"] or []:
+            print(f"        server {req['endpoint']}: {req['duration_ms']} ms ({req['outcome']})")
     output = _exit_output(m, records, concurrency, args.exit_rounds, args.exit_max_concurrent, users)
     _write_json_atomic(out_path, output)
     for p in output["probes"]:
@@ -3583,6 +3776,9 @@ def main():
              "not the baseline budgets. Needs --analytics-token-file and --server-pid-file.",
     )
     parser.add_argument("--exit-output", default="nightly-load-test-exit-run.json")
+    parser.add_argument("--exit-server-log", default=None,
+                        help="The exit-run server's log file; its analytics.replay lines give per-request server "
+                             "time over the burst. Without it that field is null (#2878).")
     parser.add_argument("--exit-concurrent-opens", type=int, default=EXIT_DEFAULT_CONCURRENT_OPENS,
                         help="Overview opens fired together for the concurrent scenario, one per distinct user "
                              f"(default: {EXIT_DEFAULT_CONCURRENT_OPENS}); must exceed the cap plus "

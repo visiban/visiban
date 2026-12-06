@@ -1055,8 +1055,8 @@ BOARDS = [
         "relations": [],
         "external_refs": {},
     },
-    # A multi-site rollout showcase (#1406), appended last so no earlier board
-    # moves. Its swimlane entity is the rollout WAVE (a batch of customer sites
+    # A multi-site rollout showcase (#1406), appended after the boards above so no
+    # earlier board moves (the gallery boards, #2774, are appended after it). Its swimlane entity is the rollout WAVE (a batch of customer sites
     # cut over together), which neither Property Management (property / unit /
     # vendor), Sales Territory (account / deal) nor the Customer Implementation
     # board (one lane per customer) uses. Cards are the readiness work for a wave,
@@ -1500,6 +1500,12 @@ def _apply_structure():
 
 
 _apply_structure()
+
+# The boards that are also import-gallery samples (#2774), after every board
+# above so no earlier board id, and so no demo URL, moves.
+from ._demo_site_gallery import GALLERY_BOARDS  # noqa: E402
+
+BOARDS.extend(GALLERY_BOARDS)
 
 #: The published visitor's saved filters (#1889): (board_name, filter name,
 #: state). ``labels`` are label names, resolved to ids at seed time; the rest

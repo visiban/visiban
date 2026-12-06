@@ -849,8 +849,9 @@ class SeedDemoSiteTests(TestCase):
     #: #1389/#1412/#1406: eight showcase boards, each a different workflow and swimlane entity
     #: (Sales Territory (Overlay) deliberately overlaps Sales Territory — #1412
     #: supersedes #1406's "keep the roster at six" decision at the user's
-    #: explicit direction). Rollout Waves (#1406) is seeded last, after the
-    #: other boards below, but is held to every #1363 showcase rule here.
+    #: explicit direction). Rollout Waves (#1406) is seeded after the other
+    #: boards below (only the gallery boards, #2774, follow it), but is held to
+    #: every #1363 showcase rule here.
     BOARD_NAMES = [
         "Software Team", "Property Management", "Construction",
         "Sales Territory", "Sales Territory (Overlay)", "Content Moderation", "Logistics Exceptions",
@@ -863,9 +864,11 @@ class SeedDemoSiteTests(TestCase):
     HAND_BUILT = [n for n in BOARD_NAMES if n != "Sales Territory (Overlay)"]
 
     #: The boards that are not showcase boards: the Trello import (#1908), the
-    #: first-run board (#2600) and the two connected boards (#2598).
+    #: first-run board (#2600), the two connected boards (#2598) and the boards
+    #: that are also gallery samples (#2774).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
+        "Software Development",
     }
 
     @staticmethod
@@ -1165,7 +1168,8 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         )
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
-        self.assertEqual(boards.count(), 13)  # the demo board + the twelve demo-site boards (Rollout Waves, #1406)
+        # The demo board + the twelve demo-site boards (Rollout Waves, #1406) + the gallery boards (#2774).
+        self.assertEqual(boards.count(), 14)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -2042,7 +2046,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 13)
+        self.assertEqual(boards.count(), 14)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
@@ -2305,7 +2309,8 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (10, "Simple Kanban"),  # appended after the sample boards (#2600), same reason
         (11, "Customer Implementation"),  # connected boards (#2598), appended: no earlier id moves
         (12, "Platform Program"),
-        (13, "Rollout Waves"),  # #1406, appended last: no earlier id moves
+        (13, "Rollout Waves"),  # #1406, appended: no earlier id moves
+        (14, "Software Development"),  # the gallery boards (#2774), appended last: no earlier id moves
     ]
 
     @pytest.mark.slow
@@ -2358,8 +2363,9 @@ class DemoSiteSimpleBoardTests(TestCase):
     def test_is_appended_after_the_showcase_boards_and_other_urls_hold(self):
         from boards.management.commands._demo_site_data import BOARDS
 
-        # The connected boards (#2598) and the rollout board (#1406) are appended after it, so no earlier id moves.
-        self.assertEqual(BOARDS[-4]["name"], "Simple Kanban")
+        # The connected boards (#2598), the rollout board (#1406) and the gallery
+        # boards (#2774) are appended after it, so no earlier id moves.
+        self.assertEqual(BOARDS[8]["name"], "Simple Kanban")
         self.assertEqual(list(Board.objects.order_by("pk").values_list("name", flat=True))[9], "Simple Kanban")
         # The board list is ordered by -updated_at (Board.Meta); the seeder touches
         # the overlay last (#2456), so it is listed first, ahead of Simple Kanban.
@@ -2389,8 +2395,8 @@ class DemoSiteTrelloBoardTests(TestCase):
         from boards.management.commands._demo_site_data import BOARDS
 
         # The simple board (#2600) and the connected boards (#2598) are appended
-        # after the Trello import, so (with the rollout board, #1406) the Trello board is fifth to last and the overlay board is still index 4.
-        self.assertEqual(BOARDS[-5], {"name": TRELLO, "trello": "trello_export.json"})
+        # after the Trello import, as are the rollout board (#1406) and the gallery boards (#2774), so the Trello board is index 7 and the overlay board is still index 4.
+        self.assertEqual(BOARDS[7], {"name": TRELLO, "trello": "trello_export.json"})
         self.assertTrue(Board.objects.filter(name=TRELLO).exists())
         # A TestCase never resets the sequences, so the absolute pk (6) is only
         # provable after reset_database (test_overlay_board_keeps_its_url);
@@ -2484,7 +2490,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 13)
+        self.assertEqual(len(gone), 14)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,

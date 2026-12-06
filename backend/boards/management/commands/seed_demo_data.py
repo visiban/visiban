@@ -1141,15 +1141,20 @@ class Command(BaseCommand):
             BoardMembership.objects.create(
                 board=board, user=user, **self._demo_site_membership(user_key),
             )
+        # A gallery board (#2774) carries its column limits and lane notes in
+        # the spec; the showcase boards set limits through ``structure``.
+        limits = spec.get("column_limits", {})
         columns = [
             Column.objects.create(
                 board=board, position=i, name=name, color=color,
                 allow_card_creation=(i == 0), is_done=is_done,
+                wip_limit=limits.get(name, (None, None))[0], weight_limit=limits.get(name, (None, None))[1],
             )
             for i, (name, color, is_done) in enumerate(spec["columns"])
         ]
+        notes = spec.get("swimlane_notes", {})
         lanes = [
-            Swimlane.objects.create(board=board, position=i, name=name, color=color)
+            Swimlane.objects.create(board=board, position=i, name=name, color=color, notes=notes.get(name, ""))
             for i, (name, color) in enumerate(spec["swimlanes"])
         ]
         labels = {
@@ -1157,7 +1162,9 @@ class Command(BaseCommand):
             for name, color in spec["labels"]
         }
 
-        cards = self._seed_spec_cards(board, spec["cards"], columns, lanes, labels, users, anchor)
+        cards = self._seed_spec_cards(
+            board, spec["cards"], columns, lanes, labels, users, anchor, weights=spec.get("card_weights", {}),
+        )
         self._add_demo_site_extras(board, spec, cards, lanes, users, anchor)
         self._add_demo_site_structure(board, spec, columns, cards, users, anchor)
         # Last, once each card is in its final state (#1889): every label,
@@ -1193,15 +1200,18 @@ class Command(BaseCommand):
         people = [u for key, u in users.items() if key != "visitor"]
         add_analytics_history(board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people)
 
-    def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0):
+    def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0, weights=None):
         """Create cards from spec tuples with their history and comments; return ``{title: Card}``.
 
         Shared by the hand-built boards and the cards the overlay board gets on
         top of its imported sample (#2599). ``start_idx`` keeps the per-card
         mover and weight deterministic when cards are added to a board that
         already holds some. Does not write the activity trail: the caller does
-        that last, once each card is in its final state.
+        that last, once each card is in its final state. ``weights`` is the
+        spec's ``card_weights`` (#2774): a card it names gets that weight, any
+        other the deterministic one from its index.
         """
+        weights = weights or {}
         today = anchor.date()
         visitor_name = users["visitor"].username
         admin = users["admin"]
@@ -1221,7 +1231,7 @@ class Command(BaseCommand):
                 # Explicit per card in _demo_site_data (#1363): overdue, due
                 # today, upcoming and undated, never overdue in a Done column.
                 due_date=(today + datetime.timedelta(days=due_offset)) if due_offset is not None else None,
-                weight=(idx % 5) + 1, position=pos, created_by=admin,
+                weight=weights.get(title, (idx % 5) + 1), position=pos, created_by=admin,
             )
             if label_names:
                 card.labels.set([labels[n] for n in label_names])
