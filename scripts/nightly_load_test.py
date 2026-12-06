@@ -593,12 +593,6 @@ _OVERVIEW_LIST_LIMIT = 300
 _OVERVIEW_QUERY = f"days={_OVERVIEW_DAYS}&limit={_OVERVIEW_LIST_LIMIT}"
 
 
-def _aged_drill_down_day(today=None):
-    """A UTC day about 18 months back, mid-history on the 3-year aged fixture (#2444)."""
-    today = today or datetime.now(timezone.utc).date()
-    return (today - timedelta(days=540)).isoformat()
-
-
 def _history_midpoint_day(oldest_movement, today=None):
     """The UTC day halfway between *oldest_movement* (an ISO timestamp) and today, or None.
 
@@ -620,6 +614,40 @@ def _drill_down_cards(body):
         return sum(len(band["card_uids"]) for band in body["columns"])
     except (KeyError, TypeError):
         return None
+
+
+def _read_history_start(session, root, timeout=60):
+    """The aged board's oldest movement time (the last row of the newest-first history), or None.
+
+    The nightly's equivalent of ``_ExitOps._oldest_movement`` (#2884): the day the drill-down asks
+    for comes from the seeded history, so it lands inside it at any LOAD_TEST_AGED_GENERATIONS.
+    """
+    try:
+        first = session.get(f"{root}/movements/", timeout=timeout)
+        first.raise_for_status()
+        count = first.json().get("count")
+        if not isinstance(count, int) or count < 1:
+            return None
+        last = session.get(f"{root}/movements/?offset={count - 1}", timeout=timeout)
+        last.raise_for_status()
+        return last.json()["results"][-1]["moved_at"]
+    except Exception:  # noqa: BLE001 -- None; the caller fails saying no day could be picked
+        return None
+
+
+def _check_drill_down_lists_cards(day, body):
+    """Raise unless the ``?date=<day>`` response lists at least one card (#2884).
+
+    An empty drill-down measures an almost empty response, which a budget would then record as fast.
+    """
+    if day is None:
+        raise RuntimeError("the aged board's oldest movement was not read, so no drill-down day could be picked (#2884)")
+    cards = _drill_down_cards(body)
+    if not cards:
+        raise RuntimeError(
+            f"aged_flow_cumulative_flow_day: ?date={day} lists {'no readable cards' if cards is None else 'no cards'}; "
+            "it would time an empty response (#2884). Check the aged fixture's history.")
+    return cards
 
 
 # The server's one line per analytics request (analytics_admission, #2780). Its user id is
@@ -658,10 +686,20 @@ def _server_requests_since(path, mark):
         return None
 
 
-def _aged_endpoints(base_url, board_id):
-    """The scenarios measured on the aged board (#2430), name -> URL."""
+def _aged_endpoints(base_url, board_id, drill_down_day=None):
+    """The scenarios measured on the aged board (#2430), name -> URL.
+
+    *drill_down_day* is the ``?date=`` day, taken from the seeded history (#2884). With no day the
+    drill-down scenario is left out, never given a guessed one: the exit run sets its own.
+    """
     root = f"{base_url}/api/v1/boards/{board_id}"
+    day_scenarios = {} if not drill_down_day else {
+        # The day drill-down, mid-history (#2444, #2884): every filtered card, finished work from
+        # any year included, each from at most four rows.
+        "aged_flow_cumulative_flow_day": f"{root}/metrics/cumulative-flow/?date={drill_down_day}",
+    }
     return {
+        **day_scenarios,
         "aged_board_summary": f"{root}/summary/",
         # ?days=90&limit=300: what the Analytics overview sends (DEFAULT_DAYS, #2430; the cap,
         # #2429); the server's own default range is 30.
@@ -674,9 +712,6 @@ def _aged_endpoints(base_url, board_id):
         # rows; the live and recent cards are still a range load that holds their whole history,
         # counted against ANALYTICS_MAX_MOVEMENTS, so a large enough board is refused with 422 (#2595).
         "aged_flow_cumulative_flow": f"{root}/metrics/cumulative-flow/",
-        # The day drill-down, mid-history (#2444): every filtered card, finished work from any
-        # year included, each from at most four rows.
-        "aged_flow_cumulative_flow_day": f"{root}/metrics/cumulative-flow/?date={_aged_drill_down_day()}",
         "aged_flow_wip_age": f"{root}/metrics/wip-age/",
         "aged_flow_dwell": f"{root}/metrics/dwell/",
         "aged_flow_blocked": f"{root}/metrics/blocked/",
@@ -1099,7 +1134,33 @@ def _self_test():
         failures.append("memory off with a committed memory budget must fail the run")
     if _raises(_check_memory_measured, _on, _mem_committed):
         failures.append("memory on must never trip the memory guard")
-    aged = _aged_endpoints("http://x", 7)
+    aged = _aged_endpoints("http://x", 7, "2025-06-01")
+    if aged["aged_flow_cumulative_flow_day"] != "http://x/api/v1/boards/7/metrics/cumulative-flow/?date=2025-06-01" \
+            or "aged_flow_cumulative_flow_day" in _aged_endpoints("http://x", 7):
+        failures.append("_aged_endpoints must send the day it is given, and name no drill-down without one (#2884)")
+    if _raises(_check_drill_down_lists_cards, "2025-06-01", {"columns": [{"card_uids": ["a"]}]}) \
+            or _check_drill_down_lists_cards("2025-06-01", {"columns": [{"card_uids": ["a", "b"]}]}) != 2:
+        failures.append("nightly drill-down: a response listing cards must pass and return its count (#2884)")
+    for _label, _day, _body in (("no cards", "2025-06-01", {"columns": [{"card_uids": []}]}),
+                                ("an unreadable body", "2025-06-01", {}),
+                                ("no day", None, None)):
+        if not isinstance(_raises(_check_drill_down_lists_cards, _day, _body), str):
+            failures.append(f"nightly drill-down: {_label} did not fail the check (#2884)")
+    class _HistSession:
+        def __init__(self, count, last):
+            self.count, self.last = count, last
+        def get(self, url, timeout=None):
+            outer = self
+            class _R:
+                def raise_for_status(self): pass
+                def json(self):
+                    return {"count": outer.count} if url.endswith("/movements/") \
+                        else {"results": [{"moved_at": outer.last}]}
+            return _R()
+    if _read_history_start(_HistSession(5, "2025-01-01T10:00:00Z"), "http://x/b") != "2025-01-01T10:00:00Z" \
+            or _read_history_start(_HistSession(0, "x"), "http://x/b") is not None \
+            or _read_history_start(object(), "http://x/b") is not None:
+        failures.append("nightly drill-down: _read_history_start misread the movement history (#2884)")
     if set(aged) != set(_AGED_SCENARIOS) or not aged["aged_board_analytics_365"].endswith("/boards/7/analytics/?days=365"):
         failures.append("_aged_endpoints and _AGED_SCENARIOS disagree, or the 365-day scenario lost its range")
     if aged["aged_board_analytics"] != "http://x/api/v1/boards/7/analytics/?days=90&limit=300":
@@ -3640,7 +3701,19 @@ def run(args):
                     args.aged_iterations, args.aged_warmup)
         # Few iterations: each aged request costs seconds, and p95 over ten samples is
         # the slowest one, which is what a "does it still fit" gate wants anyway.
-        for name, url in _aged_endpoints(base_url, aged_board["id"]).items():
+        aged_root = f"{base_url}/api/v1/boards/{aged_board['id']}"
+        drill_day = _history_midpoint_day(_read_history_start(analytics_session, aged_root))
+        aged_urls = _aged_endpoints(base_url, aged_board["id"], drill_day)
+        # Before timing anything: a drill-down that lists no cards is a failed fixture, not a fast read (#2884).
+        if drill_day is not None:
+            _probe = analytics_session.get(aged_urls["aged_flow_cumulative_flow_day"], timeout=300)
+            _probe.raise_for_status()
+            _probe_body = _probe.json()
+        else:
+            _probe_body = None
+        fixture["aged_drill_down_day"] = drill_day
+        fixture["aged_drill_down_cards"] = _check_drill_down_lists_cards(drill_day, _probe_body)
+        for name, url in aged_urls.items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
                     args.aged_iterations, args.aged_warmup)
         measure(
