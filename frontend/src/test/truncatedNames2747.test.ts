@@ -64,7 +64,7 @@ const ALLOWED: Record<string, number> = {
   'components/Card/CardDetail.tsx': 2, // breadcrumbs return to the board at that place
   'components/Card/CardItem.tsx': 5, // card face (names, custom field chips); opening the card shows it
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
-  'components/Card/CardPeekSheet.tsx': 1, // label chip; the full card shows it
+  'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
   'components/Card/CustomFieldValueDisplay.tsx': 1, // chip; the card's Custom fields name it in full
