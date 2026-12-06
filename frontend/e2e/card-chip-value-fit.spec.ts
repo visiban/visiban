@@ -34,6 +34,9 @@ async function openAt(page: import('@playwright/test').Page, density: 'comfortab
     s.width = `${w}px`; s.minWidth = `${w}px`; s.maxWidth = `${w}px`
   }, width)
   await expect.poll(async () => (await cardEl.boundingBox())?.width).toBe(width)
+  // The card paints for about one frame at the old fit after a resize (ResizeObserver, then a later-task
+  // state update): wait two animation frames so the geometry checks read the settled face.
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
   return cardEl
 }
 

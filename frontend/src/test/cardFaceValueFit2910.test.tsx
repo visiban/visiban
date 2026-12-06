@@ -13,6 +13,7 @@ vi.mock('@dnd-kit/core', () => ({
 }))
 
 import CardItem from '../components/Card/CardItem'
+import { WeightLimitActiveContext } from '../components/Board/cardSections'
 
 const SEVEN = 'Acme Co' // 7 characters: 49 px
 const FORTY = 'A customer with a forty character name x' // 40 characters: 280 px
@@ -161,5 +162,35 @@ describe('CardItem pinned chip value reservation (#2910)', () => {
     expect(entry).toBeInTheDocument()
     expect(entry).not.toHaveClass('truncate')
     expect(entry).not.toHaveClass('max-w-[6rem]')
+  })
+})
+
+// The Dense fit re-measures when an input outside the card changes what the row draws (#2910): turning a
+// weight limit on adds the weight item without `card` changing, so the other-items width must grow.
+describe('Dense re-measure on context changes (#2910)', () => {
+  it('re-measures the other items when the weight limit turns on, and drops a value that no longer fits', () => {
+    // Items report 5 px, the weight 100 px: the slot cap is min(30% of the row, 60% of the row - the others).
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'card-weight' ? 100 : 5 })
+    width.px = 300
+    const card = { ...makeCard([{ field_definition: 1, value: SEVEN }]), weight: 5 } as Card
+    const tree = (limit: boolean) => (
+      <WeightLimitActiveContext.Provider value={limit}>
+        <CardItem density="dense" card={card} customFieldDefinitions={[def(1, 'Customer')]} />
+      </WeightLimitActiveContext.Provider>
+    )
+    const { rerender } = render(tree(false))
+    expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    rerender(tree(true))
+    expect(screen.queryByTestId('card-dense-field')).toBeNull()
+    expect(screen.getByTestId('card-dense-field-sr')).toHaveTextContent(`Customer: ${SEVEN}`)
+    spy.mockRestore()
+  })
+
+  it('settles: a stable row does not re-measure forever', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(5)
+    width.px = 300
+    render(<CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />)
+    expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    spy.mockRestore()
   })
 })

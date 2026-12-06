@@ -523,9 +523,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const hasPinnedValue = !compact && customFieldDefinitions.some((d) => d.show_on_card && card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
   const fitWidth = useContentWidth(bodyRef, hasPinnedValue, denseRow ? '[data-testid="card-dense-row"]' : null);
   // #2910: at Dense the field slot gets what the lead, glyphs, weight and owner leave of the right-hand
-  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. Those items never shrink, so their measured
-  // width (plus the flex gaps) is stable whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
+  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. The glyphs, weight and owner never shrink; the planned
+  // and entry spans are `min-w-0 truncate` and give way first. Their measured width (plus the flex gaps) is the same
+  // whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
   const [denseOthersPx, setDenseOthersPx] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no list on purpose: it only sets state when the measured number changed (see the end of the effect)
   useLayoutEffect(() => {
     if (!denseRow || !hasPinnedValue) return;
     const row = bodyRef.current?.querySelector<HTMLElement>('[data-testid="card-metadata-row"]');
@@ -537,8 +539,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
     setDenseOthersPx((prev) => (prev === next ? prev : next));
-    // `card` and `entryUnmet` change the lead, glyphs, weight and owner; `fitWidth` follows a resize and a font load.
-  }, [denseRow, hasPinnedValue, fitWidth, card, entryUnmet, trackStates]);
+    // No dependency list on purpose: what the row draws also depends on the card sections, the weight limit, the
+    // done column and the clock-driven lead, none of which are props of this effect. It only sets state when the
+    // measured number changed, so a stable row settles after one extra pass and never loops.
+  });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
   // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.

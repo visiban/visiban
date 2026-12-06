@@ -2,8 +2,9 @@
  * Width of a line of card-face text in CSS px, measured on a shared canvas (#2910). Returns 0 where
  * canvas text measurement is unavailable (jsdom), which `chipValueFits` reads as "unknown, fits".
  *
- * The font is the document's own family at `text-xs` (12 px). Callers measure at weight 600, the
- * widest a chip value renders, so the estimate errs toward dropping a chip, never toward clipping.
+ * The font is the document's own family at `text-xs` (12 px). The default weight is 600, the
+ * widest a chip value renders, so the estimate errs toward dropping a chip, never toward clipping; the link
+ * host and multi-select checks pass 400, the weight those render at.
  */
 let ctx: CanvasRenderingContext2D | null | undefined;
 let family = "";
