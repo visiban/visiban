@@ -110,7 +110,8 @@ describe('CardItem — context menu entry points (#2059)', () => {
   it('the selection box is top-left and the title clears it and the coarse ⋯ (#2892)', () => {
     render(<CardItem card={makeCard()} onOpenMenu={vi.fn()} onSelect={vi.fn()} />)
     expect(screen.getByRole('checkbox')).toHaveClass('left-1')
-    expect(screen.getByText('Fix payout rounding')).toHaveClass('pl-5', '[@media(pointer:coarse)]:pr-11')
+    expect(screen.getByText('Fix payout rounding')).toHaveClass('[@media(pointer:coarse)]:pl-5', '[@media(pointer:coarse)]:pr-11')
+    expect(screen.getByText('Fix payout rounding').className).not.toMatch(/(^|\s)(pl-5|pr-14)(\s|$)/)
   })
 
   it('outlines the card while the menu targets it alone', () => {

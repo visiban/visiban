@@ -10,7 +10,7 @@ import type { Card } from '../types'
 
 const CARD = FIXTURE as unknown as Card
 // #2892: the selection box is top-left, so the title clears it on the left.
-const PAD = 'pl-5'
+const PAD = '[@media(pointer:coarse)]:pl-5'
 
 describe('card selection checkbox on a coarse pointer (#2347)', () => {
   it('is shown, and the title keeps clear of it', () => {

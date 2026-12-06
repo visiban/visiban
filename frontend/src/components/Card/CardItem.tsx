@@ -351,9 +351,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     return { top: r.top, bottom: r.bottom, left: r.left };
   };
   const menuEnabled = !!onOpenMenu && !readOnly && !overlay;
-  // Title padding for the face's overlay controls follows the card, not the menu: BoardView drops
-  // onOpenMenu while a sheet is open, and gating on it would re-wrap every title on open/close (#2358).
-  const boardFace = !readOnly && (!!onClick || !!overlay);
   // The card's keys, as its accessible description (#2560): a group does not announce that it opens.
   // It replaces dnd-kit's "press space to pick up" text, which is false here (the board has no
   // KeyboardSensor, and Space opens the card).
@@ -515,8 +512,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const denseRow = !compact && density === "dense";
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
-  // #2892: the selection box sits top-left and ⋯ top-right over the padding; the title clears whichever shows.
-  const selectionPad = `${onSelect ? " pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
+  const selectionPad = `${onSelect ? " [@media(pointer:coarse)]:pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = denseRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
@@ -1229,13 +1226,13 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
         {arrived && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
-        {/* The title keeps clear of the card-face overlay controls. Summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
+        {/* The title reserves room for the overlay controls at coarse pointers only (always shown there); at fine pointers they overlay the card padding on hover and focus, so hover never re-wraps the title. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${boardFace ? (denseRow ? " [@media(pointer:fine)]:pr-12" : " [@media(pointer:fine)]:pr-14") : ""}${selectionPad}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
             menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
           }`}>
             {card.parent.hidden ? (
@@ -1252,10 +1249,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             )}
           </p>
         )}
-        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${boardFace ? " [@media(pointer:fine)]:pr-12" : ""}${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
+        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
         <p title={!compact && density !== "comfortable" ? card.title : undefined} className={`leading-snug ${denseRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${density === "comfortable" ? "line-clamp-2" : "line-clamp-1"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
-        }${boardFace && !denseRow ? " [@media(pointer:fine)]:pr-14" : ""}${denseRow ? "" : selectionPad}`}>
+        }${denseRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} />}
           {/* The compact layout has no status line, so the overdue border would be
               the only signal; a flag and words keep it from resting on color alone (#2272). */}

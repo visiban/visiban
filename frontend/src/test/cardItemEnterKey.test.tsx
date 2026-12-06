@@ -63,25 +63,23 @@ describe('CardItem keyboard open (#2273)', () => {
     expect(queryByRole('button', { name: 'Show summary' })).toBeNull()
   })
 
-  it('reserves title padding at fine pointers without waiting for hover (#2358)', () => {
+  it('reserves no title padding at fine pointers: the controls overlay the card padding (#2892)', () => {
     const { container, rerender } = render(<CardItem card={makeCard()} onClick={() => {}} onOpenMenu={() => {}} />)
     const title = () => container.querySelector('p.leading-snug') as HTMLElement
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
-    expect(title().className).not.toContain('group-hover:pr-14')
-    // The menu is dropped while a sheet is open; the padding must stay so titles do not re-wrap.
+    expect(title().className).not.toContain('pointer:fine')
+    expect(title().className).not.toMatch(/(^|\s)pr-14(\s|$)/)
+    expect(title().className).toContain('[@media(pointer:coarse)]:pr-11')
     rerender(<CardItem card={makeCard()} onClick={() => {}} />)
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
+    expect(title().className).not.toContain('pointer:fine')
     rerender(<CardItem card={makeCard()} overlay />)
-    expect(title().className).toContain('[@media(pointer:fine)]:pr-14')
-    rerender(<CardItem card={makeCard()} onClick={() => {}} readOnly />)
-    expect(title().className).not.toContain('[@media(pointer:fine)]:pr-14')
+    expect(title().className).not.toContain('pointer:fine')
   })
 
-  it('dense density reserves the space on the row, not the title (#2358)', () => {
+  it('dense row reserves nothing at fine pointers (#2892)', () => {
     // Publish the Default preset as BoardView does; the dense row is the only dense face (#2279).
     act(() => publishActivePreset({ boardId: 7, activePresetId: 'default', modified: false }))
     const { container, getByTestId } = render(<CardItem card={makeCard()} boardId={7} onClick={() => {}} density="dense" />)
-    expect(getByTestId('card-dense-row').className).toContain('[@media(pointer:fine)]:pr-12')
+    expect(getByTestId('card-dense-row').className).not.toContain('pointer:fine')
     expect((container.querySelector('p.leading-snug') as HTMLElement).className).not.toContain('pr-14')
     act(() => publishActivePreset(null))
   })
