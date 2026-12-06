@@ -1183,7 +1183,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-label={`Select card ${card.title}`}
           aria-checked={selected}
           tabIndex={0}
-          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+          className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
             [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-[15px] [@media(pointer:coarse)]:after:content-['']
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
