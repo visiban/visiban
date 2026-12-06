@@ -869,8 +869,9 @@ describe('child text tones on a resting bg-surface-hover track (#2030)', () => {
 
   it('hover-row and selected-fill children rest at fg-secondary or brighten on hover (#2030 round 2)', () => {
     const card = readFileSync('src/components/Card/CardDetail.tsx', 'utf8')
-    expect(card).toContain('bg-surface-hover rounded-lg px-3 py-2 group')
-    expect(card).toContain('<p className="text-xs text-fg-secondary">{(a.size')
+    const links = readFileSync('src/components/Card/LinksAndFiles.tsx', 'utf8')
+    expect(links).toContain('hover:bg-surface-hover focus-within:bg-surface-hover')
+    expect(links).toContain('text-fg-muted group-hover:text-fg-secondary group-focus-within:text-fg-secondary break-words">{meta}')
     expect(card).toContain('line-through text-fg-muted group-hover:text-fg-secondary')
     const rel = readFileSync('src/components/Card/CardRelationsSection.tsx', 'utf8')
     expect(rel.match(/text-fg-muted group-hover:text-fg-secondary/g)?.length).toBe(3)

@@ -19,6 +19,7 @@ import {
   archiveCard, unarchiveCard, getArchivedCards,
   blockCard, unblockCard, getCardBlocks, setNeeded, getCardParentState,
   getCardRelations, addCardRelation, deleteCardRelation, searchCards, getCardTimeline, getCardStatus,
+  updateCardAttachment, getCardReferences, addCardReference, updateCardReference, deleteCardReference,
 } from '../api/cards'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test mock client cast; the real client type is broader than any single test needs
@@ -320,6 +321,36 @@ describe('cards API: relations, search, timeline, status (#1759)', () => {
     mockClient.get.mockResolvedValue({ data: { archived: true } })
     await expect(getCardStatus(5, 9)).resolves.toEqual({ archived: true })
     expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/5/cards/9/status/')
+  })
+
+  it('uploadCardAttachment sends the optional details (#2890)', async () => {
+    mockClient.post.mockResolvedValue({ data: {} })
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    await uploadCardAttachment(5, 9, file, { title: 'T', description: 'D', source: 'paste' })
+    const form = mockClient.post.mock.calls[0][1] as FormData
+    expect([form.get('title'), form.get('description'), form.get('source')]).toEqual(['T', 'D', 'paste'])
+  })
+
+  it('updateCardAttachment PATCHes the file (#2890)', async () => {
+    mockClient.patch.mockResolvedValue({ data: { id: 3 } })
+    await expect(updateCardAttachment(5, 9, 3, { pinned: true })).resolves.toEqual({ id: 3 })
+    expect(mockClient.patch).toHaveBeenCalledWith('/api/v1/boards/5/cards/9/attachments/3/', { pinned: true })
+  })
+
+  it('reads, adds, edits and removes references (#2890)', async () => {
+    const base = '/api/v1/boards/5/cards/9/references/'
+    mockClient.get.mockResolvedValue({ data: [] })
+    mockClient.post.mockResolvedValue({ data: { id: 1 } })
+    mockClient.patch.mockResolvedValue({ data: { id: 1 } })
+    mockClient.delete.mockResolvedValue({})
+    await expect(getCardReferences(5, 9)).resolves.toEqual([])
+    await addCardReference(5, 9, { url: 'https://example.com/', title: 'T' })
+    await updateCardReference(5, 9, 1, { title: 'U' })
+    await deleteCardReference(5, 9, 1)
+    expect(mockClient.get).toHaveBeenCalledWith(base)
+    expect(mockClient.post).toHaveBeenCalledWith(base, { url: 'https://example.com/', title: 'T' })
+    expect(mockClient.patch).toHaveBeenCalledWith(`${base}1/`, { title: 'U' })
+    expect(mockClient.delete).toHaveBeenCalledWith(`${base}1/`)
   })
 
   it('getCardStatus resolves null instead of rejecting on an error', async () => {

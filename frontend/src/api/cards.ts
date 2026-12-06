@@ -1,5 +1,5 @@
 import client from "./client";
-import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem } from "../types";
+import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
 export interface CardPatch {
@@ -83,9 +83,19 @@ export const getCardActivities = (boardId: number, cardId: number) =>
 export const getCardAttachments = (boardId: number, cardId: number) =>
   client.get<CardAttachment[]>(`/api/v1/boards/${boardId}/cards/${cardId}/attachments/`).then((r) => r.data);
 
-export const uploadCardAttachment = (boardId: number, cardId: number, file: File) => {
+/** #2890: optional details sent with an upload. */
+export interface AttachmentUploadDetails {
+  title?: string;
+  description?: string;
+  source?: CardAttachmentSource;
+}
+
+export const uploadCardAttachment = (boardId: number, cardId: number, file: File, details: AttachmentUploadDetails = {}) => {
   const form = new FormData();
   form.append("file", file);
+  if (details.title) form.append("title", details.title);
+  if (details.description) form.append("description", details.description);
+  if (details.source) form.append("source", details.source);
   return client.post<CardAttachment>(`/api/v1/boards/${boardId}/cards/${cardId}/attachments/`, form, {
     headers: { "Content-Type": "multipart/form-data" },
   }).then((r) => r.data);
@@ -93,6 +103,30 @@ export const uploadCardAttachment = (boardId: number, cardId: number, file: File
 
 export const deleteCardAttachment = (boardId: number, cardId: number, attachmentId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/attachments/${attachmentId}/`);
+
+/** #2890: the editable parts of a link or file. `url` is for links only. */
+export interface CardItemPatch {
+  title?: string;
+  description?: string;
+  pinned?: boolean;
+  url?: string;
+}
+
+export const updateCardAttachment = (boardId: number, cardId: number, attachmentId: number, patch: CardItemPatch) =>
+  client.patch<CardAttachment>(`/api/v1/boards/${boardId}/cards/${cardId}/attachments/${attachmentId}/`, patch).then((r) => r.data);
+
+export const getCardReferences = (boardId: number, cardId: number) =>
+  client.get<CardReference[]>(`/api/v1/boards/${boardId}/cards/${cardId}/references/`).then((r) => r.data);
+
+export const addCardReference = (
+  boardId: number, cardId: number, body: { url: string; title: string; description?: string; pinned?: boolean },
+) => client.post<CardReference>(`/api/v1/boards/${boardId}/cards/${cardId}/references/`, body).then((r) => r.data);
+
+export const updateCardReference = (boardId: number, cardId: number, referenceId: number, patch: CardItemPatch) =>
+  client.patch<CardReference>(`/api/v1/boards/${boardId}/cards/${cardId}/references/${referenceId}/`, patch).then((r) => r.data);
+
+export const deleteCardReference = (boardId: number, cardId: number, referenceId: number) =>
+  client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/references/${referenceId}/`);
 
 export const archiveCard = (boardId: number, cardId: number) =>
   client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/archive/`).then((r) => r.data);

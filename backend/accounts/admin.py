@@ -651,7 +651,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
         """
         from boards.models import (
             CardActivity,
-            CardAttachment,
+            CardAttachment, CardReference,
             CardBlock,
             CardChecklist,
             CardComment,
@@ -675,6 +675,8 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             # Checklist creator and, since #445, checklist assignee (SET_NULL).
             | Q(pk__in=CardChecklist.objects.filter(Q(created_by__in=pks) | Q(assignee__in=pks)).values("card_id"))
             | Q(pk__in=CardAttachment.objects.filter(uploaded_by__in=pks).values("card_id"))
+            # Links on a card (#2890): created_by is SET_NULL.
+            | Q(pk__in=CardReference.objects.filter(created_by__in=pks).values("card_id"))
             | Q(pk__in=CardRelation.objects.filter(created_by__in=pks).values("from_card_id"))
             | Q(pk__in=CardRelation.objects.filter(created_by__in=pks).values("to_card_id"))
             # Block history (#1149): blocked_by and unblocked_by are SET_NULL.

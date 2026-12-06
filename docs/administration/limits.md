@@ -39,12 +39,14 @@ Card attachments are capped per file, per card and per user.
 | `ATTACHMENT_MAX_PER_CARD` | Most attachments one card may hold | `100` |
 | `ATTACHMENT_MAX_BYTES_PER_CARD` | Most attachment bytes one card may hold | `1073741824` (1 GiB) |
 | `ATTACHMENT_THROTTLE_UPLOAD_RATE` | Attachment uploads per user | `120/hour` |
+| `REFERENCE_MAX_PER_CARD` | Most links one card may hold in its Links and files list | `100` |
 
 **Yes, but:**
 
 - **`MAX_UPLOAD_SIZE_BYTES`:** also caps native board imports. Helm: `backend.settings.maxUploadSizeBytes`.
 - **`ATTACHMENT_MAX_PER_CARD`:** `0` = no limit. Helm: `backend.settings.attachmentMaxPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_CARD`:** counts the file being uploaded. `0` = no limit. Helm: `backend.settings.attachmentMaxBytesPerCard`.
+- **`REFERENCE_MAX_PER_CARD`:** <span class="vb-version" title="Added in 1.3">1.3+</span> counts links (`references`) only; files count against `ATTACHMENT_MAX_PER_CARD`. Checked under the card's row lock, so two people adding at once cannot pass it. Over the cap, adding a link returns `400` with `code: "reference_quota_exceeded"`. `0` = no limit; a negative value refuses to start. Set it as an environment variable (no dedicated Helm key yet).
 - **`ATTACHMENT_THROTTLE_UPLOAD_RATE`:** written `<n>/<second|minute|hour|day>`; anything else refuses to start. It counts on top of the general per-user API limit, and listing attachments is not counted. Empty = the default. It applies in development (`DEBUG`) too, where the default is otherwise `9999/hour`. Helm: `backend.settings.attachmentUploadRate`.
 
 **How it works:**

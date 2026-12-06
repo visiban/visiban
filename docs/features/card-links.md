@@ -17,6 +17,8 @@ In a card's *Details* tab, open **Pull / merge request** → **+ Link a pull or 
 
 **Go deeper:** the link is also in the REST API; see [API](#api).
 
+> **Two kinds of "link".** This page is the card's one pull or merge request. General links to documents, sheets and other pages, and uploaded files, live in the card's [Links and files](links-and-files.md) list, which also shows this pull request as a row. Parent and child cards are [Child cards](child-cards.md), not links.
+
 ---
 
 ## Adding and editing a link

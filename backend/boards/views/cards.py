@@ -1,10 +1,12 @@
 """CardViewSet — CRUD endpoints for cards on a board, including move, archive, comments, etc."""
 
+import hashlib
 import logging
 import os
 from urllib.parse import urlencode
 
 import django_filters
+from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, F, Prefetch, Q, Sum
 from rest_framework.generics import get_object_or_404
@@ -43,7 +45,7 @@ from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
 from ..utils import extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
 from ..models import (
-    BoardMembership, Card, CardActivity, CardAttachment,
+    BoardMembership, Card, CardActivity, CardAttachment, CardReference,
     CardChecklist, CardComment, CardGateTransition, CardMovement, CardParentLink, CardRelation, Label,
     CustomFieldDefinition, CustomFieldValue, Notification,
 )
@@ -53,6 +55,7 @@ from ..serializers import (
     BlockCardSerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
     CardSerializer, CardMovementSerializer, CardGateTransitionSerializer, CardCommentSerializer,
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
+    CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
     CardRelationCreateSerializer, CardRelationSerializer,
     CardExtensionSectionListSerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
     ParentCandidateSerializer,
@@ -227,6 +230,74 @@ def _format_bytes(n):
 
 # Error code of a refused over-quota upload (#2007).
 ATTACHMENT_QUOTA_EXCEEDED = "attachment_quota_exceeded"
+
+# Error code of a refused link past REFERENCE_MAX_PER_CARD (#2890).
+REFERENCE_QUOTA_EXCEEDED = "reference_quota_exceeded"
+
+
+def _record_item_activity(card, event_type, title, actor, from_value="", to_value=""):
+    """One ``CardActivity`` row for a link or file write (#2890).
+
+    ``item_text`` is the item's title at write time (see the EventType comment
+    in models.py for the from/to format of the ``*_changed`` rows).
+    """
+    CardActivity.objects.create(
+        card=card, event_type=event_type, item_text=(title or "")[:500],
+        from_value=from_value, to_value=to_value, actor=actor,
+    )
+
+
+def _apply_item_patch(item, data, now):
+    """Apply a validated ``CardItemPatchSerializer`` body to a link or file (#2890).
+
+    Returns ``(changes, update_fields)``: ``changes`` is a list of
+    ``(part, old, new)`` for the activity rows, empty when nothing changed (a
+    PATCH that repeats the stored values writes no history). ``title`` on a
+    file stores NULL when it is cleared or equals the file name.
+    """
+    changes, fields = [], []
+    for part in ("title", "description", "url"):
+        if part not in data:
+            continue
+        new = data[part]
+        if part == "title" and isinstance(item, CardAttachment):
+            new = new.strip() or None
+            if new == item.filename:
+                new = None
+        old = getattr(item, part)
+        if (old or "") != (new or ""):
+            changes.append((part, old or "", new or ""))
+            setattr(item, part, new)
+            fields.append(part)
+    if "pinned" in data:
+        was = item.pinned_at is not None
+        if data["pinned"] != was:
+            item.pinned_at = now if data["pinned"] else None
+            changes.append(("pinned", "yes" if was else "no", "yes" if data["pinned"] else "no"))
+            fields.append("pinned_at")
+    return changes, fields
+
+
+def _item_patch_refused(item, owner_id, data, board, role, user):
+    """403 response when ``user`` may not apply this PATCH to a link or file, else ``None`` (#2890).
+
+    Pinning needs only an annotation role (checked by the caller), so anyone
+    who may add an item may arrange the list. Editing the title, description
+    or URL of someone else's item needs the moderator rights a delete of it
+    needs (``_can_modify_others_content``). An item with no owner (its creator
+    was deleted) counts as someone else's.
+    """
+    edits = {"title", "description", "url"} & set(data)
+    if not edits:
+        return None
+    if owner_id is not None and owner_id == user.id:
+        return None
+    if _can_modify_others_content(board, role, user):
+        return None
+    return Response(
+        {"detail": "You can only edit your own links and files."},
+        status=status.HTTP_403_FORBIDDEN,
+    )
 
 # Error codes of a refused comment or checklist item past its per-card cap (#2376).
 COMMENT_QUOTA_EXCEEDED = "comment_quota_exceeded"
@@ -1770,7 +1841,11 @@ class CardViewSet(viewsets.ModelViewSet):
             # #445 (architect R3b): per-item assignee and due-date changes.
             "checklist_item_assigned", "checklist_item_due_changed",
         ],
-        "attachment": ["attachment_added", "attachment_deleted"],
+        # Since 1.3 (#2890): file edits and links share the files group.
+        "attachment": [
+            "attachment_added", "attachment_deleted", "attachment_changed",
+            "reference_added", "reference_removed", "reference_changed",
+        ],
         "system": [
             "archived", "reactivated",
             # Since 1.3 (#1104): cross-board parent/child link changes.
@@ -2364,7 +2439,12 @@ class CardViewSet(viewsets.ModelViewSet):
             "(`ATTACHMENT_THROTTLE_UPLOAD_RATE`, default 120/hour)."
         ),
         methods=["POST"],
-        request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={"file": serializers.FileField()})},
+        request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={
+            "file": serializers.FileField(),
+            "title": serializers.CharField(max_length=200, required=False, allow_blank=True),
+            "description": serializers.CharField(max_length=500, required=False, allow_blank=True),
+            "source": serializers.ChoiceField(choices=CardAttachment.Source.choices, required=False),
+        })},
         responses={
             201: CardAttachmentSerializer,
             400: OpenApiResponse(
@@ -2418,6 +2498,11 @@ class CardViewSet(viewsets.ModelViewSet):
         file = request.FILES.get("file")
         if not file:
             return Response({"detail": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
+        # Optional details since 1.3 (#2890): title, description, source.
+        meta = CardAttachmentUploadMetaSerializer(data={
+            k: request.data[k] for k in ("title", "description", "source") if k in request.data
+        })
+        meta.is_valid(raise_exception=True)
 
         max_size = getattr(django_settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
         if file.size > max_size:
@@ -2450,6 +2535,12 @@ class CardViewSet(viewsets.ModelViewSet):
         # consistent.  Without this, on_commit fires immediately on Django's
         # default ATOMIC_REQUESTS=False configuration, which can broadcast a
         # partial card state if the serializer raises after the row is saved.
+        # Hashed before the transaction, so reading up to MAX_UPLOAD_SIZE bytes
+        # never extends the time the card row stays locked.
+        digest = hashlib.sha256()
+        for chunk in file.chunks():
+            digest.update(chunk)
+        file.seek(0)
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
             card_services.lock_card_for_write(card.pk)
@@ -2458,17 +2549,28 @@ class CardViewSet(viewsets.ModelViewSet):
             over_quota = _attachment_quota_error(card.pk, file.size)
             if over_quota is not None:
                 return over_quota
+            filename = _sanitize_attachment_filename(file.name)
+            title = (meta.validated_data.get("title") or "").strip() or None
             attachment = CardAttachment.objects.create(
                 card=card,
                 file=file,
+                title=None if title == filename else title,
+                description=meta.validated_data.get("description", ""),
+                source=meta.validated_data.get("source", CardAttachment.Source.UPLOAD),
+                content_sha256=digest.hexdigest(),
                 # Sanitize filename for safe use in Content-Disposition headers.
                 # get_valid_filename() removes path traversal characters and
                 # replaces spaces/special chars. We additionally strip CR, LF,
                 # and null bytes which can inject extra headers or terminate the
                 # header value early if the browser sends a crafted filename.
-                filename=_sanitize_attachment_filename(file.name),
+                filename=filename,
                 size=file.size,
                 uploaded_by=request.user,
+            )
+            # Attachment history (#1909, delivered by #2890).
+            _record_item_activity(
+                card, CardActivity.EventType.ATTACHMENT_ADDED, attachment.title or filename, request.user,
+                to_value=attachment.title or filename,
             )
             card_data = self._refetch_card_data(card)
             board_id = board.id
@@ -2500,11 +2602,201 @@ class CardViewSet(viewsets.ModelViewSet):
             # The file is removed after commit by the CardAttachment post_delete
             # receiver, so a refetch 404 (card deleted concurrently, #1584) rolls
             # the row back and the file survives with it.
+            card_services.lock_card_for_write(card.pk)
+            # Re-read under the lock (#2890): a concurrent DELETE that won the
+            # lock already removed it, so this one 404s with no second history
+            # row or frame, and the history title is the committed one.
+            attachment = get_object_or_404(CardAttachment.objects.select_for_update(), pk=attachment_pk, card=card)
+            _record_item_activity(
+                card, CardActivity.EventType.ATTACHMENT_DELETED,
+                attachment.title or attachment.filename, request.user,
+                from_value=attachment.title or attachment.filename,
+            )
             attachment.delete()
             card_data = self._refetch_card_data(card)
             board_id = board.id
             _broadcast.record_board_event(board_id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        summary="Edit a file's title, description or pin",
+        description=(
+            "Since 1.3 (#2890). Every key optional. `pinned` sets `pinned_at` to now or null. "
+            "A blank `title`, or one equal to the file name, stores no title (the list shows the "
+            "file name). Pinning needs an annotation role; editing someone else's file also needs "
+            "moderator rights. `url` is refused: replace a file by uploading a new one."
+        ),
+        request=CardItemPatchSerializer,
+        responses={200: CardAttachmentSerializer},
+    )
+    @delete_attachment.mapping.patch
+    def patch_attachment(self, request, board_pk=None, pk=None, attachment_pk=None):
+        """Edit a file's details (#2890)."""
+        board, role = self._board_and_role()
+        card = get_object_or_404(Card, pk=pk, board=board)
+        denied = _annotation_denied(role)
+        if denied is not None:
+            return denied
+        attachment = get_object_or_404(CardAttachment, pk=attachment_pk, card=card)
+        body = CardItemPatchSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        if "url" in data:
+            return Response(
+                {"url": ["A file has no link to edit. Upload a new file to replace it."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        refused = _item_patch_refused(attachment, attachment.uploaded_by_id, data, board, role, request.user)
+        if refused is not None:
+            return refused
+        with transaction.atomic():
+            card_services.lock_card_for_write(card.pk)
+            attachment = get_object_or_404(
+                CardAttachment.objects.select_related("uploaded_by").select_for_update(of=("self",)),
+                pk=attachment_pk, card=card,
+            )
+            changes, fields = _apply_item_patch(attachment, data, timezone.now())
+            if fields:
+                attachment.save(update_fields=fields)
+                for part, old, new in changes:
+                    _record_item_activity(
+                        card, CardActivity.EventType.ATTACHMENT_CHANGED,
+                        attachment.title or attachment.filename, request.user,
+                        from_value=f"{part}: {old}", to_value=f"{part}: {new}",
+                    )
+                card_data = self._refetch_card_data(card)
+                _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
+        return Response(CardAttachmentSerializer(attachment, context={"request": request}).data)
+
+    @extend_schema(
+        summary="List the links on a card",
+        description="Since 1.3 (#2890). Oldest first, as a bare array; at most `REFERENCE_MAX_PER_CARD`.",
+        methods=["GET"],
+        responses={200: CardReferenceSerializer(many=True)},
+    )
+    @extend_schema(
+        summary="Add a link to a card",
+        description=(
+            "Since 1.3 (#2890). `url` must be an absolute http(s) URL with a host and no credentials; "
+            "`title` is required. Nothing is fetched from the URL. A card holds at most "
+            "`REFERENCE_MAX_PER_CARD` links (default 100)."
+        ),
+        methods=["POST"],
+        request=CardReferenceSerializer,
+        responses={
+            201: CardReferenceSerializer,
+            400: OpenApiResponse(
+                description="Invalid body, or the card is at its link cap (`code`: `reference_quota_exceeded`).",
+            ),
+            403: OpenApiResponse(description="Viewers cannot add links."),
+        },
+    )
+    @action(detail=True, methods=["get", "post"], url_path="references")
+    def references(self, request, board_pk=None, pk=None):
+        """List or add links on a card (#2890)."""
+        board, role = self._board_and_role()
+        card = get_object_or_404(Card, pk=pk, board=board)
+        if request.method == "GET":
+            qs = card.references.select_related("created_by").order_by("created_at", "pk")
+            return Response(CardReferenceSerializer(qs, many=True).data)
+        denied = _annotation_denied(role)
+        if denied is not None:
+            return denied
+        serializer = CardReferenceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        pinned = serializer.validated_data.pop("pinned", False)
+        with transaction.atomic():
+            # Counted under the card lock, before the insert, so two concurrent
+            # adds cannot both take the last slot (#2376 pattern).
+            card_services.lock_card_for_write(card.pk)
+            refused = _per_card_cap_error(
+                CardReference.objects.filter(card_id=card.pk), "REFERENCE_MAX_PER_CARD",
+                REFERENCE_QUOTA_EXCEEDED,
+                "This card already has the maximum of {cap} links. Remove one to add another.",
+            )
+            if refused is not None:
+                return refused
+            last = CardReference.objects.filter(card_id=card.pk).order_by("-position").values_list("position", flat=True).first()
+            reference = serializer.save(
+                card=card, created_by=request.user,
+                position=0 if last is None else last + 1,
+                pinned_at=timezone.now() if pinned else None,
+            )
+            _record_item_activity(
+                card, CardActivity.EventType.REFERENCE_ADDED, reference.title, request.user, to_value=reference.title,
+            )
+            card_data = self._refetch_card_data(card)
+            _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
+        return Response(CardReferenceSerializer(reference).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Edit a link on a card",
+        description=(
+            "Since 1.3 (#2890). Every key optional; `pinned` sets `pinned_at` to now or null. "
+            "Pinning needs an annotation role; editing someone else's link also needs moderator rights."
+        ),
+        methods=["PATCH"],
+        request=CardItemPatchSerializer,
+        responses={200: CardReferenceSerializer},
+    )
+    @extend_schema(
+        summary="Remove a link from a card",
+        description="Since 1.3 (#2890). Final: there is no restore. Removing someone else's link needs moderator rights.",
+        methods=["DELETE"],
+        responses={204: None},
+    )
+    @action(detail=True, methods=["patch", "delete"], url_path=r"references/(?P<reference_pk>[0-9]+)")
+    def reference_detail(self, request, board_pk=None, pk=None, reference_pk=None):
+        """Edit or remove a link on a card (#2890)."""
+        board, role = self._board_and_role()
+        card = get_object_or_404(Card, pk=pk, board=board)
+        denied = _annotation_denied(role)
+        if denied is not None:
+            return denied
+        reference = get_object_or_404(CardReference, pk=reference_pk, card=card)
+        if request.method == "DELETE":
+            if reference.created_by_id != request.user.id and not _can_modify_others_content(board, role, request.user):
+                return Response(
+                    {"detail": "You can only remove your own links."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            with transaction.atomic():
+                card_services.lock_card_for_write(card.pk)
+                # Re-read under the lock, as for attachments: a lost race 404s.
+                reference = get_object_or_404(CardReference.objects.select_for_update(), pk=reference_pk, card=card)
+                _record_item_activity(
+                    card, CardActivity.EventType.REFERENCE_REMOVED, reference.title, request.user,
+                    from_value=reference.title,
+                )
+                CardReference.objects.filter(pk=reference.pk).delete()
+                card_data = self._refetch_card_data(card)
+                _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        body = CardItemPatchSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        if data.get("title") == "":
+            return Response({"title": ["This field may not be blank."]}, status=status.HTTP_400_BAD_REQUEST)
+        refused = _item_patch_refused(reference, reference.created_by_id, data, board, role, request.user)
+        if refused is not None:
+            return refused
+        with transaction.atomic():
+            card_services.lock_card_for_write(card.pk)
+            reference = get_object_or_404(
+                CardReference.objects.select_related("created_by").select_for_update(of=("self",)),
+                pk=reference_pk, card=card,
+            )
+            changes, fields = _apply_item_patch(reference, data, timezone.now())
+            if fields:
+                reference.save(update_fields=[*fields, "updated_at"])
+                for part, old, new in changes:
+                    _record_item_activity(
+                        card, CardActivity.EventType.REFERENCE_CHANGED, reference.title, request.user,
+                        from_value=f"{part}: {old}", to_value=f"{part}: {new}",
+                    )
+                card_data = self._refetch_card_data(card)
+                _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
+        return Response(CardReferenceSerializer(reference).data)
 
     @extend_schema(
         summary="List checklist items on a card",

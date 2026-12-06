@@ -297,6 +297,29 @@ class DemoFenceTests(TestCase):
             with self.subTest(method=method, path=path):
                 self.assertRefused(getattr(self.client, method)(path, {}, format="json"))
 
+    def test_links_and_files_writes_are_refused_2890(self):
+        """#2890: nothing that adds or edits a link or file opens on the demo."""
+        from boards.models import CardAttachment, CardReference
+
+        ref = CardReference.objects.create(card=self.card, url="https://example.com/", title="Doc")
+        att = CardAttachment.objects.create(card=self.card, file="attachments/x.txt", filename="x.txt", size=1)
+        self._login()
+        base = f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}"
+        for method, path, body, fmt in [
+            ("post", f"{base}/references/", {"url": "https://example.com/a", "title": "A"}, "json"),
+            ("patch", f"{base}/references/{ref.pk}/", {"title": "B"}, "json"),
+            ("delete", f"{base}/references/{ref.pk}/", None, "json"),
+            ("patch", f"{base}/attachments/{att.pk}/", {"pinned": True}, "json"),
+            ("post", f"{base}/attachments/", {"title": "T", "description": "D", "source": "paste"}, "multipart"),
+        ]:
+            with self.subTest(method=method, path=path):
+                self.assertRefused(getattr(self.client, method)(path, body, format=fmt))
+        ref.refresh_from_db()
+        att.refresh_from_db()
+        self.assertEqual(ref.title, "Doc")
+        self.assertIsNone(att.pinned_at)
+        self.assertEqual(CardReference.objects.count(), 1)
+
     def test_anonymous_password_reset_is_refused(self):
         """Stops the public demo from being an email relay."""
         self.assertRefused(self.client.post("/api/v1/auth/password/reset/", {"email": "x@example.com"}, format="json"))

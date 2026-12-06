@@ -43,7 +43,7 @@ from ..serializers import (
     CardDimensionPlanSerializer, CustomFieldValueSerializer, DimensionStateSerializer, ExternalRefSerializer,
     LabelSerializer, ParkedCustomFieldValueListSerializer, ParkedDimensionPlanListSerializer,
     ParkedDimensionStateListSerializer, ParkedLabelListSerializer, _blocker_count,
-    _card_attachments, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
+    _attachment_count, _reference_count, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
     _checklist_open_assignee_ids, _checklist_open_due_dates, _column_entered_at,
     _last_moved_at, _last_move_is_creation, _entry_override,
 )
@@ -124,6 +124,7 @@ class CardQuerySerializer(serializers.ModelSerializer):
     last_move_is_creation = serializers.SerializerMethodField()
     column_entered_at = serializers.SerializerMethodField()
     attachment_count = serializers.SerializerMethodField()
+    reference_count = serializers.SerializerMethodField()
     checklist_total = serializers.SerializerMethodField()
     checklist_done = serializers.SerializerMethodField()
     # Parity with CardSerializer (#445, R3a).
@@ -146,7 +147,7 @@ class CardQuerySerializer(serializers.ModelSerializer):
             "id", "uid", "board", "column", "swimlane", "title", "description",
             "priority", "assignee", "assigned_by", "labels", "due_date", "weight", "position",
             "created_by", "created_at", "updated_at", "last_moved_at",
-            "last_move_is_creation", "column_entered_at", "attachment_count", "checklist_total", "checklist_done",
+            "last_move_is_creation", "column_entered_at", "attachment_count", "reference_count", "checklist_total", "checklist_done",
             "checklist_open_due_dates", "checklist_open_assignee_ids",
             "is_stale", "archived_at", "version", "custom_field_values",
             "dimension_plans", "dimension_states", "blocker_count", "external_ref",
@@ -189,7 +190,10 @@ class CardQuerySerializer(serializers.ModelSerializer):
         return _column_entered_at(obj)
 
     def get_attachment_count(self, obj) -> int:
-        return len(_card_attachments(obj))
+        return _attachment_count(obj)
+
+    def get_reference_count(self, obj) -> int:
+        return _reference_count(obj)
 
     def get_checklist_total(self, obj) -> int:
         return len(_card_checklist_items(obj))

@@ -338,6 +338,7 @@ COMPONENT_MAP = {
     "Card": "Card",
     "CardActivity": "CardActivity",
     "CardAttachment": "CardAttachment",
+    "CardReference": "CardReference",  # #2890
     "CardChecklist": "CardChecklistItem",
     "CardComment": "CardComment",
     "CardMovement": "CardMovement",

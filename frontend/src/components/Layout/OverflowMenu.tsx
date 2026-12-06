@@ -68,6 +68,12 @@ interface OverflowMenuProps {
   triggerTestId?: string;
   /** Which trigger edge the panel lines up with. Defaults to "right" (the kebab case). */
   align?: "left" | "right";
+  /**
+   * Escape-stack priority. The default (25) sits below the side panels, so a
+   * menu inside the card sheet or a modal must raise it or Escape closes the
+   * surface instead of the menu (#2890).
+   */
+  escapePriority?: number;
 }
 
 /**
@@ -97,6 +103,7 @@ export default function OverflowMenu({
   triggerTitle,
   triggerTestId,
   align = "right",
+  escapePriority,
 }: OverflowMenuProps) {
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
@@ -115,7 +122,7 @@ export default function OverflowMenu({
     if (!v) setAnchor(null);
   };
 
-  useDropdownEscape(open, () => setOpen(false), triggerRef);
+  useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
 
   // Listeners registered by the placement hook always close via this render's setOpen.
   const setOpenRef = useRef(setOpen);
@@ -217,6 +224,9 @@ export default function OverflowMenu({
         }
       }
     } else if (e.key === "Tab") {
+      // The panel is portaled to the end of <body>: move to the trigger first so
+      // Tab continues from there instead of leaving the surface behind it.
+      triggerRef.current?.focus({ preventScroll: true });
       setOpen(false);
     }
   };

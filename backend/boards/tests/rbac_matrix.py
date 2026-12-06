@@ -26,6 +26,7 @@ from boards.models import (
     CardChecklist,
     CardComment,
     CardParentLink,
+    CardReference,
     CardRelation,
     Column,
     ComputedValueDefinition,
@@ -136,6 +137,7 @@ class MatrixWorld:
         "dimension-plans": "dimension_field",
         "join": "board_join_token",
         "attachments": "attachment",
+        "references": "reference",
         "relations": "relation",
         "children": "child_card",
         "custom-fields": "custom_field",
@@ -202,6 +204,9 @@ class MatrixWorld:
         self.attachment = CardAttachment.objects.create(
             card=self.card, file="attachments/mx.txt", filename="mx.txt", size=1,
             uploaded_by=self.owner,
+        )
+        self.reference = CardReference.objects.create(
+            card=self.card, url="https://example.com/mx", title="mx", created_by=self.owner,
         )
         self.relation = CardRelation.objects.create(
             from_card=self.card, to_card=self.related_card,
@@ -281,6 +286,7 @@ class MatrixWorld:
             "dimension_field": self.dimension_field.pk,
             "board_join_token": _BOARD_JOIN_TOKEN,
             "attachment": self.attachment.pk,
+            "reference": self.reference.pk,
             "relation": self.relation.pk,
             "child_card": self.child_card.pk,
             "custom_field": self.custom_field.pk,
@@ -325,6 +331,7 @@ def assign_ownership(world, user):
     CardComment.objects.filter(pk=world.comment.pk).update(author=user)
     CardChecklist.objects.filter(pk=world.checklist_item.pk).update(created_by=user)
     CardAttachment.objects.filter(pk=world.attachment.pk).update(uploaded_by=user)
+    CardReference.objects.filter(pk=world.reference.pk).update(created_by=user)
 
 
 def run_rolled_back(callable_):

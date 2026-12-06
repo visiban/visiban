@@ -108,10 +108,12 @@ def _card_queryset(qs, stale_cutoff=None):
         .select_related("board", "column", "swimlane", "assignee", "created_by", "external_ref")
         .prefetch_related(
             "labels",
-            Prefetch("attachments", to_attr=_PARKED_ATTACHMENTS),
             # ...checklist_items, custom_field_values, _active_blockers_prefetch()
         )
     )
+    # Attachment and reference counts via subquery annotations, never a
+    # prefetch of full rows only to be len()'d (#2890).
+    qs = _annotate_item_counts(qs)
     # Newest movement via subquery annotations, never a movements prefetch (#1883).
     return _annotate_last_move(qs)
 ```

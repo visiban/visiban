@@ -1,0 +1,615 @@
+/**
+ * The card's "Links and files" list (#2890): general links (`CardReference`),
+ * uploaded files (`CardAttachment`) and the card's pull/merge request
+ * reference (`external_ref`, read-only here) in one list. Pinned items sort
+ * first, by `pinned_at`. Provider recognition is from the URL only
+ * (`recognizeLink`); nothing is fetched.
+ *
+ * Removal is final once the 12 s undo window closes: the DELETE is only sent
+ * then, so Undo is a local restore (restore-later is #2900). The window is
+ * owned by the sheet (`useLinkRemoval`), so it survives a tab switch.
+ */
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { CardAttachment, CardExternalRef, CardReference } from "../../types";
+import {
+  addCardReference, getCardReferences, updateCardAttachment, updateCardReference,
+} from "../../api/cards";
+import type { CardItemPatch } from "../../api/cards";
+import { recognizeLink, suggestTitleFromUrl } from "../../utils/externalRef";
+import {
+  IMAGE_VIEWER_ESCAPE_PRIORITY, LINKS_FORM_ESCAPE_PRIORITY, fileHref, isImage, itemTitle, kindOf,
+  metaSource, pinnedAt, sortItems,
+} from "./linksAndFilesItems";
+import type { Kind, LinkItem } from "./linksAndFilesItems";
+import { isSafeHttpUrl } from "../../utils/safeUrl";
+import { formatShortcut } from "../../utils/platform";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import OverflowMenu from "../Layout/OverflowMenu";
+import type { LinkRemoval } from "./useLinkRemoval";
+
+const GLYPHS: Record<Kind, string> = {
+  doc: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  sheet: "M5 4h14v16H5zM5 10h14M5 15h14M11 4v16",
+  slides: "M4 5h16v11H4zM12 16v4M8 20h8",
+  drive: "M8 4h8l5 9-4 7H7l-4-7z",
+  dropbox: "M7 4l5 3-5 3-5-3zM17 4l5 3-5 3-5-3zM7 12l5 3-5 3-5-3zM17 12l5 3-5 3-5-3z",
+  box: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+  onedrive: "M6 18h12a4 4 0 000-8 6 6 0 00-11.5 1.5A3.5 3.5 0 006 18z",
+  sharepoint: "M12 4a5 5 0 110 10 5 5 0 010-10zM5 12h8v8H5z",
+  github: "M7 6a2 2 0 110 4 2 2 0 010-4zM7 10v8M17 14a2 2 0 110 4 2 2 0 010-4zM17 14V9a3 3 0 00-3-3h-3",
+  gitlab: "M7 6a2 2 0 110 4 2 2 0 010-4zM7 10v8M17 14a2 2 0 110 4 2 2 0 010-4zM17 14V9a3 3 0 00-3-3h-3",
+  pull_request: "M7 6a2 2 0 110 4 2 2 0 010-4zM7 10v8M17 14a2 2 0 110 4 2 2 0 010-4zM17 14V9a3 3 0 00-3-3h-3",
+  link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
+  file: "M7 3h7l5 5v13H7zM14 3v5h5",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9a1 1 0 100-.01",
+};
+
+function GlyphTile({ item }: { item: LinkItem }) {
+  if (item.type === "attachment" && isImage(item.att)) {
+    return (
+      <img src={item.att.url} alt="" className="w-10 h-10 rounded-md object-cover shrink-0 bg-sunken" />
+    );
+  }
+  return (
+    <span className="w-10 h-10 rounded-md bg-sunken text-fg-secondary flex items-center justify-center shrink-0" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d={GLYPHS[kindOf(item)]} />
+      </svg>
+    </span>
+  );
+}
+
+const PIN_PATH = "M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7";
+
+function PinGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-fg-muted" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d={PIN_PATH} />
+    </svg>
+  );
+}
+
+const ROW_ACTION =
+  "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 [@media(hover:none)]:min-h-11 [@media(hover:none)]:min-w-11 px-2 text-xs font-medium text-fg-secondary hover:text-fg rounded " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const BUTTON_SECONDARY =
+  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded border border-line-strong text-fg hover:bg-surface-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
+const BUTTON_PRIMARY =
+  "max-sm:min-h-11 px-3 py-1.5 text-xs font-medium rounded bg-button-primary text-on-primary hover:bg-button-primary-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
+const BUTTON_QUIET =
+  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded text-fg-secondary hover:text-fg hover:bg-surface-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const INPUT =
+  "w-full rounded border border-line bg-surface px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent";
+
+interface Props {
+  boardId: number;
+  cardId: number;
+  externalRef: CardExternalRef | null;
+  attachments: CardAttachment[];
+  attachmentsLoading?: boolean;
+  onAttachmentsChange: (next: CardAttachment[] | ((prev: CardAttachment[]) => CardAttachment[])) => void;
+  /** The undo window, owned by the sheet. */
+  removal: LinkRemoval;
+  /** Replace file: uploads `file` then deletes `old`; resolves with the message to show, or null. */
+  onReplaceFile: (old: CardAttachment, file: File) => Promise<string | null>;
+  onUploadClick: () => void;
+  uploading?: boolean;
+  uploadBlockedReason?: string | null;
+  uploadError?: string | null;
+  /** An annotation role, and not the demo. */
+  canWrite: boolean;
+  canModifyOthers: boolean;
+  currentUserId: number | null;
+  /** The demo's read-only line; the list shows no add or edit controls. */
+  demoReason?: string;
+  refreshSignal?: number;
+  formatDate: (iso: string) => string;
+}
+
+export default function LinksAndFiles(props: Props) {
+  const {
+    boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
+    onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
+    demoReason, refreshSignal = 0, formatDate,
+  } = props;
+  const [references, setReferences] = useState<CardReference[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [referencesLoaded, setReferencesLoaded] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [menuKey, setMenuKey] = useState<string | null>(null);
+  // Where focus goes once the control that had it has closed: a `data-focus`
+  // value, applied after the commit that renders its target.
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceTarget = useRef<CardAttachment | null>(null);
+  const writable = canWrite && !demoReason;
+
+  // Only the newest read may land: an older overlapping one is dropped.
+  const loadSeq = useRef(0);
+  const loadReferences = useCallback(() => {
+    const seq = ++loadSeq.current;
+    getCardReferences(boardId, cardId)
+      .then((data) => { if (seq === loadSeq.current) { setReferences(data); setLoadFailed(false); } })
+      .catch(() => { if (seq === loadSeq.current) setLoadFailed(true); })
+      .finally(() => { if (seq === loadSeq.current) setReferencesLoaded(true); });
+  }, [boardId, cardId]);
+  // Mount load plus a refetch on a remote card.updated (refreshSignal, #1310).
+  useEffect(() => { loadReferences(); }, [loadReferences, refreshSignal]);
+
+  const items = useMemo(() => {
+    const list: LinkItem[] = [
+      ...references.map((ref) => ({ key: `r${ref.id}`, type: "reference" as const, ref })),
+      ...attachments.map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att })),
+    ];
+    if (externalRef) list.push({ key: "pr", type: "pull_request", ext: externalRef });
+    return sortItems(list.filter((i) => !removal.hidden.has(i.key)));
+  }, [references, attachments, externalRef, removal.hidden]);
+  useEffect(() => {
+    if (!focusTarget) return;
+    const find = (name: string) => sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+    (find(focusTarget) ?? find("add"))?.focus();
+    setFocusTarget(null);
+  }, [focusTarget]);
+
+  const closeAddForm = () => { setAdding(false); setFocusTarget("add"); };
+  const closeEditForm = (key: string) => { setEditingKey(null); setFocusTarget(`edit:${key}`); };
+  const pinnedCount = items.filter((i) => pinnedAt(i)).length;
+  const images = items.filter((i): i is Extract<LinkItem, { type: "attachment" }> => i.type === "attachment" && isImage(i.att));
+
+  const ownsItem = (item: LinkItem): boolean => {
+    if (item.type === "pull_request") return false;
+    const owner = item.type === "reference" ? item.ref.created_by?.id : item.att.uploaded_by?.id;
+    return canModifyOthers || (owner != null && owner === currentUserId);
+  };
+
+  const patchItem = async (item: LinkItem, patch: CardItemPatch) => {
+    if (item.type === "reference") {
+      const next = await updateCardReference(boardId, cardId, item.ref.id, patch);
+      setReferences((prev) => prev.map((r) => (r.id === next.id ? next : r)));
+    } else if (item.type === "attachment") {
+      const next = await updateCardAttachment(boardId, cardId, item.att.id, patch);
+      onAttachmentsChange((prev) => prev.map((a) => (a.id === next.id ? next : a)));
+    }
+  };
+
+  // One status line: each new action clears the last message, so an old one
+  // never hides a later upload error.
+  const clearStatus = () => { setStatus(null); removal.clearError(); };
+  const upload = () => { clearStatus(); onUploadClick(); };
+
+  const busyPins = useRef(new Set<string>());
+  const togglePin = async (item: LinkItem) => {
+    if (busyPins.current.has(item.key)) return;
+    busyPins.current.add(item.key);
+    clearStatus();
+    try {
+      await patchItem(item, { pinned: !pinnedAt(item) });
+    } catch {
+      setStatus(`Failed to ${pinnedAt(item) ? "unpin" : "pin"} ${itemTitle(item)}. Please try again.`);
+    } finally {
+      busyPins.current.delete(item.key);
+    }
+  };
+
+  const remove = (item: LinkItem) => {
+    setEditingKey(null);
+    clearStatus();
+    removal.remove(item);
+    setFocusTarget("undo");
+  };
+  // Focus follows the undo window while the list is the one on screen.
+  useEffect(() => {
+    removal.listener.current = {
+      undone: (key) => setFocusTarget(`edit:${key}`),
+      settling: () => {
+        // The Undo row is about to unmount; do not let it take focus with it.
+        const row = sectionRef.current?.querySelector('[data-focus="undo"]');
+        if (row && row === document.activeElement) setFocusTarget("add");
+      },
+    };
+    return () => { removal.listener.current = null; };
+  }, [removal.listener]);
+
+  const onReplaceChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const old = replaceTarget.current;
+    e.target.value = "";
+    if (!file || !old) return;
+    setEditingKey(null);
+    clearStatus();
+    // Upload-then-delete lives in the host (it owns the count and the upload
+    // guard); it resolves with the message to show, or null on success.
+    try {
+      setStatus(await onReplaceFile(old, file));
+    } catch {
+      setStatus(`Failed to replace ${old.title || old.filename}. Please try again.`);
+    }
+    // The replaced row is gone; give focus a home if it fell to the page.
+    if (document.activeElement === document.body) setFocusTarget("add");
+  };
+
+  const copyLink = (url: string) => {
+    clearStatus();
+    void navigator.clipboard?.writeText(url).then(() => setStatus("Link copied."), () => setStatus("Could not copy the link."));
+  };
+
+  // A same-tab anchor with `download`, so a file is saved rather than opened.
+  const download = (href: string, filename: string) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = filename;
+    a.rel = "noopener";
+    a.click();
+  };
+  const startAdd = () => { clearStatus(); setAdding(true); };
+
+  const pasteHint = `Paste (${formatShortcut({ mod: true, key: "V" })}) anywhere on the open card adds what is on your clipboard`;
+  // Until both halves have loaded once, the count is unknown, not zero (#1916).
+  const loading = !!attachmentsLoading || !referencesLoaded;
+
+  const message = status || removal.error || uploadError
+    || (loadFailed ? "Could not load links. Reopen the card to try again." : null);
+
+  return (
+    <section ref={sectionRef} aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h3 id={`links-files-${cardId}`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+          Links and files
+          {!loading && !loadFailed && <span className="ml-1.5 normal-case font-normal" data-testid="links-files-count">{items.length}</span>}
+        </h3>
+        {writable && items.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={startAdd}>Add link</button>
+            <UploadButton onClick={upload} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload" />
+          </div>
+        )}
+      </div>
+      {demoReason && <p className="text-xs text-fg-muted mb-2" data-testid="links-demo-reason">{demoReason}</p>}
+      {writable && uploadBlockedReason && (
+        <p id={`upload-blocked-${cardId}`} className="text-xs text-fg-muted mb-2">{uploadBlockedReason}</p>
+      )}
+      {adding && writable && (
+        <AddLinkForm
+          onCancel={closeAddForm}
+          onAdd={async (body) => {
+            const ref = await addCardReference(boardId, cardId, body);
+            // Our own card.updated echo can refetch first; never list the new link twice.
+            setReferences((prev) => [...prev.filter((r) => r.id !== ref.id), ref]);
+            closeAddForm();
+          }}
+        />
+      )}
+      {removal.pending && (
+        <div className="flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 mb-1.5 text-sm" data-testid="links-undo-row">
+          <span className="text-fg-secondary break-words min-w-0">Removed {itemTitle(removal.pending)}</span>
+          <button type="button" data-focus="undo" className={BUTTON_SECONDARY} onClick={removal.undo}>Undo</button>
+        </div>
+      )}
+      {loading ? (
+        <div className="h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
+      ) : items.length === 0 ? (
+        // A failed load is not an empty list, and the open form replaces the zone.
+        loadFailed || adding ? null : (
+        <div className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center" data-testid="links-empty"
+          // Until drop handling ships (#2895), a dropped file must not navigate away.
+          onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+          {writable ? (
+            <>
+              <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
+              <div className="mt-3 flex justify-center gap-2">
+                <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={startAdd}>Add link</button>
+                <UploadButton onClick={upload} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload file" />
+              </div>
+              <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
+            </>
+          ) : (
+            <p className="text-sm text-fg-muted">No links or files yet.</p>
+          )}
+        </div>
+        )
+      ) : (
+        <ul className="flex flex-col gap-1.5" data-testid="links-list">
+          {items.map((item) => {
+            const pinned = pinnedAt(item) != null;
+            const href = item.type === "reference" ? item.ref.url : item.type === "attachment" ? fileHref(item.att) : item.ext.url;
+            const safe = isSafeHttpUrl(href);
+            const who = item.type === "reference" ? item.ref.created_by?.username : item.type === "attachment" ? item.att.uploaded_by?.username : null;
+            const when = item.type === "reference" ? item.ref.created_at : item.type === "attachment" ? item.att.uploaded_at : null;
+            const description = item.type === "reference" ? item.ref.description : item.type === "attachment" ? item.att.description : "";
+            const meta = [metaSource(item), who, when ? formatDate(when) : null].filter(Boolean).join(" · ");
+            const editable = writable && ownsItem(item);
+            if (editingKey === item.key && editable && item.type !== "pull_request") {
+              return (
+                <li key={item.key}>
+                  <EditForm
+                    item={item}
+                    pinnedElsewhere={pinned ? 0 : pinnedCount}
+                    onCancel={() => closeEditForm(item.key)}
+                    onRemove={() => remove(item)}
+                    onReplaceFile={item.type === "attachment" && !uploadBlockedReason ? () => { replaceTarget.current = item.att; replaceInputRef.current?.click(); } : undefined}
+                    onSave={async (patch) => { await patchItem(item, patch); closeEditForm(item.key); }}
+                  />
+                </li>
+              );
+            }
+            const openImage = item.type === "attachment" && isImage(item.att)
+              ? () => setViewerIndex(images.findIndex((i) => i.key === item.key))
+              : undefined;
+            return (
+              <li key={item.key} className="group relative flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover focus-within:bg-surface-hover" data-testid="links-row">
+                {openImage ? (
+                  <button type="button" onClick={openImage} aria-label={`View ${itemTitle(item)}`} className="rounded-md focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                    <GlyphTile item={item} />
+                  </button>
+                ) : <GlyphTile item={item} />}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-fg break-words">
+                    {pinned && <PinGlyph />}
+                    {pinned && <span className="sr-only">Pinned: </span>}
+                    {safe ? (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        {...(item.type === "attachment" ? { download: item.att.filename } : {})}
+                        className="text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      >{itemTitle(item)}</a>
+                    ) : itemTitle(item)}
+                  </p>
+                  {description && <p className="text-xs text-fg-secondary break-words">{description}</p>}
+                  <p className="text-xs text-fg-muted group-hover:text-fg-secondary group-focus-within:text-fg-secondary break-words">{meta}</p>
+                </div>
+                {writable && item.type !== "pull_request" && (
+                  <div className={`flex items-center gap-0.5 shrink-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
+                    // The menu is portaled, so focus inside it is not "within" the row.
+                    menuKey === item.key ? "opacity-100" : "opacity-0"}`}>
+                    <button type="button" className={ROW_ACTION} aria-pressed={pinned} onClick={() => void togglePin(item)}
+                      aria-label={`${pinned ? "Unpin" : "Pin"} ${itemTitle(item)}`}>{pinned ? "Unpin" : "Pin"}</button>
+                    {editable && (
+                      <button type="button" data-focus={`edit:${item.key}`} className={ROW_ACTION} onClick={() => { clearStatus(); setEditingKey(item.key); }}
+                        aria-label={`Edit ${itemTitle(item)}`}>Edit</button>
+                    )}
+                    <OverflowMenu
+                      ariaLabel={`More actions for ${itemTitle(item)}`}
+                      escapePriority={LINKS_FORM_ESCAPE_PRIORITY}
+                      externalOpen={menuKey === item.key}
+                      onExternalOpenChange={(o) => setMenuKey((k) => (o ? item.key : k === item.key ? null : k))}
+                      triggerClassName={ROW_ACTION}
+                      triggerIcon={<span aria-hidden="true">⋯</span>}
+                      items={[
+                        ...(item.type === "reference" ? [{ id: "copy", label: "Copy link", onSelect: () => copyLink(item.ref.url) }] : []),
+                        ...(item.type === "attachment" && safe ? [{ id: "download", label: "Download", onSelect: () => download(href, item.att.filename) }] : []),
+                        ...(item.type === "attachment" && editable && !uploadBlockedReason ? [{ id: "replace", label: "Replace file", onSelect: () => { replaceTarget.current = item.att; replaceInputRef.current?.click(); } }] : []),
+                        ...(item.type === "reference" && editable ? [{ id: "edit", label: "Edit link", onSelect: () => setEditingKey(item.key) }] : []),
+                        ...(editable ? [{ id: "remove", label: "Remove", danger: true, onSelect: () => remove(item) }] : []),
+                      ]}
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <input ref={replaceInputRef} type="file" className="hidden" onChange={(e) => void onReplaceChosen(e)} data-testid="links-replace-input" />
+      <p role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4 mt-1">
+        {message && <span className={message === "Link copied." ? "text-fg-muted" : "text-danger"}>{message}</span>}
+      </p>
+      {viewerIndex !== null && images[viewerIndex] && (
+        <ImageViewer
+          images={images.map((i) => i.att)}
+          index={viewerIndex}
+          onIndex={setViewerIndex}
+          onClose={() => setViewerIndex(null)}
+          onRename={writable && ownsItem(images[viewerIndex]) ? () => { setEditingKey(images[viewerIndex].key); setViewerIndex(null); } : undefined}
+        />
+      )}
+    </section>
+  );
+}
+
+function UploadButton({ onClick, uploading, blockedReason, reasonId, label }: {
+  onClick: () => void; uploading?: boolean; blockedReason?: string | null; reasonId: string; label: string;
+}) {
+  if (blockedReason) {
+    // aria-disabled, not disabled: it stays focusable and its description is
+    // the visible reason line above the list (#1179).
+    return (
+      <button type="button" aria-disabled="true" aria-describedby={reasonId}
+        onClick={(e) => e.preventDefault()} className={`${BUTTON_SECONDARY} opacity-40 cursor-not-allowed`}>{label}</button>
+    );
+  }
+  return (
+    <button type="button" className={BUTTON_SECONDARY} onClick={onClick} disabled={uploading}>
+      {uploading ? "Uploading…" : label}
+    </button>
+  );
+}
+
+function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void }) {
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const valid = isSafeHttpUrl(url.trim());
+  const rec = valid ? recognizeLink(url.trim()) : null;
+  const suggestion = valid ? suggestTitleFromUrl(url.trim()) : "";
+  useEscapeStack(() => { onCancel(); return true; }, LINKS_FORM_ESCAPE_PRIORITY);
+
+  const submit = async () => {
+    const clean = url.trim();
+    if (!isSafeHttpUrl(clean)) { setError("Enter a full link that starts with https:// or http://."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      // The domain stands in for an empty title (the API requires one).
+      await onAdd({ url: clean, title: title.trim() || recognizeLink(clean).domain, description: description.trim() || undefined });
+    } catch {
+      setError("Could not add the link. Please try again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="mb-2 flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="add-link-form"
+      onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <label className="text-xs font-medium text-fg-secondary">Link
+        <input type="url" autoFocus className={INPUT} value={url} placeholder="https://"
+          onChange={(e) => setUrl(e.target.value)}
+          // Focus moves only after pasting a usable link, never on blur (Shift+Tab must work).
+          onPaste={(e) => {
+            if (isSafeHttpUrl(e.clipboardData?.getData("text").trim() ?? "")) setTimeout(() => titleRef.current?.focus(), 0);
+          }} />
+      </label>
+      {/* Always mounted, so the line is announced when it appears. */}
+      <div role="status">
+        {rec && rec.kind !== "link" && <p className="text-xs text-fg-muted" data-testid="add-link-recognized">Recognized: {rec.name}{rec.number ? ` ${rec.number}` : ""} · {rec.domain}</p>}
+      </div>
+      <label className="text-xs font-medium text-fg-secondary">Title
+        <input ref={titleRef} className={INPUT} value={title} maxLength={200} placeholder="Name it so others know what it is"
+          onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      {suggestion && !title && (
+        <button type="button" className="self-start rounded border border-line-strong px-2.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+          onClick={() => setTitle(suggestion)}>Suggestion: {suggestion}</button>
+      )}
+      <label className="text-xs font-medium text-fg-secondary">Description <span className="font-normal text-fg-muted">(optional, one line)</span>
+        <input className={INPUT} value={description} maxLength={500} placeholder="Why it matters to this card"
+          onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className={BUTTON_PRIMARY} disabled={busy || !url.trim()}>Add link</button>
+        <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplaceFile }: {
+  item: Exclude<LinkItem, { type: "pull_request" }>;
+  /** How many other items are pinned; two or more shows the pin help. */
+  pinnedElsewhere: number;
+  onSave: (patch: CardItemPatch) => Promise<void>;
+  onCancel: () => void;
+  onRemove?: () => void;
+  onReplaceFile?: () => void;
+}) {
+  const isRef = item.type === "reference";
+  const initialTitle = isRef ? item.ref.title : item.att.title ?? item.att.filename;
+  const initialDescription = isRef ? item.ref.description : item.att.description ?? "";
+  const initialPinned = pinnedAt(item) != null;
+  const [title, setTitle] = useState(initialTitle);
+  const [description, setDescription] = useState(initialDescription);
+  const [url, setUrl] = useState(isRef ? item.ref.url : "");
+  const [pinned, setPinned] = useState(initialPinned);
+  const [error, setError] = useState<string | null>(null);
+  const helpId = useId();
+  const [busy, setBusy] = useState(false);
+  const pinHelp = pinnedElsewhere >= 2;
+  useEscapeStack(() => { onCancel(); return true; }, LINKS_FORM_ESCAPE_PRIORITY);
+
+  const save = async () => {
+    const patch: CardItemPatch = {};
+    if (title.trim() !== initialTitle) patch.title = title.trim();
+    if (description.trim() !== initialDescription) patch.description = description.trim();
+    if (isRef && url.trim() !== item.ref.url) {
+      if (!isSafeHttpUrl(url.trim())) { setError("Enter a full link that starts with https:// or http://."); return; }
+      patch.url = url.trim(); // the type is re-detected from the URL; the title is kept
+    }
+    if (pinned !== initialPinned) patch.pinned = pinned;
+    if (isRef && patch.title === "") { setError("A link needs a title."); return; }
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onSave(patch);
+    } catch {
+      setBusy(false);
+      setError("Could not save. Please try again.");
+    }
+  };
+  return (
+    <form className="flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="edit-item-form"
+      onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label className="text-xs font-medium text-fg-secondary">Title
+        <input autoFocus className={INPUT} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="text-xs font-medium text-fg-secondary">Description
+        <input className={INPUT} value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      {isRef ? (
+        <label className="text-xs font-medium text-fg-secondary">Link
+          <input type="url" className={INPUT} value={url} onChange={(e) => setUrl(e.target.value)} />
+        </label>
+      ) : onReplaceFile && (
+        <button type="button" className={`${BUTTON_SECONDARY} self-start`} onClick={onReplaceFile}>Replace file</button>
+      )}
+      <label className="flex items-center gap-2 text-sm text-fg max-sm:min-h-11">
+        <input type="checkbox" className="accent-primary rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={pinned} onChange={(e) => setPinned(e.target.checked)} aria-describedby={pinHelp ? helpId : undefined} />
+        Pinned
+      </label>
+      {pinHelp && pinned && (
+        <p id={helpId} className="text-xs text-fg-muted">
+          Two items already show on the first screen. This one will be listed under &quot;+{pinnedElsewhere - 1} pinned&quot; there.
+        </p>
+      )}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={BUTTON_PRIMARY} disabled={busy}>Save</button>
+        <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>
+        {onRemove && (
+          <button type="button" onClick={onRemove}
+            className="ml-auto max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded text-danger hover:bg-danger/20 hover:text-danger-on-tint focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Remove</button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function ImageViewer({ images, index, onIndex, onClose, onRename }: {
+  images: CardAttachment[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRename?: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const img = images[index];
+  useEscapeStack(() => { onClose(); return true; }, IMAGE_VIEWER_ESCAPE_PRIORITY);
+  // Traps Tab and returns focus to the thumbnail on close.
+  useFocusTrap(dialogRef, true);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowRight" && index < images.length - 1) onIndex(index + 1);
+    if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
+  };
+  // aria-disabled, not disabled: an end stop keeps focus, so the arrows and the trap still work.
+  const nav = "min-h-11 min-w-11 rounded text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-backdrop/60 p-4">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}
+        className="flex max-h-full w-full max-w-3xl flex-col gap-2 rounded-lg bg-surface p-3 shadow-xl" data-testid="image-viewer">
+        <div className="flex items-center gap-2">
+          <h2 id={titleId} className="flex-1 min-w-0 text-sm font-medium text-fg break-words">
+            {img.title || img.filename} <span className="font-normal text-fg-muted">{index + 1} of {images.length}</span>
+          </h2>
+          {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
+          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
+          <button autoFocus type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
+        </div>
+        <div className="flex items-center gap-2 min-h-0">
+          <button type="button" className={nav} aria-label="Previous image" aria-disabled={index === 0} onClick={() => { if (index > 0) onIndex(index - 1); }}>‹</button>
+          <img src={img.url} alt={img.title || img.filename} className="min-w-0 flex-1 max-h-[70vh] object-contain" />
+          <button type="button" className={nav} aria-label="Next image" aria-disabled={index === images.length - 1} onClick={() => { if (index < images.length - 1) onIndex(index + 1); }}>›</button>
+        </div>
+        {img.description && <p className="text-xs text-fg-secondary break-words">{img.description}</p>}
+      </div>
+    </div>
+  );
+}

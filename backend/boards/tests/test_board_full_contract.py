@@ -230,6 +230,8 @@ _CARD_SPEC = {
     "updated_at": _FieldSpec((str,)),
     "last_moved_at": _FieldSpec((str,), nullable=True),
     "attachment_count": _FieldSpec((int,)),
+    # #2890: links on the card (CardReference), a subquery count.
+    "reference_count": _FieldSpec((int,)),
     "checklist_total": _FieldSpec((int,)),
     "checklist_done": _FieldSpec((int,)),
     # #445 (R3a): raw data for the card-face checklist suffix.

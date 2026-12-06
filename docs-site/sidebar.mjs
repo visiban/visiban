@@ -149,6 +149,7 @@ export const sidebar = [
         ['mcp-server', 'MCP Server'],
         ['mcp-demo-walkthrough', 'Ask Your Agent About the Demo'],
         ['card-links', 'Pull & Merge Request Links'],
+        ['links-and-files', 'Links and Files'],
         ['issue-board-lens', 'Issue Board Lens'],
       ]),
       {

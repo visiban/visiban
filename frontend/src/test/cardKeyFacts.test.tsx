@@ -26,6 +26,7 @@ vi.mock('../api/cards', () => ({
   deleteComment: vi.fn(),
   updateCard: vi.fn(),
   getCardAttachments: vi.fn().mockResolvedValue([]),
+  getCardReferences: vi.fn().mockResolvedValue([]),
   uploadCardAttachment: vi.fn(),
   deleteCardAttachment: vi.fn(),
   getChecklist: vi.fn().mockResolvedValue([]),
@@ -440,23 +441,24 @@ describe('CardDetail section counts (#1916)', () => {
   })
   const attachment = (id: number) => ({ id, filename: `f${id}.png`, size: 1024, url: `/f/${id}`, uploaded_by: alex, uploaded_at: '2026-01-01T00:00:00Z' })
 
-  it('hides the Attachments count while loading, then shows it, zero included', async () => {
+  it('hides the Links and files count while loading, then shows it, zero included', async () => {
     let resolve!: (v: unknown[]) => void
     ;(getCardAttachments as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
     render(<CardDetail {...baseProps()} />)
-    expect(screen.queryByTestId('card-section-count-attachments')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('links-files-count')).not.toBeInTheDocument()
     await act(async () => { resolve([]) })
-    expect(await screen.findByTestId('card-section-count-attachments')).toHaveTextContent('0')
+    expect(await screen.findByTestId('links-files-count')).toHaveTextContent('0')
   })
 
-  it('updates the Attachments count live after a delete', async () => {
+  it('updates the Links and files count live after a remove', async () => {
     ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([attachment(1), attachment(2)])
     ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValue(undefined)
     render(<CardDetail {...baseProps()} />)
     expect(await screen.findByText('f1.png')).toBeInTheDocument()
-    expect(screen.getByTestId('card-section-count-attachments')).toHaveTextContent('2')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete attachment f1.png' }))
-    await waitFor(() => expect(screen.getByTestId('card-section-count-attachments')).toHaveTextContent('1'))
+    expect(screen.getByTestId('links-files-count')).toHaveTextContent('2')
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for f1.png' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    await waitFor(() => expect(screen.getByTestId('links-files-count')).toHaveTextContent('1'))
   })
 
   it('shows "Relations 0" for an editor once loaded, and leaves the Checklist header alone', async () => {

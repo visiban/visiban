@@ -18,7 +18,7 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/boards/
 |---|---|
 | [Authentication](authentication.md) | Login, logout, OAuth flows, session auth, Personal Access Tokens (PATs), WebSocket tickets |
 | [Boards API](boards.md) | Boards, columns, swimlanes, labels, board member management, and board export/import (including Trello import, since 1.2) |
-| [Cards API](cards.md) | Cards, move endpoint, comments, attachments, checklists, and activity |
+| [Cards API](cards.md) | Cards, move endpoint, comments, attachments, links, checklists, and activity |
 | [Groups API](groups.md) | Groups, subgroups, group members, and invite links |
 | [Notifications API](notifications.md) | List unread notifications, mark as read, and get unread count |
 | [Admin API](admin.md) | Site settings, the instance-admin action log, users, and invite links — site admin only |
@@ -193,6 +193,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 | `GET /groups/{id}/descendant-boards/` | Bare JSON array, not paginated and **not bounded**: it returns every board in the group's subtree that the caller can access, which for a top-level group can be the whole organization. Use `GET /groups/{id}/descendant-boards/paged/` for bounded pages |
 | `GET /groups/{id}/members/`, `GET /groups/{id}/subgroups/`, `GET /groups/{id}/boards/` | Bare JSON array, not paginated and **not bounded**: `members` includes every inherited ancestor member, so a subgroup under a large root returns the root's whole membership, and `boards` can be every board in a flat organization. Use the `/paged/` sibling of each (since 1.3: `members/paged/`, `subgroups/paged/`, `boards/paged/`) for `{count, offset, page_size, results}` pages. See [Groups API](groups.md) |
 | `GET /boards/{id}/cards/{card_id}/movements/`, `activities/`, `comments/`, `attachments/` | Bare JSON array of every row by default. Since 1.3, optional `limit` (max 200) and `offset`, and `X-Total-Count` / `X-Truncated` headers on every response. See [Cards API](cards.md#paging-a-cards-history-lists) |
+| `GET /boards/{id}/cards/{card_id}/references/` | Bare JSON array, unpaginated; the card is capped at `REFERENCE_MAX_PER_CARD` links (default 100). Since 1.3 |
 | `GET /boards/{id}/invite-links/`, `GET /admin/invite-links/` | Bare JSON array: every pending invite plus at most the 50 most recent past ones. Since 1.3, `X-Total-Count` counts every invite and `X-Truncated` is `true` when older past ones were left out |
 | `GET /groups/{id}/invite-links/` and `GET /groups/{id}/labels/` | Bare JSON array, not paginated and not capped. Invite links hold at most 5 active shareable links and 50 pending emailed invites per group, but also every consumed or expired link, so the list grows with use; labels grow only as admins add them. Since 1.3, `GET /groups/{id}/invite-links/paged/` and `GET /groups/{id}/labels/paged/` return the same rows in the standard envelope |
 | Small, bounded lists (board saved filters; `GET /users/` (search, capped at 10 rows); sample boards and templates; notifications; personal access tokens; connected accounts; a card's checklist and relations) | Bare JSON array, not paginated |

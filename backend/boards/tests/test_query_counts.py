@@ -28,7 +28,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User, get_maintenance_state
 from boards.models import (
-    Board, BoardMembership, Card, CardAttachment, CardChecklist, CardParentLink,
+    Board, BoardMembership, Card, CardAttachment, CardChecklist, CardParentLink, CardReference,
     CardMovement, Column, CustomFieldDefinition, CustomFieldSet, Label, Swimlane,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
@@ -45,7 +45,7 @@ def _make_board(owner):
 def _seed_board(owner, n_cols=5, n_lanes=5, cards_per_cell=2):
     """Create a board with n_cols × n_lanes × cards_per_cell cards.
 
-    Each card has 1 label, 1 attachment, 2 checklist items, and 1 movement
+    Each card has 1 label, 1 attachment, 1 link (#2890), 2 checklist items, and 1 movement
     so the serializer's method fields always have data to resolve.
     """
     board = _make_board(owner)
@@ -73,6 +73,9 @@ def _seed_board(owner, n_cols=5, n_lanes=5, cards_per_cell=2):
                 CardAttachment.objects.create(
                     card=card, uploaded_by=owner,
                     filename="f.txt", file="attachments/f.txt", size=1,
+                )
+                CardReference.objects.create(
+                    card=card, created_by=owner, url="https://example.com/doc", title="Doc",
                 )
                 CardChecklist.objects.create(card=card, text="a", is_checked=False, position=0)
                 CardChecklist.objects.create(card=card, text="b", is_checked=True, position=1)
@@ -149,7 +152,7 @@ class CardListQueryCountTests(TestCase):
     # prefetch to `_card_queryset()`. That is one more query for the whole
     # page, not one per card — `test_card_list_budget_scales_with_cards` below
     # is what pins the difference, and it is unchanged.
-    BUDGET = 15  # +1 #1922: dimension_plans prefetch (constant);
+    BUDGET = 14  # -1 #2890: attachment_count is a subquery annotation, not a prefetch; +1 #1922: dimension_plans prefetch (constant);
 
     def setUp(self):
         self.user = User.objects.create_user(username="u", password="x")
@@ -221,7 +224,7 @@ class BoardFullQueryCountTests(TestCase):
     # second time anywhere in this serialization. The budget here cannot
     # detect a regression of that prefetch being removed; BoardForUserPrefetchTests
     # below asserts the prefetch cache directly for that reason.
-    BUDGET = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    BUDGET = 24  # -1 #2890: attachment_count/reference_count are subquery annotations, not a prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u2", password="x")
@@ -994,8 +997,10 @@ class ParkedPrefetchQueryCountTests(TestCase):
     # two pin that the optimization is actually applied. (Asserting on CPU time
     # instead would be flaky.)
 
+    # Attachments are no longer prefetched at all (#2890): attachment_count
+    # and reference_count are subquery annotations (see
+    # test_item_counts_are_annotated_not_prefetched below).
     PARKED_ATTRS = (
-        "_prefetched_attachments",
         "_prefetched_checklist_items",
         "_prefetched_custom_field_values",
         "_prefetched_labels",
@@ -1014,6 +1019,17 @@ class ParkedPrefetchQueryCountTests(TestCase):
                     "readers fall back to the manager's per-call queryset "
                     "clone that #1212 removed from /full/.",
                 )
+
+    def test_item_counts_are_annotated_not_prefetched(self):
+        """#2890: the two counts ride the main SELECT; no attachment rows load."""
+        from boards.serializers import _card_queryset
+
+        cards = list(_card_queryset(Card.objects.filter(board=self.board)))
+        self.assertTrue(cards)
+        for card in cards:
+            self.assertEqual(card._attachment_count, 1)
+            self.assertEqual(card._reference_count, 1)
+            self.assertNotIn("_prefetched_attachments", card.__dict__)
 
     def test_public_get_cards_parks_relations_on_plain_lists(self):
         from boards import serializers as board_serializers
@@ -1047,6 +1063,7 @@ class ParkedPrefetchQueryCountTests(TestCase):
         card = Card.objects.filter(board=self.board).first()
         data = CardSerializer(card, context={"board": self.board}).data
         self.assertEqual(data["attachment_count"], 1)
+        self.assertEqual(data["reference_count"], 1)  # #2890: one query each on the cold path
         self.assertEqual((data["checklist_total"], data["checklist_done"]), (2, 1))
         self.assertIsNotNone(data["last_moved_at"])
         self.assertEqual(
@@ -1250,7 +1267,7 @@ class IsStaleAnnotationQueryCountTests(TestCase):
     the full/ query count does not grow when is_stale-affecting cards are added.
     """
 
-    BUDGET = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    BUDGET = 24  # -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_stale", password="x")
@@ -1539,7 +1556,7 @@ from boards.models import Notification  # noqa: E402  -- below the fixtures inte
 class ArchivedCardsQueryCountTests(TestCase):
     """GET /api/boards/{id}/cards/archived/ must not issue per-card queries."""
 
-    BUDGET = 15  # +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
+    BUDGET = 14  # -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); Mirrors CardListQueryCountTests.BUDGET plus headroom for the archived flag.
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_arch", password="x")
@@ -1826,7 +1843,7 @@ class CardMutationQueryCountTests(TestCase):
     BUDGET_CREATE = 43              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
     # +1 on update (#1587): update_card locks the card row before the write so
     # a concurrent hard delete cannot be undone by save()'s INSERT fallback.
-    BUDGET_UPDATE = 36              # +1 #2654: announce_child_shown_changed reads the card's parent links on a title or assignee change (none on a parent tier); measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)
+    BUDGET_UPDATE = 34              # -2 #2890: attachment_count is a subquery annotation, no prefetch on either _card_queryset read; +1 #2654: announce_child_shown_changed reads the card's parent links on a title or assignee change (none on a parent tier); measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)
     # +1 on a column change (#2210): the one CardParentLink lookup that finds
     # the moved card's parent so its board gets the ids-only
     # card.children_changed ping. Constant: one query whatever the card.
@@ -1962,8 +1979,8 @@ class CardMutationQueryCountTests(TestCase):
             # + the board row FOR SHARE and the label_ids re-read (#1632)
             # - the two movements prefetches (card fetch + response re-fetch)
             # that last-move subquery annotations replaced (#1883).
-            len(ctx), 36,  # +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board; +1 #2654: announce_child_shown_changed reads its parent links (a title change, on a board that is not a parent tier)
-            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 36. "
+            len(ctx), 34,  # -2 #2890: no attachments prefetch on the two _card_queryset reads; +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board; +1 #2654: announce_child_shown_changed reads its parent links (a title change, on a board that is not a parent tier)
+            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 34. "
             "If this grew by exactly one, check for a reader that fell back "
             "from a to_attr-parked list to the manager's .all() (#1223); if "
             "it is a legitimate change, re-measure and move this number in "

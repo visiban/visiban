@@ -1651,12 +1651,31 @@ class CardActivity(models.Model):
         DIMENSION_OWNER_CHANGED = "dimension_owner_changed", "Dimension owner changed"
         DIMENSION_NEXT_ACTION_CHANGED = "dimension_next_action_changed", "Dimension next action changed"
         DIMENSION_TARGET_DATE_CHANGED = "dimension_target_date_changed", "Dimension target date changed"
+        # #2890: links (``CardReference``) and file details. ``item_text`` is
+        # the item's title at write time (the file name for an untitled file).
+        # Added rows also carry it in ``to_value``, removed rows in ``from_value``
+        # (what the timeline labels read). ``*_changed`` rows are one per
+        # changed part, with from/to as ``<part>: <value>``, where part is
+        # ``title``, ``description``, ``url`` or ``pinned`` (value ``yes``/``no``),
+        # so the history says which part changed without a column of its own.
+        # ATTACHMENT_ADDED / ATTACHMENT_DELETED above are written since #2890 too.
+        REFERENCE_ADDED = "reference_added", "Link added"
+        REFERENCE_REMOVED = "reference_removed", "Link removed"
+        REFERENCE_CHANGED = "reference_changed", "Link changed"
+        ATTACHMENT_CHANGED = "attachment_changed", "Attachment changed"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
-    # ``custom_field_changed``. The timeline endpoint sends ``item_text`` and
+    # ``custom_field_changed``, the link or file title on the #2890 rows. The
+    # timeline endpoint sends ``item_text`` and
     # JSON import keeps it only for these; defined once so the copies can't drift.
     ITEM_TEXT_EVENT_TYPES = frozenset({
+        EventType.ATTACHMENT_ADDED,
+        EventType.ATTACHMENT_DELETED,
+        EventType.ATTACHMENT_CHANGED,
+        EventType.REFERENCE_ADDED,
+        EventType.REFERENCE_REMOVED,
+        EventType.REFERENCE_CHANGED,
         EventType.CHECKLIST_ITEM_ASSIGNED,
         EventType.CHECKLIST_ITEM_DUE_CHANGED,
         EventType.CUSTOM_FIELD_CHANGED,
@@ -2010,10 +2029,117 @@ class CardAttachment(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # #2890: details shown in the card's "Links and files" list. All nullable
+    # or db_default, so an older release's INSERT (which names none of them)
+    # still works during a rolling upgrade. ``title`` NULL means "show the
+    # file name". ``pinned_at`` NULL means not pinned; the client sorts pinned
+    # items first by it.
+    title = models.CharField(
+        max_length=200,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
+    description = models.CharField(
+        max_length=500,  # pragma: no mutate -- schema constant (migration-check)
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+        default="",
+        db_default="",
+    )
+    pinned_at = models.DateTimeField(null=True, blank=True)
+
+    class Source(models.TextChoices):
+        """How the file reached the card (#2890). Paste and drop land in #2895."""
+        UPLOAD = "upload", "Upload"
+        PASTE = "paste", "Paste"
+        DESCRIPTION = "description", "Description"
+        COMMENT = "comment", "Comment"
+
+    source = models.CharField(
+        max_length=16,  # pragma: no mutate -- schema constant (migration-check)
+        choices=Source.choices,
+        default=Source.UPLOAD,
+        db_default=Source.UPLOAD,
+    )
+    # Same meaning as CardActivity.imported_from_username (#1675).
+    imported_from_username = models.CharField(
+        max_length=150,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
+    # Hex SHA-256 of the stored bytes, written on upload since #2890 so a later
+    # paste or import can recognize the same file. NULL on older rows.
+    content_sha256 = models.CharField(
+        max_length=64,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
 
     class Meta:
         db_table = "card_attachments"
         ordering = ["-uploaded_at"]
+
+
+def validate_reference_url(value):
+    """Referenced by the #2890 migration — do not rename or remove.
+
+    ``CardReference.url`` rule: exactly ``validate_external_ref_url`` (absolute
+    http(s), a host, no credentials, backslashes or invisible characters). A
+    module-level wrapper because that validator is defined further down this
+    module, after the class body that needs it.
+    """
+    validate_external_ref_url(value)
+
+
+class CardReference(models.Model):
+    """A general link on a card: a URL with a title and optional description (#2890).
+
+    Named "reference", never "link": "card links" means the parent/child
+    relationship (``CardParentLink``, ``boards/services/card_links.py``), and
+    the transport parity test fails any MCP or export key with a ``link``
+    segment. Kept apart from ``CardAttachment`` because that model, the media
+    view, the quota and ``purge_orphaned_attachments`` all assume a stored file.
+
+    Nothing about the URL is fetched or stored server-side beyond the URL
+    itself (security invariant 15): the client recognizes the provider from the
+    URL. ``url`` uses the ``external_ref`` validator, since it renders as an href.
+    """
+
+    # No separate card_id index: cardref_card_created_idx (card, created_at) leads with it.
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="references", db_index=False)
+    url = models.CharField(
+        max_length=2048,  # pragma: no mutate -- schema constant (migration-check)
+        validators=[validate_reference_url],
+    )
+    title = models.CharField(max_length=200)  # pragma: no mutate -- schema constant (migration-check)
+    description = models.CharField(
+        max_length=500,  # pragma: no mutate -- schema constant (migration-check)
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+        default="",
+        db_default="",
+    )
+    pinned_at = models.DateTimeField(null=True, blank=True)
+    position = models.PositiveIntegerField(default=0, db_default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",  # pragma: no mutate -- schema constant (migration-check)
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    imported_from_username = models.CharField(
+        max_length=150,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
+
+    class Meta:
+        db_table = "card_references"
+        ordering = ["created_at", "pk"]
+        indexes = [
+            models.Index(fields=["card", "created_at"], name="cardref_card_created_idx"),
+        ]
+
+    def __str__(self):
+        return self.title
 
 
 @receiver(post_delete, sender=CardAttachment, dispatch_uid="boards_remove_deleted_attachment_file")
