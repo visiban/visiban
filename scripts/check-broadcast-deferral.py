@@ -207,6 +207,13 @@ NO_BROADCAST_BY_DESIGN: dict[str, str] = {
 # Fan-outs that legitimately call an emit function inside a loop, because the
 # loop iterates over *channels* rather than over rows on one channel.
 LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
+    "backend/boards/views/boards.py::BoardViewSet._broadcast_limit_rows": (
+        "One column.updated / swimlane.updated per column or lane whose limit a "
+        "weight-limits switch or removal changed (#2894), each with that row's own "
+        "payload (the shape the column and swimlane PATCH views send, which the "
+        "client merges by uid), to the one board channel. Bounded by the board's "
+        "columns and lanes that carry a weight limit; one admin action, not a hot path."
+    ),
     "backend/boards/views/field_sets.py::CustomFieldSetViewSet._broadcast_affected": (
         "One field_set.updated per other set a membership write took fields from "
         "(#2570). All frames go to the one board channel with that set's own "
