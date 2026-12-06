@@ -45,7 +45,7 @@ Top to bottom:
 1. App header (Row 1): the menu button (opens the navigation drawer, `[`), the breadcrumb rooted at "Home" whose last crumb is the page's only `h1` (on a board, a button with the board name and a chevron that opens the board switcher), star, board status pill, board search, notifications, account. There is no sidebar (#2473): navigation is the on-demand drawer described in `frontend/ui-conventions/shell-and-navigation.md` § App shell.
 2. Board toolbar (Row 2): view tabs on the left; Filter, View, Activity, overflow menu and the connection status on the right.
 3. Filter chip row: only when a filter is active.
-4. Show chips, with the board totals and "Collapse all lanes" on the right.
+4. Show chips (desktop: in the toolbar row since #2926, see § Toolbar and header), with the board totals and "Collapse all lanes" on the right.
 5. Column headers, one grid row.
 6. One section per swimlane: a header band, then one cell per column.
 
@@ -246,7 +246,7 @@ Screenshot: `components.png`, "Cells and drag and drop".
 ## Keyboard
 
 - No new shortcut keys. Existing board shortcuts and the command palette keep working.
-- Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order. *(Superseded by #2926 on desktop: see § Toolbar and header.)*
+- Tab order: toolbar (desktop: mode switch, Lanes, Show chips and Clear, Collapse all, Filters, View; below 1280px the chips follow View), filter chip row, column header add buttons, then per lane: collapse toggle, Details, cards in column order and, inside a split stage, sub-column order. *(Superseded by #2926 on desktop: see § Toolbar and header.)*
 - Enter or Space on a card opens the detail panel, Shift+Enter opens the editable summary; Escape closes it and returns focus to the card.
 - The existing keyboard move path gains sub-columns as stops between columns.
 - Every click target here has keyboard parity (§ Click handlers need keyboard parity).

@@ -46,7 +46,7 @@ Click the chevron on the band to collapse a swimlane and save vertical space. Wh
 - While a filter is active, the strip counts only the matching cards, and a column with matches pulses (unless you prefer reduced motion).
 - A calm row-limit line is hidden, and an over-limit one stays.
 - The **⋮** menu, drag handle and focus-mode crosshair remain.
-- Click the chevron again to expand and restore full card visibility. Collapse state is saved per user per board, as before. **Collapse all** and **Expand all** for swimlanes live in the toolbar's **View** menu (**Collapse all** and **Expand all** under swimlanes), and the **Show** row has a matching [**Collapse all lanes** button](cards.md#show-chips).
+- Click the chevron again to expand and restore full card visibility. Collapse state is saved per user per board, as before. **Collapse all** and **Expand all** for swimlanes live in the toolbar's **View** menu (**Collapse all** and **Expand all** under swimlanes), and the toolbar row has a matching [**Collapse all lanes** button](cards.md#show-chips).
 
 Admins can double-click the swimlane band, or choose **Edit swimlane…** from its **⋮** menu, to open the Edit Swimlane modal.
 
@@ -133,7 +133,7 @@ Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Ea
 - **Add card checks only this board.** Add card (the cell input and the phone composer) pre-assigns the first team member who can be assigned on the lane's own board. It does not skip someone who can't open a child board this lane's parents use: the card being added lives on this board, and a child board only matters later, for Add child. Add child does skip them (above), and Edit Swimlane flags them (below), so the gap is visible before it matters.
 - **Warning in Edit Swimlane.** A team member who can't be assigned on a child board this lane's parents use (the boards its parent cards already have children on, and the board's default child board) is flagged with a dashed warning border and "No access to Delivery: skipped on new children". A board you can't open yourself is counted, not named. Remove them, or give them access to that board, to clear it.
 - **Deactivated people.** A deactivated person who is still on a lane team is marked "Deactivated: remove to save the team". They are never pre-assigned, and a change to the team can't be saved until they are removed (one click on **Remove**).
-- **On the lane band.** The team is not on the band itself. It is the first row behind the band's toggle, and is not counted in **Show N more**: "Default team: Mia Reyes, Dan Kovacs".
+- **On the lane band.** The team is not on the band itself. It is the first row in the band's **Details** panel: "Default team: Mia Reyes, Dan Kovacs".
 
 - **Leaving the board.** Removing someone from the board, in the app or in the Django admin, removes them from every lane team on it. Someone who loses access another way (a group change, or becoming a viewer) keeps their id in the lane's team in the API until someone edits that team; the Edit Swimlane modal hides them in the meantime, and neither Add card nor Add child pre-assigns or notifies them.
 

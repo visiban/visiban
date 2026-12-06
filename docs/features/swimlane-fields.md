@@ -10,7 +10,7 @@ Board admins define typed fields on rows in **Board Settings → Swimlane fields
 
 Swimlane fields are a separate per-board schema from [card fields](custom-fields.md). They use the same seven [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select swimlane field shows up to three of its picks on the band, wrapping onto further lines.
 
-**By the numbers:** up to **30 swimlane fields** (*changed in 1.3*). The band shows the Band fields; the rest sit behind **Show N more**. A board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13) yet treats the first two as Band and the rest as Details.
+**By the numbers:** up to **30 swimlane fields** (*changed in 1.3*). On a desktop board the lane band is one line (name, **Details**, overdue and stale counts) and every field is listed in the **Details** panel, Band fields first; on a phone the Band fields stay on the lane header. A board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13) yet treats the first two as Band and the rest as Details.
 
 **Filtering:** every swimlane field type can hide lanes from the board, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value); see [Text operators and wildcards](filtering.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
 
@@ -41,29 +41,29 @@ Each row of the Swimlane fields tab has a **Show** control with three options:
 
 | Option | Where the field shows | Limit |
 |---|---|---|
-| **Band** | On the lane band, beside the lane name | Up to **6** fields |
-| **Details** | Behind the band's **Show N more** toggle | The **up to** value |
+| **Band** | First in the lane's **Details** panel; on a phone, beside the lane name | Up to **6** fields |
+| **Details** | In the lane's **Details** panel, after the Band fields | The **up to** value |
 | **Hidden** | Under **Hidden on band**, last in the lane details | No limit |
 
 **Yes, but:**
 
-- **Band:** a board you have not changed has 2. When 6 are marked, **Band** is disabled on every other row ("The band holds 6 fields. Move one to Details first."). Each screen shows only [as many as fit](#band-fit).
+- **Band:** a board you have not changed has 2. When 6 are marked, **Band** is disabled on every other row ("The band holds 6 fields. Move one to Details first."). A phone shows only [as many as fit](#band-fit) on the lane header.
 - **Details:** the **In lane details** summary sets the limit with the **up to** select (4, 6, 9, 12 or 16; default 6). When the details are full, **Details** is disabled the same way. A limit below the number of fields already in Details can't be chosen.
 - **Hidden:** the field leaves the band and the details count, but everyone who can see it can still read it. Whatever its Show setting, every field can be searched and used in filters, and stays in exports.
 - **Admin-only fields** are left out of the band, the details, the Hidden on band group and every count for members and viewers.
 
-Two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full each tier is, **Find a field** narrows the list, and the **Preview** at the bottom shows a band built from the current settings. Dragging sets the order within each tier and, once a board has explicit tiers, never moves a field between tiers.
+Two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full each tier is, **Find a field** narrows the list, and the **Preview** at the bottom shows a desktop lane built from the current settings (name and **Details**, with the Band fields listed first in the panel; phones still show Band fields on the lane header). Dragging sets the order within each tier and, once a board has explicit tiers, never moves a field between tiers.
 
 *Changed in 1.3:* a board whose fields have no Show setting still has these tiers:
 
-- The first two fields are Band and the rest Details, with **Show N more**, **Hidden on band**, the counts and the **Manage swimlane fields** link.
+- The first two fields are Band and the rest Details, with the **Details** toggle, **Hidden on band**, the counts and the **Manage swimlane fields** link.
 - When the Details fields would not fit the details limit, the limit grows to the smallest choice that holds them (4, 6, 9, 12 or 16), and only fields past 2 + 16 go to Hidden. A limit an admin set higher is kept.
 - Tiers come from position here, so dragging can move a field between Band and Details.
 - The first change to a Show setting, the details limit or the field list records the setting for every field, and the grown limit, so the board looks the same before and after.
 
 <a id="band-fit"></a>
 
-**How many Band fields fit.** The width of the board decides, and every lane shows the same number:
+**How many Band fields fit.** This applies to the phone lane header, where the Band fields sit beside the lane name. The width of the board decides, and every lane shows the same number:
 
 | Board width | Band fields shown |
 |---|---|
@@ -73,21 +73,21 @@ Two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full 
 | 1800px to 1959px | 5 |
 | 1960px and wider | 6 |
 
-Fields that do not fit show first in the lane details, behind **Show N more**, and are counted in N. Nothing is changed or saved when this happens. A lane showing more than two Band fields keeps to one line, shortening long values and names to fit; with two or fewer, the band wraps onto a second line instead. When you have marked more than your screen shows, the summary bar says how many fit.
+On a phone, fields that do not fit show first in the lane details. Nothing is changed or saved when this happens. On a desktop board the band is one line and every Band field is listed first in the **Details** panel, so none are left out.
 
 !!! note "Upgrades and mixed versions"
     An older Visiban server rejects a JSON import with 3 or more Band fields. During a rolling upgrade, a server still on the old version answers `400` to a Show change on a board that already has 3 or more. A browser tab opened before the upgrade shows only two Band fields until it is reloaded.
 
 ### Swimlane fields in the lane band
 
-A swimlane's header is a full-width [band](swimlanes.md#swimlanes). It shows the Band fields inline (the first **two** by default) as `Label value` pairs, right after the name, in the order set on the Swimlane fields tab.
+On a desktop board a swimlane's header is a full-width [band](swimlanes.md#swimlanes) of one line: the lane name, a **Details** toggle, and the overdue and stale counts. The Band fields are not on it; they are the first rows of the **Details** panel. On a phone the header shows the Band fields inline (the first **two** by default) as `Label value` pairs, right after the name, in the order set on the Swimlane fields tab.
 
-- **Show N more** sits after them. N counts the Details and Hidden fields you can see, set or not, plus any Band fields that [do not fit](#band-fit); the lane's default team is not counted.
-- **The details grid** opens on its own line inside the band: one row per Details field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. Then comes the **Hidden on band** group. The grid always shows field names.
-- **Open,** the button reads **Hide details**, and a footer reads, for example, `4 in details · 2 hidden on band`. A zero count is left out (`4 in details` alone, or `2 hidden on band` alone), and with both at zero there is no count text.
+- **Details** opens the panel under the band; the toggle reads **Details** whether open or closed, and its state is announced to screen readers. The panel lists the Band fields first, then the Details fields.
+- **The details grid** opens in the panel under the band: one row per Details field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. Then comes the **Hidden on band** group. The grid always shows field names.
+- **Open,** a footer reads, for example, `4 in details · 2 hidden on band`. A zero count is left out (`4 in details` alone, or `2 hidden on band` alone), and with both at zero there is no count text.
 - **Admins** also get a **Manage swimlane fields** link under the open details.
 - **Screen readers** hear the button's expanded or collapsed state and "Not set" for an empty value.
-- **Density and layout:** the band shows the same fields at every card density, under the Classic preset too, and keeps them when the lane is collapsed. The phone layout shows the same tiers in one column.
+- **Density and layout:** the lane shows the same fields at every card density, under the Classic preset too, and keeps its band when the lane is collapsed. The phone layout shows the Band fields on the lane header and the rest in one column.
 
 *Changed in 1.3:* swimlane fields are not pinned. Each field's **Show** control chooses what is on the band. A field's `show_on_row` value is kept in the API but has no effect on the board.
 
@@ -175,4 +175,4 @@ Field sets travel with JSON export and import.
 
 ## Where lane fields show on the board
 
-The lane band is one line, so lane fields are not on the band itself. Open **Details** on the band to see them: fields set to **Band** come first, then the **Details** fields and the fields hidden on the band. Before #2926, Band fields sat on the band; they now sit at the top of the Details panel.
+On a desktop board the lane band is one line, so lane fields are not on the band itself. Open **Details** on the band to see them: fields set to **Band** come first, then the **Details** fields and the fields hidden on the band. On a phone the Band fields still sit on the lane header.
