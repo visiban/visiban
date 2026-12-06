@@ -186,8 +186,15 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     }
     onClose();
   }, 30);
-  useEffect(() => () => {
-    (findBoardCardElement(card.id) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR))?.focus();
+  useEffect(() => {
+    const panel = panelRef.current;
+    return () => {
+      // Never over a control the user just clicked elsewhere (the click-catcher lets that click work): restore
+      // only when focus was inside the summary or lost.
+      const active = document.activeElement;
+      if (active && active !== document.body && !panel?.contains(active)) return;
+      (findBoardCardElement(card.id) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR))?.focus();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- card.id is fixed for this instance (`key={card.id}`)
   }, []);
   const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect } | null>(null);
@@ -632,7 +639,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                     <button
                       type="button"
                       data-testid={`summary-edit-${definition.id}`}
-                      aria-label={`Edit ${definition.name}`}
+                      aria-label={`${definition.name}: ${value === null ? "Not set" : value}, edit`}
+                      {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
                         setQuickEdit({ fieldId: definition.id, rect: e.currentTarget.getBoundingClientRect() });

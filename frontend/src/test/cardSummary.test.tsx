@@ -819,3 +819,15 @@ describe('CardSummary — editable pinned fields', () => {
     expect(screen.getByRole('button', { name: /^Move to/ })).toBeInTheDocument()
   })
 })
+
+describe('CardSummary — focus and names (#2892)', () => {
+  it('does not take focus back from a control the user focused elsewhere on close', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    const { unmount } = render(<CardSummary {...{ card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn() }} />)
+    input.focus()
+    unmount()
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+})

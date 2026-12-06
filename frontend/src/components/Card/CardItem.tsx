@@ -1221,7 +1221,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         </button>
       )}
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
-        {arrived && <span data-testid="card-arrival" className="mb-0.5 mr-1 inline-block text-xs font-semibold text-info">Moved</span>}
+        {arrived && <span data-testid="card-arrival" className="pointer-events-none absolute right-8 top-[7px] text-xs font-semibold text-info">Moved</span>}
         {/* The title keeps clear of the card-face overlay controls. Summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A
