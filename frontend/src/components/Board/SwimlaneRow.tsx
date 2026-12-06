@@ -211,7 +211,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const extraFieldsId = useId();
 
   // #2439 / #2658: every board renders through the tiers. The band shows its Band fields (as many
-  // as `bandSlots` fit, #2663), and "Show N more" opens the Details grid plus Hidden on band
+  // as `bandSlots` fit, #2663), and "Details opens the Details grid plus Hidden on band
   // (N = details + hidden the viewer may see). A board with no tiers set resolves them by
   // position (`resolveLaneTiers`), so it no longer keeps the pre-#2439 "N fields" grid.
   const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
@@ -396,7 +396,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           data-testid="swimlane-band"
           data-lane-outlined={outlined || undefined}
           data-no-pan
-          // A double-click on a control inside the band (rename input, chevron, Show N more, icons) is
+          // A double-click on a control inside the band (rename input, chevron, Details, icons) is
           // that control's own gesture, never "open Edit Swimlane".
           onDoubleClick={isAdmin ? (e) => { if (!(e.target as HTMLElement).closest("button, input, a, [role=button]")) setEditing(true); } : undefined}
         >
@@ -422,7 +422,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <button type="button"
             data-tour-step="swimlane-collapse"
             onClick={onToggleCollapse}
-            className="relative text-fg-secondary hover:text-fg transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+            className="relative inline-flex items-center justify-center w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 text-fg-secondary hover:text-fg transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
             aria-expanded={!collapsed}
             aria-label={collapsed ? `Expand ${swimlane.name}` : `Collapse ${swimlane.name}`}
             title={collapsed ? `Expand ${swimlane.name}` : `Collapse ${swimlane.name}`}

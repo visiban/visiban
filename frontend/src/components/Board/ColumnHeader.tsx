@@ -390,6 +390,17 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               </span>
             )
           )}
+          {/* #2926 ux-review: the hover-reveal kebab anchors to the END OF THE NAME (a zero-width anchor between
+              the name and the stats), so revealing it covers only the truncatable name, never the stats. */}
+          {isAdmin && (
+            <div className="relative w-0 h-full shrink-0">
+          {isAdmin && (
+              <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
+                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
+              </div>
+            )}
+            </div>
+          )}
           {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
@@ -495,11 +506,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               would otherwise drop the wrapper back to zero width mid-use). Fixed w-7 holds the 28px trigger.
               Stays shown while its menu is open (aria-expanded), on focus, and on no-hover devices. bg-surface
               masks the name's ellipsis beneath it. right = 24px "+" + 6px gap (relative to line 1). */}
-          {isAdmin && (
-            <div className="absolute right-[30px] top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
-              <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
-            </div>
-          )}
           {nameShown && !renaming && (
             <div
               id={tooltipId}

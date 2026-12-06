@@ -4432,6 +4432,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
               {filtersAndView}
             </div>
+            {/* `min-[1280px]` must stay a literal for Tailwind; keep it equal to BOARD_TOOLBAR_WIDE_PX. */}
             <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
             {!toolbarWide && quickFiltersShown && (
               <div data-testid="board-toolbar-second-line" className="basis-full flex items-center gap-2 flex-wrap">

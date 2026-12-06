@@ -259,7 +259,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       title={toolbar ? [toolbarText, rule].filter(Boolean).join(". ") : rule || undefined}
       onClick={() => setOpen((v) => !v)}
       className={toolbar
-        ? `inline-flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded border max-w-[13rem] shrink-0 transition motion-reduce:transition-none ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
+        ? `inline-flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded border max-w-[16rem] shrink-0 transition motion-reduce:transition-none ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
           sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`
         : `border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${

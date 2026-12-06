@@ -473,3 +473,15 @@ describe('ColumnHeader name wrap state on the admin rename path (#2646)', () => 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })
+
+describe('ColumnHeader kebab reveal (#2926 ux-review)', () => {
+  it('anchors the admin kebab after the name, outside the stats, so revealing it never covers them', () => {
+    renderHeader({ isAdmin: true })
+    const reveal = screen.getByTestId('column-kebab-reveal')
+    const stats = screen.getByTestId('column-stats')
+    expect(reveal.contains(stats)).toBe(false)
+    // The zero-width anchor sits between the name and the stats.
+    expect(reveal.parentElement!.nextElementSibling).toBe(stats)
+    expect(reveal.className).toContain('right-0')
+  })
+})
