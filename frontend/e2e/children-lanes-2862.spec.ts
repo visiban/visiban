@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL } from './fixtures/board'
 
