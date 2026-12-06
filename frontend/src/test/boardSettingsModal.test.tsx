@@ -4406,6 +4406,17 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
   })
 
   describe('Find a setting', () => {
+    it('only sets aria-controls while the results node exists (#2469)', async () => {
+      const user = userEvent.setup()
+      mount({ initialTab: 'display' })
+      const box = screen.getByRole('searchbox', { name: 'Find a setting' })
+      expect(box).not.toHaveAttribute('aria-controls')
+      await user.type(box, 'export')
+      const id = box.getAttribute('aria-controls')
+      expect(id).toBe('board-settings-find-results')
+      expect(document.getElementById(id!)).not.toBeNull()
+    })
+
     it('lists matches for a setting label and jumps to its section on Enter', async () => {
       const user = userEvent.setup()
       mount({ initialTab: 'display' })
