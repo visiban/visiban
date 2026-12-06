@@ -276,7 +276,7 @@ Each link opens that topic's section on its own page.
 - <a id="card-density"></a>[Card density](cards.md#card-density)
 - <a id="show-chips"></a>[Show chips](cards.md#show-chips)
 - <a id="personal-density-override"></a>[Personal density override](cards.md#personal-density-override)
-- <a id="card-peek-sheet"></a>[Card peek sheet](cards.md#card-peek-sheet)
+- <a id="card-peek-sheet"></a>[Card summary](cards.md#card-peek-sheet)
 - <a id="card-detail-panel"></a>[Card detail panel](cards.md#card-detail-panel)
 - <a id="card-peek"></a>[Card peek](cards.md#card-peek)
 - <a id="drag-and-drop"></a>[Drag and drop](cards.md#drag-and-drop)

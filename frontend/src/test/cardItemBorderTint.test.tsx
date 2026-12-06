@@ -82,11 +82,12 @@ describe('CardItem — urgency border tint (#977)', () => {
     expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
   })
 
-  it('current card keeps its primary ring while the priority suffix is still emitted', () => {
+  it('current overdue card keeps its danger border, adds the primary ring, and still emits the priority suffix (#2892)', () => {
     render(<CardItem card={makeCard({ due_date: OVERDUE, priority: 'medium' })} density="comfortable" current />)
     expect(face()).toHaveAttribute('aria-current', 'true')
-    expect(face().className).toContain('border-primary-emphasis')
-    expect(face().style.borderColor).toBe('')
+    expect(face().className).toContain('ring-primary-emphasis')
+    expect(face().className).not.toContain('border-primary-emphasis')
+    expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
     expect(screen.getByTestId('card-priority-sr')).toHaveTextContent('Priority: medium')
   })
 
