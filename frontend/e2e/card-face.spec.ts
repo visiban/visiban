@@ -126,7 +126,7 @@ test.describe('fine pointer: selection hit area (#2923)', () => {
       // probe just right of the box at the title's first line, and at the title's vertical middle
       const y = t.top + 8
       const el = document.elementFromPoint(box.right + 1, y)
-      return { reach, boxW: box.width, onTitle: !!el && (p === el || p.contains(el)), titleLeft: t.left, boxRight: box.right }
+      return { reach, boxW: cb.clientWidth, onTitle: !!el && (p === el || p.contains(el)), titleLeft: t.left, boxRight: box.right }
     }, BUSY.title)
     expect(r.reach.right).toBe(0)
     expect(r.reach.width).toBeCloseTo(r.boxW + 4, 0)
