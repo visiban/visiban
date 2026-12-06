@@ -55,8 +55,8 @@ vi.mock('../api/boards', () => ({
 vi.mock('../components/Card/NextActionPanel', () => ({ NextActionPanel: () => null }));
 
 vi.mock('../components/Card/ActivityTabPanel', () => ({
-  default: ({ focusFirstEntry }: { focusFirstEntry?: boolean }) => (
-    <div data-testid="activity-tab-panel" data-focus-first={String(!!focusFirstEntry)}>Activity</div>
+  default: ({ focusFirstEntry, excludeGroups }: { focusFirstEntry?: boolean; excludeGroups?: readonly string[] }) => (
+    <div data-testid="activity-tab-panel" data-focus-first={String(!!focusFirstEntry)} data-exclude={(excludeGroups ?? []).join(',')}>Activity</div>
   ),
 }))
 
@@ -277,18 +277,23 @@ describe('CardDetail', () => {
     expect(props.onClose).toHaveBeenCalledOnce()
   })
 
-  it('renders Details, Comments and History tabs (#967)', () => {
+  it('renders the Card and Comments and history tabs (#2905)', () => {
     render(<CardDetail {...defaultProps()} />)
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Details', 'Comments', 'History'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Card', 'Comments and history'])
     expect(screen.getByRole('tablist', { name: 'Card sections' })).toBeInTheDocument()
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
   })
 
-  it('switches to the History tab and shows the activity panel', async () => {
+  it('Comments and history shows the comment thread, then the history timeline without comments, then the composer (#2905)', async () => {
     render(<CardDetail {...defaultProps()} />)
-    await userEvent.setup().click(screen.getByRole('tab', { name: /^History/ }))
-    expect(screen.getByTestId('activity-tab-panel')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('tab', { name: /^Comments and history/ }))
+    const panel = screen.getByTestId('activity-tab-panel')
+    // The thread lists comments, so the timeline leaves the comment group out (no row twice).
+    expect(panel).toHaveAttribute('data-exclude', 'comment')
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument()
+    const composer = screen.getByTestId('mention-textarea')
+    expect(panel.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   describe('tabs (#967)', () => {
@@ -304,12 +309,12 @@ describe('CardDetail', () => {
     it('switches tab when a new tabRequest arrives for the open card (#967)', () => {
       const props = defaultProps()
       const { rerender } = render(<CardDetail {...props} />)
-      expect(screen.getByRole('tab', { name: /^Details/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
       rerender(<CardDetail {...props} tabRequest={{ tab: 'comments', n: 1 }} />)
-      expect(screen.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true')
-      fireEvent.click(screen.getByRole('tab', { name: /^Details/ }))
-      rerender(<CardDetail {...props} tabRequest={{ tab: 'history', n: 2 }} />)
-      expect(screen.getByRole('tab', { name: /^History/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+      fireEvent.click(screen.getByRole('tab', { name: 'Card' }))
+      rerender(<CardDetail {...props} tabRequest={{ tab: 'details', n: 2 }} />)
+      expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
     })
 
     it('shows the Children tab, with its count, only on a parent-tier board (#2209)', async () => {
@@ -318,7 +323,7 @@ describe('CardDetail', () => {
       rerender(<CardDetail {...defaultProps()} board={makeBoard({ cards_can_have_children: true })} />)
       expect(await screen.findByRole('tab', { name: 'Children, 2' })).toBeInTheDocument()
       const names = screen.getAllByRole('tab').map((t) => t.textContent)
-      expect(names[0]).toMatch(/^Details/)
+      expect(names[0]).toBe('Card')
       expect(names[1]).toMatch(/^Children/)
     })
 
@@ -350,10 +355,10 @@ describe('CardDetail', () => {
       rememberCardDetailTab('details')
     })
 
-    it('opens Details when a remembered Children tab has no tab on this board (#2209)', () => {
+    it('opens Card when a remembered Children tab has no tab on this board (#2209)', () => {
       rememberCardDetailTab('children')
       render(<CardDetail {...defaultProps()} />)
-      expect(screen.getByRole('tab', { name: /^Details/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
       rememberCardDetailTab('details')
     })
 
@@ -367,30 +372,39 @@ describe('CardDetail', () => {
     it('roves focus and selection with Left/Right/Home/End, wrapping at the ends', async () => {
       render(<CardDetail {...defaultProps()} />)
       const tab = (name: RegExp) => screen.getByRole('tab', { name })
-      expect(tab(/^Details/)).toHaveAttribute('tabindex', '0')
-      expect(tab(/^Comments/)).toHaveAttribute('tabindex', '-1')
-      tab(/^Details/).focus()
-      fireEvent.keyDown(tab(/^Details/), { key: 'ArrowRight' })
-      expect(tab(/^Comments/)).toHaveFocus()
-      expect(tab(/^Comments/)).toHaveAttribute('aria-selected', 'true')
-      expect(tab(/^Comments/)).toHaveAttribute('tabindex', '0')
-      fireEvent.keyDown(tab(/^Comments/), { key: 'End' })
-      expect(tab(/^History/)).toHaveFocus()
-      fireEvent.keyDown(tab(/^History/), { key: 'ArrowRight' })
-      expect(tab(/^Details/)).toHaveFocus()
-      fireEvent.keyDown(tab(/^Details/), { key: 'ArrowLeft' })
-      expect(tab(/^History/)).toHaveAttribute('aria-selected', 'true')
-      fireEvent.keyDown(tab(/^History/), { key: 'Home' })
-      expect(tab(/^Details/)).toHaveAttribute('aria-selected', 'true')
-      fireEvent.keyDown(tab(/^Details/), { key: 'a' })
-      expect(tab(/^Details/)).toHaveAttribute('aria-selected', 'true')
+      const CARD = /^Card$/
+      const ACTIVITY = /^Comments and history/
+      expect(tab(CARD)).toHaveAttribute('tabindex', '0')
+      expect(tab(ACTIVITY)).toHaveAttribute('tabindex', '-1')
+      tab(CARD).focus()
+      fireEvent.keyDown(tab(CARD), { key: 'ArrowRight' })
+      expect(tab(ACTIVITY)).toHaveFocus()
+      expect(tab(ACTIVITY)).toHaveAttribute('aria-selected', 'true')
+      expect(tab(ACTIVITY)).toHaveAttribute('tabindex', '0')
+      fireEvent.keyDown(tab(ACTIVITY), { key: 'ArrowRight' })
+      expect(tab(CARD)).toHaveFocus()
+      fireEvent.keyDown(tab(CARD), { key: 'ArrowLeft' })
+      expect(tab(ACTIVITY)).toHaveAttribute('aria-selected', 'true')
+      fireEvent.keyDown(tab(ACTIVITY), { key: 'Home' })
+      expect(tab(CARD)).toHaveAttribute('aria-selected', 'true')
+      fireEvent.keyDown(tab(CARD), { key: 'End' })
+      expect(tab(ACTIVITY)).toHaveFocus()
+      fireEvent.keyDown(tab(ACTIVITY), { key: 'Home' })
+      fireEvent.keyDown(tab(CARD), { key: 'a' })
+      expect(tab(CARD)).toHaveAttribute('aria-selected', 'true')
     })
 
-    it('fetches the first History page with counts on open; the History tab shows their sum', async () => {
+    it('fetches the first History page with counts on open; Comments and history shows the sum, comments from the thread (#2905)', async () => {
       timeline().mockResolvedValue({ count: 4, next: null, previous: null, results: [movedEntry], counts: COUNTS })
+      ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        { id: 1, author: fakeUser, body: 'a', created_at: new Date().toISOString(), updated_at: '' },
+        { id: 2, author: fakeUser, body: 'b', created_at: new Date().toISOString(), updated_at: '' },
+      ])
       render(<CardDetail {...defaultProps()} />)
-      expect(screen.queryByTestId('card-tab-count-history')).not.toBeInTheDocument()
-      await waitFor(() => expect(screen.getByTestId('card-tab-count-history')).toHaveTextContent('4'))
+      expect(screen.queryByTestId('card-tab-count-comments')).not.toBeInTheDocument()
+      // Timeline total 4 with 1 comment, the thread has 2: 4 - 1 + 2.
+      await waitFor(() => expect(screen.getByTestId('card-tab-count-comments')).toHaveTextContent('5'))
+      expect(screen.getByRole('tab', { name: 'Comments and history, 5' })).toBeInTheDocument()
       expect(timeline()).toHaveBeenCalledWith(1, 1, { limit: 50, offset: 0, include_counts: true }, expect.any(AbortSignal))
       expect(screen.queryByTestId('card-tab-count-details')).not.toBeInTheDocument()
     })
@@ -399,24 +413,40 @@ describe('CardDetail', () => {
       timeline().mockResolvedValue({ count: 4, next: null, previous: null, results: [] })
       render(<CardDetail {...defaultProps()} />)
       await waitFor(() => expect(timeline()).toHaveBeenCalled())
-      expect(screen.getByRole('tab', { name: 'History' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Comments and history' })).toBeInTheDocument()
     })
 
-    it('ends Details with a Last activity line that selects History and asks it to focus the newest entry', async () => {
+    it('ends Card with a Last activity line that selects Comments and history and asks it to focus the newest entry', async () => {
       timeline().mockResolvedValue({ count: 4, next: null, previous: null, results: [movedEntry], counts: COUNTS })
       render(<CardDetail {...defaultProps()} />)
       const line = await screen.findByTestId('card-last-activity')
       expect(line).toHaveTextContent('Last activity: Jordan moved to Review · 2h ago')
-      expect(line).toHaveAccessibleName(/Go to History$/)
+      expect(line).toHaveAccessibleName(/Go to Comments and history$/)
       await userEvent.setup().click(line)
-      expect(screen.getByRole('tab', { name: /^History/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByTestId('activity-tab-panel')).toHaveAttribute('data-focus-first', 'true')
+    })
+
+    it('Last activity focuses the newest comment in the thread when the newest activity is a comment (#2905)', async () => {
+      const at = new Date(Date.now() - 3600_000).toISOString()
+      timeline().mockResolvedValue({ count: 1, next: null, previous: null, counts: COUNTS, results: [{
+        id: 9, kind: 'activity', ts: at, actor: { id: 2, username: 'jordan', display_name: 'Jordan', avatar_url: '' },
+        event_type: 'comment', imported_from_username: null, data: { body: 'hello' },
+      }] })
+      ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        { id: 11, author: fakeUser, body: 'old', created_at: '2026-01-01T00:00:00Z', updated_at: '' },
+        { id: 12, author: fakeUser, body: 'new', created_at: at, updated_at: '' },
+      ])
+      render(<CardDetail {...defaultProps()} />)
+      await userEvent.setup().click(await screen.findByTestId('card-last-activity'))
+      await waitFor(() => expect(document.querySelector('[data-comment-id="12"]')).toHaveFocus())
+      expect(screen.getByTestId('activity-tab-panel')).toHaveAttribute('data-focus-first', 'false')
     })
 
     it('shows no Last activity line when the card has no history', async () => {
       timeline().mockResolvedValue({ count: 0, next: null, previous: null, results: [], counts: { ...COUNTS, move: 0, comment: 0, field: 0 } })
       render(<CardDetail {...defaultProps()} />)
-      await waitFor(() => expect(screen.getByTestId('card-tab-count-history')).toHaveTextContent('0'))
+      await waitFor(() => expect(screen.getByTestId('card-tab-count-comments')).toHaveTextContent('0'))
       expect(screen.queryByTestId('card-last-activity')).not.toBeInTheDocument()
     })
 
@@ -437,17 +467,17 @@ describe('CardDetail', () => {
       Object.defineProperty(body, 'clientHeight', { configurable: true, value: 300 })
       fireEvent.scroll(body)
       expect(screen.queryByTestId('card-body-shadow-bottom')).not.toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('tab', { name: /^Details/ }))
+      await userEvent.setup().click(screen.getByRole('tab', { name: 'Card' }))
       fireEvent.scroll(screen.getByRole('tabpanel'))
       expect(screen.getByTestId('card-body-shadow-bottom')).toBeInTheDocument()
     })
 
     it('opens on the tab chosen last, across remounts (session memory)', async () => {
       const { unmount } = render(<CardDetail {...defaultProps()} />)
-      await userEvent.setup().click(screen.getByRole('tab', { name: /^History/ }))
+      await userEvent.setup().click(screen.getByRole('tab', { name: /^Comments and history/ }))
       unmount()
       render(<CardDetail {...defaultProps()} card={makeCard({ id: 2 })} />)
-      expect(screen.getByRole('tab', { name: /^History/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByTestId('activity-tab-panel')).toBeInTheDocument()
     })
 
@@ -461,6 +491,82 @@ describe('CardDetail', () => {
       await userEvent.setup().click(screen.getByRole('button', { name: 'Comment' }))
       await waitFor(() => expect(timeline()).toHaveBeenCalledTimes(2))
       expect(screen.queryByText('No comments yet.')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Previous / Next card (#2905)', () => {
+    const opened = () => {
+      const spy = vi.fn()
+      window.addEventListener('visiban:open-card', spy)
+      return { spy, ids: () => spy.mock.calls.map(([e]) => (e as CustomEvent<{ cardId: number }>).detail.cardId), off: () => window.removeEventListener('visiban:open-card', spy) }
+    }
+
+    it('Previous and Next open the neighbors through visiban:open-card; an end is aria-disabled with its reason', async () => {
+      const ev = opened()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: null, next: 8 }} />)
+      const prev = screen.getByRole('button', { name: 'Previous card, this is the first card' })
+      expect(prev).toHaveAttribute('aria-disabled', 'true')
+      expect(prev).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp')
+      await userEvent.setup().click(prev)
+      expect(ev.spy).not.toHaveBeenCalled()
+      const next = screen.getByRole('button', { name: 'Next card' })
+      expect(next).not.toHaveAttribute('aria-disabled')
+      expect(next).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowDown')
+      await userEvent.setup().click(next)
+      expect(ev.ids()).toEqual([8])
+      ev.off()
+    })
+
+    it('Alt+↑ / Alt+↓ step from anywhere in the sheet, but never from a text field or with another modifier', () => {
+      const ev = opened()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} />)
+      const dialog = screen.getByTestId('card-detail-dialog')
+      fireEvent.keyDown(dialog, { key: 'ArrowDown', altKey: true })
+      fireEvent.keyDown(dialog, { key: 'ArrowUp', altKey: true })
+      expect(ev.ids()).toEqual([8, 3])
+      fireEvent.keyDown(dialog, { key: 'ArrowDown' })
+      fireEvent.keyDown(dialog, { key: 'ArrowDown', altKey: true, shiftKey: true })
+      fireEvent.keyDown(dialog, { key: 'ArrowDown', altKey: true, metaKey: true })
+      fireEvent.keyDown(dialog, { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyDown(screen.getByLabelText('Card title'), { key: 'ArrowDown', altKey: true })
+      const listbox = document.createElement('div')
+      listbox.setAttribute('role', 'listbox')
+      listbox.tabIndex = 0
+      dialog.appendChild(listbox)
+      fireEvent.keyDown(listbox, { key: 'ArrowDown', altKey: true })
+      expect(ev.ids()).toEqual([8, 3])
+      ev.off()
+    })
+
+    it('ignores Alt+↑ / Alt+↓ from a dialog opened inside the sheet, such as the Delete confirmation (#2905)', async () => {
+      const ev = opened()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: /delete/i }))
+      const confirm = screen.getAllByRole('dialog').find((d) => d !== screen.getByTestId('card-detail-dialog'))!
+      expect(confirm).toBeTruthy()
+      fireEvent.keyDown(confirm, { key: 'ArrowDown', altKey: true })
+      expect(ev.spy).not.toHaveBeenCalled()
+      // Negative control: the sheet's own panel still steps.
+      fireEvent.keyDown(screen.getByTestId('card-detail-dialog'), { key: 'ArrowDown', altKey: true })
+      expect(ev.ids()).toEqual([8])
+      ev.off()
+    })
+
+    it('puts focus back on the Previous / Next button that stepped, and on Close for any other open (#2905)', () => {
+      const { unmount } = render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} stepFocus="next" />)
+      expect(screen.getByTestId('card-sheet-next')).toHaveFocus()
+      unmount()
+      render(<CardDetail {...defaultProps()} adjacentCardIds={{ previous: 3, next: 8 }} />)
+      expect(screen.getByTestId('card-sheet-next')).not.toHaveFocus()
+    })
+
+    it('without adjacentCardIds there are no step buttons and the keys do nothing', () => {
+      const ev = opened()
+      render(<CardDetail {...defaultProps()} />)
+      expect(screen.queryByTestId('card-sheet-previous')).not.toBeInTheDocument()
+      fireEvent.keyDown(screen.getByTestId('card-detail-dialog'), { key: 'ArrowDown', altKey: true })
+      expect(ev.spy).not.toHaveBeenCalled()
+      ev.off()
     })
   })
 
@@ -866,7 +972,7 @@ describe('CardDetail', () => {
 
   it('renders comments section', () => {
     render(<CardDetail {...defaultProps()} />)
-    expect(screen.getByText('Comments')).toBeInTheDocument()
+    expect(screen.getByText('Comments and history')).toBeInTheDocument()
   })
 
   it('renders comment input for admin', () => {

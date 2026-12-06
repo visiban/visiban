@@ -59,7 +59,7 @@ export function movementEntryNote(m: Pick<CardMovement, "entry_unmet">): string 
   return n > 0 ? `${n} entry requirement${n === 1 ? "" : "s"} not met` : null;
 }
 
-/** One-line description of a timeline activity entry (the History tab's row text). */
+/** One-line description of a timeline activity entry (the history timeline's row text). */
 export function activityLabel(
   event_type: string,
   data: Record<string, unknown>,

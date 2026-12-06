@@ -1509,7 +1509,7 @@ Since 1.3, **experimental**: the shape may change before it is declared stable
 (planned once the first real extension ships). Read-only. The card-detail
 extension sections for this card (#2212): records an in-process extension
 registered in `CARD_DETAIL_EXTENSIONS` attaches to the card, rendered in the
-card's Details tab. See [Card-detail extensions](../development/card-detail-extensions.md).
+card's Card tab. See [Card-detail extensions](../development/card-detail-extensions.md).
 
 **Minimum role:** any role on this card's board. Each extension declares its own
 `min_role` (missing or invalid means `admin`); one above your role is never

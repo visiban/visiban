@@ -21,7 +21,7 @@ vi.mock('../api/cards', () => ({
   deleteCard: vi.fn(),
   archiveCard: vi.fn(),
   getCardComments: vi.fn().mockResolvedValue([]),
-  getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
+  getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [], counts: { move: 0, gate: 0, comment: 0, field: 0, checklist: 0, attachment: 0, system: 0 } }),
   addCardComment: vi.fn(),
   deleteComment: vi.fn(),
   updateCard: vi.fn(),
@@ -388,12 +388,12 @@ describe('CardDetail key facts (#1916)', () => {
     await waitFor(() => expect(screen.getByLabelText('Due date', { selector: 'input' })).toHaveFocus())
   })
 
-  it('switches back to Details from another tab, then focuses the field', async () => {
+  it('switches back to Card from another tab, then focuses the field', async () => {
     render(<CardDetail {...{ ...baseProps(), card: richCard(), board: richBoard() }} />)
-    await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
-    expect(screen.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments and history/ }))
+    expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
     await userEvent.click(within(facts()).getByRole('button', { name: /Go to Assignee/ }))
-    expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Card' })).toHaveAttribute('aria-selected', 'true')
     const section = document.querySelector('[data-fact-section="assignee"]') as HTMLElement
     await waitFor(() => expect(section.contains(document.activeElement)).toBe(true))
   })
@@ -494,7 +494,7 @@ describe('CardDetail section counts (#1916)', () => {
     expect(screen.getByText('Checklist').textContent).toBe('Checklist')
   })
 
-  it('keeps the Comments tab count unknown while loading', async () => {
+  it('keeps the Comments and history tab count unknown while loading', async () => {
     let resolve!: (v: unknown[]) => void
     ;(getCardComments as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
     render(<CardDetail {...baseProps()} />)

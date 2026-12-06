@@ -10,7 +10,7 @@ Download a board as CSV or JSON, or create a board from a file.
 
 Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
 
-- **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (History tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
+- **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
 - **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
 
 !!! note "Parent/child links are not exported"
@@ -50,9 +50,9 @@ Click **Import** on Home to create a new board from a previously exported Visiba
 **JSON import** restores full card history:
 
 - Assignee (matched by username; cards whose assignee username is not found in this instance are imported unassigned)
-- Movement history — every column transition appears in the card's **History** tab
+- Movement history — every column transition appears in the card's **Comments and history** tab
 - Activity log — assignee changes, label changes, priority changes, due-date changes, checklist events, and comments all appear in the activity feed
-- Imported history keeps its original times and is recorded under your name, the person who ran the import. The username the file gave for each movement and activity entry is kept as text, and the card's **History** tab and the board's **History** view show it next to your name, for example "by Kelly · imported, originally alice" — so imported entries can always be told apart from history recorded on this board. The name is not matched to an account on this instance. See [Imported history](card-history.md#imported-history).
+- Imported history keeps its original times and is recorded under your name, the person who ran the import. The username the file gave for each movement and activity entry is kept as text, and the card's **Comments and history** tab and the board's **History** view show it next to your name, for example "by Kelly · imported, originally alice" — so imported entries can always be told apart from history recorded on this board. The name is not matched to an account on this instance. See [Imported history](card-history.md#imported-history).
 - Card creation date — each card keeps the `created_at` from the file, so it is dated before its own history. If the file has none, or the date is in the future or later than the card's first movement, activity, or comment, the card is dated to the import instead. Files without the field import as before.
 - Comments — posted under your name with their original times. The comment's `author` from the file is kept as text the same way and shown after the time in the card's comment list ("imported, originally alice").
 - Custom fields — the board's card and swimlane custom field definitions, with their number formatting and choice colors, and every card's and swimlane's values. A value the field's type would refuse is skipped; the rest of the import goes ahead

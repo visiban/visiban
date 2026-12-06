@@ -15,6 +15,12 @@ interface Props {
   /** Children or checklist still loading: no fallback is shown until they settle. */
   loading?: boolean;
   onSave: (value: string) => Promise<void>;
+  /**
+   * The children read the chain falls back to failed (#2905 States). With nothing found before it, the
+   * panel shows the failure and Retry, never "Not set": an empty state would claim there is no next action.
+   */
+  failed?: boolean;
+  onRetry?: () => void;
   /** Ticks the checklist item the value came from. The card omits it for viewers and the panel also checks `canEdit`. */
   onCheckItem?: (itemId: number) => void;
 }
@@ -24,7 +30,7 @@ interface Props {
  * link (the public demo allows this write, so it must not become a link surface).
  * Viewers see the value or "Not set" and no controls (hidden, not disabled).
  */
-export function NextActionPanel({ action, typed, canEdit, loading, onSave, onCheckItem }: Props) {
+export function NextActionPanel({ action, typed, canEdit, loading, onSave, onCheckItem, failed = false, onRetry }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(typed);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +128,19 @@ export function NextActionPanel({ action, typed, canEdit, loading, onSave, onChe
               <span className="text-fg-muted">Loading…</span>
             ) : value ? (
               value
+            ) : failed ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span role="alert" className="text-danger">Failed to load the next action. Please try again.</span>
+                {onRetry && (
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+                  >
+                    Retry
+                  </button>
+                )}
+              </span>
             ) : (
               <span className="text-fg-muted">Not set</span>
             )}

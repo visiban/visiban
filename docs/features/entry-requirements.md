@@ -27,7 +27,7 @@ A column can have up to 10 requirements. All of them must be met.
 Each column chooses one mode. New requirements start in **Warn**.
 
 - **Warn**: the card moves in and a toast says which requirements were not
-  met. The move is recorded with what was not met: the card's History tab and
+  met. The move is recorded with what was not met: the card's Comments and history tab and
   the board's History show "· N entry requirements not met" on that move, and
   the record names the requirements, never the card's values.
 - **Block**: the move is refused. A board admin can move it anyway with a

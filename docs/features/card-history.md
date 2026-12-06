@@ -2,7 +2,7 @@
 
 <a id="card-history"></a>
 
-Open a card's **History** tab to see every movement and field change, newest first.
+Open a card's **Comments and history** tab to see every movement and field change, newest first, under the card's comments.
 
 **Why it matters:** It is the record incident retros and audits need.
 
@@ -12,7 +12,7 @@ Open a card's **History** tab to see every movement and field change, newest fir
 
 ## Viewing history
 
-Open a card and click **History** in its detail panel. Each entry shows what changed (from → to), who changed it, and when (for example "3 days ago").
+Open a card and open its **Comments and history** tab. Each entry shows what changed (from → to), who changed it, and when (for example "3 days ago").
 
 Column and swimlane names are kept even after a rename or delete. A deleted column shows in italic red with a **Deleted —** prefix and a tooltip.
 
@@ -33,10 +33,11 @@ Some entries say more:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-- The card panel has **Details**, **Comments**, and **History** tabs. The last two show entry counts, such as "History 23", once loaded, never a placeholder 0.
-- The panel reopens on your last tab until you reload the page, so you can step through cards on **History**.
-- A link that names a tab, such as `?card=42&tab=comments`, opens that tab.
-- **Details** ends with a **Last activity** line, such as "Last activity: Jordan moved to Review · 2h ago". Click it to open **History** at the newest entry.
+- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the card's history (moves, field changes, checklist, attachments and system events; comments are not listed twice), with the comment box pinned at the bottom. It shows its entry count, such as "Comments and history 23", once loaded, never a placeholder 0.
+- The panel reopens on your last tab until you reload the page, so you can step through cards on **Comments and history**.
+- A link that names a tab, such as `?card=42&tab=comments`, opens that tab. Tab links are new in 1.3. The values are `card`, `comments` and `children`; the earlier 1.3 spellings `details` and `history` still open **Card** and **Comments and history**.
+- **Card** ends with a **Last activity** line, such as "Last activity: Jordan moved to Review · 2h ago". Click it to open **Comments and history** at the newest entry.
+- **Previous** and **Next** in the panel's header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, open the card above or below: the visible cards of a column top to bottom, then the next column. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
 - With a tab focused, Left and Right move between tabs, and Home and End go to the first and last.
 
 ### Filter by event type
@@ -123,7 +124,7 @@ The **activity trail** (field changes with old and new values, checklist and blo
 
 A [JSON import](export-import.md#import) with **Card history** included brings the file's movements and activity entries, with their original timestamps. Each is recorded under the person who ran the import (`moved_by` / `actor`). The file's username is kept as plain text in `imported_from_username`, never matched to an account.
 
-- The card's History tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
+- The card's **Comments and history** tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
 - Later entries, and history imported before 1.2, have `imported_from_username: null`.
 - Comments from a JSON or [Trello import](trello-import.md#comment-authors) work the same way.
 - A JSON re-import keeps the first source name. CSV export notes it in **Movement History**: `…|Kelly (imported, originally alice)`.
