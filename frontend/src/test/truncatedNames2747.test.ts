@@ -78,8 +78,10 @@ const ALLOWED: Record<string, number> = {
   'pages/AdminPage.tsx': 1, // link URL, copy button
   'components/Layout/UserMenu.tsx': 2, // the viewer's own name and email, also in Profile
   // Clips only in one state.
-  'components/Board/ColumnHeader.tsx': 2, // wraps on focus (#2646)
-  'components/Board/SwimlaneRow.tsx': 3, // wraps once the lane toggle opens, or with no toggle
+  'components/Board/ColumnHeader.tsx': 3, // one line by rule (#2926): the name (tooltip on hover or focus) and sub-column cells (sr sentence)
+  'components/Board/ShowChips.tsx': 1, // toolbar count text (#2926), app copy
+  'components/Board/LaneOrderControl.tsx': 1, // toolbar Lanes label (#2926); the popover names the order in full
+  'components/Board/SwimlaneRow.tsx': 2, // one-line sticky band (#2926): the name; focusing it shows the full name in a tooltip (as the column header does)
   // The title does not offer the clipped text.
   'components/Common/SelectDropdown.tsx': 1, // title is the disabled reason, not the selected label
   // Not user-authored names.

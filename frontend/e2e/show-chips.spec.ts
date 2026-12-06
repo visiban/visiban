@@ -8,7 +8,7 @@ const OVERDUE = { ...CARD, id: 11, uid: 'card00011ov', title: 'Overdue task', du
 const CALM = { ...CARD, id: 12, uid: 'card00012ca', title: 'Calm task', due_date: null, position: 1 }
 
 test.describe('Show chips', () => {
-  test('Overdue chip keeps only overdue cards and writes ?show=overdue; All cards clears it', async ({ page }) => {
+  test('Overdue chip keeps only overdue cards and writes ?show=overdue; Clear turns it off (#2926)', async ({ page }) => {
     await routeAuth(page)
     const cards = [OVERDUE, CALM]
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
@@ -29,8 +29,11 @@ test.describe('Show chips', () => {
     await expect(page.getByText(OVERDUE.title).first()).toBeVisible()
     await expect(page.getByText(CALM.title)).toHaveCount(0)
 
-    await page.getByRole('button', { name: /^All cards/ }).click()
+    await expect(page.getByTestId('board-count')).toHaveText('Showing 1 of 2')
+    await page.getByRole('button', { name: /^Clear quick filters/ }).click()
     await expect(page).not.toHaveURL(/show=/)
+    await expect(overdueChip).toBeFocused()
+    await expect(page.getByTestId('board-count')).toHaveText('2 cards · 1 lane')
     await expect(page.getByText(CALM.title).first()).toBeVisible()
   })
 })

@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
-import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, type ShowChipKey } from "../../utils/showChips";
+import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipKey } from "../../utils/showChips";
 
 /**
  * Swatches reuse the collapsed-lane square colors (#2271): the chips are the
@@ -29,7 +30,7 @@ interface Props {
 }
 
 /**
- * The "Show" row above the column headers (#2272). Exactly one chip is active;
+ * The phone "Show" row above the lanes (#2272); desktop uses the toolbar pieces below (#2926). Exactly one chip is active;
  * the active one is marked by weight and a border as well as fill, so the state
  * never rests on color alone (`aria-pressed` carries it for assistive tech).
  * Counts are for the whole board; the board totals sit at the right, followed
@@ -100,5 +101,119 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
         </button>
       )}
     </div>
+  );
+}
+
+const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
+/**
+ * The desktop toolbar's quick-filter chips (#2926): Overdue, Stale, Due soon in a group named
+ * "Show", no "All cards" chip and no visible caption. Single-select: clicking the active chip
+ * turns it off (`all`), and focus stays on it. Counts are for the whole board.
+ */
+export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChipKey; counts: Record<ShowChipKey, number>; onChange: (next: ShowChipKey) => void }) {
+  return (
+    <div role="group" aria-label="Show" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
+      {TOOLBAR_SHOW_CHIP_ORDER.map((key) => {
+        const on = key === active;
+        const swatch = SWATCH_STATUS[key];
+        const n = counts[key] ?? 0;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={on}
+            data-show-chip={key}
+            onClick={() => onChange(on ? "all" : key)}
+            className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-7 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
+              on
+                ? "border-info bg-primary/20 text-fg font-semibold"
+                : "border-line bg-surface-hover text-fg-secondary font-normal hover:text-fg hover:border-line-strong"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block w-2.5 h-2.5 rounded-sm shrink-0 ${swatch === "neutral" ? "bg-fg-tertiary" : STATUS_SQUARE_CLASS[swatch]}`}
+            />
+            <span>{SHOW_CHIP_LABEL[key]}</span>
+            <span className="tabular-nums">{n}</span>
+            <span className="sr-only">{n === 1 ? "card" : "cards"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The toolbar's count text and Clear (#2926), see `boardCountText`. Clear resets the quick
+ * filter only, never the Filters panel, and puts focus back on the chip that was on (Clear
+ * itself unmounts). The live region is always mounted and speaks only when the active chip
+ * changes, never when the data does.
+ */
+export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
+  active: ShowChipKey;
+  drawn?: number | null;
+  total?: number | null;
+  laneCount?: number | null;
+  onClear: () => void;
+}) {
+  const { text, clearable } = boardCountText({ active, drawn, total, lanes: laneCount });
+  const [announcement, setAnnouncement] = useState("");
+  const lastActive = useRef(active);
+  useEffect(() => {
+    if (lastActive.current === active) return;
+    lastActive.current = active;
+    setAnnouncement(showChipAnnouncement(active, drawn, total));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- announce on a chip change only, never on a data change
+  }, [active]);
+  const clear = () => {
+    const was = active;
+    onClear();
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-show-chip="${was}"]`)?.focus(), 0);
+  };
+  return (
+    <>
+      {text && (
+        <span data-testid="board-count" title={text} className="text-xs text-fg-secondary tabular-nums truncate max-w-[11rem]">{text}</span>
+      )}
+      {text && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}
+      {clearable && (
+        <button
+          type="button"
+          data-testid="show-chips-clear"
+          aria-label={total == null ? "Clear quick filters" : `Clear quick filters, show all ${total} ${total === 1 ? "card" : "cards"}`}
+          onClick={clear}
+          className={`text-xs font-medium text-info-on-tint hover:underline rounded px-1.5 min-h-6 [@media(pointer:coarse)]:min-h-11 shrink-0 ${toolbarFocusRing}`}
+        >
+          Clear
+        </button>
+      )}
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="show-chip-status">{announcement}</span>
+    </>
+  );
+}
+
+/**
+ * The toolbar's Collapse all / Expand all lanes button (#2308, moved into the toolbar by
+ * #2926). Borderless; the visible label says what a click does, " lanes" is for screen
+ * readers. The live region is always mounted so the result is announced.
+ */
+export function CollapseAllLanesButton({ allLanesCollapsed, laneCount, onToggle }: { allLanesCollapsed: boolean; laneCount: number; onToggle: () => void }) {
+  const { message, announce } = useLiveAnnouncer();
+  return (
+    <>
+      {laneCount > 0 && (
+        <button
+          type="button"
+          data-testid="show-chips-toggle-lanes"
+          onClick={() => { announce(laneStateMessage(!allLanesCollapsed, laneCount)); onToggle(); }}
+          className={`inline-flex items-center h-8 [@media(pointer:coarse)]:min-h-11 px-2.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 ${toolbarFocusRing}`}
+        >
+          {allLanesCollapsed ? "Expand all" : "Collapse all"}<span className="sr-only"> lanes</span>
+        </button>
+      )}
+      <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{message}</span>
+    </>
   );
 }

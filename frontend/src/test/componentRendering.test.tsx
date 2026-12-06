@@ -587,21 +587,24 @@ describe('ColumnHeader', () => {
 
   it('no limit: count line reads "N cards" and there is no meter', () => {
     renderHeader({ wip_limit: null }, cardsOf(2))
-    expect(screen.getByTestId('column-count')).toHaveTextContent('2 cards')
+    // #2926: the visible stat is the bare count; the screen-reader sentence says "cards".
+    expect(screen.getByTestId('column-count').textContent).toBe('2')
+    expect(screen.getByTestId('column-stat-sentence')).toHaveTextContent('2 cards')
     expect(screen.queryByTestId('column-meter')).not.toBeInTheDocument()
   })
 
   it('no limit and empty: still shows "0 cards" and uses the singular for one', () => {
     const { unmount } = renderHeader({ wip_limit: null }, [])
-    expect(screen.getByTestId('column-count')).toHaveTextContent('0 cards')
+    expect(screen.getByTestId('column-count').textContent).toBe('0')
+    expect(screen.getByTestId('column-stat-sentence')).toHaveTextContent('0 cards')
     unmount()
     renderHeader({ wip_limit: null }, cardsOf(1))
-    expect(screen.getByTestId('column-count')).toHaveTextContent('1 card')
+    expect(screen.getByTestId('column-stat-sentence').textContent).toBe('1 card')
   })
 
   it('under limit: "2 / 4" with a proportional meter in the column color', () => {
     renderHeader({ wip_limit: 4, color: '#3B82F6' }, cardsOf(2))
-    expect(screen.getByTestId('column-count')).toHaveTextContent('2 / 4')
+    expect(screen.getByTestId('column-count').textContent).toBe('2/4')
     const meter = screen.getByRole('meter', { name: 'WIP in To Do' })
     expect(meter).toHaveAttribute('aria-valuenow', '2')
     expect(meter).toHaveAttribute('aria-valuemax', '4')
@@ -614,18 +617,19 @@ describe('ColumnHeader', () => {
   it('at limit: "4 / 4", full meter in the column color, neutral count', () => {
     renderHeader({ wip_limit: 4, color: '#3B82F6' }, cardsOf(4))
     const count = screen.getByTestId('column-count')
-    expect(count).toHaveTextContent('4 / 4')
-    expect(count).toHaveAttribute('title', 'Column is at its WIP limit (4/4)')
+    expect(count.textContent).toBe('4/4')
+    expect(screen.getByTestId('column-stat-sentence').textContent).toBe('4 of 4 cards')
     expect(count).not.toHaveClass('text-warning-on-tint')
     expect(screen.getByTestId('column-meter-fill')).toHaveStyle({ width: '100%' })
   })
 
-  it('over limit: "8 / 6 over" in warning text and a full warning meter', () => {
+  it('over limit: "⚠ 8/6" in warning text and a full warning meter ("8 / 6 over" before #2926)', () => {
     renderHeader({ wip_limit: 6 }, cardsOf(8))
     const count = screen.getByTestId('column-count')
-    expect(count).toHaveTextContent('8 / 6 over')
+    // #2926: the marker and the warning tone on the line; "over" in the sentence and the tooltip.
+    expect(count.textContent).toBe('⚠ 8/6')
     expect(count).toHaveClass('text-warning-on-tint')
-    expect(count).toHaveAttribute('title', 'Over WIP limit')
+    expect(screen.getByTestId('column-stat-sentence').textContent).toBe('8 of 6 cards, over WIP limit')
     const fill = screen.getByTestId('column-meter-fill')
     expect(fill).toHaveClass('bg-warning')
     expect(fill).toHaveStyle({ width: '100%' })
@@ -634,28 +638,29 @@ describe('ColumnHeader', () => {
 
   it('over limit with a hard limit keeps the no-override reason and the glyph', () => {
     renderHeader({ wip_limit: 2 }, cardsOf(3), { hardWipEnforced: true })
-    const count = screen.getByTitle('WIP hard limit — no override possible')
-    expect(count).toHaveTextContent('3 / 2 over')
-    expect(count.textContent).toContain('⛔')
+    expect(screen.getByTestId('column-count').textContent).toBe('⛔ 3/2')
+    expect(screen.getByTestId('column-stat-sentence').textContent).toBe('3 of 2 cards, over hard WIP limit')
   })
 
   it('a zero WIP limit is treated as no limit', () => {
     renderHeader({ wip_limit: 0 }, cardsOf(2))
-    expect(screen.getByTestId('column-count')).toHaveTextContent('2 cards')
+    expect(screen.getByTestId('column-count').textContent).toBe('2')
     expect(screen.queryByTestId('column-meter')).not.toBeInTheDocument()
   })
 
   it('shows the weight budget in warning text when over weight, alongside the count', () => {
     renderHeader({ weight_limit: 10, wip_limit: 5 }, cardsOf(2, 7))
-    expect(screen.getByTitle('Over weight budget')).toHaveTextContent('Weight 14 / 10')
-    expect(screen.getByTitle('Over weight budget')).toHaveClass('text-warning-on-tint')
-    expect(screen.getByTestId('column-count')).toHaveTextContent('2 / 5')
+    const w = screen.getByTestId('column-weight')
+    expect(w.textContent).toBe('· ⚠ W 14/10')
+    expect(w).toHaveClass('text-warning-on-tint')
+    expect(screen.getByTestId('column-count').textContent).toBe('2/5')
+    expect(screen.getByTestId('column-stat-sentence').textContent).toBe('2 of 5 cards, weight 14 of 10, over weight budget')
   })
 
   it('shows Weight n / limit whenever the column has a weight limit, neutral until over (#2892)', () => {
     renderHeader({ weight_limit: 13 }, cardsOf(1, 13))
     const w = screen.getByTestId('column-weight')
-    expect(w).toHaveTextContent('Weight 13 / 13')
+    expect(w.textContent).toBe('· W 13/13')
     expect(w).not.toHaveClass('text-warning-on-tint')
   })
 
@@ -666,7 +671,7 @@ describe('ColumnHeader', () => {
 
   it('shows "n / limit" at the limit regardless of the board at-limit opt-in', () => {
     renderHeader({ wip_limit: 2 }, cardsOf(2), { showWipAtLimit: false })
-    expect(screen.getByTestId('column-count')).toHaveTextContent('2 / 2')
+    expect(screen.getByTestId('column-count').textContent).toBe('2/2')
   })
 
   it('tints the panel with the column color and truncates the name on one line (#2389)', () => {
@@ -840,7 +845,7 @@ describe('ColumnHeader', () => {
     expect(await screen.findByText('Failed to rename column. Please try again.')).toBeInTheDocument()
     expect(onColumnUpdated).not.toHaveBeenCalled()
     // The column reverts to showing the name from props (the parent never updated it).
-    expect(screen.getByText('Doing')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Doing/ })).toBeInTheDocument()
   })
 
   it('kebab → Edit settings opens EditColumnModal', async () => {
@@ -914,7 +919,9 @@ describe('ColumnHeader', () => {
     expect(calm.container.querySelector('.border-t-warning-emphasis')).not.toBeInTheDocument()
   })
 
-  it('renders collapsed state with vertical column name', () => {
+  // #2926: the strip no longer draws a vertical name (it cannot fit the compact header row); the count
+  // is drawn and the name is in the Expand button's tooltip and accessible name.
+  it('renders collapsed state with its count, and the name in the Expand tooltip', () => {
     render(
       <ColumnHeader
         column={makeColumn({ name: 'Done' })}
@@ -927,8 +934,9 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.getByText('DON')).toBeInTheDocument()
-    expect(screen.getByTitle('Expand "Done"')).toBeInTheDocument()
+    expect(screen.queryByText('DON')).not.toBeInTheDocument()
+    expect(screen.getByTestId('collapsed-column-count')).toHaveTextContent('0')
+    expect(screen.getByTitle('Expand "Done"')).toHaveAccessibleName('Expand Done')
   })
 
   it('collapsed column is keyboard-accessible with role=button and tabIndex', () => {
@@ -1143,7 +1151,8 @@ describe('SwimlaneRow', () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByText('Customer A')).toBeInTheDocument()
+    // #2926: focus returns to the rename button, whose tooltip repeats the name; read the name span.
+    expect(screen.getByTestId('swimlane-name')).toHaveTextContent('Customer A')
   })
 
   // #1373 — commitRename's updateSwimlane() call used to be a floating promise:
@@ -1167,7 +1176,8 @@ describe('SwimlaneRow', () => {
 
     expect(await screen.findByText('Failed to rename swimlane. Please try again.')).toBeInTheDocument()
     expect(onSwimlaneUpdated).not.toHaveBeenCalled()
-    expect(screen.getByText('Customer A')).toBeInTheDocument()
+    // #2926: focus returns to the rename button, whose tooltip repeats the name; read the name span.
+    expect(screen.getByTestId('swimlane-name')).toHaveTextContent('Customer A')
   })
 
   it('lane menu "Edit swimlane…" opens the EditSwimlaneModal when isAdmin', async () => {
@@ -1264,11 +1274,11 @@ describe('SwimlaneRow', () => {
     expect(container.querySelector('.border-l-4')).not.toBeInTheDocument()
   })
 
-  it('swimlane name is 17px semibold text-fg per the band spec (#2271)', () => {
+  it('swimlane name is 15px semibold (#2926; was 17px) text-fg per the band spec (#2271)', () => {
     render(<SwimlaneRow swimlane={makeSwimlane()} isAdmin={false} {...swimlaneRowBaseProps} />)
     const name = screen.getByText('Customer A')
     expect(name.className).toContain('text-fg')
-    expect(name.className).toContain('text-[17px]')
+    expect(name.className).toContain('text-[15px]')
     expect(name.className).toContain('font-semibold')
   })
 })

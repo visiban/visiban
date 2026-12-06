@@ -283,6 +283,11 @@ export function laneSortExtraCount(sort: LaneSort, pinnedCount: number, main: La
   return (sort.thenBy ? 1 : 0) + (pinnedCount > 0 ? 1 : 0) + (sort.emptyFirst && main && !main.alwaysHasValue ? 1 : 0);
 }
 
+/** Visible toolbar label (#2926): who sees the order is part of the label, never only a tooltip. */
+export function laneOrderToolbarLabel(summary: string, personal: boolean): string {
+  return `Lanes (${personal ? "only you" : "shared"}): ${summary.replace(/^Lanes: /, "")}`;
+}
+
 /** Visible summary of the closed control. */
 export function laneSortSummary(sort: LaneSort | null, options: readonly LaneSortOption[], pinnedCount: number): string {
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;

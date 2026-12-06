@@ -214,12 +214,13 @@ test.describe('board redesign baseline', () => {
       await expect.poll(async () => Number(await kebab.evaluate((el) => getComputedStyle(el.closest('div.absolute') as HTMLElement).opacity))).toBe(1)
     })
 
-    test('column header count line shares the name x', async ({ page }) => {
+    test('column header stats share the name line (#2926)', async ({ page }) => {
       await openBoard(page, 'dark')
       const header = firstHeader(page)
-      const nameBox = await header.locator('button.truncate, span.truncate').first().boundingBox()
-      const countBox = await header.getByTestId('column-count').boundingBox()
-      expect(countBox!.x).toBe(nameBox!.x)
+      const nameBox = (await header.locator('button.truncate, span.truncate').first().boundingBox())!
+      const countBox = (await header.getByTestId('column-count').boundingBox())!
+      expect(Math.abs((countBox.y + countBox.height / 2) - (nameBox.y + nameBox.height / 2))).toBeLessThanOrEqual(2)
+      expect(countBox.x).toBeGreaterThan(nameBox.x)
     })
 
     test('column header hover', async ({ page }) => {

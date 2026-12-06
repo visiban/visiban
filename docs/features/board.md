@@ -39,7 +39,7 @@ The board is a CSS grid with columns on the x-axis and swimlane rows on the y-ax
 - Column headers stay visible when the board scrolls vertically, and the grid scrolls sideways inside its own box when the window is narrow.
 - Columns share the board's width, and the header row, every swimlane and every collapsed swimlane use the same column grid, so columns line up in every row. Below 1240 px of board width, or once a column would get narrower than 160 px (on a board with many columns, or after one column is widened far past the rest), the grid scrolls sideways inside its own box; the page never scrolls sideways. A board nobody has resized splits its width equally; drag a column separator to resize the column to its left (its edge follows the pointer), and the column keeps that width relative to the others (a column dragged to twice the default width stays twice as wide as a default one at any window width). Column widths persist per board in localStorage.
 - On a board wider than the window, each swimlane's header band stays pinned to the left edge while the grid scrolls sideways, so the lane name, its fields and its counts at the right stay in view.
-- Each column header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis when long; the full name is its tooltip), an add-card button, a thin WIP meter and a count line. With no limit the line reads `2 cards` and there is no meter; under a limit it reads `2 / 4` with the meter in the column color; at the limit `4 / 4` with a full meter; over the limit `8 / 6 over` in warning text with a full warning-colored meter. A weight budget that is exceeded adds `Weight 14 / 10` to the same line.
+- Each column header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis when long; the full name is its tooltip), an add-card button, a thin WIP meter and one stats line. With no limit the line reads `2` and there is no meter; under a limit it reads `2/4` with the meter in the column color; at the limit `4/4` with a full meter; over the limit the figures turn to warning text with a full warning-colored meter. A weight budget adds `W 14/10` to the same line (`13/23 · W 45/81`). The word "over", the weight label and any entry-requirements text are not on the line: hover or focus the column name to read them in full in a tooltip, and screen readers hear the same detail as a sentence. When any column is split into sub-columns the header row is 56px tall, otherwise 36px, the same for every column.
 - When enforcement is enabled, moves into a full column are blocked (`409` error); board admins (or the card's assignee, when enabled) can override with `?force=true` (soft) or are denied entirely under hard mode.
 
 ### Adding a card to a cell
@@ -90,7 +90,7 @@ Click the chevron at the left of a column header (it appears on hover and on key
 Columns represent pipeline stages. Each column has:
 
 - **Name** and **color** — a preset or a [custom color](#custom-colors)
-- <a id="wip-limit"></a>**WIP limit** — maximum number of active cards allowed. The column header shows `count / limit` with a meter; when the limit is exceeded the line reads `count / limit over` in warning text and the meter turns warning-colored, so the over-limit state is visible at a distance. If the board has **Enforce WIP limits** enabled (Board settings → Rules & limits), moving a card into a column at or over its limit, creating a card in it, or restoring an archived card into it returns a `409` error — board admins (or the card's assignee, when enabled) can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode. Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](#at-limit-wip-indicator) below.
+- <a id="wip-limit"></a>**WIP limit** — maximum number of active cards allowed. The column header shows `count/limit` with a meter; when the limit is exceeded the figures turn to warning text, the meter turns warning-colored and the header tooltip says "Over WIP limit", so the over-limit state is visible at a distance. If the board has **Enforce WIP limits** enabled (Board settings → Rules & limits), moving a card into a column at or over its limit, creating a card in it, or restoring an archived card into it returns a `409` error — board admins (or the card's assignee, when enabled) can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode. Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](#at-limit-wip-indicator) below.
 - **Weight limit** — maximum total card weight (story points / effort) allowed. When the limit is exceeded (and the column is not also over WIP — that state wins) the count line adds `Weight weight/limit` in warning text. If the board has **Enforce weight limits** enabled (Board settings → Rules & limits), moving, creating, or restoring a card that would push the column over its budget — or raising a card's weight so that it would — returns a `409` error; board admins (or the card's assignee, when enabled) can override with `?force=true`. Lowering a card's weight is never blocked. Enforcement is **on by default** for newly created boards; existing boards are unchanged.
 - **Allow card creation** — only columns with this enabled show the add-card input; useful for marking "done" columns as write-protected
 - **Done column** — mark a column as the completion target for cycle-time and throughput metrics; multiple done columns are supported (e.g. "Done" and "Released")
@@ -151,7 +151,7 @@ See [Field Enforcement](../architecture/field-enforcement.md).
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-The column header always shows `count / limit` and a full meter at the limit. The **Show at-limit WIP indicator** board setting (off by default, admin-only, in **Board settings → Rules & limits → Limit enforcement**) adds a cue to collapsed columns and does not change the expanded header:
+The column header always shows `count/limit` and a full meter at the limit. The **Show at-limit WIP indicator** board setting (off by default, admin-only, in **Board settings → Rules & limits → Limit enforcement**) adds a cue to collapsed columns and does not change the expanded header:
 
 - **Collapsed columns:** with the setting on, a collapsed column exactly at its limit shows its card count in stronger text with a small `=` after it, and its tooltip reads "Expand \"Name\" · At WIP limit (N/N)", and the collapsed button's accessible name also carries the limit state (at WIP limit, over WIP limit, or over weight limit). With the setting off, a collapsed column at its limit looks like any other.
 
@@ -409,3 +409,21 @@ Each link opens that topic's section on its own page.
 **[Keyboard shortcuts](keyboard-shortcuts.md):**
 
 - <a id="keyboard-shortcuts"></a>[Drive the board from the keyboard](keyboard-shortcuts.md#keyboard-shortcuts)
+
+## The board toolbar
+
+Under the view tabs, the Board tab has one toolbar row. From left to right:
+
+- **Cards / Children / Matrix** switches what the board shows (when the board offers more than one).
+- **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning.
+- **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. One can be on at a time; click it again to turn it off.
+- The count reads **N cards · L lanes**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
+- **Collapse all** (or **Expand all**), **Filters** and **View**.
+
+On windows narrower than 1280px the quick filters and the count move to a second line. Phones keep their own toolbar.
+
+## Column headers and sticky lane bands
+
+Each column header is one line: the name, the card count and WIP limit, and the weight (for example `13/23 · W 45/81`). A warning sign marks a column over its limit, and a marker shows entry requirements. Hover the header, or tab to its name, to see the full name and every detail in a tooltip.
+
+As you scroll down, the current lane's band stays pinned under the column headers until the next lane's band takes its place, so you always know which lane you are looking at. The band shows the lane name, the overdue and stale counts and any limit that is exceeded; **Details** opens the lane's fields, default team and totals under the band.

@@ -89,23 +89,15 @@ function makeSwimlane(overrides: Partial<Swimlane> = {}): Swimlane {
   }
 }
 
-function makeCardFor(id: number, overrides: Partial<Card> = {}): Card {
-  return {
-    id, uid: `carduid${id}`, column: 10, swimlane: 20, title: `Card ${id}`, description: '', priority: 'medium', assignee: null,
-    labels: [], due_date: null, weight: 1, position: id, created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' },
-    created_at: '', updated_at: '', last_moved_at: null, attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false,
-    archived_at: null, version: 1, custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
-    ...overrides,
-  } as Card
-}
-
 function renderRow(
   swimlane: Swimlane,
   defs: SwimlaneCustomFieldDefinition[],
   collapsed = false,
-  extra: { isAdmin?: boolean; onEditFieldOrder?: () => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; density?: CardDensity; cards?: Card[] } = {},
+  extra: { isAdmin?: boolean; onEditFieldOrder?: () => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; density?: CardDensity; cards?: Card[]; keepClosed?: boolean } = {},
 ) {
-  return render(
+  // #2926: lane fields live in the Details panel, so most of these tests open it first; the ones
+  // about the toggle itself pass keepClosed.
+  const result = render(
     <SwimlaneRow
       swimlane={swimlane}
       columns={columns}
@@ -134,231 +126,19 @@ function renderRow(
       density={extra.density}
     />
   )
+  if (!extra.keepClosed) {
+    const toggle = screen.queryByTestId('swimlane-fields-toggle')
+    if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+  }
+  return result
 }
 
 // #2658: every board renders through the tiers; these defs carry no tier (a board with none set),
 // so the first two by position are Band and the rest Details.
-describe('SwimlaneRow — lane fields in the band (#1140, #2271, #2658)', () => {
-  const trio = () => ({
-    defs: [
-      makeDef({ id: 1, name: 'Owner', position: 0 }),
-      makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }),
-      makeDef({ id: 3, uid: 'sfuid0000003', name: 'Tier', position: 2 }),
-      makeDef({ id: 4, uid: 'sfuid0000004', name: 'Quota', position: 3 }),
-    ],
-    lane: makeSwimlane({ custom_field_values: [
-      { field_definition: 1, value: 'J. Rivera' },
-      { field_definition: 2, value: 'EMEA' },
-      { field_definition: 3, value: 'Gold' },
-      { field_definition: 4, value: '600' },
-    ] }),
-  })
-
-  it('renders a value as a plain "Label value" pair, not a bordered chip', () => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'J. Rivera' }] }), [makeDef({ id: 1, name: 'Owner' })])
-    const label = screen.getByText('Owner')
-    expect(label).toHaveClass('text-fg-tertiary')
-    expect(screen.getByText('J. Rivera')).toHaveClass('text-fg')
-    expect(label.parentElement).not.toHaveClass('border')
-  })
-
-  it('marks an admin-only field with a padlock so an admin knows what their team cannot see', () => {
-    renderRow(
-      makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '480000' }] }),
-      [makeDef({ id: 1, name: 'ARR', is_admin_only: true })]
-    )
-    expect(screen.getByLabelText('Admin-only field')).toHaveClass('text-fg-tertiary')
-  })
-
-  it('renders no padlock for a public field', () => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'EMEA' }] }), [makeDef({ id: 1, name: 'Region' })])
-    expect(screen.queryByLabelText('Admin-only field')).not.toBeInTheDocument()
-  })
-
-  it('renders nothing for an empty-string value, never a ghost', () => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '' }] }), [makeDef({ id: 1, name: 'Owner' })])
-    expect(screen.queryByText('Owner')).not.toBeInTheDocument()
-  })
-
-  it('drops a value whose definition is missing rather than crashing', () => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 999, value: 'orphan' }] }), [makeDef({ id: 1 })])
-    expect(screen.queryByText('orphan')).not.toBeInTheDocument()
-  })
-
-  it('shows the first two fields on the band, in position order, and the rest behind "Show N more"', () => {
-    const { defs, lane } = trio()
-    renderRow(lane, defs)
-    expect(screen.getByText('Owner')).toBeInTheDocument()
-    expect(screen.getByText('Region')).toBeInTheDocument()
-    expect(screen.queryByText('Tier')).not.toBeInTheDocument()
-    expect(screen.queryByText('Quota')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Show 2 more fields for/ })).toHaveTextContent('Show 2 more')
-  })
-
-  it('shows no toggle when every eligible field is already inline', () => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'J. Rivera' }] }), [makeDef({ id: 1, name: 'Owner' })])
-    expect(screen.queryByTestId('swimlane-fields-toggle')).not.toBeInTheDocument()
-  })
-
-  it('counts every eligible field, set or not, so the toggle shows when only empty fields remain', () => {
-    const { defs } = trio()
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'J. Rivera' }] }), defs)
-    expect(screen.getByRole('button', { name: /^Show 2 more fields for/ })).toBeInTheDocument()
-  })
-
-  it('opens the details grid in order, keeps aria-expanded, focus and position on the toggle, and the Band fields stay', async () => {
-    const user = userEvent.setup()
-    const { defs, lane } = trio()
-    renderRow(lane, defs)
-    const band = screen.getByTestId('swimlane-band')
-    const toggle = screen.getByRole('button', { name: /^Show 2 more fields for/ })
-    const posBefore = Array.from(band.querySelectorAll('*')).indexOf(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).not.toHaveAttribute('aria-controls')
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle).toHaveFocus()
-    expect(toggle).toHaveTextContent('Hide details')
-    expect(toggle).toHaveClass('text-info-on-tint')
-    const details = screen.getByTestId('swimlane-lane-details')
-    expect(toggle).toHaveAttribute('aria-controls', details.id)
-    const grid = within(details).getByTestId('swimlane-field-grid')
-    expect(grid.className).toContain('grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]')
-    expect(Array.from(grid.querySelectorAll('dt')).map((e) => e.textContent)).toEqual(['Tier', 'Quota'])
-    expect(within(grid).getByText('600')).toBeInTheDocument()
-    expect(grid.querySelector('dt')).toHaveClass('w-36')
-    // The toggle did not move, the Band fields stayed, and the details are last in the band.
-    expect(Array.from(band.querySelectorAll('*')).indexOf(toggle)).toBe(posBefore)
-    expect(within(screen.getByTestId('swimlane-band-fields')).getByText('Owner')).toBeInTheDocument()
-    expect(band.lastElementChild).toBe(details)
-    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('2 in details')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveFocus()
-    expect(screen.queryByTestId('swimlane-lane-details')).not.toBeInTheDocument()
-    expect(screen.getByText('Owner')).toBeInTheDocument()
-  })
-
-  it('renders an unset field as a dash with sr-only "Not set", the same rows as any lane', async () => {
-    const user = userEvent.setup()
-    const { defs } = trio()
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'J. Rivera' }, { field_definition: 3, value: '' }] }), defs)
-    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
-    const rows = within(screen.getByTestId('swimlane-field-grid')).getAllByRole('term')
-    expect(rows).toHaveLength(2)
-    const region = rows[0].nextElementSibling as HTMLElement
-    expect(region).toHaveTextContent('—')
-    expect(within(region).getByText('Not set')).toHaveClass('sr-only')
-    expect(region.querySelector('[aria-hidden="true"]')).toHaveTextContent('—')
-  })
-
-  it('marks an admin-only field in the grid label with the padlock', async () => {
-    const user = userEvent.setup()
-    const defs = [makeDef({ id: 1, name: 'Owner', position: 0 }), makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }), makeDef({ id: 3, uid: 'sfuid0000003', name: 'ARR', position: 2, is_admin_only: true })]
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 3, value: '480000' }] }), defs)
-    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for/ }))
-    const dt = within(screen.getByTestId('swimlane-field-grid')).getByText('ARR').closest('dt') as HTMLElement
-    expect(within(dt).getByLabelText('Admin-only field')).toBeInTheDocument()
-  })
-
-  it('excludes an admin-only field from a member\'s toggle count and grid', async () => {
-    const user = userEvent.setup()
-    const defs = [makeDef({ id: 1, name: 'Owner', position: 0 }), makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }), makeDef({ id: 3, uid: 'sfuid0000003', name: 'Site', position: 2 }), makeDef({ id: 4, uid: 'sfuid0000004', name: 'ARR', position: 3, is_admin_only: true })]
-    renderRow(makeSwimlane(), defs, false, { isAdmin: false })
-    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for/ }))
-    const grid = screen.getByTestId('swimlane-field-grid')
-    expect(within(grid).queryByText('ARR')).toBeNull()
-    expect(within(grid).getAllByRole('term')).toHaveLength(1)
-    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('1 in details')
-  })
-
-  it('shows the same toggle on every lane of a two-field board, whatever values are set', () => {
-    const two = [makeDef({ id: 1, name: 'Owner', position: 0 }), makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 })]
-    for (const values of [[], [{ field_definition: 1, value: 'a' }], [{ field_definition: 1, value: 'a' }, { field_definition: 2, value: 'b' }]]) {
-      const { unmount } = renderRow(makeSwimlane({ custom_field_values: values }), two)
-      expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
-      unmount()
-    }
-  })
-
-  it('shows the toggle on every lane of a three-field board, whatever values are set', () => {
-    const three = [makeDef({ id: 1, name: 'Owner', position: 0 }), makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }), makeDef({ id: 3, uid: 'sfuid0000003', name: 'Site', position: 2 })]
-    for (const values of [[], [{ field_definition: 1, value: 'a' }], [{ field_definition: 1, value: 'a' }, { field_definition: 2, value: 'b' }, { field_definition: 3, value: 'c' }]]) {
-      const { unmount } = renderRow(makeSwimlane({ custom_field_values: values }), three)
-      expect(screen.getByRole('button', { name: /^Show 1 more fields for/ })).toBeInTheDocument()
-      unmount()
-    }
-  })
-
-  it('toggles from the keyboard', async () => {
-    const user = userEvent.setup()
-    const { defs, lane } = trio()
-    renderRow(lane, defs)
-    const toggle = screen.getByRole('button', { name: /^Show 2 more fields for/ })
-    toggle.focus()
-    await user.keyboard('{Enter}')
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await user.keyboard(' ')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('keeps the fields and the toggle on a collapsed lane: the band is its header', () => {
-    const { defs, lane } = trio()
-    renderRow(lane, defs, true)
-    expect(screen.getByText('Owner')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Show 2 more fields for/ })).toBeInTheDocument()
-  })
-
-  it('orders the band: name, then health, then the fields, then the Show N more toggle, then the stats (#871 ordering)', () => {
-    const { defs, lane } = trio()
-    renderRow({ ...lane, health_status: 'at_risk' } as Swimlane, defs, false, { cards: [makeCardFor(1, { is_stale: true })] })
-    const band = screen.getByTestId('swimlane-band')
-    const pos = (el: Element) => Array.from(band.querySelectorAll('*')).indexOf(el)
-    const name = pos(screen.getByTestId('swimlane-name'))
-    const health = pos(screen.getByRole('button', { name: /health/i }))
-    const field = pos(screen.getByText('Owner'))
-    const more = pos(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
-    const stats = pos(screen.getByTestId('swimlane-band-stats'))
-    expect([name, health, field, more, stats]).toEqual([...[name, health, field, more, stats]].sort((a, b) => a - b))
-    expect(new Set([name, health, field, more, stats]).size).toBe(5)
-  })
-
-  it('tab order: a SET health pill precedes Focus, and the lane menu precedes the Show N more toggle (#2353)', () => {
-    const { defs, lane } = trio()
-    renderRow({ ...lane, health_status: 'at_risk' } as Swimlane, defs)
-    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    const pill = screen.getByRole('button', { name: /health status/i })
-    const focus = screen.getByRole('button', { name: /^Focus on / })
-    const menu = screen.getByRole('button', { name: /^Actions for swimlane/ })
-    const more = screen.getByRole('button', { name: /^Show 2 more fields for/ })
-    expect(before(pill, focus)).toBe(true)
-    expect(before(menu, more)).toBe(true)
-  })
-
-  // #2658: the pre-#2439 "Change field order" link is gone; the details offer Manage swimlane fields.
-  it('admins get Manage swimlane fields after the open details, and no Change field order link', async () => {
-    const user = userEvent.setup()
-    const onManageSwimlaneFields = vi.fn()
-    const { defs, lane } = trio()
-    renderRow(lane, defs, false, { onManageSwimlaneFields, onEditFieldOrder: vi.fn() })
-    expect(screen.queryByRole('button', { name: 'Manage swimlane fields' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
-    expect(screen.queryByRole('button', { name: 'Change field order' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Manage swimlane fields' }))
-    expect(onManageSwimlaneFields).toHaveBeenCalledTimes(1)
-  })
-
-  it('withholds Manage swimlane fields from a non-admin even when the callback is passed', async () => {
-    const user = userEvent.setup()
-    const { defs, lane } = trio()
-    renderRow(lane, defs, false, { isAdmin: false, onManageSwimlaneFields: vi.fn(), onEditFieldOrder: vi.fn() })
-    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
-    expect(screen.queryByRole('button', { name: 'Manage swimlane fields' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Change field order' })).not.toBeInTheDocument()
-  })
-})
-
+// #2926: the band-tier tests of #1140/#2271/#2658/#2663 ("first two on the band", "Show N more",
+// one-line clipping, tab order of the toggle after the band fields) described a band that wrapped and
+// carried fields. The band is now one line with a Details toggle; those rules are covered by
+// swimlaneRow.test.tsx "one-line sticky band and Details (#2926)" and the tier tests below.
 describe('SwimlaneRow — hidden field names (#1418)', () => {
   const owner = makeDef({ id: 1, name: 'Owner' })
   const laneWith = (value: string, field_definition = 1) =>
@@ -385,7 +165,6 @@ describe('SwimlaneRow — hidden field names (#1418)', () => {
   })
 
   it('keeps names in the field grid when names are hidden', async () => {
-    const user = userEvent.setup()
     const defs = [
       makeDef({ id: 1, name: 'Owner', position: 0 }),
       makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }),
@@ -394,7 +173,6 @@ describe('SwimlaneRow — hidden field names (#1418)', () => {
     renderRow(makeSwimlane({ custom_field_values: [
       { field_definition: 1, value: 'a' }, { field_definition: 2, value: 'b' }, { field_definition: 3, value: 'c' },
     ] }), defs, false, { hideRowChipFieldNames: true })
-    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for/ }))
     expect(within(screen.getByTestId('swimlane-field-grid')).getByText('Tier')).toBeInTheDocument()
     expect(screen.queryByText('Tier:')).not.toBeInTheDocument()
   })
@@ -1432,7 +1210,6 @@ describe('Swimlane URL fields (#1390)', () => {
   })
 
   it('renders the url as a link in the field grid too', async () => {
-    const user = userEvent.setup()
     const defs = [
       makeDef({ id: 1, name: 'Owner', position: 0 }),
       makeDef({ id: 2, uid: 'sfuid0000002', name: 'Region', position: 1 }),
@@ -1443,7 +1220,6 @@ describe('Swimlane URL fields (#1390)', () => {
       { field_definition: 2, value: 'EMEA' },
       { field_definition: 3, value: 'https://crm.example.com/acct/42' },
     ] }), defs)
-    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for/ }))
     expect(within(screen.getByTestId('swimlane-field-grid')).getByRole('link')).toHaveAttribute('href', 'https://crm.example.com/acct/42')
   })
 
@@ -1630,9 +1406,10 @@ describe('lane field tiers (#2439)', () => {
     renderRow(lane(), tiered(), false, { onManageSwimlaneFields })
     expect(screen.getByText('Diane')).toBeInTheDocument()
     const toggle = screen.getByTestId('swimlane-fields-toggle')
-    expect(toggle).toHaveTextContent('Show 3 more')
-    await userEvent.click(toggle)
-    expect(toggle).toHaveTextContent('Hide details')
+    // #2926: renderRow opened Details; the toggle reads Details either way.
+    expect(toggle).toHaveTextContent(/^Details$/)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAccessibleName(/^Hide details for/)
     expect(screen.getByText('Diane')).toBeInTheDocument()
     const group = screen.getByTestId('swimlane-hidden-group')
     expect(group).toHaveAccessibleName('Hidden on band')
@@ -1645,8 +1422,9 @@ describe('lane field tiers (#2439)', () => {
   it('a non-admin reads a Hidden field, without admin-only fields in any count or the manage link', async () => {
     renderRow(lane(), tiered(), false, { isAdmin: false, onEditFieldOrder: vi.fn(), onManageSwimlaneFields: vi.fn() })
     const toggle = screen.getByTestId('swimlane-fields-toggle')
-    expect(toggle).toHaveTextContent('Show 2 more')
-    await userEvent.click(toggle)
+    // #2926: renderRow opened Details; the toggle reads Details either way.
+    expect(toggle).toHaveTextContent(/^Details$/)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(within(screen.getByTestId('swimlane-hidden-group')).getByText('Renewal soon')).toBeInTheDocument()
     expect(screen.queryByText('Secret')).not.toBeInTheDocument()
     expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('1 in details · 1 hidden on band')
@@ -1656,8 +1434,9 @@ describe('lane field tiers (#2439)', () => {
   it('with isAdmin absent, treats the viewer as a non-admin: an admin-only field is not shown, counted or listed (#1075)', async () => {
     renderRow(lane(), tiered(), false, { isAdmin: undefined })
     const toggle = screen.getByTestId('swimlane-fields-toggle')
-    expect(toggle).toHaveTextContent('Show 2 more')
-    await userEvent.click(toggle)
+    // #2926: renderRow opened Details; the toggle reads Details either way.
+    expect(toggle).toHaveTextContent(/^Details$/)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(within(screen.getByTestId('swimlane-hidden-group')).getByText('Renewal soon')).toBeInTheDocument()
     expect(screen.queryByText('Secret')).not.toBeInTheDocument()
     expect(screen.queryByText('Top')).not.toBeInTheDocument()
@@ -1670,13 +1449,14 @@ describe('lane field tiers (#2439)', () => {
       Array.from({ length: n }, (_, i) => makeDef({ id: i + 1, uid: `sfuid${String(i + 1).padStart(7, '0')}`, name: `F${i}`, position: i, band_visibility: null, ...extra(i) }))
     const valued = (n: number) => makeSwimlane({ custom_field_values: Array.from({ length: n }, (_, i) => ({ field_definition: i + 1, value: `v${i}` })) })
 
-    it('shows the first two on the band, "Show N more", the footer and Manage swimlane fields for an admin', async () => {
+    it('shows the first two on the band, the Details toggle, the footer and Manage swimlane fields for an admin', async () => {
       const onManageSwimlaneFields = vi.fn()
       renderRow(valued(3), unset(3), false, { onManageSwimlaneFields })
       expect(within(screen.getByTestId('swimlane-band-fields')).getByText('v0')).toBeInTheDocument()
       const toggle = screen.getByTestId('swimlane-fields-toggle')
-      expect(toggle).toHaveTextContent('Show 1 more')
-      await userEvent.click(toggle)
+      // #2926: renderRow opened Details; the toggle reads Details either way.
+      expect(toggle).toHaveTextContent(/^Details$/)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       expect(screen.queryByTestId('swimlane-hidden-group')).not.toBeInTheDocument()
       expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('1 in details')
       await userEvent.click(screen.getByRole('button', { name: 'Manage swimlane fields' }))
@@ -1687,8 +1467,9 @@ describe('lane field tiers (#2439)', () => {
     it('grows the cap to fit: 12 fields keep all 10 past the band in details, none hidden', async () => {
       renderRow(valued(12), unset(12))
       const toggle = screen.getByTestId('swimlane-fields-toggle')
-      expect(toggle).toHaveTextContent('Show 10 more')
-      await userEvent.click(toggle)
+      // #2926: renderRow opened Details; the toggle reads Details either way.
+      expect(toggle).toHaveTextContent(/^Details$/)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       expect(screen.queryByTestId('swimlane-hidden-group')).not.toBeInTheDocument()
       expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('10 in details')
     })
@@ -1696,8 +1477,9 @@ describe('lane field tiers (#2439)', () => {
     it('past 2 + 16 fields the rest are Hidden on band, readable by a non-admin, with no manage link', async () => {
       renderRow(valued(20), unset(20), false, { isAdmin: false, onManageSwimlaneFields: vi.fn() })
       const toggle = screen.getByTestId('swimlane-fields-toggle')
-      expect(toggle).toHaveTextContent('Show 18 more')
-      await userEvent.click(toggle)
+      // #2926: renderRow opened Details; the toggle reads Details either way.
+      expect(toggle).toHaveTextContent(/^Details$/)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       const group = screen.getByTestId('swimlane-hidden-group')
       expect(within(group).getByText('v19')).toBeInTheDocument()
       expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('16 in details · 2 hidden on band')
@@ -1707,8 +1489,9 @@ describe('lane field tiers (#2439)', () => {
     it('a non-admin never counts or sees an admin-only field', async () => {
       renderRow(valued(4), unset(4, (i) => ({ is_admin_only: i === 3 })), false, { isAdmin: false })
       const toggle = screen.getByTestId('swimlane-fields-toggle')
-      expect(toggle).toHaveTextContent('Show 1 more')
-      await userEvent.click(toggle)
+      // #2926: renderRow opened Details; the toggle reads Details either way.
+      expect(toggle).toHaveTextContent(/^Details$/)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       expect(screen.queryByText('F3')).not.toBeInTheDocument()
       expect(screen.queryByText('v3')).not.toBeInTheDocument()
     })
@@ -1722,11 +1505,11 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(legacy())} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
     expect(screen.getByText('Choose where each field appears on the lane band. Drag to reorder.')).toBeInTheDocument()
     expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent('2 / 6')
-    expect(screen.getByText('Beside the lane name · up to 6')).toBeInTheDocument()
+    expect(screen.getByText('First in lane details · up to 6')).toBeInTheDocument()
     expect(screen.getByTestId('swimlane-details-counter')).toHaveTextContent('2 / 6')
     expect(within(screen.getByRole('radiogroup', { name: 'Show F2' })).getByRole('radio', { name: 'Band' })).not.toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText(/Every field can be searched and used in filters/)).toBeInTheDocument()
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Show 2 more')
+    expect(screen.getByTestId('swimlane-tier-preview-toggle')).toHaveTextContent(/^Details$/)
   })
 
   it('the preview formats band values with the band renderer, not the raw stored text', () => {
@@ -1783,21 +1566,14 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('says how many band fields fit only when this screen shows fewer, and never when unknown (#2663)', () => {
+  it('no longer counts band slots or mentions "Show N more"; the copy says phones keep Band fields on the header (#2926)', () => {
     const defs = [0, 1, 2, 3].map((i) => makeDef({ id: i + 1, name: `F${i}`, position: i, band_visibility: 'band' }))
-    const helper = 'Narrower screens show the first fields and move the rest behind “Show N more”.'
-    const tab = (bandSlots?: number) => <BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} bandSlots={bandSlots} />
-    const { rerender } = render(tab(3))
-    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent('4 / 6 · 3 fit on this screen')
-    expect(screen.getByText(helper)).toBeInTheDocument()
-    // The preview moves the same fields into "Show N more" as the lane does.
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Show 1 more')
-    expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Details: F3')
-    for (const slots of [4, undefined]) {
-      rerender(tab(slots))
-      expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^4 \/ 6$/)
-      expect(screen.queryByText(helper)).toBeNull()
-    }
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} bandSlots={3} />)
+    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^4 \/ 6$/)
+    expect(screen.queryByText(/Show \d+ more|Show N more|fit on this screen/)).toBeNull()
+    const preview = screen.getByTestId('swimlane-tier-preview')
+    expect(preview).toHaveTextContent('Phones still show Band fields on the lane header')
+    expect(within(screen.getByTestId('swimlane-tier-preview-band')).getAllByText(/^F\d/)).toHaveLength(4)
   })
 
   it('the cap select PATCHes the board and disables caps below the details count; Find narrows the list', async () => {
@@ -1861,45 +1637,58 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(laneToggleState(0, 0, 2).show).toBe(false)
   })
 
-  it('the Preview draws "Show details" at N=0 on a one-line band, with a chevron, and no toggle on a short one', () => {
-    const { unmount } = render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(3))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+  // Ported from the pre-#2926 band tests: the same rules now hold inside the Details panel.
+  it('renders nothing for an empty-string Band value, never a ghost', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '' }] }), [makeDef({ id: 1, name: 'Owner', band_visibility: 'band' })])
+    expect(screen.queryByText('Owner')).not.toBeInTheDocument()
+  })
+
+  it('drops a value whose definition is missing rather than crashing', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 999, value: 'orphan' }] }), [makeDef({ id: 1, band_visibility: 'band' })])
+    expect(screen.queryByText('orphan')).not.toBeInTheDocument()
+  })
+
+  it('marks an admin-only Band field with a padlock in the Details panel, and a public one without', () => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '480000' }, { field_definition: 2, value: 'EMEA' }] }), [
+      makeDef({ id: 1, name: 'ARR', is_admin_only: true, band_visibility: 'band' }),
+      makeDef({ id: 2, name: 'Region', position: 1, band_visibility: 'band' }),
+    ])
+    expect(screen.getAllByLabelText('Admin-only field')).toHaveLength(1)
+    expect(within(screen.getByTestId('swimlane-band-fields')).getByText('ARR')).toBeInTheDocument()
+  })
+
+  it('the Details toggle works from the keyboard (Enter opens, Space closes)', async () => {
+    const user = userEvent.setup()
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'x' }] }), [makeDef({ id: 1, band_visibility: 'band' })], false, { keepClosed: true })
+    const toggle = screen.getByTestId('swimlane-fields-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it.each([true, false])('focusing a 60-character lane name shows it in full in a tooltip (isAdmin=%s)', async (isAdmin) => {
+    const name = 'N'.repeat(30) + '-' + 'M'.repeat(29)
+    renderRow(makeSwimlane({ name }), [], false, { isAdmin, keepClosed: true })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+    const nameEl = screen.getByTestId('swimlane-name')
+    // The admin's name is a rename button; a member's is a tab stop of its own.
+    const target = isAdmin ? within(nameEl).getByRole('button') : nameEl
+    expect(target.tabIndex).toBe(0)
+    await act(async () => { target.focus() })
+    expect(screen.getByRole('tooltip')).toHaveTextContent(name)
+    await act(async () => { target.blur() })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+  })
+
+  it('the Preview mirrors the desktop lane: name, Details toggle with a chevron, Band fields in the panel (#2926)', () => {
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(3))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
     const toggle = screen.getByTestId('swimlane-tier-preview-toggle')
-    expect(toggle).toHaveTextContent('Show details')
+    expect(toggle).toHaveTextContent(/^Details$/)
     expect(toggle.querySelector('svg')).not.toBeNull()
-    unmount()
-    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(2))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
-    expect(screen.queryByTestId('swimlane-tier-preview-toggle')).toBeNull()
-  })
-
-  it('opening the band toggle lifts the lane name and email truncation, and the email carries a title', async () => {
-    const defs = [
-      makeDef({ id: 1, name: 'Owner', position: 0, band_visibility: 'band' }),
-      makeDef({ id: 2, name: 'Notes', position: 1, band_visibility: 'details' }),
-    ]
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'Diane' }] }), defs)
-    const name = screen.getByTestId('swimlane-name')
-    const email = screen.getByTestId('swimlane-contact-email')
-    expect(email).toHaveAttribute('title', 'ops@acme.test')
-    expect(name.className).toContain('truncate')
-    expect(email.className).toContain('truncate')
-    await userEvent.click(screen.getByTestId('swimlane-fields-toggle'))
-    expect(name.className).toContain('break-words')
-    expect(name.className).not.toContain('truncate')
-    expect(email.className).toContain('break-all')
-    expect(email.className).not.toContain('truncate')
-  })
-
-  it.each([true, false])('a lane with no toggle wraps its name and email outright (#2747, admin: %s)', (isAdmin) => {
-    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'Diane' }] }), bandDefs(1), false, { isAdmin })
-    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
-    const name = screen.getByTestId('swimlane-name')
-    expect(name.className).toContain('break-words')
-    expect(name.className).not.toContain('truncate')
-    if (!isAdmin) return
-    expect(name.querySelector('button')!.className).not.toContain('truncate')
-    const email = screen.getByTestId('swimlane-contact-email')
-    expect(email.className).toContain('break-all')
-    expect(email.className).not.toContain('truncate')
+    expect(screen.getByTestId('swimlane-tier-preview-band')).toHaveTextContent('B0')
   })
 })
 

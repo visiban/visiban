@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ToastProvider } from '../contexts/ToastContext'
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User, CustomFieldDefinition } from '../types'
@@ -329,10 +329,11 @@ describe('BoardView — board presets (#1146)', () => {
           swimlanes: [{ ...base.swimlanes[0], custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `val${d.id}` })) }],
         })
       }
-      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s shows 2 of 6 fields and a Show 4 more toggle', (card_density) => {
+      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s keeps lane fields behind Details (#2926)', (card_density) => {
         renderBoard(pinnedBoard(card_density), 'preset=classic')
-        expect(screen.queryAllByText(/^val\d$/)).toHaveLength(2)
-        expect(screen.getByRole('button', { name: 'Show 4 more fields for Customer A' })).toBeInTheDocument()
+        expect(screen.queryAllByText(/^val\d$/)).toHaveLength(0)
+        fireEvent.click(screen.getByRole('button', { name: 'Show details for Customer A' }))
+        expect(within(screen.getByTestId('swimlane-band-fields')).queryAllByText(/^val\d$/)).toHaveLength(2)
       })
     })
 
@@ -878,14 +879,99 @@ describe('BoardView — Show chips (#2272)', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('shows All cards, Overdue, Stale and Due soon with whole-board counts and the totals', () => {
+  it('#2926 — the toolbar shows Overdue, Stale and Due soon (no All cards chip, no caption) with whole-board counts and the totals', () => {
     renderBoard(chipBoard())
-    expect(chip(/^All cards 5 cards$/)).toHaveAttribute('aria-pressed', 'true')
+    const group = screen.getByRole('group', { name: 'Show' })
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-show-chip'))).toEqual(['overdue', 'stale', 'due_soon'])
+    expect(screen.queryByRole('button', { name: /^All cards/ })).not.toBeInTheDocument()
+    expect(within(group).queryByText('Show')).not.toBeInTheDocument()
     expect(chip(/^Overdue 1 card$/)).toHaveAttribute('aria-pressed', 'false')
     // Stale ignores a done column, like the card face.
     expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
     expect(chip(/^Due soon 1 card$/)).toBeInTheDocument()
-    expect(screen.getByTestId('board-totals')).toHaveTextContent('1 swimlane · 3 columns · 5 cards')
+    // No chip on: the whole-board count, and no Clear.
+    expect(screen.getByTestId('board-count')).toHaveTextContent('5 cards · 1 lane')
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+  })
+
+  it('#2926 — with a Filter on but no chip, the count still reads the whole board and there is no Clear', () => {
+    renderBoard(chipBoard(), 'f_priorities=high')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('5 cards · 1 lane')
+    expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
+  })
+
+  it('#2926 — a chip shows "Showing X of N" (X drawn after chip and Filters), Clear resets the chip only and refocuses it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderBoard(
+      makeBoard({
+        cards: [
+          makeCard(1, { title: 'Overdue high', due_date: '2026-06-10', priority: 'high' }),
+          makeCard(2, { title: 'Overdue medium', due_date: '2026-06-10', priority: 'medium' }),
+          makeCard(3, { title: 'Calm high', priority: 'high' }),
+        ],
+      }),
+      'f_priorities=high',
+    )
+    await user.click(chip(/^Overdue/))
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 1 of 3 cards, overdue')
+    const clear = screen.getByRole('button', { name: 'Clear quick filters, show all 3 cards' })
+    await user.click(clear)
+    expect(urlHistory[urlHistory.length - 1].has('show')).toBe(false)
+    // The Filters panel is untouched.
+    expect(urlHistory[urlHistory.length - 1].get('f_priorities')).toBe('high')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('3 cards · 1 lane')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing all 3 cards')
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(chip(/^Overdue/)).toHaveFocus()
+  })
+
+  it('#2926 — a chip that matches nothing reads "Showing 0 of N" with Clear', () => {
+    renderBoard(makeBoard({ cards: [makeCard(1, { title: 'Calm one' })] }), 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 0 of 1')
+    expect(screen.getByTestId('show-chips-clear')).toBeInTheDocument()
+  })
+
+  const twoLanes = () => {
+    const base = makeBoard()
+    return makeBoard({
+      swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }],
+      cards: [
+        makeCard(1, { title: 'Overdue shown', due_date: '2026-06-10' }),
+        makeCard(2, { title: 'Overdue hidden lane', due_date: '2026-06-10', swimlane: 21 }),
+        makeCard(3, { title: 'Calm shown' }),
+      ],
+    })
+  }
+
+  it('#2926 — X of "Showing X of N" skips cards in lanes the lane rules hide', () => {
+    const rule = encodeURIComponent('1.[{"f":"name","o":"is","v":"Customer A"}]')
+    renderBoard(twoLanes(), `show=overdue&f_lanes=${rule}`)
+    expect(screen.queryByText('Overdue hidden lane')).not.toBeInTheDocument()
+    // Two overdue cards on the board, one of them in the hidden lane: 1 drawn of 3.
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+  })
+
+  it('#2926 — X skips cards in a lane hidden through View, but still counts a collapsed lane', () => {
+    const board = twoLanes()
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenSwimlaneIds: [21] }))
+    renderBoard(board, 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 3')
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ collapsedSwimlaneIds: [21] }))
+    cleanup()
+    renderBoard(board, 'show=overdue')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 2 of 3')
+  })
+
+  // #2926 round 2 (owner default): a column hidden through View still draws its count in each lane, so
+  // its cards are counted in X, the same rule as a collapsed lane (a number is still drawn).
+  it('#2926 — X still counts the cards of a column hidden through View', () => {
+    const board = twoLanes()
+    localStorage.setItem(`board:${board.id}:view-prefs`, JSON.stringify({ hiddenColumnIds: [10] }))
+    renderBoard(board, 'show=overdue')
+    // Both overdue cards sit in column 10, which View hides: still 2 drawn of 3.
+    expect(screen.queryByText('Overdue shown')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 2 of 3')
   })
 
   it('ANDs with an active Filter-panel filter: only cards matching both stay', () => {
@@ -940,7 +1026,7 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(chip(/^Stale/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-warning-emphasis')
   })
 
-  it('choosing a chip hides non-matching cards and writes ?show= to the URL; All cards clears it', async () => {
+  it('choosing a chip hides non-matching cards and writes ?show= to the URL; clicking it again turns it off (#2926)', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderBoard(chipBoard())
     await user.click(chip(/^Overdue/))
@@ -950,10 +1036,13 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Soon one')).not.toBeInTheDocument()
     expect(screen.queryByText('Stale one')).not.toBeInTheDocument()
     // Counts keep showing the whole board.
-    expect(chip(/^All cards 5 cards$/)).toBeInTheDocument()
+    expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 5')
 
-    await user.click(chip(/^All cards/))
+    await user.click(chip(/^Overdue/))
     expect(urlHistory[urlHistory.length - 1].has('show')).toBe(false)
+    expect(chip(/^Overdue/)).toHaveAttribute('aria-pressed', 'false')
+    expect(chip(/^Overdue/)).toHaveFocus()
     expect(screen.getByText('Soon one')).toBeInTheDocument()
   })
 
@@ -968,7 +1057,7 @@ describe('BoardView — Show chips (#2272)', () => {
 
   it('ignores an unknown ?show= value', () => {
     renderBoard(chipBoard(), 'show=bogus')
-    expect(chip(/^All cards/)).toHaveAttribute('aria-pressed', 'true')
+    for (const name of [/^Overdue/, /^Stale/, /^Due soon/]) expect(chip(name)).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Calm one')).toBeInTheDocument()
   })
 
@@ -1021,5 +1110,59 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     } finally {
       Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
     }
+  })
+})
+
+describe('BoardView — chrome header variant and tab order (#2926)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })
+    vi.setSystemTime(NOW)
+    localStorage.clear()
+    urlHistory.length = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+  })
+
+  const scroller = () => document.querySelector('[data-board-scroll]') as HTMLElement
+  const withSubColumns = () => {
+    const base = makeBoard()
+    return makeBoard({ columns: base.columns.map((c, i) => (i === 0 ? { ...c, sub_columns: [
+      { id: 1, uid: 'subuid000001', position: 0, name: 'Doing' },
+      { id: 2, uid: 'subuid000002', position: 1, name: 'Review' },
+    ] } : c)) })
+  }
+
+  it('the header row is the one-line variant without a split column and the sub-line variant with one', () => {
+    const { unmount } = renderBoard(makeBoard())
+    expect(scroller()).toHaveAttribute('data-header-variant', 'one-line')
+    unmount()
+    renderBoard(withSubColumns())
+    expect(scroller()).toHaveAttribute('data-header-variant', 'sub-line')
+  })
+
+  const wideMatches = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn((q: string) => ({ matches: q.includes('min-width: 1280px') ? wide : false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  })
+  const tabStops = () => Array.from(screen.getByTestId('board-controls').querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex]'))
+    .filter((el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'))
+
+  it.each([[true], [false]])('tab order inside the toolbar row follows the visual order (wide=%s)', (wide) => {
+    wideMatches(wide)
+    const base = makeBoard()
+    renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
+    const stops = tabStops()
+    // One entry per tab stop, in DOM order: the mode switch, Lanes, [chips and Clear,] Collapse all, Filters, View.
+    const names = stops.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\d+\s*cards?$/, '').trim())
+    const group = (re: RegExp) => names.findIndex((n) => re.test(n))
+    const key = names.map((n) => (/^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^(Overdue|Stale|Due soon)$/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : n === 'Filters' ? 'filters' : n === 'View' ? 'view' : n))
+    const mode = ['mode', 'mode', 'lanes']
+    expect(group(/^Lanes/)).toBe(2)
+    expect(key).toEqual(wide
+      ? [...mode, 'chip', 'chip', 'chip', 'clear', 'collapse', 'filters', 'view']
+      : [...mode, 'collapse', 'filters', 'view', 'chip', 'chip', 'chip', 'clear'])
   })
 })

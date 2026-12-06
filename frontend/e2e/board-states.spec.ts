@@ -72,7 +72,8 @@ test.describe('board states', () => {
     await expect(page.getByTestId('swimlane-band')).toHaveCount(0)
     await page.getByRole('button', { name: 'Show all cards' }).click()
     await expect(cardFace(page)).toBeVisible()
-    await expect(page.locator('[data-show-chip="all"]')).toBeFocused()
+    // #2926: no All cards chip on desktop; focus lands on the toolbar's Filters button.
+    await expect(page.locator('[data-testid="board-controls"] [data-filters-trigger]')).toBeFocused()
   })
 
   test('a failed load shows the error and Try again refetches without a page reload', async ({ page }) => {
