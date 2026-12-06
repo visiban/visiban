@@ -26,7 +26,7 @@ describe('arrival cue', () => {
     expect(queryByTestId('card-arrival')).toBeNull()
     act(() => markArrival(7))
     expect(queryByTestId('card-arrival')).toHaveTextContent('Moved')
-    expect(face.className).toContain('ring-info')
+    expect(face.className).toContain('outline-dashed')
     expect(face.className).toContain('motion-safe:animate-pulse')
     expect(face.className).not.toMatch(/(^|\s)animate-pulse/)
     act(() => { vi.advanceTimersByTime(ARRIVAL_CUE_MS - 1) })
@@ -54,27 +54,37 @@ describe('arrival cue', () => {
 })
 
 // #2892: ring and border stacking, outermost first: open-card ring, context target, search highlight (replaces the
-// selected ring), selected ring, then the arrival ring. Overdue changes the border only, never the ring chain.
+// selected ring), selected ring. The arrival cue is a dashed outline, not part of the ring chain, so it never hides
+// under a ring: with another ring on it sits 5px outside that ring, and the word "Moved" always shows.
 describe('ring stacking order', () => {
-  const ringOf = (c: Record<string, boolean>) => {
-    const { container } = render(<CardItem card={card} {...c} />)
-    markArrivalNow()
-    return (container.querySelector('[data-card-id="7"]') as HTMLElement).className
+  const faceOf = (c: Record<string, boolean>) => {
+    const { container, queryByTestId } = render(<CardItem card={card} {...c} />)
+    act(() => markArrival(7))
+    return { cls: (container.querySelector('[data-card-id="7"]') as HTMLElement).className, word: queryByTestId('card-arrival') }
   }
-  const markArrivalNow = () => act(() => markArrival(7))
 
-  it('open card beats selected, which beats the arrival ring', () => {
-    expect(ringOf({ current: true, selected: true })).toContain('ring-primary-emphasis')
-    expect(ringOf({ current: true, selected: true })).not.toContain('ring-info')
+  it('open card keeps its ring and the arrival outline sits outside it', () => {
+    const { cls, word } = faceOf({ current: true, selected: true })
+    expect(cls).toContain('ring-primary-emphasis')
+    expect(cls).not.toContain('ring-info')
+    expect(cls).toContain('outline-offset-[5px]')
+    expect(word).toHaveTextContent('Moved')
   })
-  it('the search highlight replaces the selected ring while active', () => {
-    const cls = ringOf({ highlighted: true, selected: true })
+  it('the search highlight replaces the selected ring while active, and Moved still shows', () => {
+    const { cls, word } = faceOf({ highlighted: true, selected: true })
     expect(cls).toContain('ring-offset-1')
     expect(cls).not.toContain('bg-primary-emphasis/20')
+    expect(cls).toContain('outline-dashed')
+    expect(cls).toContain('outline-offset-[5px]')
+    expect(word).toHaveTextContent('Moved')
   })
-  it('selected beats the arrival ring', () => {
-    const cls = ringOf({ selected: true })
+  it('selected keeps its ring; arrival is dashed so it differs from the solid highlight ring', () => {
+    const { cls, word } = faceOf({ selected: true })
     expect(cls).toContain('ring-primary-soft')
-    expect(cls).not.toContain('ring-info')
+    expect(cls).toContain('outline-dashed')
+    expect(word).toHaveTextContent('Moved')
+  })
+  it('alone, the outline hugs the card', () => {
+    expect(faceOf({}).cls).toContain('outline-offset-0')
   })
 })

@@ -20,7 +20,7 @@ import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
 import MovementHistoryView from "./MovementHistoryView";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { markArrival, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
+import { markArrival, clearArrivals, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
 import { useLiveAnnouncer, laneStateMessage, boardStateMessage } from "../../hooks/useLiveAnnouncer";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
@@ -829,7 +829,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
   const remoteMovesRef = useRef<RemoteMove[]>([]);
   const remoteMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (remoteMoveTimerRef.current) clearTimeout(remoteMoveTimerRef.current); }, []);
+  // A board change or unmount ends the arrival cues and drops the pending announcement: another board's
+  // moves must not announce on this one, nor a timer fire after the view is gone (#2892).
+  useEffect(() => () => {
+    if (remoteMoveTimerRef.current) clearTimeout(remoteMoveTimerRef.current);
+    remoteMoveTimerRef.current = null;
+    remoteMovesRef.current = [];
+    clearArrivals();
+  }, [board.id]);
   const allExpandedRef = useRef(allExpanded);
   allExpandedRef.current = allExpanded;
   // Children mode (#2370 fix A9): the grid's collapse and filter-bar shortcuts act on a hidden grid, so they are off.
