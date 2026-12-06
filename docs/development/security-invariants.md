@@ -1136,7 +1136,7 @@ comments, import with files) each add a new surface.
 | Schemathesis fixtures | `schemathesis_hooks.py` | Exempt: test fixture data, never reachable from a request |
 | Card move, copy and duplicate | `boards/views/cards.py`, `boards/services/cards.py` | Carry no attachment bytes between boards today (a card never changes board, and copies do not copy files). A writer that moves or copies files to another board must charge the destination board through the helper |
 
-Tests: `boards/tests/test_storage_budget_2418.py` (refusal codes, per-board and
+Tests: `boards/tests/test_storage_budget_2418.py` (`CardAttachmentWriterEntryPointTests` scans backend source for every `CardAttachment` writer and fails, naming the file and this rule, when one outside the exempt list does not call `storage_budget_refusal` in the same function; refusal codes, per-board and
 instance scope, order after the per-card quota, `0` off, lowered budgets keep
 files, absent-input and outside-transaction guards, and the PostgreSQL races for
 a board's and the site's last bytes).

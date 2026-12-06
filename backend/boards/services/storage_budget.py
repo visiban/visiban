@@ -10,8 +10,10 @@ existing install keeps working until an operator sets them.
 
 Only stored file bytes count. Text content (comments, descriptions,
 checklist items) is bounded per row by its serializer's ``max_length`` and per
-card by the count caps (#2376), so on a card it is at most a few MB, while
-one card's files may reach a GiB; files are what fills a volume.
+card by the count caps (#2376). At the defaults that is up to 1000 comments of
+10,000 characters (about 10 MB of ASCII, up to about 40 MB of UTF-8) plus a
+50,000-character description, while one card's files may reach a GiB; files
+dominate and are what fills a volume.
 
 Every writer that stores a file a user supplied calls
 ``storage_budget_refusal`` before the insert and inside the transaction that
