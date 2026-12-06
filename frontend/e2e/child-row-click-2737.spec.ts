@@ -127,6 +127,11 @@ test('Open board paints from the preview read, revalidates in the background, an
   const tab = page.getByTestId('card-children-tab')
   await tab.getByRole('button', { name: /^Pen-test scoping call/ }).click({ timeout: 10_000 })
   await expect(tab.getByTestId('preview-pinned')).toBeVisible()
+  // Open board seeds the child board only with data the well already holds (#2904). The pinned line renders from the
+  // children list alone and `counts.full` counts the request, not its answer, so neither proves the read landed: an
+  // O pressed first stashes no seed, the child board waits on the held read, and the parent's sheet stays up. The
+  // column list renders only once the well has the board, which is the data the seed hands over.
+  await expect(tab.getByRole('list', { name: 'Columns on Delivery' })).toBeVisible()
   expect(counts.full, 'expand reads the child board once').toBe(1)
   await page.keyboard.press('o')
   await expect(page).toHaveURL(/\/boards\/7\?/)
