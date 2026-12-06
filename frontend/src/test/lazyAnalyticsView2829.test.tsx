@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 
@@ -44,9 +44,12 @@ describe('LazyAnalyticsView (#2829)', () => {
   it('announces a loading status, then renders the view once the chunk arrives', async () => {
     const LazyView = await freshView()
     render(<LazyView {...props} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading Analytics')
+    // The live region exists before the load completes and carries the text; it empties afterward.
+    const status = screen.getByRole('status')
+    await waitFor(() => expect(status).toHaveTextContent('Loading Analytics…'))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toBeEmptyDOMElement()
   })
 
   it('shows an alert with Retry when the chunk fails, and Retry loads the view', async () => {
@@ -55,6 +58,7 @@ describe('LazyAnalyticsView (#2829)', () => {
     render(<LazyView {...props} />)
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Analytics couldn't load")
+    expect(alert).toHaveTextContent('If it keeps failing, reload the page.')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

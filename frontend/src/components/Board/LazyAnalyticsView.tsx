@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useState, type ComponentProps, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import type AnalyticsView from "./AnalyticsView";
 import { focusSurvivor } from "../../utils/focusSurvivor";
 
@@ -37,7 +37,7 @@ class ChunkBoundary extends Component<BoundaryProps, BoundaryState> {
       <div role="alert" className="flex items-center justify-center p-8">
         <div className="bg-surface rounded-lg border border-danger/30 p-6 max-w-md w-full text-center">
           <h2 className="text-danger font-semibold text-sm mb-1">Analytics couldn&apos;t load</h2>
-          <p className="text-fg-tertiary text-xs mb-3">The Analytics view didn&apos;t download. Check your connection and try again.</p>
+          <p className="text-fg-tertiary text-xs mb-3">The Analytics view didn&apos;t download. Check your connection and try again. If it keeps failing, reload the page.</p>
           <button
             type="button"
             onClick={(e) => {
@@ -54,14 +54,28 @@ class ChunkBoundary extends Component<BoundaryProps, BoundaryState> {
   }
 }
 
+/** Suspense fallback: the visible line is aria-hidden; it tells the always-mounted live region when to speak. */
+function PendingCue({ onPending }: { onPending: (pending: boolean) => void }) {
+  useEffect(() => {
+    onPending(true);
+    return () => onPending(false);
+  }, [onPending]);
+  return <div aria-hidden="true" className="p-8 text-center text-sm text-fg-tertiary">Loading Analytics…</div>;
+}
+
 /** The Analytics view, fetched on first use: the Board never pays for it (#2829). */
 export default function LazyAnalyticsView(props: Props) {
   const [, setAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
   return (
-    <ChunkBoundary onRetry={() => setAttempt((n) => n + 1)}>
-      <Suspense fallback={<div role="status" className="p-8 text-center text-sm text-fg-tertiary">Loading Analytics…</div>}>
-        <View {...props} />
-      </Suspense>
-    </ChunkBoundary>
+    <>
+      {/* Mounted before the load starts and only its text changes: a live region mounted already filled is not reliably announced. */}
+      <div role="status" className="sr-only">{pending ? "Loading Analytics…" : ""}</div>
+      <ChunkBoundary onRetry={() => setAttempt((n) => n + 1)}>
+        <Suspense fallback={<PendingCue onPending={setPending} />}>
+          <View {...props} />
+        </Suspense>
+      </ChunkBoundary>
+    </>
   );
 }
