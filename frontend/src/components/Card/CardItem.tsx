@@ -305,7 +305,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // #2892: weight shows only while an enforced limit uses it (and its section is on); due date is a footer slot at every tier.
   const showWeight = sections.weight && weightLimitActive;
   // The first pull/merge request reference (#352), glyph and ref at every tier (#2892).
-  const showExternalRefText = true;
+  const showExternalRefText = true; // the reference reads at every tier (#2892)
   const externalRef = sections.pull_requests ? (card.external_ref ?? null) : null;
   const linkFileCount = (card.reference_count ?? 0) + card.attachment_count;
   // useDraggable must be called unconditionally (hook rules). When readOnly,
@@ -584,7 +584,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const lead = attention.lead;
   // The footer date is dropped when the lead already carries it.
   const dueAlreadyInUrgency = lead?.kind === "overdue" || lead?.kind === "due-soon";
-  const staleBadgeShown = !compact && lead?.kind === "stale";
+  const staleBadgeShown = !compact && (lead?.kind === "stale" || attention.secondary.some((x) => x.kind === "stale"));
   // The one-row Dense face draws none of these, so each is carried as words for
   // assistive technology (visible: the hover peek / peek panel).
   const linkFileTitle = [
@@ -692,7 +692,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       // A column name is user text of any length: the line truncates and carries the full text in `title`, and
       // Dense shows the short form (#2371 ux-review).
       title={planned.text}
-      className={`min-w-0 max-w-full truncate text-xs font-semibold ${planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary"}`}
+      className={`min-w-0 max-w-full ${density === "dense" ? "truncate" : "break-words"} text-xs font-semibold ${planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary"}`}
     >
       {density === "dense" ? planned.shortText : planned.text}
     </span>
@@ -702,7 +702,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-entry-unmet"
       data-overridden={card.entry_override_at ? "true" : undefined}
-      className={`min-w-0 truncate text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
+      className={`min-w-0 ${density === "dense" ? "truncate" : "break-words"} text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
       title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
     >
       {density === "dense" ? (
@@ -739,13 +739,13 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     return statusNode;
   };
   // Secondary signals mark their home slot by glyph only, with sr-only words (#2892).
-  const secondaryGlyph = (kind: "overdue" | "due-soon" | "stale" | "entry") => {
+  const secondaryGlyph = (kind: "overdue" | "due-soon" | "stale" | "entry", withSr = true) => {
     const sig = attention.secondary.find((x) => x.kind === kind);
     if (!sig) return null;
     return (
       <span key={`sec-${kind}`} className="inline-flex items-center shrink-0" data-testid={`card-secondary-${kind}`} title={kind === "stale" ? agingTooltip ?? undefined : undefined}>
-        {kind === "entry" ? <LockGlyph className="w-3 h-3" /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? "text-danger" : ""}`} />}
-        <span className="sr-only">{secondaryLabel(sig)}</span>
+        {kind === "entry" ? <LockGlyph className="w-3 h-3" /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? urgencyBadgeToneClass("danger", aging.stage) : ""}`} />}
+        {withSr && <span className="sr-only">{secondaryLabel(sig)}</span>}
       </span>
     );
   };
@@ -1005,7 +1005,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             style={colorChipStyle(label.color, aging.stage)}
             title={label.name}
           >
-            {display}
+            <span aria-hidden={display !== label.name ? true : undefined}>{display}</span>
+            {display !== label.name && <span className="sr-only">{label.name}</span>}
           </span>
         ),
       });
@@ -1389,7 +1390,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {fullFace && shownChips.length > 0 && (
           <div data-testid="card-metadata-row" className={`mt-1.5 flex items-center gap-1 flex-wrap min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
             {shownChips.map((c) => c.node)}
-            {hiddenChips > 0 && <span className="text-xs text-fg-tertiary shrink-0">+{hiddenChips}</span>}
+            {hiddenChips > 0 && <span className="text-xs text-fg-tertiary shrink-0">+{hiddenChips}<span className="sr-only"> more</span></span>}
           </div>
         )}
 
@@ -1406,19 +1407,24 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           <div data-testid="card-footer" className={`mt-1.5 flex items-center gap-2 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
             <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
               {shownCounts}
-              {secondaryGlyph("stale")}
+              {secondaryGlyph("stale", false)}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {weightNode}
               {showFooterDue && (
                 <span className="inline-flex items-center gap-0.5 text-xs font-medium text-fg-tertiary" title={`Due ${card.due_date}`}>
-                  {secondaryGlyph("overdue")}
-                  {secondaryGlyph("due-soon")}
+                  {secondaryGlyph("overdue", false)}
+                  {secondaryGlyph("due-soon", false)}
                   {dueInfo!.label}
                 </span>
               )}
               {ownerNode}
             </div>
+            {/* Every secondary signal is carried in words whatever its home slot shows (#2892 ux-review): the
+                Due date section may be off, and planned or entry signals have no glyph home on the full faces. */}
+            {attention.secondary.length > 0 && (
+              <span className="sr-only" data-testid="card-secondary-sr">{attention.secondary.map((x) => secondaryLabel(x)).join(". ")}</span>
+            )}
           </div>
         )}
 

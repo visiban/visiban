@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSections'
 import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { act, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
@@ -396,4 +397,15 @@ describe('CardItem — card_density (#961)', () => {
       expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument()
     })
   })
+
+describe('secondary signals are always spoken (#2892 ux-review)', () => {
+  it('says "Also overdue" under a Blocked lead even with the Due date section off', () => {
+    render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard({ blocker_count: 1, due_date: FIVE_DAYS_AGO })} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(screen.getByTestId('card-secondary-sr')).toHaveTextContent('Also overdue')
+  })
+})
 })
