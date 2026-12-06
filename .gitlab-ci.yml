@@ -2524,6 +2524,8 @@ backend-schema-fuzz-git-lens:
 # `needs:` cap for the report; the self-test enforces it). That cap is now fully
 # used, so sharding can no longer absorb a hang: mutmut lets one mutant run 10x
 # the baseline, and a single timed-out mutant costs minutes no split can remove.
+# A mutmut worker that dies (#2925, `database is locked`) no longer holds a shard to the timeout:
+# the driver kills and resumes a wedged `mutmut run` (<= 2 retries, 125 min budget in all).
 # `timeout: 150m` is therefore headroom for those outliers (~5x the ~30 min
 # average shard), not a substitute for sharding. It was 90m until #2111: the
 # slowest shard (import_export 36/50) reached 82.1 min on 2026-10-28. It
