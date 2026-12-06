@@ -132,14 +132,28 @@ describe('ColumnHeader — Escape in the rename input (#1860)', () => {
   })
 })
 
-// #1738 — the collapsed abbreviation is the only identifier of a collapsed column,
-// so it must not drop below the 12px informational-text floor.
-describe('ColumnHeader — collapsed abbreviation size (#1738)', () => {
-  it('renders the abbreviation at text-xs, not a sub-12px arbitrary size', () => {
+// #1738 — the collapsed abbreviation identified a collapsed column as a vertical label. #2926 put the
+// strip in the fixed 36px header row (a ~27px content box), where a vertical label cannot fit, so the
+// name and its abbreviation move to the Expand button's tooltip and accessible name, and the strip
+// draws ONE line: dot, count, at most one status glyph. A clipped count was the #2926 round-2 BLOCKER.
+describe('ColumnHeader — collapsed strip fits the compact header row (#1738, #2926)', () => {
+  it('draws the dot, count and glyph on one centered line, with no vertical label and no column padding', () => {
     renderHeader({ collapsed: true, abbreviation: 'BKL' })
-    const abbr = screen.getByText('BKL')
-    expect(abbr).toHaveClass('text-xs')
-    expect(abbr.className).not.toMatch(/text-\[\d+px\]/)
+    const strip = screen.getByTestId('collapsed-column-header')
+    expect(strip.className).toMatch(/\bflex\b/)
+    expect(strip.className).toContain('items-center')
+    expect(strip.className).not.toMatch(/\bflex-col\b|\bpy-\d/)
+    expect(strip.querySelector('[style*="vertical-rl"]')).toBeNull()
+    expect(screen.queryByText('BKL')).not.toBeInTheDocument()
+    expect(screen.queryByText('▶')).not.toBeInTheDocument()
+    const count = screen.getByTestId('collapsed-column-count')
+    expect(count).toHaveClass('text-xs')
+    expect(count.className).not.toMatch(/text-\[\d+px\]/)
+  })
+  it('keeps the name and abbreviation in the Expand tooltip and the name in the accessible name', () => {
+    renderHeader({ collapsed: true, abbreviation: 'BKL' })
+    const expand = screen.getByRole('button', { name: 'Expand Backlog' })
+    expect(expand).toHaveAttribute('title', 'Expand "Backlog" (BKL)')
   })
 })
 
@@ -407,7 +421,7 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
   it('shows the calm cue and title at the limit when show_wip_at_limit is on', () => {
     renderHeader({ collapsed: true, column: limited, cards: cardsOf(2), showWipAtLimit: true })
     expect(screen.getByTestId('collapsed-at-limit-glyph')).toHaveTextContent('=')
-    expect(screen.getByTestId('collapsed-at-limit-count')).toHaveClass('text-fg')
+    expect(screen.getByTestId('collapsed-column-count')).toHaveClass('text-fg')
     expect(screen.getByRole('button', { name: 'Expand Backlog, at WIP limit (2/2)' })).toHaveAttribute('title', 'Expand "Backlog" · At WIP limit (2/2)')
     expect(screen.queryByText('⚠')).not.toBeInTheDocument()
   })

@@ -129,3 +129,42 @@ test.describe('column header with a split column (#2926)', () => {
     expect(Math.round((await box(page.getByTestId('board-header-row'))).height)).toBe(56)
   })
 })
+
+// #2926 round 2 (BLOCKER): the collapsed strip is a direct item of the fixed-height header row; its old
+// column layout (py-3, vertical label) was clipped to the color dot. Its count must be drawn inside the
+// row, in both header variants.
+async function expectCollapsedCountInsideRow(page: Page) {
+  await page.getByRole('button', { name: 'Collapse column To Do' }).click()
+  const strip = page.getByTestId('board-header-row').getByTestId('collapsed-column-header')
+  const count = strip.getByTestId('collapsed-column-count')
+  await expect(count).toBeVisible()
+  const row = await box(page.getByTestId('board-header-row'))
+  const s = await box(strip)
+  const c = await box(count)
+  expect(c.height).toBeGreaterThan(0)
+  expect(c.y).toBeGreaterThanOrEqual(row.y)
+  expect(c.y + c.height).toBeLessThanOrEqual(row.y + row.height)
+  // ...and inside the strip itself, which clips (overflow-hidden): a count outside it is invisible.
+  expect(c.y).toBeGreaterThanOrEqual(s.y)
+  expect(c.y + c.height).toBeLessThanOrEqual(s.y + s.height)
+  expect(c.x).toBeGreaterThanOrEqual(s.x)
+  expect(c.x + c.width).toBeLessThanOrEqual(s.x + s.width)
+}
+
+test.describe('collapsed column header (#2926)', () => {
+  test('36px row: the collapsed column\'s count is drawn inside the header row', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openBoard(page)
+    await expectCollapsedCountInsideRow(page)
+  })
+
+  test('56px row: the collapsed column\'s count is drawn inside the header row', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const columns = BOARD_FULL.columns.map((c, i) => (i === 1
+      ? { ...c, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
+      : c))
+    await openBoard(page, columns)
+    await expect(page.locator('[data-board-scroll]')).toHaveAttribute('data-header-variant', 'sub-line')
+    await expectCollapsedCountInsideRow(page)
+  })
+})

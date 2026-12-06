@@ -241,15 +241,21 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       <div
         ref={setNodeRef}
         style={style}
-        className={`relative w-10 shrink-0 flex flex-col items-center py-3 gap-2 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
+        // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
+        // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
+        // inside the w-10 strip: the dot, the count and at most one status glyph (over ⚠, else the entry
+        // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
+        // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
+        className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
         data-no-pan
+        data-testid="collapsed-column-header"
       >
         <button
           type="button"
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
           onClick={onToggleCollapse}
-          title={
+          title={`${
             overWip
               ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
               : overWeight
@@ -257,7 +263,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               : atWipLimit
               ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
               : `Expand "${column.name}"`
-          }
+          }${abbreviation ? ` (${abbreviation})` : ""}${
+            entryLine ? ` · Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}` : ""
+          }`}
         />
         {/* Color dot is the drag handle — same pattern as expanded header */}
         <span
@@ -268,36 +276,25 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {...(isAdmin ? { ...attributes, ...listeners } : {})}
         />
         <span
-          className={`text-xs font-medium px-1 py-0.5 rounded-full ${
-            overWip
-              ? "text-warning-on-tint font-semibold"
-              : overWeight
+          className={`text-xs leading-4 tabular-nums pointer-events-none ${
+            overWip || overWeight
               ? "text-warning-on-tint font-semibold"
               : atWipLimit
-              ? "bg-surface-hover text-fg font-semibold"
-              : "bg-surface-hover text-fg-secondary"
+              ? "text-fg font-semibold"
+              : "text-fg-secondary font-medium"
           }`}
-          data-testid={atWipLimit ? "collapsed-at-limit-count" : undefined}
+          data-testid="collapsed-column-count"
+          data-at-limit={atWipLimit ? "true" : undefined}
         >
           {cardCount}
         </span>
-        {atWipLimit && (
-          <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-none text-fg-secondary">=</span>
-        )}
-        {(overWip || overWeight) && (
-          <span aria-hidden="true" className="text-xs leading-none text-warning-on-tint">⚠</span>
-        )}
-        {entryLine && (
-          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
-        )}
-        <span
-          className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center pointer-events-none"
-          style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
-          title={column.name}
-        >
-          {abbreviation ?? column.name.slice(0, 3).toUpperCase()}
-        </span>
-        <span className="text-fg-muted text-xs">▶</span>
+        {overWip || overWeight ? (
+          <span aria-hidden="true" className="text-xs leading-4 text-warning-on-tint pointer-events-none">⚠</span>
+        ) : entryLine ? (
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
+        ) : atWipLimit ? (
+          <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
+        ) : null}
       </div>
     );
   }

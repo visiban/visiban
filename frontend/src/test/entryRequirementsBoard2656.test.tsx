@@ -175,6 +175,14 @@ describe('column header', () => {
     expect(screen.getByTestId('collapsed-entry-glyph')).toHaveAttribute('data-entry-mode', 'hard')
     expect(screen.getByRole('button', { name: /Expand Proposal, entry requirements: Hard, 2 unmet/ })).toBeInTheDocument()
   })
+
+  it('#2926 — collapsed strip: the entry state is in the tooltip, and an over-limit ⚠ takes the one glyph slot', () => {
+    renderHeader({ collapsed: true, column: proposal({ entry_enforcement: 'hard', wip_limit: 1 }) })
+    const expand = screen.getByRole('button', { name: /Expand Proposal, over WIP limit .*entry requirements: Hard, 2 unmet/ })
+    expect(expand.getAttribute('title')).toMatch(/Over WIP limit .* · Entry requirements: Hard, 2 unmet$/)
+    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(screen.queryByTestId('collapsed-entry-glyph')).not.toBeInTheDocument()
+  })
 })
 
 describe('drag verdict', () => {
