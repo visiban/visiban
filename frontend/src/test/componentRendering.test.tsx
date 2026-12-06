@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Avatar from '../components/Common/Avatar'
@@ -170,11 +171,11 @@ describe('CardItem', () => {
 
   it('shows attachment count when attachment_count > 0', () => {
     render(<CardItem density="standard" card={makeCard({ attachment_count: 3 })} />)
-    expect(screen.getByTitle('3 attachment(s)')).toBeInTheDocument()
+    expect(screen.getByTitle('3 files')).toBeInTheDocument()
   })
 
   it('shows weight value when weight > 1', () => {
-    render(<CardItem density="standard" card={makeCard({ weight: 5 })} />)
+    render(<WeightLimitActiveContext.Provider value><CardItem density="standard" card={makeCard({ weight: 5 })} /></WeightLimitActiveContext.Provider>)
     expect(screen.getByTitle('Weight: 5')).toBeInTheDocument()
   })
 
@@ -471,8 +472,8 @@ describe('CardItem', () => {
     expect(screen.getByText('+2')).toBeInTheDocument()
   })
 
-  it('shows priority badge for medium and above', () => {
-    render(<CardItem density="dense" card={makeCard({ priority: 'high' })} compact />)
+  it('shows the priority chip for High and Urgent (#2892)', () => {
+    render(<CardItem density="comfortable" card={makeCard({ priority: 'high' })} />)
     expect(screen.getByTitle('Priority: high')).toBeInTheDocument()
   })
 
@@ -641,9 +642,21 @@ describe('ColumnHeader', () => {
 
   it('shows the weight budget in warning text when over weight, alongside the count', () => {
     renderHeader({ weight_limit: 10, wip_limit: 5 }, cardsOf(2, 7))
-    expect(screen.getByTitle('Over weight budget')).toHaveTextContent('Weight 14/10')
+    expect(screen.getByTitle('Over weight budget')).toHaveTextContent('Weight 14 / 10')
     expect(screen.getByTitle('Over weight budget')).toHaveClass('text-warning-on-tint')
     expect(screen.getByTestId('column-count')).toHaveTextContent('2 / 5')
+  })
+
+  it('shows Weight n / limit whenever the column has a weight limit, neutral until over (#2892)', () => {
+    renderHeader({ weight_limit: 13 }, cardsOf(1, 13))
+    const w = screen.getByTestId('column-weight')
+    expect(w).toHaveTextContent('Weight 13 / 13')
+    expect(w).not.toHaveClass('text-warning-on-tint')
+  })
+
+  it('shows no weight text for a column without a weight limit (#2892)', () => {
+    renderHeader({ weight_limit: null }, cardsOf(5, 8))
+    expect(screen.queryByTestId('column-weight')).not.toBeInTheDocument()
   })
 
   it('shows "n / limit" at the limit regardless of the board at-limit opt-in', () => {

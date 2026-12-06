@@ -3,16 +3,13 @@ import { render, screen, waitFor, within, act, fireEvent } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { isCardSheetKey } from '../utils/keyboard'
-import CardPeekSheet, { dwellKey } from '../components/Card/CardPeekSheet'
-import type { BoardFull, Card, CardMovement } from '../types'
+import CardSummary from '../components/Card/CardSummary'
+import type { BoardFull, Card } from '../types'
 
-const getCardMovements = vi.fn()
-const getCardTimeline = vi.fn()
+const updateCard = vi.fn()
 vi.mock('../api/cards', () => ({
-  getCardMovements: (...a: unknown[]) => getCardMovements(...a),
-  getCardTimeline: (...a: unknown[]) => getCardTimeline(...a),
+  updateCard: (...a: unknown[]) => updateCard(...a),
 }))
-const emptyTimeline = { count: 0, next: null, previous: null, results: [] }
 
 const DAY = 86_400_000
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString()
@@ -35,27 +32,17 @@ const card = {
   custom_field_values: [{ field_definition: 1, value: '$52,000' }], labels: [],
 } as unknown as Card
 
-const movements = [
-  { id: 1, from_column: null, from_column_name: '', to_column: 1, to_column_name: 'Prospect', moved_at: iso(53), movement_type: 'move', from_swimlane: null, to_swimlane: 5 },
-  { id: 2, from_column: 1, from_column_name: 'Prospect', to_column: 2, to_column_name: 'Qualified', moved_at: iso(39), movement_type: 'move', from_swimlane: 5, to_swimlane: 5 },
-] as unknown as CardMovement[]
 
-function setup(over: Partial<Parameters<typeof CardPeekSheet>[0]> = {}) {
+function setup(over: Partial<Parameters<typeof CardSummary>[0]> = {}) {
   const props = { card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }), ...over }
-  render(<CardPeekSheet {...props} />)
+  render(<CardSummary {...props} />)
   return props
 }
 
-describe('dwellKey', () => {
-  it('cannot collide when a deleted column\'s name equals a live column\'s id', () => {
-    expect(dwellKey({ columnId: 5, name: 'Live' })).not.toBe(dwellKey({ columnId: null, name: '5' }))
-  })
-})
-
-describe('CardPeekSheet', () => {
+describe('CardSummary', () => {
   it('is docked at the right edge by default in jsdom (no card element to anchor to), with the dock toggle', () => {
     setup()
-    const sheet = screen.getByTestId('card-peek-sheet')
+    const sheet = screen.getByTestId('card-summary')
     expect(sheet).toHaveAttribute('data-sheet-mode', 'docked')
     expect(sheet.className).toContain('w-[400px]')
     expect(sheet.className).toContain('right-0')
@@ -64,20 +51,11 @@ describe('CardPeekSheet', () => {
 
   it('renders stage chips as rounded rectangles, not pills', () => {
     setup()
-    const chip = screen.getByTestId('card-peek-sheet').querySelector('[aria-current="step"]') as HTMLElement
+    const chip = screen.getByTestId('card-summary').querySelector('[aria-current="step"]') as HTMLElement
     expect(chip.className).toContain('rounded-md')
     expect(chip.className).not.toContain('rounded-full')
   })
 
-  it('shows history times relative with the absolute timestamp as the title', async () => {
-    setup()
-    const history = await screen.findByTestId('card-peek-history')
-    const rows = within(history).getAllByRole('listitem')
-    const time = rows[0].querySelector('span[title]') as HTMLElement
-    expect(time.textContent).toBe('39 d ago')
-    expect(time.getAttribute('title')).toMatch(/\d/)
-    expect(within(history).getByText('53 d ago')).toBeInTheDocument()
-  })
 
   it('hides the pinned note when the board has no custom fields', () => {
     setup({ board: { ...board, custom_field_definitions: [] } as unknown as BoardFull })
@@ -86,18 +64,17 @@ describe('CardPeekSheet', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    getCardMovements.mockResolvedValue(movements)
-    getCardTimeline.mockResolvedValue(emptyTimeline)
   })
 
   it('shows lane, title, banner, status strip, every field with Not set, and the pinned note', async () => {
     setup()
-    expect(screen.getAllByText('Loading history...')).toHaveLength(2)
-    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+    expect(screen.queryByText('Loading history...')).toBeNull()
+    expect(screen.queryByText('Time in each column')).toBeNull()
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false')
     expect(screen.getByRole('heading', { name: 'Sakura Electronics' })).toBeInTheDocument()
     expect(screen.getByText('North America')).toBeInTheDocument()
-    expect(screen.getByTestId('card-peek-banner')).toHaveTextContent('No movement for 39 days')
-    const strip = screen.getByTestId('card-peek-strip')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 39 days')
+    const strip = screen.getByTestId('card-summary-strip')
     expect(within(strip).getByText('Qualified').closest('[aria-current]')).toHaveAttribute('aria-current', 'step')
     expect(within(strip).getByText('Prospect')).toBeInTheDocument()
     expect(within(strip).getByText('Discovery')).toBeInTheDocument()
@@ -105,134 +82,42 @@ describe('CardPeekSheet', () => {
     expect(screen.getByText('Deal value')).toBeInTheDocument()
     // Notes, Assignee, Due date are empty.
     expect(screen.getAllByText('Not set')).toHaveLength(3)
-    await screen.findByTestId('card-peek-history')
   })
 
-  it('renders time in each column and history newest first', async () => {
-    setup()
-    const history = await screen.findByTestId('card-peek-history')
-    const rows = within(history).getAllByRole('listitem').map((r) => r.textContent)
-    expect(rows[0]).toContain('Prospect to Qualified')
-    expect(rows[1]).toContain('Created in Prospect')
-    const segs = screen.getAllByTestId('card-peek-segment')
-    expect(segs).toHaveLength(2)
-    expect(segs[1]).toHaveAttribute('data-current', 'true')
-    expect(screen.getByText('14 d')).toBeInTheDocument()
-    expect(screen.getByText('39 d')).toBeInTheDocument()
-  })
 
   it('shows a banner for an overdue card in preference to stale', () => {
     setup({ card: { ...card, due_date: '2020-01-01' } })
-    expect(screen.getByTestId('card-peek-banner')).toHaveTextContent('Was due')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('Was due')
   })
 
   it('a planned child with a passed date gets no Was due banner (#2371)', () => {
     setup({ card: { ...card, due_date: '2020-01-01', planned: true, is_stale: false } })
-    expect(screen.queryByTestId('card-peek-banner')).toBeNull()
+    expect(screen.queryByTestId('card-summary-banner')).toBeNull()
   })
 
   it('a released child counts its idle days from the release (#2371)', () => {
     const released = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString()
     setup({ card: { ...card, due_date: null, is_stale: true, last_moved_at: '2020-01-01T00:00:00Z', planned_released_at: released } })
-    expect(screen.getByTestId('card-peek-banner')).toHaveTextContent('No movement for 3 days')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 3 days')
   })
 
-  it('handles empty and failed history', async () => {
-    getCardMovements.mockResolvedValueOnce([])
-    setup()
-    // Wait for the empty history itself, not for "Qualified": the status strip shows that from the
-    // first render, so waiting for it waited on nothing and the next lines raced the fetch (#2608).
-    expect(await screen.findByText('No history yet.')).toBeInTheDocument()
-    expect(screen.getAllByTestId('card-peek-segment')).toHaveLength(1)
-  })
 
   // #2608: the history fetches can land a task later than the first render on a loaded runner.
-  it('waits for a history that resolves after the first render', async () => {
-    getCardMovements.mockImplementationOnce(() => new Promise((r) => setTimeout(() => r([]), 5)))
-    setup()
-    expect(await screen.findByText('No history yet.')).toBeInTheDocument()
-    expect(screen.getAllByTestId('card-peek-segment')).toHaveLength(1)
-  })
 
-  it('reports a history load failure', async () => {
-    getCardMovements.mockRejectedValueOnce(new Error('x'))
-    setup()
-    expect(await screen.findByRole('alert')).toHaveTextContent('History could not be loaded.')
-    expect(screen.getAllByText('History could not be loaded.')).toHaveLength(2)
-  })
 
-  // #2365: a move between sub-columns writes a gate transition, not a movement.
-  const gateEntry = (id: number, daysAgo: number, over: Record<string, unknown> = {}) => ({
-    id, kind: 'gate', ts: iso(daysAgo), actor: null, event_type: 'gate_passed', imported_from_username: null,
-    data: {
-      id, card_uid: 'c', card_title: 'Sakura Electronics', column: 2, column_name: 'Qualified', column_uid: 'q',
-      sub_column_name: 'Review', sub_column_uid: 'r', kind: 'pass', from_index: 0, to_index: 1, reason: '',
-      cause: 'move', movement: null, actor: null, created_at: iso(daysAgo), imported_from_username: null, ...over,
-    },
-  })
 
-  it('lists sub-column moves among the movements, newest first', async () => {
-    getCardTimeline.mockResolvedValueOnce({
-      ...emptyTimeline, count: 2,
-      results: [gateEntry(7, 10), gateEntry(8, 45, { kind: 'reopen', sub_column_name: '', to_index: 0, cause: 'stage_edited' })],
-    })
-    setup()
-    const history = await screen.findByTestId('card-peek-history')
-    const rows = within(history).getAllByRole('listitem').map((r) => r.textContent)
-    expect(rows).toHaveLength(4)
-    expect(rows[0]).toContain('Moved to Review in Qualified')
-    expect(rows[1]).toContain('Prospect to Qualified')
-    expect(rows[2]).toContain('Now in sub-column 1 in Qualified (stage edited)')
-    expect(rows[3]).toContain('Created in Prospect')
-    expect(getCardTimeline).toHaveBeenCalledWith(1, 9, { event_types: 'gate', limit: 200 })
-  })
 
-  it('ignores a timeline entry that is not a gate', async () => {
-    getCardTimeline.mockResolvedValueOnce({
-      ...emptyTimeline, count: 1,
-      results: [{ id: 3, kind: 'activity', ts: iso(1), actor: null, event_type: 'title_change', imported_from_username: null, data: {} }],
-    })
-    setup()
-    const history = await screen.findByTestId('card-peek-history')
-    expect(within(history).getAllByRole('listitem')).toHaveLength(2)
-  })
 
-  it('keeps the movements and notes it when only the sub-column moves fail', async () => {
-    getCardTimeline.mockRejectedValueOnce(new Error('x'))
-    setup()
-    const history = await screen.findByTestId('card-peek-history')
-    expect(within(history).getAllByRole('listitem')).toHaveLength(2)
-    expect(await screen.findByText('Sub-column moves could not be loaded.')).toBeInTheDocument()
-    expect(screen.queryByText('History could not be loaded.')).not.toBeInTheDocument()
-  })
 
-  it('shows the full error when both the movements and the sub-column moves fail', async () => {
-    getCardMovements.mockRejectedValueOnce(new Error('x'))
-    getCardTimeline.mockRejectedValueOnce(new Error('y'))
-    setup()
-    expect(await screen.findByRole('alert')).toHaveTextContent('History could not be loaded.')
-    expect(screen.queryByTestId('card-peek-history')).not.toBeInTheDocument()
-  })
 
-  it('hints when more sub-column moves exist than were fetched', async () => {
-    getCardTimeline.mockResolvedValueOnce({ ...emptyTimeline, count: 250, results: [gateEntry(7, 10)] })
-    setup()
-    await screen.findByTestId('card-peek-history')
-    expect(screen.getByText('Showing the latest 1 sub-column moves')).toBeInTheDocument()
-  })
 
-  it('reads Never moved for a card that has never moved', async () => {
-    setup({ card: { ...card, last_moved_at: null } as typeof card })
-    expect(screen.getByText('Never moved')).toBeInTheDocument()
-    await screen.findByTestId('card-peek-history')
-  })
 
   it('focuses Open card on open; Escape and Close call onClose', async () => {
     const p = setup()
     expect(screen.getByRole('button', { name: 'Open card' })).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     expect(p.onClose).toHaveBeenCalledTimes(1)
-    await userEvent.click(screen.getByRole('button', { name: 'Close card peek' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close summary' }))
     expect(p.onClose).toHaveBeenCalledTimes(2)
   })
 
@@ -257,29 +142,35 @@ describe('CardPeekSheet', () => {
     expect(p.onOpenCard).toHaveBeenCalledWith(card)
   })
 
+  it('opening the Move form moves focus to its Column field, since the button unmounts (#2892)', async () => {
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    expect(screen.getByLabelText('Column')).toHaveFocus()
+  })
+
   it('Move reuses the move action, appends to the cell, and closes on success', async () => {
     const p = setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     expect(p.onMoveCard).toHaveBeenCalledWith(9, 3, 5, 9999)
-    await waitFor(() => expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument())
   })
 
   it('Move is a no-op for the same location, and Escape closes only the form first', async () => {
     const p = setup()
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     expect(p.onMoveCard).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
     expect(p.onClose).not.toHaveBeenCalled()
   })
 
   it('shows a refused or thrown move inline', async () => {
     const p = setup({ onMoveCard: vi.fn().mockResolvedValueOnce({ ok: false, error: new Error('limit') }).mockRejectedValueOnce(new Error('boom')) })
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Swimlane'), '6')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Card could not be moved')
@@ -332,7 +223,7 @@ describe('CardPeekSheet', () => {
   it('keeps focus on Move card through a pending move that fails, and sends only one (#2611)', async () => {
     let answer!: (r: { ok: false; error: unknown }) => void
     const p = setup({ onMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })) })
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     const submit = screen.getByRole('button', { name: 'Moving...' })
@@ -347,23 +238,23 @@ describe('CardPeekSheet', () => {
 
   it('offline: a Move form already open closes, returns focus to Move, and sends nothing (#2325)', async () => {
     const props = { card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: true }) }
-    const { rerender } = render(<CardPeekSheet {...props} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
-    expect(screen.getByTestId('card-peek-move-form')).toBeInTheDocument()
-    rerender(<CardPeekSheet {...props} movesPaused />)
+    const { rerender } = render(<CardSummary {...props} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    expect(screen.getByTestId('card-summary-move-form')).toBeInTheDocument()
+    rerender(<CardSummary {...props} movesPaused />)
     // Focus is read inside the callback: it moves in the commit that remounts Move (#2611).
     let focused: Element | null = null
     await waitFor(() => {
-      expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
       focused = document.activeElement
     })
-    expect(focused).toBe(screen.getByRole('button', { name: 'Move' }))
+    expect(focused).toBe(screen.getByRole('button', { name: /^Move to/ }))
     expect(props.onMoveCard).not.toHaveBeenCalled()
   })
 
   it('offline: Move and both steps are disabled, with the reason in text (#2325)', async () => {
     const p = setup({ movesPaused: true, cellOrder: { index: 1, count: 3, earlier: 4, later: 8 } })
-    const move = screen.getByRole('button', { name: 'Move' })
+    const move = screen.getByRole('button', { name: /^Move to/ })
     expect(move).toHaveAttribute('aria-disabled', 'true')
     expect(move).toHaveAccessibleDescription('Moves are paused while the board is offline.')
     await userEvent.click(move)
@@ -380,14 +271,14 @@ describe('CardPeekSheet', () => {
 
   it('offers no reorder alone in the cell', () => {
     setup({ cellOrder: { index: 0, count: 1, earlier: null, later: null } })
-    expect(screen.queryByTestId('card-peek-reorder')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary-reorder')).not.toBeInTheDocument()
   })
 
   it('hides reorder from a viewer and on the grid (no cellOrder)', () => {
     const { unmount } = render(<span />)
     unmount()
     setup({ canEdit: false, cellOrder: { index: 0, count: 2, earlier: null, later: 2 } })
-    expect(screen.queryByTestId('card-peek-reorder')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-summary-reorder')).not.toBeInTheDocument()
   })
 
   it('shows a refused or thrown reorder inline', async () => {
@@ -400,7 +291,7 @@ describe('CardPeekSheet', () => {
 
   it('hides Move for a viewer', () => {
     setup({ canEdit: false })
-    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Move to/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open card' })).toBeInTheDocument()
   })
 
@@ -474,12 +365,12 @@ describe('CardPeekSheet', () => {
 
   describe('focus after the Move form closes (#2611)', () => {
     const open = async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     }
     // Read focus inside the callback that finds the form gone: a deferred move fails here.
     const expectMoveFocused = () => waitFor(() => {
-      expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Move' })).toHaveFocus()
+      expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Move to/ })).toHaveFocus()
     })
 
     it('hands focus to Move after a successful move', async () => {
@@ -498,7 +389,7 @@ describe('CardPeekSheet', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       screen.getByRole('button', { name: 'Open card' }).focus()
       await act(async () => { answer({ ok: true }) })
-      expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Open card' })).toHaveFocus()
     })
 
@@ -523,13 +414,13 @@ describe('CardPeekSheet', () => {
     const softRefusal = () => axiosRefusal({ code: 'wip_limit_exceeded', column_name: 'Prospect', wip_limit: 2, current_count: 2 })
     const adminBoard = { ...board, current_user_role: 'admin' } as unknown as BoardFull
 
-    async function refuse(over: Partial<Parameters<typeof CardPeekSheet>[0]>) {
+    async function refuse(over: Partial<Parameters<typeof CardSummary>[0]>) {
       const p = setup({
         board: adminBoard,
         onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: softRefusal() }),
         ...over,
       })
-      await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+      await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
       await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       await screen.findByRole('alert')
@@ -558,7 +449,7 @@ describe('CardPeekSheet', () => {
 
       it('lists what is unmet, with the WIP Also: line', async () => {
         await refuse({ onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('block', ['Proposal is at its WIP limit (4/4).']) }) })
-        const needs = screen.getByTestId('peek-entry-needs')
+        const needs = screen.getByTestId('summary-entry-needs')
         expect(needs).toHaveTextContent(/^Needs: Owner/)
         expect(needs).toHaveTextContent('Also: Proposal is at its WIP limit (4/4).')
       })
@@ -578,12 +469,12 @@ describe('CardPeekSheet', () => {
         const [, columnId, swimlaneId] = vi.mocked(p.onMoveCard!).mock.calls[0]
         expect(onEntryFillIn.mock.calls[0][0]).toMatchObject({ columnId, swimlaneId })
         expect(p.onOpenCard).not.toHaveBeenCalled()
-        expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
       })
 
       it('the Move form marks itself an inline reporter, and stacks Fill in above the override (#2571)', async () => {
         await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
-        expect(screen.getByTestId('card-peek-move-form')).toHaveAttribute('data-move-popover', '')
+        expect(screen.getByTestId('card-summary-move-form')).toHaveAttribute('data-move-popover', '')
         const fill = screen.getByRole('button', { name: 'Fill in' })
         const stack = fill.parentElement!
         expect(stack).toHaveClass('flex', 'flex-col', 'items-start', 'gap-1')
@@ -623,7 +514,7 @@ describe('CardPeekSheet', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('"Prospect" has reached its limit')
       await userEvent.click(screen.getByRole('button', { name: /Move anyway/ }))
       expect(onForceMoveCard).toHaveBeenCalledWith(9, 1, 5, 9999)
-      await waitFor(() => expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument())
     })
 
     it('collects a reason from an eligible assignee before forcing (#1923)', async () => {
@@ -683,7 +574,7 @@ describe('CardPeekSheet', () => {
       const onForceMoveCard = vi.fn().mockResolvedValue({ ok: false, error: new Error('nope') })
       await refuse({ onForceMoveCard })
       await userEvent.click(screen.getByRole('button', { name: /Move anyway/ }))
-      expect(await screen.findByTestId('card-peek-move-form')).toBeInTheDocument()
+      expect(await screen.findByTestId('card-summary-move-form')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
     })
 
@@ -717,7 +608,7 @@ describe('CardPeekSheet', () => {
   })
 })
 
-describe('CardPeekSheet on a gated stage (#2278)', () => {
+describe('CardSummary on a gated stage (#2278)', () => {
   const subs = [{ id: 21, uid: 's21', position: 0, name: 'Doing' }, { id: 22, uid: 's22', position: 1, name: 'Ready' }]
   const gatedBoard = {
     ...board,
@@ -727,7 +618,7 @@ describe('CardPeekSheet on a gated stage (#2278)', () => {
 
   it('offers every sub-column as a Move stop and sends the sub-column (G9)', async () => {
     const p = setup({ board: gatedBoard, card: gatedCard })
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     const select = screen.getByLabelText('Column')
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Prospect', 'Qualified: Doing', 'Qualified: Ready', 'Discovery'])
     expect(select).toHaveDisplayValue('Qualified: Doing')
@@ -739,7 +630,7 @@ describe('CardPeekSheet on a gated stage (#2278)', () => {
 
   it('marks the current sub-column with aria-current only, in a list (G7)', () => {
     setup({ board: gatedBoard, card: gatedCard })
-    const list = screen.getByTestId('card-peek-sub-columns')
+    const list = screen.getByTestId('card-summary-sub-columns')
     expect(list.tagName).toBe('OL')
     const items = within(list).getAllByRole('listitem')
     expect(items[0]).toHaveAttribute('aria-current', 'step')
@@ -748,38 +639,13 @@ describe('CardPeekSheet on a gated stage (#2278)', () => {
     expect(list).not.toHaveTextContent('(current)')
   })
 
-  // #2766: a move between sub-columns writes a gate transition and no movement. History lists it
-  // among the column moves; the per-column time (like the drill drawer's) counts the stage once.
-  it('lists sub-column moves between column moves and keeps one time row per stage', async () => {
-    getCardMovements.mockResolvedValue([
-      ...movements,
-      { id: 3, from_column: 2, from_column_name: 'Qualified', to_column: 3, to_column_name: 'Discovery', moved_at: iso(5), movement_type: 'move', from_swimlane: 5, to_swimlane: 5 },
-    ])
-    const gate = (id: number, daysAgo: number, kind: 'pass' | 'reopen', sub: string) => ({
-      id, kind: 'gate', ts: iso(daysAgo), actor: null, event_type: 'gate_passed', imported_from_username: null,
-      data: { id, column: 2, column_name: 'Qualified', sub_column_name: sub, kind, to_index: kind === 'pass' ? 1 : 0, cause: 'move', movement: null, created_at: iso(daysAgo) },
-    })
-    getCardTimeline.mockResolvedValue({ ...emptyTimeline, count: 2, results: [gate(8, 20, 'reopen', 'Doing'), gate(7, 30, 'pass', 'Ready')] })
-    setup({ board: gatedBoard, card: { ...gatedCard, column: 3 } as Card })
-
-    const history = await screen.findByTestId('card-peek-history')
-    const rows = within(history).getAllByRole('listitem').map((r) => r.querySelector('span')?.textContent)
-    expect(rows).toEqual([
-      'Qualified to Discovery',
-      'Moved back to Doing in Qualified',
-      'Moved to Ready in Qualified',
-      'Prospect to Qualified',
-      'Created in Prospect',
-    ])
-    expect(screen.getByRole('img', { name: 'Time in each column: Prospect 14 days, Qualified 34 days, Discovery 5 days' })).toBeInTheDocument()
-  })
 })
 
 // #2391 (owner decision): labels have a visible carrier at Dense, beside the due date.
-describe('CardPeekSheet — labels row', () => {
+describe('CardSummary — labels row', () => {
   it('lists the card\'s labels by name', () => {
     setup({ card: { ...card, labels: [{ id: 1, uid: 'l1', name: 'Renewal', color: '#10B981' }, { id: 2, uid: 'l2', name: 'Expansion', color: '#8B5CF6' }] } as Card })
-    const list = screen.getByTestId('card-peek-sheet-labels')
+    const list = screen.getByTestId('card-summary-sheet-labels')
     expect(within(list).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Renewal', 'Expansion'])
   })
 
@@ -789,16 +655,16 @@ describe('CardPeekSheet — labels row', () => {
   })
 })
 
-describe('CardPeekSheet — a card payload without labels (#2391)', () => {
+describe('CardSummary — a card payload without labels (#2391)', () => {
   it('still opens and says None', () => {
     const { labels: _omit, ...noLabels } = { ...card, labels: [] } as Card
     setup({ card: noLabels as Card })
-    expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     expect(screen.getByText('Labels').nextElementSibling).toHaveTextContent('None')
   })
 })
 
-describe('CardPeekSheet track hint (#2542)', () => {
+describe('CardSummary track hint (#2542)', () => {
   const trackBoard = {
     ...board,
     columns: board.columns.map((c) => (c.id === 2 ? { ...c, tracks: [{ id: 1, field_id: 1, field_uid: 'f1', name: 'Deal value', position: 0 }] } : c)),
@@ -806,21 +672,19 @@ describe('CardPeekSheet track hint (#2542)', () => {
 
   it('shows a visible static where-to-set line under the tracks, with no focusable element', () => {
     setup({ board: trackBoard })
-    const hint = screen.getByTestId('peek-track-hint')
+    const hint = screen.getByTestId('summary-track-hint')
     expect(hint).toHaveTextContent("Set in the card's Custom fields.")
     expect(hint.querySelector('a, button, input, [tabindex]')).toBeNull()
   })
 
   it('omits the line when the card has no tracks', () => {
     setup()
-    expect(screen.queryByTestId('peek-track-hint')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('summary-track-hint')).not.toBeInTheDocument()
   })
 })
 
-describe('CardPeekSheet — forced move focus (#2608)', () => {
+describe('CardSummary — forced move focus (#2608)', () => {
   it('focuses Move in the same update that closes the form', async () => {
-    getCardMovements.mockResolvedValue(movements)
-    getCardTimeline.mockResolvedValue(emptyTimeline)
     let answer!: (r: { ok: true }) => void
     const refusal = new AxiosError('conflict', 'ERR_BAD_REQUEST', undefined, undefined, { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'Prospect', wip_limit: 2, current_count: 2 } } as never)
     setup({
@@ -828,24 +692,22 @@ describe('CardPeekSheet — forced move focus (#2608)', () => {
       onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: refusal }),
       onForceMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })),
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await userEvent.click(await screen.findByRole('button', { name: /Move anyway/ }))
     answer({ ok: true })
     let focused: Element | null = null
     await waitFor(() => {
-      expect(screen.queryByTestId('card-peek-move-form')).toBeNull()
+      expect(screen.queryByTestId('card-summary-move-form')).toBeNull()
       focused = document.activeElement
     })
-    expect(focused).toBe(screen.getByRole('button', { name: 'Move' }))
+    expect(focused).toBe(screen.getByRole('button', { name: /^Move to/ }))
   })
 })
 
-describe('CardPeekSheet — hard refusal focus (#2608)', () => {
+describe('CardSummary — hard refusal focus (#2608)', () => {
   it('focuses Move card in the same update that drops the reason form', async () => {
-    getCardMovements.mockResolvedValue(movements)
-    getCardTimeline.mockResolvedValue(emptyTimeline)
     const conflict = (code: string) => new AxiosError('conflict', 'ERR_BAD_REQUEST', undefined, undefined, { status: 409, data: { code, column_name: 'Prospect', wip_limit: 2, current_count: 2 } } as never)
     let answer!: (r: { ok: false; error: unknown }) => void
     const me = { id: 7, username: 'ada', display_name: 'Ada', avatar_url: '' }
@@ -856,7 +718,7 @@ describe('CardPeekSheet — hard refusal focus (#2608)', () => {
       onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: conflict('wip_limit_exceeded') }),
       onForceMoveCard: vi.fn().mockReturnValue(new Promise((resolve) => { answer = resolve })),
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Move anyway (assignee override)' }))
@@ -872,17 +734,17 @@ describe('CardPeekSheet — hard refusal focus (#2608)', () => {
   })
 })
 
-describe('CardPeekSheet shortcut scope (#2767)', () => {
+describe('CardSummary shortcut scope (#2767)', () => {
   it('scopes the peek root so board single-key shortcuts skip it', () => {
     setup()
-    expect(screen.getByTestId('card-peek-sheet').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+    expect(screen.getByTestId('card-summary').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
   })
 
   // Without the root's DOM attribute only the capture handler can identify the key, which is
   // the position of any layer the peek portals to <body>.
   it('marks a key that the DOM attribute cannot see, as from a portaled layer (#2710)', () => {
     setup()
-    const sheet = screen.getByTestId('card-peek-sheet')
+    const sheet = screen.getByTestId('card-summary')
     sheet.closest('[data-shortcut-scope="card-sheet"]')!.removeAttribute('data-shortcut-scope')
     let marked = false
     const listener = (e: KeyboardEvent) => { marked = isCardSheetKey(e) }
@@ -893,10 +755,8 @@ describe('CardPeekSheet shortcut scope (#2767)', () => {
   })
 })
 
-describe('CardPeekSheet — card section switches (#2891)', () => {
+describe('CardSummary — card section switches (#2891)', () => {
   beforeEach(() => {
-    getCardMovements.mockResolvedValue(movements)
-    getCardTimeline.mockResolvedValue(emptyTimeline)
   })
 
   const overdueCard = { ...card, due_date: '2020-01-15', is_stale: false } as Card
@@ -912,5 +772,68 @@ describe('CardPeekSheet — card section switches (#2891)', () => {
     expect(screen.queryByText('Due date')).toBeNull()
     expect(screen.queryByText(/^Was due /)).toBeNull()
     expect(screen.getByText('Overdue')).toBeInTheDocument()
+  })
+})
+
+// #2892: pinned fields edit in place in the editable summary.
+describe('CardSummary — editable pinned fields', () => {
+  const editBoard = {
+    ...board,
+    custom_field_definitions: [
+      { id: 11, name: 'Stage', field_type: 'dropdown', choices: ['A', 'B'], position: 0, show_on_card: true },
+      { id: 12, name: 'Signed', field_type: 'checkbox', choices: [], position: 1, show_on_card: true },
+      { id: 13, name: 'Hidden', field_type: 'dropdown', choices: ['X'], position: 2, show_on_card: false },
+    ],
+  } as unknown as BoardFull
+  const editCard = { ...card, custom_field_values: [{ field_definition: 11, value: 'A' }] } as unknown as Card
+  beforeEach(() => { updateCard.mockReset() })
+
+  it('picks a dropdown value in place and hands the updated card back', async () => {
+    const updated = { ...editCard, version: 4 }
+    updateCard.mockResolvedValue(updated)
+    const onCardUpdated = vi.fn()
+    setup({ board: editBoard, card: editCard, onCardUpdated })
+    await userEvent.click(screen.getByTestId('summary-edit-11'))
+    await userEvent.click(await screen.findByRole('option', { name: 'B' }))
+    await waitFor(() => expect(onCardUpdated).toHaveBeenCalledWith(updated))
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 11, value: 'B' }]) })
+  })
+
+  it('toggles a checkbox field in place', async () => {
+    updateCard.mockResolvedValue(editCard)
+    setup({ board: editBoard, card: editCard, onCardUpdated: vi.fn() })
+    await userEvent.click(screen.getByTestId('summary-edit-12'))
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 12, value: 'true' }]) })
+  })
+
+  it('shows a save failure instead of swallowing it', async () => {
+    updateCard.mockRejectedValue(new Error('boom'))
+    setup({ board: editBoard, card: editCard, onCardUpdated: vi.fn() })
+    await userEvent.click(screen.getByTestId('summary-edit-12'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not save/)
+  })
+
+  it('offers no in-place edit to a viewer or on an unpinned field', () => {
+    setup({ board: editBoard, card: editCard, canEdit: false })
+    expect(screen.queryByTestId('summary-edit-11')).toBeNull()
+  })
+
+  it('is non-modal and offers Move to…', () => {
+    setup({ board: editBoard, card: editCard })
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false')
+    expect(screen.queryByTestId('summary-edit-13')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Move to/ })).toBeInTheDocument()
+  })
+})
+
+describe('CardSummary — focus and names (#2892)', () => {
+  it('does not take focus back from a control the user focused elsewhere on close', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    const { unmount } = render(<CardSummary {...{ card, board, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn() }} />)
+    input.focus()
+    unmount()
+    expect(document.activeElement).toBe(input)
+    input.remove()
   })
 })

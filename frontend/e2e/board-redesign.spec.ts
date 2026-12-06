@@ -77,6 +77,10 @@ async function openBoard(page: Page, theme: 'light' | 'dark', search = '') {
   await expect(page.locator('[data-card-id]').first()).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
   await page.evaluate(() => document.fonts.ready)
+  // The replayed moves (above) are other people's, so each starts an arrival cue (#2892: a ring and
+  // "Moved", 4s). A capture inside that window is a race; wait for the replay, then for the cues to end.
+  await page.waitForTimeout(1_500)
+  await expect(page.getByTestId('card-arrival')).toHaveCount(0, { timeout: 8_000 })
 }
 
 test.describe('board redesign baseline', () => {
@@ -126,7 +130,7 @@ test.describe('board redesign baseline', () => {
       // Shift+click opens the read-only peek panel the reference draws (#2358).
       await page.locator('[data-card-id]').first().click({ modifiers: ['Shift'] })
       await expect(page.getByRole('dialog', { name: /./ }).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Close card peek' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Close summary' })).toBeVisible()
       await page.mouse.move(0, 0)
       await expectShot(page, 'board-peek.png', SHOT)
     })

@@ -76,8 +76,8 @@ describe('cardActionEntries', () => {
     expect(e.block.label).toBe('Block card…')
   })
 
-  it('offers Show summary for one card and asks for a single card otherwise (#2358)', () => {
-    expect(byId([makeCard()], member).summary).toMatchObject({ label: 'Show summary', enabled: true })
+  it('offers Summary for one card and asks for a single card otherwise (#2358)', () => {
+    expect(byId([makeCard()], member).summary).toMatchObject({ label: 'Summary', enabled: true })
     expect(byId([makeCard({ id: 1 }), makeCard({ id: 2 })], member).summary).toMatchObject({ enabled: false, reason: SELECT_ONE_REASON })
   })
 

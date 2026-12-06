@@ -22,8 +22,8 @@ Single-letter shortcuts are suppressed when focus is in an input, textarea, sele
 
 Two more rules:
 
-- **An open card or card peek keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
-- **An open dialog or menu keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. No single-key board shortcut fires while a dialog is open (the shortcuts overlay, Board settings, export, an Analytics drill-down, the Filter panel), or while focus is in the board switcher or the Lane order popover. The card and card peek follow the rule above. <kbd>Space</kbd> inside a dialog, card or popover presses the focused control instead of arming board panning. The onboarding tour is the exception: <kbd>F</kbd> and <kbd>C</kbd> work while it shows, and <kbd>Space</kbd> arms panning on its **Pan the board** step.
+- **An open card or card summary keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
+- **An open dialog or menu keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. No single-key board shortcut fires while a dialog is open (the shortcuts overlay, Board settings, export, an Analytics drill-down, the Filter panel), or while focus is in the board switcher or the Lane order popover. The card and card summary follow the rule above. <kbd>Space</kbd> inside a dialog, card or popover presses the focused control instead of arming board panning. The onboarding tour is the exception: <kbd>F</kbd> and <kbd>C</kbd> work while it shows, and <kbd>Space</kbd> arms panning on its **Pan the board** step.
 - **A single-letter shortcut never fires with Ctrl, ⌘ or Alt held** <span class="vb-version" title="Added in 1.3">1.3+</span>. Visiban's own chords, such as <kbd>⌘K</kbd>, <kbd>⌘⇧L</kbd> and <kbd>⌘⇧E</kbd> (<kbd>Ctrl</kbd> on Linux and Windows), still work; copy, find, select all and your browser's other chords behave as usual on the board.
 
 <a id="navigation-works-on-every-authenticated-page"></a>
@@ -84,7 +84,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 |---|---|
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
-| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
+| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
@@ -222,7 +222,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 5. A dialog, including its open menus.
 6. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
 7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
-8. The card, card peek or Analytics drill-down.
+8. The card, card summary or Analytics drill-down.
 9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
 10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
 11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.

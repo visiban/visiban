@@ -175,16 +175,17 @@ Overdue is the only state with a colored border. Stale and due-soon thresholds a
 
 Screenshot: `board-peek.png`.
 
-Shift+click, Shift+Enter, the card-face Show summary button or the card menu's Show summary opens a 400px sheet over the right side of the board. It does not push the grid. Top to bottom:
+Shift+click, Shift+Enter or the card menu's Summary item opens the **editable summary** (#2892), a 400px non-modal sheet over the right side of the board. It does not push the grid. Top to bottom:
 
 - lane name, close button;
 - title and subtitle;
 - status banner when overdue or stale ("No movement for 39 days", "Was due Nov 12");
 - **Status:** the previous stage, the current stage or sub-columns with the current one marked, and the next stage; then one row per track with its state;
 - **Fields:** every custom field, "Not set" in tertiary text for empty ones, and a note "2 of 8 pinned to the card";
-- **Time in each column:** one segmented bar and a list with days per column, current column bold;
-- **History:** the card's moves, newest first;
-- actions: Open card (primary), Move.
+- pinned dropdown and checkbox fields edit in place; the per-column time and history moved to the opened card;
+- actions: Open card (primary), **Move to…** (with the admin override).
+
+The read-only mode (the pointer resting 600 ms; a touch long-press is planned, #2906) shows the same signals in words with no controls and the hint "Shift+Enter to edit · Enter to open".
 
 Placement, focus return and Escape follow § Card detail sheet placement. Clicking another card swaps the peek (§ Swapping the open card). **Deviation (#2358):** the canvas opens the peek on a plain click; shipped, a plain click or Enter opens the detail panel and the peek is opt-in, because editing is the more frequent reason to click a card. Focus lands on Open card; a never-moved card reads "Never moved". **Deviation (#2391, owner decision 2026-11-19):** the sheet's field list carries a Labels row after Due date ("None" when the card has none), and the hover peek gains Due date and Labels rows too, because the Dense face draws no labels and the Comfortable face draws no on-track due date (#2399).
 
@@ -246,7 +247,7 @@ Screenshot: `components.png`, "Cells and drag and drop".
 
 - No new shortcut keys. Existing board shortcuts and the command palette keep working.
 - Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order.
-- Enter or Space on a card opens the detail panel, Shift+Enter opens the peek; Escape closes it and returns focus to the card.
+- Enter or Space on a card opens the detail panel, Shift+Enter opens the editable summary; Escape closes it and returns focus to the card.
 - The existing keyboard move path gains sub-columns as stops between columns.
 - Every click target here has keyboard parity (§ Click handlers need keyboard parity).
 

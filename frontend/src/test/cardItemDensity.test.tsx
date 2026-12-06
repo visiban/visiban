@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSections'
+import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { act, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
@@ -16,6 +18,7 @@ vi.mock('../components/Common/Avatar', () => ({
 
 const TODAY = new Date()
 const TWO_DAYS_FROM_NOW = new Date(TODAY.getTime() + 2 * 86_400_000).toISOString().slice(0, 10)
+const FAR_DUE = new Date(TODAY.getTime() + 14 * 86_400_000).toISOString().slice(0, 10)
 const FIVE_DAYS_AGO = new Date(TODAY.getTime() - 5 * 86_400_000).toISOString().slice(0, 10)
 const TWELVE_HOURS_AGO = new Date(TODAY.getTime() - 12 * 60 * 60 * 1000).toISOString()
 
@@ -56,12 +59,21 @@ describe('CardItem — card_density (#961)', () => {
   // ---- comfortable: minimal layout ----
 
   describe('density="comfortable"', () => {
-    it('renders only one primary label + overflow pill when multiple labels exist', () => {
-      render(<CardItem card={makeCard()} density="comfortable" />)
-      expect(screen.getByText('backend')).toBeInTheDocument()
-      expect(screen.queryByText('security')).not.toBeInTheDocument()
-      expect(screen.queryByText('q2-goal')).not.toBeInTheDocument()
+    it('shows up to three chips at comfortable and +N beyond (#2892)', () => {
+      const labels = [1, 2, 3, 4, 5].map((id) => ({ id, uid: `u${id}`, name: `lab${id}`, color: '#3B82F6' }))
+      render(<CardItem card={makeCard({ labels })} density="comfortable" />)
+      expect(screen.getByText('lab1')).toBeInTheDocument()
+      expect(screen.getByText('lab3')).toBeInTheDocument()
+      expect(screen.queryByText('lab4')).not.toBeInTheDocument()
       expect(screen.getByText('+2')).toBeInTheDocument()
+    })
+
+    it('shows up to two chips at standard (#2892)', () => {
+      const labels = [1, 2, 3].map((id) => ({ id, uid: `u${id}`, name: `lab${id}`, color: '#3B82F6' }))
+      render(<CardItem card={makeCard({ labels })} density="standard" />)
+      expect(screen.getByText('lab2')).toBeInTheDocument()
+      expect(screen.queryByText('lab3')).not.toBeInTheDocument()
+      expect(screen.getByText('+1')).toBeInTheDocument()
     })
 
     it('hides the description indicator (icon)', () => {
@@ -70,9 +82,9 @@ describe('CardItem — card_density (#961)', () => {
       expect(container.querySelector('[aria-label="Has description"]')).not.toBeInTheDocument()
     })
 
-    it('hides attachment count', () => {
+    it('shows the links and files count at comfortable (#2892)', () => {
       render(<CardItem card={makeCard()} density="comfortable" />)
-      expect(screen.queryByText(/^📎/)).not.toBeInTheDocument()
+      expect(screen.getByText(/^📎/)).toBeInTheDocument()
     })
 
     it('hides weight pill', () => {
@@ -87,9 +99,11 @@ describe('CardItem — card_density (#961)', () => {
       expect(container.querySelector('[title="Recently moved"]')).not.toBeInTheDocument()
     })
 
-    it('hides the explicit priority badge — colored card border carries the signal', () => {
-      render(<CardItem card={makeCard({ priority: 'high' })} density="comfortable" />)
-      expect(screen.queryByTitle('Priority: high')).not.toBeInTheDocument()
+    it('shows a High priority chip, and no priority chip at Medium (#2892)', () => {
+      const { rerender } = render(<CardItem card={makeCard({ priority: 'high' })} density="comfortable" />)
+      expect(screen.getByTitle('Priority: high')).toBeInTheDocument()
+      rerender(<CardItem card={makeCard({ priority: 'medium' })} density="comfortable" />)
+      expect(screen.queryByTestId('card-priority-chip')).not.toBeInTheDocument()
     })
 
     it('renders an overdue status line: flag, "Overdue <month day>", danger text (#2272)', () => {
@@ -125,12 +139,10 @@ describe('CardItem — card_density (#961)', () => {
       expect(badge.className).not.toContain('text-fg-secondary')
     })
 
-    it('does not render the standalone due-date pill at comfortable when urgency is null', () => {
-      // A card due 2 weeks out has no urgency → at Comfortable the date moves
-      // entirely off the card face into the peek (matches design intent).
+    it('draws an on-track due date in the footer at comfortable (#2892)', () => {
       const FAR_FUTURE = new Date(TODAY.getTime() + 14 * 86_400_000).toISOString().slice(0, 10)
       render(<CardItem card={makeCard({ due_date: FAR_FUTURE })} density="comfortable" />)
-      expect(screen.queryByTitle(`Due ${FAR_FUTURE}`)).not.toBeInTheDocument()
+      expect(screen.getByTitle(`Due ${FAR_FUTURE}`)).toBeInTheDocument()
     })
 
     it('keeps the assignee avatar and checklist on the face', () => {
@@ -152,14 +164,14 @@ describe('CardItem — card_density (#961)', () => {
     })
 
     it('shows attachment count and weight pill on the face', () => {
-      render(<CardItem card={makeCard()} density="standard" />)
+      render(<WeightLimitActiveContext.Provider value><CardItem card={makeCard()} density="standard" /></WeightLimitActiveContext.Provider>)
       expect(screen.getByText(/📎3/)).toBeInTheDocument()
       expect(screen.getByTitle('Weight: 5')).toBeInTheDocument()
     })
 
-    it('still suppresses the priority badge — colored border owns priority', () => {
-      render(<CardItem card={makeCard({ priority: 'high' })} density="standard" />)
-      expect(screen.queryByTitle('Priority: high')).not.toBeInTheDocument()
+    it('shows the Urgent priority chip first in the chip row at standard (#2892)', () => {
+      render(<CardItem card={makeCard({ priority: 'urgent' })} density="standard" />)
+      expect(screen.getByTestId('card-metadata-row').firstElementChild).toBe(screen.getByTestId('card-priority-chip'))
     })
 
     it('still hides the recently-moved dot when urgency=recent fires', () => {
@@ -297,20 +309,36 @@ describe('CardItem — card_density (#961)', () => {
       expect(screen.queryByTitle(`Due ${FAR}`)).toBeNull()
     })
 
-    it('renders no second row for a dense card with only a title', () => {
+    it('renders no second row for a dense card with only a title (just the unassigned marker)', () => {
       const { container } = render(<CardItem card={makeCard({ labels: [], assignee: null })} density="dense" />)
-      expect(container.querySelector('[data-testid="card-metadata-row"]')).toBeNull()
       expect(container.querySelector('[data-testid="card-status-row"]')).toBeNull()
+      expect(screen.getByTestId('card-unassigned')).toBeInTheDocument()
     })
   })
 
   describe('assignee avatar placement (#2272)', () => {
-    it('sits at the end of the label row on the calm face, not absolutely positioned', () => {
-      const { container } = render(<CardItem card={makeCard()} density="standard" />)
+    it('puts the owner last in the footer, after weight and due date (#2892)', () => {
+      render(
+        <WeightLimitActiveContext.Provider value>
+          <CardItem card={makeCard({ weight: 5, due_date: FAR_DUE })} density="standard" />
+        </WeightLimitActiveContext.Provider>,
+      )
       const avatar = screen.getByTestId('avatar')
-      expect(avatar.closest('[data-testid="card-metadata-row"]')).toBeNull()
-      expect(avatar.previousElementSibling).toBe(container.querySelector('[data-testid="card-metadata-row"]'))
+      const footer = screen.getByTestId('card-footer')
+      const order = Array.from(footer.children[1].children)
+      const weight = screen.getByTitle('Weight: 5')
+      const due = screen.getByTitle(`Due ${FAR_DUE}`)
+      expect(order.findIndex((n) => n.contains(weight))).toBeLessThan(order.findIndex((n) => n.contains(due)))
+      expect(order.findIndex((n) => n.contains(due))).toBeLessThan(order.findIndex((n) => n.contains(avatar)))
+      expect(order[order.length - 1]).toContainElement(avatar)
       expect(avatar.className).not.toContain('absolute')
+    })
+
+    it('marks an unassigned card with a dashed circle and sr-only text (#2892)', () => {
+      render(<CardItem card={makeCard({ assignee: null })} density="comfortable" />)
+      const marker = screen.getByTestId('card-unassigned')
+      expect(marker).toHaveTextContent('Unassigned')
+      expect(marker.className).toContain('border-dashed')
     })
   })
 
@@ -332,13 +360,13 @@ describe('CardItem — card_density (#961)', () => {
 
     it('shows no numeral at a single blocker', () => {
       render(<CardItem card={makeCard({ blocker_count: 1 })} density="dense" />)
-      expect(screen.getByLabelText('Blocked by 1 card')).toHaveTextContent('')
+      expect(screen.getByLabelText('Blocked by 1 card')).toHaveTextContent(/^Blocked$/)
     })
 
     it('shows the count above one, and pluralizes without "(s)"', () => {
       render(<CardItem card={makeCard({ blocker_count: 3 })} density="dense" />)
       const badge = screen.getByLabelText('Blocked by 3 cards')
-      expect(badge).toHaveTextContent('3')
+      expect(badge).toHaveTextContent(/^Blocked$/)
     })
 
     it('uses the danger token, not a raw hex', () => {
@@ -361,12 +389,9 @@ describe('CardItem — card_density (#961)', () => {
       expect(screen.getByLabelText('Blocked by 1 card')).toBeInTheDocument()
     })
 
-    it('is the first element in the metadata row so it cannot be clipped', () => {
-      const { container } = render(
-        <CardItem card={makeCard({ blocker_count: 2 })} density="standard" />,
-      )
-      const row = container.querySelector('[data-testid="card-metadata-row"]')
-      expect(row?.firstElementChild).toHaveAttribute('aria-label', 'Blocked by 2 cards')
+    it('leads in the attention row (slot 3) as the one lead signal', () => {
+      render(<CardItem card={makeCard({ blocker_count: 2 })} density="standard" />)
+      expect(screen.getByTestId('card-status-row').firstElementChild).toHaveAttribute('aria-label', 'Blocked by 2 cards')
     })
   })
 
@@ -375,10 +400,107 @@ describe('CardItem — card_density (#961)', () => {
   describe('default and overlay fallbacks', () => {
     it('defaults to comfortable when density prop is omitted (drag overlay etc.)', () => {
       render(<CardItem card={makeCard()} />)
-      // Comfortable shows just the first label + overflow pill.
+      // Comfortable's chip budget is 3 (#2892): all three labels fit, so there is no +N.
       expect(screen.getByText('backend')).toBeInTheDocument()
-      expect(screen.queryByText('security')).not.toBeInTheDocument()
-      expect(screen.getByText('+2')).toBeInTheDocument()
+      expect(screen.getByText('security')).toBeInTheDocument()
+      expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument()
     })
+  })
+
+describe('secondary signals are always spoken (#2892 ux-review)', () => {
+  it('says "Also overdue" under a Blocked lead even with the Due date section off', () => {
+    render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard({ blocker_count: 1, due_date: FIVE_DAYS_AGO })} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(screen.getByTestId('card-secondary-sr')).toHaveTextContent('Also overdue')
+  })
+})
+
+describe('planned lead never leaks the date with Due date off (#2891)', () => {
+  const planned = { planned: true, needed_at_column_name: 'QA', due_date: FIVE_DAYS_AGO } as Partial<Card>
+  const dateText = new Date(FIVE_DAYS_AGO + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+  it('keeps the passed signal but not the date', () => {
+    const { container } = render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard(planned)} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(container.textContent).toMatch(/Passed while planned/)
+    expect(container.textContent).not.toContain(dateText)
+  })
+
+  it('shows the date with the section on', () => {
+    const { container } = render(<CardItem card={makeCard(planned)} density="comfortable" />)
+    expect(container.textContent).toContain(`${dateText} passed while planned`)
+  })
+
+  it('drops the date from a future planned line', () => {
+    const { container } = render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, due_date: false }}>
+        <CardItem card={makeCard({ ...planned, due_date: TWO_DAYS_FROM_NOW })} density="comfortable" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(container.textContent).toMatch(/Planned for QA/)
+    expect(container.textContent).not.toMatch(/counts once needed/)
+  })
+})
+})
+
+describe('section switches gate the face (#2891, #2892)', () => {
+  const ref = { provider: 'github' as const, ref: 'acme/app#9', url: 'https://github.com/acme/app/pull/9' }
+  const cases: [string, Partial<typeof ALL_SECTIONS_ON>, () => HTMLElement | null][] = [
+    ['priority', { priority: false }, () => screen.queryByTestId('card-priority-chip')],
+    ['weight', { weight: false }, () => screen.queryByTitle('Weight: 5')],
+    ['pull_requests', { pull_requests: false }, () => screen.queryByText('acme/app#9')],
+    ['checklist', { checklist: false }, () => screen.queryByTitle('2/5 checklist items')],
+  ]
+  it.each(cases)('shows the %s element with the switch on and drops it with the switch off', (_n, off, find) => {
+    const card = makeCard({ priority: 'urgent', weight: 5, external_ref: ref })
+    const ui = (sections: typeof ALL_SECTIONS_ON) => (
+      <CardSectionsContext.Provider value={sections}>
+        <WeightLimitActiveContext.Provider value><CardItem card={card} density="comfortable" /></WeightLimitActiveContext.Provider>
+      </CardSectionsContext.Provider>
+    )
+    const { unmount } = render(ui(ALL_SECTIONS_ON))
+    expect(find()).not.toBeNull()
+    unmount()
+    render(ui({ ...ALL_SECTIONS_ON, ...off }))
+    expect(find()).toBeNull()
+    expect(screen.getByText('Density test')).toBeInTheDocument()
+  })
+})
+
+describe('links and files count (#2892)', () => {
+  it('adds reference_count to attachment_count under one paperclip count', () => {
+    render(<CardItem card={makeCard({ reference_count: 2, attachment_count: 3 })} density="standard" />)
+    const el = screen.getByTestId('card-links-files')
+    expect(el).toHaveTextContent('📎5')
+    expect(el).toHaveAttribute('title', '2 links, 3 files')
+  })
+  it('re-renders the face when only reference_count changes (memo comparator)', () => {
+    const { rerender } = render(<CardItem card={makeCard({ reference_count: 1, attachment_count: 0 })} density="standard" />)
+    expect(screen.getByTestId('card-links-files')).toHaveTextContent('📎1')
+    rerender(<CardItem card={makeCard({ reference_count: 4, attachment_count: 0 })} density="standard" />)
+    expect(screen.getByTestId('card-links-files')).toHaveTextContent('📎4')
+  })
+})
+
+describe('open card border (#2892)', () => {
+  const root = (container: HTMLElement) => container.querySelector('[aria-current="true"]') as HTMLElement
+  it('keeps the danger border and adds only the ring on an overdue open card', () => {
+    const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" current />)
+    const el = root(container)
+    expect(el.style.borderColor).toBe('rgb(var(--danger-emphasis))')
+    expect(el.className).toContain('ring-primary-emphasis')
+    expect(el.className).not.toContain('border-primary-emphasis')
+  })
+  it('gives a not-overdue open card the primary emphasis border', () => {
+    const { container } = render(<CardItem card={makeCard()} density="comfortable" current />)
+    const el = root(container)
+    expect(el.className).toContain('border-primary-emphasis')
+    expect(el.style.borderColor).toBe('')
   })
 })

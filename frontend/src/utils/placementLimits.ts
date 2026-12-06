@@ -228,3 +228,15 @@ export function pruneLaneLimitColumn(swimlanes: Swimlane[], columnId: number): S
     return { ...s, limit_column_ids: kept.length > 0 ? kept : null };
   });
 }
+
+/** Whether any weight limit on the board is enforced: a column's under the
+ * board flag, or a lane's under its own mode or the inherited flag. Cards
+ * show weight only while this holds (#2887). */
+export function hasActiveWeightLimit(
+  flags: LimitFlags,
+  columns: Pick<Column, "weight_limit">[],
+  swimlanes: Swimlane[],
+): boolean {
+  if (columnLimitModes(flags).weight !== null && columns.some((c) => c.weight_limit != null)) return true;
+  return swimlanes.some((l) => l.weight_limit != null && swimlaneLimitModes(flags, l).weight !== null);
+}

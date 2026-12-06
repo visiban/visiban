@@ -35,7 +35,7 @@ describe('CardItem — planned child status line (#2371)', () => {
     expect(line).toHaveAttribute('data-status-kind', 'planned')
     expect(line).toHaveTextContent('Planned for Proposal')
     expect(line).toHaveAttribute('title', 'Planned for Proposal')
-    expect(line.className).toContain('truncate')
+    expect(line.className).toContain('break-words')
     expect(line.className).toContain('min-w-0')
     expect(line.className).not.toContain('shrink-0')
   })

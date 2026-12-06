@@ -121,7 +121,7 @@ interface Props {
   movesPaused?: boolean;
   /**
    * The card's place in its cell (#2359, phone only; `cellOrderOf`). Given, the panel
-   * offers Move earlier / Move later with the peek sheet's handler: the phone has no drag.
+   * offers Move earlier / Move later with the summary's handler: the phone has no drag.
    */
   cellOrder?: { index: number; count: number; earlier: number | null; later: number | null };
   userDateFormat?: string;
@@ -1005,7 +1005,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
   };
 
-  // #2359 — the peek sheet's Move earlier / Move later (CardPeekSheet.reorder): the endpoint's
+  // #2359 — the summary's Move earlier / Move later (CardSummary.reorder): the endpoint's
   // raw slot for the step (`cellOrderOf`), not index + 1, since a same-cell move does not compact.
   const [reordering, setReordering] = useState(false);
   const [reorderError, setReorderError] = useState<string | null>(null);
@@ -1876,7 +1876,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             <div role="status" aria-live="polite" aria-atomic="true" data-testid="move-notice">
               {moveNotice && <p className="text-xs text-warning mt-1 px-1">{moveNotice}</p>}
             </div>
-            {/* Phone (#2359): the peek sheet's reorder, one step earlier or later in the cell, since there is no drag. */}
+            {/* Phone (#2359): the summary's reorder, one step earlier or later in the cell, since there is no drag. */}
             {canEdit && onMoveCard && cellOrder !== undefined && cellOrder.count > 1 && (
               <div className="mt-2 flex gap-2 px-1" data-testid="card-detail-reorder">
                 <button type="button" aria-disabled={movesPaused || reordering || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move earlier</button>

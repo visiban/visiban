@@ -147,7 +147,7 @@ export const CARD_STALE = {
 
 // A card whose standard-density metadata row (two labels, checklist, weight,
 // attachments, due date) is wider than a 220px cell, so it clips at rest and
-// wraps on hover. Used by e2e/card-hover-expand.spec.ts.
+// wraps on hover (the hover expansion was removed in #2892).
 export const CARD_BUSY = {
   ...CARD,
   id: 3,

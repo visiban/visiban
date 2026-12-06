@@ -1,6 +1,6 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
-import { CardSectionsContext, useResolvedCardSections } from "./cardSections";
+import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -20,6 +20,7 @@ import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
 import MovementHistoryView from "./MovementHistoryView";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { markArrival, clearArrivals, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
 import { useLiveAnnouncer, laneStateMessage, boardStateMessage } from "../../hooks/useLiveAnnouncer";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
@@ -39,7 +40,7 @@ import { SortableContext, horizontalListSortingStrategy, verticalListSortingStra
 import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
-import { placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
+import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -58,7 +59,7 @@ import CardItem from "../Card/CardItem";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import CardDetail from "../Card/CardDetail";
-import CardPeekSheet from "../Card/CardPeekSheet";
+import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
 import BoardSettingsModal from "./BoardSettingsModal";
@@ -826,6 +827,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Page-level announcer for the bulk lane/column controls that unmount or live outside
   // any menu: the `e` shortcut and the collapsed-lanes strip button (#2338).
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
+  const remoteMovesRef = useRef<RemoteMove[]>([]);
+  const remoteMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A board change or unmount ends the arrival cues and drops the pending announcement: another board's
+  // moves must not announce on this one, nor a timer fire after the view is gone (#2892).
+  useEffect(() => () => {
+    if (remoteMoveTimerRef.current) clearTimeout(remoteMoveTimerRef.current);
+    remoteMoveTimerRef.current = null;
+    remoteMovesRef.current = [];
+    clearArrivals();
+  }, [board.id]);
   const allExpandedRef = useRef(allExpanded);
   allExpandedRef.current = allExpanded;
   // Children mode (#2370 fix A9): the grid's collapse and filter-bar shortcuts act on a hidden grid, so they are off.
@@ -1086,6 +1097,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // fields, so re-read them, as a `card.parent_changed` ping would.
       const shownBefore = boardRef.current?.cards.find((c) => c.id === moved.card?.id);
       onCardUpdated(moved.card, moved.sibling_positions, event.event_id);
+      // #2892: someone else's move shows the arrival cue and is announced; never the viewer's own (a
+      // missing actor is not known to be someone else, so it stays quiet).
+      const mover = moved.movement?.moved_by;
+      if (moved.card && mover && mover.id !== currentUserIdRef.current) {
+        markArrival(moved.card.id);
+        remoteMovesRef.current.push({ cardId: moved.card.id, columnName: moved.movement?.to_column_name || "a new column", actorName: mover.display_name || mover.username });
+        if (remoteMoveTimerRef.current === null) {
+          remoteMoveTimerRef.current = setTimeout(() => {
+            const batch = remoteMovesRef.current;
+            remoteMovesRef.current = [];
+            remoteMoveTimerRef.current = null;
+            if (batch.length > 0) announceBulk(arrivalAnnouncement(batch));
+          }, ANNOUNCE_COALESCE_MS);
+        }
+      }
       if (shownBefore && plannedStateMovesWithCard(shownBefore)) refetchCardParents([shownBefore.id]);
     } else if (event.event === "card.updated") {
       const updatedCard = d as unknown as Card;
@@ -1492,9 +1518,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [dndAnnouncement, setDndAnnouncement] = useState("");
   const dndHoverThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
-  // Card peek (#2273): the read-only side sheet that Shift+click, Shift+Enter and Show summary open. Open card
+  // Card summary (#2273, #2892): the editable or read-only side sheet that Shift+click, Shift+Enter and the
+  // menu's Summary action open (it replaced the peek sheet; the state keeps the "peek" name). Open card
   // hands the card to selectedCard (the full detail sheet); the two never show
-  // together, and neither does the peek with the activity drawer.
+  // together, and neither does the summary with the activity drawer.
   const [peekCardId, setPeekCardId] = useState<number | null>(null);
   // Bumped whenever a `card.updated` socket event arrives for the currently
   // open card, so CardDetail can refetch its comments/checklist/attachments
@@ -3707,6 +3734,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // object each render would change the context value and re-render every
   // CardItem past its memo.
   const cardSections = useResolvedCardSections(board.card_sections);
+  // #2887: cards show weight only while a limit that uses it is enforced (columns already loaded).
+  const weightLimitActive = useMemo(
+    () => hasActiveWeightLimit(
+      { enforce_wip_limits: board.enforce_wip_limits, enforce_wip_hard: board.enforce_wip_hard, enforce_weight_limits: board.enforce_weight_limits },
+      board.columns,
+      board.swimlanes,
+    ),
+    [board.enforce_wip_limits, board.enforce_wip_hard, board.enforce_weight_limits, board.columns, board.swimlanes],
+  );
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
 
@@ -4068,7 +4104,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             movesPaused={movesPaused}
-            // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
+            // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
             userDateFormat={userDateFormat}
             userTimeFormat={userTimeFormat}
@@ -4296,6 +4332,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   return (
     <CardSectionsContext.Provider value={cardSections}>
+    <WeightLimitActiveContext.Provider value={weightLimitActive}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
       {/* Toolbar (#2269, #2763): tier 1 is the tabs on the left and, on the right, the connection status first, then
           Activity, Export, Settings and the overflow menu (`tierOneRight`); Filter and View are tier 2 on desktop.
@@ -5061,8 +5098,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {peekCard && !selectedCard && (
-        <SectionErrorBoundary section="Card peek">
-          <CardPeekSheet
+        <SectionErrorBoundary section="Card summary">
+          <CardSummary
             key={peekCard.id}
             card={peekCard}
             board={board}
@@ -5073,6 +5110,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
             onEntryFillIn={onEntryFillIn}
             currentUserId={currentUser?.id}
+            onCardUpdated={onCardUpdated}
             movesPaused={movesPaused}
             // Phone only (#2277): reorder within the cell, which on the grid is a drag.
             // Over the cards the filter shows, as PhoneBoard does.
@@ -5295,6 +5333,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         );
       })()}
     </RollupLoadingContext.Provider>
+    </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
   );
 }
