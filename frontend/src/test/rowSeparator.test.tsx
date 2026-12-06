@@ -81,4 +81,18 @@ describe('RowSeparator', () => {
     render(<RowSeparator isAdmin={false} onInsert={vi.fn()} gridTemplate="1fr 1fr" columnCount={2} hoveredSepIndex={1} />)
     expect(screen.getByTestId('row-separator-column-strip')).toBeInTheDocument()
   })
+
+  // #2885 — the lane drop line: across the whole row, labeled, never takes the pointer.
+  it('draws the labeled drop line only when given a label', () => {
+    const { container, rerender } = render(<RowSeparator isAdmin onInsert={vi.fn()} gridTemplate="16px 1fr 1fr" columnCount={2} />)
+    expect(screen.queryByTestId('lane-drop-line')).toBeNull()
+    rerender(<RowSeparator isAdmin onInsert={vi.fn()} gridTemplate="16px 1fr 1fr" columnCount={2} dropLabel="Drop here: 2nd of 5" />)
+    const line = screen.getByTestId('lane-drop-line')
+    expect(root(container)).toContainElement(line)
+    expect(line).toHaveAttribute('aria-hidden', 'true')
+    expect(line.className).toContain('pointer-events-none')
+    expect(line.className).toContain('z-[11]')
+    expect(line.firstElementChild).toHaveStyle({ gridColumn: '1 / -1' })
+    expect(screen.getByTestId('lane-drop-label')).toHaveTextContent('Drop here: 2nd of 5')
+  })
 })

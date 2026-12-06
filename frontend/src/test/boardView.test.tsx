@@ -164,9 +164,9 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast }: { dropForecast?: ReadonlyMap<string, unknown>; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
-      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')}>
+      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''}>
         {swimlane.name}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
@@ -214,7 +214,7 @@ vi.mock('../components/Board/AddColumnModal', async () => {
 })
 // Exposes the separator's insert action so a test can open the add-lane modal (#2205).
 vi.mock('../components/Board/RowSeparator', () => ({
-  default: ({ onInsert }: { onInsert: () => void }) => <button data-testid="row-sep-insert" onClick={onInsert}>InsertLaneMock</button>,
+  default: ({ onInsert, dropLabel }: { onInsert: () => void; dropLabel?: string | null }) => <button data-testid="row-sep-insert" data-drop-label={dropLabel ?? ''} onClick={onInsert}>InsertLaneMock</button>,
 }))
 // Lane the mock modal reports as just created (#2205 new-lane notice test).
 let mockCreatedLane: { id: number; name: string } | null = null
@@ -2662,6 +2662,78 @@ describe('BoardView', () => {
       } finally {
         mockSocketStatus = 'connected'
       }
+    })
+  })
+
+  // #2885: a lane drag draws a labeled drop line and an old-slot outline from the drag state alone.
+  describe('lane drag cues (#2885)', () => {
+    const mkLane = (id: number, name: string, position: number) => ({ id, uid: `laneuid0000${id}`, name, position, color: '#6B7280', is_collapsed: false, created_at: '', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null })
+    const renderLanes = () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [mkLane(20, 'A', 0), mkLane(21, 'B', 1), mkLane(22, 'C', 2)], cards: [], current_user_role: 'admin' as const }) })
+      return render(<BoardView {...defaultProps()} />)
+    }
+    const lineSlots = () => screen.getAllByTestId('row-sep-insert').map((e) => e.getAttribute('data-drop-label'))
+    const cues = () => ['swim-20', 'swim-21', 'swim-22'].map((id) => screen.getByTestId(id).getAttribute('data-lane-cue'))
+    const startLane = (id = 'swim:20') => act(() => { capturedOnDragStart!({ active: { id } } as unknown as DragStartEvent) })
+    const overLane = (over: string | null, id = 'swim:20') => act(() => { capturedOnDragOver!({ active: { id }, over: over ? { id: over } : null } as unknown as DragOverEvent) })
+    const endEvent = (over: string | null) => ({ active: { id: 'swim:20', data: { current: {} }, rect: { current: { translated: null, initial: null } } }, over: over ? { id: over, data: { current: {} }, rect: {} } : null, delta: { x: 0, y: 0 } }) as unknown as DragEndEvent
+
+    it('draws nothing at rest, the outline from pickup, and the line only once over another lane', () => {
+      renderLanes()
+      expect(cues()).toEqual(['', '', ''])
+      expect(lineSlots()).toEqual(['', '', '', ''])
+      startLane()
+      expect(cues()).toEqual(['Was 1st', '', ''])
+      expect(lineSlots()).toEqual(['', '', '', ''])
+      overLane('swim:22')
+      // Dragged down past C: lands last, the line is in the slot after the final lane.
+      expect(lineSlots()).toEqual(['', '', '', 'Drop here: 3rd of 3'])
+      overLane('swim:21')
+      expect(lineSlots()).toEqual(['', '', 'Drop here: 2nd of 3', ''])
+    })
+
+    it('no line over nothing, over the dragged lane, or over a cell outside a lane', () => {
+      renderLanes()
+      startLane()
+      overLane('swim:21')
+      overLane(null)
+      expect(lineSlots()).toEqual(['', '', '', ''])
+      overLane('swim:20')
+      expect(lineSlots()).toEqual(['', '', '', ''])
+      overLane('col:10')
+      expect(lineSlots()).toEqual(['', '', '', ''])
+    })
+
+    it('announces the slot only when its ordinal changes', () => {
+      renderLanes()
+      startLane()
+      overLane('swim:21')
+      expect(screen.getByText('Drop here: 2nd of 3 lanes.')).toBeInTheDocument()
+      // Same slot again: the live region is not rewritten (a sentinel written in between survives).
+      overLane('cell:10:21')
+      expect(screen.getAllByText('Drop here: 2nd of 3 lanes.')).toHaveLength(1)
+      overLane('swim:22')
+      expect(screen.getByText('Drop here: 3rd of 3 lanes.')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['a drop', (): void => { vi.mocked(arrayMove).mockReturnValueOnce([]); capturedOnDragEnd!(endEvent('swim:21')) }],
+      ['a drop on nothing', (): void => { capturedOnDragEnd!(endEvent(null)) }],
+      ['Escape or cancel', (): void => { capturedOnDragCancel!() }],
+    ])('the line and the outline clear on %s', (_name, finish) => {
+      renderLanes()
+      startLane()
+      overLane('swim:22')
+      expect(lineSlots()[3]).not.toBe('')
+      act(() => { finish() })
+      expect(cues()).toEqual(['', '', ''])
+      expect(lineSlots()).toEqual(['', '', '', ''])
+    })
+
+    it('a card drag draws no lane cue', () => {
+      renderLanes()
+      act(() => { capturedOnDragStart!({ active: { id: 1 } } as unknown as DragStartEvent) })
+      expect(cues()).toEqual(['', '', ''])
     })
   })
 

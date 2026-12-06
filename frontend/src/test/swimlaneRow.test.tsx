@@ -104,6 +104,18 @@ async function openEdit() {
 }
 
 describe('SwimlaneRow', () => {
+  // #2885 — the dragged lane's old-slot outline comes from one prop, and only that lane has it.
+  it('draws the old-slot outline and chip only with a laneDragCue', () => {
+    const { rerender } = render(<SwimlaneRow {...defaultProps()} />)
+    expect(screen.queryByTestId('lane-old-slot')).toBeNull()
+    rerender(<SwimlaneRow {...defaultProps()} laneDragCue={{ was: 'Was 3rd' }} />)
+    const outline = screen.getByTestId('lane-old-slot')
+    expect(outline).toHaveAttribute('aria-hidden', 'true')
+    expect(outline.className).toContain('pointer-events-none')
+    expect(outline).toHaveTextContent('Was 3rd')
+    expect(outline.querySelector('.border-dashed')).not.toBeNull()
+  })
+
   it('renders swimlane name', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     expect(screen.getByText('Customer A')).toBeInTheDocument()

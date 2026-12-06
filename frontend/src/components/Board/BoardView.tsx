@@ -36,7 +36,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
+import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
@@ -88,7 +88,8 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneSortBandValue } from "../../utils/laneSort";
+import { laneSortBandValue, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
 import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
@@ -456,6 +457,10 @@ const CARD_ACTION_TOAST_KEY = "card-action";
 
 /** The per-card and per-column entry counts on a board with no requirements (#2656). */
 const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
+
+// Lanes are fixed rows during a lane drag (#2885): no neighbor shifts, the drop line says where the
+// lane lands. A null strategy is dnd-kit's "no transform for anyone".
+const fixedRowsStrategy = () => null;
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
@@ -1434,6 +1439,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (Alt). Reorder and delete should not look like the same gesture.
   const [altHeldDuringColumnDrag, setAltHeldDuringColumnDrag] = useState(false);
   const [activeSwimlane, setActiveSwimlane] = useState<Swimlane | null>(null);
+  // The droppable under a lane drag (#2885): cleared by resetDragState with the rest of the drag state.
+  const [overLaneId, setOverLaneId] = useState<string | null>(null);
+  const laneDropOrdinalRef = useRef<number | null>(null);
   // Reconnect resync (#1463) waits for any in-flight drag to finish so the
   // refetch cannot replace board state under the dragged item.
   const reconnectResync = useDeferredResync(
@@ -3114,6 +3122,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     notify: notifyToast,
   });
   pickedLaneRef.current = laneReorder.pickedLaneId;
+  // Where the dragged lane would land (#2885). Null (no line) with no lane drag, no over, the lane
+  // itself under the pointer, or a lane sort on (a sorted board never writes positions).
+  const laneDrop = useMemo(
+    () => (activeSwimlane && !laneSort.sort ? laneDropTarget(`swim:${activeSwimlane.id}`, overLaneId, renderedLanes) : null),
+    [activeSwimlane, overLaneId, renderedLanes, laneSort.sort],
+  );
+  const laneDragCue = useMemo(() => {
+    if (!activeSwimlane || laneSort.sort) return undefined;
+    const at = renderedLanes.findIndex((l) => l.id === activeSwimlane.id);
+    return at === -1 ? undefined : { was: `Was ${laneOrdinal(at + 1)}` };
+  }, [activeSwimlane, renderedLanes, laneSort.sort]);
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -3560,6 +3579,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (id.startsWith("swim:")) {
       const swim = board.swimlanes.find((s) => s.id === Number(id.slice(5))) ?? null;
       setActiveSwimlane(swim);
+      // The column-separator highlight must not sit under a lane drag's line (z-order, board-grid.md).
+      setHoveredSepIndex(null);
       if (swim) setDndAnnouncement(`Swimlane '${swim.name}' picked up`);
     } else {
       // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
@@ -3596,6 +3617,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setActiveCard(null);
     setActiveColumn(null);
     setActiveSwimlane(null);
+    setOverLaneId(null);
+    laneDropOrdinalRef.current = null;
     setHoveredSepIndex(null);
     if (dndHoverThrottleRef.current) {
       clearTimeout(dndHoverThrottleRef.current);
@@ -3604,6 +3627,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   };
 
   const handleDragOver = (e: DragOverEvent) => {
+    if (String(e.active.id).startsWith("swim:")) {
+      // Lane drag (#2885): say the slot as the line shows it, only when the ordinal changes.
+      const over = e.over ? String(e.over.id) : null;
+      setOverLaneId(over);
+      const target = laneSort.sort ? null : laneDropTarget(String(e.active.id), over, renderedLanes);
+      if (!target) {
+        laneDropOrdinalRef.current = null;
+      } else if (laneDropOrdinalRef.current !== target.ordinal) {
+        laneDropOrdinalRef.current = target.ordinal;
+        setDndAnnouncement(laneDropSentence(target));
+      }
+      return;
+    }
     if (!e.over) return;
     const overId = String(e.over.id);
     if (!overId.startsWith("cell:")) return;
@@ -3706,8 +3742,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // #2698 — while a lane sort is on the screen order is not the board
       // order, so a lane drag never writes positions (prompt: #2701).
       if (laneSort.sort) return;
+      // The same helper as the drop line: it maps a cell to its lane, so a cell under the pointer
+      // commits to the lane the line showed (the old read used the unmapped id).
+      const target = laneDropTarget(activeId, overId, renderedLanes);
+      if (!target) return;
       const oldIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === activeId);
-      const newIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === overId);
+      const newIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === target.overId);
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(board.swimlanes, oldIndex, newIndex);
       // #2701 — the same save, Activity entry, toast and Undo as a keyboard move.
@@ -4938,7 +4978,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {board.columns.length > 0 && (
             // SortableContext always receives the full swimlanes array regardless of focus mode
             // so that DnD reordering remains functional even in focus mode.
-            <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={verticalListSortingStrategy}>
+            <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={fixedRowsStrategy}>
               {(() => {
                 const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 return visible.map((swimlane, idx) => (
@@ -4953,6 +4993,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       gridTemplate={gridTemplate}
                       columnCount={board.columns.length}
                       hoveredSepIndex={hoveredSepIndex}
+                      dropLabel={laneDrop && laneDrop.beforeLaneId === swimlane.id ? laneDropLabel(laneDrop) : null}
                     />
                     <SwimlaneRow
                       healthAutoEnabled={board.health_auto_enabled}
@@ -5040,6 +5081,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       showWipAtLimit={board.show_wip_at_limit}
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
                       dropForecast={dropForecast}
+                      laneDragCue={activeSwimlane?.id === swimlane.id ? laneDragCue : undefined}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
                     />
@@ -5059,6 +5101,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     gridTemplate={gridTemplate}
                     columnCount={board.columns.length}
                     hoveredSepIndex={hoveredSepIndex}
+                    // The last slot, after the final lane (#2885).
+                    dropLabel={laneDrop && laneDrop.beforeLaneId === null ? laneDropLabel(laneDrop) : null}
                   />
                 );
               })()}

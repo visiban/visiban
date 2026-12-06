@@ -19,9 +19,11 @@ interface Props {
   columnCount?: number;
   /** Index of the hovered column separator (0 = far left), continued through this row. */
   hoveredSepIndex?: number | null;
+  /** Lane drag (#2885): the drop line for a lane dropped at this slot, with its label. Absent: no line. */
+  dropLabel?: string | null;
 }
 
-export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeight, gridTemplate, columnCount = 0, hoveredSepIndex }: Props) {
+export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeight, gridTemplate, columnCount = 0, hoveredSepIndex, dropLabel }: Props) {
   const [hovered, setHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startY: number; startHeight: number; dragging: boolean } | null>(null);
@@ -79,6 +81,18 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
       {/* Bottom line */}
       <div className={`w-full h-px transition-colors ${hovered ? "bg-info/50" : "bg-surface-active/70"}`} />
 
+      {dropLabel && (
+        // Lane drop line (#2885): across the whole row (`1 / -1`, no new track), centered in the
+        // 16px slot, above the band (z-[11]); it never takes the pointer.
+        <div className="absolute inset-0 grid pointer-events-none z-[11]" aria-hidden="true" style={gridTemplate ? { gridTemplateColumns: gridTemplate } : undefined} data-testid="lane-drop-line">
+          <div className="relative flex items-center" style={{ gridColumn: "1 / -1", gridRow: 1 }}>
+            <span className="w-2 h-2 rounded-full bg-info shrink-0" />
+            <span className="h-0.5 flex-1 bg-info" />
+            <span className="w-2 h-2 rounded-full bg-info shrink-0" />
+            <span className="absolute left-6 top-1/2 -translate-y-1/2 bg-canvas border border-info rounded px-1.5 py-0.5 text-xs font-medium text-fg shadow whitespace-nowrap" data-testid="lane-drop-label">{dropLabel}</span>
+          </div>
+        </div>
+      )}
       {gridTemplate && ((isAdmin && hovered && columnCount > 0) || hoveredSepIndex != null) && (
         <div className="absolute inset-0 grid pointer-events-none" style={{ gridTemplateColumns: gridTemplate }}>
           {/* "+" at each column center — mirrors ColumnSeparator showing "+" at each swimlane row */}
