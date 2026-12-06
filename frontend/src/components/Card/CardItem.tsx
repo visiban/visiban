@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, memo } from "react";
+import { Fragment, useId, useState, useRef, useCallback, useEffect, useMemo, memo } from "react";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
 import CardChildrenRollup, { CardChildrenRollupSkeleton } from "./CardChildrenRollup";
@@ -100,13 +100,6 @@ interface Props {
    * dragged preview's height differs. Never makes anything interactive.
    */
   canEdit?: boolean;
-  /** Another card in the same cell is expanded (hovered or focused): this one
-   *  is blurred and faded to near-invisible so the expanded card reads as the
-   *  cell's only content. Driven by BoardCell from `onExpandChange`. */
-  dimmed?: boolean;
-  /** Reports the in-place expansion starting or ending, with the card id, so
-   *  the cell can dim its other cards. One stable callback per cell. */
-  onExpandChange?: (cardId: number, expanded: boolean) => void;
   /**
    * Called after a quick-edit write succeeds, with the full updated card —
    * same shape as the WS `card.updated` → `onCardUpdated` path in
@@ -245,8 +238,6 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.customFieldDefinitions === next.customFieldDefinitions &&
     prev.boardId === next.boardId &&
     prev.canEdit === next.canEdit &&
-    prev.dimmed === next.dimmed &&
-    prev.onExpandChange === next.onExpandChange &&
     prev.onCardUpdated === next.onCardUpdated &&
     prev.onOpenMenu === next.onOpenMenu &&
     prev.contextTarget === next.contextTarget &&
@@ -288,7 +279,7 @@ function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): b
 // peek sheet, #2358) rather than act on their own.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, dimmed = false, onExpandChange, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -369,33 +360,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // Ref to the peek timer so we can clear it on mouseleave / drag start.
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // --- In-place hover expansion ---
-  // On hover (or keyboard focus inside the metadata row) the row stops
-  // clipping and wraps so every chip is readable. That used to happen in
-  // flow: the card grew, the cell grew with it, and so did every cell in the
-  // swimlane row, so the whole board jumped under the pointer. The expansion
-  // is now an overlay: the wrapper div freezes at the card's at-rest height
-  // (`expandBase`) and the card itself goes `absolute`, so nothing around it
-  // moves. `expandClamp` then keeps the overlay inside its cell: the card is
-  // shifted up when it would run past the cell's bottom edge, and capped at
-  // the cell's inner height. Covering the sibling cards in the same cell is
-  // the intent; growing or leaving the cell is not.
-  // `rowFocused` tracks focus inside the metadata row (a chip's quick-edit
-  // button, the MR/PR link), the former `focus-within:` case.
-  // `cardFocused` (#1414) is the keyboard twin of `hovered`: keyboard focus on
-  // the card itself. Without it a card whose overflow is all non-interactive
-  // (labels, text chips, checklist/due pills) had no keyboard path to the
-  // expansion, while a mouse user got it by resting anywhere on the card.
-  // Pointer-click focus does not count (the pointer is already hovering), and
-  // focus on another control on the card (checkbox, ⋯) does not either, the
-  // same gate as the aging tooltip.
-  const [rowFocused, setRowFocused] = useState(false);
-  const [cardFocused, setCardFocused] = useState(false);
-  const [expandBase, setExpandBase] = useState<number | null>(null);
-  const [expandClamp, setExpandClamp] = useState<{ top: number; maxHeight: number } | null>(null);
-  const wantExpand = (hovered || rowFocused || cardFocused) && !isDragging && !overlay;
-  const expanded = wantExpand && expandBase !== null;
-
   // #1305 — mouseleave/drag-start already clear this timer during normal
   // interaction, but a card can also unmount directly out from under a
   // pending hover (e.g. a WebSocket move/delete broadcast while the pointer
@@ -415,51 +379,6 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     },
     [setNodeRef],
   );
-
-  // Both effects are layout effects so the measure → re-render happens before
-  // the browser paints: the card is never painted in flow and wrapped (the
-  // old layout jump) on its way to being an overlay.
-  useLayoutEffect(() => {
-    if (!wantExpand) {
-      setExpandBase(null);
-      setExpandClamp(null);
-      return;
-    }
-    // Still in flow at this point (expandBase is null), so the wrapper's
-    // height is the card's at-rest footprint. The fractional rect height,
-    // not offsetHeight: a rounded value would still nudge the cell by a
-    // sub-pixel.
-    const wrapper = cardRef.current?.parentElement;
-    if (wrapper) setExpandBase(wrapper.getBoundingClientRect().height);
-  }, [wantExpand]);
-
-  useLayoutEffect(() => {
-    if (expandBase === null) return;
-    const el = cardRef.current;
-    const cell = el?.closest<HTMLElement>("[data-board-cell]");
-    const wrapper = el?.parentElement;
-    if (!el || !cell || !wrapper) return;
-    // The card is now absolute and wrapped, so offsetHeight is its full
-    // expanded height. Clamp it to the cell's content box.
-    const cs = getComputedStyle(cell);
-    const cellRect = cell.getBoundingClientRect();
-    const cellTop = cellRect.top + (parseFloat(cs.paddingTop) || 0);
-    const cellBottom = cellRect.bottom - (parseFloat(cs.paddingBottom) || 0);
-    const slotTop = wrapper.getBoundingClientRect().top;
-    const roomBelow = cellBottom - slotTop;
-    const overflow = el.offsetHeight - roomBelow;
-    const shift = overflow > 0 ? Math.max(0, Math.min(overflow, slotTop - cellTop)) : 0;
-    setExpandClamp({ top: -shift, maxHeight: Math.max(0, cellBottom - cellTop) });
-  }, [expandBase]);
-
-  // Tell the cell when this card's expansion starts and ends, so it can dim
-  // the others. Also reports the end on unmount (a card moved or deleted out
-  // from under the pointer), or the cell would stay dimmed.
-  useEffect(() => {
-    if (!onExpandChange || !expanded) return;
-    onExpandChange(card.id, true);
-    return () => onExpandChange(card.id, false);
-  }, [expanded, onExpandChange, card.id]);
 
   const handleMouseEnter = () => {
     setHovered(true);
@@ -1136,13 +1055,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
   return (
     <>
-    {/* While expanded, this wrapper holds the card's at-rest height so the
-        overlay below it never changes the cell's layout. */}
-    <div
-      className={`relative transition-[opacity,filter] duration-150 ${dimmed ? "opacity-[0.08] blur-[2px]" : ""}`}
-      data-dimmed={dimmed ? "true" : undefined}
-      style={expanded ? { height: expandBase } : undefined}
-    >
+    <div className="relative">
       {/* Sibling tooltip — rendered as an absolutely-positioned overlay so we
           never need to wrap the card root div in cloneElement-based <Tooltip>,
           which would clobber ref={setNodeRef} from useDraggable. */}
@@ -1215,7 +1128,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // selection ring alone still marks it.
       className={`group bg-surface rounded-md select-none transition-all border z-0
         ${menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
-        ${expanded ? "absolute left-0 right-0 overflow-hidden" : "relative"}
+        relative
         ${readOnly ? "cursor-default" : `cursor-pointer hover:-translate-y-px hover:z-20`}
         ${!current && !isOverdueCard ? "border-line hover:border-line-strong" : ""}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
@@ -1231,18 +1144,13 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       onFocus={(e) => {
         if (e.target === e.currentTarget && isKeyboardFocus(e.currentTarget)) {
           setShowTooltip(true);
-          setCardFocused(true);
         }
       }}
-      onBlur={() => { setShowTooltip(false); setCardFocused(false); }}
+      onBlur={() => setShowTooltip(false)}
       style={{
         // The open card's border is the primary-emphasis class above; the
         // -m-px offsets its extra pixel so the card stack does not shift.
         borderColor: current ? undefined : borderColor,
-        // Overlay clamp: shifted up when the expansion would run past the
-        // cell's bottom edge, never taller than the cell's content box.
-        top: expanded && expandClamp ? expandClamp.top : undefined,
-        maxHeight: expanded && expandClamp ? expandClamp.maxHeight : undefined,
         // The lifted copy takes the spec's deep shadow as the `shadow-2xl` token (#2326),
         // so it is left to the class here; an inline value would override it.
         boxShadow: isDragging && !overlay
@@ -1398,12 +1306,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           are below 4.5:1 on bg-surface in dark mode, so they are not used here. */}
           <div
             data-testid="card-metadata-row"
-            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""} ${expanded ? "flex-wrap overflow-visible" : "overflow-hidden"} ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
-            // Keyboard path to the expansion: focus on a chip's quick-edit
-            // button or the MR/PR link inside the row (React's onFocus/onBlur
-            // bubble). Blur to another element inside the row keeps it open.
-            onFocus={() => setRowFocused(true)}
-            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRowFocused(false); }}
+            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? " flex-1" : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {/* Blocked indicator (#449) — FIRST in the row, and deliberately
                 outside the `!compact` branch and every density gate.
