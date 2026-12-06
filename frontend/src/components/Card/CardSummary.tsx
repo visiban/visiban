@@ -25,6 +25,7 @@ import {
   pinnedNote,
 } from "../../utils/cardPeek";
 import PeekDimensionsRow from "./PeekDimensionsRow";
+import CardChildrenRollup from "./CardChildrenRollup";
 import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -624,6 +625,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             </>
           )}
           {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
+          {/* #2906: the face shows the child rollup as a `1/3` count; the bar, movement and warnings are here
+              (the touch path has no hover summary). */}
+          {card.children_rollup && <CardChildrenRollup rollup={card.children_rollup} density="comfortable" stalenessDays={board.staleness_threshold_days ?? 14} />}
         </section>
 
         <section aria-labelledby="peek-fields">

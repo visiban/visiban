@@ -218,3 +218,61 @@ export default function CardChildrenRollup({ rollup, density, stalenessDays, now
     </div>
   );
 }
+
+/**
+ * The child rollup as a footer count (#2892 slot 5, #2906): the stack glyph and `done/total`, plus
+ * the blocked glyph and count when any child is blocked. The whole sentence is the group's name and
+ * its tooltip; the bar, the movement line and the warnings are in the read-only summary, which
+ * renders the full `CardChildrenRollup`. Hidden when the card has no children (a count that hides at
+ * zero, like the checklist). Changes after the first render are announced politely.
+ */
+export function CardChildrenCount({ rollup, stalenessDays, now, today }: Omit<Props, "density">) {
+  const ticked = useSharedMinuteClock();
+  const clock = now ?? ticked;
+  const visible = rollup.visible ? rollup : null;
+  const current = visible ? neededNow(visible) : null;
+  const movement = current && current.total > 0 ? movementLine(current, stalenessDays, clock) : null;
+  const warnings = visible && visible.total > 0
+    ? rollupWarnings(visible, today ?? todayInTimezone(instanceTimezone(), new Date(clock)))
+    : [];
+  const sentence = rollupSentence(rollup, movement, warnings);
+  const key = visible ? `${visible.done}/${visible.total}/${visible.blocked}` : `h${rollup.total}`;
+  const prevKey = useRef(key);
+  const [announcement, setAnnouncement] = useState("");
+  const spokenRef = useRef("");
+  spokenRef.current = visible ? `Children: ${visible.done} of ${visible.total} done` : sentence;
+  useEffect(() => {
+    if (prevKey.current === key) return;
+    prevKey.current = key;
+    setAnnouncement(spokenRef.current);
+  }, [key]);
+  if (visible ? visible.total === 0 : rollup.total === 0) return null;
+  const allDone = !!visible && visible.done === visible.total;
+  return (
+    <span role="group" aria-label={sentence} title={sentence} data-testid="card-children-count" className="inline-flex items-center gap-0.5 text-xs text-fg-tertiary shrink-0 tabular-nums">
+      <span aria-hidden="true" className={`inline-flex items-center gap-0.5 ${allDone ? "text-success" : ""}`}>
+        {allDone ? <CheckGlyph /> : <StackGlyph />}
+        {visible ? `${visible.done}/${visible.total}` : rollup.total}
+      </span>
+      {visible && visible.blocked > 0 && (
+        <span aria-hidden="true" data-testid="card-children-count-blocked" className="inline-flex items-center gap-0.5 font-semibold text-danger-on-tint">
+          <BlockedGlyph />
+          {visible.blocked}
+        </span>
+      )}
+      <span className="sr-only" aria-live="polite" data-testid="card-children-count-live">{announcement}</span>
+    </span>
+  );
+}
+
+/** The footer count's loading placeholder: the same footprint, announced once. */
+export function CardChildrenCountSkeleton() {
+  return (
+    <span role="status" aria-busy="true" data-testid="card-children-count-loading" className="inline-flex items-center gap-0.5 shrink-0">
+      <span className="sr-only">Loading children</span>
+      <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-surface-hover animate-pulse motion-reduce:animate-none" />
+      <span aria-hidden="true" className="h-2.5 w-6 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
+    </span>
+  );
+}
+

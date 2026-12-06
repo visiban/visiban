@@ -133,15 +133,21 @@ describe('CardItem — calm face (#2272)', () => {
   })
 
 
-  it('has no status line in the compact layout', () => {
+  it('leads the compact layout with the glyph and the short word, in the one row (#2906)', () => {
     const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" compact />)
-    expect(container.querySelector('[data-testid="card-status-line"]')).toBeNull()
+    const line = screen.getByTestId('card-status-line')
+    expect(screen.getByTestId('card-compact-row')).toContainElement(line)
+    expect(line).toHaveAttribute('data-status-kind', 'overdue')
+    // The short form, not the dated sentence: the compact row has no room for "Overdue Dec 2".
+    expect(line.textContent).toMatch(/^Overdue$/)
+    // Never resting on border color alone (#2272): the flag is drawn.
+    expect(container.querySelector('svg[data-testid="urgency-glyph-overdue"]')).not.toBeNull()
   })
 
-  it('keeps an overdue compact card from resting on border color alone', () => {
-    const { container } = render(<CardItem card={makeCard({ due_date: FIVE_DAYS_AGO })} density="comfortable" compact />)
-    expect(container.querySelector('svg[data-testid="urgency-glyph-overdue"]')).not.toBeNull()
-    expect(container.querySelector('p .sr-only')?.textContent).toBe('Overdue, ')
+  it('keeps the stale rung on the AgingCue in the compact layout, never a second stale glyph (#1843, #2906)', () => {
+    render(<CardItem card={makeCard({ is_stale: true, last_moved_at: new Date(Date.now() - 40 * 86_400_000).toISOString() })} density="comfortable" compact />)
+    expect(screen.queryByTestId('card-status-line')).toBeNull()
+    expect(screen.queryByTestId('card-secondary-stale')).toBeNull()
   })
 
   it('gives a one-line Standard title a tooltip with the full text', () => {

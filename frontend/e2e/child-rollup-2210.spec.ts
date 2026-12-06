@@ -3,9 +3,11 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import { borderColor, contrastRatio, effectiveBackground, fillColor, surfaceColor, textColor } from './contrast'
 
-// #2210 — the parent card's child-progress footer at three densities, in light
-// and dark, and at 390px; the live ring, the loading skeleton and the contrast
-// of every segment against the card (3:1 non-text, 4.5:1 text; #2206 rule 8).
+// #2210 — the parent card's child progress, in light and dark, and at 390px; the live ring and the
+// contrast of every segment against its surface (3:1 non-text, 4.5:1 text; #2206 rule 8).
+// #2906: the card face shows the rollup as a `2/5` footer count; the bar, the movement line and the
+// warnings are in the read-only summary, so `footer()` is the summary's rollup and `openSummary()`
+// rests the pointer on the card to open it.
 
 const DAY = 86_400_000
 const ROLLUP = { visible: true, total: 5, done: 2, doing: 1, todo: 1, blocked: 1, last_moved_at: new Date(Date.now() - 1 * DAY).toISOString() }
@@ -30,13 +32,19 @@ async function openBoard(page: Page, { density, theme, cards = [PARENT] }: { den
   await page.goto(`/boards/${BOARD_FULL.id}`)
 }
 
-const footer = (page: Page) => page.getByTestId('card-children-rollup').first()
+const footer = (page: Page) => page.locator('[data-card-peek]').getByTestId('card-children-rollup')
+async function openSummary(page: Page, title = PARENT.title) {
+  await page.getByText(title, { exact: true }).first().hover()
+  await expect(footer(page)).toBeVisible({ timeout: 3_000 })
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`child rollup footer (${theme})`, () => {
     test('comfortable shows both rows, a segment per child, blocked in danger', async ({ page }) => {
       await openBoard(page, { density: 'comfortable', theme })
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await expect(page.getByTestId('card-children-count').first()).toHaveText(/2\/5/)
+      await openSummary(page)
       const f = footer(page)
       await expect(f).toHaveAttribute('aria-label', /^Children: 2 of 5 done, 1 doing, 1 blocked, 1 to do, work moved 1 day ago/)
       await expect(f.locator('[data-segment]')).toHaveCount(5)
@@ -44,23 +52,25 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(f.getByTestId('rollup-movement')).toHaveText('Work moved 1d ago')
     })
 
-    test('standard keeps row 1 only; idle shows there when nothing is blocked', async ({ page }) => {
+    test('standard shows the footer count; the summary carries the idle line', async ({ page }) => {
       await openBoard(page, { density: 'standard', theme, cards: [IDLE_PARENT] })
-      const f = footer(page)
-      await expect(f.getByTestId('rollup-movement')).toHaveCount(0)
-      await expect(f).toContainText('Work idle 30d')
+      const count = page.getByTestId('card-children-count').first()
+      await expect(count).toHaveText(/^2\/5/)
+      await expect(count).toHaveAttribute('aria-label', /^Children: 2 of 5 done/)
+      await openSummary(page, IDLE_PARENT.title)
+      await expect(footer(page).getByTestId('rollup-movement')).toContainText('Work idle 30d')
     })
 
-    test('dense draws the one-line footer with N/M and no bar', async ({ page }) => {
+    test('dense draws no count on its one row and speaks the rollup', async ({ page }) => {
       await openBoard(page, { density: 'dense', theme })
-      const f = footer(page)
-      await expect(f).toContainText('2/5')
-      await expect(f.locator('[data-segment]')).toHaveCount(0)
-      await expect(f).toHaveAttribute('aria-label', /^Children: 2 of 5 done/)
+      await expect(page.getByTestId('card-dense-row').first()).toBeVisible()
+      await expect(page.getByTestId('card-children-count')).toHaveCount(0)
+      await expect(page.getByTestId('card-dense-sr').first()).toContainText('Children: 2 of 5 done')
     })
 
     test('every segment holds 3:1 against the card and the text 4.5:1', async ({ page }) => {
       await openBoard(page, { density: 'comfortable', theme, cards: [PARENT, IDLE_PARENT] })
+      await openSummary(page)
       const f = footer(page)
       const card = await surfaceColor(f)
       const done = await fillColor(f.locator('[data-segment="done"]').first())
@@ -75,7 +85,10 @@ for (const theme of ['light', 'dark'] as const) {
       }
       const blockedText = contrastRatio(await textColor(f.getByTestId('rollup-blocked')), card)
       const movement = contrastRatio(await textColor(f.getByTestId('rollup-movement')), card)
-      const idleText = contrastRatio(await textColor(page.getByTestId('rollup-movement').nth(1)), await surfaceColor(page.getByTestId('rollup-movement').nth(1)))
+      await page.mouse.move(0, 0)
+      await openSummary(page, IDLE_PARENT.title)
+      const idle = footer(page).getByTestId('rollup-movement')
+      const idleText = contrastRatio(await textColor(idle), await surfaceColor(idle))
       // eslint-disable-next-line no-console
       console.log(`CONTRAST ${theme} ${JSON.stringify({ ...rows, blockedText, movement, idleText })}`)
       for (const [name, ratio] of Object.entries(rows)) expect(ratio, `${name} segment vs card`).toBeGreaterThanOrEqual(3)
@@ -88,12 +101,12 @@ for (const theme of ['light', 'dark'] as const) {
 
 test.describe('child rollup footer at 390px', () => {
   test.use({ viewport: { width: 390, height: 844 } })
-  test('keeps its words, no horizontal page scroll, card at least 44px tall', async ({ page }) => {
+  test('keeps its count and name, no horizontal page scroll, card at least 44px tall', async ({ page }) => {
     await openBoard(page, { density: 'comfortable', theme: 'light' })
-    const f = footer(page)
+    const f = page.getByTestId('card-children-count').first()
     await expect(f).toBeVisible()
-    await expect(f.getByTestId('rollup-movement')).toHaveText('Work moved 1d ago')
-    await expect(f).toContainText('2/5 done')
+    await expect(f).toHaveText(/^2\/5/)
+    await expect(f).toHaveAttribute('aria-label', /work moved 1 day ago/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     const card = f.locator('xpath=ancestor::*[@data-card-id][1]')
     if (await card.count()) expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -118,9 +131,10 @@ test.describe('child rollup live behavior', () => {
       ws.send(JSON.stringify({ event: 'connected', data: {} }))
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
-    await expect(footer(page)).toBeVisible()
+    await openSummary(page)
     send(JSON.stringify({ event: 'card.children_changed', data: { parent_id: PARENT.id } }))
     await expect.poll(() => reads).toBeGreaterThan(0)
+    await expect(page.getByTestId('card-children-count').first()).toHaveText(/^3\/5/)
     await expect(footer(page).locator('[data-ringed="true"]')).toHaveCount(1)
     await expect(footer(page).locator('[data-ringed="true"]')).toHaveAttribute('data-segment', 'done')
     await expect(footer(page).getByTestId('rollup-live')).toHaveText('Children: 3 of 5 done')
@@ -182,7 +196,7 @@ async function openLive(page: Page, theme: 'light' | 'dark', before: object, aft
     ws.send(JSON.stringify({ event: 'connected', data: {} }))
   })
   await page.goto(`/boards/${BOARD_FULL.id}`)
-  await expect(footer(page)).toBeVisible()
+  await openSummary(page)
   send(JSON.stringify({ event: 'card.children_changed', data: { parent_id: PARENT.id } }))
 }
 

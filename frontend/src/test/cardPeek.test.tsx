@@ -528,3 +528,20 @@ describe('priority pill text color (#2466)', () => {
     expect(screen.getByText(priority, { selector: 'span.capitalize' })).toHaveStyle({ color: readableTextOn(PRIORITY_COLORS[priority]) })
   })
 })
+
+describe('read-only summary: child rollup in full (#2906)', () => {
+  it('draws the full rollup (bar and sentence) that the face shows only as a count', () => {
+    const rect = { top: 100, bottom: 160, left: 10, right: 250, width: 240, height: 60, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+    const children_rollup = { visible: true as const, total: 3, done: 1, doing: 1, todo: 1, blocked: 0, last_moved_at: null }
+    render(<CardPeekPopover card={makeCard({ children_rollup })} anchorRect={rect} stalenessDays={7} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    const full = screen.getByTestId('card-children-rollup')
+    expect(full).toHaveAttribute('aria-label', expect.stringMatching(/^Children: 1 of 3 done/))
+    expect(full.querySelectorAll('[data-segment]')).toHaveLength(3)
+  })
+
+  it('draws no rollup for a card without children', () => {
+    const rect = { top: 100, bottom: 160, left: 10, right: 250, width: 240, height: 60, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+    render(<CardPeekPopover card={makeCard()} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
+    expect(screen.queryByTestId('card-children-rollup')).toBeNull()
+  })
+})

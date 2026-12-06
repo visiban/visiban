@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { act, render, screen } from "@testing-library/react";
-import CardChildrenRollup, { CardChildrenRollupSkeleton } from "../components/Card/CardChildrenRollup";
+import CardChildrenRollup, { CardChildrenCount, CardChildrenCountSkeleton, CardChildrenRollupSkeleton } from "../components/Card/CardChildrenRollup";
 import { movementLine, relativeAge, rollupSentence, shortAge } from "../components/Card/childrenRollup";
 import { carryParent } from "../hooks/useBoard";
 import type { Card, CardChildrenRollupVisible } from "../types";
@@ -225,3 +225,42 @@ describe("Doing segment token contrast (#2210)", () => {
     expect(doing.className).not.toContain("bg-primary");
   });
 });
+
+describe('CardChildrenCount — the footer count (#2906)', () => {
+  it('draws done/total with the whole sentence as its name and tooltip', () => {
+    render(<CardChildrenCount rollup={r()} stalenessDays={14} now={NOW} />)
+    const c = screen.getByTestId('card-children-count')
+    expect(c).toHaveTextContent('2/5')
+    expect(c).toHaveAttribute('aria-label', expect.stringMatching(/^Children: 2 of 5 done/))
+    expect(c).toHaveAttribute('title', c.getAttribute('aria-label'))
+    expect(screen.getByTestId('card-children-count-blocked')).toHaveTextContent('1')
+  })
+
+  it('shows the check glyph when every child is done, and no blocked count', () => {
+    render(<CardChildrenCount rollup={r({ done: 5, doing: 0, todo: 0, blocked: 0 })} stalenessDays={14} now={NOW} />)
+    expect(screen.getByTestId('rollup-check-glyph')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count-blocked')).toBeNull()
+  })
+
+  it('hides at zero children and shows only the total for children on a board you cannot open', () => {
+    const { container, unmount } = render(<CardChildrenCount rollup={r({ total: 0, done: 0, doing: 0, todo: 0, blocked: 0 })} stalenessDays={14} now={NOW} />)
+    expect(container).toBeEmptyDOMElement()
+    unmount()
+    const { rerender } = render(<CardChildrenCount rollup={{ visible: false, total: 4 }} stalenessDays={14} now={NOW} />)
+    expect(screen.getByTestId('card-children-count').firstElementChild).toHaveTextContent(/^4$/)
+    rerender(<CardChildrenCount rollup={{ visible: false, total: 0 }} stalenessDays={14} now={NOW} />)
+    expect(screen.queryByTestId('card-children-count')).toBeNull()
+  })
+
+  it('announces a change after the first render, not on mount', () => {
+    const { rerender } = render(<CardChildrenCount rollup={r()} stalenessDays={14} now={NOW} />)
+    expect(screen.getByTestId('card-children-count-live')).toHaveTextContent('')
+    rerender(<CardChildrenCount rollup={r({ done: 3, doing: 0 })} stalenessDays={14} now={NOW} />)
+    expect(screen.getByTestId('card-children-count-live')).toHaveTextContent('Children: 3 of 5 done')
+  })
+
+  it('has a loading placeholder that is announced', () => {
+    render(<CardChildrenCountSkeleton />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading children')
+  })
+})

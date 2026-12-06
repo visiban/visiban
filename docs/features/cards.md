@@ -130,7 +130,7 @@ The **Card layout** control in the toolbar's **View** menu switches between two 
 | Mode | Description |
 |---|---|
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
-| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
+| **Compact** | One row per card: the title, then the card's most urgent signal as a glyph and a short word ("Blocked", "Overdue", "Due soon"), the weight when your board uses weight limits, and the owner's initials last. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards show no stale word (see [Card aging tint](card-history.md#card-aging-tint)) |
 
 The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
 

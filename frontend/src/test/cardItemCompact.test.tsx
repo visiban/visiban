@@ -243,7 +243,17 @@ describe('CardItem — compact vs expanded rendering', () => {
       },
     })
     render(<CardItem density="dense" card={card} compact />)
-    expect(screen.getByTestId('avatar')).toBeInTheDocument()
+    // #2906: the compact layout shows the owner's initials as text, last in the one row.
+    const owner = screen.getByTestId('card-owner-initials')
+    expect(owner).toHaveTextContent('JDAssigned to Jane Doe')
+    expect(owner).toHaveAttribute('title', 'Jane Doe')
+    expect(screen.getByTestId('card-compact-row').lastElementChild?.lastElementChild).toBe(owner)
+    expect(screen.queryByTestId('avatar')).not.toBeInTheDocument()
+  })
+
+  it('compact layout keeps the unassigned marker last in the row (#2906)', () => {
+    render(<CardItem density="comfortable" card={makeCard({ assignee: null })} compact />)
+    expect(screen.getByTestId('card-unassigned')).toHaveTextContent('Unassigned')
   })
 
   it('assignee avatar is shown in expanded mode', () => {
@@ -352,19 +362,37 @@ describe('CardItem — child progress footer gate and memo (#2210)', () => {
     visible: true, total: 3, done, doing: 0, todo: 3 - done, blocked: 0, last_moved_at: null,
   })
 
-  it('renders the footer for a card with a rollup', () => {
+  it('renders the rollup as a footer count, not a block above the footer (#2906)', () => {
     render(<CardItem density="comfortable" card={makeCard({ children_rollup: rollup(1) })} />)
-    expect(screen.getByTestId('card-children-rollup')).toBeInTheDocument()
+    const count = screen.getByTestId('card-children-count')
+    expect(screen.getByTestId('card-footer')).toContainElement(count)
+    expect(count).toHaveTextContent('1/3')
+    expect(screen.queryByTestId('card-children-rollup')).not.toBeInTheDocument()
+  })
+
+  it('cuts the rollup first when the counts exceed the tier budget (#2892 cut order)', () => {
+    const card = makeCard({ children_rollup: rollup(1), checklist_total: 4, checklist_done: 1, attachment_count: 2 })
+    const { rerender } = render(<CardItem density="comfortable" card={card} />)
+    expect(screen.getByTestId('card-children-count')).toBeInTheDocument()
+    rerender(<CardItem density="standard" card={card} />)
+    expect(screen.queryByTestId('card-children-count')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-links-files')).toBeInTheDocument()
+    expect(screen.getByText('Checklist 1 of 4')).toBeInTheDocument()
+  })
+
+  it('speaks the rollup at Dense, which draws no counts', () => {
+    render(<CardItem density="dense" card={makeCard({ children_rollup: rollup(2) })} />)
+    expect(screen.getByTestId('card-dense-sr')).toHaveTextContent('Children: 2 of 3 done')
   })
 
   it('renders no footer in the compact layout', () => {
     render(<CardItem density="comfortable" card={makeCard({ children_rollup: rollup(1) })} compact />)
-    expect(screen.queryByTestId('card-children-rollup')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count')).not.toBeInTheDocument()
   })
 
   it('renders no footer for a card without a rollup', () => {
     render(<CardItem density="comfortable" card={makeCard()} />)
-    expect(screen.queryByTestId('card-children-rollup')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count')).not.toBeInTheDocument()
   })
 
   it('shows the loading skeleton only for a card whose first rollup read is in flight', () => {
@@ -375,19 +403,20 @@ describe('CardItem — child progress footer gate and memo (#2210)', () => {
     const { rerender } = render(loading([card.id], card))
     expect(screen.getByRole('status')).toHaveTextContent('Loading children')
     rerender(loading([], card))
-    expect(screen.queryByTestId('card-children-rollup-loading')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count-loading')).not.toBeInTheDocument()
     rerender(loading([card.id], card, true))
-    expect(screen.queryByTestId('card-children-rollup-loading')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count-loading')).not.toBeInTheDocument()
     rerender(loading([card.id], makeCard({ children_rollup: rollup(1) })))
-    expect(screen.queryByTestId('card-children-rollup-loading')).not.toBeInTheDocument()
-    expect(screen.getByTestId('card-children-rollup')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-children-count-loading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-children-count')).toBeInTheDocument()
   })
 
   it('re-renders when only the rollup changes', () => {
     const { rerender } = render(<CardItem density="comfortable" card={makeCard({ children_rollup: rollup(1) })} />)
-    expect(screen.getByTestId('card-children-rollup')).toHaveAttribute('aria-label', expect.stringContaining('1 of 3 done'))
+    expect(screen.getByTestId('card-children-count')).toHaveAttribute('aria-label', expect.stringContaining('1 of 3 done'))
     rerender(<CardItem density="comfortable" card={makeCard({ children_rollup: rollup(2) })} />)
-    expect(screen.getByTestId('card-children-rollup')).toHaveAttribute('aria-label', expect.stringContaining('2 of 3 done'))
+    expect(screen.getByTestId('card-children-count')).toHaveAttribute('aria-label', expect.stringContaining('2 of 3 done'))
+    expect(screen.getByTestId('card-children-count-live')).toHaveTextContent('Children: 2 of 3 done')
   })
 })
 

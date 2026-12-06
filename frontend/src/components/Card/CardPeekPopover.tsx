@@ -10,6 +10,7 @@ import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import PeekDimensionsRow from "./PeekDimensionsRow";
+import CardChildrenRollup from "./CardChildrenRollup";
 import { useCardSections } from "../Board/cardSections";
 import { getVisibleViewport, useAnchoredPlacement } from "../../hooks/useAnchoredPlacement";
 
@@ -31,12 +32,14 @@ interface CardPeekPopoverProps {
   userTimezone?: string;
   /** The card's swimlane marks these dimension fields not applicable (#2617); the lane rule wins in the Dimensions row. */
   laneNotApplicableIds?: number[];
+  /** The board's stale threshold, for the child rollup's "Work idle" line (#2210). */
+  stalenessDays?: number;
 }
 
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14 }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
@@ -313,6 +316,10 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           <p className="mt-3 text-xs text-fg-tertiary">{parts.join(" · ")}</p>
         );
       })()}
+
+      {/* #2906: the face shows the child rollup as a `1/3` count; the bar, the movement line and the
+          warnings (#2210, #2551) are here in full. */}
+      {card.children_rollup && <CardChildrenRollup rollup={card.children_rollup} density="comfortable" stalenessDays={stalenessDays} />}
 
       {/* Footer */}
       <div className="mt-3 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-fg-tertiary">

@@ -766,7 +766,7 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
     expect(footer.lastElementChild?.lastElementChild).toBe(screen.getByTestId("avatar-stub"));
   });
 
-  it("the compact layout keeps the avatar bottom-right, absolutely positioned (#1411)", () => {
+  it("the compact layout ends its one row with the owner's initials, never clipped (#1411, #2906)", () => {
     render(
       <CardItem
         card={makeCard({ assignee: { id: 9, username: "jordan", display_name: "Jordan", avatar_url: "" } })}
@@ -774,10 +774,10 @@ describe("CardItem — avatar positioned against the content wrapper, not the me
         compact
       />
     );
-    const avatarStub = screen.getByTestId("avatar-stub");
-    expect(avatarStub.className).toMatch(/\babsolute\b/);
-    expect(avatarStub.className).toMatch(/\bbottom-1\.5\b/);
-    expect(avatarStub.className).toMatch(/\bright-1\.5\b/);
+    const owner = screen.getByTestId("card-owner-initials");
+    // Owner sits in the row's non-shrinking end group, so a long title gives way first.
+    expect(owner.className).toMatch(/\bshrink-0\b/);
+    expect(owner.parentElement?.className).toMatch(/\bshrink-0\b/);
   });
 
   it("an assignee-only card draws the avatar in the footer (#2892)", () => {
