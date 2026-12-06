@@ -1393,6 +1393,26 @@ class UpdateCardTests(CrudToolsTestCase):
         self.assertEqual(card.assignee_id, self.user.id)
         self.assertEqual(CardActivity.objects.filter(card=card).count(), activity_before)
 
+    def test_next_action_is_refused_as_read_only_and_nothing_is_written(self):
+        # #2893: `next_action` is in the card shape but read-only over MCP; the
+        # SDK would drop it silently, so the call is refused instead.
+        card = _make_card(self.column, self.swimlane, title="Keep")
+        activity_before = CardActivity.objects.filter(card=card).count()
+        result = self._call(
+            "update_card", self.write_token, card_id=card.id, title="Changed",
+            next_action="Call the vendor",
+        )
+        self.assertEqual(result, {"error": {
+            "code": "validation_error",
+            "errors": {"next_action": [
+                "This field is read-only over MCP; `create_card` and `update_card` do not take it.",
+            ]},
+        }})
+        card.refresh_from_db()
+        self.assertEqual(card.title, "Keep")
+        self.assertEqual(card.next_action, "")
+        self.assertEqual(CardActivity.objects.filter(card=card).count(), activity_before)
+
     def test_removed_assignee_email_null_is_ignored(self):
         # See CreateCardTests' test of the same name: the other fields are
         # applied and the assignee is left as it was.

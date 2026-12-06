@@ -51,10 +51,6 @@ CARRIED_EVENT_TYPES = {
     CardActivity.EventType.ATTACHMENT_CHANGED,
     CardActivity.EventType.REFERENCE_ADDED, CardActivity.EventType.REFERENCE_REMOVED,
     CardActivity.EventType.REFERENCE_CHANGED,
-    # The typed Next action (#2893): the gallery samples are exported from the
-    # demo specs, which type no next action, so a sample row would describe a
-    # value the imported card does not have. The demo site seeds one.
-    CardActivity.EventType.NEXT_ACTION_CHANGE,
     # Parent/child link events (#1104) record a cross-board parent/child link. A sample is
     # one board, so a link entry would name a card on a board that is not in
     # the file. The board-deleted removals (#2208) are the same: each one

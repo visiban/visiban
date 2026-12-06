@@ -140,6 +140,10 @@ class NextActionTransportParityTests(_NextActionBase):
     def test_query_serializer_carries_the_field(self):
         self.assertIn("next_action", CardQuerySerializer.Meta.fields)
 
+    def test_not_on_the_public_share_payload(self):
+        from boards.serializers import PublicCardSerializer  # noqa: PLC0415
+        self.assertNotIn("next_action", PublicCardSerializer.Meta.fields)
+
     def test_mcp_card_shape_carries_the_field(self):
         Card.objects.filter(pk=self.card.pk).update(next_action="Plan it")
         card = Card.objects.select_related("column", "swimlane", "assignee").get(pk=self.card.pk)

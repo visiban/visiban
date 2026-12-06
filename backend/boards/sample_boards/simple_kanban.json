@@ -7055,6 +7055,13 @@
       "created_at": "2026-02-01T03:00:00+00:00",
       "activities": [
         {
+          "event_type": "next_action_change",
+          "from_value": "",
+          "to_value": "Confirm the scope with the requester",
+          "actor": "demo5",
+          "created_at": "2026-02-01T03:45:00+00:00"
+        },
+        {
           "event_type": "label_change",
           "from_value": "",
           "to_value": "+Tech Debt",
@@ -7102,7 +7109,8 @@
         "provider": "gitlab",
         "ref": "!251",
         "url": "https://gitlab.example.com/acme/app/-/merge_requests/251"
-      }
+      },
+      "next_action": "Confirm the scope with the requester"
     },
     {
       "title": "Card priority badge redesign for color-blind users",

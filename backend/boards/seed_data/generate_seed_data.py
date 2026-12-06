@@ -582,6 +582,9 @@ def _history_cards(data: dict, slug: str, history) -> list[dict]:
 # One board is enough to show the feature and cover both activity types;
 # every other sample stays byte-identical.
 BLOCK_SAMPLES = {"simple_kanban": {"closed": 2, "open": 1}}
+# One card on the simple board carries a typed Next action (#2893), so the
+# format's field and its ``next_action_change`` event are both sampled.
+NEXT_ACTION_SAMPLES = {"simple_kanban"}
 # Templates that carry one checklist item with an assignee and a due date (#445).
 CHECKLIST_ASSIGN_SAMPLES = {"simple_kanban"}
 
@@ -719,6 +722,27 @@ def _add_custom_field_change(cards: list[dict], slug: str, done_cols: set[str]) 
         {"event_type": "custom_field_changed", "from_value": "",
          "to_value": card["custom_field_values"][name],
          "actor": card["created_by"], "created_at": _iso(when), "item_text": name},
+    ], key=lambda a: a["created_at"])
+
+
+def _add_next_action(cards: list[dict], slug: str, done_cols: set[str]) -> None:
+    """Type a Next action on one card, with its ``next_action_change`` row (#2893).
+
+    Writes the shape the card update path writes: the old and new value, the
+    old one empty, so the card's current value is the one the row set. The row
+    sits minutes after the card's creation. No random draw is made, so no other
+    card or template shifts.
+    """
+    eligible = [c for c in cards if not c.get("archived_at") and c["column"] not in done_cols]
+    if not eligible:
+        return
+    card = min(eligible, key=lambda c: zlib.crc32(f"{slug}|next-action|{c['title']}".encode()))
+    action = "Confirm the scope with the requester"
+    when = _parse(card["created_at"]) + timedelta(minutes=45)
+    card["next_action"] = action
+    card["activities"] = sorted(card["activities"] + [
+        {"event_type": "next_action_change", "from_value": "", "to_value": action,
+         "actor": card["created_by"], "created_at": _iso(when)},
     ], key=lambda a: a["created_at"])
 
 
@@ -892,6 +916,8 @@ def _build(tpl: dict, features: dict | None = None) -> dict:
         _add_checklist_assign_due(enriched, slug, {c["name"] for c in data["columns"] if c["is_done"]})
     if slug in CUSTOM_FIELD_CHANGE_SAMPLES:
         _add_custom_field_change(enriched, slug, {c["name"] for c in data["columns"] if c["is_done"]})
+    if slug in NEXT_ACTION_SAMPLES:
+        _add_next_action(enriched, slug, {c["name"] for c in data["columns"] if c["is_done"]})
     if slug in OVERRIDE_SAMPLES:
         _add_override_used(data, slug)
     if slug in DIMENSION_PLAN_SAMPLES:
