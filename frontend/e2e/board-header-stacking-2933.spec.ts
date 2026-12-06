@@ -44,22 +44,31 @@ test('a hovered card scrolled under the header does not cover its labels', async
   // `transition-all` animates z-index, so wait for the hover state to settle before hit-testing.
   await expect.poll(() => card.evaluate((el) => getComputedStyle(el).zIndex)).toBe('20')
 
-  const hitsHeader = (b: { x: number; y: number; width: number; height: number }) =>
-    page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="board-header-row"]'), [b.x + b.width / 2, b.y + b.height / 2])
-
   // Every label (column counts, sub-column cells such as Discovery's "Tech", buttons) must hit-test the header.
+  // One synchronous pass, so nothing can change between labels. The hovered card's peek popover
+  // (`[data-card-peek]`, fixed z-50, portaled, appears after a hover delay) is meant to sit above the
+  // header, so a label under it is neither a pass nor a failure; a card on top of a label is the bug.
   const labels = header.locator('[data-testid="column-sub-count"], [data-testid="column-count"], button')
   const count = await labels.count()
   expect(count).toBeGreaterThan(0)
-  let checked = 0
-  let subChecked = 0
-  for (let i = 0; i < count; i++) {
-    const b = await labels.nth(i).boundingBox()
-    if (!b || b.width < 4 || b.height < 4) continue
-    expect(await hitsHeader(b), `label ${i} is covered`).toBe(true)
-    checked++
-    if ((await labels.nth(i).getAttribute('data-testid')) === 'column-sub-count') subChecked++
-  }
-  expect(checked).toBeGreaterThan(0)
-  expect(subChecked, 'no sub-column label was hit-tested').toBeGreaterThan(0)
+  const result = await labels.evaluateAll((els) => {
+    let header = 0
+    let sub = 0
+    const covered: string[] = []
+    els.forEach((el, i) => {
+      const r = el.getBoundingClientRect()
+      if (r.width < 4 || r.height < 4) return
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      if (top?.closest('[data-testid="board-header-row"]')) {
+        header++
+        if (el.getAttribute('data-testid') === 'column-sub-count') sub++
+      } else if (!top?.closest('[data-card-peek]')) {
+        covered.push(`label ${i} is covered by ${top?.closest('[data-card-id]') ? 'a card' : (top?.tagName ?? 'nothing')}`)
+      }
+    })
+    return { header, sub, covered }
+  })
+  expect(result.covered).toEqual([])
+  expect(result.header).toBeGreaterThan(0)
+  expect(result.sub, 'no sub-column label was hit-tested').toBeGreaterThan(0)
 })
