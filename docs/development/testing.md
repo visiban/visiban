@@ -152,7 +152,7 @@ import { test, expect, type Page } from './fixtures/test'
 
 Any `/api/` request that no mock answers fails the spec, with the method and URL in the message. Without this, such a request left the page: CI has nothing listening on the API port, but with the local Docker stack up it reached the dev API, got a 401, and the app signed the test user out (#2533). A Vitest scan (`src/test/e2eApiGuardImport2533.test.ts`) fails when a spec imports `test` from `@playwright/test`.
 
-The fix for a failure is a `page.route()` mock for the URL. There is no read allowlist (#2882): an unmocked GET fails a spec like a write. `routeAuth()` and `routeBoard()` in `helpers.ts` answer the common board and card sub-reads with empty bodies; a spec that wants rows registers its own `page.route()` after them. The guard does not cover WebSockets (use `routeWebSocket`) or a route that calls `route.continue()`.
+The fix for a failure is a `page.route()` mock for the URL. There is no read allowlist (#2882): an unmocked GET fails a spec like a write. `routeAuth()` and `routeBoard()` in `helpers.ts` answer the common board and card sub-reads with empty bodies; a spec that wants rows registers its own `page.route()` after them. A spec that mocks the board's `/full/` itself instead of calling `routeBoard()` calls `routeEmptyBoardReads(page, board)` first, so its own routes still win. The guard does not cover WebSockets (use `routeWebSocket`) or a route that calls `route.continue()`.
 
 ### Route mocking
 

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from './fixtures/test'
-import { routeAuth } from './helpers'
+import { routeAuth, routeEmptyBoardReads } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import { borderColor, contrastRatio, effectiveBackground, fillColor, surfaceColor, textColor } from './contrast'
 
@@ -20,6 +20,8 @@ async function openBoard(page: Page, { density, theme, cards = [PARENT] }: { den
   await routeAuth(page)
   await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
   const board = { ...BOARD_FULL, card_density: density, cards_can_have_children: true, cards }
+  // The board's other reads (children-view and the rest, #2882), first so the routes below win.
+  await routeEmptyBoardReads(page, { id: BOARD_FULL.id, cards: cards as Array<{ id: number }> })
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }))
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/`, (route) =>
@@ -118,6 +120,7 @@ test.describe('child rollup live behavior', () => {
     await routeAuth(page)
     let reads = 0
     const board = { ...BOARD_FULL, cards_can_have_children: true, cards: [PARENT] }
+    await routeEmptyBoardReads(page, board)
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }))
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, results: [PARENT] }) }))
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
@@ -185,6 +188,7 @@ async function openLive(page: Page, theme: 'light' | 'dark', before: object, aft
   await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
   const parent = { ...PARENT, children_rollup: { ...ROLLUP, ...before } }
   const board = { ...BOARD_FULL, card_density: 'comfortable', cards_can_have_children: true, cards: [parent] }
+  await routeEmptyBoardReads(page, board)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }))
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, results: [parent] }) }))
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))

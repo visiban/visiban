@@ -70,9 +70,10 @@ const EMPTY_PAGE = { count: 0, next: null, previous: null, results: [] }
  * in CI, a 401 sign-out against a local dev stack on :8000), and the allowlist hid a spec that forgot
  * one. Playwright runs the most recently registered matching route first, so a spec that wants rows
  * registers its own route after routeBoard() and wins. Called from routeBoard(), first, so every
- * route below it also wins over these.
+ * route below it also wins over these. A spec that mocks the board itself instead of calling
+ * routeBoard() calls this first, before its own routes.
  */
-async function routeEmptyBoardReads(page: Page, board: { id: number; cards: Array<{ id: number }> }): Promise<void> {
+export async function routeEmptyBoardReads(page: Page, board: { id: number; cards: Array<{ id: number }> }): Promise<void> {
   const base = `/api/v1/boards/${board.id}`
   const tail = (re: string) => new RegExp(`${base}/${re}(\\?.*)?$`)
   await page.route(tail('parent-boards/'), emptyJson({ results: [] }))
