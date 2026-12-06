@@ -37,9 +37,13 @@ test('a hovered card scrolled under the header does not cover its labels', async
   // Guard against a vacuous pass: the card's top must actually lie under the header band.
   expect(cb.y, 'card is not scrolled under the header').toBeLessThan(hb.y + hb.height)
   expect(cb.y + cb.height, 'card does not span the header').toBeGreaterThan(hb.y + hb.height)
-  // Hover the part of the card that lies under the header band (not covered by it).
-  await page.mouse.move(cb.x + cb.width / 2, hb.y + hb.height + 4)
-  await page.mouse.move(cb.x + cb.width / 2, Math.min(cb.y + cb.height - 4, hb.y + hb.height + 4))
+  // Hover the part of the card that lies under the header band (not covered by it). The sticky lane
+  // band (#2926) pins directly below the header and would swallow the pointer, so clear it too.
+  const bands = await page.getByTestId('swimlane-band').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))
+  const clearY = Math.max(hb.y + hb.height, ...bands.filter((b) => b < 700)) + 4
+  expect(cb.y + cb.height, 'card does not extend below the sticky lane band').toBeGreaterThan(clearY)
+  await page.mouse.move(cb.x + cb.width / 2, clearY - 2)
+  await page.mouse.move(cb.x + cb.width / 2, clearY)
 
   // `transition-all` animates z-index, so wait for the hover state to settle before hit-testing.
   await expect.poll(() => card.evaluate((el) => getComputedStyle(el).zIndex)).toBe('20')
