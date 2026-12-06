@@ -341,7 +341,7 @@ export default function PhoneBoard({
         role="tablist"
         aria-label="Columns"
         data-testid="phone-column-switcher"
-        className="flex gap-2 overflow-x-auto py-2 -mx-3 px-3 sticky top-0 z-20 bg-sunken border-b border-line"
+        className="flex gap-2 overflow-x-auto py-2 -mx-3 px-3 sticky top-0 z-[25] bg-sunken border-b border-line"
       >
         {ordered.map((col, idx) => {
           const on = col.id === column.id;
