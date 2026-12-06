@@ -28,7 +28,7 @@ function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, 
     onPersist?.(ids)
     setLanes(ids.map((id) => lanes.find((l) => l.id === id) ?? initial.find((l) => l.id === id)!))
   }
-  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden} memberCount={5} onReorderLanes={reorder} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: onDismissFilter ?? (() => {}) } : null} />
+  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden} memberCount={5} onReorderLanes={reorder} onSaveAsBoardOrder={() => {}} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: onDismissFilter ?? (() => {}) } : null} />
 }
 
 const setup = (props: Parameters<typeof Harness>[0] = {}) => {
@@ -373,5 +373,18 @@ describe('Focus, Escape and reorder gating (#2702 ux-review)', () => {
     const name = screen.getByText('Alpha')
     expect(name.className).toContain('break-words')
     expect(name.className).not.toContain('truncate')
+  })
+
+  // #2861 / WCAG 2.4.3: the footer buttons are in the order they are drawn, not reordered by CSS `order-*`.
+  it.each([[true, ['Save as board order…', 'Done']], [false, ['Done', 'Save as board order…']]])('footer DOM order is the drawn order (phone=%s)', async (isPhone, names) => {
+    phone.value = isPhone
+    try {
+      const user = setup({ sorted: true })
+      await user.click(screen.getByRole('button', { name: /^Lanes: / }))
+      const dialog = screen.getByRole('dialog', { name: 'Lane order' })
+      const labels = within(dialog).getAllByRole('button').map((b) => b.textContent).filter((t) => t === 'Done' || t === 'Save as board order…')
+      expect(labels).toEqual(names)
+      for (const b of within(dialog).getAllByRole('button')) expect(b.className).not.toMatch(/(^|[ :])order-/)
+    } finally { phone.value = true }
   })
 })

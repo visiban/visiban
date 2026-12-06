@@ -4300,9 +4300,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Primary toolbar row (#2269): tabs on the left; Filter, View, Activity,
           the overflow menu and the connection status on the right. Nothing
           folds by viewport: the row wraps instead, so no control is ever
-          hidden and the page never scrolls sideways. Connection status is the
-          last item and stays pinned to the trailing edge (on phones it is
-          drawn only when not healthy, see below). */}
+          hidden and the page never scrolls sideways. Connection status comes
+          first in tier 1's right-hand group, before Activity; the overflow
+          menu ends the row (on phones the status is drawn only when not
+          healthy, see below). */}
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}

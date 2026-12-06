@@ -177,6 +177,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const [moreError, setMoreError] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  // The lane band that last held focus (data-lane-section id), so a fold of that lane can move focus (#2862).
+  const focusedLane = useRef<string | null>(null);
   const laneParamRef = useRef(laneId);
   // The user's own collapse choices survive a re-read; a new ?lane= resets them.
   const collapseTouched = useRef(false);
@@ -304,6 +306,24 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     runRead(false);
     return () => { inFlight.current?.abort(); inFlight.current = null; };
   }, [boardId, scope, laneId, options.showDone, retry, runRead]);
+
+  // A live re-read can leave the lane holding focus with no parents, so it folds into the empty row and its band
+  // unmounts under the cursor. Focus then goes to that row's Show button, not <body> (#2862, as the Focus-exit path).
+  // Computed from `head` here, above the early returns, with the same rule as `grouped` below.
+  const foldedKey = (() => {
+    if (!head || focusLane != null || showEmptyLanes) return "";
+    const ids = head.lanes.filter((l) => l.parents === 0 && l.hidden === 0 && l.id !== laneId).map((l) => l.id);
+    return ids.length >= 2 ? ids.join(",") : "";
+  })();
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const was = focusedLane.current;
+    if (!root || !foldedKey || was == null || !foldedKey.split(",").includes(was)) return;
+    const el = document.activeElement as HTMLElement | null;
+    if (el && el !== document.body && root.contains(el)) return;
+    focusedLane.current = null;
+    root.querySelector<HTMLElement>("[data-empty-lanes-toggle]")?.focus();
+  }, [foldedKey]);
 
   // A focused card that moves keeps focus in its new cell; one that leaves the view hands focus to its row's
   // parent cell, announced. Layout effect, so focus lands before paint (frontend/CLAUDE.md focus restore).
@@ -866,7 +886,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   };
 
   return (
-    <div ref={rootRef} data-testid="children-mode" className="flex-1 min-h-0 overflow-y-auto bg-surface-sunken">
+    <div
+      ref={rootRef}
+      data-testid="children-mode"
+      className="flex-1 min-h-0 overflow-y-auto bg-surface-sunken"
+      onFocus={(e) => { focusedLane.current = (e.target as HTMLElement).closest<HTMLElement>("[data-lane-section]")?.dataset.laneSection ?? null; }}
+      onBlur={(e) => { const t = e.target as HTMLElement; queueMicrotask(() => { if (t.isConnected) focusedLane.current = null; }); }}
+    >
       {(phone || !onBoardTotal) && (
         <p data-testid="children-board-total" className="px-4 pt-2 text-xs text-fg-secondary">{boardTotal} in progress</p>
       )}
@@ -1099,6 +1125,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           <button
             type="button"
             aria-expanded={showEmptyLanes}
+            data-empty-lanes-toggle
             onClick={() => {
               setShowEmptyLanes((v) => !v);
               setCopied(showEmptyLanes ? `${grouped.size} empty lanes hidden` : `Showing ${grouped.size} empty lanes`);
