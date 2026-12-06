@@ -1431,6 +1431,7 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
     # #2212: the parent names are validated in BoardSerializer (stripped, no
     # control or bidi characters), so they are read-only here for the same reason.
     readonly_fields = (
+        "card_sections",
         "health_status_changed_at", "health_status_changed_by", "health_status_note",
         "computed_health_status", "health_computed_at", "health_computed_counts",
         "default_child_board", "parent_name_singular", "parent_name_plural",

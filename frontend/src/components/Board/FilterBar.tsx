@@ -16,6 +16,7 @@ import { fitCount } from "../../utils/chipOverflow";
 import type { DimensionFilterKeys } from "../../utils/dimensionFilter";
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
+import { resolveCardSections } from "./cardSections";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
@@ -325,6 +326,15 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   // than fix it). A board switch/reload always starts with every facet
   // collapsed, mirroring "+ Custom fields" starting empty for a fresh visit.
   const [openFacetIds, setOpenFacetIds] = useState<FacetId[]>([]);
+  // #2891 — a hidden card section's facet is not offered, unless it is open or
+  // filtering, so an applied filter can always be seen and removed.
+  const cardSections = resolveCardSections(board.card_sections);
+  const offeredFacets = FACET_OPTIONS.filter((o) =>
+    (o.value === "priority" && !cardSections.priority && filters.priorities.length === 0 && !openFacetIds.includes(o.value)) ||
+    (o.value === "dueDate" && !cardSections.due_date && filters.dueDate === null && !isDueRangeActive(filters.dueRange) && !openFacetIds.includes(o.value))
+      ? false
+      : true,
+  );
   const filterMenuTriggerRef = useRef<HTMLButtonElement>(null);
 
   const activeBuiltInFacetCount = [
@@ -617,7 +627,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           label="+ Filter"
           hideSelectionSummary
           badge={activeBuiltInFacetCount || undefined}
-          options={FACET_OPTIONS}
+          options={offeredFacets}
           selected={openFacetIds}
           onChange={setOpenFacetIds}
         />
@@ -720,6 +730,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           <CheckboxDropdown
             label="+ Custom fields"
             options={[...board.custom_field_definitions]
+              // #2891 — a dimension is not offered while Dimensions is off, unless its control is already shown.
+              .filter((d) => cardSections.dimensions || d.is_dimension !== true || filters.visibleCustomFieldFilterIds.includes(d.id))
               .sort((a, b) => a.position - b.position)
               .map((d) => ({ value: d.id, label: d.name }))}
             selected={filters.visibleCustomFieldFilterIds}

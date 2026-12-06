@@ -12,6 +12,11 @@ column. As in ``move_card`` (#1567), the card set is re-read once the column
 row is held, since a move may have committed a card into the column while
 this save waited; the attempt is retried when that happens.
 
+A save that sends ``tracks`` takes the board row before anything else
+(``FOR NO KEY UPDATE``, #2891), so the Dimensions switch it reads cannot be
+turned off under it: board, then cards, then the column, the order every
+board-scoped write takes.
+
 When the save changes tracks, the definition rows of the old and new track
 fields come next (``lock_track_fields``, #2835): **cards, then the column, then
 the track fields' definition rows in pk order**. See that function for why.
@@ -24,7 +29,7 @@ from visiban.request_shape import id_in_db_range
 
 from .. import broadcast as _broadcast
 from ..models import (
-    Card, CardGateTransition, Column, CustomFieldDefinition, StageTrack, SubColumn,
+    Board, Card, CardGateTransition, Column, CustomFieldDefinition, StageTrack, SubColumn,
     Swimlane, SwimlaneTrackException,
 )
 from .cards import build_gate_transitions
@@ -341,8 +346,40 @@ def save_stage(*, actor, board, column_id, data):
     ))
 
 
+DIMENSIONS_OFF_TRACK_MSG = (
+    "Dimensions is off on this board, so a stage can't track a dimension. "
+    "Turn Dimensions on in Board settings, Cards first."
+)
+
+
+def _refuse_new_tracks_while_dimensions_off(*, board, column, fields):
+    """Refuse a track this stage does not have yet while Dimensions is off (#2891).
+
+    The other half of the owner ruling of 2026-12-05: the switch cannot turn
+    off while a stage track exists (``BoardSerializer.update``), and a track
+    cannot be added while it is off. Race-safe because the caller holds the
+    board row lock (``FOR NO KEY UPDATE``), the lock the board PATCH takes, and
+    the switch is read after taking it. A track the stage already has is kept
+    (reorder and removal stay allowed).
+    """
+    from ..card_sections import stored_card_sections
+
+    stored = Board.objects.filter(pk=board.pk).values_list("card_sections", flat=True).first()
+    if stored_card_sections(stored)["dimensions"]:
+        return
+    existing = set(StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True))
+    if any(field.pk not in existing for field in fields):
+        raise StageValidationError({"tracks": [DIMENSIONS_OFF_TRACK_MSG]})
+
+
 def _save_stage_attempt(*, actor, board, column_id, data):
     with transaction.atomic():
+        if "tracks" in data:
+            # Board row first (#2891), the order every board-scoped write
+            # takes (board -> cards -> column), so the Dimensions switch read
+            # below cannot change until this commits.
+            if Board.objects.select_for_update(no_key=True).filter(pk=board.pk).first() is None:
+                raise ColumnNotFound()
         # Cards first (pk order, archived included: they carry gates_passed too).
         locked_ids = list(
             Card.objects.filter(board=board, column_id=column_id)
@@ -428,6 +465,7 @@ def _save_stage_attempt(*, actor, board, column_id, data):
                 *raw_tracks,
             ])
             fields = _clean_tracks(board, raw_tracks)
+            _refuse_new_tracks_while_dimensions_off(board=board, column=column, fields=fields)
             dropped = StageTrack.objects.filter(column=column).exclude(
                 field_definition__in=fields,
             )

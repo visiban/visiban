@@ -1,4 +1,5 @@
 import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, moveStops, stageSubColumns } from "../../utils/stages";
 import { getCardMovements } from "../../api/cards";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -101,6 +102,8 @@ export const PEEK_WIDTH = 400;
  * the opener, else the card's face, else the board region.
  */
 export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+  // #2891: the board's card section switches (display only; a missing map is all on).
+  const sections = useResolvedCardSections(board.card_sections);
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
   const panelRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -296,8 +299,9 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   const idleDays = agingRef
     ? Math.floor((Date.now() - new Date(agingRef).getTime()) / 86_400_000)
     : 0;
+  // #2891: with Due date off the banner keeps the overdue signal but not the date.
   const banner = overdue && card.due_date
-    ? `Was due ${formatDateStr(card.due_date, userDateFormat)}`
+    ? (sections.due_date ? `Was due ${formatDateStr(card.due_date, userDateFormat)}` : "Overdue")
     : card.is_stale
       ? `No movement for ${idleDays} days`
       : null;
@@ -614,7 +618,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
             <p data-testid="peek-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
             </>
           )}
-          {dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
+          {sections.dimensions && dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
         </section>
 
         <section aria-labelledby="peek-fields">
@@ -641,10 +645,12 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
                 {card.assignee ? <><Avatar user={card.assignee} size="sm" />{card.assignee.display_name || card.assignee.username}</> : "Not set"}
               </dd>
             </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-fg-secondary">Due date</dt>
-              <dd className={card.due_date ? "text-fg" : "text-fg-tertiary"}>{card.due_date ? formatDateStr(card.due_date, userDateFormat) : "Not set"}</dd>
-            </div>
+            {sections.due_date && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-fg-secondary">Due date</dt>
+                <dd className={card.due_date ? "text-fg" : "text-fg-tertiary"}>{card.due_date ? formatDateStr(card.due_date, userDateFormat) : "Not set"}</dd>
+              </div>
+            )}
             {/* Labels (#2391, owner decision): at Dense the face draws none, so
                 the peek sheet lists them beside the due date. */}
             <div className="flex justify-between gap-3">

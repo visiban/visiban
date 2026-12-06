@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
+import { ALL_SECTIONS_ON, CardSectionsContext } from '../components/Board/cardSections'
 import type { Card } from '../types'
 
 vi.mock('@dnd-kit/core', () => ({
@@ -54,6 +55,15 @@ describe('CardItem — blocked indicator (#1149)', () => {
   it('renders in the compact layout too', () => {
     render(<CardItem card={makeCard(manual)} density="standard" compact />)
     expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent('3d')
+  })
+
+  it('still shows Blocked on the face with the Relations section off (#2891)', () => {
+    render(
+      <CardSectionsContext.Provider value={{ ...ALL_SECTIONS_ON, relations: false }}>
+        <CardItem card={makeCard({ blocker_count: 2, is_blocked: true })} density="standard" />
+      </CardSectionsContext.Provider>,
+    )
+    expect(screen.getByRole('img', { name: 'Blocked by 2 cards' })).toHaveTextContent('2')
   })
 
   it('keeps the relation-only form unchanged: icon, numeral from 2, no duration', () => {

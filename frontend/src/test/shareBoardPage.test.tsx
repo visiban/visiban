@@ -128,6 +128,46 @@ describe('ShareBoardPage — valid token', () => {
   })
 })
 
+describe('ShareBoardPage — card section switches (#2891)', () => {
+  const full = {
+    ...fakeBoard,
+    cards: [{ ...fakeBoard.cards[0], due_date: '2026-12-24', weight: 5, checklist_total: 4, checklist_done: 1 }],
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('draws every section when the switches are on or absent', async () => {
+    mockGetPublicBoard.mockResolvedValue(full)
+    renderSharePage()
+    const card = await screen.findByTestId('share-card')
+    expect(card.className).toContain('border-l-4')
+    expect(card.textContent).toContain('Priority: high')
+    expect(card.textContent).toContain('2026-12-24')
+    expect(card.textContent).toContain('✓1/4')
+    expect(screen.getByTitle('Weight: 5')).toBeInTheDocument()
+  })
+
+  it('hides the priority stripe, due date, checklist count and weight when their sections are off', async () => {
+    mockGetPublicBoard.mockResolvedValue({
+      ...full,
+      card_sections: { priority: false, due_date: false, weight: false, checklist: false, child_cards: false, relations: true, pull_requests: true, dimensions: true },
+    })
+    renderSharePage()
+    const card = await screen.findByTestId('share-card')
+    expect(card.className).not.toContain('border-l-4')
+    expect(card.getAttribute('style') ?? '').not.toContain('border-left-color')
+    expect(card.textContent).not.toContain('Priority: high')
+    expect(card.textContent).not.toContain('2026-12-24')
+    expect(card.textContent).not.toContain('✓1/4')
+    expect(screen.queryByTitle('Weight: 5')).not.toBeInTheDocument()
+    // Labels and the assignee are not sections and still show.
+    expect(card.textContent).toContain('Bug')
+    expect(card.textContent).toContain('Alice')
+  })
+})
+
 describe('ShareBoardPage — expired/invalid token', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -164,6 +164,32 @@ describe('buildKeyFacts (#1916)', () => {
     expect(texts).not.toContain('Security')
   })
 
+  it('Due date off keeps an Overdue fact without the date, and drops an on-track due date (#2891)', () => {
+    const off = { ...makeBoard(), card_sections: { due_date: false } as BoardFull['card_sections'] }
+    const overdue = buildKeyFacts(input(makeCard({ due_date: '2020-01-15' }), off)).find((f) => f.key === 'due')
+    expect(overdue).toMatchObject({ text: 'Overdue', label: 'Overdue', staticLabel: 'Overdue', tone: 'danger' })
+    expect(buildKeyFacts(input(makeCard({ due_date: '2099-01-15' }), off)).find((f) => f.key === 'due')).toBeUndefined()
+    expect(buildKeyFacts(input(makeCard({ due_date: '2099-01-15' }), makeBoard())).find((f) => f.key === 'due')).toBeDefined()
+  })
+
+  it('Relations off keeps a Blocked fact for a card blocked by another card (#2891)', () => {
+    const off = { ...makeBoard(), card_sections: { relations: false } as BoardFull['card_sections'] }
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 1 }), off)).find((f) => f.key === 'blocked'))
+      .toMatchObject({ target: 'relations', text: 'Blocked', label: 'Blocked by 1 card', staticLabel: 'Blocked by 1 card', tone: 'danger' })
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 3 }), off)).find((f) => f.key === 'blocked')?.label).toBe('Blocked by 3 cards')
+    // Not blocked by a card: no fact. Relations on: the Relations section says it instead.
+    expect(buildKeyFacts(input(makeCard(), off)).find((f) => f.key === 'blocked')).toBeUndefined()
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 1 }), makeBoard())).find((f) => f.key === 'blocked')).toBeUndefined()
+  })
+
+  it('produces no Readiness fact while the board has Dimensions off (#2891)', () => {
+    const dimension = { ...dealField, id: 57, name: 'Security', field_type: 'dropdown', choices: ['Pending'], is_dimension: true } as CustomFieldDefinition
+    const board = makeBoard({ custom_field_definitions: [dimension] })
+    expect(buildKeyFacts(input(makeCard(), board)).map((f) => f.key)).toContain('readiness')
+    const off = { ...board, card_sections: { dimensions: false } as BoardFull['card_sections'] }
+    expect(buildKeyFacts(input(makeCard(), off)).map((f) => f.key)).not.toContain('readiness')
+  })
+
   it('omits a pinned field with no value and an unpinned field with one', () => {
     const unpinned = { ...dealField, id: 56, name: 'Stage', show_on_card: false }
     const card = makeCard({ custom_field_values: [{ field_definition: 56, value: 'Won' }] })

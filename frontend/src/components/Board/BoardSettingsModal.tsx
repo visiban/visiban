@@ -46,6 +46,7 @@ import type { ViewPrefs } from "../../hooks/useViewPrefs";
 import Avatar from "../Common/Avatar";
 import { Toggle, ToggleField } from "../Common/Toggle";
 import ChildCardsSettings from "./ChildCardsSettings";
+import CardSectionsSettings from "./CardSectionsSettings";
 import BoardDeleteImpactNotice from "./BoardDeleteImpact";
 import DemoInert from "../Common/DemoInert";
 import { getBoardPreset, listBoardPresets } from "../../boardPresets/registry";
@@ -280,7 +281,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   };
   const settingsInert = demoMode && isAdmin;
   const isPhone = useIsPhoneViewport();
-  const availableSections = new Set<Tab>(["members", "display", "rules", "fields", "field-sets", "swimlane-fields", "export"]);
+  const availableSections = new Set<Tab>(["members", "display", "cards", "rules", "fields", "field-sets", "swimlane-fields", "export"]);
   if (isAdmin) availableSections.add("sharing");
   if (isAdmin && !demoMode) availableSections.add("webhooks");
   if (isAdmin && gitLensEnabled) availableSections.add("lens");
@@ -1208,6 +1209,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     setFindIndex(0);
     selectTab(entry.section, () => { setPendingJump(entry); setJumpNotice(`Jumped to ${entry.label}`); });
   };
+  // #2891: the Cards section's "Child cards settings" link lands on that setting, focus included.
+  const [focusChildCards, setFocusChildCards] = useState(false);
+  useEffect(() => {
+    if (!focusChildCards || tab !== "rules") return;
+    const section = panelRef.current?.querySelector<HTMLElement>('section[aria-labelledby="child-cards-heading"]');
+    // A non-admin has no switch there, only the state line: focus the section itself.
+    const target = section?.querySelector<HTMLElement>('[role="switch"]') ?? section;
+    target?.scrollIntoView?.({ block: "center" });
+    target?.focus();
+    setFocusChildCards(false);
+  }, [focusChildCards, tab]);
   useEffect(() => {
     if (!pendingJump || pendingJump.section !== tab) return;
     // The section's panel mounts on this commit; some panels fill in after a fetch, so fall back to the panel top.
@@ -2144,7 +2156,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               </section>
 
               {/* #2208 — two-tier card links: whether this board's cards can have child cards on another board */}
-              <section aria-labelledby="child-cards-heading">
+              <section aria-labelledby="child-cards-heading" tabIndex={-1} className="rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="child-cards-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Child cards</h3><HelpLink topic="child-cards" /></div>
                 {isAdmin ? (
                   <ChildCardsSettings board={board} error={childCardsError} onShowChildCards={onShowChildCards} onUpdate={async (patch) => { if (typeof patch.cards_can_have_children === "boolean") { /* awaited so the turn-off confirm (#2446) stays open, Escape swallowed, until the save settles */ await flipChildCards(patch.cards_can_have_children); return null; } /* ParentNameSettings awaits this result to roll back and show the error */ return await onUpdateBoardSettings?.(patch); }} />
@@ -2597,6 +2609,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
 
           {/* ── Display tab ── */}
+          {/* #2891: Board settings → Cards, which card sections this board uses (display only). */}
+          {tab === "cards" && (
+            <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
+              <CardSectionsSettings
+                board={board}
+                isAdmin={isAdmin}
+                onUpdate={onUpdateBoardSettings ? (patch) => onUpdateBoardSettings(patch) : undefined}
+                onOpenChildCards={() => selectTab("rules", () => setFocusChildCards(true))}
+              />
+            </DemoInert>
+          )}
           {tab === "display" && (
             <div className="flex flex-col gap-5">
               {/* Card density (#961) — per-board admin setting that drives the

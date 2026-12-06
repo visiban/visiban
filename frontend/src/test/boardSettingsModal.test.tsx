@@ -4277,7 +4277,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
     mount({ gitLensEnabled: true })
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
     expect(tabNames().map((n) => n.replace(/\d+$/, ""))).toEqual([
-      'Display', 'Rules & limits', 'Card fields', 'Field sets', 'Swimlane fields', 'Members', 'Sharing', 'Webhooks', 'Issue lens', 'Export', 'Danger zone',
+      'Display', 'Cards', 'Rules & limits', 'Card fields', 'Field sets', 'Swimlane fields', 'Members', 'Sharing', 'Webhooks', 'Issue lens', 'Export', 'Danger zone',
     ])
     for (const g of ['Board', 'Fields', 'Access', 'Integrations', 'Data']) expect(screen.getByText(g)).toBeInTheDocument()
   })
@@ -4295,7 +4295,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
     const display = screen.getByRole('tab', { name: 'Display' })
     display.focus()
     await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('tab', { name: /^Rules/ })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Cards' })).toHaveFocus()
     await user.keyboard('{ArrowUp}{ArrowUp}')
     expect(screen.getByRole('tab', { name: 'Danger zone' })).toHaveFocus()
     await user.keyboard('{Home}')

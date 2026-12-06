@@ -20,10 +20,11 @@ import { activeDueDate } from "./plannedFields";
 import { isPinnedValueField } from "./stages";
 import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
 import { todayInTimezone } from "./date";
+import { resolveCardSections } from "../components/Board/cardSections";
 import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
-export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | `field:${number}`;
+export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | "relations" | `field:${number}`;
 
 export interface KeyFact {
   /** Stable React key and test handle. */
@@ -104,7 +105,22 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
     });
   }
 
-  if (card.due_date) {
+  const sections = resolveCardSections(board.card_sections);
+  if (!sections.relations && card.blocker_count > 0) {
+    // #2891: Relations off hides the relation list, never the signal. A card
+    // blocked by another card still says Blocked (from `blocker_count`), with
+    // nothing to jump to (CardDetail makes "relations" inert while hidden).
+    const by = `Blocked by ${card.blocker_count} ${card.blocker_count === 1 ? "card" : "cards"}`;
+    facts.push({ key: "blocked", target: "relations", text: "Blocked", label: by, staticLabel: by, title: by, tone: "danger" });
+  }
+  if (card.due_date && !sections.due_date) {
+    // #2891: Due date off hides the date, never the signal. An overdue card
+    // still says so (from the stored date), with no date and nothing to jump to
+    // (CardDetail makes the "due" target inert while the section is hidden).
+    if (isOverdue(activeDueDate(card), !!column?.is_done || !!card.archived_at, now.getTime())) {
+      facts.push({ key: "due", target: "due", glyph: "⚑", text: "Overdue", label: "Overdue", staticLabel: "Overdue", tone: "danger" });
+    }
+  } else if (card.due_date) {
     const info = formatDueDate(card.due_date, userTimezone, userDateFormat);
     // The one overdue rule (#2313): instance time zone, open cards only. The label
     // above stays in the user's zone (#871).
@@ -123,7 +139,8 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   // Readiness (#2617): only on a board with dimension fields; the plans ride the
   // card, so there is no loading or error case here (the table's other rows are
   // produced by `readinessFact` for a host that reads them separately).
-  if (board.custom_field_definitions.some((d) => d.is_dimension === true)) {
+  // #2891: with Dimensions off the sheet has no section to jump to, so no fact.
+  if (sections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true)) {
     const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(instanceTimezone(), now));
     const fact = readinessFact(readiness(blocks));
     facts.push({

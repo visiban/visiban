@@ -91,6 +91,30 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.getByRole('button', { name: 'My open work' })).toBeInTheDocument()
   })
 
+  it('does not offer a hidden card section, but keeps an applied filter on one removable (#2891)', async () => {
+    const base = makeBoard()
+    const security = { ...base.custom_field_definitions[0], id: 99, name: 'Security', is_dimension: true }
+    const board = { ...base, custom_field_definitions: [...base.custom_field_definitions, security], card_sections: { priority: false, due_date: false, dimensions: false } } as unknown as BoardFull
+    const u = userEvent.setup()
+    setup({ board })
+    await open(u)
+    const rowText = () => Array.from(screen.getByTestId('filter-panel-body').querySelectorAll('[data-fp-row]')).map((r) => r.textContent ?? '')
+    expect(rowText().some((t) => t.startsWith('Priority'))).toBe(false)
+    expect(rowText().some((t) => t.startsWith('Due date'))).toBe(false)
+    expect(rowText().some((t) => t.startsWith('Security'))).toBe(false)
+    // Not sections: still offered.
+    expect(rowText()).toContain('BlockedAny')
+    expect(rowText()).toContain('RegionAny')
+  })
+
+  it('keeps the row of a filter already applied on a hidden section, so it can be removed (#2891)', async () => {
+    const board = { ...makeBoard(), card_sections: { priority: false } } as unknown as BoardFull
+    const u = userEvent.setup()
+    setup({ board, filters: { ...EMPTY_FILTER, priorities: ['high'] } })
+    await openOnly(u)
+    expect(screen.getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
+  })
+
   it('the search input narrows the rows and reports no match', async () => {
     const u = userEvent.setup()
     setup()

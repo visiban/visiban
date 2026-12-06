@@ -172,7 +172,7 @@ class ShareBoardView(APIView):
             # version. A write between the two would otherwise leave a stale
             # name cached under the newer version, so re-read the serialized
             # board fields here (miss path only).
-            board.refresh_from_db(fields=["name", "staleness_threshold_days"])
+            board.refresh_from_db(fields=["name", "staleness_threshold_days", "card_sections", "cards_can_have_children"])
             prefetch_related_objects(
                 [board],
                 "columns", "swimlanes", "labels",

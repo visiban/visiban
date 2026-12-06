@@ -56,6 +56,8 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..permissions import SITE_ADMIN
+from ..card_sections import board_card_sections, stored_card_sections
+from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
@@ -893,6 +895,23 @@ def _validate_import_parent_settings(data):
         if not isinstance(data["allow_assignee_override"], bool):
             return None, "'allow_assignee_override' must be true or false."
         out["allow_assignee_override"] = data["allow_assignee_override"]
+    # #2891: the card section switches ride along, validated like the PATCH
+    # (known keys, boolean values). An export from before #2891 omits them and
+    # the column default (every section on) stays; a partial map fills the
+    # missing keys with on. Display only, so restoring them widens nothing.
+    # The file's ``child_cards`` is ignored whatever its value: it mirrors
+    # ``cards_can_have_children`` (carried above), so it never fails an import.
+    if data.get("card_sections") is not None:
+        from ..card_sections import card_sections_error
+
+        sections = data["card_sections"]
+        if isinstance(sections, dict):
+            sections = {k: v for k, v in sections.items() if k != "child_cards"}
+        reason = card_sections_error(sections)
+        if reason:
+            # _encodable: a lone surrogate in an unknown key would 500 the renderer.
+            return None, f"'card_sections' {_encodable(reason)}"
+        out["card_sections"] = stored_card_sections(sections)
     return out, None
 
 
@@ -975,6 +994,43 @@ def _validate_import_board_settings(data):
                 return None, None, f"'{key}' must be a column or field name, or null."
             refs[key] = data[key]
     return kwargs, refs, None
+
+
+DIMENSIONS_REENABLED_WARNING = (
+    "Dimensions was turned back on for this board: an entry requirement in the "
+    "file needs a dimension to be satisfied, and it can't be met with Dimensions off."
+)
+
+
+DIMENSIONS_REENABLED_FOR_TRACKS_WARNING = (
+    "Dimensions was turned back on for this board: a stage in the file tracks a "
+    "dimension, and a stage track can't be shown with Dimensions off."
+)
+
+
+def _reenable_dimensions_for_requirements(board):
+    """Turn Dimensions back on when the file kept it off but has a ``satisfied``
+    requirement or a stage track (#2891).
+
+    The API refuses either combination in both directions (owner rulings
+    2026-12-05); an import keeps the requirement or track, the admin's rule,
+    and turns the display-only switch on rather than refusing the file.
+    Returns the warning to show, or an empty list.
+    """
+    sections = stored_card_sections(board.card_sections)
+    if sections["dimensions"]:
+        return []
+    if ColumnEntryRequirement.objects.filter(
+        column__board=board, operator=ColumnEntryRequirement.Operator.SATISFIED,
+    ).exists():
+        warning = DIMENSIONS_REENABLED_WARNING
+    elif StageTrack.objects.filter(column__board=board).exists():
+        warning = DIMENSIONS_REENABLED_FOR_TRACKS_WARNING
+    else:
+        return []
+    board.card_sections = {**sections, "dimensions": True}
+    board.save(update_fields=["card_sections"])
+    return [warning]
 
 
 def _import_entry_requirements(col_data, column_map, field_map, field_set_map):
@@ -3368,6 +3424,7 @@ class BoardImportExportMixin:
             import_warnings = _import_entry_requirements(
                 col_data, column_map, card_field_map, field_set_map,
             )
+            import_warnings += _reenable_dimensions_for_requirements(board)
             # Computed values (#2856), after the fields, labels and columns
             # they name exist.
             import_warnings += _import_computed_values(
@@ -4651,6 +4708,7 @@ class BoardImportExportMixin:
                         "parent_name_plural": drf_serializers.CharField(),
                         "cards_can_have_children": drf_serializers.BooleanField(),
                         "allow_assignee_override": drf_serializers.BooleanField(),
+                        "card_sections": CardSectionsSchemaSerializer(),
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
@@ -5025,6 +5083,10 @@ class BoardImportExportMixin:
                 "cards_can_have_children": board.cards_can_have_children,
                 # #1923. Additive; an older importer ignores it.
                 "allow_assignee_override": board.allow_assignee_override,
+                # #2891. Additive; an older importer ignores it, and an import of
+                # a file without it keeps every section on.
+                # ``child_cards`` is the derived mirror of cards_can_have_children.
+                "card_sections": board_card_sections(board),
                 # #2761. Additive keys; an older file imports with the defaults.
                 # The commitment column and rollup field are carried by name
                 # (a file keys columns and fields by name; import mints ids).

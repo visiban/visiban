@@ -12,6 +12,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.conf import settings
 
+from boards.card_sections import STORED_CARD_SECTION_KEYS, default_card_sections
 from boards.uid import _generate_uid
 from groups.models import HealthStatus, HealthStatusChangeBase
 from groups.models import HEALTH_NOTE_MAX_LENGTH
@@ -362,6 +363,23 @@ class Board(models.Model):
             "Off (the default) stops cards that are not already parents from "
             "getting children; a parent card left from before keeps its "
             "children, and turning this off is never refused (#2446)."
+        ),
+    )
+    # Card section switches (#2891): which card sections this board shows.
+    # Display only (boards/card_sections.py): turning one off hides it and
+    # never deletes, refuses or rewrites a card value. ``db_default`` all-on
+    # keeps the add zero-downtime and every existing board unchanged; a key
+    # missing from the stored object reads as on.
+    card_sections = models.JSONField(
+        default=default_card_sections, blank=True,
+        db_default=models.Value(
+            {key: True for key in STORED_CARD_SECTION_KEYS}, output_field=models.JSONField(),
+        ),
+        help_text=(
+            "Which card sections this board shows (#2891): priority, due_date, "
+            "weight, checklist, relations, pull_requests, dimensions. Display only; "
+            "off never deletes a value. The API's child_cards key is derived from "
+            "cards_can_have_children and never stored here."
         ),
     )
     # Where "Add child" creates a new child card (#2208 part 2): a preference,

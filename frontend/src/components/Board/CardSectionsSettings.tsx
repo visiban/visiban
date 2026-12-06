@@ -1,0 +1,215 @@
+// Board settings → Cards (#2891, slice 5a of #2887): which card sections this board uses.
+//
+// Display only. Turning a section off hides it on the card face, the summary and
+// the opened card; it never deletes, refuses or rewrites a saved value, and the
+// signals (Overdue, Due soon, Blocked) still derive from the stored fields.
+// Child cards is not a switch here: it *is* `cards_can_have_children`, with its
+// own turn-off confirm (#2446), and this row links to it.
+import { useEffect, useId, useState } from "react";
+import type { BoardFull, CardSections } from "../../types";
+import {
+  CARD_SECTION_ROWS, CARD_SECTION_SETUPS, dimensionsLockReason, matchSetup, resolveCardSections, setupPatch,
+} from "./cardSections";
+import ActiveMark from "../Common/ActiveMark";
+import { Toggle } from "../Common/Toggle";
+
+/** The save's error text, or null: a string result, or an axios-shaped error from the board PATCH. */
+function saveErrorMessage(result: unknown): string | null {
+  if (typeof result === "string") return result || null;
+  if (result instanceof Error) {
+    const data = (result as Error & { response?: { data?: { card_sections?: unknown; detail?: unknown } } }).response?.data;
+    const first = Array.isArray(data?.card_sections) ? data.card_sections[0] : data?.card_sections;
+    if (typeof first === "string") return first;
+    if (typeof data?.detail === "string") return data.detail;
+    return "Couldn't save the card sections. Try again.";
+  }
+  return null;
+}
+
+const SETUP_SELECTED = "border-primary-emphasis bg-primary-emphasis/10";
+
+interface Props {
+  board: BoardFull;
+  isAdmin: boolean;
+  /** PATCHes `{card_sections: patch}`; resolves to an error message, or null/undefined on success. */
+  onUpdate?: (patch: { card_sections: Partial<CardSections> }) => void | Promise<unknown>;
+  /** Opens Child cards settings (Rules & limits) and moves focus to that setting. */
+  onOpenChildCards?: () => void;
+}
+
+export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenChildCards }: Props) {
+  const baseId = useId();
+  const [sections, setSections] = useState<CardSections>(() => resolveCardSections(board.card_sections));
+  const [error, setError] = useState<string | null>(null);
+  // Follow the server's value (a save, or another admin's change over the socket).
+  useEffect(() => { setSections(resolveCardSections(board.card_sections)); }, [board.card_sections]);
+
+  const setup = matchSetup(sections);
+  const lockReason = dimensionsLockReason(board);
+  const dimensionIds = new Set((board.custom_field_definitions ?? []).filter((d) => d.is_dimension === true).map((d) => d.id));
+  const childCardsOn = board.cards_can_have_children;
+  const readOnly = !isAdmin || !onUpdate;
+
+  const save = async (patch: Partial<CardSections>) => {
+    const before = sections;
+    setSections((current) => ({ ...current, ...patch }));
+    setError(null);
+    // Only the keys this action sets: the server merges them, so another admin's
+    // change to a different switch is never overwritten (useBoard deep-merges too).
+    const result = await onUpdate?.({ card_sections: patch });
+    const message = saveErrorMessage(result);
+    if (message) {
+      const reverted = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof CardSections]]));
+      setSections((current) => ({ ...current, ...reverted }));
+      setError(message);
+    }
+  };
+
+  const hiddenWithValues = CARD_SECTION_ROWS.filter((r) => r.key !== "child_cards" && !sections[r.key]).map((r) => r.name);
+
+  return (
+    <div className="flex flex-col gap-6 lg:flex-row" data-testid="card-sections-settings">
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <p className="text-sm text-fg-secondary">
+          Choose what cards on this board can hold. Turning a section off hides it; it never deletes what is already saved.
+        </p>
+
+        {readOnly ? (
+          <section aria-labelledby={`${baseId}-setups`}>
+            <h3 id={`${baseId}-setups`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Start from a setup</h3>
+            <p className="text-sm text-fg-secondary">Setup: {CARD_SECTION_SETUPS.find((s) => s.id === setup)?.name ?? "Custom"}</p>
+          </section>
+        ) : (
+          <fieldset>
+            <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Start from a setup</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {CARD_SECTION_SETUPS.map((s) => {
+                const checked = setup === s.id;
+                return (
+                  <label key={s.id} className={`relative flex cursor-pointer flex-col rounded-lg border p-3 transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-emphasis ${checked ? SETUP_SELECTED : "border-line-strong hover:bg-surface-hover/40"}`}>
+                    <input
+                      type="radio"
+                      name={`${baseId}-setup`}
+                      value={s.id}
+                      checked={checked}
+                      onChange={() => { void save(setupPatch(s)); }}
+                      className="sr-only"
+                    />
+                    <span className="flex items-center gap-1 text-sm font-medium text-fg"><ActiveMark active={checked} />{s.name}</span>
+                    <span className="mt-0.5 text-xs text-fg-muted">{s.description}</span>
+                    <span className="mt-1 text-xs text-fg-tertiary">On: {s.on.map((k) => CARD_SECTION_ROWS.find((r) => r.key === k)!.name).join(", ")}</span>
+                  </label>
+                );
+              })}
+              {/* Never chosen by hand: it only reports that the switches match no setup. */}
+              <label className={`relative flex cursor-default flex-col rounded-lg border p-3 ${setup === "custom" ? SETUP_SELECTED : "border-line-strong"}`}>
+                <input type="radio" name={`${baseId}-setup`} value="custom" checked={setup === "custom"} disabled readOnly className="sr-only" />
+                <span className="flex items-center gap-1 text-sm font-medium text-fg"><ActiveMark active={setup === "custom"} />Custom</span>
+                <span className="mt-0.5 text-xs text-fg-muted">Your own mix. Changing any switch below makes it Custom.</span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
+        <section aria-labelledby={`${baseId}-sections`}>
+          <h3 id={`${baseId}-sections`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Card sections</h3>
+          {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
+          <ul className="flex flex-col divide-y divide-line">
+            {CARD_SECTION_ROWS.map((row) => {
+              const labelId = `${baseId}-${row.key}-label`;
+              const switchId = `${baseId}-${row.key}-switch`;
+              const descId = `${baseId}-${row.key}-desc`;
+              const reasonId = `${baseId}-${row.key}-reason`;
+              if (row.key === "child_cards") {
+                return (
+                  <li key={row.key} className="flex items-center justify-between gap-4 py-3" data-testid="card-section-child_cards">
+                    <div className="min-w-0 flex-1">
+                      <span id={labelId} className="block text-sm text-fg-secondary">{row.name}</span>
+                      <span id={descId} className="block text-sm text-fg-muted">{row.description}</span>
+                      <span className="block text-xs text-fg-tertiary">{row.where}</span>
+                      <span className="block text-xs text-fg-muted">{childCardsOn ? "On." : "Off."}</span>
+                    </div>
+                    {onOpenChildCards && (
+                      <button type="button" onClick={onOpenChildCards} className="shrink-0 min-h-11 rounded px-2 text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                        Child cards settings
+                      </button>
+                    )}
+                  </li>
+                );
+              }
+              const refused = !readOnly && row.key === "dimensions" && sections.dimensions && lockReason !== null;
+              const count = !sections[row.key] && row.hasValue ? (board.cards ?? []).filter((c) => row.hasValue!(c, dimensionIds)).length : 0;
+              return (
+                <li key={row.key} className="flex items-center justify-between gap-4 py-3" data-testid={`card-section-${row.key}`}>
+                  <div className="min-w-0 flex-1">
+                    {readOnly
+                      ? <span className="block text-sm text-fg-secondary">{row.name}: {sections[row.key] ? "shown" : "hidden"}</span>
+                      : <label id={labelId} htmlFor={switchId} className="block cursor-pointer text-sm text-fg-secondary">{row.name}</label>}
+                    <span id={descId} className="block text-sm text-fg-muted">{row.description}</span>
+                    <span className="block text-xs text-fg-tertiary">{row.where}</span>
+                    {refused && <span id={reasonId} className="block text-xs text-warning-on-tint">{lockReason}</span>}
+                    {count > 0 && (
+                      <span className="block text-xs text-warning-on-tint" data-testid={`card-section-${row.key}-warning`}>
+                        {count} {count === 1 ? "card has" : "cards have"} {row.noun} values. They stay saved and show as Hidden on this board.
+                      </span>
+                    )}
+                  </div>
+                  {!readOnly && (
+                    <Toggle
+                      size="lg"
+                      id={switchId}
+                      checked={sections[row.key]}
+                      ariaDisabled={refused}
+                      aria-labelledby={labelId}
+                      aria-describedby={refused ? `${descId} ${reasonId}` : descId}
+                      onChange={(next) => { void save({ [row.key]: next }); }}
+                      data-testid={`card-section-switch-${row.key}`}
+                    />
+                  )}
+                </li>
+              );
+            })}
+            <li className="flex items-center justify-between gap-4 py-3" data-testid="card-section-cover-image">
+              <div className="min-w-0 flex-1">
+                <span id={`${baseId}-cover-label`} className="block text-sm text-fg-secondary">Image on the card face</span>
+                <span id={`${baseId}-cover-desc`} className="block text-sm text-fg-muted">Planned after 1.3: show a card&apos;s first pinned image as a strip at Comfortable and Standard density.</span>
+              </div>
+              {!readOnly && <Toggle size="lg" checked={false} ariaDisabled aria-labelledby={`${baseId}-cover-label`} aria-describedby={`${baseId}-cover-desc`} onChange={() => {}} data-testid="card-section-switch-cover-image" />}
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <aside aria-labelledby={`${baseId}-preview`} className="flex w-full shrink-0 flex-col gap-4 lg:w-72" data-testid="card-sections-preview">
+        <h3 id={`${baseId}-preview`} className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Preview</h3>
+        {/* What CardItem draws at Standard: no priority chip, a bare weight number after the due date. */}
+        <div className="rounded border border-line bg-surface p-3 text-sm" data-testid="preview-card-face">
+          <p className="text-fg">Update the onboarding guide</p>
+          {sections.dimensions && (
+            <span className="mt-1 inline-flex items-center rounded border border-line px-1.5 py-px text-xs font-semibold text-fg-secondary">Sign-off</span>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
+            {sections.pull_requests && <span>!128</span>}
+            {sections.checklist && <span>✓2/5</span>}
+            {sections.due_date && <span>Due Jan 15</span>}
+            {sections.weight && <span className="font-medium text-fg-secondary" title="Weight: 3">3</span>}
+          </div>
+        </div>
+        <div className="text-sm" data-testid="preview-opened-card">
+          <p className="mb-1 text-xs font-semibold text-fg-tertiary">Opened card</p>
+          <ul className="flex flex-col gap-1 text-fg-secondary">
+            <li>First screen: {sections.due_date ? "Due date" : "Nothing"}</li>
+            <li>About: {[sections.priority && "Priority", sections.weight && "Weight", sections.dimensions && "Dimensions", "Labels"].filter(Boolean).join(", ")}</li>
+            <li>Progress: {sections.checklist ? "Checklist" : "Nothing"}</li>
+            <li>Links and files: {[sections.pull_requests && "Pull / merge requests", "Attachments"].filter(Boolean).join(", ")}</li>
+            <li>Connected: {[sections.relations && "Relations", childCardsOn && "Child cards"].filter(Boolean).join(", ") || "Nothing"}</li>
+          </ul>
+        </div>
+        <div className="text-sm" data-testid="preview-hidden-values">
+          <p className="mb-1 text-xs font-semibold text-fg-tertiary">A card that already had values in a hidden section</p>
+          <p className="text-fg-muted">{hiddenWithValues.length > 0 ? `Hidden on this board: ${hiddenWithValues.join(", ")}` : "Nothing is hidden on this board."}</p>
+        </div>
+      </aside>
+    </div>
+  );
+}

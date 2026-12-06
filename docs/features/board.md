@@ -207,6 +207,36 @@ While either choice differs from its default (*All* and *24h*), the button is hi
 
 The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
 
+## Card sections
+
+!!! info "Since 1.3"
+
+A board admin chooses which card sections the board uses in **Board settings → Cards**.
+Turning a section off hides it on the card face, the card summary and the opened card. It
+never deletes what is already saved: the API still returns and accepts every value, the
+export carries them, and notifications and lane health are unchanged.
+
+| Section | Off means |
+|---|---|
+| Priority | No priority chip and no priority in the summary or the card's About. |
+| Due date | No due date on the face, the summary or the card's first screen. **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send. |
+| Weight | No weight anywhere. |
+| Checklist | No checklist count or section. Entry requirements and confirm-on-entry checklists keep working. |
+| Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
+| Relations | No Relations section. A card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts. |
+| Pull / merge requests | No reference on the face or in the card. |
+| Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first. While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on. |
+
+**Start from a setup** sets several switches at once: *Dates and checklist* (due date and
+checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and
+is not saved; changing any switch afterward shows *Custom*. When a section is off and cards
+still hold values in it, the row says how many. The board's quick search still matches hidden
+values, but the filters stop offering a hidden section (Priority, Due date, a dimension); a filter already applied on one, or loaded from a saved filter, still shows so it can be removed. Each change is recorded in the board's setting history. Only board admins can change
+the switches; everyone else sees which sections are shown or hidden.
+
+The public share page follows the same switches: a section that is off is not drawn there
+either (the priority stripe, the due date, the checklist count and the weight).
+
 ## Find the rest of the board docs
 
 Each link opens that topic's section on its own page.

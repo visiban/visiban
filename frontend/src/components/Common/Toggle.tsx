@@ -24,9 +24,12 @@ interface ToggleProps {
   // dismissed (see useConfirmFocusReturn, #1367).
   buttonRef?: Ref<HTMLButtonElement>;
   "data-testid"?: string;
+  /** "lg" draws a 52x32 track for a settings list whose rows are the page's subject (#2891). */
+  size?: "sm" | "lg";
 }
 
-export function Toggle({ checked, onChange, disabled, ariaDisabled, id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, buttonRef, "data-testid": testId }: ToggleProps) {
+export function Toggle({ checked, onChange, disabled, ariaDisabled, id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy, buttonRef, "data-testid": testId, size = "sm" }: ToggleProps) {
+  const lg = size === "lg";
   const inertToActivation = disabled || ariaDisabled;
   return (
     <button
@@ -51,18 +54,18 @@ export function Toggle({ checked, onChange, disabled, ariaDisabled, id, "aria-la
       // Desktop: the button is the 36x20 track. At max-sm the button grows to a 44x44 transparent hit
       // area (#2378, frontend/CLAUDE.md § Phone touch targets) and the inner span draws the same
       // 36x20 track, so the switch looks identical and only its tap target changes.
-      className={`group/toggle relative inline-flex h-5 w-9 max-sm:h-11 max-sm:w-11 shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`group/toggle relative inline-flex ${lg ? "h-8 w-[52px] max-sm:h-11" : "h-5 w-9 max-sm:h-11 max-sm:w-11"} shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
         ariaDisabled ? "cursor-not-allowed opacity-40" : ""
       }`}
     >
       <span
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors group-focus/toggle:ring-2 group-focus/toggle:ring-primary-emphasis group-focus/toggle:ring-offset-1 ${
+        className={`relative inline-flex ${lg ? "h-8 w-[52px]" : "h-5 w-9"} shrink-0 items-center rounded-full transition-colors group-focus/toggle:ring-2 group-focus/toggle:ring-primary-emphasis group-focus/toggle:ring-offset-1 ${
           checked ? "bg-primary" : "bg-surface-active"
         }`}
       >
         <span
-          className={`inline-block h-3.5 w-3.5 rounded-full bg-fg shadow transition-transform ${
-            checked ? "translate-x-[18px]" : "translate-x-[3px]"
+          className={`inline-block ${lg ? "h-6 w-6" : "h-3.5 w-3.5"} rounded-full bg-fg shadow transition-transform ${
+            checked ? (lg ? "translate-x-[24px]" : "translate-x-[18px]") : (lg ? "translate-x-[4px]" : "translate-x-[3px]")
           }`}
         />
       </span>

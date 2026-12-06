@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useResolvedCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { chartTint } from "../../utils/chartScale";
@@ -1741,6 +1742,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     };
   }, [showMovePopover]);
 
+  // #2891: the board's card section switches (display only; a missing map is all on).
+  const cardSections = useResolvedCardSections(board.card_sections);
   const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat });
 
   const anchored = placement.mode === "anchored";
@@ -1999,7 +2002,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         {/* Key facts (#1916): row 3 of the header, so it stays put while the body
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
-        <CardKeyFacts facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={canEdit && onMoveCard && !movesPaused ? [] : ["move"]} />
+        <CardKeyFacts facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} onJump={jumpTo} inertTargets={[...(canEdit && onMoveCard && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -2161,6 +2164,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     className="w-full"
                   />
                 </div>
+                {/* #2891: hidden while the board's switch is off; the value stays saved. */}
+                {cardSections.due_date && (
                 <div data-fact-section="due" tabIndex={-1} className="focus:outline-none">
                   <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Due date</p>
                   {/* The native <input type="date"> always displays in the browser's locale
@@ -2240,6 +2245,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     </p>
                   )}
                 </div>
+                )}
                 <CardNeededField
                   card={localCard}
                   boardId={board.id}
@@ -2266,6 +2272,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </div>
 
               {/* Priority */}
+              {/* #2891: hidden while the board's switch is off; the value stays saved. */}
+              {cardSections.priority && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Priority</p>
                 <div className="flex gap-1.5">
@@ -2285,6 +2293,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   ))}
                 </div>
               </div>
+              )}
 
               {/* Labels */}
               <div>
@@ -2455,7 +2464,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
-              {board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+              {/* #2891: the board's Dimensions switch hides the section; values stay saved. */}
+              {cardSections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true) && (
                 <>
                   <div className="border-t border-line" />
                   <CardDimensionsSection
@@ -2473,6 +2483,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Weight */}
+              {/* #2891: hidden while the board's switch is off; the value stays saved. */}
+              {cardSections.weight && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Weight</p>
                 <div className="flex items-center gap-2">
@@ -2508,6 +2520,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   <span className="text-danger">{weightLimitReason}</span>
                 </p>
               </div>
+              )}
 
               <div className="border-t border-line" />
 
@@ -2521,7 +2534,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   (checklist/attachments) opens. The section renders its own
                   trailing divider, and renders nothing at all for a reader with
                   no relations to read. */}
-              <CardRelationsSection
+              {cardSections.relations && <CardRelationsSection
                 board={board}
                 card={localCard}
                 canEdit={canEdit}
@@ -2543,7 +2556,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   }))
                 }
                 refreshSignal={refreshSignal}
-              />
+              />}
 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
               {/* Add child moved to the Children tab (#2209). */}
@@ -2553,14 +2566,16 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   nothing at all for a read-only reader when no link is set.
                   `save` rolls back and rethrows, so the section can show the
                   server's validation error inline. */}
-              <CardExternalRefSection
+              {cardSections.pull_requests && <CardExternalRefSection
                 externalRef={localCard.external_ref}
                 canEdit={canEdit}
                 demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
                 onSave={(next) => save({ external_ref: next })}
-              />
+              />}
 
               {/* Checklist */}
+              {/* #2891: hidden while the board's switch is off; the value stays saved. */}
+              {cardSections.checklist && (
               <div>
                 {/* #2592: the help link is a sibling of the toggle, never inside it (no nested interactive). */}
                 <div className="flex items-center gap-1.5 mb-2">
@@ -2742,6 +2757,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   </div>
                 )}
               </div>
+              )}
 
               <div className="border-t border-line" />
 

@@ -36,6 +36,7 @@ import TrackChips, { DimensionChips, GateProgress } from "./TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from "../../utils/dimensionChips";
 import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
+import { useCardSections } from "../Board/cardSections";
 
 
 
@@ -285,6 +286,9 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "C
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, dimmed = false, onExpandChange, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
+  // #2891: the board's card section switches (display only; all on without a provider).
+  const sections = useCardSections();
+  const checklistTotal = sections.checklist ? card.checklist_total : 0;
   const customFieldDefinitions = useMemo(() => allFieldDefinitions.filter((d) => !isDimensionField(d)), [allFieldDefinitions]);
   const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates), [card, allFieldDefinitions, trackStates]);
   const dimensionAttention = useMemo(
@@ -304,14 +308,14 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // colliding with the per-user *Card layout: Compact / Expanded* toolbar pref.
   const showDueDatePill = density !== "comfortable";
   const showAttachments = density !== "comfortable";
-  const showWeight = density !== "comfortable";
+  const showWeight = density !== "comfortable" && sections.weight;
   // Compact layout only: the dense row draws neither, and the non-compact faces never did.
   const showRecentlyMovedDot = density === "dense";
-  const showPriorityBadge = density === "dense";
+  const showPriorityBadge = density === "dense" && sections.priority;
   // MR/PR badge (#352): glyph + ref at standard/dense, glyph only at
   // comfortable (the ref is in the accessible name, title, and peek).
   const showExternalRefText = density !== "comfortable";
-  const externalRef = card.external_ref ?? null;
+  const externalRef = sections.pull_requests ? (card.external_ref ?? null) : null;
   const labelLimit = density === "standard" ? 2 : 1;
   // useDraggable must be called unconditionally (hook rules). When readOnly,
   // we do not attach its ref or event listeners so the card is non-draggable.
@@ -583,8 +587,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     ? formatAgingTooltip(aging, staleness_threshold_days, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card))
     : null;
 
-  const dueInfo = card.due_date ? formatDueDate(card.due_date, userTimezone, userDateFormat) : null;
-  const checklistSuffix = card.checklist_total > 0
+  // #2891: Due date off hides the date itself; Overdue and Due soon still derive from the stored date.
+  const dueInfo = sections.due_date && card.due_date ? formatDueDate(card.due_date, userTimezone, userDateFormat) : null;
+  const checklistSuffix = checklistTotal > 0
     ? checklistFaceSuffix(card, checklistToday(userTimezone), currentUserId)
     : null;
   // #2272, #2279: the face is calm: only an overdue card carries a colored
@@ -626,7 +631,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const borderColor = isOverdueCard ? "rgb(var(--danger-emphasis))" : undefined;
   // Urgency now owns the border, so priority (otherwise read from its hue) goes
   // into the card's accessible name instead; the peek already states it.
-  const prioritySuffix = card.priority !== "low"
+  const prioritySuffix = sections.priority && card.priority !== "low"
     ? `, Priority: ${card.priority}`
     : "";
   const blockedLabel = isCardBlocked(card) ? blockedIndicatorLabel(card) : "";
@@ -651,7 +656,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const status = statusUrgency && (statusUrgency.kind === "overdue" || statusUrgency.kind === "due-soon" || statusUrgency.kind === "stale")
     ? buildCardStatusLine({
         kind: statusUrgency.kind as CardStatusKind,
-        dueDate: card.due_date,
+        // #2891: with Due date off the signal still shows ("Overdue", "Due soon"),
+        // derived from the stored date, but never the date itself.
+        dueDate: sections.due_date ? card.due_date : null,
         dueLabel: dueInfo?.label ?? null,
         idleDays: aging.stage !== "none" ? aging.idleDays : 0,
       })
@@ -677,9 +684,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     if (!denseRow) return "";
     const parts: string[] = [];
     if (card.labels.length > 0) parts.push(`Labels: ${card.labels.map((l) => l.name).join(", ")}`);
-    if (card.checklist_total > 0) parts.push(`Checklist ${card.checklist_done} of ${card.checklist_total}`);
+    if (checklistTotal > 0) parts.push(`Checklist ${card.checklist_done} of ${card.checklist_total}`);
     if (card.attachment_count > 0) parts.push(`${card.attachment_count} attachment${card.attachment_count === 1 ? "" : "s"}`);
-    if (card.weight > 1) parts.push(`Weight ${card.weight}`);
+    if (sections.weight && card.weight > 1) parts.push(`Weight ${card.weight}`);
     // The Dense status text is only "Overdue" or "Due soon" (no date), so the date
     // is always spoken here whatever the status kind is.
     // `dueInfo.label` already starts with "Due" ("Due tomorrow", "Due 01/15/2099").
@@ -776,7 +783,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       data-testid="card-status-line"
       data-status-kind={status.kind}
       className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${statusToneClass}`}
-      title={status.kind === "stale" ? agingTooltip ?? status.text : status.kind === "overdue" || status.kind === "due-soon" ? `Due ${card.due_date}` : undefined}
+      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
       {density === "dense" ? (
@@ -827,7 +834,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     (!denseRow && showPriorityBadge && card.priority !== "low") ||
     (!compact && !denseRow && (
       card.labels.length > 0 ||
-      card.checklist_total > 0 ||
+      checklistTotal > 0 ||
       (showAttachments && card.attachment_count > 0) ||
       (showDueDatePill && !!dueInfo && !dueAlreadyInUrgency) ||
       (showWeight && card.weight > 1) ||
@@ -1085,7 +1092,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
         {gateProgress && <GateProgress index={gateProgress.index} names={gateProgress.names} />}
         {trackStates && trackStates.length > 0 && <TrackChips tracks={trackStates} spelledOut={trackStatesSpelledOut} />}
         {/* #1922: pinned dimension chips and "N need attention"; words only (sr-only) at Dense and in the compact layout. */}
-        {dimensionChipsVisible
+        {!sections.dimensions ? null : dimensionChipsVisible
           ? <DimensionChips dimensions={pinnedDimensions} attention={dimensionAttention} spelledOut={trackStatesSpelledOut} />
           : dimensionSrText && <span data-testid="card-dimension-sr" className="sr-only">{dimensionSrText}</span>}
 
@@ -1418,7 +1425,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                 })}
 
                 {/* Checklist — comfortable and standard (dense carries it as words); a quick progress signal */}
-                {!denseRow && card.checklist_total > 0 && (
+                {!denseRow && checklistTotal > 0 && (
                   <span
                     className={`text-xs font-medium shrink-0 ${
                       card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"
@@ -1432,7 +1439,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                 {/* #445: at most one suffix, overdue item first, else items
                     assigned to the viewer. Never feeds the urgency badge or
                     border (A-Q9); the word or glyph carries it, not color alone. */}
-                {!denseRow && card.checklist_total > 0 && checklistSuffix && (
+                {!denseRow && checklistTotal > 0 && checklistSuffix && (
                   checklistSuffix.kind === "overdue" ? (
                     <span
                       className="text-xs font-medium shrink-0 text-danger"

@@ -324,6 +324,7 @@ COMPONENT_MAP = {
     "BoardDeleteImpact": "BoardDeleteImpact",
     "CardChildRow": "CardChildRow",
     "CardChildrenRead": "CardChildrenRead",
+    "CardSectionsSchema": "CardSections",
     "ChildBoardOptions": "ChildBoardOptions",
     "ChildrenSettingBlockers": "ChildrenSettingBlockers",
     "ChildrenViewColumn": "CardChildrenColumn",

@@ -54,6 +54,7 @@ from .permissions import (
     without_actor_scoped_fields,
 )
 
+from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
     Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
@@ -5710,6 +5711,65 @@ class BoardListSerializer(HealthStatusListSerializer):
         return super().to_representation(items)
 
 
+CARD_SECTIONS_DIMENSIONS_LOCKED_MSG = (
+    "Dimensions cannot be turned off while an entry requirement on this board needs a "
+    "dimension to be done. Change the entry requirements in Rules & limits first."
+)
+
+CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG = (
+    "Dimensions cannot be turned off while a stage on this board tracks a dimension. "
+    "Remove the stage tracks in the stage settings first."
+)
+
+
+class CardSectionsSchemaSerializer(serializers.Serializer):
+    """OpenAPI shape of ``Board.card_sections`` (#2891): eight fixed boolean keys.
+
+    Schema only; reads and writes go through ``CardSectionsField``, which
+    rejects unknown keys and non-boolean values and lets a PATCH send any
+    subset (the board update merges it over the stored map, under the lock).
+    """
+
+    priority = serializers.BooleanField(required=False)
+    due_date = serializers.BooleanField(required=False)
+    weight = serializers.BooleanField(required=False)
+    checklist = serializers.BooleanField(required=False)
+    child_cards = serializers.BooleanField(required=False)
+    relations = serializers.BooleanField(required=False)
+    pull_requests = serializers.BooleanField(required=False)
+    dimensions = serializers.BooleanField(required=False)
+
+
+@extend_schema_field(CardSectionsSchemaSerializer)
+class CardSectionsField(serializers.Field):
+    """``Board.card_sections`` (#2891). Display-only card section switches.
+
+    Bound with ``source="*"``: it reads the whole board, because ``child_cards``
+    is not stored but mirrors ``cards_can_have_children`` (owner ruling
+    2026-12-05). Reads always render all eight keys; a key missing from the
+    stored object reads as on (``board_card_sections``). Writes accept a
+    partial object of known keys with JSON boolean values only
+    (``card_sections_error``); ``BoardSerializer`` checks and drops
+    ``child_cards``, which needs the effective setting.
+    """
+
+    default_error_messages = {"invalid": "card_sections {reason}"}
+
+    def __init__(self, **kwargs):
+        kwargs["source"] = "*"
+        super().__init__(**kwargs)
+
+    def to_representation(self, value):
+        return board_card_sections(value)
+
+    def to_internal_value(self, data):
+        reason = card_sections_error(data)
+        if reason:
+            self.fail("invalid", reason=reason)
+        # source="*" merges this dict into validated_data.
+        return {"card_sections": dict(data)}
+
+
 @extend_schema_serializer(deprecate_fields=["allowed_priorities"])
 class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, serializers.ModelSerializer):
     owner = BoardUserSerializer(read_only=True)
@@ -5732,6 +5792,13 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     group_name = serializers.SerializerMethodField(allow_null=True)
     group_detail = serializers.SerializerMethodField()
     is_starred = serializers.SerializerMethodField()
+    # #2891: additive, optional. Display-only card section switches; a PATCH
+    # may send any subset, merged over the stored map in ``update``.
+    card_sections = CardSectionsField(required=False, help_text=(
+        "Which card sections this board shows (since 1.3, #2891). Display only: "
+        "off hides the section and never deletes, refuses or rewrites a card value. "
+        "A PATCH may send any subset of the keys; the rest keep their stored values."
+    ))
     # #2483: additive, read-only. Lists prime one query for the whole page
     # (BoardListSerializer); see get_stage_counts.
     stage_counts = serializers.SerializerMethodField(help_text=STAGE_COUNTS_HELP)
@@ -5810,7 +5877,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections"]
         read_only_fields = ["uid", "created_at", "updated_at"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -6227,7 +6294,56 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # create(), so the view can still read
         # `serializer.validated_data["template"]` after `.save()` returns.
         validated_data.pop("template", None)
+        if "card_sections" in validated_data:
+            sections = self._without_child_cards_mirror(
+                validated_data["card_sections"],
+                validated_data.get("cards_can_have_children", Board._meta.get_field("cards_can_have_children").default),
+            )
+            validated_data["card_sections"] = stored_card_sections(sections)
         return super().create(validated_data)
+
+    @staticmethod
+    def _without_child_cards_mirror(sections, effective):
+        """Drop ``child_cards`` from a written map, refusing a value that differs.
+
+        ``child_cards`` mirrors ``cards_can_have_children`` (owner ruling
+        2026-12-05). ``effective`` is that setting after this request, so a
+        PATCH that changes it and sends the matching mirror in one body is
+        accepted, and a client can send back the map it read. Never stored and
+        never audited.
+        """
+        if "child_cards" in sections and sections["child_cards"] != bool(effective):
+            raise serializers.ValidationError({"card_sections": [CHILD_CARDS_MIRROR_MSG]})
+        return {k: v for k, v in sections.items() if k != "child_cards"}
+
+    def update(self, instance, validated_data):
+        """Merge a partial ``card_sections`` over the stored map (#2891).
+
+        ``instance`` is the row ``perform_update`` reloaded under the board
+        lock, so two admins each flipping a different switch both land. Turning
+        Dimensions off is refused while an entry requirement on this board needs
+        a dimension to be done (#2831), or while a stage tracks a dimension
+        (owner ruling 2026-12-05): without the dimension neither could be seen. The other switches are never refused (display only).
+        """
+        if "card_sections" in validated_data:
+            sections = self._without_child_cards_mirror(
+                validated_data["card_sections"],
+                validated_data.get("cards_can_have_children", instance.cards_can_have_children),
+            )
+            current = stored_card_sections(instance.card_sections)
+            merged = {**current, **sections}
+            if current["dimensions"] and not merged["dimensions"]:
+                if ColumnEntryRequirement.objects.filter(
+                    column__board=instance, operator=ColumnEntryRequirement.Operator.SATISFIED,
+                ).exists():
+                    raise serializers.ValidationError({"card_sections": [CARD_SECTIONS_DIMENSIONS_LOCKED_MSG]})
+                # A stage track shows a dimension per card (owner ruling
+                # 2026-12-05, like the #2730 per-field toggle): with Dimensions
+                # off the track would show values nobody can see or set.
+                if StageTrack.objects.filter(column__board=instance).exists():
+                    raise serializers.ValidationError({"card_sections": [CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG]})
+            validated_data["card_sections"] = merged
+        return super().update(instance, validated_data)
 
     def get_member_count(self, obj) -> int:
         # Use the annotation injected by BoardViewSet.get_queryset() when available
@@ -6358,6 +6474,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
     swimlanes = serializers.SerializerMethodField()
     cards = serializers.SerializerMethodField()
     labels = LabelSerializer(many=True, read_only=True)
+    # #2891: the same normalized switch map BoardSerializer renders.
+    card_sections = CardSectionsField(read_only=True)
     members = serializers.SerializerMethodField()
     # Schema only: the model JSONField would otherwise publish with no type now
     # that BoardFull is a component (#1137). Output is identical — a read-only
@@ -6463,10 +6581,12 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "parent_name_plural",
             # Additive (#2570): custom field sets.
             "custom_field_sets",
+            # Additive (#2891): card section switches; written via PATCH /boards/{id}/.
+            "card_sections",
         ]
         # `group` is read-only here: this serializer only renders /full/, and a
         # group change goes through BoardSerializer.validate_group or move-group.
-        read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
+        read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections"]
         extra_kwargs = _BOARD_ENFORCEMENT_EXTRA_KWARGS
 
     def get_archived_card_count(self, obj) -> int:
@@ -7612,13 +7732,17 @@ class PublicBoardSerializer(serializers.ModelSerializer):
     swimlanes = PublicSwimlaneSerializer(many=True, read_only=True)  # no contact_email/notes/custom fields
     labels = LabelSerializer(many=True, read_only=True)
     cards = serializers.SerializerMethodField()
+    # The card section switches (#2891, owner ruling 2026-12-05): the share
+    # page hides what the board hides. Display only and read-only; the cards
+    # below keep every stored value, as on the authenticated board payload.
+    card_sections = CardSectionsField(read_only=True)
 
     class Meta:
         model = Board
         # staleness_threshold_days intentionally omitted: it is an internal board
         # configuration value; is_stale is computed server-side so the threshold
         # does not need to be exposed to anonymous share-link visitors.
-        fields = ["uid", "name", "columns", "swimlanes", "labels", "cards"]
+        fields = ["uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections"]
 
     @extend_schema_field(PublicCardSerializer(many=True))
     def get_cards(self, obj):

@@ -110,6 +110,12 @@ class _LinkedBoards(_LinkFixture):
         CardParentUnlink.objects.create(parent=self.parent, child=self.former_child)
 
     def _assert_no_link_keys(self, payload, where):
+        if isinstance(payload, dict) and isinstance(payload.get("card_sections"), dict):
+            # #2891: card_sections.child_cards is a bool mirroring the board's
+            # cards_can_have_children, not a card link. Exempt only that key.
+            sections = payload["card_sections"]
+            self.assertIsInstance(sections.get("child_cards"), bool)
+            payload = {**payload, "card_sections": {k: v for k, v in sections.items() if k != "child_cards"}}
         found = sorted({k for k in _keys(payload) if LINK_KEY.search(k) and k not in NOT_LINK_KEYS})
         self.assertEqual(found, [], f"{where} names a card link; route it through children_for_viewer")
 
