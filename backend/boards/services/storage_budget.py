@@ -77,7 +77,9 @@ def format_bytes(n):
 
 
 def _limit(name):
-    return int(getattr(settings, name, 0) or 0)
+    # No getattr default: a settings module that dropped the name fails
+    # loudly instead of silently meaning "no budget".
+    return int(getattr(settings, name) or 0)
 
 
 def _board_lock_key(board_id):

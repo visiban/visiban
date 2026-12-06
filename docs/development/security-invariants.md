@@ -1133,6 +1133,8 @@ comments, import with files) each add a new surface.
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Exempt: site admins only (staff-only, loopback-by-default surface), like the per-card caps (#2007, #2376) |
 | Management commands | `boards/management/commands/seed_demo_data.py`, `benchmark.py` | Exempt: operator-run, no user-supplied bytes |
+| Schemathesis fixtures | `schemathesis_hooks.py` | Exempt: test fixture data, never reachable from a request |
+| Card move, copy and duplicate | `boards/views/cards.py`, `boards/services/cards.py` | Carry no attachment bytes between boards today (a card never changes board, and copies do not copy files). A writer that moves or copies files to another board must charge the destination board through the helper |
 
 Tests: `boards/tests/test_storage_budget_2418.py` (refusal codes, per-board and
 instance scope, order after the per-card quota, `0` off, lowered budgets keep
