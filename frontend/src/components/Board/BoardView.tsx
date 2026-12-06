@@ -4363,6 +4363,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </>
   );
 
+  // #2926 — the column header row is a fixed height for the whole board: 56px when any column draws a
+  // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
+  // scroller, so the sticky lane bands and the scroll padding read the same value.
+  const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
   // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
@@ -4740,7 +4744,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className="board-scroll flex-1 overflow-auto bg-sunken focus:outline-none">
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-h)+8px)]`}
+          data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
             same width: the scroll box's width, or the grid's minimum when that is
@@ -4813,7 +4818,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           ) : (
           <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors}>
           {/* Header row — sticky to the top of the scroll container */}
-          <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
+          <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
             <ColumnSeparator
               isAdmin={isAdmin}

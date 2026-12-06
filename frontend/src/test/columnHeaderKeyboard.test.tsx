@@ -211,10 +211,13 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(cls).toContain('absolute') // out of the flex row: reserves no width (#2450)
   })
 
-  it('the count line shares the name x: both start 18px in, past the dot (#2450)', () => {
+  it('#2926 — the stats sit on the name line and never shrink; the name gives way', () => {
     renderHeader()
-    expect(screen.getByTestId('column-count').parentElement?.className).toContain('pl-[18px]')
-    expect(screen.getByTestId('column-count').parentElement?.className).not.toContain('26px')
+    const stats = screen.getByTestId('column-stats')
+    expect(stats.className).toContain('shrink-0')
+    expect(stats.parentElement).toBe(screen.getByTestId('column-header-line'))
+    expect(screen.getByTestId('column-header-line').className).toContain('h-5')
+    expect(screen.getByRole('button', { name: 'Backlog' }).className).toContain('flex-1')
   })
 
   it('Tab reaches the chevron and Enter collapses', async () => {
@@ -236,19 +239,27 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(nameBtn).toHaveAttribute('title', 'Prospecting and qualification (click to rename)')
   })
 
-  it('focus wraps the full name so a keyboard user can read it, and blur restores the ellipsis (#2646)', async () => {
+  it('#2926 — focus shows the full name and stats in a tooltip (replacing the #2646 wrap); the line never wraps', async () => {
     const user = userEvent.setup()
     renderHeader({ column: { ...column, name: 'Prospecting and qualification' } })
     const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
-    expect(nameBtn.className).toContain('truncate')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     act(() => nameBtn.focus())
-    expect(nameBtn.className).not.toContain('truncate')
-    expect(nameBtn.className).toContain('whitespace-normal')
-    // Word boundaries first, never mid-word ("Prosp/ect", #2389): break-words, not overflow-wrap:anywhere (#2713).
-    expect(nameBtn.className).toContain('break-words')
-    expect(nameBtn.className).not.toContain('overflow-wrap:anywhere')
-    await user.tab()
     expect(nameBtn.className).toContain('truncate')
+    expect(nameBtn.className).not.toContain('whitespace-normal')
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent('Prospecting and qualification')
+    expect(nameBtn).toHaveAttribute('aria-describedby', tip.id)
+    await user.tab()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('#2926 — hovering the line shows the tooltip', async () => {
+    renderHeader()
+    fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Backlog')
+    fireEvent.mouseLeave(screen.getByTestId('column-header-line'))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   it('a non-admin name is focusable and a tap toggles the full name (#2646)', async () => {
@@ -257,9 +268,10 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     const name = screen.getByText('Backlog')
     expect(name).toHaveAttribute('tabindex', '0')
     await user.click(name)
-    expect(name.className).not.toContain('truncate')
-    await user.tab()
     expect(name.className).toContain('truncate')
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    await user.tab()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   // jsdom evaluates no media query, so the geometry (44x44, never over the column separator) is proven in
@@ -303,8 +315,10 @@ describe('ColumnHeader — split stage (#2278)', () => {
     const first = cells[0].querySelectorAll('[aria-hidden="true"]')
     expect(first[0]).toHaveTextContent('Doing')
     expect(first[0].className).toContain('font-semibold')
-    expect(first[0].className).not.toContain('line-clamp') // #2747: the name shows in full
-    expect(first[0]).toHaveAttribute('title', 'Doing')
+    // #2926: one line; a long name truncates with the full name in the cell's title and the sr sentence.
+    expect(first[0].className).toContain('truncate')
+    expect(cells[0]).toHaveAttribute('title', 'Doing')
+    expect(row.className).toContain('h-4')
     expect(first[1].textContent).toBe('1')
     const last = cells[1].querySelectorAll('[aria-hidden="true"]')
     expect(last[1].textContent).toBe('2 waiting')
@@ -448,7 +462,7 @@ describe('ColumnHeader name wrap state on the admin rename path (#2646)', () => 
     renderHeader()
     const nameBtn = screen.getByRole('button', { name: /^Backlog/ })
     act(() => nameBtn.focus())
-    expect(nameBtn.className).toContain('whitespace-normal')
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
     await user.keyboard('{Enter}')
     const input = screen.getByDisplayValue('Backlog')
     // The button unmounted while focused, so its onBlur never fired; the input's blur commits.
@@ -456,6 +470,6 @@ describe('ColumnHeader name wrap state on the admin rename path (#2646)', () => 
     await waitFor(() => expect(screen.queryByDisplayValue('Backlog')).toBeNull())
     const after = screen.getByRole('button', { name: /^Backlog/ })
     expect(after.className).toContain('truncate')
-    expect(after.className).not.toContain('whitespace-normal')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })

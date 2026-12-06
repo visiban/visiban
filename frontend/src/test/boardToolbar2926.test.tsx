@@ -12,6 +12,7 @@ import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from '../components/Board/ShowChips'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { laneOrderToolbarLabel } from '../utils/laneSort'
+import { columnStatSentence, columnTooltipLines } from '../utils/columnTooltip'
 import { useLaneSort } from '../hooks/useLaneSort'
 import { useMinWidth } from '../hooks/useMinWidth'
 import { BOARD_TOOLBAR_WIDE_PX, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipKey } from '../utils/showChips'
@@ -198,5 +199,30 @@ describe('useMinWidth (#2926)', () => {
     expect(result.current).toBe(true)
     unmount()
     expect(mq.removeEventListener).toHaveBeenCalled()
+  })
+})
+
+describe('columnTooltipLines / columnStatSentence (#2926)', () => {
+  const base = { name: 'Review', cardCount: 13, wipLimit: 23, totalWeight: 45, weightLimit: 81 }
+  it('lists everything the one-line header abbreviates', () => {
+    expect(columnTooltipLines(base)).toEqual(['Review', '13 of 23 cards (WIP limit 23)', 'Weight 45 of 81'])
+    expect(columnStatSentence(base)).toBe('13 of 23 cards, weight 45 of 81')
+  })
+  it('no limits: the bare count, singular for one', () => {
+    expect(columnTooltipLines({ ...base, cardCount: 1, wipLimit: null, weightLimit: null })).toEqual(['Review', '1 card'])
+    expect(columnStatSentence({ ...base, cardCount: 0, wipLimit: 0, weightLimit: null })).toBe('0 cards')
+  })
+  it('over WIP, hard WIP, over weight and unmet entry requirements', () => {
+    const over = { ...base, cardCount: 8, wipLimit: 6, totalWeight: 91 }
+    expect(columnTooltipLines(over)).toEqual(['Review', '8 of 6 cards (WIP limit 6)', 'Weight 91 of 81', 'Over WIP limit', 'Over weight budget'])
+    expect(columnTooltipLines({ ...over, hardWip: true })).toContain('WIP hard limit, no override possible')
+    expect(columnStatSentence({ ...over, hardWip: true })).toBe('8 of 6 cards, weight 91 of 81, over hard WIP limit, over weight budget')
+    const entry = { ...base, entryText: 'Entry: Block', entryUnmet: 1 }
+    expect(columnTooltipLines(entry).slice(-2)).toEqual(['Entry: Block', "1 card don't meet them"])
+    expect(columnStatSentence(entry)).toBe("13 of 23 cards, weight 45 of 81, 1 card don't meet entry requirements")
+  })
+  it('#1075 — no entry text: unmet is ignored', () => {
+    expect(columnTooltipLines({ ...base, entryText: null, entryUnmet: 4 })).toHaveLength(3)
+    expect(columnStatSentence({ ...base, entryUnmet: 4 })).toBe('13 of 23 cards, weight 45 of 81')
   })
 })

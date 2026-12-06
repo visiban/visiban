@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import ColumnHeader from '../components/Board/ColumnHeader'
 import { canOverride, overrideEligibility } from '../utils/forceOverride'
@@ -119,19 +119,25 @@ describe('column header', () => {
   it('adds "N unmet" to the count line and an "Entry: Block" line with the mode marker', () => {
     renderHeader()
     // Card 1 fails both; card 2 (5) fails "more than 50000": both unmet.
-    expect(screen.getByTestId('column-entry-unmet')).toHaveTextContent('2 unmet')
+    // #2926: a marker with a count pill on the one header line; the words move to the tooltip and the sentence.
+    expect(screen.getByTestId('column-entry-unmet').textContent).toBe('2')
     expect(screen.getByTestId('column-entry-unmet').className).toContain('text-warning-on-tint')
     const line = screen.getByTestId('column-entry-line')
     expect(line).toHaveAttribute('data-entry-mode', 'block')
-    expect(line).toHaveTextContent('Entry: Block')
-    expect(line).toHaveTextContent('Entry requirements: Block, every swimlane')
     expect(line.textContent).toContain('🔒')
+    const stats = screen.getByTestId('column-stats')
+    expect(stats).toHaveTextContent('Entry requirements: Block, every swimlane')
+    expect(screen.getByTestId('column-stat-sentence')).toHaveTextContent("2 cards don't meet entry requirements")
+    fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Entry: Block')
+    expect(screen.getByRole('tooltip')).toHaveTextContent("2 cards don't meet them")
   })
 
   it('names the lanes the field set shows in', () => {
     renderHeader({ customFieldDefinitions: [scopedAmount], customFieldSets: [dealSet] })
-    expect(screen.getByTestId('column-entry-line')).toHaveTextContent('Entry: Block · Enterprise, Mid-market')
-    expect(screen.getByTestId('column-entry-line')).toHaveTextContent('in Enterprise, Mid-market')
+    expect(screen.getByTestId('column-stats')).toHaveTextContent('in Enterprise, Mid-market')
+    fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Entry: Block · Enterprise, Mid-market')
   })
 
   it('no line and no count when the column evaluates nothing', () => {
@@ -151,17 +157,17 @@ describe('column header', () => {
     expect(screen.getByTestId('collapsed-entry-glyph')).toHaveTextContent(glyph)
   })
 
-  it('the count line wraps in a narrow column and never truncates "N unmet" (ux-review)', () => {
+  it('#2926 — the stats never truncate or wrap: the name gives way in a narrow column', () => {
     renderHeader({ column: proposal({ wip_limit: 1, weight_limit: 1 }) })
-    const unmet = screen.getByTestId('column-entry-unmet')
-    expect(unmet.parentElement!.className).toMatch(/\bflex-wrap\b/)
-    expect(unmet.parentElement!.className).toContain('gap-x-2')
-    expect(unmet.className).not.toMatch(/truncate/)
+    const stats = screen.getByTestId('column-stats')
+    expect(stats.className).toContain('shrink-0')
+    expect(stats.className).not.toMatch(/\bflex-wrap\b|truncate/)
+    expect(stats).toContainElement(screen.getByTestId('column-entry-unmet'))
   })
 
   it('takes the count BoardView derived and does not re-evaluate the cards (perf-check)', () => {
     renderHeader({ entryUnmet: 7 })
-    expect(screen.getByTestId('column-entry-unmet')).toHaveTextContent('7 unmet')
+    expect(screen.getByTestId('column-entry-unmet').textContent).toBe('7')
   })
 
   it('collapsed strip: a glyph and the mode and count in the accessible name', () => {

@@ -14,6 +14,7 @@ import { updateColumn } from "../../api/boards";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { columnTintStyle } from "../../utils/colorContrast";
+import { columnStatSentence, columnTooltipLines } from "../../utils/columnTooltip";
 
 const ADD_ICON = (
   <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
@@ -128,9 +129,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     ? `, at WIP limit (${cardCount}/${column.wip_limit})`
     : "";
   const accentClass = overWip || overWeight ? "border-t-2 border-t-warning-emphasis" : "";
-  const cardCountLabel = cardCount === 1 ? "1 card" : `${cardCount} cards`;
   // Meter fill: proportional to the limit, full at and over it. Never rendered without a limit.
   const meterPct = hasLimit ? Math.min(100, (cardCount / column.wip_limit!) * 100) : 0;
+  // #2926 — what the one-line header abbreviates, for the tooltip and the screen-reader sentence.
+  const tooltipId = `col-tip-${column.id}`;
+  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryLine?.text ?? null, entryUnmet };
+  const tooltipLines = columnTooltipLines(columnStats);
+  const statSentence = columnStatSentence(columnStats);
 
   const startRenaming = () => {
     setNameShown(false); // the rename button unmounts while focused, so its onBlur never fires
@@ -304,12 +309,20 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         style={{ ...style, ...columnTintStyle(column.color), ...(width != null ? { width } : {}) }}
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
-        className="relative min-w-0 self-start box-border px-2.5 [@media(pointer:coarse)]:pl-11 py-2 bg-surface border border-line rounded-lg group/col transition"
+        // #2926 — always compact: it fills the fixed-height header row (36px, 56px with a sub-column line),
+        // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
+        className="relative min-w-0 box-border px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
         data-no-pan
         onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
       >
-        {/* Row 1: collapse toggle, color dot, name, policy, add card, kebab */}
-        <div className="flex items-start gap-2">
+        {/* Line 1 (#2926): collapse toggle, color dot, name, stats, policy, add card, kebab. Hovering it, or
+            focusing the name, shows the tooltip with everything the line abbreviates. */}
+        <div
+          className="relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 min-w-0"
+          data-testid="column-header-line"
+          onMouseEnter={() => setNameShown(true)}
+          onMouseLeave={() => setNameShown(false)}
+        >
           <button type="button"
             onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
@@ -319,7 +332,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // 44x44 box in the header's 44px left padding (#2713), the glyph kept at its fine-pointer offset from
             // the dot. Never a pseudo-element that reaches past the header: that covered the column separator, so
             // a tap meant to insert or resize a column collapsed the next one.
-            className="absolute left-0 top-[13px] flex [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:items-start [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pt-[13px] [@media(pointer:coarse)]:pr-[3px] text-fg-secondary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            className="absolute -left-2.5 top-1/2 -translate-y-1/2 flex [@media(pointer:coarse)]:-left-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pr-[3px] text-fg-secondary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
             // Names the column it acts on (#2646): a screen-reader user hears one "Collapse column" per column otherwise.
             title={`Collapse column ${column.name}`}
             aria-label={`Collapse column ${column.name}`}
@@ -328,7 +341,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             <svg aria-hidden="true" width="7" height="8" viewBox="0 0 7 8" fill="currentColor"><path d="M7 0 0 4l7 4z" /></svg>
           </button>
           <span
-            className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
+            className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ backgroundColor: column.color }}
             title={isAdmin ? "Drag to reorder" : undefined}
             {...(isAdmin ? { ...attributes, ...listeners } : {})}
@@ -344,7 +357,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               }}
               onBlur={() => void commitRename()}
               onClick={(e) => e.stopPropagation()}
-              className="flex-1 min-w-0 text-[13px] font-semibold bg-sunken text-fg border border-primary-emphasis rounded px-1 py-0 outline-none"
+              className="flex-1 min-w-0 h-5 text-[13px] font-semibold bg-sunken text-fg border border-primary-emphasis rounded px-1 py-0 outline-none"
             />
           ) : (
             isAdmin ? (
@@ -352,28 +365,67 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <button
                 type="button"
                 ref={renameTriggerRef}
-                className={`flex-1 font-semibold text-fg text-[13px] leading-snug min-w-0 text-left cursor-text ${nameShown ? "whitespace-normal break-words" : "truncate"}  hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
+                aria-describedby={nameShown ? tooltipId : undefined}
                 title={`${column.name} (click to rename)`}
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
               >
                 {column.name}
               </button>
             ) : (
-              // The `title` shows on pointer hover only, so focus (keyboard) and tap (touch, until blur) wrap the full name (#2646).
-              // tabIndex 0 on a plain name is deliberate: it is the only keyboard path to the full text for a non-admin.
+              // One line, truncated (#2926): focus (keyboard) and hover show the full name and stats in the
+              // tooltip, which replaced the #2646 focus-wrap. tabIndex 0 on a plain name is deliberate: it is
+              // the only keyboard path to the full text for a non-admin.
               <span
                 tabIndex={0}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
-                className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal break-words" : "truncate"}`}
+                aria-describedby={nameShown ? tooltipId : undefined}
+                className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 title={column.name}
               >
                 {column.name}
               </span>
             )
           )}
+          {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
+              truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
+          <span className="shrink-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
+            <span className="sr-only" data-testid="column-stat-sentence">{statSentence}</span>
+            <span
+              aria-hidden="true"
+              data-testid="column-count"
+              className={overWip ? "font-semibold text-warning-on-tint" : undefined}
+            >
+              {overWip && (hardWipEnforced ? "⛔ " : "⚠ ")}
+              {hasLimit ? `${cardCount}/${column.wip_limit}` : cardCount}
+            </span>
+            {column.weight_limit !== null && (
+              <span aria-hidden="true" data-testid="column-weight" className={overWeight ? "font-semibold text-warning-on-tint" : undefined}>
+                <span className="text-fg-tertiary">·</span> {overWeight && "⚠ "}W {totalWeight}/{column.weight_limit}
+              </span>
+            )}
+            {entryLine && (
+              <span className="sr-only">
+                {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
+              </span>
+            )}
+            {entryLine && (
+              <span
+                aria-hidden="true"
+                data-testid="column-entry-line"
+                data-entry-mode={entryLine.mode}
+                className={`relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`}
+              >
+                {MARKER[entryLine.mode].glyph}
+                {entryUnmet > 0 && (
+                  <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-[9px] font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
+                )}
+              </span>
+            )}
+          </span>
           {/* Policy affordance (#1101). Visible at rest whenever the column has
               a policy, a recorded exception to hover-reveal (frontend/CLAUDE.md
               § Column headers): the policy is information for every reader,
@@ -439,24 +491,35 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </button>
           )}
           {/* Out of the flex row (#2450): absolute, overlaying the end of the name area just left of "+", so
-              revealing it reflows nothing (width never animates under `transition`, and the portal-rendered menu
+              revealing it reflows nothing; #2926 centers it on the one header line (width never animates under `transition`, and the portal-rendered menu
               would otherwise drop the wrapper back to zero width mid-use). Fixed w-7 holds the 28px trigger.
               Stays shown while its menu is open (aria-expanded), on focus, and on no-hover devices. bg-surface
-              masks the name's ellipsis beneath it. right = 10px padding + 24px "+" + 4px gap. */}
+              masks the name's ellipsis beneath it. right = 24px "+" + 6px gap (relative to line 1). */}
           {isAdmin && (
-            <div className="absolute right-[38px] top-1.5 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
+            <div className="absolute right-[30px] top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
               <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
+            </div>
+          )}
+          {nameShown && !renaming && (
+            <div
+              id={tooltipId}
+              role="tooltip"
+              data-testid="column-header-tooltip"
+              className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs text-fg pointer-events-none"
+            >
+              {tooltipLines.map((line, i) => <p key={i} className={i === 0 ? "font-semibold break-words" : "text-fg-secondary"}>{line}</p>)}
             </div>
           )}
         </div>
 
         {renameError && (
-          <p className="mt-1 pl-[18px] text-xs text-danger" role="alert">{renameError}</p>
+          <p className="absolute left-2.5 top-full mt-1 z-30 rounded bg-surface px-1 text-xs text-danger" role="alert">{renameError}</p>
         )}
 
-        {/* Meter (#2270): 3px, only when the column has a WIP limit. Column color while at or
-            under the limit, warning when over. role="meter" so the proportion is not color-only. */}
-        {hasLimit && (
+        {/* Meter (#2270): 3px. Column color while at or under the limit, warning when over. role="meter" so
+            the proportion is not color-only. #2926: the 3px slot is always reserved, so every header in a row
+            lines up whether or not its column has a WIP limit. */}
+        {hasLimit ? (
           <div
             role="meter"
             aria-label={`WIP in ${column.name}`}
@@ -465,7 +528,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             aria-valuenow={Math.min(cardCount, column.wip_limit!)}
             aria-valuetext={`${cardCount} of ${column.wip_limit}`}
             data-testid="column-meter"
-            className="mt-2 h-[3px] rounded-full bg-surface-active overflow-hidden"
+            className="mt-0.5 h-[3px] shrink-0 rounded-full bg-surface-active overflow-hidden"
           >
             <div
               data-testid="column-meter-fill"
@@ -473,66 +536,23 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               style={{ width: `${meterPct}%`, ...(overWip ? {} : { backgroundColor: column.color }) }}
             />
           </div>
+        ) : (
+          <div aria-hidden="true" className="mt-0.5 h-[3px] shrink-0" />
         )}
 
-        {/* Count line. No limit: "2 cards". Limit: "2 / 4", and "8 / 6 over" in warning text
-            when over. The word "over" (and the hard-limit glyph) keep it from being color-only.
-            It wraps rather than truncates in a narrow column, so "N unmet" is never cut (#2656). */}
-        <div className={`${hasLimit ? "mt-1.5" : "mt-1"} pl-[18px] flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums text-fg-secondary`}>
-          {overWip ? (
-            <span
-              data-testid="column-count"
-              className="font-semibold text-warning-on-tint"
-              title={hardWipEnforced ? "WIP hard limit — no override possible" : "Over WIP limit"}
-            >
-              {hardWipEnforced && <span aria-hidden="true">⛔ </span>}
-              {cardCount} / {column.wip_limit} over
-            </span>
-          ) : hasLimit ? (
-            <span
-              data-testid="column-count"
-              title={cardCount === column.wip_limit ? `Column is at its WIP limit (${cardCount}/${column.wip_limit})` : "Cards in column"}
-            >
-              {cardCount} / {column.wip_limit}
-            </span>
-          ) : (
-            <span data-testid="column-count" title="Cards in column">{cardCountLabel}</span>
-          )}
-          {/* #2892: a column with a weight limit always reads "Weight 13 / 13"; the warning tone is for over. */}
-          {column.weight_limit !== null && (
-            <span data-testid="column-weight" className={overWeight ? "font-semibold text-warning-on-tint" : "text-fg-secondary"} title={overWeight ? "Over weight budget" : "Weight in column"}>
-              Weight {totalWeight} / {column.weight_limit}
-            </span>
-          )}
-          {entryUnmet > 0 && (
-            <span data-testid="column-entry-unmet" className="whitespace-nowrap font-semibold text-warning-on-tint" title="Cards that don't meet this column's entry requirements">
-              {entryUnmet} unmet
-            </span>
-          )}
-        </div>
-        {/* Entry requirements line (#2656): mode by glyph, shape and color
-            together (the settings MARKER), lanes after it. */}
-        {entryLine && (
-          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary">
-            <span aria-hidden="true" className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls}`}>{MARKER[entryLine.mode].glyph}</span>
-            <span aria-hidden="true" className="min-w-0 break-words">{entryLine.text}</span>
-            <span className="sr-only">
-              {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
-            </span>
-          </p>
-        )}
-
-        {/* Split stage (#2278, #2386, #2531): its own row so the dividers line up with the lane's. Each cell shows its full name (it wraps, never clamped, #2747) above its count; working cells show the bare count, the last "N waiting". The "Doing: 5 working" sentence stays for assistive tech and the visual pieces are aria-hidden. */}
+        {/* Split stage (#2278, #2386, #2531): the sub-column line (#2926), one line of `<Name> <count>` or
+            `<Name> N waiting`, names truncated with the full name in the cell's title. The dividers line up with
+            the lane's. The "Doing: 5 working" sentence stays for assistive tech; the visual pieces are aria-hidden. */}
         {(() => {
           const cells = subColumnCounts(column, cards);
           if (!showSubColumns || cells.length === 0) return null;
           return (
-            <div data-testid="column-sub-counts" className="mt-1.5 grid text-fg-secondary" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+            <div data-testid="column-sub-counts" className="mt-1 h-4 grid text-xs leading-4 text-fg-secondary" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
               {cells.map((cell, i) => (
-                <div key={`${i}-${cell.name}`} data-testid="column-sub-count" className={`flex min-w-0 flex-col px-1.5 first:pl-0 last:pr-0 text-xs ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}>
+                <div key={`${i}-${cell.name}`} data-testid="column-sub-count" title={cell.name} className={`flex min-w-0 items-baseline gap-1 px-1.5 first:pl-0 last:pr-0 ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}>
                   <span className="sr-only">{`${cell.name}: ${cell.count} ${cell.state}`}</span>
-                  <span aria-hidden="true" title={cell.name} className="break-words font-semibold text-fg-secondary">{cell.name}</span>
-                  <span aria-hidden="true" className="tabular-nums text-fg-secondary">
+                  <span aria-hidden="true" className="min-w-0 truncate font-semibold text-fg-secondary">{cell.name}</span>
+                  <span aria-hidden="true" className="shrink-0 tabular-nums text-fg-secondary">
                     {cell.state === "waiting" ? `${cell.count} waiting` : <span className="font-semibold">{cell.count}</span>}
                   </span>
                 </div>
