@@ -103,6 +103,15 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
 | Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones |
 
+#### Next action
+
+*Added in 1.3.* The card panel shows a **Next action**: what happens next on this card. Anyone who can edit the card can type one (up to 200 characters); it shows as plain text and every change is in the card's history. When nobody has typed one, the panel shows, first match wins:
+
+1. the first open checklist item, items assigned to the card's owner first, then by due date;
+2. the first open child card, on this board or a child board, by due date.
+
+A line under the value says where it came from (for example "checklist item 4 of 7 · Jae · due Dec 4"). If the child cards are on a board you can't open, the panel reads "Linked card you can't open" and names nothing. Next actions planned per dimension stay in the dimension panel and are not part of this chain.
+
 ### Card peek
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>

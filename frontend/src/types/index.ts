@@ -1097,6 +1097,10 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /** #2893: the typed "Next action" (max 200), `""` when none was typed. The opened card falls back to the
+   *  first open checklist item, then the first open child card (`nextAction.ts`). Optional so pre-1.3 fixtures
+   *  type-check; never on the share payload. */
+  next_action?: string;
   /** #2656: when the card was overridden past its current column's entry
    *  requirements (Block column, `force`: an admin or the eligible assignee) during its current visit there, or null. Read-only; drives the face's
    *  "Overridden · N unmet". Optional so pre-1.3 fixtures type-check; never on the share payload. */

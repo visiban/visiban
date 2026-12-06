@@ -1,0 +1,151 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { BoardUser, CardChecklistItem, CardChildRow, CardChildrenRead } from "../types";
+import {
+  NEXT_ACTION_RULE,
+  firstOpenChecklistItem,
+  nextActionSourceLine,
+  resolveNextAction,
+} from "../components/Card/nextAction";
+import { NextActionPanel } from "../components/Card/NextActionPanel";
+import { LINKED_CARD_HIDDEN } from "../components/Card/cardParent";
+
+const user = (id: number, name: string) => ({ id, username: name, display_name: name }) as unknown as BoardUser;
+
+const item = (id: number, over: Partial<CardChecklistItem> = {}): CardChecklistItem => ({
+  id,
+  text: `Item ${id}`,
+  is_checked: false,
+  position: id,
+  created_by: null,
+  assignee: null,
+  due_date: null,
+  ...over,
+});
+
+const child = (id: number, over: Partial<CardChildRow> = {}): CardChildRow =>
+  ({ id, title: `Child ${id}`, column_id: 1, column_name: "Doing", archived: false, position: id, due_date: null, ...over }) as CardChildRow;
+
+const children = (rows: CardChildRow[], over: Partial<CardChildrenRead> = {}): CardChildrenRead =>
+  ({
+    count: rows.length,
+    visible: true,
+    offset: 0,
+    limit: 50,
+    results: rows,
+    board: { columns: [{ id: 1, is_done: false }, { id: 9, is_done: true }] },
+    ...over,
+  }) as unknown as CardChildrenRead;
+
+describe("resolveNextAction (#2893)", () => {
+  it("prefers the typed value over everything", () => {
+    const a = resolveNextAction({ typed: "  Call Jae ", checklist: [item(1)], ownerId: 1, children: children([child(1)]) });
+    expect(a).toEqual({ kind: "typed", text: "Call Jae" });
+    expect(nextActionSourceLine(a)).toBe("typed by the owner");
+  });
+
+  it("falls back to the owner's open checklist item first, then by due date", () => {
+    const items = [
+      item(1, { is_checked: true, assignee: user(7, "Jae") }),
+      item(2, { due_date: "2026-12-01" }),
+      item(3, { assignee: user(7, "Jae"), due_date: "2026-12-09" }),
+      item(4, { assignee: user(7, "Jae"), due_date: "2026-12-04" }),
+    ];
+    const a = resolveNextAction({ typed: "", checklist: items, ownerId: 7, children: null });
+    expect(a.kind).toBe("checklist");
+    if (a.kind !== "checklist") return;
+    expect(a.item.id).toBe(4);
+    expect(nextActionSourceLine(a)).toBe("checklist item 4 of 4 · Jae · due Dec 4");
+  });
+
+  it("orders by due date (no date last) when the owner has no items", () => {
+    const items = [item(1), item(2, { due_date: "2026-12-05" })];
+    expect(firstOpenChecklistItem(items, null)?.id).toBe(2);
+    expect(firstOpenChecklistItem([item(1, { is_checked: true })], null)).toBeNull();
+  });
+
+  it("falls back to the first open child by due date, skipping done and archived", () => {
+    const rows = [
+      child(1, { column_id: 9, due_date: "2026-11-01" }),
+      child(2, { archived: true, due_date: "2026-11-02" }),
+      child(3, { due_date: "2026-12-10" }),
+      child(4, { due_date: "2026-12-03" }),
+    ];
+    const a = resolveNextAction({ typed: "", checklist: [], ownerId: null, children: children(rows) });
+    expect(a).toMatchObject({ kind: "child", text: "Child 4" });
+    expect(nextActionSourceLine(a)).toBe("child card · Doing · due Dec 3");
+  });
+
+  it("names no child on a board the viewer cannot open", () => {
+    const a = resolveNextAction({
+      typed: "",
+      checklist: [],
+      ownerId: null,
+      children: children([], { count: 2, visible: false }),
+    });
+    expect(a).toEqual({ kind: "hidden-child", text: LINKED_CARD_HIDDEN });
+  });
+
+  it("is none with no source, and with only closed children", () => {
+    expect(resolveNextAction({ typed: undefined, checklist: [], ownerId: null, children: undefined })).toEqual({ kind: "none" });
+    const closed = children([child(1, { column_id: 9 })]);
+    expect(resolveNextAction({ typed: "", checklist: [], ownerId: null, children: closed })).toEqual({ kind: "none" });
+    expect(nextActionSourceLine({ kind: "none" })).toBeNull();
+  });
+});
+
+describe("NextActionPanel (#2893)", () => {
+  it("shows the value as plain text, the source and the rule", () => {
+    render(<NextActionPanel action={{ kind: "typed", text: "https://example.com" }} typed="https://example.com" canEdit={false} onSave={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Next action" })).toBeInTheDocument();
+    expect(screen.getByText("https://example.com").closest("a")).toBeNull();
+    expect(screen.getByText(NEXT_ACTION_RULE)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("viewers see Not set and no controls", () => {
+    render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} onSave={vi.fn()} onCheckItem={vi.fn()} />);
+    expect(screen.getByText("Not set")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("an editor types one and saves it on Enter", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "Type one" }));
+    const input = screen.getByRole("textbox", { name: "Next action" });
+    expect(input).toHaveAttribute("maxLength", "200");
+    fireEvent.change(input, { target: { value: " Draft the plan " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("Draft the plan"));
+  });
+
+  it("Escape cancels without saving, and a failed save says so", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error("boom"));
+    render(<NextActionPanel action={{ kind: "typed", text: "Old" }} typed="Old" canEdit onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.blur(input);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save the next action. Please try again.");
+  });
+
+  it("ticks the checklist item it came from", () => {
+    const onCheckItem = vi.fn();
+    const it3 = item(3, { text: "Write tests" });
+    render(
+      <NextActionPanel action={{ kind: "checklist", text: "Write tests", item: it3, index: 3, total: 5 }} typed="" canEdit onSave={vi.fn()} onCheckItem={onCheckItem} />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark done: Write tests" }));
+    expect(onCheckItem).toHaveBeenCalledWith(3);
+    expect(screen.getByText("checklist item 3 of 5")).toBeInTheDocument();
+  });
+
+  it("shows Loading while sources settle", () => {
+    render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} loading onSave={vi.fn()} />);
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+});

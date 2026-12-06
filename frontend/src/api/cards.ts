@@ -5,6 +5,8 @@ import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedField
 export interface CardPatch {
   title?: string;
   description?: string;
+  /** #2893: the typed Next action; "" clears it. */
+  next_action?: string;
   priority?: Priority;
   due_date?: string | null;
   assignee_id?: number | null;
