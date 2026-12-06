@@ -12,7 +12,7 @@
  * (http://localhost:8000 in dev, any host in CI).
  */
 
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { USER, BOARD_FULL, BOARD_LIST_ITEM, SITE_CONFIG, AUTH_PROVIDERS } from './fixtures/board'
 
 export async function routeAuth(page: Page): Promise<void> {
@@ -40,6 +40,9 @@ export async function routeAuth(page: Page): Promise<void> {
   await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, results: [BOARD_LIST_ITEM] }) }),
   )
+  // The create-board dialog's reads (#2882): empty, so it shows its own empty state.
+  await page.route('**/api/v1/boards/templates/', emptyJson([]))
+  await page.route('**/api/v1/boards/samples/', emptyJson([]))
   // Upstream/downstream pairs for the drawer and switcher (#2643). The shell fetches this on every mount;
   // unmocked, a local dev stack on :8000 answers 401 and the app signs the test out (#2530, #2533).
   // A spec that wants pairs registers its own route after routeAuth() (the latest registration wins).
@@ -56,7 +59,83 @@ export async function routeAuth(page: Page): Promise<void> {
   )
 }
 
+const emptyJson = (body: unknown) => (route: Route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+const EMPTY_PAGE = { count: 0, next: null, previous: null, results: [] }
+
+/**
+ * Empty answers for the board and card reads a spec reaches without caring about them (#2882). They
+ * replaced the REFUSED_READS allowlist in fixtures/test.ts: unmocked, each read left the page (refused
+ * in CI, a 401 sign-out against a local dev stack on :8000), and the allowlist hid a spec that forgot
+ * one. Playwright runs the most recently registered matching route first, so a spec that wants rows
+ * registers its own route after routeBoard() and wins. Called from routeBoard(), first, so every
+ * route below it also wins over these.
+ */
+async function routeEmptyBoardReads(page: Page, board: { id: number; cards: Array<{ id: number }> }): Promise<void> {
+  const base = `/api/v1/boards/${board.id}`
+  const tail = (re: string) => new RegExp(`${base}/${re}(\\?.*)?$`)
+  await page.route(tail('parent-boards/'), emptyJson({ results: [] }))
+  await page.route(tail('invite-links/'), emptyJson([]))
+  await page.route(tail('columns/'), emptyJson([]))
+  await page.route(tail('movements/'), emptyJson({ results: [], count: 0, offset: 0, page_size: 50 }))
+  await page.route(tail('export-history/'), emptyJson(EMPTY_PAGE))
+  await page.route(tail('metrics/parents/'), emptyJson({ term: null, term_plural: null, parents: [] }))
+  await page.route(
+    tail('children-view/'),
+    emptyJson({
+      board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 },
+      lanes: [],
+      rows: [],
+      child_boards: [],
+      next_cursor: null,
+    }),
+  )
+  await page.route(tail('children-setting-blockers/'), emptyJson({ child_cards: 0, parent_cards: 0, default_of: [] }))
+  await page.route(
+    tail('delete-impact/'),
+    emptyJson({ child_cards: 0, parent_boards: [], hidden_parent_boards: false, parent_cards: 0 }),
+  )
+  await page.route(
+    tail('webhooks/status/'),
+    emptyJson({
+      enabled: false,
+      dispatcher_last_run_at: null,
+      dispatcher_stale: false,
+      subscribable_event_types: [],
+      disable_after_failures: 10,
+      test_timeout_seconds: 10,
+    }),
+  )
+  // The card sheet's sub-reads. Lists are bare arrays, except the timeline and the children read.
+  const cardTail = (re: string) => new RegExp(`${base}/cards/\\d+/${re}(\\?.*)?$`)
+  for (const list of ['relations', 'blocks', 'comments', 'checklist', 'attachments']) {
+    await page.route(cardTail(`${list}/`), emptyJson([]))
+  }
+  await page.route(cardTail('timeline/'), emptyJson(EMPTY_PAGE))
+  await page.route(cardTail('children/'), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ count: 0, visible: true, offset: 0, limit: 20, results: [] }),
+        })
+      : route.fallback(),
+  )
+  // GET card: the board's own copy of it, so the sheet opens the card it was clicked on. A write
+  // falls through to the guard (and fails the spec unless the spec mocked it).
+  await page.route(new RegExp(`${base}/cards/(\\d+)/(\\?.*)?$`), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const id = Number(new URL(route.request().url()).pathname.match(/cards\/(\d+)\/$/)?.[1])
+    const card = board.cards.find((c) => c.id === id)
+    return card
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(card) })
+      : route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ detail: 'Not found.' }) })
+  })
+}
+
 export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> {
+  await routeEmptyBoardReads(page, board)
   await page.route(`**/api/v1/boards/${board.id}/full/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }),
   )

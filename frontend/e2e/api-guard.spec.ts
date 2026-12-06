@@ -13,3 +13,15 @@ test('a request that no mock answers fails the spec', async ({ page }) => {
   await page.goto('/login')
   await page.evaluate(() => fetch('/api/v1/not-mocked-2533/', { method: 'POST' }).catch(() => {}))
 })
+
+// #2882: the guard has no read allowlist any more. An unmocked GET fails a spec like a write does,
+// including the paths REFUSED_READS used to let through.
+test('an unmocked read fails the spec too', async ({ page }) => {
+  test.fail()
+  await page.route('**/api/v1/auth/user/', (route) => route.fulfill({ status: 401 }))
+  await page.route('**/api/v1/auth/site-config/', (route) => route.fulfill({ json: SITE_CONFIG }))
+  await page.route('**/api/v1/auth/providers/', (route) => route.fulfill({ json: AUTH_PROVIDERS }))
+  await page.route('**/api/v1/version/', (route) => route.fulfill({ json: { version: '1.1.0' } }))
+  await page.goto('/login')
+  await page.evaluate(() => fetch('/api/v1/boards/1/children-view/').catch(() => {}))
+})

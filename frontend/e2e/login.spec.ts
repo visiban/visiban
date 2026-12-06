@@ -14,6 +14,13 @@ test.describe('login flow', () => {
     await page.route('**/api/v1/version/', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: '1.1.0' }) }),
     )
+    // The dashboard's sidebar reads the boards list and the flow pairs once signed in (#2882).
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, results: [] }) }),
+    )
+    await page.route('**/api/v1/boards/flows/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ links: [] }) }),
+    )
     // After login succeeds the app fetches the user profile.
     // We intercept login first; on success, subsequent auth/user calls return the user.
     let loggedIn = false

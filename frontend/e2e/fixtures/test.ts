@@ -13,21 +13,6 @@ import { test as base, expect } from '@playwright/test'
 
 export * from '@playwright/test'
 
-/**
- * Reads that specs reach but do not care about. Each is answered here exactly as CI always answered
- * it (connection refused, so the app shows that section empty or failed), with the stack up or down.
- *
- * Do not add to this list for a new spec: mock the read with `page.route()` instead, and shorten the
- * list when a shared stub replaces an entry. Only GETs belong here; an unmocked write always fails.
- * Shrinking this list is tracked in #2882.
- */
-const REFUSED_READS = [
-  /^boards\/(flows|samples|templates)?\/?$/,
-  /^boards\/\d+\/(children-view|parent-boards|invite-links|metrics\/parents|movements|columns)\/$/,
-  /^boards\/\d+\/(children-setting-blockers|export-history|delete-impact|webhooks\/status)\/$/,
-  /^boards\/\d+\/cards\/\d+\/((timeline|relations|comments|checklist|blocks|attachments|children)\/)?$/,
-]
-
 export const test = base.extend<{ apiGuard: void }>({
   apiGuard: [
     async ({ context }, use) => {
@@ -37,9 +22,7 @@ export const test = base.extend<{ apiGuard: void }>({
         (url) => url.pathname.startsWith('/api/'),
         async (route) => {
           const request = route.request()
-          const path = new URL(request.url()).pathname.replace(/^\/api\/v1\//, '')
-          const refused = request.method() === 'GET' && REFUSED_READS.some((re) => re.test(path))
-          if (!refused) escaped.add(`${request.method()} ${request.url()}`)
+          escaped.add(`${request.method()} ${request.url()}`)
           await route.abort('connectionrefused')
         },
       )
