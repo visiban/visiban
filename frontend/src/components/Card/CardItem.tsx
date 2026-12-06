@@ -47,7 +47,7 @@ const EMPTY_DEFS: CustomFieldDefinition[] = [];
 
 interface Props {
   card: Card;
-  /** `{ peek: true }` (Shift+click, Shift+Enter, the Show summary button) asks for the read-only peek (#2358). */
+  /** `{ peek: true }` (Shift+click, Shift+Enter, the Summary button) asks for the read-only peek (#2358). */
   onClick?: (opts?: { peek?: boolean }) => void;
   overlay?: boolean;
   selected?: boolean;
@@ -312,7 +312,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // useDraggable must be called unconditionally (hook rules). When readOnly,
   // we do not attach its ref or event listeners so the card is non-draggable.
   // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
-  // Show summary, More actions, quick-edit chips and the MR/PR link, and a button's children are
+  // Summary, More actions, quick-edit chips and the MR/PR link, and a button's children are
   // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
   const draggable = useDraggable({ id: card.id, disabled: readOnly, attributes: { role: "group" } });
   const { attributes, listeners, setNodeRef, isDragging } = draggable;
@@ -351,7 +351,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     return { top: r.top, bottom: r.bottom, left: r.left };
   };
   const menuEnabled = !!onOpenMenu && !readOnly && !overlay;
-  // Title padding for the Show summary button follows the card, not the menu: BoardView drops
+  // Title padding for the Summary button follows the card, not the menu: BoardView drops
   // onOpenMenu while a sheet is open, and gating on it would re-wrap every title on open/close (#2358).
   const boardFace = !readOnly && (!!onClick || !!overlay);
   // The card's keys, as its accessible description (#2560): a group does not announce that it opens.
@@ -1222,7 +1222,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       )}
       <div id={bodyId} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {arrived && <span data-testid="card-arrival" className="mb-0.5 mr-1 inline-block text-xs font-semibold text-info">Moved</span>}
-        {/* The title keeps clear of the card-face overlay controls. Show summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
+        {/* The title keeps clear of the card-face overlay controls. Summary reserves pr-14 at fine pointers permanently, so hover never re-wraps the title; ⋯ reserves its width at coarse pointers only while shown. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
