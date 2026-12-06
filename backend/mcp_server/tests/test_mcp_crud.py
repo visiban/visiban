@@ -2364,3 +2364,47 @@ class BlockCardToolTests(CrudToolsTestCase):
         self.assertEqual(result["error"]["code"], "card_not_found")
         result = self._call("block_card", self.write_token, card_id=999999, reason="x")
         self.assertEqual(result["error"]["code"], "card_not_found")
+
+
+class WeightLimitsSwitchedOverMcpTests(CrudToolsTestCase):
+    """#2894: a swimlane that chose its own limit_enforcement enforces its
+    weight limit over MCP until the board's weight limits are switched to
+    card counts, and again once they are restored."""
+
+    def setUp(self):
+        super().setUp()
+        self.swimlane.weight_limit = 1
+        self.swimlane.wip_limit = 50
+        self.swimlane.limit_enforcement = "block"
+        self.swimlane.save(update_fields=["weight_limit", "wip_limit", "limit_enforcement"])
+        _make_card(self.column, self.swimlane, title="Already there")  # weight 1 of 1
+
+    def _apply(self, action):
+        from django.db import transaction
+
+        from boards.services import weight_limits
+        from boards.views._helpers import lock_board_row_or_404
+
+        with transaction.atomic():
+            board = lock_board_row_or_404(self.board, no_key=True)
+            weight_limits.apply(board, action=action, actor=self.user)
+
+    def _codes(self):
+        created = self._call(
+            "create_card", self.write_token, board_id=self.board.id,
+            column_id=self.column.id, swimlane_id=self.swimlane.id, title="New",
+        )
+        card = _make_card(self.column, self.other_swimlane, title="Mover")
+        moved = self._call(
+            "move_card", self.write_token, card_id=card.id, to_column_id=self.column.id,
+            to_swimlane_id=self.swimlane.id,
+        )
+        Card.objects.filter(title__in=["New", "Mover"]).delete()
+        return [r.get("error", {}).get("code") if isinstance(r, dict) else None for r in (created, moved)]
+
+    def test_switch_and_restore_over_mcp(self):
+        self.assertEqual(self._codes(), ["swimlane_weight_limit_exceeded"] * 2)
+        self._apply("card_counts")
+        self.assertEqual(self._codes(), [None, None])
+        self._apply("restore")
+        self.assertEqual(self._codes(), ["swimlane_weight_limit_exceeded"] * 2)
