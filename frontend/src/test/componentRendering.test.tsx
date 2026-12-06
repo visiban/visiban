@@ -642,9 +642,21 @@ describe('ColumnHeader', () => {
 
   it('shows the weight budget in warning text when over weight, alongside the count', () => {
     renderHeader({ weight_limit: 10, wip_limit: 5 }, cardsOf(2, 7))
-    expect(screen.getByTitle('Over weight budget')).toHaveTextContent('Weight 14/10')
+    expect(screen.getByTitle('Over weight budget')).toHaveTextContent('Weight 14 / 10')
     expect(screen.getByTitle('Over weight budget')).toHaveClass('text-warning-on-tint')
     expect(screen.getByTestId('column-count')).toHaveTextContent('2 / 5')
+  })
+
+  it('shows Weight n / limit whenever the column has a weight limit, neutral until over (#2892)', () => {
+    renderHeader({ weight_limit: 13 }, cardsOf(5, 8))
+    const w = screen.getByTestId('column-weight')
+    expect(w).toHaveTextContent('Weight 13 / 13')
+    expect(w).not.toHaveClass('text-warning-on-tint')
+  })
+
+  it('shows no weight text for a column without a weight limit (#2892)', () => {
+    renderHeader({ weight_limit: null }, cardsOf(5, 8))
+    expect(screen.queryByTestId('column-weight')).not.toBeInTheDocument()
   })
 
   it('shows "n / limit" at the limit regardless of the board at-limit opt-in', () => {

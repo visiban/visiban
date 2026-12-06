@@ -498,9 +498,10 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           ) : (
             <span data-testid="column-count" title="Cards in column">{cardCountLabel}</span>
           )}
-          {overWeight && (
-            <span className="font-semibold text-warning-on-tint" title="Over weight budget">
-              Weight {totalWeight}/{column.weight_limit}
+          {/* #2892: a column with a weight limit always reads "Weight 13 / 13"; the warning tone is for over. */}
+          {column.weight_limit !== null && (
+            <span data-testid="column-weight" className={overWeight ? "font-semibold text-warning-on-tint" : "text-fg-secondary"} title={overWeight ? "Over weight budget" : "Weight in column"}>
+              Weight {totalWeight} / {column.weight_limit}
             </span>
           )}
           {entryUnmet > 0 && (
