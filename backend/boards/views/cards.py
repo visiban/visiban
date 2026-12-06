@@ -38,6 +38,8 @@ from .. import broadcast as _broadcast
 from ..services.swimlane_team import default_assignee_id
 from ..services import card_extensions, card_links
 from ..services import cards as card_services
+from ..services import storage_budget
+from ..services.storage_budget import format_bytes as _format_bytes
 from ..services.notifications import (
     card_watcher_ids, create_notifications, notify_checklist_item_assigned, quoted_card_verb,
 )
@@ -218,14 +220,6 @@ def _attachment_quota_error(card_id, incoming_size):
         {"code": ATTACHMENT_QUOTA_EXCEEDED, "detail": detail},
         status=status.HTTP_400_BAD_REQUEST,
     )
-
-
-def _format_bytes(n):
-    """Whole MB below 1 GB, else GB to one decimal: for quota error messages."""
-    mb = 1024 * 1024
-    if n < 1024 * mb:
-        return f"{max(n // mb, 1)} MB" if n >= mb else f"{n} bytes"
-    return f"{n / (1024 * mb):.1f} GB".replace(".0 GB", " GB")
 
 
 # Error code of a refused over-quota upload (#2007).
@@ -2438,7 +2432,9 @@ class CardViewSet(viewsets.ModelViewSet):
             "against an allowlist and by magic bytes against the declared type. Since 1.3 a card holds "
             "at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` "
             "bytes (default 1 GiB), and uploads have their own per-user rate limit "
-            "(`ATTACHMENT_THROTTLE_UPLOAD_RATE`, default 120/hour)."
+            "(`ATTACHMENT_THROTTLE_UPLOAD_RATE`, default 120/hour). An operator may also cap the file bytes "
+            "stored on one board (`ATTACHMENT_MAX_BYTES_PER_BOARD`) and on the whole site "
+            "(`ATTACHMENT_MAX_BYTES_PER_INSTANCE`); both are off by default."
         ),
         methods=["POST"],
         request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={
@@ -2453,7 +2449,9 @@ class CardViewSet(viewsets.ModelViewSet):
                 description=(
                     "No file provided, file too large, file type not allowed, content that does not match "
                     "the declared type, or a per-card quota reached (`code`: `attachment_quota_exceeded`, "
-                    "since 1.3; nothing is stored)."
+                    "since 1.3; nothing is stored), or the board's or site's storage budget reached "
+                    "(`code`: `board_storage_quota_exceeded` or `instance_storage_quota_exceeded`, since 1.3; "
+                    "nothing is stored)."
                 ),
                 response=inline_serializer(
                     name="CardAttachmentUploadError",
@@ -2551,6 +2549,12 @@ class CardViewSet(viewsets.ModelViewSet):
             over_quota = _attachment_quota_error(card.pk, file.size)
             if over_quota is not None:
                 return over_quota
+            # Per-board and instance-wide storage budgets (#2418), after the
+            # card lock (lock order: card row -> budget locks); the budget
+            # locks are held until this block commits the new row.
+            over_budget = storage_budget.storage_budget_refusal(board.id, file.size)
+            if over_budget is not None:
+                return Response(over_budget.as_body(), status=status.HTTP_400_BAD_REQUEST)
             filename = _sanitize_attachment_filename(file.name)
             title = (meta.validated_data.get("title") or "").strip() or None
             attachment = CardAttachment.objects.create(

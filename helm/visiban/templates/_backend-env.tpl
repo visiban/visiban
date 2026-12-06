@@ -142,6 +142,11 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
   value: {{ (hasKey $ctx.Values.backend.settings "attachmentMaxPerCard" | ternary $ctx.Values.backend.settings.attachmentMaxPerCard 100) | int64 | quote }}
 - name: ATTACHMENT_MAX_BYTES_PER_CARD
   value: {{ (hasKey $ctx.Values.backend.settings "attachmentMaxBytesPerCard" | ternary $ctx.Values.backend.settings.attachmentMaxBytesPerCard 1073741824) | int64 | quote }}
+- name: ATTACHMENT_MAX_BYTES_PER_BOARD
+  {{- /* #2418. hasKey, not `default`, as above; the fallback 0 (no limit) covers `--reuse-values` from a release without the key. */}}
+  value: {{ (hasKey $ctx.Values.backend.settings "attachmentMaxBytesPerBoard" | ternary $ctx.Values.backend.settings.attachmentMaxBytesPerBoard 0) | int64 | quote }}
+- name: ATTACHMENT_MAX_BYTES_PER_INSTANCE
+  value: {{ (hasKey $ctx.Values.backend.settings "attachmentMaxBytesPerInstance" | ternary $ctx.Values.backend.settings.attachmentMaxBytesPerInstance 0) | int64 | quote }}
 - name: COMMENT_MAX_PER_CARD
   {{- /* #2376. hasKey, not `default`, as for the attachment quotas: 0 (no limit) is a real value. */}}
   value: {{ (hasKey $ctx.Values.backend.settings "commentMaxPerCard" | ternary $ctx.Values.backend.settings.commentMaxPerCard 1000) | int64 | quote }}
