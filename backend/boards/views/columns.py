@@ -22,6 +22,7 @@ from .. import broadcast as _broadcast
 from ..models import Board, BoardMembership, Card, Column
 from ..permissions import SITE_ADMIN
 from ..serializers import ColumnSerializer, entry_requirements_prefetch as _entry_requirements_prefetch
+from ..services.setting_changes import record_commitment_column_lost
 from ..services.card_links import (
     announce_cards_removal, announce_child_board_shown_changed, announce_column_rollup_changed,
     column_rollup_state, CHILD_COLUMN_SHOWN_FIELDS,
@@ -153,6 +154,7 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 # a reorder would write the old position back.
                 serializer.instance.refresh_from_db()
                 old_name = serializer.instance.name
+                was_done = serializer.instance.is_done
                 # is_done buckets a child in its parent's rollup (#2500), so
                 # snapshot only when the body writes it; a rename or color edit
                 # costs nothing extra. (Position is rejected here: reorder.)
@@ -161,6 +163,10 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 )
                 shown_before = {f: getattr(serializer.instance, f) for f in CHILD_COLUMN_SHOWN_FIELDS}
                 column = serializer.save()
+                # A done column cannot be the commitment point, so marking it
+                # done makes the stored uid read as unset (#2968).
+                if column.is_done and not was_done:
+                    record_commitment_column_lost(board_id=board.pk, column=column, actor=self.request.user)
                 # One bounded, ids-only ping per parent board, on commit, and
                 # only when a child's bucket actually changed (#2500).
                 pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
@@ -239,6 +245,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
             )
             tracked = list(instance.stage_tracks.values_list("field_definition_id", flat=True))
             lock_track_fields([board_id], tracked)
+            record_commitment_column_lost(
+                board_id=board_id, column=instance, actor=self.request.user, skip_if_done=True,
+            )
             instance.delete()
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), self.request.user.id)
             pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
