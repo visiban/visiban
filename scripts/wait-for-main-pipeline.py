@@ -119,7 +119,7 @@ Environment
         requires the authenticated limit. It is also the only option for the
         private enterprise mirror, which receives every tag.
   MAIN_PIPELINE_GUARD_TIMEOUT_SECONDS (default 2700): total wait for the main
-      pipeline's jobs to finish. A main pipeline takes about 13 minutes.
+      pipeline's jobs to finish. A main pipeline takes about 30 minutes (2026-12).
   MAIN_PIPELINE_GUARD_NOT_FOUND_SECONDS (default 600): how long to wait for a
       main pipeline to exist at all before refusing. A tag on a commit that is
       not on main would otherwise hold a runner for the full timeout.

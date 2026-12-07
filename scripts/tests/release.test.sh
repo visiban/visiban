@@ -458,12 +458,12 @@ _main_running_case "a main pipeline still running after the default wait should 
 _main_running_case "RELEASE_MAIN_PIPELINE_TIMEOUT should set the wait" 3 RELEASE_MAIN_PIPELINE_TIMEOUT=25
 
 # A bad RELEASE_MAIN_PIPELINE_TIMEOUT is refused before anything runs: no branch, no glab call.
-for bad in 0 30m -1; do
+for bad in 0 30m -1 9223372036854775807; do
   make_e2e merged "$SCRIPT"
   E2E_ENV=("RELEASE_MAIN_PIPELINE_TIMEOUT=$bad")
   run_e2e
   E2E_ENV=()
-  if [ "$E2E_RC" -ne 0 ] && grep -q "RELEASE_MAIN_PIPELINE_TIMEOUT must be a positive whole number" <<<"$E2E_OUT" \
+  if [ "$E2E_RC" -ne 0 ] && grep -q "RELEASE_MAIN_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400" <<<"$E2E_OUT" \
      && [ ! -e "$E2E/state/calls" ] && [ -z "$(origin_tag)" ] \
      && [ -z "$(git -C "$E2E/repo" branch --list "$E2E_BRANCH")" ]; then
     pass=$((pass + 1))

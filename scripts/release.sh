@@ -265,8 +265,10 @@ MAIN_PIPELINE_POLL_SECONDS=10
 # than turning into a zero-length wait after the MR has merged.
 resolve_main_pipeline_timeout() {
   local v="${RELEASE_MAIN_PIPELINE_TIMEOUT:-$MAIN_PIPELINE_DEFAULT_TIMEOUT}"
-  if ! [[ "$v" =~ ^[0-9]+$ ]] || (( 10#$v == 0 )); then
-    echo "Error: RELEASE_MAIN_PIPELINE_TIMEOUT must be a positive whole number of seconds (got '$v')." >&2
+  # At most 6 digits before the arithmetic, so a huge value cannot overflow into a
+  # negative poll count (an instant "timeout" after the merge); capped at 24 hours.
+  if ! [[ "$v" =~ ^[0-9]{1,6}$ ]] || (( 10#$v == 0 || 10#$v > 86400 )); then
+    echo "Error: RELEASE_MAIN_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400 (got '$v')." >&2
     return 1
   fi
   echo "$((10#$v))"
@@ -902,6 +904,9 @@ dependencies:
   _to_case "main wait: negative is refused" -5 1 ""
   _to_case "main wait: fraction is refused" 1.5 1 ""
   _to_case "main wait: word is refused" 30m 1 ""
+  _to_case "main wait: 24 hours is allowed" 86400 0 86400
+  _to_case "main wait: over 24 hours is refused" 86401 1 ""
+  _to_case "main wait: an overflowing value is refused" 99999999999999999999 1 ""
   _to_case "main wait: empty means the default, like the other RELEASE_* variables" "" 0 2700
   out="$(print_finish_by_hand v1.2.0 0123456789abcdef /x/notes.md true 2>&1)"
   if [[ "$out" == *"git tag v1.2.0 0123456789abcdef && git push origin v1.2.0"* \
