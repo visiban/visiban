@@ -337,14 +337,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
         // #2926 — always compact: it fills the fixed-height header row (36px, 56px with a sub-column line),
         // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
-        className="relative min-w-0 box-border px-2.5 [@media(pointer:coarse)]:pl-11 [@media(pointer:coarse)]:pr-0 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
+        className="relative min-w-0 box-border px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
         data-no-pan
         onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
       >
         {/* Line 1 (#2926): collapse toggle, color dot, name, stats, policy, add card, kebab. Hovering it, or
             focusing the name, shows the tooltip with everything the line abbreviates. */}
         <div
-          className="relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0"
+          className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}

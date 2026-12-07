@@ -52,8 +52,10 @@ for (const role of ['admin', 'member'] as const) {
           const add = hdr.querySelector('[data-testid="column-add-card"]')!
           const a = add.getBoundingClientRect()
           const corners = (b: DOMRect, el: Element) => [[b.left + 2, b.top + 2], [b.right - 2, b.top + 2], [b.left + 2, b.bottom - 2], [b.right - 2, b.bottom - 2], [b.left + b.width / 2, b.top + b.height / 2]].every(([x, y]) => own(x, y, el))
+          const meter = hdr.querySelector('[data-testid="column-meter"]')?.getBoundingClientRect()
+          const stats = hdr.querySelector('[data-testid="column-stats"]')!.getBoundingClientRect()
           return {
-            n, nameW: nb.width, nameHit: !!nameHit && name.contains(nameHit),
+            n, meterGap: meter ? h.right - meter.right : null, statsGap: h.right - stats.right, nameW: nb.width, nameHit: !!nameHit && name.contains(nameHit),
             kebabW: k.width, kebabH: k.height, kebabInside: k.left >= h.left + 1, kebabOwns: corners(k, kebab),
             addW: a.width, addH: a.height, addInside: a.right <= h.right - 1, addOwns: corners(a, add),
           }
@@ -70,7 +72,17 @@ for (const role of ['admin', 'member'] as const) {
         expect(c.addH).toBeGreaterThanOrEqual(44)
         expect(c.addInside).toBe(true)
         expect(c.addOwns, `${c.n} "+" owns its box`).toBe(true)
+        // The header keeps its right padding: only the "+" line reaches the border (-mr-2.5), never the meter.
+        if (c.meterGap !== null) expect(c.meterGap, `${c.n} meter right gap`).toBeGreaterThanOrEqual(9)
       }
+    })
+
+    test('the kebab menu items are 44px tall', async ({ page }) => {
+      await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
+      const items = page.getByRole('menuitem')
+      const n = await items.count()
+      expect(n).toBeGreaterThan(0)
+      for (let i = 0; i < n; i++) expect((await items.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     })
 
     test('every x of each column separator gap in the top 44px resolves to the separator, never a header button', async ({ page }) => {
@@ -120,6 +132,50 @@ test.describe('touch column header layout, member kebab (#2843)', () => {
     await open(page, 'member')
     await page.getByRole('button', { name: 'Actions for column "Done"' }).click()
     await expect(page.getByRole('menuitem')).toHaveText(['Collapse column'])
+  })
+})
+
+test.describe('touch column header without "+" (#2843)', () => {
+  test.use({ ...galaxyTab, viewport: { width: 1280, height: 800 } })
+  test('stats keep the header padding when allow_card_creation is false', async ({ page }) => {
+    const noAdd = { ...COL_A, allow_card_creation: false }
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD, columns: [noAdd, COL_B, COL_C, ...EXTRA], current_user_role: 'member' as 'admin' } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD.id}`)
+    await expect(page.getByRole('button', { name: 'Actions for column "To Do"' })).toBeAttached({ timeout: 10_000 })
+    const r = await page.evaluate(() => {
+      const hdr = document.querySelector('button[aria-label=\'Actions for column "To Do"\']')!.closest('.group\\/col')!
+      return {
+        add: hdr.querySelector('[data-testid="column-add-card"]') !== null,
+        gap: hdr.getBoundingClientRect().right - hdr.querySelector('[data-testid="column-stats"]')!.getBoundingClientRect().right,
+      }
+    })
+    expect(r.add).toBe(false)
+    expect(r.gap).toBeGreaterThanOrEqual(9)
+  })
+})
+
+test.describe('touch "+" with two swimlanes is a 44px menu trigger (#2843)', () => {
+  test.use({ ...galaxyTab, viewport: { width: 1280, height: 800 } })
+  test('box, inset and hit-test', async ({ page }) => {
+    const lane2 = { ...BOARD_FULL.swimlanes[0], id: 99, uid: 'lane0000099x', name: 'Second lane', position: 1 }
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD, swimlanes: [...BOARD_FULL.swimlanes, lane2], current_user_role: 'admin' } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD.id}`)
+    await expect(page.getByTestId('board-header-row').getByRole('button', { name: 'Add card to Review' })).toBeAttached({ timeout: 10_000 })
+    const r = await page.evaluate(() => {
+      const add = document.querySelector('button[data-testid="column-add-card"][aria-label="Add card to Review"]')!
+      const hdr = add.closest('.group\\/col')!.getBoundingClientRect()
+      const b = add.getBoundingClientRect()
+      const own = ([x, y]: number[]) => document.elementFromPoint(x, y)?.closest('button') === add
+      const pts = [[b.left + 2, b.top + 2], [b.right - 2, b.top + 2], [b.left + 2, b.bottom - 2], [b.right - 2, b.bottom - 2], [b.left + b.width / 2, b.top + b.height / 2]]
+      return { w: b.width, h: b.height, gap: hdr.right - b.right, haspopup: add.getAttribute('aria-haspopup'), owns: pts.every(own) }
+    })
+    expect(r.haspopup).not.toBeNull()
+    expect(r.w).toBeGreaterThanOrEqual(44)
+    expect(r.h).toBeGreaterThanOrEqual(44)
+    expect(r.gap).toBeGreaterThanOrEqual(1)
+    expect(r.owns).toBe(true)
   })
 })
 

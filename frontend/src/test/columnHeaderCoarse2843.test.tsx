@@ -179,6 +179,13 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(plus.className).toContain('[@media(pointer:coarse)]:w-11')
     expect(plus.className).toContain('[@media(pointer:coarse)]:h-11')
     expect(screen.getByTestId('column-name').className).toContain('[@media(pointer:coarse)]:min-w-8')
-    expect(screen.getByTestId('column-header-line').parentElement!.className).toContain('[@media(pointer:coarse)]:pr-0')
+    expect(screen.getByTestId('column-header-line').className).toContain('[@media(pointer:coarse)]:-mr-2.5')
+    expect(screen.getByTestId('column-header-line').parentElement!.className).not.toContain('pr-0')
+  })
+
+  it('does not pull the line into the right padding when no "+" renders', () => {
+    stubCoarse(true)
+    renderHeader({})
+    expect(screen.getByTestId('column-header-line').className).not.toContain('-mr-2.5')
   })
 })
