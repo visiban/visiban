@@ -10,6 +10,7 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import {
   SECTION_GROUPS,
   SECTION_LABELS,
+  SETTINGS_INDEX,
   findSettings,
   settingKey,
   locateSettingTarget,
@@ -86,6 +87,8 @@ interface Props {
   bandSlots?: number;
   onClose: () => void;
   initialTab?: SettingsInitialSection;
+  /** #2931: highlight this setting on open, by its `SETTINGS_INDEX` target (mount-only, like `initialTab`; pair it with the matching `initialTab`). Unknown targets are ignored. */
+  initialSetting?: string;
   /** #1923: the column ⋮ "Entry requirements…" deep link selects this column (with `initialTab="rules"`). */
   initialEntryColumnId?: number;
   /** #863 — opened from a `webhook_disabled` notification: the Webhooks tab focuses the first webhook that was turned off automatically. */
@@ -261,7 +264,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -1196,7 +1199,11 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [jumpNotice, setJumpNotice] = useState("");
   const [findIndex, setFindIndex] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [pendingJump, setPendingJump] = useState<SettingEntry | null>(null);
+  // #2931: `initialSetting` seeds the jump once, on mount, so the same highlight
+  // effect that serves Find a setting serves a deep link.
+  const [pendingJump, setPendingJump] = useState<SettingEntry | null>(
+    () => (initialSetting ? SETTINGS_INDEX.find((e) => e.target === initialSetting) ?? null : null),
+  );
   const highlightTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(highlightTimerRef.current), []);
   const findResults = findSettings(findQuery, availableSections);
@@ -2104,10 +2111,11 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       ? <label htmlFor="commitment-column-select" className="text-sm text-fg">Cycle time starts at</label>
                       : <span className="text-sm text-fg">Cycle time starts at</span>}
                     <p id="commitment-column-help" className="text-xs text-fg-muted mt-0.5">
-                      Cycle time and age start when a card first reaches this column or a later one. The default starts them when a card first leaves the column it was created in.
+                      This column is the board's commitment point. Cycle time and age start when a card first reaches this column or a later one. The default starts them when a card first leaves the column it was created in.
                       {commitmentIsStale && " The chosen column was deleted or marked done, so the default applies; choose another column to set a new one."}
                     </p>
                     <p className="text-xs text-fg-muted mt-0.5">Changing it re-measures past cards too.</p>
+                    <p className="text-xs mt-1"><HelpLink topic="analytics.commitment-point" variant="text" /></p>
                   </div>
                   {isAdmin ? (
                     <SelectDropdown

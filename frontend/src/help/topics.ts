@@ -14,6 +14,7 @@
  * Area -> topic -> docs section (#2593). Surfaces: the heading that carries the link.
  *
  *   Analytics        analytics.definitions    features/flow-metrics#flow-metric-definitions (page title)
+ *                    analytics.commitment-point features/flow-metrics#commitment-point (Flow metrics hint, commitment popover)
  *                    analytics.bottleneck     features/analytics#bottleneck               (Bottleneck panel)
  *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics#flow-metrics (one per chart; analytics.flow-metrics kept)
  *                    analytics.how-work-flows features/analytics#how-work-flows           ("How work flows" panel heading)
@@ -67,6 +68,13 @@ export const HELP_TOPICS = {
     anchor: "flow-metric-definitions",
     subject: "flow metric definitions",
     summary: "What lead time, cycle time, dwell, age and throughput mean.",
+  },
+  "analytics.commitment-point": {
+    path: "features/flow-metrics/",
+    anchor: "commitment-point",
+    subject: "the commitment point",
+    summary: "The column where cycle time and age start.",
+    linkText: "What is a commitment point?",
   },
   "analytics.cycle-time": {
     path: "features/analytics/",

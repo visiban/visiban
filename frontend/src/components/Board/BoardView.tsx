@@ -2,6 +2,7 @@ import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
+import { resolveCommitmentColumn } from "../../utils/commitment";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
@@ -4207,6 +4208,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             customFields={board.custom_field_definitions}
             boardName={board.name}
             timeZone={board.time_zone}
+            commitmentColumnName={resolveCommitmentColumn(board.columns, board.commitment_column_uid)?.name ?? null}
             // The server 400s on an admin-only grouping field for a non-admin, so offer
             // exactly the fields the lane filter offers (same helper, same rule).
             // The lane filter's built-ins (#2336) are text, never a grouping field.

@@ -29,12 +29,16 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 
 **Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its last move and its release.
 
-**Commitment point <span class="vb-version" title="Added in 1.3">1.3+</span>.** A board admin can choose the column where cycle time starts, in **Board Settings** → **Rules & limits** → **Flow metrics** (or search **Find a setting** for "commitment point"). With one set, a card starts its cycle when it first reaches that column or any later column that is not done, and age follows. A card created in that column starts at once; a card that reaches done without passing it has no cycle time. Boards without one keep the definitions above. On such a board the charts and the API quote these instead:
+### Commitment point
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> A board admin can choose the column where cycle time starts, in **Board Settings** → **Rules & limits** → **Flow metrics** (or search **Find a setting** for "commitment point"). With one set, a card starts its cycle when it first reaches that column or any later column that is not done, and age follows. A card created in that column starts at once; a card that reaches done without passing it has no cycle time. Boards without one keep the definitions above. On such a board the charts and the API quote these instead:
 
 - **Cycle time (commitment point):** the time from a card's first entry into the board's commitment column, or a column after it that is not done, until its first entry into a done column. A card that reaches a done column first has no cycle time.
 - **Age (commitment point):** how long an in-progress card has been in progress: the time since it first entered the board's commitment column or a column after it, or since it last left a done column, whichever is later.
 
-Changing the commitment point re-measures the board's past, the same way marking a column done does.
+Changing the commitment point re-measures the board's past, the same way marking a column done does. Every change is recorded in the board's setting change history (who, when, and the old and new column), so a retrospective can tell when past numbers moved.
+
+Analytics says which rule a board uses: the cycle time and age panels show "Measured from {column}, the commitment point." when one is set, and "Measured from a card's first move out of the column it was created in." when none is (or when the chosen column was deleted or marked done).
 
 **Planned children <span class="vb-version" title="Added in 1.3">1.3+</span>.** A [planned child](child-cards.md#planned-children) waits for its parent on purpose, so the time it spends planned is not measured as flow. It still counts in WIP, because WIP counts cards, not time. While it is planned it has no dwell time, in **Current** or **In period**, and no age, so it is never stalled, never older than the 85th percentile of cycle time, and never listed by the MCP `aging_cards` tool. Once released it is measured from its release: a stay in a column that began earlier counts from the release, and a stay that ended before it does not count. The one exception is a block: a blocked planned child is still listed under Needs attention as blocked, because a block is a fact about the card, not a clock. Lead time and cycle time are unchanged: they run from creation and from the cycle start whatever the card's planned state. In a stage with sub-columns the same clip applies to each sub-column's time, so a sub-column the child left before its release has no sample from that visit; the sub-column card counts and blocked time still include it, as WIP and the column's blocked time do.
 
