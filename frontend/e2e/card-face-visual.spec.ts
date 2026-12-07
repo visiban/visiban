@@ -15,7 +15,7 @@ const ago = (d: number) => new Date(Date.parse(NOW) - d * DAY).toISOString()
 const FIRST = { ...CARD, title: 'First task', created_at: ago(1), last_moved_at: ago(1) }
 // Overdue, with a pinned label row and counts: the busiest face the fixtures have.
 const BUSY = { ...CARD_BUSY, due_date: '2026-04-01', created_at: ago(2), last_moved_at: ago(2) }
-// 45 idle days against the 7-day threshold: the 3x aging ring and its meter.
+// 45 idle days against the 7-day threshold: the 3x aging tint and its meter (no ring since #2911).
 const STALE = { ...CARD, id: 4, uid: 'card000004c', title: 'Stale task', position: 2, created_at: ago(60), last_moved_at: ago(45), is_stale: true }
 
 async function open(page: Page, density: 'comfortable' | 'standard' | 'dense', opts: { compact?: boolean; theme?: 'light' | 'dark'; extraColumns?: number } = {}) {

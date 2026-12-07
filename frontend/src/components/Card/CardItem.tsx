@@ -1277,7 +1277,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       onPointerUp={(e) => {
         const lp = longPress.current;
         longPress.current = null;
-        if (!lp || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
+        // peekAllowed again at release: the menu or the card sheet may have opened during the hold.
+        if (!lp || !peekAllowed || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
         longPressOpenedAt.current = Date.now();
         openPeekNow();
       }}

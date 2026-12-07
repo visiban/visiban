@@ -47,7 +47,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
-  // otherwise push the peek off the viewport. Hover-only: CardItem's hover
+  // otherwise push the peek off the viewport. Hover or touch long-press only: CardItem's hover
   // guard (#2508) closes it on scroll, blur, a key or a pointer outside.
   const top = useAnchoredPlacement(popoverRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
@@ -349,7 +349,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         if (refs > 0) parts.push(`${refs} link${refs === 1 ? "" : "s"}`);
         if (card.attachment_count > 0) parts.push(`${card.attachment_count} file${card.attachment_count === 1 ? "" : "s"}`);
         // MR/PR link (#352) — plain text, never a link: the peek is a hover
-        // tooltip, so an anchor here would be unreachable. At comfortable
+        // summary reached only by pointer or touch (any key closes it), so an anchor here would be unreachable by keyboard. At comfortable
         // density the card face shows the glyph only, so this is where the
         // ref itself becomes readable without opening the card.
         if (sections.pull_requests && card.external_ref) parts.push(`${PROVIDER_LABELS[card.external_ref.provider] ?? card.external_ref.provider} ${card.external_ref.ref}`);
@@ -372,13 +372,14 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
               : lastActivityText
             : "No activity yet"}
         </span>
-        <span className="text-fg-tertiary shrink-0">Shift+Enter to edit · Enter to open</span>
+        {/* A keyboard hint: noise on a coarse pointer, where the summary came from a long-press (#2920). */}
+        <span className="text-fg-tertiary shrink-0 [@media(pointer:coarse)]:hidden">Shift+Enter to edit · Enter to open</span>
         {onEdit && (
           <button
             type="button"
             data-testid="card-peek-edit"
             onClick={(e) => { e.stopPropagation(); onEdit(); }}
-            className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
+            className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
           >
             Edit
           </button>

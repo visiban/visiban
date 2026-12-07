@@ -32,7 +32,7 @@ async function openBoard(page: Page, { density, theme, cards = [PARENT] }: { den
   await page.goto(`/boards/${BOARD_FULL.id}`)
 }
 
-// #2923: the hover peek is a tooltip and carries no live region; the summary (Shift+click) announces count changes.
+// #2923: the hover peek (a non-modal dialog since #2920) carries no live region; the summary (Shift+click) announces count changes.
 const summaryFooter = (page: Page) => page.locator('[data-card-summary]').getByTestId('card-children-rollup')
 const footer = (page: Page) => page.locator('[data-card-peek]').getByTestId('card-children-rollup')
 async function openSummary(page: Page, title = PARENT.title) {
