@@ -4,7 +4,8 @@ import ChildrenModeView from '../components/Board/ChildrenModeView'
 import { ChildMovePopover } from '../components/Card/CardChildrenTab'
 import { DEFAULT_CHILDREN_OPTIONS } from '../utils/childrenMode'
 import { AxiosError, type AxiosResponse } from 'axios'
-import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
+import { DndContext, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
+import { dragSensorsDisabled } from '../hooks/useDragSensors'
 import { useChildrenDrag } from '../components/Board/useChildrenDrag'
 import { moveBlockedFromError } from '../utils/moveFailure'
 import type { ChildrenViewBoard, ChildrenViewRow } from '../types'
@@ -135,9 +136,30 @@ describe('useChildrenDrag drop (#2960)', () => {
     expect(hook.result.current.over).toBeNull()
   })
 
-  it('has no sensors when disabled (phone, Move open, moves paused)', () => {
-    expect(setup(makeBoard(), false).hook.result.current.sensors).toHaveLength(0)
-    expect(setup().hook.result.current.sensors.length).toBeGreaterThan(0)
+  it('disables every sensor when disabled (phone, Move open, moves paused), keeping the list (#2963)', () => {
+    const off = setup(makeBoard(), false).hook.result.current.sensors
+    const on = setup().hook.result.current.sensors
+    expect(on.length).toBeGreaterThan(0)
+    expect(off.map((s) => s.sensor)).toEqual(on.map((s) => s.sensor))
+    expect(dragSensorsDisabled(off)).toBe(true)
+    expect(dragSensorsDisabled(on)).toBe(false)
+  })
+
+  it('turning drag off and on under a real DndContext never makes React warn (#2963)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const cbs = { onMoved: vi.fn(), onNeedsReason: vi.fn(), onOverlayChange: vi.fn() }
+    function Grid({ enabled }: { enabled: boolean }) {
+      const drag = useChildrenDrag({ boards: new Map([[7, makeBoard()]]), currentUserId: 1, enabled, ...cbs })
+      return <DndContext sensors={drag.sensors} collisionDetection={drag.collisionDetection}><div /></DndContext>
+    }
+    try {
+      const { rerender } = render(<Grid enabled />)
+      rerender(<Grid enabled={false} />)
+      rerender(<Grid enabled />)
+      expect(errors.mock.calls.flat().join(' ')).not.toMatch(/changed size between renders/)
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('a drag in progress when moves are paused does not land, and says so (#2325)', () => {

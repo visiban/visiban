@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pointerWithin, useSensors, type Announcements, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
+import { pointerWithin, type Announcements, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { moveCard } from "../../api/cards";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import type { MoveBlockedError } from "../../hooks/useBoard";
@@ -25,7 +25,7 @@ interface Pending {
 interface Args {
   boards: ReadonlyMap<number, ChildrenViewBoard>;
   currentUserId: number | null;
-  /** False on phone, while the Move picker is open and while moves are paused: no sensors at all. */
+  /** False on phone, while the Move picker is open and while moves are paused: every sensor is disabled (#2963). */
   enabled: boolean;
   /** A move the server took: announce it, put focus back on the card and re-read. */
   onMoved: (child: ChildrenViewChild, column: CardChildrenColumn, rowId: number) => void;
@@ -47,9 +47,9 @@ const targetOf = (d: unknown) => (d as { current?: ChildDropTarget } | undefined
  * an entry is cleared only by a read that started after the move resolved, so the card never bounces back.
  */
 export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNeedsReason, onOverlayChange }: Args) {
-  const sensors = useDragSensors();
-  // An empty list, never `undefined`: DndContext falls back to its default pointer and keyboard sensors on undefined.
-  const noSensors = useSensors();
+  // Disabled sensors, never an empty list: swapping 2 entries for 0 made React warn that DndContext's effect
+  // dependencies changed size (#2963). Never `undefined` either: DndContext falls back to its default sensors.
+  const sensors = useDragSensors({ enabled });
   const [active, setActive] = useState<ChildDragSource | null>(null);
   const [over, setOver] = useState<ChildDropTarget | null>(null);
   const [pending, setPending] = useState<ReadonlyMap<number, Pending>>(new Map());
@@ -57,7 +57,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const reads = useRef(0);
   const cb = useRef({ onMoved, onNeedsReason, onOverlayChange });
   cb.current = { onMoved, onNeedsReason, onOverlayChange };
-  // Read at drop time: swapping to the empty sensor list does not cancel a drag already in progress (#2325).
+  // Read at drop time: disabling the sensors does not cancel a drag already in progress (#2325).
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
@@ -180,8 +180,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   }), [boards, columnName, currentUserId]);
 
   return {
-    // The sensor array's length changes (2 vs 0) as drag toggles; the React warning that causes is tracked in #2963.
-    sensors: enabled ? sensors : noSensors,
+    sensors,
     enabled,
     collisionDetection: pointerWithin,
     onDragStart, onDragOver, onDragEnd, onDragCancel, announcements,

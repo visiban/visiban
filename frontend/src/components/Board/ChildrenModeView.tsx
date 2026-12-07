@@ -481,7 +481,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
 
   const boards = useMemo(() => new Map((head?.child_boards ?? []).map((b) => [b.id, b])), [head]);
 
-  // Drag and drop (#2960): no sensors on phone, while the Move picker is open, or while moves are paused (the grid's gate).
+  // Drag and drop (#2960): sensors disabled on phone, while the Move picker is open, or while moves are paused (the grid's gate).
   const drag = useChildrenDrag({
     boards,
     currentUserId,
