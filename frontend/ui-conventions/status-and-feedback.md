@@ -132,6 +132,7 @@ When surfacing a feature that users may not discover on their own, use a static 
 - **Dismissal trigger:** first intentional click/activation of the associated button — not hover (hover is passive and transient)
 - **Persistence:** use `user:prefs:{pref-name}` localStorage key with `false` as the "unseen" default (show dot); `true` means seen (hide dot). Follow the try/catch + fallback pattern in `useExportSeenPref.ts`
 - **No animation** — no pulsing, no fade-in. A static dot is sufficient and avoids motion-sensitivity concerns
+- **Session-scoped exception (#2927):** the Board ▾ first-collapse ring and its "Tabs and board actions moved here" note are stored in `sessionStorage`, not `user:prefs:*` localStorage, because the collapse re-teaches itself on each visit (owner design, canvas Stack 5d). It is a static `ring-[3px] ring-primary-emphasis` plus a `role="note"` callout, never pulsing, cleared when the menu opens or the row expands; reads and writes are wrapped in try/catch and blocked storage counts as seen. See shell-and-navigation.md § Tabs row collapse
 - **Gate it on the same condition as the button** — if the button is hidden for viewers (`canEdit && onMoveCard`), the dot must be hidden too
 
 ## Mode indicator banners
