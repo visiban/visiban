@@ -1,0 +1,191 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import ColumnHeader from '../components/Board/ColumnHeader'
+import type { Column, ColumnPolicy } from '../types'
+
+// Touch column header layout (#2843): at a coarse pointer the Policy button and the collapse chevron
+// become items of a 44px kebab in the header's left padding slot.
+
+vi.mock('../api/boards', () => ({ updateColumn: vi.fn() }))
+
+const POLICY: ColumnPolicy = { v: 1, entry: ['Has an owner', 'Tests pass', 'Spec linked'], done: ['Reviewed', 'Docs updated'], mode: 'confirm' }
+const SUMMARY = '3 entry criteria, 2 done criteria'
+
+function makeColumn(overrides: Partial<Column> = {}): Column {
+  return {
+    id: 10, uid: 'coluid000001', name: 'Review', position: 1, color: '#3B82F6',
+    wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false,
+    policy: null,
+    ...overrides,
+  }
+}
+
+function stubCoarse(coarse: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: coarse && query === '(pointer: coarse)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia
+}
+
+function baseProps(over: Partial<React.ComponentProps<typeof ColumnHeader>> = {}): React.ComponentProps<typeof ColumnHeader> {
+  return {
+    column: makeColumn({ policy: POLICY }), cards: [], boardId: 1, isAdmin: true,
+    onColumnUpdated: vi.fn(), onRequestDelete: vi.fn(),
+    collapsed: false, onToggleCollapse: vi.fn(),
+    ...over,
+  }
+}
+
+function renderHeader(over: Partial<React.ComponentProps<typeof ColumnHeader>> = {}) {
+  const props = baseProps(over)
+  const utils = render(<ColumnHeader {...props} />)
+  return { props, ...utils }
+}
+
+const KEBAB = 'Actions for column "Review"'
+async function openKebab(user: ReturnType<typeof userEvent.setup>) {
+  const trigger = screen.getByRole('button', { name: KEBAB })
+  await user.click(trigger)
+  return trigger
+}
+function itemLabels() {
+  return within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent?.trim())
+}
+
+beforeEach(() => { vi.clearAllMocks() })
+afterEach(() => {
+  Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+})
+
+describe('ColumnHeader touch layout (#2843)', () => {
+  it('keeps the fine-pointer tree: Policy button, chevron, four kebab items', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    expect(screen.getByRole('button', { name: `Column policy for Review: ${SUMMARY}` })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Collapse column Review' })).toBeInTheDocument()
+    expect(screen.queryByTestId('column-kebab-coarse')).toBeNull()
+    await openKebab(user)
+    expect(itemLabels()).toEqual(['Rename', 'Edit settings…', 'Stage settings…', 'Delete column'])
+  })
+
+  it('coarse admin with a policy: kebab holds Column policy and Collapse, no Policy or chevron button', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader()
+    expect(screen.queryByRole('button', { name: /^Column policy for/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Collapse column/ })).toBeNull()
+    const wrapper = screen.getByTestId('column-kebab-coarse')
+    expect(wrapper).toHaveAttribute('data-has-policy', 'true')
+    const trigger = screen.getByRole('button', { name: KEBAB })
+    const desc = document.getElementById(trigger.getAttribute('aria-describedby')!)
+    expect(desc).toHaveTextContent(`Column policy: ${SUMMARY}`)
+    await user.click(trigger)
+    expect(itemLabels()).toEqual(['Column policy', 'Collapse column', 'Rename', 'Edit settings…', 'Stage settings…', 'Delete column'])
+  })
+
+  it('coarse admin without a policy: Add policy item, no description', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader({ column: makeColumn() })
+    const trigger = screen.getByRole('button', { name: KEBAB })
+    expect(trigger).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByTestId('column-kebab-coarse')).not.toHaveAttribute('data-has-policy')
+    await user.click(trigger)
+    expect(itemLabels()).toEqual(['Collapse column', 'Rename', 'Edit settings…', 'Add policy…', 'Stage settings…', 'Delete column'])
+  })
+
+  it('coarse non-admin with a policy: Column policy and Collapse only', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader({ isAdmin: false })
+    await openKebab(user)
+    expect(itemLabels()).toEqual(['Column policy', 'Collapse column'])
+  })
+
+  it('coarse non-admin without a policy: Collapse only', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader({ isAdmin: false, column: makeColumn() })
+    await openKebab(user)
+    expect(itemLabels()).toEqual(['Collapse column'])
+  })
+
+  it('Column policy opens the dialog; Escape closes it with focus on the kebab', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader({ isAdmin: false })
+    const trigger = await openKebab(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Column policy' }))
+    expect(screen.getByRole('dialog', { name: 'Column policy for Review' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Column policy for Review' })).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('Edit policy from the popover opens the Policy tab and focus returns to the kebab on close', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    renderHeader()
+    const trigger = await openKebab(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Column policy' }))
+    await user.click(screen.getByRole('button', { name: /edit policy/i }))
+    const modal = await screen.findByRole('dialog', { name: /edit column/i })
+    expect(modal).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(trigger).toHaveFocus()
+  })
+
+  it('Collapse calls onToggleCollapse once and a fresh inline callback does not refocus the open menu', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn() })
+    await openKebab(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Collapse column' }))
+    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
+
+    await openKebab(user)
+    const item = screen.getByRole('menuitem', { name: 'Collapse column' })
+    item.focus()
+    const fresh = vi.fn()
+    rerender(<ColumnHeader {...props} onToggleCollapse={fresh} />)
+    expect(item).toHaveFocus()
+    await user.click(item)
+    // The menu memo omits onToggleCollapse; the ref must route the call to the latest callback.
+    expect(fresh).toHaveBeenCalledTimes(1)
+    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
+  })
+
+  it('a policy cleared while the popover is open closes it and the menu offers Add policy…', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader()
+    await openKebab(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Column policy' }))
+    expect(screen.getByRole('dialog', { name: 'Column policy for Review' })).toBeInTheDocument()
+    rerender(<ColumnHeader {...props} column={makeColumn()} />)
+    expect(screen.queryByRole('dialog', { name: 'Column policy for Review' })).toBeNull()
+    await user.keyboard('{Escape}')
+    await openKebab(user)
+    expect(itemLabels()).toContain('Add policy…')
+  })
+
+  it('pins the coarse sizing classes', () => {
+    stubCoarse(true)
+    renderHeader({ onAddCard: vi.fn() })
+    const plus = screen.getByTestId('column-add-card')
+    expect(plus.className).toContain('[@media(pointer:coarse)]:w-11')
+    expect(plus.className).toContain('[@media(pointer:coarse)]:h-11')
+    expect(screen.getByTestId('column-name').className).toContain('[@media(pointer:coarse)]:min-w-8')
+    expect(screen.getByTestId('column-header-line').className).toContain('[@media(pointer:coarse)]:-mr-2.5')
+    expect(screen.getByTestId('column-header-line').parentElement!.className).not.toContain('pr-0')
+  })
+
+  it('does not pull the line into the right padding when no "+" renders', () => {
+    stubCoarse(true)
+    renderHeader({})
+    expect(screen.getByTestId('column-header-line').className).not.toContain('-mr-2.5')
+  })
+})
