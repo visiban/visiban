@@ -523,7 +523,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 type="button"
                 ref={renameTriggerRef}
                 data-testid="column-name"
-                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
