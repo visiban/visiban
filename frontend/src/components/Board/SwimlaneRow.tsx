@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useId, useMemo, type ReactNode } from "react";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import SeparatorPlus from "./SeparatorPlus";
+import CommitmentBar from "./CommitmentBar";
 import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useSortable } from "@dnd-kit/sortable";
@@ -110,6 +111,12 @@ interface Props {
   /** Which column separator index (0-based from left) is currently hovered — for full-height highlight. */
   hoveredSepIndex?: number | null;
   onSepHoverChange?: (idx: number | null) => void;
+  /**
+   * #2931 — index of the separator left of the commitment column (the column's index in
+   * `columns`), or null for none (unset, stale, done, or the column is hidden). A number, not
+   * the column, so the row's props stay referentially stable.
+   */
+  commitmentSepIndex?: number | null;
   minHeight?: number;
   setSwimlaneHeight?: (h: number) => void;
   density?: CardDensity;
@@ -199,7 +206,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -757,8 +764,10 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               <div className={`w-px self-stretch transition-colors ${sepHighlighted ? "bg-info/50" : "bg-surface-active/70"}`} />
               <div className={`flex-1 transition-colors ${sepHighlighted ? "bg-info/5" : "bg-sunken/70"}`} />
               <div className={`w-px self-stretch transition-colors ${sepHighlighted ? "bg-info/50" : "bg-surface-active/70"}`} />
+              {commitmentSepIndex === colIdx && <CommitmentBar />}
               {isAdmin && onInsertColumn && sepHighlighted && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                // z-[2]: above the commitment bar (z-[1]) at the track's center (#2931).
+                <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
                   <SeparatorPlus className="text-xs" />
                 </div>
               )}

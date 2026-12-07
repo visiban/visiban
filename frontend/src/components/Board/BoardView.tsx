@@ -3420,6 +3420,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
   );
   const gridTemplate = useMemo(() => boardGridTemplate(gridTracks), [gridTracks]);
+  // #2931 — the commitment point's edge bar sits in the separator LEFT of the commitment column,
+  // whose index in the full column list is also that separator's index (0 = the outer gutter, so
+  // the first column needs no special case). Resolved from the FULL `board.columns`, so a stale uid
+  // or a done column draws nothing; a column the viewer hid draws nothing either (its 40px stub is
+  // not the column). A number, so SwimlaneRow's props stay stable.
+  const commitmentSepIndex = useMemo(() => {
+    const anchor = resolveCommitmentColumn(board.columns, board.commitment_column_uid);
+    if (!anchor || hiddenColumnIds.has(anchor.id)) return null;
+    return board.columns.findIndex((c) => c.id === anchor.id);
+  }, [board.columns, board.commitment_column_uid, hiddenColumnIds]);
   const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks), [gridTracks]);
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
@@ -4929,6 +4939,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               sepIndex={0}
               hoveredSepIndex={hoveredSepIndex}
               onSepHoverChange={setHoveredSepIndex}
+              commitment={commitmentSepIndex === 0}
             />
 
             <SortableContext items={board.columns.map((c) => `col:${c.id}`)} strategy={horizontalListSortingStrategy}>
@@ -4972,6 +4983,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     sepIndex={idx + 1}
                     hoveredSepIndex={hoveredSepIndex}
                     onSepHoverChange={setHoveredSepIndex}
+                    commitment={commitmentSepIndex === idx + 1}
                   />
                 </React.Fragment>
               ))}
@@ -5050,6 +5062,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       }}
                       hoveredSepIndex={hoveredSepIndex}
                       onSepHoverChange={setHoveredSepIndex}
+                      commitmentSepIndex={commitmentSepIndex}
                       minHeight={viewPrefs.swimlaneHeights[swimlane.id]}
                       setSwimlaneHeight={(h) => setSwimlaneHeight(swimlane.id, h)}
                       columns={board.columns}
