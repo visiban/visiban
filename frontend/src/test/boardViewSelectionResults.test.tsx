@@ -25,7 +25,7 @@ vi.mock('@dnd-kit/core', () => ({
   KeyboardSensor: class {},
   closestCenter: vi.fn((_args: Parameters<CollisionDetection>[0]) => []),
   useSensor: () => ({}),
-  // Mirrors the real useSensors closely enough to tell "no sensors" apart (#1914).
+  // Mirrors the real useSensors (drops null entries). Drag off is disabled sensors, not an empty list (#2963).
   useSensors: (...sensors: unknown[]) => sensors.filter(Boolean),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))

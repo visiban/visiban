@@ -37,7 +37,6 @@ import {
   DragOverlay,
   closestCenter,
   useDroppable,
-  useSensors,
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
@@ -3389,14 +3388,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const handleColumnAdded = useCallback((col: Column) => {
     onColumnAdded(col);
     if (insertPosition !== null) {
-      const currentIds = board.columns.map((c) => c.id);
+      // The WS `column.created` event can land before the API response, so board.columns may already
+      // hold the new column; leave it out before splicing it in, or the order names it twice (#2964,
+      // the same guard handleSwimlaneAdded has).
+      const currentIds = board.columns.filter((c) => c.id !== col.id).map((c) => c.id);
       const newOrder = [
         ...currentIds.slice(0, insertPosition),
         col.id,
         ...currentIds.slice(insertPosition),
       ];
       // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
-      // update + rollback on failure and never rejects.
+      // update + rollback on failure and never rejects. Its rollback restores
+      // the old order only, so the column just added stays (#2964).
       void onColumnsReordered(newOrder);
     }
   }, [board.columns, insertPosition, onColumnAdded, onColumnsReordered]);
@@ -3423,11 +3426,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
 
   // Mouse drags start after 5px; touch drags on press-and-hold (#1287).
-  const sensors = useDragSensors();
-  // Drag-and-drop is suspended while the card detail sheet is open (#1914):
-  // the board behind it stays clickable so a click swaps the open card, but
-  // nothing starts a drag. (The old full-screen backdrop blocked drags too.)
-  const noSensors = useSensors();
+  // Drag-and-drop is suspended while the card detail sheet or summary is open
+  // (#1914): the board behind it stays clickable so a click swaps the open card,
+  // but nothing starts a drag. (The old full-screen backdrop blocked drags too.)
+  // It is also off on phone and while moves are paused (#2325). The sensors stay
+  // in the list and are disabled, never swapped for an empty one (#2963).
+  const sensors = useDragSensors({ enabled: !(selectedCard || peekCardId !== null || isPhone || movesPaused) });
 
   // Unique 3-char abbreviations for collapsed column headers.
   // Algorithm: strip spaces, take first 3 chars uppercased; if two columns share
@@ -3909,7 +3913,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(board.columns, oldIndex, newIndex);
       // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
-      // update + rollback on failure and never rejects.
+      // update + rollback on failure and never rejects. Its rollback restores
+      // the old order only, so the column just added stays (#2964).
       void onColumnsReordered(reordered.map((c) => c.id));
       return;
     }
@@ -5054,7 +5059,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </SectionErrorBoundary>
       ) : (
       <SectionErrorBoundary section="Board grid">
-      <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>
         {/* flex-row wrapper lets the activity drawer sit alongside the scroll container */}
         <div className="relative flex flex-row flex-1 min-h-0 overflow-hidden">
         {/*
