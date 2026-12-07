@@ -54,6 +54,9 @@ function Harness() {
   )
 }
 
+// Scope: this proves the props contract (a cell commits only when its own dragOverId prop changes).
+// It does not run an active dnd-kit drag, so it cannot see the per-useDroppable re-render on an `over`
+// change; that remainder is tracked in #2955.
 describe('BoardCell re-renders during a card drag (#2945)', () => {
   it('re-renders only the cells whose over state changed', async () => {
     commits = {}
@@ -86,7 +89,7 @@ describe('BoardCell re-renders during a card drag (#2945)', () => {
   it('puts the ambient chip on the cell edge, below the card area (#2947)', () => {
     render(<Harness />)
     const cls = screen.getByTestId('cell-drop-blocked').className
-    expect(cls).toContain('-bottom-[7px]')
+    expect(cls).toContain('-bottom-2')
     expect(cls).not.toContain('top-1')
   })
 

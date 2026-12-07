@@ -601,7 +601,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             set `loading` too, and must not cover or announce over a live board. */}
         {/* Also when the route id changed: the hook keeps the previous board until
             the new one lands, and that stale board must not mask the loading state. */}
-        {loading && (!board || board.id !== Number(routeBoardId)) && <BoardSkeleton />}
+        {!error && (!board || board.id !== Number(routeBoardId)) && (loading || board) && <BoardSkeleton />}
         {error && <BoardLoadError onRetry={reload} />}
         {/* #2949: the hook keeps the previous board until the next one lands. Only the board the route names
             is drawn, so Open board (or any navigation) closes the previous board's card sheet at once and the

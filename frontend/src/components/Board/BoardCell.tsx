@@ -336,8 +336,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           data-testid="cell-drop-blocked"
           data-forecast="ahead"
           // On the cell's bottom edge (#2947), straddling the 6px well padding and the gap below:
-          // it never covers a card's corner. 14px tall (11px text) so only the padding is crossed.
-          className="absolute left-2 -bottom-[7px] z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-px shadow text-[11px] leading-3 font-medium text-warning-on-tint pointer-events-none"
+          // it never covers a card's corner. 16px tall (12px text, the informational floor) so only the padding and a sliver of the gap are crossed.
+          className="absolute left-2 -bottom-2 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0 shadow text-xs leading-4 font-medium text-warning-on-tint pointer-events-none"
         >
           {forecastChipLabel(forecastAhead)}
         </span>

@@ -3595,7 +3595,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
       // the forecast for this card exists.
       setActiveCard(board.cards.find((c) => c.id === Number(id)) ?? null);
-      setPickupHeight(e.active.rect?.current?.initial?.height ?? 40); // a test or synthetic start may carry no measured rect
+      // Measured in the page: dnd-kit fills active.rect.current.initial in a layout effect that runs
+      // after onDragStart, so it is still null here. 40 when the card is not in the DOM (a test).
+      const cardEl = document.querySelector<HTMLElement>(`[data-card-id="${Number(id)}"]`);
+      setPickupHeight(Math.round(cardEl?.getBoundingClientRect().height ?? 0) || 40);
     }
   };
 

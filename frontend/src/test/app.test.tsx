@@ -529,6 +529,22 @@ describe('App', () => {
     expect(screen.getByTestId('board-skeleton')).toBeInTheDocument()
   })
 
+  it('shows the skeleton, not a blank frame, on the first commit after a board-to-board navigation (#2949)', () => {
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const board1 = {
+      id: 1, name: 'Board 1', description: '', group: null, group_name: null,
+      columns: [], swimlanes: [], cards: [], labels: [], members: [],
+      created_at: '', updated_at: '', current_user_role: 'admin' as const,
+    }
+    // useBoard sets loading only in its load effect, so the first commit still has loading=false.
+    mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: board1, loading: false, error: null })
+    const before = boardViewMounts.count
+    render(<MemoryRouter initialEntries={['/boards/2']}><App /></MemoryRouter>)
+    expect(boardViewMounts.count).toBe(before)
+    expect(screen.queryByTestId('board-view')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-skeleton')).toBeInTheDocument()
+  })
+
   it('shows the fallback menu bar on a route that renders no header (#2473)', () => {
     mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
     render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)

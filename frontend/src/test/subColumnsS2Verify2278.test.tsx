@@ -11,7 +11,6 @@ import type { Card, Column, Swimlane } from '../types'
 vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dnd-kit/core')>()),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDndContext: () => ({ active: null }),
 }))
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
 vi.mock('../api/boards', () => ({ updateColumn: vi.fn() }))
