@@ -17,14 +17,15 @@ let mockSearchParams = new URLSearchParams()
 const mockSetSearchParams = vi.fn()
 
 vi.mock('@dnd-kit/core', () => ({
-  DndContext: ({ children, sensors }: { children: React.ReactNode; sensors?: unknown[] }) => <div data-testid="dnd" data-sensors={sensors?.length ?? 0}>{children}</div>,
+  // data-live counts the sensors that can start a drag; data-sensors the whole list, which never changes length (#2963).
+  DndContext: ({ children, sensors }: { children: React.ReactNode; sensors?: { options?: { disabled?: boolean } }[] }) => <div data-testid="dnd" data-sensors={sensors?.length ?? 0} data-live={(sensors ?? []).filter((s) => !s.options?.disabled).length}>{children}</div>,
   DragOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   MouseSensor: class { static activators = [] },
   TouchSensor: class {},
   KeyboardSensor: class {},
   closestCenter: vi.fn((_args: Parameters<CollisionDetection>[0]) => []),
-  useSensor: () => ({}),
-  useSensors: (...a: unknown[]) => a,
+  useSensor: (sensor: unknown, options: unknown) => ({ sensor, options }),
+  useSensors: (...a: unknown[]) => a.filter(Boolean),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))
 
@@ -360,12 +361,14 @@ describe('BoardView card peek (#2273)', () => {
 
   it('suspends drag-and-drop while the peek is open and restores it on close', async () => {
     render(<BoardView />)
-    const live = Number(screen.getByTestId('dnd').getAttribute('data-sensors'))
+    const total = screen.getByTestId('dnd').getAttribute('data-sensors')
+    const live = Number(screen.getByTestId('dnd').getAttribute('data-live'))
     expect(live).toBeGreaterThan(0)
     await peekClick('open Card 1')
-    expect(screen.getByTestId('dnd')).toHaveAttribute('data-sensors', '0')
+    expect(screen.getByTestId('dnd')).toHaveAttribute('data-live', '0')
+    expect(screen.getByTestId('dnd')).toHaveAttribute('data-sensors', total)
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('dnd')).toHaveAttribute('data-sensors', String(live))
+    expect(screen.getByTestId('dnd')).toHaveAttribute('data-live', String(live))
   })
 
   it('never shows with the Archived panel: it closes the peek, and a card click closes it', async () => {

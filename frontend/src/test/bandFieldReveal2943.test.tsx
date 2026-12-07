@@ -129,6 +129,72 @@ describe('Band field reveal (#2943)', () => {
     }
   })
 
+  it('a focused reveal closes when its pair scrolls out of the board scroller but stays in the window (#2959)', () => {
+    const scroller = document.createElement('div')
+    scroller.setAttribute('data-board-scroll', '')
+    document.body.appendChild(scroller)
+    const r = (left: number, right: number, top = 100, bottom = 120) => ({ top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    const scrollSpy = vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(r(200, 800, 50, 500))
+    render(<CustomFieldValueDisplay definition={def()} value={'x'.repeat(40)} variant="band" singleLine />, { container: scroller })
+    const pair = screen.getByTestId('band-field')
+    const spy = vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue(r(300, 400))
+    try {
+      act(() => pair.focus())
+      spy.mockReturnValue(r(250, 350))
+      fireEvent.scroll(window)
+      expect(screen.getByRole('tooltip')).toBeInTheDocument()
+      spy.mockReturnValue(r(100, 190)) // left of the scroller, still inside the window
+      fireEvent.scroll(window)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      act(() => { pair.blur(); pair.focus() })
+      spy.mockReturnValue(r(300, 400, 50, 70)) // under the sticky header row (header 56px: bottom 70 > 106 is false)
+      scroller.style.setProperty('--board-header-h', '56px')
+      fireEvent.scroll(window)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+    } finally {
+      spy.mockRestore(); scrollSpy.mockRestore(); scroller.remove()
+    }
+  })
+
+  it('a pointerdown outside the pair and tooltip closes a tap reveal; one on the tooltip does not (#2954)', () => {
+    band('x'.repeat(40), { hideName: true, full: true })
+    fireEvent.click(screen.getByTestId('band-field'))
+    const tip = screen.getByRole('tooltip')
+    fireEvent.pointerDown(tip)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  /** Open a hidden-name pair's tooltip at `left` in a viewport `vw` wide, with the tooltip rendering `tipW` wide. */
+  function tooltipLeft(vw: number, left: number, tipW: number, text: string): string {
+    const prevW = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: vw })
+    const ow = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(tipW)
+    band(text, { hideName: true, full: true })
+    const pair = screen.getByTestId('band-field')
+    vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 120, left, right: left + 60, width: 60, height: 20, x: left, y: 100, toJSON: () => ({}) } as DOMRect)
+    fireEvent.click(pair)
+    const got = screen.getByRole('tooltip').style.left
+    ow.mockRestore()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevW })
+    return got
+  }
+
+  it('a wide tooltip is clamped inside a 375px viewport using its measured width (#2954)', () => {
+    expect(tooltipLeft(375, 300, 320, 'x'.repeat(40))).toBe('47px')
+  })
+
+  it('a short tooltip near the right edge stays at its pair, not pushed away by the 320px cap (#2954)', () => {
+    expect(tooltipLeft(1280, 1100, 90, 'Bob')).toBe('1100px')
+  })
+
+  it('a short tooltip that would overflow is pulled back by only its own width (#2954)', () => {
+    expect(tooltipLeft(1280, 1250, 90, 'Bob')).toBe('1182px')
+  })
+
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
     vi.useFakeTimers()
     try {
@@ -175,9 +241,39 @@ describe('Band field reveal (#2943)', () => {
     expect(detail.container.querySelector('[title="beta"]')).not.toBeNull()
   })
 
-  it('the wrapping (full) and non-single-line forms keep the plain title and add no reveal', () => {
+  it('the wrapping (full) phone band with names shown keeps the plain title and adds no reveal, clipped or not (#2954)', () => {
     band('x'.repeat(40), { full: true })
     expect(screen.queryByTestId('band-field')).toBeNull()
+    cleanup()
+    band('short', { full: true })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+    cleanup()
+    band('x'.repeat(40), { singleLine: false })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+  })
+
+  it('the phone band with the field name hidden is a tap reveal that names the field, wrapped value in full (#2954)', () => {
+    band('x'.repeat(40), { full: true, hideName: true })
+    const pair = screen.getByTestId('band-field')
+    expect(pair).toHaveAttribute('tabindex', '0')
+    expect(pair).not.toHaveAttribute('title')
+    fireEvent.click(pair)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Owner: ' + 'x'.repeat(40))
+    expect(pair).toHaveTextContent('x'.repeat(40))
+  })
+
+  it('the phone band with a hidden name and a many-entry multi-select does not claim a clip (#2954)', () => {
+    render(<CustomFieldValueDisplay definition={def({ field_type: 'multi_select', choices: ['a', 'b', 'c', 'd'] } as Partial<FieldDefinitionShape>)} value={'a,b,c,d'} variant="band" singleLine hideName full />)
+    fireEvent.click(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('a phone-band checkbox keeps its name visible, so it needs no reveal (#2954)', () => {
+    band('true', { definition: def({ field_type: 'checkbox' }), full: true, hideName: true })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+  })
+
+  it('the non-single-line form keeps the plain title and adds no reveal', () => {
     cleanup()
     band('x'.repeat(40), { singleLine: false })
     expect(screen.queryByTestId('band-field')).toBeNull()

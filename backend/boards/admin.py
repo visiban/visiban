@@ -725,7 +725,15 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         # re-pointed at it by an edit of its ``board`` — after the delete has
         # snapshotted the columns a card could enter through.
         # changeform_view's transaction holds the lock until the save commits.
-        _lock_board_for_admin_save(obj.board_id)
+        # A move to another board also locks the board it leaves, which the
+        # commitment-loss row below is written against (#2968); both in pk
+        # order so two opposite moves cannot deadlock.
+        prior_board_id = (
+            Column.objects.filter(pk=obj.pk).values_list("board_id", flat=True).first()
+            if change else None
+        )
+        for _bid in sorted({obj.board_id, prior_board_id} - {None}):
+            _lock_board_for_admin_save(_bid)
         # Planned children (#2637): a ``position`` or ``board`` change is a
         # reorder of the target board, and the REST reorder's release
         # (release_on_reorder) is correct only because it holds every column
@@ -769,6 +777,9 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         # change that board's first or done columns, so diff it as well.
         from .services.card_links import announce_column_rollup_changed, column_rollup_state
 
+        was_done = bool(
+            change and Column.objects.filter(pk=obj.pk, is_done=True).exists()
+        )
         rollup_before = column_rollup_state(obj.board)
         old_board = (
             Board.objects.filter(pk=old_board_id).first()
@@ -789,6 +800,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             # path (#2500 diffs both boards' rollups for it).
             planned_children.clear_for_deleted_column(obj, actor=request.user, detach=True)
         super().save_model(request, obj, form, change)
+        if obj.is_done and not was_done:
+            # As ColumnViewSet.perform_update: a done column cannot be the
+            # commitment point, so marking it done is a recorded loss (#2968).
+            from .services.setting_changes import record_commitment_column_lost
+
+            record_commitment_column_lost(board_id=obj.board_id, column=obj, actor=request.user)
+        if old_board is not None and not was_done:
+            # Moved off its board: that board's stored uid now names a column
+            # it no longer has, which reads as unset like a delete (#2968).
+            # Skipped when it was already done (it read as unset before).
+            from .services.setting_changes import record_commitment_column_lost
+
+            record_commitment_column_lost(board_id=old_board.pk, column=obj, actor=request.user)
         if reorders:
             # A child whose Needed column now sits at or before its parent's
             # is released, as by the REST reorder (#2637); after the write,
@@ -870,6 +894,11 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
             tracked = list(obj.stage_tracks.values_list("field_definition_id", flat=True))
             lock_track_fields([board_id], tracked)
+            from .services.setting_changes import record_commitment_column_lost
+
+            record_commitment_column_lost(
+                board_id=board_id, column=obj, actor=request.user, skip_if_done=True,
+            )
             super().delete_model(request, obj)
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), request.user.pk)
             pinged = announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
@@ -921,6 +950,12 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             )
             # One pk-ordered statement across every board (#2835).
             lock_track_fields({b for b, _uid in deleted}, tracked)
+            from .services.setting_changes import record_commitment_column_lost
+
+            for _col in queryset:
+                record_commitment_column_lost(
+                    board_id=_col.board_id, column=_col, actor=request.user, skip_if_done=True,
+                )
             super().delete_queryset(request, queryset)
             lane_ids = clear_orphan_lane_exceptions(tracked)
             for board_id in sorted({b for b, _uid in deleted}):

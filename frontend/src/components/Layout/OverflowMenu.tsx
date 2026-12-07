@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
-import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
 
@@ -145,6 +145,14 @@ export default function OverflowMenu({
   });
   const placed = top !== null;
 
+  // The panel's real width (items can widen it past PANEL_MIN_WIDTH up to 320),
+  // read in the hidden measuring pass so horizontal placement can keep it on screen (#2988).
+  const [panelWidth, setPanelWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!open || !anchor) return;
+    setPanelWidth(panelRef.current?.offsetWidth ?? 0);
+  }, [open, anchor, items.length]);
+
   // Capture position whenever the menu opens (internally or externally).
   useEffect(() => {
     if (!open) {
@@ -242,6 +250,22 @@ export default function OverflowMenu({
 
   if (items.length === 0) return null;
 
+  // Horizontal anchoring (#2988). A left-aligned panel flips to right-aligned when it would
+  // run past the right edge; a right-aligned one (the default) flips to left-aligned from the
+  // trigger's left edge, clamped, when it would run past the left edge (a leftmost column's kebab).
+  let horizontalPlacement: { left: number } | { right: number } | null = null;
+  if (open && anchor) {
+    const width = panelWidth || PANEL_MIN_WIDTH;
+    if (align === "left" && anchor.left + width + POPOVER_VIEWPORT_MARGIN <= window.innerWidth) {
+      horizontalPlacement = { left: anchor.left };
+    } else if (window.innerWidth - anchor.right - width < POPOVER_VIEWPORT_MARGIN && width + 2 * POPOVER_VIEWPORT_MARGIN <= window.innerWidth) {
+      // (A viewport narrower than the panel fits neither side; keep the right anchor.)
+      horizontalPlacement = { left: clampLeftToVisible(anchor.left, width) };
+    } else {
+      horizontalPlacement = { right: anchor.right };
+    }
+  }
+
   const panel = open && anchor ? (
     <div
       ref={panelRef}
@@ -252,8 +276,7 @@ export default function OverflowMenu({
       style={{
         position: "fixed",
         top: top ?? 0,
-        // A left-aligned panel flips to right-aligned when 240px would run past the viewport edge.
-        ...(align === "left" && anchor.left + PANEL_MIN_WIDTH + POPOVER_VIEWPORT_MARGIN <= window.innerWidth ? { left: anchor.left } : { right: anchor.right }),
+        ...horizontalPlacement,
         maxHeight: visibleMaxHeight(2 * POPOVER_VIEWPORT_MARGIN),
         // Hidden only for the pre-paint measuring pass.
         visibility: placed ? undefined : "hidden",

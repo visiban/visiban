@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
@@ -46,11 +46,14 @@ vi.mock('@dnd-kit/core', () => ({
   TouchSensor: class {},
   KeyboardSensor: class {},
   closestCenter: vi.fn((_args: Parameters<CollisionDetection>[0]) => []),
-  useSensor: () => ({}),
-  // Mirrors the real useSensors closely enough to tell "no sensors" apart (#1914).
+  // Keeps the options so a test can tell a disabled sensor from a live one (#1914, #2963).
+  useSensor: (sensor: unknown, options: unknown) => ({ sensor, options }),
   useSensors: (...sensors: unknown[]) => sensors.filter(Boolean),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))
+
+/** Drag is off when every sensor is disabled; the list itself keeps its length (#2963). */
+const dragOff = () => (capturedSensors as { options?: { disabled?: boolean } }[]).every((s) => s.options?.disabled === true)
 
 vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -1925,14 +1928,17 @@ describe('BoardView', () => {
     expect(screen.getByTestId('card-detail')).toBeInTheDocument()
     const lane = document.querySelector('[data-current-card-id]') as HTMLElement
     expect(lane).toHaveAttribute('data-current-card-id', '1')
-    expect(capturedSensors).toEqual([])
+    const live = capturedSensors!.length
+    expect(live).toBeGreaterThan(0)
+    expect(dragOff()).toBe(true)
     // The board region is the focus-return target when the card is gone.
     expect(document.querySelector('[data-board-scroll]')).toHaveAttribute('tabindex', '-1')
 
     await userEvent.setup().click(screen.getByText('Close Detail'))
     expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
     expect(lane).toHaveAttribute('data-current-card-id', '')
-    expect(capturedSensors?.length).toBeGreaterThan(0)
+    expect(capturedSensors).toHaveLength(live)
+    expect(dragOff()).toBe(false)
   })
 
   it('leaves ?card= and ?settings= for the board the URL names while the previous board is still mounted (#2210)', async () => {
@@ -2432,6 +2438,22 @@ describe('BoardView', () => {
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseUp(window, { clientX: 100 })
     expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+  })
+
+  it('inserting a column the socket already delivered puts it in the new order once (#2964)', async () => {
+    // column.created can land before the create response: the new order must not name the column twice.
+    const base = makeBoard()
+    const ctx = defaultContext({ board: makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 99, name: 'New Column', position: 2 }] }) })
+    mockBoardContextValue = ctx
+    const { container } = render(<BoardView {...defaultProps()} />)
+    await act(async () => {})
+    const sep = container.querySelectorAll('[data-testid="column-separator"]')[0] as HTMLElement
+    fireEvent.mouseDown(sep, { clientX: 100 })
+    fireEvent.mouseUp(window, { clientX: 100 })
+    await userEvent.setup().click(screen.getByText('Confirm Add'))
+    const order = vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
+    expect(order.filter((id) => id === 99)).toHaveLength(1)
+    expect([...order].sort((a, b) => a - b)).toEqual(base.columns.map((c) => c.id).concat(99).sort((a, b) => a - b))
   })
 
   it('collisionDetection for card drag only returns cell: containers', () => {
@@ -4614,13 +4636,14 @@ describe('BoardView card actions (#2059)', () => {
     }
   })
 
-  it.each(['reconnecting', 'failed'])('offline (%s): drag has no sensors and a drop already in flight is canceled (#2325)', (status) => {
+  it.each(['reconnecting', 'failed'])('offline (%s): drag sensors are disabled and a drop already in flight is canceled (#2325)', (status) => {
     mockSocketStatus = status
     try {
       const moveSpy = vi.fn()
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveSpy })
       render(<BoardView currentUser={fakeUser} />)
-      expect(capturedSensors).toEqual([])
+      expect(capturedSensors).toHaveLength(2)
+      expect(dragOff()).toBe(true)
       act(() => {
         capturedOnDragEnd!({
           active: { id: 2, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
@@ -4688,7 +4711,42 @@ describe('BoardView card actions (#2059)', () => {
 
   it('online: drag keeps its sensors (#2325)', () => {
     render(<BoardView currentUser={fakeUser} />)
-    expect(capturedSensors?.length).toBeGreaterThan(0)
+    expect(capturedSensors).toHaveLength(2)
+    expect(dragOff()).toBe(false)
+  })
+
+  it('phone viewport: drag sensors are disabled, desktop keeps them on (#2963)', () => {
+    const phoneMq = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: vi.fn((q: string) => ({ ...phoneMq, matches: q === '(max-width: 639px)' })),
+    })
+    try {
+      render(<BoardView currentUser={fakeUser} />)
+      expect(capturedSensors).toHaveLength(2)
+      expect(dragOff()).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
+    cleanup()
+    render(<BoardView currentUser={fakeUser} />)
+    expect(dragOff()).toBe(false)
+  })
+
+  it('going offline and back disables the same sensors instead of swapping the list (#2963)', () => {
+    const { rerender } = render(<BoardView currentUser={fakeUser} />)
+    const kinds = capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)
+    mockSocketStatus = 'reconnecting'
+    try {
+      rerender(<BoardView currentUser={fakeUser} />)
+      expect(capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)).toEqual(kinds)
+      expect(dragOff()).toBe(true)
+    } finally {
+      mockSocketStatus = 'connected'
+    }
+    rerender(<BoardView currentUser={fakeUser} />)
+    expect(capturedSensors!.map((s) => (s as { sensor: unknown }).sensor)).toEqual(kinds)
+    expect(dragOff()).toBe(false)
   })
 
   it('a failed archive is shown with the bulk partial-failure wording', async () => {

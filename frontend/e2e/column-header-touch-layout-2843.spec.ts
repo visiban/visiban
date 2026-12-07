@@ -77,6 +77,25 @@ for (const role of ['admin', 'member'] as const) {
       }
     })
 
+    test('the column name is at least 24px tall (WCAG 2.5.8) without changing the header height (#2958)', async ({ page }) => {
+      const r = await page.evaluate((names) => names.map((n) => {
+        const hdr = document.querySelector(`button[aria-label='Actions for column "${n}"']`)!.closest('.group\\/col')!
+        const name = hdr.querySelector('[data-testid="column-name"]')!
+        const nb = name.getBoundingClientRect()
+        const kebab = hdr.querySelector(`button[aria-label='Actions for column "${n}"']`)!.getBoundingClientRect()
+        const add = hdr.querySelector('[data-testid="column-add-card"]')!.getBoundingClientRect()
+        const line = hdr.querySelector('[data-testid="column-header-line"]')!.getBoundingClientRect()
+        return { n, h: nb.height, w: nb.width, overlapKebab: nb.left < kebab.right && nb.right > kebab.left, overlapAdd: nb.left < add.right && nb.right > add.left, inLine: nb.top >= line.top - 1 && nb.bottom <= line.bottom + 1 }
+      }), NAMES)
+      for (const c of r) {
+        expect(c.h, `${c.n} name height`).toBeGreaterThanOrEqual(24)
+        expect(c.w, `${c.n} name width`).toBeGreaterThanOrEqual(32)
+        expect(c.overlapKebab, `${c.n} overlaps kebab`).toBe(false)
+        expect(c.overlapAdd, `${c.n} overlaps "+"`).toBe(false)
+        expect(c.inLine, `${c.n} stays inside the header line`).toBe(true)
+      }
+    })
+
     test('the kebab menu items are 44px tall', async ({ page }) => {
       await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
       const items = page.getByRole('menuitem')
@@ -114,6 +133,8 @@ for (const role of ['admin', 'member'] as const) {
       await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
       await page.getByRole('menuitem', { name: 'Collapse column' }).click()
       await expect(page.getByRole('button', { name: /^Expand To Do/ })).toBeVisible()
+      // #2957: the kebab unmounted with the column's header content; focus lands on that column's Expand button, not body.
+      await expect(page.getByRole('button', { name: /^Expand To Do/ })).toBeFocused()
     })
 
     test('Column policy opens the popover anchored to the kebab; Escape returns focus', async ({ page }) => {
