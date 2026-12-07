@@ -2512,7 +2512,7 @@ describe('BoardView', () => {
       const event = {
         active: { id: 228, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
         over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-        delta: { x: 0, y: 0 },
+        delta: { x: 120, y: 0 },
         activatorEvent: new MouseEvent('mousedown'),
       } as unknown as DragEndEvent
       await act(async () => { capturedOnDragEnd!(event) })
@@ -2532,9 +2532,10 @@ describe('BoardView', () => {
     })
   })
 
-  // #2920: a touch long-press is a held drag released where it started. A drop into the card's own cell commits at the
-  // end of the cell, so a barely-moved drop of a card that is not last must send nothing; a real drag still reorders.
-  describe('a drop into the own cell within the long-press slop is no move (#2920)', () => {
+  // #2920: a touch long-press is a held drag released where it started. Wherever that drop resolves (its own cell, where
+  // a drop commits at the end of the cell, or a neighbor whose center is nearer), a barely-moved drop must send nothing;
+  // a real drag still moves. Every other card-drop test in this file therefore passes a delta past the slop.
+  describe('a card drop within the long-press slop is no move, whatever the target (#2920)', () => {
     const cellCard = (id: number, position: number) => ({
       id, uid: `carduid${id}`, column: 10, swimlane: 20, title: `Card ${id}`,
       description: '', priority: 'medium' as const, assignee: null,
@@ -2543,13 +2544,13 @@ describe('BoardView', () => {
       checklist_done: 0, is_stale: false, archived_at: null, version: 1,
       custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
     })
-    const dropOwnCell = async (delta: { x: number; y: number }, overId = 'cell:10:20') => {
+    const dropOwnCell = async (delta: { x: number; y: number }, overId = 'cell:10:20', activeId = 1) => {
       const moveCard = vi.fn().mockResolvedValue({ ok: true })
-      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [cellCard(1, 0), cellCard(2, 1)] }), moveCard })
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [cellCard(1, 0), cellCard(2, 1), cellCard(3, 2)] }), moveCard })
       render(<BoardView {...defaultProps()} />)
       await act(async () => {
         capturedOnDragEnd!({
-          active: { id: 1, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          active: { id: activeId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
           over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
           delta,
           activatorEvent: new TouchEvent('touchstart'),
@@ -2570,11 +2571,29 @@ describe('BoardView', () => {
 
     it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
       const moveCard = await dropOwnCell({ x: 0, y: 9 })
-      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 1)
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 2)
     })
 
-    it('a barely-moved drop into another cell is still a move (the slop applies to the own cell only)', async () => {
-      const moveCard = await dropOwnCell({ x: 0, y: 0 }, 'cell:11:20')
+    it('a real drag within the cell of the card that is already last sends no move', async () => {
+      const moveCard = await dropOwnCell({ x: 0, y: 40 }, 'cell:10:20', 3)
+      expect(moveCard).not.toHaveBeenCalled()
+      expect(screen.getByText('Move canceled, card returned to original position')).toBeInTheDocument()
+    })
+
+    // Card drops pick their cell by closestCenter from the card's center, so a release that never moved can resolve to
+    // another cell (the top card of a tall lane's cell resolves to the lane above). The slop ignores the target.
+    it.each([
+      ['another column', 'cell:11:20'],
+      ['another lane', 'cell:10:21'],
+      ['a sub-column of a split cell', 'cell:11:20:1'],
+    ])('a barely-moved drop that resolves to %s is no move either, with a cancel announcement', async (_n, overId) => {
+      const moveCard = await dropOwnCell({ x: 3, y: 2 }, overId)
+      expect(moveCard).not.toHaveBeenCalled()
+      expect(screen.getByText('Move canceled, card returned to original position')).toBeInTheDocument()
+    })
+
+    it('a drop just past the slop into another cell is a move', async () => {
+      const moveCard = await dropOwnCell({ x: 0, y: 9 }, 'cell:11:20')
       expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
     })
   })
@@ -2812,12 +2831,13 @@ describe('BoardView', () => {
         } as unknown as DragOverEvent)
       })
     }
-    const drop = async (cardId: number, overId: string) => {
+    // A real drag travels past the long-press slop; a drop within it is no move wherever it lands (#2920).
+    const drop = async (cardId: number, overId: string, delta = { x: 120, y: 0 }) => {
       await act(async () => {
         capturedOnDragEnd!({
           active: { id: cardId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
           over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-          delta: { x: 0, y: 0 },
+          delta,
           activatorEvent: new MouseEvent('mousedown'),
         } as unknown as DragEndEvent)
       })
@@ -2911,6 +2931,16 @@ describe('BoardView', () => {
       await drop(1, 'cell:11:20')
       expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('a confirm column under a drop within the long-press slop opens no checklist and sends no move (#2920)', async () => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm'), moveCard })
+      render(<BoardView {...defaultProps()} />)
+      await drop(1, 'cell:11:20', { x: 0, y: 0 })
+      expect(screen.queryByRole('dialog', { name: 'Move “Card 1” to Review?' })).not.toBeInTheDocument()
+      expect(moveCard).not.toHaveBeenCalled()
+      expect(screen.getByText('Move canceled, card returned to original position')).toBeInTheDocument()
     })
 
     it('confirm mode holds the move until every criterion is checked', async () => {
@@ -4595,7 +4625,7 @@ describe('BoardView card actions (#2059)', () => {
         capturedOnDragEnd!({
           active: { id: 2, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
           over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-          delta: { x: 0, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
+          delta: { x: 120, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
         } as unknown as DragEndEvent)
       })
       expect(moveSpy).not.toHaveBeenCalled()
@@ -4622,7 +4652,7 @@ describe('BoardView card actions (#2059)', () => {
       capturedOnDragEnd!({
         active: { id: 1, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
         over: { id: 'cell:11:20', data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-        delta: { x: 0, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
+        delta: { x: 120, y: 0 }, activatorEvent: new MouseEvent('mousedown'),
       } as unknown as DragEndEvent)
     })
     await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
@@ -5680,12 +5710,14 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     return moveSpy
   }
+  // A real drag travels past the long-press slop, a sub-column step too (a sub-column is ~40 px+ wide); a drop within
+  // the slop is no move wherever it lands (#2920).
   const drop = async (overId: string, cardId = 1) => {
     await act(async () => {
       capturedOnDragEnd!({
         active: { id: cardId, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
         over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
-        delta: { x: 0, y: 0 },
+        delta: { x: 40, y: 0 },
         activatorEvent: new MouseEvent('mousedown'),
       } as unknown as DragEndEvent)
     })
