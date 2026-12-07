@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers(); // a failed fake-timer test must not hang the tests after it
 });
 
 describe("BoardChromeMenu (#2927)", () => {
@@ -132,6 +133,68 @@ describe("BoardTabsRowReveal (#2927)", () => {
     act(() => { vi.advanceTimersByTime(200); });
     expect((row.firstChild as HTMLElement).className).not.toContain("overflow-clip");
     vi.useRealTimers();
+  });
+
+  describe("onSettled", () => {
+    const transitionEnd = (el: Element, propertyName: string, type = "transitionend") => {
+      const e = new Event(type, { bubbles: true });
+      Object.defineProperty(e, "propertyName", { value: propertyName });
+      el.dispatchEvent(e);
+    };
+    const withTransition = (duration: string) => {
+      const real = window.getComputedStyle;
+      vi.spyOn(window, "getComputedStyle").mockImplementation((el, p) => {
+        const cs = real(el, p);
+        return new Proxy(cs, { get: (t, k) => (k === "transitionDuration" ? duration : Reflect.get(t, k)) });
+      });
+    };
+    const frames = () => vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => { cb(0); return 1; });
+
+    it("fires a frame after the row's own grid-template-rows transition ends, not on a timer", () => {
+      vi.useFakeTimers();
+      withTransition("0.15s");
+      frames();
+      const onSettled = vi.fn();
+      const { rerender } = render(<BoardTabsRowReveal collapsed onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      rerender(<BoardTabsRowReveal collapsed={false} onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      const row = screen.getByTestId("board-tabs-row");
+      act(() => { vi.advanceTimersByTime(400); });
+      transitionEnd(screen.getByRole("button"), "grid-template-rows"); // bubbled from a child: not the row's
+      transitionEnd(row, "opacity");
+      // Reversing a row still moving cancels its old transition as the new one starts: not at rest yet.
+      transitionEnd(row, "grid-template-rows", "transitioncancel");
+      expect(onSettled).not.toHaveBeenCalled();
+      transitionEnd(row, "grid-template-rows");
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+      act(() => { vi.advanceTimersByTime(1000); }); // the fallback does not fire it again
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it("fires at once (a frame later) under reduced motion, when no transition runs", () => {
+      withTransition("0s");
+      frames();
+      const onSettled = vi.fn();
+      const { rerender } = render(<BoardTabsRowReveal collapsed onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      expect(onSettled).not.toHaveBeenCalled(); // not on mount
+      rerender(<BoardTabsRowReveal collapsed={false} onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      expect(onSettled).toHaveBeenCalledWith(false);
+    });
+
+    it("falls back after 600ms when the transition never reports its end", () => {
+      vi.useFakeTimers();
+      withTransition("0.15s");
+      frames();
+      const onSettled = vi.fn();
+      const { rerender } = render(<BoardTabsRowReveal collapsed={false} onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      rerender(<BoardTabsRowReveal collapsed onSettled={onSettled}><button>Board</button></BoardTabsRowReveal>);
+      act(() => { vi.advanceTimersByTime(599); });
+      expect(onSettled).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(onSettled).toHaveBeenCalledWith(true);
+      vi.useRealTimers();
+    });
   });
 });
 

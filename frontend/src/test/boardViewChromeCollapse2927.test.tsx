@@ -432,12 +432,17 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(chrome.expand).toHaveBeenCalledTimes(1)
   })
 
-  it('`.` on a collapsed row expands it, then opens the ⋯ menu once the row has settled', async () => {
-    render(<BoardView />)
+  it('`.` on a collapsed row expands it, then opens the ⋯ menu once the row has settled, not on a timer', async () => {
+    const { rerender } = render(<BoardView />)
     document.body.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '.', bubbles: true }))
     expect(chrome.expand).toHaveBeenCalledTimes(1)
+    // The mocked hook does not re-render on expand(): while the row has not expanded, no amount of time opens it.
+    await new Promise((r) => setTimeout(r, 400))
     expect(screen.queryAllByRole('menu', { hidden: true })).toHaveLength(0)
+    // The row expands; jsdom runs no transition, so it settles a frame later, like reduced motion.
+    chrome.collapsed = false
+    rerender(<BoardView />)
     await waitFor(() => expect(screen.queryAllByRole('menu', { hidden: true }).length).toBeGreaterThan(0), { timeout: 1500 })
   })
 

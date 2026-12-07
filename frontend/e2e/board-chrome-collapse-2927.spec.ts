@@ -147,14 +147,19 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(currentTab(page)).toBeFocused()
   })
 
-  test('`.` expands the row first, then opens the ⋯ menu', async ({ page }) => {
-    await openBoard(page)
-    await wheel(page, 600)
-    await expect(boardMenu(page)).toBeVisible()
-    await page.keyboard.press('.')
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(page.getByRole('menu', { name: 'More board actions' })).toBeVisible()
-  })
+  // Pressed while the collapse is still animating: the ⋯ menu opens once the expand has really ended, so the row's
+  // scrollTop compensation cannot close it (it used to open on a fixed 250ms timer and close again on large boards).
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`\`.\` expands the row first, then opens the ⋯ menu (reduced motion: ${motion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion })
+      await openBoard(page)
+      await wheel(page, 600)
+      await expect(boardMenu(page)).toBeVisible()
+      await page.keyboard.press('.')
+      await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+      await expect(page.getByRole('menu', { name: 'More board actions' })).toBeVisible()
+    })
+  }
 
   test('a degraded connection always shows the tabs row', async ({ page }) => {
     await openBoard(page, { offline: true })

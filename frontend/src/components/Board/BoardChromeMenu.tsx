@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut } from "../../utils/platform";
@@ -150,33 +150,80 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
 
 /** The reveal's duration plus a frame: after it the row is at rest and no longer clipped. */
 const REVEAL_SETTLE_MS = 170;
+/**
+ * If the height transition never reports its end (a browser that does not animate `grid-template-rows` fires no
+ * `transitionend`), the row is treated as settled after this long, so `onSettled` always comes.
+ */
+const REVEAL_SETTLE_FALLBACK_MS = 600;
+
+/** True when the element's computed style runs a transition: false under `motion-reduce:transition-none`. */
+function hasTransition(el: Element): boolean {
+  return getComputedStyle(el).transitionDuration.split(",").some((d) => parseFloat(d) > 0);
+}
 
 /**
  * #2927 — tier 1's 150ms height animation (the `FilterBarReveal` grid-rows pattern), kept mounted so the Activity
  * button and the `⋯` menu keep their refs. While collapsed the row is `inert` and `aria-hidden`: focus can never
  * land on a hidden control. It is clipped while collapsed or moving, never at rest, so a focus ring is never cut.
+ *
+ * `onSettled` fires a frame after the height transition has really ended (`transitionend`, or at once under reduced
+ * motion), not after a fixed delay: on a large board the commit that starts the transition can take longer than
+ * the transition itself, and the scrollTop compensation keeps scrolling the board until it ends.
  */
-export const BoardTabsRowReveal = forwardRef<HTMLDivElement, { collapsed: boolean; children: ReactNode }>(
-  function BoardTabsRowReveal({ collapsed, children }, ref) {
-    const [moving, setMoving] = useState(false);
-    const first = useRef(true);
-    useEffect(() => {
-      if (first.current) { first.current = false; return; }
-      setMoving(true);
-      const t = window.setTimeout(() => setMoving(false), REVEAL_SETTLE_MS);
-      return () => window.clearTimeout(t);
-    }, [collapsed]);
-    return (
-      <div
-        ref={ref}
-        data-testid="board-tabs-row"
-        data-collapsed={collapsed || undefined}
-        aria-hidden={collapsed || undefined}
-        inert={collapsed}
-        className={`grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows] duration-150 motion-reduce:transition-none ${collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
-      >
-        <div className={`min-w-0 ${collapsed || moving ? "min-h-0 overflow-clip" : ""}`}>{children}</div>
-      </div>
-    );
-  },
-);
+export const BoardTabsRowReveal = forwardRef<
+  HTMLDivElement,
+  { collapsed: boolean; onSettled?: (collapsed: boolean) => void; children: ReactNode }
+>(function BoardTabsRowReveal({ collapsed, onSettled, children }, ref) {
+  const [moving, setMoving] = useState(false);
+  const first = useRef(true);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
+  // Stable, so the forwarded callback ref (BoardView's state setter) is not called again on every render.
+  const setRow = useCallback((node: HTMLDivElement | null) => {
+    rowRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }, [ref]);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setMoving(true);
+    const t = window.setTimeout(() => setMoving(false), REVEAL_SETTLE_MS);
+    const el = rowRef.current;
+    let frame = 0;
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(fallback);
+      // A frame later: the last compensating scroll is dispatched at the start of the next frame.
+      frame = window.requestAnimationFrame(() => onSettledRef.current?.(collapsed));
+    };
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === "grid-template-rows") settle();
+    };
+    const fallback = window.setTimeout(settle, REVEAL_SETTLE_FALLBACK_MS);
+    // Never `transitioncancel`: reversing a row that is still moving cancels the old transition just as the new one
+    // starts, so a cancel means "replaced", not "at rest". A transition that is cancelled outright gets the fallback.
+    el?.addEventListener("transitionend", onEnd);
+    if (!el || !hasTransition(el)) settle(); // reduced motion: no transition, so no transitionend
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(fallback);
+      window.cancelAnimationFrame(frame);
+      el?.removeEventListener("transitionend", onEnd);
+    };
+  }, [collapsed]);
+  return (
+    <div
+      ref={setRow}
+      data-testid="board-tabs-row"
+      data-collapsed={collapsed || undefined}
+      aria-hidden={collapsed || undefined}
+      inert={collapsed}
+      className={`grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows] duration-150 motion-reduce:transition-none ${collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
+    >
+      <div className={`min-w-0 ${collapsed || moving ? "min-h-0 overflow-clip" : ""}`}>{children}</div>
+    </div>
+  );
+});

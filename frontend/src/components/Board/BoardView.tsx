@@ -2635,12 +2635,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // above so a period typed into a text field does not fire. 
         e.preventDefault();
         // #2927: the `⋯` lives in tier 1. A collapsed row expands first, and the menu opens once the row has
-        // settled (and its scrollTop compensation has fired: an anchored menu closes on an outside scroll), so it is
-        // placed against the trigger where it ends up.
+        // settled (onChromeSettled), so it is placed against the trigger where it ends up and no scrollTop
+        // compensation scroll comes after it: an anchored menu closes on an outside scroll.
         if (chromeCollapsedRef.current) {
+          overflowOnSettleRef.current = true;
           expandChromeRef.current();
-          window.clearTimeout(overflowAfterExpandTimer.current);
-          overflowAfterExpandTimer.current = window.setTimeout(() => setOverflowOpen(true), 250);
         } else {
           setOverflowOpen((v) => !v);
         }
@@ -2927,9 +2926,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   chromeCollapsedRef.current = chromeCollapsed;
   const expandChromeRef = useRef(chromeCollapse.expand);
   expandChromeRef.current = chromeCollapse.expand;
-  // `.` on a collapsed row opens the ⋯ menu after the row settles; cleared on unmount (#1319).
-  const overflowAfterExpandTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(overflowAfterExpandTimer.current), []);
+  // `.` on a collapsed row opens the ⋯ menu once the row has settled: when its height transition has really ended,
+  // never on a fixed timer. On a large board the expand's commit alone can outlast a timer, and the compensating
+  // scroll that follows would close the menu the timer opened. A collapse that settles first drops the request.
+  const overflowOnSettleRef = useRef(false);
+  const onChromeSettled = useCallback((collapsed: boolean) => {
+    if (overflowOnSettleRef.current && !collapsed) setOverflowOpen(true);
+    overflowOnSettleRef.current = false;
+  }, []);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
   const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
     setSearchParams((prev) => {
@@ -4648,7 +4652,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). It collapses on scroll (#2927). */}
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
-        <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
+        <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed} onSettled={onChromeSettled}>
         <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
           {isPhone && showModeControl}
           <ViewTabStrip view={view}>
