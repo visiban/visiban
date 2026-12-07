@@ -42,6 +42,7 @@ import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
+import type { CellDrag } from "./BoardCell";
 import { cardPickupSentence, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
 import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
@@ -1439,6 +1440,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (Alt). Reorder and delete should not look like the same gesture.
   const [altHeldDuringColumnDrag, setAltHeldDuringColumnDrag] = useState(false);
   const [activeSwimlane, setActiveSwimlane] = useState<Swimlane | null>(null);
+  // Card-drag state the cells read as props instead of dnd-kit's context (#2945): the picked-up
+  // card's height (read once at pickup) and the droppable under the pointer (set only when it changes).
+  const [pickupHeight, setPickupHeight] = useState(40);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   // The droppable under a lane drag (#2885): cleared by resetDragState with the rest of the drag state.
   const [overLaneId, setOverLaneId] = useState<string | null>(null);
   const laneDropOrdinalRef = useRef<number | null>(null);
@@ -3413,6 +3418,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => drawnForecastAxes(board.columns, renderedLanes, cardStepDrawn),
     [board.columns, renderedLanes, cardStepDrawn],
   );
+  const cellDrag = useMemo<CellDrag | null>(
+    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
+    [activeCard, pickupHeight, activeColumn, activeSwimlane],
+  );
   const dropForecast = useDropForecast(board, activeCard?.id, forecastAxes.columns, forecastAxes.lanes);
   const gridTracks = useMemo<BoardTrack[]>(
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
@@ -3586,6 +3595,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
       // the forecast for this card exists.
       setActiveCard(board.cards.find((c) => c.id === Number(id)) ?? null);
+      setPickupHeight(e.active.rect.current.initial?.height ?? 40);
     }
   };
 
@@ -3617,6 +3627,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setActiveCard(null);
     setActiveColumn(null);
     setActiveSwimlane(null);
+    setDragOverId(null);
     setOverLaneId(null);
     laneDropOrdinalRef.current = null;
     setHoveredSepIndex(null);
@@ -3640,6 +3651,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       return;
     }
+    // Cells learn the over target as a prop (#2945); setState bails out while it is unchanged.
+    setDragOverId(e.over ? String(e.over.id) : null);
     if (!e.over) return;
     const overId = String(e.over.id);
     if (!overId.startsWith("cell:")) return;
@@ -5104,6 +5117,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       showWipAtLimit={board.show_wip_at_limit}
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
                       dropForecast={dropForecast}
+                      drag={cellDrag}
+                      dragOverId={dragOverId}
                       laneDragCue={activeSwimlane?.id === swimlane.id ? laneDragCue : undefined}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}

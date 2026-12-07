@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, memo } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
-import { useDroppable, useDndContext } from "@dnd-kit/core";
+import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, CardDensity, Column, CustomFieldDefinition, Swimlane } from "../../types";
 import CardItem from "../Card/CardItem";
@@ -16,6 +16,17 @@ import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import { getTrackStates, splitCellBySubColumn, stageSubColumns, cardSubColumnIndex, type CardTrackState } from "../../utils/stages";
+
+/**
+ * The drag in progress, as BoardView sees it (#2945). The cell takes this as a prop instead of
+ * reading dnd-kit's context: the context changes on every pointer move, so a cell that reads it
+ * re-renders on every move however well it is memoized. `cardId` is null for a column or lane
+ * drag; `height` is the picked-up card's height, for the drop placeholder.
+ */
+export interface CellDrag {
+  cardId: number | null;
+  height: number;
+}
 
 interface Props {
   column: Column;
@@ -75,9 +86,16 @@ interface Props {
    * single well and each card shows a segmented gate progress bar (#1102).
    */
   showSubColumns?: boolean;
+  /** The drag in progress, or null/undefined when none (#2945). Stable for the whole drag. */
+  drag?: CellDrag | null;
+  /**
+   * The droppable id the pointer is over when it is this cell or one of its sub-columns, else
+   * null (#2945). Only the cell entering and the cell leaving the over state receive a new value.
+   */
+  dragOverId?: string | null;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -85,13 +103,14 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // so the cell itself registers no droppable: two nested targets under one
   // pointer would make closestCenter pick either.
   const { setNodeRef, isOver: isOverSelf } = useDroppable({ id, disabled: split });
-  const { active, over } = useDndContext();
-  const isOver = isOverSelf || (split && String(over?.id ?? "").startsWith(`${id}:`));
-  const isDraggingCard = active != null && !String(active.id).startsWith("swim:") && !String(active.id).startsWith("col:");
+  // No useDndContext here (#2945): it would re-render every cell on every pointer move.
+  const active = drag;
+  const isOver = isOverSelf || dragOverId != null;
+  const isDraggingCard = drag != null && drag.cardId != null;
   // Drop verdict (#1150): the strictest limit this drop would trip, if any.
   // The ring and the label below predict the server's answer; the server
   // still decides, and its refusal still raises MoveBlockedToast. This cell
-  // re-renders on every drag move (useDndContext), so it only reads the
+  // does not re-render on a drag move (#2945: the drag arrives as props), and it only reads the
   // forecast BoardView computed once at drag start (#2930). No forecast is
   // not a denial: the cell shows nothing and the server decides.
   const blockedBy = isOver && isDraggingCard ? forecast ?? null : null;
@@ -101,7 +120,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // another column is over this one. A limit block wins: a blocked cell shows
   // only its verdict, since the move will be refused before anyone checks them.
   const entryCriteria = isOver && isDraggingCard && !blockedBy && getEntryCriteria
-    ? getEntryCriteria(Number(active?.id), column)
+    ? getEntryCriteria(drag?.cardId as number, column)
     : [];
   const [adding, setAdding] = useState(false);
   // Every exit of the add-card input (Escape, Cancel, commit) returns focus to the control that
@@ -199,7 +218,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
     return m;
   }, [cards, column, subColumns, showSubColumns]);
   const bySub = useMemo(() => (split ? splitCellBySubColumn(visibleCards, column) : []), [split, visibleCards, column]);
-  const placeholderHeight = Math.max(40, Math.round(active?.rect?.current?.initial?.height ?? 40));
+  const placeholderHeight = Math.max(40, Math.round(drag?.height ?? 40));
 
   const renderCard = (card: Card) => (
       <CardItem
@@ -308,7 +327,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           {blockedBy.mode === "hard" ? "⛔ " : "⚠ "}{trippedLimitLabel(blockedBy)}
         </span>
       )}
-      {/* Ambient forecast chip (#2930): same slot and pill as the hover label, shorter text and
+      {/* Ambient forecast chip (#2930, edge placement #2947): the hover label's pill, shorter text and
           no name (the hover label names it). aria-hidden: the pickup announcement counts the
           refusing cells and the drag live region reads each verdict on arrival. */}
       {forecastAhead && (
@@ -316,7 +335,9 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           aria-hidden="true"
           data-testid="cell-drop-blocked"
           data-forecast="ahead"
-          className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"
+          // On the cell's bottom edge (#2947), straddling the 6px well padding and the gap below:
+          // it never covers a card's corner. 14px tall (11px text) so only the padding is crossed.
+          className="absolute left-2 -bottom-[7px] z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-px shadow text-[11px] leading-3 font-medium text-warning-on-tint pointer-events-none"
         >
           {forecastChipLabel(forecastAhead)}
         </span>
@@ -360,6 +381,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
                   name={sub.name}
                   first={i === 0}
                   dragging={isDraggingCard}
+                  over={dragOverId === `${id}:${i}`}
                   namePill={!blockedBy && entryCriteria.length === 0}
                 >
                   {(bySub[i] ?? []).map((card) => renderCard(card))}
@@ -477,8 +499,9 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
  * here sends `gates_passed` = its index through the one Move path. The
  * dashed left edge is the spec's divider between sub-columns.
  */
-function SubColumnDrop({ id, label, name, first, dragging, namePill, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; namePill: boolean; children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+function SubColumnDrop({ id, label, name, first, dragging, over, namePill, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; over: boolean; namePill: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver: isOverSelf } = useDroppable({ id });
+  const isOver = isOverSelf || over;
   return (
     <div
       ref={setNodeRef}
