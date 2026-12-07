@@ -102,7 +102,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
             {live.text}
           </span>
         }
-        triggerClassName={`inline-flex items-center gap-1.5 h-9 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis ${hint ? "ring-[3px] ring-primary-emphasis" : ""}`}
+        triggerClassName={`inline-flex items-center gap-1.5 h-9 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${hint ? "ring-[3px] ring-primary-emphasis" : ""}`}
         triggerIcon={
           <>
             <span aria-hidden="true" data-testid="board-chrome-live-dot" className={`w-2 h-2 rounded-full shrink-0 ${live.dot}`} />

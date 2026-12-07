@@ -177,4 +177,19 @@ test.describe('tabs row collapse (#2927)', () => {
       expect(frames.length).toBeGreaterThan(10)
     })
   }
+
+  // Regenerates the docs screenshots (docs/features/images/board-tabs-*.png) from the mocked board above.
+  // Run with CAPTURE_2927_DOCS=1; skipped otherwise so a normal run writes nothing.
+  test('docs screenshots: expanded, collapsed, menu open', async ({ page }) => {
+    test.skip(!process.env.CAPTURE_2927_DOCS, 'set CAPTURE_2927_DOCS=1 to regenerate the docs screenshots')
+    const dir = '../docs/features/images'
+    await openBoard(page)
+    await page.screenshot({ path: `${dir}/board-tabs-expanded.png`, clip: { x: 0, y: 0, width: 1440, height: 260 } })
+    await wheel(page, 500)
+    await expect(boardMenu(page)).toBeVisible()
+    await page.screenshot({ path: `${dir}/board-tabs-collapsed.png`, clip: { x: 0, y: 0, width: 1440, height: 260 } })
+    await boardMenu(page).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.screenshot({ path: `${dir}/board-tabs-menu.png`, clip: { x: 0, y: 0, width: 1440, height: 560 } })
+  })
 })

@@ -426,6 +426,10 @@ On windows narrower than 1280px the quick filters and the count move to a second
 
 On a long board you rarely need the view tabs and board actions while you work through cards, so the row that holds them (Board, Summary, Analytics, Live, Activity, Export, Settings and **⋮**) folds away once you scroll more than about 120px down the board, giving the cards 40px more room. It comes back when you scroll to the top.
 
+![The board toolbar with the tabs row shown at the top of the board](images/board-tabs-expanded.png)
+
+![The same board after scrolling down: the tabs row is gone and the toolbar ends with Board ▾](images/board-tabs-collapsed.png)
+
 While the row is folded away, the end of the toolbar shows **● Board ▾**. The dot is the live connection indicator. Its menu holds everything the row did:
 
 - **Board** (<kbd>B</kbd>), **Summary** (<kbd>S</kbd>) and **Analytics** (<kbd>A</kbd>), with the current one checked;
@@ -433,9 +437,11 @@ While the row is folded away, the end of the toolbar shows **● Board ▾**. Th
 - **Show board tabs**, which brings the row back until you next scroll to the top;
 - a line with the connection state, for example "Live: connected".
 
+![The open Board menu](images/board-tabs-menu.png)
+
 The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Tabs and board actions moved here". Nothing is saved to your account, and there is no setting for it.
 
-Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu, dialog or the Activity drawer is open, or while focus is in the row. When the connection is lost the row always shows, so the connection status stays in view. <kbd>⌘\</kbd> and <kbd>.</kbd> bring the row back before they open the Activity drawer or the **⋮** menu. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away.
+Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu, dialog or the Activity drawer is open, or while focus is in the row. When the connection is lost the row always shows, so the connection status stays in view. <kbd>⌘\</kbd> and <kbd>.</kbd> bring the row back before they open the Activity drawer or the **⋮** menu. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
 
 ## Column headers and sticky lane bands
 
