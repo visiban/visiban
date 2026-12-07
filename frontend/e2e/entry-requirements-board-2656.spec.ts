@@ -74,13 +74,19 @@ test.describe('entry requirements on the board (#2656)', () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
     await page.mouse.down()
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 })
+    // #2930: from pickup, before any hover, the Block column's cell is already marked.
+    const ahead = page.locator('[data-testid="cell-drop-blocked"][data-forecast="ahead"]')
+    await expect(ahead.first()).toHaveText(/⚠ 1 unmet/)
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
 
-    await expect(page.getByTestId('cell-drop-blocked')).toHaveText(/1 entry requirement unmet · Review/)
+    // The hovered cell's full label (other refusing cells keep their short ambient chip).
+    await expect(page.locator('[data-testid="cell-drop-blocked"]:not([data-forecast])')).toHaveText(/1 entry requirement unmet · Review/)
     await expect(page.getByRole('status').filter({ hasText: /Over column 'Review'/ })).toContainText('entry requirement')
     // Cancel the drag with Escape before releasing, so no move request is sent.
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 10 })
     await page.keyboard.press('Escape')
     await page.mouse.up()
+    // #2930: Escape clears every mark.
+    await expect(page.getByTestId('cell-drop-blocked')).toHaveCount(0)
   })
 })

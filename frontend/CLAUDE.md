@@ -137,7 +137,7 @@ When a native `<input type="checkbox">` or `<input type="radio">` is rendered wi
 
 ## Typography
 
-- **Minimum text size for informational content is `text-xs` (12px).** Never use `text-[10px]` or smaller arbitrary pixel sizes for stats, labels, status text, or any text the user is meant to read. Sub-12px arbitrary sizes are reserved for decorative single-glyph indicators where the meaning is carried by an adjacent label or `title` attribute (the collapsed column abbreviation is **not** one of these: it is the only way to identify a collapsed column, so it is `text-xs` (#1738)).
+- **Minimum text size for informational content is `text-xs` (12px).** Never use `text-[10px]` or smaller arbitrary pixel sizes for stats, labels, status text, or any text the user is meant to read. Sub-12px arbitrary sizes are reserved for decorative single-glyph indicators where the meaning is carried by an adjacent label or `title` attribute (the collapsed column abbreviation is **not** one of these: it is the only way to identify a collapsed column, so it is `text-xs` (#1738)). **One narrow exception (#2923, owner decision): the card face's context line (the child card's parent line) is `text-[11px]`**; the reasons and the guard are in `ui-conventions/cards.md` § Card face: six slots, "Card-face leftovers decided" item (7). It covers that one line and nothing else on the face.
 - **Info-tooltip triggers (`RoleInfoTooltip`) are `w-6 h-6 text-xs`** (24px minimum target, 12px glyph floor) (#1857). A child `<strong>` inside an on-tint strip uses the same `*-on-tint` text token, never plain `text-<hue>`.
 - Page headings: `text-xl font-semibold text-fg`
 - Page-level section headings (Dashboard-style landmark regions like "My Boards", "Groups", "Favorite Boards"): `text-lg font-semibold text-fg`. These are top-level navigation regions on a full page, not sub-sections inside a card or panel. Pair each heading with an `id` and `aria-labelledby` on the enclosing `<section>` so the landmark has an accessible name.
@@ -202,7 +202,8 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **View menu rows (#2388, #2390)** — Boolean View menu options are native checkboxes, label left and box right. → `frontend/ui-conventions/board-grid.md`
 - **Column policy editor and confirm-on-entry checklist (#1101)** — `EditColumnModal` has Settings, Stage and Policy tabs; the confirm-on-entry checklist rules. → `frontend/ui-conventions/board-grid.md`
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
-- **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal. → `frontend/ui-conventions/board-grid.md`
+- **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal; the drop forecast marks every refusing cell from drag start (#2930). → `frontend/ui-conventions/board-grid.md`
+- **Board drag state (#2930, #2885, #2931)** — One `resetDragState()` for every drag end, one stable prop per drag cue on `SwimlaneRow`, and the z-order of separator and cell cues. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
 

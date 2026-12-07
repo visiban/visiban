@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import { contrastRatio, effectiveBackground, surfaceColor, textColor } from './contrast'
 
@@ -19,7 +19,7 @@ async function openSettings(page: Page, theme: 'light' | 'dark', board: typeof B
   await routeBoard(page, board as typeof BOARD_FULL)
   await page.goto(`/boards/${board.id}`)
   await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openToolbarAction(page, 'Settings')
   const dialog = page.getByRole('dialog', { name: 'Board settings' })
   if (page.viewportSize()!.width < 640) await dialog.getByLabel('Section').selectOption({ label: sectionLabel })
   else await dialog.getByRole('tab', { name: section }).click()

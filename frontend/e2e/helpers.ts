@@ -5,6 +5,14 @@
  *               the login flow and navigate directly to protected pages.
  * routeBoard() — mocks all board-detail endpoints for a given board fixture, including
  *               the empty card-extensions read (#2533).
+ *
+ * Route order: the reads no spec cares about (board sub-reads, card sheet sub-reads, the boards list,
+ * templates, samples) are answered empty by the `test` fixture, as *context* routes
+ * (fixtures/emptyReads.ts, #2882). Every page.route() wins over a context route, so a spec that wants
+ * rows for one of those reads registers its own page.route(), before or after these helpers. Among the
+ * page routes these helpers register, the most recently registered match wins: a spec overriding one
+ * of THEM (the /full/ read, the cards list, extensions) registers its route after the helper call.
+ *
  * END_OF_LINE  — the key that moves an editor's caret to the end of its line
  *               on the host platform (see its comment before using bare 'End').
  *
@@ -56,7 +64,25 @@ export async function routeAuth(page: Page): Promise<void> {
   )
 }
 
+/**
+ * GET of one of the board's own cards: the card from `board.cards`, so the sheet opens the card it was
+ * clicked on (#2882). A *context* route, like the empty-read defaults in fixtures/emptyReads.ts: any
+ * `page.route()` a spec registers for the card wins over it, before or after routeBoard(). A card that
+ * is not in `board.cards`, and every write, falls back (to the 404 default, then the guard).
+ */
+async function routeBoardCards(page: Page, board: { id: number; cards: Array<{ id: number }> }): Promise<void> {
+  await page.context().route(new RegExp(`/api/v1/boards/${board.id}/cards/(\\d+)/(\\?.*)?$`), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const id = Number(new URL(route.request().url()).pathname.match(/cards\/(\d+)\/$/)?.[1])
+    const card = board.cards.find((c) => c.id === id)
+    return card
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(card) })
+      : route.fallback()
+  })
+}
+
 export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> {
+  await routeBoardCards(page, board)
   await page.route(`**/api/v1/boards/${board.id}/full/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) }),
   )
@@ -102,3 +128,16 @@ export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> 
  * Cmd+ArrowRight is macOS's `moveToRightEndOfLine:`.
  */
 export const END_OF_LINE = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+
+/**
+ * Open board Settings or Export from the board toolbar at any width. Below 640px the toolbar has neither button (#2907:
+ * they live in the More board actions menu as "Board settings" and "Export board"), so a phone spec opens the menu.
+ */
+export async function openToolbarAction(page: Page, action: 'Settings' | 'Export'): Promise<void> {
+  if (page.viewportSize()!.width < 640) {
+    await page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'More board actions' }).click()
+    await page.getByRole('menuitem', { name: action === 'Settings' ? /^Board settings/ : /^Export board/ }).click()
+    return
+  }
+  await page.getByRole('button', { name: action, exact: true }).click()
+}

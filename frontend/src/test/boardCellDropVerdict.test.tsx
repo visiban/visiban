@@ -29,13 +29,13 @@ const swimlane: Swimlane = { id: 20, uid: 's20', name: 'Payouts', position: 0, c
 
 const tripped = (mode: 'hard' | 'block'): TrippedLimit => ({ scope: 'swimlane', kind: 'wip', mode, name: 'Payouts', current: 5, limit: 5, cardWeight: 1 })
 
-function renderCell(getDropVerdict?: (cardId: number) => TrippedLimit[], getEntryCriteria?: () => string[]) {
+function renderCell(forecast?: TrippedLimit, getEntryCriteria?: () => string[]) {
   return render(
     <BoardCell
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      getDropVerdict={getDropVerdict} getEntryCriteria={getEntryCriteria}
+      forecast={forecast} getEntryCriteria={getEntryCriteria}
     />,
   )
 }
@@ -44,16 +44,14 @@ describe('BoardCell drop verdict (#1150)', () => {
   it('a predicted entry-requirement refusal shows its verdict and no policy criteria pill (#2656, #1101)', () => {
     const entry: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Ready', current: 2, limit: 2, cardWeight: 1 }
     const criteria = vi.fn(() => ['Has an owner'])
-    renderCell(() => [entry], criteria)
+    renderCell(entry, criteria)
     expect(screen.getByTestId('cell-drop-blocked')).toBeInTheDocument()
     expect(screen.queryByTestId('cell-drop-entry-criteria')).not.toBeInTheDocument()
     expect(criteria).not.toHaveBeenCalled()
   })
 
   it('gives a blocked target the warning treatment and names the limit (#2326)', () => {
-    const verdict = vi.fn(() => [tripped('block')])
-    const { container } = renderCell(verdict)
-    expect(verdict).toHaveBeenCalledWith(7, column, swimlane)
+    const { container } = renderCell(tripped('block'))
     expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⚠ WIP limit 5/5 · Payouts')
     expect(screen.getByTestId('cell-drop-blocked')).toHaveAttribute('aria-hidden', 'true')
     // An opaque pill, legible over the card beneath it; warning text, never danger.
@@ -85,12 +83,12 @@ describe('BoardCell drop verdict (#1150)', () => {
   })
 
   it('uses the hard glyph for a hard limit', () => {
-    renderCell(() => [tripped('hard')])
+    renderCell(tripped('hard'))
     expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⛔ WIP limit 5/5 · Payouts')
   })
 
   it('gives an open target the selection treatment and a placeholder (#2326)', () => {
-    const { container } = renderCell(() => [])
+    const { container } = renderCell(undefined)
     expect(screen.queryByTestId('cell-drop-blocked')).toBeNull()
     const cell = container.querySelector('[data-board-cell]') as HTMLElement
     expect(cell.className).toContain('bg-primary/20')
@@ -100,39 +98,100 @@ describe('BoardCell drop verdict (#1150)', () => {
     expect(screen.getByTestId('cell-drop-placeholder').className).toContain('border-info')
   })
 
-  it('asks nothing while no card drag is over the cell', () => {
-    dnd.isOver = false
-    const verdict = vi.fn(() => [tripped('block')])
-    renderCell(verdict)
-    expect(verdict).not.toHaveBeenCalled()
-    dnd.isOver = true
-  })
-
   it('ignores a column or swimlane drag', () => {
     dnd.active = { id: 'swim:20' }
-    const verdict = vi.fn(() => [tripped('block')])
-    renderCell(verdict)
-    expect(verdict).not.toHaveBeenCalled()
-    dnd.active = { id: '7' }
+    try {
+      const { container } = renderCell(tripped('block'))
+      expect(screen.queryByTestId('cell-drop-blocked')).toBeNull()
+      expect((container.querySelector('[data-board-cell]') as HTMLElement).className).not.toContain('bg-warning')
+    } finally {
+      dnd.active = { id: '7' }
+    }
+  })
+})
+
+// Ambient forecast (#2930): from drag start, before any hover, a cell the
+// forecast says will refuse the card takes a quiet warning fill and a short chip.
+describe('BoardCell ambient drop forecast (#2930)', () => {
+  const ambient = (forecast?: TrippedLimit) => {
+    dnd.isOver = false
+    try {
+      return renderCell(forecast)
+    } finally {
+      dnd.isOver = true
+    }
+  }
+  const cellOf = (container: HTMLElement) => container.querySelector('[data-board-cell]') as HTMLElement
+
+  it('marks a refusing cell the pointer is not over: quiet fill, short chip, no dashed edge', () => {
+    const { container } = ambient(tripped('block'))
+    const chip = screen.getByTestId('cell-drop-blocked')
+    expect(chip).toHaveAttribute('data-forecast', 'ahead')
+    expect(chip).toHaveTextContent('⚠ WIP 5/5')
+    expect(chip).not.toHaveTextContent('Payouts')
+    expect(chip).toHaveAttribute('aria-hidden', 'true')
+    expect(chip.className).toContain('bg-canvas')
+    expect(chip.className).toContain('text-warning-on-tint')
+    const cell = cellOf(container)
+    expect(cell.className).toContain('bg-warning/10')
+    expect(cell.className).toContain('border-transparent')
+    expect(cell.className).toContain('motion-reduce:transition-none')
+    // At rest, not dashed (the hover-only `hover:border-dashed` of an empty addable cell aside).
+    expect(cell.classList.contains('border-dashed')).toBe(false)
+    expect(cell.className).not.toContain('bg-warning/20')
+    // Not dimmed: dimming reads as disabled.
+    expect(cell.className).not.toMatch(/opacity-/)
+  })
+
+  it('uses the hard glyph for a hard refusal', () => {
+    ambient(tripped('hard'))
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⛔ WIP 5/5')
+  })
+
+  it('hover replaces the ambient chip with the full label in the same slot', () => {
+    renderCell(tripped('block'))
+    const chip = screen.getByTestId('cell-drop-blocked')
+    expect(chip).not.toHaveAttribute('data-forecast')
+    expect(chip).toHaveTextContent('⚠ WIP limit 5/5 · Payouts')
+    expect(screen.getAllByTestId('cell-drop-blocked')).toHaveLength(1)
+  })
+
+  it('an open cell (no forecast entry) shows nothing ambient: absent input is not a denial', () => {
+    const { container } = ambient(undefined)
+    expect(screen.queryByTestId('cell-drop-blocked')).toBeNull()
+    const cell = cellOf(container)
+    expect(cell.className).toContain('bg-canvas')
+    expect(cell.className).not.toContain('bg-warning')
+  })
+
+  it('shows nothing once no card is in hand, even with a stale forecast', () => {
+    const before = dnd.active
+    dnd.active = null
+    try {
+      ambient(tripped('block'))
+      expect(screen.queryByTestId('cell-drop-blocked')).toBeNull()
+    } finally {
+      dnd.active = before
+    }
   })
 })
 
 describe('BoardCell entry criteria drop message (#1101)', () => {
   const renderWithCriteria = (
     getEntryCriteria: (cardId: number, col: Column) => string[],
-    getDropVerdict?: (cardId: number) => TrippedLimit[],
+    forecast?: TrippedLimit,
   ) => render(
     <BoardCell
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      getDropVerdict={getDropVerdict} getEntryCriteria={getEntryCriteria}
+      forecast={forecast} getEntryCriteria={getEntryCriteria}
     />,
   )
 
   it('lists the entry criteria while a card is over the cell', () => {
     const criteria = vi.fn(() => ['Has an owner', 'Tests pass'])
-    renderWithCriteria(criteria, () => [])
+    renderWithCriteria(criteria, undefined)
     expect(criteria).toHaveBeenCalledWith(7, column)
     const pill = screen.getByTestId('cell-drop-entry-criteria')
     expect(pill).toHaveTextContent('Entry: Has an owner · Tests pass')
@@ -142,13 +201,13 @@ describe('BoardCell entry criteria drop message (#1101)', () => {
 
   it('a blocked cell shows only its verdict', () => {
     const criteria = vi.fn(() => ['Has an owner'])
-    renderWithCriteria(criteria, () => [tripped('block')])
+    renderWithCriteria(criteria, tripped('block'))
     expect(screen.queryByTestId('cell-drop-entry-criteria')).not.toBeInTheDocument()
     expect(screen.getByTestId('cell-drop-blocked')).toBeInTheDocument()
   })
 
   it('shows nothing for a column without criteria', () => {
-    renderWithCriteria(() => [], () => [])
+    renderWithCriteria(() => [], undefined)
     expect(screen.queryByTestId('cell-drop-entry-criteria')).not.toBeInTheDocument()
   })
 })
@@ -160,7 +219,6 @@ describe('BoardCell populated drop target (#2326, #2320)', () => {
       column={column} swimlane={swimlane} cards={cards} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      getDropVerdict={() => []}
     />,
   )
 

@@ -61,6 +61,12 @@ interface Props {
   now?: number;
   /** Today as YYYY-MM-DD, for the planned-date warning; injected for tests, else the instance timezone's today. */
   today?: string;
+  /**
+   * Whether the footer carries its polite live region (#2923). Default true. The hover peek passes false:
+   * it is a `role="tooltip"`, whose contents a screen reader may announce on their own, so a count change
+   * would be spoken twice or from the wrong place; the card face's own count announces it.
+   */
+  live?: boolean;
 }
 
 /**
@@ -71,7 +77,7 @@ interface Props {
  * link draw nothing. The footer is one `role="group"` with the whole sentence
  * as its name; the visible rows are `aria-hidden`.
  */
-export default function CardChildrenRollup({ rollup, density, stalenessDays, now, today }: Props) {
+export default function CardChildrenRollup({ rollup, density, stalenessDays, now, today, live: withLive = true }: Props) {
   // One shared ticker re-renders the footer each minute so "moved N ago" and
   // "idle" never go stale; an injected `now` (tests) wins.
   const ticked = useSharedMinuteClock();
@@ -117,7 +123,7 @@ export default function CardChildrenRollup({ rollup, density, stalenessDays, now
   }, [key]);
   const isChanged = (s: SegmentState, indexInState: number) => ringFrom !== null && indexInState >= ringFrom[s] && counts[s] > ringFrom[s];
 
-  const live = <span className="sr-only" aria-live="polite" data-testid="rollup-live">{announcement}</span>;
+  const live = withLive ? <span className="sr-only" aria-live="polite" data-testid="rollup-live">{announcement}</span> : null;
 
   if (!visible || visible.total === 0) {
     return (

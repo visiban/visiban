@@ -3,7 +3,7 @@
  * tab, so the Activity drawer, the Export and Settings modals and the shortcuts overlay it opens are mounted by
  * every tab, not only the Board branch. Mock setup copied from boardViewHistoryRealRouter2763.test.tsx.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
@@ -463,5 +463,57 @@ describe('the two tiers (#2763)', () => {
     phone.on = true
     mount('/boards/1?view=history')
     expect(screen.getByTestId('board-actions')).toBeInTheDocument()
+  })
+})
+
+// #2907: a phone toolbar draws neither Export nor Settings (offline at 320px they left the tab strip 0px wide), so
+// the ⋮ menu holds them; a desktop keeps the labeled buttons and the menu keeps only what the toolbar lacks.
+describe('phone overflow menu holds what the toolbar does not show (#2907)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+    phone.on = true
+  })
+  afterEach(() => { phone.on = false })
+
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+
+  it('an admin who can export gets Export board and Board settings in the menu, none in the toolbar', () => {
+    mount('/boards/1')
+    expect(within(screen.getByTestId('board-toolbar')).queryByRole('button', { name: 'Export' })).toBeNull()
+    expect(within(screen.getByTestId('board-toolbar')).queryByRole('button', { name: 'Settings' })).toBeNull()
+    openMenu()
+    const names = screen.getAllByRole('menuitem').map((m) => m.textContent)
+    expect(names.findIndex((n) => n?.startsWith('Export board'))).toBeGreaterThan(-1)
+    expect(names.findIndex((n) => n?.startsWith('Board settings'))).toBeGreaterThan(-1)
+    fireEvent.click(screen.getByRole('menuitem', { name: /Export board/ }))
+    expect(screen.getByTestId('export-modal')).toBeInTheDocument()
+  })
+
+  it('Board settings from the menu opens board settings', () => {
+    mount('/boards/1')
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Board settings/ }))
+    expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+  })
+
+  it('a viewer who cannot export gets neither item: the menu keeps Full history and shortcuts only', () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'admin' }) })
+    mount('/boards/1')
+    openMenu()
+    expect(screen.queryByRole('menuitem', { name: /Export board/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Board settings/ })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: /Full history/ })).toBeInTheDocument()
+  })
+
+  it('a desktop keeps the toolbar buttons and the menu has no copies of them', () => {
+    phone.on = false
+    mount('/boards/1')
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+    openMenu()
+    expect(screen.queryByRole('menuitem', { name: /Export board/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Board settings/ })).toBeNull()
   })
 })

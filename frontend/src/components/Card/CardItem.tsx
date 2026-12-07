@@ -39,7 +39,7 @@ import { isDimensionField, trackStateLabel, type CardTrackState } from "../../ut
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
 import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
-import { chipValueFits, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, type ChipKind } from "../../utils/cardFaceBudget";
+import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
 
@@ -554,8 +554,13 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   });
   // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
   // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
-  // #2892: the selection box sits top-left and ⋯ top-right over the card padding, shown on hover or focus at fine pointers, so the title reserves nothing there (a reserve would narrow every title in a 155px column). Only at coarse pointers, where both are always shown, does the title clear them.
-  const selectionPad = `${onSelect ? " [@media(pointer:coarse)]:pl-5" : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // #2892: the selection box sits top-left and ⋯ top-right, shown on hover or focus at fine pointers. At coarse pointers, where both are always shown, the title always clears them.
+  // #2923: at fine pointers the title reserves the box's 20px only where the box stays put: on a selected card, and on
+  // keyboard focus (the card itself, or a control in it, matching :focus-visible). Never on hover or pointer focus: a
+  // mouse press focuses the card (it has tabIndex), and a reserve there would shift the title 20px on every press and
+  // re-wrap it (#2892 rule). So the hover-revealed box is transient and may overlap the first letters of the title.
+  // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
+  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = oneRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
@@ -979,6 +984,13 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   // aria-hidden.
                   const level = thresholdLevel(def, value, new Date(), userTimezone);
                   const phrase = thresholdPhrase(def, level);
+                  // #2923: at Dense the name gets what the value leaves of the field slot; when that is one
+                  // letter and an ellipsis ("D…") it names nothing, so it hides (the title and label keep it).
+                  const hideName = denseRow && fitWidth > 0 && !multiEntries && def.field_type !== "url" && !pinnedNameLegible(
+                    Math.max(1, Math.min(fitWidth * DENSE_FIELD_SHARE, fitWidth * 0.6 - denseOthersPx))
+                      - CHIP_CHROME_PX - 4 - (dot || colorKey ? 12 : 0) - (level !== "none" ? 16 : 0) - measureTextPx(faceText),
+                    measureTextPx(`${def.name.slice(0, 2)}…`, 400),
+                  );
 
                   return (
                     <span
@@ -1014,7 +1026,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     >
                       {dot}
                       {/* #1391: on a multi-select chip the name yields width before the value chips do. */}
-                      <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
+                      {hideName ? (
+                        <span className="sr-only">{def.name}:</span>
+                      ) : (
+                        <span className="text-fg-tertiary truncate min-w-0 shrink-[3]">{def.name}:</span>
+                      )}
                       {/* Firm VoC requirement — the editable-badge affordance
                           (dotted underline) stays visible at rest, never
                           hover-reveal-only, so an occasional user can
@@ -1244,7 +1260,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // A selected card drops its bg-primary-emphasis/20 fill while an aging tint is shown:
       // the fill under the tint pulled the badge to 3.7:1 (#1841). The
       // selection ring alone still marks it.
-      className={`group bg-surface rounded-md select-none transition-all border z-0
+      className={`group group/card bg-surface rounded-md select-none transition-all border z-0
         ${menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer hover:-translate-y-px hover:z-20`}
@@ -1296,7 +1312,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] left-0.5 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
-            after:absolute after:-inset-1 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
+            after:absolute after:-inset-y-1 after:-left-1 after:right-0 after:content-[''] [@media(pointer:coarse)]:after:-inset-[15px]
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"}
           `}
@@ -1340,7 +1356,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       <div id={bodyId} ref={bodyRef} className={`relative px-2.5 ${compact ? "pt-[7px] pb-1.5" : "py-2"}${bodyOpacityClass ? ` ${bodyOpacityClass}` : ""}`}>
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
         {arrived && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
-        {/* The title reserves room for the overlay controls at coarse pointers only (always shown there); at fine pointers they overlay the card padding on hover and focus, so hover never re-wraps the title. */}
+        {/* The title reserves room for the overlay controls at coarse pointers (always shown there) and, at fine pointers, on a selected or keyboard-focused card (selectionPad, #2923); hover and a mouse press never re-wrap it. */}
         {/* Parent line (#1104): one line above the title, in link color,
             truncating. Text, not a link: the whole face is one control. A
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
