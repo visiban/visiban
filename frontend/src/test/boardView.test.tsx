@@ -2440,6 +2440,22 @@ describe('BoardView', () => {
     expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
   })
 
+  it('inserting a column the socket already delivered puts it in the new order once (#2964)', async () => {
+    // column.created can land before the create response: the new order must not name the column twice.
+    const base = makeBoard()
+    const ctx = defaultContext({ board: makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 99, name: 'New Column', position: 2 }] }) })
+    mockBoardContextValue = ctx
+    const { container } = render(<BoardView {...defaultProps()} />)
+    await act(async () => {})
+    const sep = container.querySelectorAll('[data-testid="column-separator"]')[0] as HTMLElement
+    fireEvent.mouseDown(sep, { clientX: 100 })
+    fireEvent.mouseUp(window, { clientX: 100 })
+    await userEvent.setup().click(screen.getByText('Confirm Add'))
+    const order = vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
+    expect(order.filter((id) => id === 99)).toHaveLength(1)
+    expect([...order].sort((a, b) => a - b)).toEqual(base.columns.map((c) => c.id).concat(99).sort((a, b) => a - b))
+  })
+
   it('collisionDetection for card drag only returns cell: containers', () => {
     render(<BoardView {...defaultProps()} />)
     expect(capturedCollisionDetection).toBeDefined()

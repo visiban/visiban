@@ -3388,14 +3388,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const handleColumnAdded = useCallback((col: Column) => {
     onColumnAdded(col);
     if (insertPosition !== null) {
-      const currentIds = board.columns.map((c) => c.id);
+      // The WS `column.created` event can land before the API response, so board.columns may already
+      // hold the new column; leave it out before splicing it in, or the order names it twice (#2964,
+      // the same guard handleSwimlaneAdded has).
+      const currentIds = board.columns.filter((c) => c.id !== col.id).map((c) => c.id);
       const newOrder = [
         ...currentIds.slice(0, insertPosition),
         col.id,
         ...currentIds.slice(insertPosition),
       ];
       // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
-      // update + rollback on failure and never rejects.
+      // update + rollback on failure and never rejects. Its rollback restores
+      // the old order only, so the column just added stays (#2964).
       void onColumnsReordered(newOrder);
     }
   }, [board.columns, insertPosition, onColumnAdded, onColumnsReordered]);
@@ -3909,7 +3913,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(board.columns, oldIndex, newIndex);
       // onColumnsReordered (useBoard.reorderColumns) does its own optimistic
-      // update + rollback on failure and never rejects.
+      // update + rollback on failure and never rejects. Its rollback restores
+      // the old order only, so the column just added stays (#2964).
       void onColumnsReordered(reordered.map((c) => c.id));
       return;
     }
