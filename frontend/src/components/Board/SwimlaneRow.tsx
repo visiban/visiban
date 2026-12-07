@@ -397,7 +397,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             aligned to the grid (the 16px margins are the first and last gutters).
             #2926: one line of fixed height (--board-band-h, never wraps), sticky under the column
             headers (top = --board-header-h - 1px) until the next lane's band pushes it off: the lane
-            wrapper is its containing block, so bands never stack, with no scroll listener. Nothing
+            wrapper is its containing block, so bands never stack (the open Details panel sticks right
+            under it, #2953), with no scroll listener. Nothing
             between it and the scroller may set overflow, contain or content-visibility. Outside
             the board grid the variable is unset, so `top` is invalid and it does not stick.
             Pinned while the grid scrolls sideways (#2305): `sticky left-4` holds it at
@@ -669,13 +670,17 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
 
         </div>
 
-        {/* #2926 — the Details panel: a sibling of the band inside the lane wrapper, so only the band sticks
-            and the panel scrolls away under it. Same tint, border and width as the band, continuing it. */}
+        {/* #2926 — the Details panel: a sibling of the band inside the lane wrapper, with the band's tint,
+            border and width, continuing it. #2953: it sticks directly beneath the band (top = the band's
+            top + --board-band-h; the -mt-px overlap is already inside the band's -1px), z-[14] just under
+            the open band's z-[15] and above the cells, so it drops down from a stuck band instead of
+            opening off-screen above the viewport. The lane wrapper is its containing block, so it leaves
+            with its band and never stacks over the next lane's band. */}
         {detailsOpen && (
           <div
             id={extraFieldsId}
             data-testid="swimlane-details"
-            className={`sticky left-4 mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[14] mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
             style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
             data-no-pan
           >

@@ -1022,9 +1022,10 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(within(panel).queryByText('value 1')).toBeNull()
     expect(within(panel).queryByText('value 2')).toBeNull()
     expect(screen.getAllByText('value 1')).toHaveLength(1)
-    // A sibling of the band inside the lane wrapper: only the band sticks, the panel scrolls away.
+    // A sibling of the band inside the lane wrapper, stuck directly beneath the band (#2953).
     expect(panel.parentElement).toBe(screen.getByTestId('swimlane-band').parentElement)
-    expect(panel.className).not.toContain('top-[')
+    for (const cls of ['sticky', 'top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))]', 'z-[14]']) expect(panel.className).toContain(cls)
+    expect(panel.parentElement!.className).not.toMatch(/overflow-|contain-/)
     expect(screen.getByTestId('swimlane-band').className).toContain('rounded-b-none')
     await user.click(toggle)
     expect(screen.queryByTestId('swimlane-details')).toBeNull()

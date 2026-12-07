@@ -79,7 +79,7 @@ test.describe('sticky lane bands (#2926)', () => {
     await openBoard(page)
   })
 
-  test('a band pins under the column headers, its open Details scroll away, and the next band pushes it off', async ({ page }) => {
+  test('a band pins under the column headers, its open Details sticks right under it, and the next band pushes both off', async ({ page }) => {
     await band(page, 'Alpha').getByTestId('swimlane-fields-toggle').click()
     const details = laneOf(page, 'Alpha').getByTestId('swimlane-details')
     await expect(details).toBeVisible()
@@ -87,8 +87,12 @@ test.describe('sticky lane bands (#2926)', () => {
     const headerBottom = await scrollBandTo(page, 'Alpha', 200)
     const alpha = await box(band(page, 'Alpha'))
     expect(Math.abs(alpha.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
-    // Only the band sticks: the Details panel has scrolled up under it.
-    expect((await box(details)).y).toBeLessThan(alpha.y)
+    // #2953: the Details panel sticks directly beneath the stuck band, fully inside the viewport.
+    const panel = await box(details)
+    expect(Math.abs(panel.y - (alpha.y + alpha.height - 1))).toBeLessThanOrEqual(1.5)
+    const vh = page.viewportSize()!.height
+    expect(panel.y).toBeGreaterThanOrEqual(headerBottom - 1.5)
+    expect(panel.y + panel.height).toBeLessThanOrEqual(vh)
 
     await scrollBandTo(page, 'Bravo', 20)
     const alpha2 = await box(band(page, 'Alpha'))
@@ -96,6 +100,9 @@ test.describe('sticky lane bands (#2926)', () => {
     expect(Math.abs(bravo.y - (headerBottom - 1))).toBeLessThanOrEqual(1.5)
     // Handed off, never stacked.
     expect(alpha2.y + alpha2.height).toBeLessThanOrEqual(bravo.y + 1)
+    // The panel leaves with its band: it never stacks over the next lane's band.
+    const panel2 = await box(details)
+    expect(panel2.y + panel2.height).toBeLessThanOrEqual(bravo.y + 1.5)
   })
 
   test('a collapsed lane\'s band pins under the column headers at a scrolled position and hands off to the next lane', async ({ page }) => {
