@@ -139,7 +139,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
           />
           {editor.notice && <p role="alert" data-testid="quick-edit-notice" className="text-xs text-danger">{editor.notice}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onDismiss} className="max-sm:min-h-11 rounded-md px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+            <button type="button" onClick={onDismiss} className="max-sm:min-h-11 rounded-md px-2.5 py-1 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
             <button
               type="button"
               data-testid="quick-edit-save"
