@@ -1497,15 +1497,17 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
         {/* Slots 5 and 6, footer (#2892): counts left; weight, due date, owner right. Owner always last. */}
         {fullFace && (
-          <div data-testid="card-footer" className={`mt-1.5 flex items-center gap-2 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
-            <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+          <div data-testid="card-footer" className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+            {/* #2984: wrap, don't cut. The left group grows from its own width (no flex-1 basis of 0, no min-w-0), so
+                the row wraps the right group onto its own line, right-aligned, before any count is squeezed under it. */}
+            <div data-testid="card-footer-counts" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 grow max-w-full">
               {shownCounts}
               {secondaryGlyph("stale", false)}
               {/* #2906 decision: an unmet entry requirement below the lead marks the footer with the lock, like
                   the stale clock, so it is not spoken-only on the full faces; its words are in card-secondary-sr. */}
               {secondaryGlyph("entry", false)}
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div data-testid="card-footer-meta" className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 ml-auto max-w-full">
               {weightNode}
               {showFooterDue && (
                 <span className="inline-flex items-center gap-0.5 text-xs font-medium text-fg-tertiary" title={`Due ${card.due_date}`}>

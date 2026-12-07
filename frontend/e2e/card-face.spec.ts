@@ -288,3 +288,62 @@ test.describe('arrival cue (#2922)', () => {
     expect(w.y + w.height / 2).toBeGreaterThan(band!.y + band!.height)
   })
 })
+
+// #2984: the footer wraps, it never paints one item under another. Every footer item gets a real box; no two
+// intersect and none leaves the card, at the narrowest columns the board shows.
+test.describe('card footer geometry (#2984)', () => {
+  const FULL_FOOTER = {
+    ...BUSY,
+    title: 'Real-time fraud scoring pilot',
+    due_date: '2026-12-14',
+    weight: 5,
+    checklist_total: 3,
+    checklist_done: 3,
+    attachment_count: 2,
+    reference_count: 3,
+    children_rollup: { visible: true, total: 3, done: 1, doing: 1, todo: 1, blocked: 1, last_moved_at: null },
+  }
+
+  for (const [width, extraColumns] of [[1100, 4], [900, 4], [1900, 5]] as const) {
+    test(`no two footer items intersect at ${width}px with ${extraColumns + 1} columns`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await routeAuth(page)
+      const extra = Array.from({ length: extraColumns }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
+      const columns = [{ ...BOARD_FULL.columns[0], weight_limit: 50 }, ...BOARD_FULL.columns.slice(1), ...extra]
+      await routeBoard(page, { ...BOARD_FULL, card_density: 'comfortable', enforce_weight_limits: true, columns, cards: [FULL_FOOTER] } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const card = page.locator(`[data-card-id="${FULL_FOOTER.id}"]`)
+      await expect(card).toBeVisible({ timeout: 10_000 })
+      const footer = card.getByTestId('card-footer')
+      await expect(footer).toBeVisible()
+      const { items, cardBox } = await footer.evaluate((el) => {
+        const leaves: DOMRect[] = []
+        for (const group of Array.from(el.children)) {
+          if (group.getAttribute('data-testid') === 'card-secondary-sr') continue
+          for (const item of Array.from(group.children)) {
+            const r = item.getBoundingClientRect()
+            if (r.width > 0 && r.height > 0) leaves.push(r)
+          }
+        }
+        const c = el.closest('[data-card-id]')!.getBoundingClientRect()
+        return { items: leaves.map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom })), cardBox: { l: c.left, r: c.right } }
+      })
+      expect(items.length).toBeGreaterThanOrEqual(4)
+      for (let i = 0; i < items.length; i++) {
+        expect(items[i].l).toBeGreaterThanOrEqual(cardBox.l - 0.5)
+        expect(items[i].r).toBeLessThanOrEqual(cardBox.r + 0.5)
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j]
+          const overlap = a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5
+          expect(overlap, `footer items ${i} and ${j} intersect`).toBe(false)
+        }
+      }
+      // The counts fit on one line in this card, so they must share one row (the old footer stacked them one per
+      // line under a collapsed left group), and the right group is one unit on a row of its own or beside them.
+      const countTops = await footer.getByTestId('card-footer-counts').evaluate((el) => Array.from(el.children).map((c) => Math.round(c.getBoundingClientRect().top)))
+      expect(new Set(countTops).size).toBe(1)
+      // the owner is the last item in reading order
+      await expect(footer.getByTestId('card-footer-meta').locator('> *').last()).toBeVisible()
+    })
+  }
+})
