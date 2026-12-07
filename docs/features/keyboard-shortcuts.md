@@ -68,6 +68,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>F</kbd> | Toggle the filter bar |
 | <kbd>E</kbd> | Collapse or expand every swimlane and column |
 | <kbd>C</kbd> | Collapse the hovered swimlane |
+| <kbd>J</kbd> | Go to the next lane *(1.3+)* |
+| <kbd>K</kbd> | Go to the previous lane *(1.3+)* |
 | <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
@@ -76,6 +78,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
 
 - **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
+- **`J` and `K`** move to the next or previous lane in the order the board draws them (a [lane sort](swimlanes.md#sort-swimlanes) included), the same jump as the toolbar's **Go to lane** picker ([Go to a lane](swimlanes.md#go-to-a-lane)). The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale". They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, leave a collapsed lane collapsed, and do nothing in Children mode, in Matrix or on a board with one lane. Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 ## Cards
@@ -122,7 +125,7 @@ The **Blocked** row is a switch: <kbd>Enter</kbd> or <kbd>Space</kbd> toggles it
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-These keys apply to the **Lanes** field picker ([lane sort](swimlanes.md#sort-swimlanes)) and the [board switcher](navigation.md).
+These keys apply to the **Lanes** field picker ([lane sort](swimlanes.md#sort-swimlanes)), the **Go to lane** picker ([Go to a lane](swimlanes.md#go-to-a-lane)) and the [board switcher](navigation.md).
 
 | Shortcut | Action |
 |---|---|

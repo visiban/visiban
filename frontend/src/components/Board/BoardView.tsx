@@ -155,6 +155,8 @@ import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
+import LaneJumpPicker from "./LaneJumpPicker";
+import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import { useMinWidth } from "../../hooks/useMinWidth";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -836,6 +838,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Page-level announcer for the bulk lane/column controls that unmount or live outside
   // any menu: the `e` shortcut and the collapsed-lanes strip button (#2338).
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
+  // #2928 — J / K (next / previous lane). The key listener registers once, so it reads the latest
+  // step function through this ref; null whenever Go to lane is not offered (one lane, Children, Matrix).
+  const laneStepRef = useRef<((direction: 1 | -1) => void) | null>(null);
   const remoteMovesRef = useRef<RemoteMove[]>([]);
   const remoteMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A board change or unmount ends the arrival cues and drops the pending announcement: another board's
@@ -2550,7 +2555,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         setViewRef.current("lens");
         return;
-      } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/")) {
+      } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
         // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
         return;
       } else if (e.key === "e") {
@@ -2576,6 +2581,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // reserved for the Analytics view tab above.
         e.preventDefault();
         setShowArchived((v) => !v);
+        return;
+      } else if (e.key === "j" || e.key === "k") {
+        // #2928 — next / previous lane, in the drawn order. Does nothing where Go to lane is not offered.
+        if (!laneStepRef.current) return;
+        e.preventDefault();
+        laneStepRef.current(e.key === "j" ? 1 : -1);
         return;
       }
       if (e.key === "f") {
@@ -3114,6 +3125,74 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2701 — manual lane reorder from the handle: keys, announced results, Undo, the sorted prompt.
   // The lanes as drawn (hidden removed, lane sort applied): Previous / Next in the card sheet step in this order (#2905).
   const renderedLanes = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)), [liveLanes.displayed, renderHiddenSwimlaneIds]);
+  // #2928 — Go to lane: the picker's rows (drawn order, sorted orders included; lanes hidden by View or
+  // the lane rules are not drawn, so not listed) and the jump itself, shared by the picker and J / K.
+  const laneJumpShown = view === "board" && !childrenMode && !matrixMode && board.columns.length > 0 && board.swimlanes.length > 1;
+  const laneJumpEntries: LaneJumpEntry[] = useMemo(() => {
+    if (!laneJumpShown) return [];
+    const byLane = new Map<number, Card[]>();
+    for (const c of board.cards) {
+      const list = byLane.get(c.swimlane);
+      if (list) list.push(c); else byLane.set(c.swimlane, [c]);
+    }
+    return renderedLanes.map((s) => {
+      const cards = byLane.get(s.id) ?? [];
+      return {
+        id: s.id,
+        name: s.name,
+        ...laneStatusCounts(cards, board.columns),
+        // Only while a card filter or quick filter is on: then a lane none of whose cards match says so.
+        noMatch: filteredCardIds !== null && !cards.some((c) => filteredCardIds.has(c.id)),
+        collapsed: collapsedSwimlaneIds.has(s.id),
+      };
+    });
+  }, [laneJumpShown, renderedLanes, board.cards, board.columns, filteredCardIds, collapsedSwimlaneIds]);
+  const laneJumpEntriesRef = useRef(laneJumpEntries);
+  laneJumpEntriesRef.current = laneJumpEntries;
+  // The lane the board is on: the one holding focus, else the first whose row reaches below the stuck column headers.
+  const currentJumpLaneId = useCallback((): number | null => {
+    const scroller = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const ids = laneJumpEntriesRef.current.map((e) => e.id);
+    const focused = (document.activeElement as HTMLElement | null)?.closest?.("[data-swimlane-id]")?.getAttribute("data-swimlane-id");
+    if (focused && ids.includes(Number(focused))) return Number(focused);
+    if (!scroller) return ids[0] ?? null;
+    const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
+    const line = scroller.getBoundingClientRect().top + headerH;
+    for (const id of ids) {
+      const row = scroller.querySelector<HTMLElement>(`[data-lane-row="${id}"]`);
+      if (row && row.getBoundingClientRect().bottom > line + 1) return id;
+    }
+    return ids[0] ?? null;
+  }, []);
+  // Put the lane's band where it sticks (its top just under the column headers), instantly: a smooth
+  // scroll across 50 lanes is slow and fights the focus call. A collapsed lane stays collapsed.
+  const jumpToLane = useCallback((laneId: number) => {
+    const entries = laneJumpEntriesRef.current;
+    const index = entries.findIndex((e) => e.id === laneId);
+    if (index === -1) return;
+    const scroller = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const row = scroller?.querySelector<HTMLElement>(`[data-lane-row="${laneId}"]`);
+    if (scroller && row) {
+      const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
+      scroller.scrollTop = Math.max(0, row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - headerH);
+    }
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-lane-row="${laneId}"] [data-lane-jump-target="${laneId}"]`)?.focus({ preventScroll: true });
+    });
+    announceBulk(laneJumpAnnouncement(entries[index], index, entries.length));
+  }, [announceBulk]);
+  laneStepRef.current = laneJumpShown ? (direction) => {
+    const ids = laneJumpEntriesRef.current.map((e) => e.id);
+    const { id, atEdge } = adjacentLaneId(ids, currentJumpLaneId(), direction);
+    if (id === null) return;
+    if (atEdge) {
+      const entry = laneJumpEntriesRef.current.find((e) => e.id === id);
+      if (entry) announceBulk(laneEdgeAnnouncement(direction, entry.name));
+      return;
+    }
+    jumpToLane(id);
+  } : null;
+  const laneJumpHidden = board.swimlanes.length - renderedLanes.length;
   const laneReorderVisibleIds = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id), [liveLanes.displayed, renderHiddenSwimlaneIds]);
   const laneReorder = useLaneReorder({
     boardId: board.id,
@@ -4519,6 +4598,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <>
                 {toolbarWide && showModeControl && toolbarDivider}
                 <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+                {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
               </>
             )}
             {toolbarWide && quickFiltersShown && (
@@ -4673,7 +4753,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && isPhone && (
+        <div data-testid="phone-lanes-row" className="flex items-center gap-2 pr-3 bg-surface border-b border-line shrink-0 [&>*:first-child]:flex-1 [&>*:first-child]:min-w-0 [&>*:first-child]:border-b-0">
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
+        </div>
       )}
       {laneReorder.prompt}
       {saveBoardOrder.dialog}

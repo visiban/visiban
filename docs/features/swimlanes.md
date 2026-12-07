@@ -70,6 +70,16 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
 - If the field you sort by is deleted, lanes go back to the board order and the control says so; a deleted tie-breaker just stops breaking ties. A link that sorts by a field you can't use opens in board order and says so.
 - While a sort is on, dragging a lane does not change the board order. Members and admins see the same popover; members see "Only board admins can change the board order for everyone." *(1.3+)* Pressing a lane's reorder handle while a sort is on opens "Lanes are sorted by Priority, so they can't be dragged. To move Partner API:" with **Pin to the top** and **Turn off the sort and reorder** ("Turning off the sort shows the board order. Dragging there changes it for everyone."). Nothing changes for anyone until you choose. <kbd>P</kbd> on a focused handle pins or unpins the lane.
 
+### Go to a lane
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+On a board with many lanes, the **Go to lane** button in the board toolbar (after **Lanes**; below 1440px wide it shows only its icon, and on a phone it sits at the end of the Lanes row) opens a list of the lanes in the order the board draws them, a [lane sort](#sort-swimlanes) included. Each lane shows its overdue and stale counts (the same counts its band shows), **Collapsed** when it is collapsed, and **Current** for the lane you are on. While a filter or quick filter is on, a lane none of whose cards match is still listed, marked **No matching cards**. Lanes hidden through **View** or the lane filters are not listed (they are not on the board to go to); a line at the bottom says how many.
+
+Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button, and screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
+
+Press **J** and **K** to go to the next and previous lane without the list; see [Keyboard shortcuts](keyboard-shortcuts.md#board-actions). The button is not shown on a board with one lane, in Children mode or in Matrix.
+
 ### Reorder lanes by hand
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

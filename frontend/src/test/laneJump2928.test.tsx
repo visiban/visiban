@@ -1,0 +1,175 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import LaneJumpPicker from '../components/Board/LaneJumpPicker'
+import {
+  adjacentLaneId, filterLaneEntries, laneCountWords, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry,
+} from '../utils/laneJump'
+import type { Card } from '../types'
+
+// #2928 — Go to lane: the pure helpers and the picker. Scrolling, focus on the band and J / K run in
+// a real browser (e2e/lane-jump-2928.spec.ts); jsdom cannot lay out the sticky bands.
+
+const entry = (id: number, name: string, o: Partial<LaneJumpEntry> = {}): LaneJumpEntry =>
+  ({ id, name, overdue: 0, stale: 0, noMatch: false, collapsed: false, ...o })
+const ENTRIES = [
+  entry(1, 'Backend', { overdue: 3, stale: 1 }),
+  entry(2, 'Frontend', { collapsed: true }),
+  entry(3, 'Ops', { noMatch: true, overdue: 2 }),
+]
+
+describe('laneJump helpers (#2928)', () => {
+  it('counts overdue and stale by the band precedence, ignoring done columns', () => {
+    const card = (o: Partial<Card>) => ({ id: 1, column: 1, due_date: null, is_stale: false, last_moved_at: null, ...o }) as Card
+    const cols = [{ id: 1, is_done: false }, { id: 2, is_done: true }]
+    expect(laneStatusCounts([
+      card({ due_date: '2020-01-01', is_stale: true }), // overdue wins over stale
+      card({ is_stale: true }),
+      card({ column: 2, is_stale: true }), // done column: neither
+      card({}),
+    ], cols)).toEqual({ overdue: 1, stale: 1 })
+    expect(laneStatusCounts([], cols)).toEqual({ overdue: 0, stale: 0 })
+  })
+
+  it('filters by a case-insensitive substring and keeps every lane for an empty query', () => {
+    expect(filterLaneEntries(ENTRIES, '').map((e) => e.id)).toEqual([1, 2, 3])
+    expect(filterLaneEntries(ENTRIES, '  END ').map((e) => e.id)).toEqual([1, 2])
+    expect(filterLaneEntries(ENTRIES, 'zzz')).toEqual([])
+  })
+
+  it('words the counts and the announcement, leaving zero counts out', () => {
+    expect(laneCountWords(ENTRIES[0])).toBe('3 overdue, 1 stale')
+    expect(laneCountWords(entry(9, 'x', { stale: 2 }))).toBe('2 stale')
+    expect(laneCountWords(entry(9, 'x'))).toBe('')
+    expect(laneJumpAnnouncement(ENTRIES[0], 0, 52)).toBe('Lane Backend, 1 of 52, 3 overdue, 1 stale')
+    expect(laneJumpAnnouncement(ENTRIES[1], 1, 3)).toBe('Lane Frontend, 2 of 3, collapsed')
+    expect(laneJumpAnnouncement(ENTRIES[2], 2, 3)).toBe('Lane Ops, 3 of 3, no matching cards')
+    expect(laneEdgeAnnouncement(1, 'Ops')).toBe('Already at the last lane, Ops')
+    expect(laneEdgeAnnouncement(-1, 'Backend')).toBe('Already at the first lane, Backend')
+  })
+
+  it('steps through the drawn order and stops at the ends', () => {
+    const order = [7, 3, 9]
+    expect(adjacentLaneId(order, 3, 1)).toEqual({ id: 9, atEdge: false })
+    expect(adjacentLaneId(order, 3, -1)).toEqual({ id: 7, atEdge: false })
+    expect(adjacentLaneId(order, 9, 1)).toEqual({ id: 9, atEdge: true })
+    expect(adjacentLaneId(order, 7, -1)).toEqual({ id: 7, atEdge: true })
+    expect(adjacentLaneId(order, null, 1)).toEqual({ id: 7, atEdge: false })
+    expect(adjacentLaneId(order, 42, -1)).toEqual({ id: 9, atEdge: false })
+    expect(adjacentLaneId([], 1, 1)).toEqual({ id: null, atEdge: true })
+  })
+})
+
+function renderPicker(props: Partial<Parameters<typeof LaneJumpPicker>[0]> = {}) {
+  const onJump = vi.fn()
+  const utils = render(<LaneJumpPicker entries={ENTRIES} hiddenCount={0} currentLaneId={() => 2} onJump={onJump} {...props} />)
+  return { onJump, ...utils }
+}
+
+describe('LaneJumpPicker (#2928)', () => {
+  it('opens a non-modal dialog with the lanes in the given order, their counts and states as text', async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await user.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Go to lane' })
+    expect(dialog).not.toHaveAttribute('aria-modal')
+    expect(dialog).toHaveAttribute('data-shortcut-scope', 'popover')
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const input = within(dialog).getByRole('combobox', { name: 'Find a lane' })
+    expect(input).toHaveFocus()
+    const options = within(dialog).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual([
+      'Backend, 3 overdue, 1 stale',
+      'Frontend, Collapsed, Current',
+      'Ops, No matching cards',
+    ])
+    // The current lane is selected and active on open.
+    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', options[1].id)
+    expect(screen.queryByTestId('lane-jump-hidden')).not.toBeInTheDocument()
+  })
+
+  it('type to filter, arrows move, Enter jumps and closes without refocusing the trigger', async () => {
+    const user = userEvent.setup()
+    const { onJump } = renderPicker()
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    const input = screen.getByRole('combobox', { name: 'Find a lane' })
+    await user.type(input, 'end')
+    const options = screen.getAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(input).toHaveAttribute('aria-activedescendant', options[1].id)
+    await user.keyboard('{ArrowUp}')
+    expect(input).toHaveAttribute('aria-activedescendant', options[0].id)
+    await user.keyboard('{End}')
+    expect(input).toHaveAttribute('aria-activedescendant', options[1].id)
+    await user.keyboard('{Home}{Enter}')
+    expect(onJump).toHaveBeenCalledWith(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go to lane' })).not.toHaveFocus()
+  })
+
+  it('says when no lane matches, and Enter then does nothing', async () => {
+    const user = userEvent.setup()
+    const { onJump } = renderPicker()
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    await user.type(screen.getByRole('combobox'), 'zzz')
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(screen.getByText('No lane named “zzz”.')).toBeInTheDocument()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onJump).not.toHaveBeenCalled()
+  })
+
+  it('click a lane to jump; Escape closes and returns focus to the trigger', async () => {
+    const user = userEvent.setup()
+    const { onJump } = renderPicker({ currentLaneId: () => null })
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    await user.click(trigger)
+    // With no current lane, the first lane is active and none is selected.
+    const options = screen.getAllByRole('option')
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-activedescendant', options[0].id)
+    expect(options.every((o) => o.getAttribute('aria-selected') === 'false')).toBe(true)
+    await user.click(screen.getByRole('option', { name: /^Ops/ }))
+    expect(onJump).toHaveBeenCalledWith(3)
+    await user.click(trigger)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('an outside pointerdown or Tab closes it; hidden lanes are counted, not listed', async () => {
+    const user = userEvent.setup()
+    renderPicker({ hiddenCount: 2 })
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    expect(screen.getByTestId('lane-jump-hidden')).toHaveTextContent("2 lanes hidden by View or lane filters aren't listed.")
+    await act(async () => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    await user.keyboard('{Tab}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('the trigger toggles; one hidden lane reads in the singular', async () => {
+    const user = userEvent.setup()
+    renderPicker({ hiddenCount: 1 })
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    await user.click(trigger)
+    expect(screen.getByTestId('lane-jump-hidden')).toHaveTextContent("1 lane hidden by View or lane filters isn't listed.")
+    await user.click(trigger)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('on a phone it is a modal sheet over a backdrop; tapping the backdrop closes it', async () => {
+    const user = userEvent.setup()
+    renderPicker({ phone: true })
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    expect(trigger.className).toContain('h-11')
+    await user.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Go to lane' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    await user.click(dialog.previousElementSibling as HTMLElement)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useId, useMemo, type ReactNode } from "react";
+import { laneStatusCounts } from "../../utils/laneJump";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import SeparatorPlus from "./SeparatorPlus";
 import type { BoardColor } from "../../utils/boardColors";
@@ -244,8 +245,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
   const statusOf = (card: Card): CardBoardStatus => cardBoardStatus(card, doneColumnIds.has(card.column));
-  const overdueCount = cards.filter((c) => statusOf(c) === "overdue").length;
-  const staleCount = cards.filter((c) => statusOf(c) === "stale").length;
+  // One helper with the Go to lane picker (#2928), so its counts never drift from the band's.
+  const { overdue: overdueCount, stale: staleCount } = laneStatusCounts(cards, columns);
 
   // Row limit state (#1150), from the row's active cards in its counted columns.
   // Null when unset, or calm on a collapsed row (tertiary tier, #2335).
@@ -398,6 +399,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         className="relative py-0.5"
         // #2205 — lets the lane-filter notice know which lane holds keyboard focus.
         data-swimlane-id={swimlane.id}
+        // #2928 — the lane a Go to lane jump scrolls to (cells also carry data-swimlane-id).
+        data-lane-row={swimlane.id}
         onMouseEnter={onHoverEnter}
         onMouseLeave={onHoverLeave}
       >
@@ -446,6 +449,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           )}
           <button type="button"
             data-tour-step="swimlane-collapse"
+            // #2928 — a Go to lane jump (picker, J / K) lands focus here: every band has it, for every role.
+            data-lane-jump-target={swimlane.id}
             onClick={onToggleCollapse}
             className="relative inline-flex items-center justify-center w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 text-fg-secondary hover:text-fg transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
             aria-expanded={!collapsed}
