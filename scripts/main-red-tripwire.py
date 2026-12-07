@@ -26,7 +26,8 @@ import main_red_common as c  # noqa: E402
 UNFINISHED = ("running", "pending", "created")
 
 
-def run(client: c.Client, env: dict, out=print) -> int:
+def run(client: c.Client, env: dict, out=print) -> None:
+    """Fail-open advisory entry point: returns nothing; the caller owns the exit code (0)."""
     pipeline_id, url = env.get("CI_PIPELINE_ID"), env.get("CI_PIPELINE_URL", "")
     sha = (env.get("CI_COMMIT_SHA") or "")[:12]
     try:
@@ -44,7 +45,7 @@ def run(client: c.Client, env: dict, out=print) -> int:
         if newest is not None and int(newest["id"]) > int(pipeline_id):
             out(f"Skipping: newer main pipeline {newest['id']} already finished ({newest.get('status')}); "
                 f"pipeline {pipeline_id} is stale, so the tracking issue is left as is.")
-            return 0
+            return
         issue = client.tracking_issue()
         if failed:
             body = (
@@ -75,7 +76,6 @@ def run(client: c.Client, env: dict, out=print) -> int:
     except (c.ApiError, ValueError, KeyError, TypeError) as exc:
         out(f"WARNING: red-main tripwire could not update the tracking issue ({exc}); FAILING OPEN. "
             "Writing needs KAIZEN_API_TOKEN (api scope); see docs/maintainers/known-ci-failures.md.")
-    return 0
 
 
 def _self_test() -> int:
@@ -102,8 +102,8 @@ def _self_test() -> int:
 
     def go(client):
         log: list = []
-        rc = run(client, {"CI_PIPELINE_ID": "9", "CI_PIPELINE_URL": "http://x/p/9", "CI_COMMIT_SHA": "a" * 40}, log.append)
-        return rc, "\n".join(log)
+        run(client, {"CI_PIPELINE_ID": "9", "CI_PIPELINE_URL": "http://x/p/9", "CI_COMMIT_SHA": "a" * 40}, log.append)
+        return 0, "\n".join(log)  # run() fails open and never raises
 
     def check(name, cond, extra):
         if not cond:
@@ -186,7 +186,8 @@ def main() -> int:
         print("WARNING: red-main tripwire needs CI_API_V4_URL, CI_PROJECT_ID, CI_PIPELINE_ID and "
               "KAIZEN_API_TOKEN/GITLAB_API_TOKEN; FAILING OPEN without updating the tracking issue.")
         return 0
-    return run(c.Client(api, pid, token), dict(os.environ))
+    run(c.Client(api, pid, token), dict(os.environ))
+    return 0
 
 
 if __name__ == "__main__":

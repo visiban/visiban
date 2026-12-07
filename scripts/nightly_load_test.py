@@ -971,8 +971,8 @@ def _self_test():
 
     # --- board_list (#1723) is measured; a scenario with no baseline entry is
     # measure-only (budgets.get(name, {}).get("budget_p95_ms") is None) ---
-    eps = _endpoints("http://x", 1, 2)
-    if eps.get("board_list") != "http://x/api/v1/boards/":
+    eps = _endpoints("https://x", 1, 2)
+    if eps.get("board_list") != "https://x/api/v1/boards/":
         failures.append("board_list scenario missing from _endpoints()")
     if eps.get("card_search_multi_board") != eps.get("card_search") or not eps.get("card_search"):
         failures.append("card_search_multi_board must hit the same URL as card_search (#1810)")
@@ -984,7 +984,7 @@ def _self_test():
     for total, want in ((30000, 22500), (1001, 750), (50, 0), (None, 0), ("x", 0)):
         if _movements_deep_offset(total) != want:
             failures.append(f"_movements_deep_offset({total!r}) = {_movements_deep_offset(total)}, expected {want}")
-    deps = _endpoints("http://x", 1, 2, 22500, "2026-01-01")
+    deps = _endpoints("https://x", 1, 2, 22500, "2026-01-01")
     if not deps["board_movements_deep"].endswith("/movements/?offset=22500"):
         failures.append("board_movements_deep must carry the derived offset (#2237)")
     if not deps["board_movements_dated"].endswith("/movements/?moved_after=2026-01-01"):
@@ -1164,9 +1164,9 @@ def _self_test():
         failures.append("memory off with a committed memory budget must fail the run")
     if _raises(_check_memory_measured, _on, _mem_committed):
         failures.append("memory on must never trip the memory guard")
-    aged = _aged_endpoints("http://x", 7, "2025-06-01")
-    if aged["aged_flow_cumulative_flow_day"] != "http://x/api/v1/boards/7/metrics/cumulative-flow/?date=2025-06-01" \
-            or "aged_flow_cumulative_flow_day" in _aged_endpoints("http://x", 7):
+    aged = _aged_endpoints("https://x", 7, "2025-06-01")
+    if aged["aged_flow_cumulative_flow_day"] != "https://x/api/v1/boards/7/metrics/cumulative-flow/?date=2025-06-01" \
+            or "aged_flow_cumulative_flow_day" in _aged_endpoints("https://x", 7):
         failures.append("_aged_endpoints must send the day it is given, and name no drill-down without one (#2884)")
     if _raises(_check_drill_down_lists_cards, "2025-06-01", {"columns": [{"card_uids": ["a"]}]}) \
             or _check_drill_down_lists_cards("2025-06-01", {"columns": [{"card_uids": ["a", "b"]}]}) != 2:
@@ -1187,9 +1187,9 @@ def _self_test():
                     return {"count": outer.count} if url.endswith("/movements/") \
                         else {"results": [{"moved_at": outer.last}]}
             return _R()
-    if _read_history_start(_HistSession(5, "2025-01-01T10:00:00Z"), "http://x/b") != "2025-01-01T10:00:00Z" \
-            or _read_history_start(_HistSession(0, "x"), "http://x/b") is not None \
-            or _read_history_start(object(), "http://x/b") is not None:
+    if _read_history_start(_HistSession(5, "2025-01-01T10:00:00Z"), "https://x/b") != "2025-01-01T10:00:00Z" \
+            or _read_history_start(_HistSession(0, "x"), "https://x/b") is not None \
+            or _read_history_start(object(), "https://x/b") is not None:
         failures.append("nightly drill-down: _read_history_start misread the movement history (#2884)")
     # The day drill-down runs right after aged_flow_cumulative_flow, as it always has; the rest follow
     # _AGED_SCENARIOS. Order is part of the fixture: peak-RSS budgets are absolute (#2884).
@@ -1223,18 +1223,18 @@ def _self_test():
     _today = datetime(2025, 4, 1).date()
     def _pp(session, seen=None):
         seen = [] if seen is None else seen
-        return _run_aged_scenarios(session, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+        return _run_aged_scenarios(session, "https://x/api/v1/boards/7", lambda d: _aged_endpoints("https://x", 7, d),
                                    lambda name, url: (seen.append(name), session.get(url)), _today)
     _ok = _DayRows(5, 3)
     _seen = []
     _day, _n, _urls = _pp(_ok, _seen)
     _want = _history_midpoint_day("2025-01-01T10:00:00Z", today=_today)
-    _probe = f"http://x/api/v1/boards/7/metrics/cumulative-flow/?date={_want}"
+    _probe = f"https://x/api/v1/boards/7/metrics/cumulative-flow/?date={_want}"
     _reads = [u for u, t in _ok.urls]
-    _first_agg = _reads.index("http://x/api/v1/boards/7/metrics/cumulative-flow/")
+    _first_agg = _reads.index("https://x/api/v1/boards/7/metrics/cumulative-flow/")
     if _n != 3 or _day != _want or _urls["aged_flow_cumulative_flow_day"] != _probe \
-            or _ok.urls[:2] != [("http://x/api/v1/boards/7/movements/", EXIT_FIXTURE_TIMEOUT_SECONDS),
-                                ("http://x/api/v1/boards/7/movements/?offset=4", EXIT_FIXTURE_TIMEOUT_SECONDS)] \
+            or _ok.urls[:2] != [("https://x/api/v1/boards/7/movements/", EXIT_FIXTURE_TIMEOUT_SECONDS),
+                                ("https://x/api/v1/boards/7/movements/?offset=4", EXIT_FIXTURE_TIMEOUT_SECONDS)] \
             or _ok.urls[_reads.index(_probe)][1] != _DRILL_DOWN_PROBE_TIMEOUT \
             or not _first_agg < _reads.index(_probe) \
             or _seen != list(_urls):
@@ -1242,10 +1242,10 @@ def _self_test():
     # The untimed drill-down read comes after the aged_flow_cumulative_flow request and before the day is
     # measured, so it adds no heap ahead of the earlier aged scenarios (#2884).
     _log = _DayRows(5, 3)
-    _run_aged_scenarios(_log, "http://x/api/v1/boards/7", lambda d: _aged_endpoints("http://x", 7, d),
+    _run_aged_scenarios(_log, "https://x/api/v1/boards/7", lambda d: _aged_endpoints("https://x", 7, d),
                         lambda name, url: _log.get(url), _today)
     _log_urls = [u for u, t in _log.urls]
-    if _log_urls.index(_probe) != _log_urls.index("http://x/api/v1/boards/7/metrics/cumulative-flow/") + 1 \
+    if _log_urls.index(_probe) != _log_urls.index("https://x/api/v1/boards/7/metrics/cumulative-flow/") + 1 \
             or _log_urls.count(_probe) != 2:
         failures.append(f"nightly drill-down: the drill-down read is not right after aged_flow_cumulative_flow: {_log_urls}")
     for _label, _sess in (("an empty day", _DayRows(5, 0)), ("an unreadable history", _DayRows(0, 3))):
@@ -1257,19 +1257,19 @@ def _self_test():
         failures.append("nightly drill-down: an unreadable history still probed a drill-down URL (#2884)")
     if set(aged) != set(_AGED_SCENARIOS) or not aged["aged_board_analytics_365"].endswith("/boards/7/analytics/?days=365"):
         failures.append("_aged_endpoints and _AGED_SCENARIOS disagree, or the 365-day scenario lost its range")
-    if aged["aged_board_analytics"] != "http://x/api/v1/boards/7/analytics/?days=90&limit=300":
+    if aged["aged_board_analytics"] != "https://x/api/v1/boards/7/analytics/?days=90&limit=300":
         failures.append("aged_board_analytics must send exactly ?days=90&limit=300, as the overview does")
-    if _children_view_endpoints("http://x", 9) != {"children_view": "http://x/api/v1/boards/9/children-view/"}:
+    if _children_view_endpoints("https://x", 9) != {"children_view": "https://x/api/v1/boards/9/children-view/"}:
         failures.append("_children_view_endpoints must name the children-view first page")
-    if set(_children_view_endpoints("http://x", 9)) != set(_CHILDREN_VIEW_SCENARIOS):
+    if set(_children_view_endpoints("https://x", 9)) != set(_CHILDREN_VIEW_SCENARIOS):
         failures.append("_children_view_endpoints and _CHILDREN_VIEW_SCENARIOS disagree")
     # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
     # refuses anything but the maximum number of definitions.
-    if _computed_values_endpoints("http://x", 9) != {
-        "computed_values_results": "http://x/api/v1/boards/9/computed-values/results/"
+    if _computed_values_endpoints("https://x", 9) != {
+        "computed_values_results": "https://x/api/v1/boards/9/computed-values/results/"
     }:
         failures.append("_computed_values_endpoints must name the unfiltered computed-values results read")
-    if set(_computed_values_endpoints("http://x", 9)) != set(_COMPUTED_VALUES_SCENARIOS):
+    if set(_computed_values_endpoints("https://x", 9)) != set(_COMPUTED_VALUES_SCENARIOS):
         failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
     if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
         failures.append("the computed-values scenario must be measured as the analytics user")
@@ -1283,23 +1283,23 @@ def _self_test():
         failures.append("_gated_sample_card must pick the middle of the cards that passed 2+ gates, never a 1-gate card")
     if "gate" not in (_raises(_gated_sample_card, [{"id": 1, "gates_passed": 1}, {"id": 2}]) or ""):
         failures.append("_gated_sample_card must refuse a fixture with no gated card")
-    if set(_linked_endpoints("http://x", 8)) != set(_LINKED_SCENARIOS):
+    if set(_linked_endpoints("https://x", 8)) != set(_LINKED_SCENARIOS):
         failures.append("_linked_endpoints and _LINKED_SCENARIOS disagree")
     # #2739: linked_board_full is the load budget for the child board preview, which sends /full/ with no query.
-    if _linked_endpoints("http://x", 8).get("linked_board_full") != "http://x/api/v1/boards/8/full/":
+    if _linked_endpoints("https://x", 8).get("linked_board_full") != "https://x/api/v1/boards/8/full/":
         failures.append("linked_board_full must stay the bare /full/ the child board preview requests (#2739)")
     # Exactly the two reads the web app can ask for: metrics/overview/ on open, and analytics/ when
     # the Table view opens or Export is clicked (#2778); never summary/ or the single-chart
     # endpoints. Drift here means the fan-out stops measuring what the page asks for. Query strings included: days=90&limit=300 on both (no swimlane or label
     # filter, no grouping, no period, by default).
     _want_overview = {
-        "http://x/api/v1/boards/1/metrics/overview/?days=90&limit=300",
-        "http://x/api/v1/boards/1/analytics/?days=90&limit=300",
+        "https://x/api/v1/boards/1/metrics/overview/?days=90&limit=300",
+        "https://x/api/v1/boards/1/analytics/?days=90&limit=300",
     }
-    _got_overview = _overview_urls("http://x", 1)
+    _got_overview = _overview_urls("https://x", 1)
     if len(_got_overview) != 2 or set(_got_overview) != _want_overview:
         failures.append("the overview fan-out must be exactly metrics/overview/ and analytics/ as the web app requests them")
-    if _aged_endpoints("http://x", 7)["aged_flow_overview"] != "http://x/api/v1/boards/7/metrics/overview/?days=90&limit=300":
+    if _aged_endpoints("https://x", 7)["aged_flow_overview"] != "https://x/api/v1/boards/7/metrics/overview/?days=90&limit=300":
         failures.append("aged_flow_overview must send exactly the overview's ?days=90&limit=300")
     # The cap must be the frontend's (#2429): a drift would time a response the page never asks for.
     limits_path = os.path.join(
@@ -1327,9 +1327,9 @@ def _self_test():
         failures.append("_count_of misreads a page body")
     # #2785: every variant sends the parameter it is named for, and a fixture with nothing
     # to filter on is refused.
-    _f = _filtered_endpoints("http://x", 3, 11, 22, datetime(2026, 3, 31).date())
-    _fo = "http://x/api/v1/boards/3/metrics/overview/?"
-    _fm = "http://x/api/v1/boards/3/movements/?"
+    _f = _filtered_endpoints("https://x", 3, 11, 22, datetime(2026, 3, 31).date())
+    _fo = "https://x/api/v1/boards/3/metrics/overview/?"
+    _fm = "https://x/api/v1/boards/3/movements/?"
     _want_filtered = {
         "flow_overview_group_swimlane": f"{_fo}days=90&limit=300&group_by=swimlane",
         "flow_overview_group_label": f"{_fo}days=90&limit=300&group_by=label",
@@ -1337,7 +1337,7 @@ def _self_test():
         "flow_overview_label_filter": f"{_fo}days=90&limit=300&label_id=22",
         "flow_overview_date_range": f"{_fo}from_date=2026-01-30&to_date=2026-03-01&limit=300",
         "flow_overview_365": f"{_fo}days=365&limit=300",
-        "flow_cumulative_flow_day": "http://x/api/v1/boards/3/metrics/cumulative-flow/?date=2026-03-01",
+        "flow_cumulative_flow_day": "https://x/api/v1/boards/3/metrics/cumulative-flow/?date=2026-03-01",
         "board_movements_exclude_type": f"{_fm}exclude_type=archived,unarchived",
         "board_movements_swimlane": f"{_fm}swimlane_id=11",
     }
@@ -1906,7 +1906,7 @@ def _self_test():
 
     class _PResp:
         def __init__(self, status, body, retry_after=None):
-            self.status_code, self._body, self.reason, self.url = status, body, "Reason", "http://h/probe"
+            self.status_code, self._body, self.reason, self.url = status, body, "Reason", "https://h/probe"
             self.headers = {"Retry-After": retry_after} if retry_after else {}
 
         def json(self):
@@ -1915,7 +1915,7 @@ def _self_test():
             return self._body
 
     _pk, _pd = _probe_result(_PResp(200, ValueError("no body")))
-    if _pk != "ok" or not isinstance(_pd, str) or "200" not in _pd or "http://h/probe" not in _pd:
+    if _pk != "ok" or not isinstance(_pd, str) or "200" not in _pd or "https://h/probe" not in _pd:
         failures.append(f"exit run: probe of a 200 gave ({_pk!r}, {_pd!r}), not ('ok', a detail naming status and URL)")
     _pk, _pd = _probe_result(_PResp(503, {"code": ANALYTICS_BUSY_CODE, "detail": "x" * 500}, "2"))
     if _pk != "busy" or not isinstance(_pd, str) or ANALYTICS_BUSY_CODE not in _pd or "x" * EXIT_PROBE_DETAIL_CHARS not in _pd \

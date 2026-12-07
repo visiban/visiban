@@ -254,11 +254,12 @@ def file_issues(found, args, threshold):
 
 
 def run(args):
+    """Fail-open advisory run: returns nothing; main() exits 0 (2 only on a path escape)."""
     state = load_state(args.state)
     args.since_hint = state["last_merged_at"]
     mrs = fetch_merged(args)
     if mrs is None:
-        return 0
+        return
     n = fold(state, mrs)
     found = candidates(state, load_declined(args.declined))
     print(f"kaizen-yield-watch: folded {n} newly merged MR(s); watermark "
@@ -281,7 +282,6 @@ def run(args):
             json.dump(state, fh, indent=2, sort_keys=True)
             fh.write("\n")
         print(f"State written to {out_path} (commit it to persist the running count).")
-    return 0
 
 
 def self_test():
@@ -339,7 +339,7 @@ def self_test():
                                 input=inp, file_issues=True, write_state=os.path.join(d, "out.json"),
                                 project="x/y", max_pages=1)
         os.environ.pop("KAIZEN_API_TOKEN", None)
-        check(run(ns) == 0 and os.path.exists(ns.write_state), "end-to-end run must fail open without a token")
+        check(run(ns) is None and os.path.exists(ns.write_state), "end-to-end run must fail open without a token")
     if ok:
         print("kaizen-yield-watch --self-test: OK - fires on a 10-zero streak; ignores n/a, skipped, "
               "deliverables; resets on findings; idempotent; does not pool shapes.")
@@ -361,7 +361,8 @@ def main():
     if args.self_test:
         sys.exit(self_test())
     try:
-        sys.exit(run(args))
+        run(args)
+        sys.exit(0)
     except PathEscapeError as exc:
         # A bad path is operator error, not signal-gathering flakiness: exit
         # non-zero without filing anything rather than failing open.
