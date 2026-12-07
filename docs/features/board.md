@@ -422,6 +422,8 @@ Under the view tabs, the Board tab has one toolbar row. From left to right:
 
 On windows narrower than 1280px the quick filters and the count move to a second line. Phones keep their own toolbar.
 
+<a id="the-tabs-row-tucks-away-while-you-scroll"></a>
+
 ### The tabs row tucks away while you scroll <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 On a long board you rarely need the view tabs and board actions while you work through cards, so the row that holds them (Board, Summary, Analytics, Live, Activity, Export, Settings and **⋮**) folds away once you scroll more than about 120px down the board, giving the cards 40px more room. It comes back when you scroll to the top.
