@@ -1657,7 +1657,8 @@ def _self_test():
         _r = partial_records[_c]
         if _r.get("status") != STATUS_REFUSED or _r["value"] is not None or "movement cap" not in _r.get("detail", ""):
             failures.append(f"exit run: a 422 analytics_too_large on {_c} is not a 'refused' record naming the movement cap")
-    # A 422 on the whole-history cumulative flow (the first NUC run): refused, value null, and the bar FAILS.
+    # A 422 on the whole-history cumulative flow: refused, value null. The stub's fixture carries no
+    # movement count, so it is not shown to be the cap and the bar FAILS (over-cap passes: #2961, below).
     broken.raises = ("cf",)
     _cf = {r["check"]: r for r in _evaluate_exit_run(_collect_exit_measurements(broken, n_opens, cap1, n_opens))}
     if _cf["cumulative_flow_p95_ms"]["passed"] or _cf["cumulative_flow_p95_ms"].get("status") != STATUS_REFUSED \
@@ -1777,14 +1778,36 @@ def _self_test():
                     failures.append(f"overview refusal ({label}): {_c} detail contradicts itself or lacks the reason: {_d}")
         if not want_pass and all(r["passed"] for r in _recs.values()):
             failures.append(f"overview refusal ({label}): the run still said every bar was met")
-    # A refused overview open does not excuse another check: the expected refusal is the overview's alone.
-    _cf_refused = {r["check"]: r for r in _evaluate_exit_run(
-        {**good, "fixture": _over_fx,
-         "failures": {"cumulative_flow_p95_ms": _failure(_ov_exc(422, TOO_LARGE_CODE)),
-                      "drill_down_peak_rss_mb": _failure(_ov_exc(422, TOO_LARGE_CODE))}})}
-    for _c in ("cumulative_flow_p95_ms", "drill_down_peak_rss_mb"):
-        if _cf_refused[_c]["passed"] or "expected_refusal" in _cf_refused[_c]:
-            failures.append(f"overview refusal: a 422 on {_c} on an over-cap board was excused: {_cf_refused[_c]}")
+    # The drill-down is never excused by a 422 (only the overview open and, since #2961, the cumulative flow).
+    _dd_refused = {r["check"]: r for r in _evaluate_exit_run(
+        {**good, "fixture": _over_fx, "failures": {"drill_down_peak_rss_mb": _failure(_ov_exc(422, TOO_LARGE_CODE))}})}
+    if _dd_refused["drill_down_peak_rss_mb"]["passed"] or "expected_refusal" in _dd_refused["drill_down_peak_rss_mb"]:
+        failures.append(f"overview refusal: a 422 on the drill-down on an over-cap board was excused: {_dd_refused}")
+    # #2961: the whole-history cumulative flow reads the same over-cap load, so the same 422 passes as refused.
+    for label, exc, fx, want_pass, want_flag in (
+        ("422 analytics_too_large, over the cap", _ov_exc(422, TOO_LARGE_CODE), _over_fx, True, True),
+        ("422 analytics_too_large, at the cap", _ov_exc(422, TOO_LARGE_CODE), _under_fx, False, False),
+        ("422 analytics_too_large, count unread", _ov_exc(422, TOO_LARGE_CODE), dict(stress), False, False),
+        ("422 with another code, over the cap", _ov_exc(422, "other"), _over_fx, False, None),
+        ("503 analytics_busy, over the cap", _ov_exc(503, ANALYTICS_BUSY_CODE), _over_fx, False, None),
+        ("503 analytics_timeout, over the cap", _ov_exc(503, ANALYTICS_TIMEOUT_CODE), _over_fx, False, None),
+        ("500, over the cap", _ov_exc(500, None), _over_fx, False, None),
+        ("timeout, over the cap", requests.exceptions.ReadTimeout("x"), _over_fx, False, None),
+    ):
+        _cf_run = {k: v for k, v in good.items() if k != "cumulative_flow_p95_ms"}  # a failed measurement stores no figure
+        _cfr = {r["check"]: r for r in _evaluate_exit_run(
+            {**_cf_run, "fixture": fx, "failures": {"cumulative_flow_p95_ms": _failure(exc)}})}
+        _r = _cfr["cumulative_flow_p95_ms"]
+        if (_r["passed"], _r.get("expected_refusal"), _r["value"]) != (want_pass, want_flag, None) \
+                or (want_pass and "ANALYTICS_MAX_MOVEMENTS" not in _r["detail"]):
+            failures.append(f"cumulative flow refusal ({label}): gave {_r}")
+        if want_pass != all(r["passed"] for r in _cfr.values()):
+            failures.append(f"cumulative flow refusal ({label}): the run's overall result is wrong")
+    # A served cumulative flow on an over-cap board is still held to 3 s.
+    for value, want_pass in ((EXIT_CUMULATIVE_FLOW_P95_MS - 1, True), (EXIT_CUMULATIVE_FLOW_P95_MS + 1, False)):
+        _cfm = {r["check"]: r for r in _evaluate_exit_run({**good, "fixture": _over_fx, "cumulative_flow_p95_ms": value})}
+        if _cfm["cumulative_flow_p95_ms"]["passed"] != want_pass or _cfm["cumulative_flow_p95_ms"]["status"] != STATUS_MEASURED:
+            failures.append(f"cumulative flow measured: {value} ms gave {_cfm['cumulative_flow_p95_ms']}")
     # An overview open that was NOT refused is still held to 512 MB and 1 MB.
     for key, value, want_pass in (("overview_peak_rss_mb", 511, True), ("overview_peak_rss_mb", 513, False),
                                   ("overview_peak_rss_mb", CONTAINER_MEMORY_LIMIT_MB, False),
@@ -2552,6 +2575,7 @@ def _time_requests(session, url, iterations, warmup, timeout=30):
 # The container memory limit the exit run measures against (MB): the memory limit of the
 # production backend container. One named constant, so the bar is changed in one place.
 CONTAINER_MEMORY_LIMIT_MB = 512
+EXIT_CUMULATIVE_FLOW_CHECK = "cumulative_flow_p95_ms"  # a cap-refused 422 on it is expected too (#2961)
 EXIT_CUMULATIVE_FLOW_P95_MS = 3000          # metrics/cumulative-flow on the aged board (#2425, #2444)
 EXIT_OVERVIEW_PEAK_RSS_MB = CONTAINER_MEMORY_LIMIT_MB   # one metrics/overview/ open (#2426)
 EXIT_ANALYTICS_365_GROWTH_MB = 150          # analytics/?days=365 RSS growth (#2451)
@@ -2943,8 +2967,11 @@ def _exit_declared(args):
             "declared_max_movements": args.exit_max_movements}
 
 
-def _overview_refusal_expected(fixture):
+def _overview_refusal_expected(fixture, what="an overview open"):
     """(expected, reason): is a 422 analytics_too_large on the overview open the cap working (#2622)?
+
+    Also asked of the whole-history cumulative flow (#2961), which reads the same over-cap load;
+    ``what`` names the request in the reason.
 
     The 422 body carries no counts, so the evidence is the fixture's own: the board's movement
     count (read off ``movements/``) against the configured cap. Over the cap, the refusal is the
@@ -2956,8 +2983,8 @@ def _overview_refusal_expected(fixture):
     if not isinstance(count, int) or isinstance(count, bool) or not isinstance(cap, int) or isinstance(cap, bool):
         return False, "the board's movement count or the configured cap was not read, so the refusal cannot be shown to be the cap"
     if count > cap:
-        return True, (f"the board holds {count} movements, over ANALYTICS_MAX_MOVEMENTS={cap}: the server refuses an "
-                      "overview open on a board this size by design, so it is not measured")
+        return True, (f"the board holds {count} movements, over ANALYTICS_MAX_MOVEMENTS={cap}: the server refuses "
+                      f"{what} on a board this size by design, so it is not measured")
     return False, f"the board holds {count} movements, not over ANALYTICS_MAX_MOVEMENTS={cap}, so this refusal is not the cap"
 
 
@@ -3012,11 +3039,13 @@ def _evaluate_exit_run(m):
         if r["check"] in failures:
             r["status"], r["detail"] = failures[r["check"]]
             r["passed"] = False
-            if r["check"] in EXIT_OVERVIEW_CHECKS and _is_cap_refusal(r["status"], r["detail"]):
+            if (r["check"] in EXIT_OVERVIEW_CHECKS or r["check"] == EXIT_CUMULATIVE_FLOW_CHECK) \
+                    and _is_cap_refusal(r["status"], r["detail"]):
                 # #2622: a 422 analytics_too_large on an over-cap fixture is the designed outcome, not a
                 # defect. A 503 (analytics_timeout is also STATUS_REFUSED), another code, a timeout or an
                 # error stays a failure, as does a refusal on an under-cap board.
-                expected, why = _overview_refusal_expected(m.get("fixture"))
+                what = "a whole-history cumulative flow" if r["check"] == EXIT_CUMULATIVE_FLOW_CHECK else "an overview open"
+                expected, why = _overview_refusal_expected(m.get("fixture"), what)
                 r["expected_refusal"] = expected
                 r["passed"] = expected
                 # The burst can still measure a payload (m[...] is max(open, burst)): one at or over
@@ -3958,7 +3987,8 @@ def main():
                         help="The server's ANALYTICS_MAX_CONCURRENT (default 1, the shipped value); the burst must exceed it.")
     parser.add_argument("--exit-max-movements", type=int, default=EXIT_DEFAULT_MAX_MOVEMENTS,
                         help="The exit-run server's ANALYTICS_MAX_MOVEMENTS (default 150000, the shipped value): "
-                             "a 422 analytics_too_large on the overview open passes as an expected refusal only "
+                             "a 422 analytics_too_large on the overview open or the whole-history cumulative flow "
+                             "passes as an expected refusal only "
                              "when the board's movement count is over it (#2622).")
     parser.add_argument(
         "--measure-only",
