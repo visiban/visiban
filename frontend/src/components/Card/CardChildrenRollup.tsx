@@ -63,7 +63,7 @@ interface Props {
   today?: string;
   /**
    * Whether the footer carries its polite live region (#2923). Default true. The hover peek passes false:
-   * it is a `role="tooltip"`, whose contents a screen reader may announce on their own, so a count change
+   * it is a non-modal dialog (#2920), whose contents are read on their own, so a count change
    * would be spoken twice or from the wrong place; the card face's own count announces it.
    */
   live?: boolean;

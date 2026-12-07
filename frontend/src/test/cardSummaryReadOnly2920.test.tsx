@@ -47,6 +47,16 @@ describe('read-only summary dialog and Edit (#2920)', () => {
     expect(screen.queryByRole('tooltip', { name: /Summary card/ })).toBeNull()
   })
 
+  it('Edit is a 44px target on a coarse pointer and a strong-bordered secondary button', async () => {
+    render(<CardItem card={makeCard()} onClick={vi.fn()} />)
+    fireEvent.mouseEnter(face())
+    await act(async () => { vi.advanceTimersByTime(600) })
+    const cls = screen.getByRole('button', { name: 'Edit' }).className
+    expect(cls).toContain('[@media(pointer:coarse)]:min-h-11')
+    expect(cls).toContain('[@media(pointer:coarse)]:min-w-11')
+    expect(cls).toContain('border-line-strong')
+  })
+
   it('Edit closes the read-only summary and asks for the editable one, without opening the card', async () => {
     const onClick = vi.fn()
     render(<CardItem card={makeCard()} onClick={onClick} />)

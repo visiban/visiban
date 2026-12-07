@@ -379,7 +379,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
             type="button"
             data-testid="card-peek-edit"
             onClick={(e) => { e.stopPropagation(); onEdit(); }}
-            className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
+            className="shrink-0 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
           >
             Edit
           </button>

@@ -287,6 +287,11 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "C
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP_PX = 8;
 const LONG_PRESS_CLICK_GUARD_MS = 700;
+// #2920: the drag a touch long-press starts ends in a re-render that remounts the card (dnd-kit drop; observed in Chromium
+// touch emulation), which would throw away the peek the release just opened. The release records the card here and
+// the remounted instance reopens the peek. Module-level because component state is exactly what is lost.
+const longPressPeekPending = { id: 0, at: 0 };
+const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
@@ -390,6 +395,17 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
 
   // Disabled when: readOnly, overlay prop set. isDragging is checked at render.
   // #2951: no peek while this card's menu is open; it would cover the menu.
+  // Reopen a long-press peek that a remount threw away (see longPressPeekPending).
+  useEffect(() => {
+    if (overlay || longPressPeekPending.id !== card.id || Date.now() - longPressPeekPending.at > LONG_PRESS_REMOUNT_WINDOW_MS) return;
+    if (cardRef.current) {
+      setAnchorRect(cardRef.current.getBoundingClientRect());
+      setPeekMinTop(cardRef.current.closest("[data-board-scroll]")?.getBoundingClientRect().top ?? null);
+      setPeekVisible(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: a remount is the case this handles
+  }, []);
+
   const peekAllowed = !(readOnly || overlay || peekSuppressed || contextTarget);
   const openPeekNow = () => {
     if (!cardRef.current) return;
@@ -421,6 +437,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // it, the peek's mouseleave hid the peek but left the timer and `hovered`
   // alone, so the two ends of a hover disagreed about what was still live.
   const endHover = useCallback(() => {
+    longPressPeekPending.id = 0;
     setHovered(false);
     setShowTooltip(false);
     if (peekTimer.current !== null) {
@@ -1280,6 +1297,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         // peekAllowed again at release: the menu or the card sheet may have opened during the hold.
         if (!lp || !peekAllowed || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
         longPressOpenedAt.current = Date.now();
+        // Only while dnd-kit's held drag is still live: that is the drag whose end remounts the card.
+        if (isDragging) { longPressPeekPending.id = card.id; longPressPeekPending.at = Date.now(); }
         openPeekNow();
       }}
       onPointerCancel={() => { longPress.current = null; }}
@@ -1290,8 +1309,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         e.stopPropagation();
         e.preventDefault();
         if (isDragging) return;
-        // A touch long-press is the drag start (#1287); release-without-movement
-        // is unverified on device (#2104), so the touch path is the ⋯ button only.
+        // A touch long-press is the drag start (#1287) and, released without movement,
+        // opens the read-only summary via onPointerUp (#2920), not through this menu;
+        // the menu's touch path is the ⋯ button only (#2104).
         const native = e.nativeEvent as MouseEvent & { pointerType?: string };
         if (native.pointerType === "touch" || lastPointerType.current === "touch") return;
         if (Date.now() - keyboardMenuAt.current < 500) return;

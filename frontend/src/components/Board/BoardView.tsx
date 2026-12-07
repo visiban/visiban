@@ -3994,6 +3994,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
+    // A drop into the card's own cell lands it last (siblings.length): when it already is last, nothing changes. A touch
+    // long-press (#2920) is a held drag released on the same spot, so without this every long-press sent a no-op move.
+    if (
+      gatesPassed === undefined && card.column === targetColumnId && card.swimlane === targetSwimlaneId
+      && siblings.every((c) => c.position < card.position)
+    ) {
+      setDndAnnouncement("Move canceled, card returned to original position");
+      return;
+    }
     commitCardMove(card, targetColumnId, targetSwimlaneId, siblings.length, gatesPassed);
   };
 
