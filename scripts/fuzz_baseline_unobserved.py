@@ -49,7 +49,7 @@ def _run_main(argv):
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        assert main(argv) == 0  # log-only: never fails the fuzz job
+        main(argv)  # log-only: never fails the fuzz job
     return buf.getvalue()
 
 
@@ -71,12 +71,13 @@ def _self_test():
 
 
 def main(argv):
+    """Log-only: returns nothing; the entry point exits 0 so the fuzz job never fails on it."""
     if argv[1:] == ["--self-test"]:
         _self_test()
-        return 0
+        return
     if len(argv) != 3:
         print(__doc__)
-        return 0
+        return
     try:
         # PathEscapeError is a ValueError, so a path outside the allowed roots
         # takes the same log-only skip as a missing or malformed file.
@@ -86,10 +87,10 @@ def main(argv):
             baseline = json.load(f)
     except (OSError, ValueError) as exc:
         print("fuzz-baseline-unobserved: skipped (%s: %s)" % (type(exc).__name__, exc))
-        return 0
+        return
     print("\n".join(render(report, baseline)))
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    main(sys.argv)
+    sys.exit(0)

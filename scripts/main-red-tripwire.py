@@ -26,7 +26,8 @@ import main_red_common as c  # noqa: E402
 UNFINISHED = ("running", "pending", "created")
 
 
-def run(client: c.Client, env: dict, out=print) -> int:
+def run(client: c.Client, env: dict, out=print) -> None:
+    """Fail-open advisory entry point: returns nothing; the caller owns the exit code (0)."""
     pipeline_id, url = env.get("CI_PIPELINE_ID"), env.get("CI_PIPELINE_URL", "")
     sha = (env.get("CI_COMMIT_SHA") or "")[:12]
     try:
@@ -44,7 +45,7 @@ def run(client: c.Client, env: dict, out=print) -> int:
         if newest is not None and int(newest["id"]) > int(pipeline_id):
             out(f"Skipping: newer main pipeline {newest['id']} already finished ({newest.get('status')}); "
                 f"pipeline {pipeline_id} is stale, so the tracking issue is left as is.")
-            return 0
+            return
         issue = client.tracking_issue()
         if failed:
             body = (
@@ -75,7 +76,6 @@ def run(client: c.Client, env: dict, out=print) -> int:
     except (c.ApiError, ValueError, KeyError, TypeError) as exc:
         out(f"WARNING: red-main tripwire could not update the tracking issue ({exc}); FAILING OPEN. "
             "Writing needs KAIZEN_API_TOKEN (api scope); see docs/maintainers/known-ci-failures.md.")
-    return 0
 
 
 def _self_test() -> int:
@@ -102,8 +102,8 @@ def _self_test() -> int:
 
     def go(client):
         log: list = []
-        rc = run(client, {"CI_PIPELINE_ID": "9", "CI_PIPELINE_URL": "http://x/p/9", "CI_COMMIT_SHA": "a" * 40}, log.append)
-        return rc, "\n".join(log)
+        run(client, {"CI_PIPELINE_ID": "9", "CI_PIPELINE_URL": "http://x/p/9", "CI_COMMIT_SHA": "a" * 40}, log.append)
+        return "\n".join(log)  # run() fails open and never raises
 
     def check(name, cond, extra):
         if not cond:
@@ -117,27 +117,27 @@ def _self_test() -> int:
     other = [{"iid": 8, "title": "main is red, maybe", "web_url": "http://x/issues/8"}]
 
     cl, calls = make(red, [])
-    rc, log = go(cl)
+    log = go(cl)
     posts = [x for x in calls if x[0] == "POST"]
-    check("red, none open: opens one issue", rc == 0 and len(posts) == 1 and posts[0][1] == "/issues"
+    check("red, none open: opens one issue", len(posts) == 1 and posts[0][1] == "/issues"
           and "script-tests" in posts[0][2] and "oidc-smoke" not in posts[0][2] and "labels=ci" in posts[0][2], calls)
     cl, calls = make(red, open_issue)
-    rc, log = go(cl)
+    log = go(cl)
     check("red, one open: comments, creates nothing",
           [x[:2] for x in calls if x[0] != "GET"] == [("POST", "/issues/7/notes")], calls)
     cl, calls = make(red, other)
     go(cl)
     check("non-exact title is not reused", any(x[:2] == ("POST", "/issues") for x in calls), calls)
     cl, calls = make(green, open_issue)
-    rc, log = go(cl)
+    log = go(cl)
     check("green, one open: comments then closes",
           [x[:2] for x in calls if x[0] != "GET"] == [("POST", "/issues/7/notes"), ("PUT", "/issues/7")]
           and "state_event=close" in calls[-1][2], calls)
     running_green = green + [{"name": "backend-test", "status": "running", "allow_failure": False}]
     cl, calls = make(running_green, open_issue)
-    rc, log = go(cl)
+    log = go(cl)
     check("green so far but a job is running: no close, logs it",
-          rc == 0 and all(x[0] == "GET" for x in calls) and "Not judgeable" in log and "backend-test" in log, (calls, log))
+          all(x[0] == "GET" for x in calls) and "Not judgeable" in log and "backend-test" in log, (calls, log))
     own_job = green + [{"name": "main-red-tripwire", "status": "running", "allow_failure": True}]
     cl, calls = make(own_job, open_issue)
     go(cl)
@@ -149,13 +149,13 @@ def _self_test() -> int:
     go(cl)
     check("green, none open: no writes", all(x[0] == "GET" for x in calls), calls)
     cl, calls = make(red, [], fail_writes=True)
-    rc, log = go(cl)
-    check("write failure fails open loudly", rc == 0 and "WARNING" in log and "FAILING OPEN" in log, log)
+    log = go(cl)
+    check("write failure fails open loudly", "WARNING" in log and "FAILING OPEN" in log, log)
     newer_done = [{"id": 10, "status": "success"}, {"id": 9, "status": "running"}]
     cl, calls = make(red, open_issue, pipelines=newer_done)
-    rc, log = go(cl)
+    log = go(cl)
     check("a newer finished main pipeline exists: no writes, logs why",
-          rc == 0 and all(x[0] == "GET" for x in calls) and "newer main pipeline 10" in log, (calls, log))
+          all(x[0] == "GET" for x in calls) and "newer main pipeline 10" in log, (calls, log))
     cl, calls = make(green, open_issue, pipelines=[{"id": 10, "status": "failed"}])
     go(cl)
     check("an older green pipeline never closes over a newer red one", all(x[0] == "GET" for x in calls), calls)
@@ -186,7 +186,8 @@ def main() -> int:
         print("WARNING: red-main tripwire needs CI_API_V4_URL, CI_PROJECT_ID, CI_PIPELINE_ID and "
               "KAIZEN_API_TOKEN/GITLAB_API_TOKEN; FAILING OPEN without updating the tracking issue.")
         return 0
-    return run(c.Client(api, pid, token), dict(os.environ))
+    run(c.Client(api, pid, token), dict(os.environ))
+    return 0
 
 
 if __name__ == "__main__":
