@@ -245,7 +245,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
             )
             tracked = list(instance.stage_tracks.values_list("field_definition_id", flat=True))
             lock_track_fields([board_id], tracked)
-            record_commitment_column_lost(board_id=board_id, column=instance, actor=self.request.user)
+            record_commitment_column_lost(
+                board_id=board_id, column=instance, actor=self.request.user, skip_if_done=True,
+            )
             instance.delete()
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), self.request.user.id)
             pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)

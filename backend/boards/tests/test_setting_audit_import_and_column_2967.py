@@ -166,3 +166,56 @@ class CommitmentColumnLostAuditTests(EndpointFixture):
         pk = self.board.pk
         self.board.delete()
         self.assertFalse(BoardSettingChange.objects.filter(board_id=pk).exists())
+
+
+class ColumnAdminLossOnceAndMoveTests(ColumnAdminAuditTests):
+    """Audit gaps (#2968): board move, mark-done then delete, and the lock."""
+
+    def _other_board(self):
+        return Board.objects.create(name="Other 2967", owner=self.user)
+
+    def test_moving_the_commitment_column_writes_a_row_on_the_old_board(self):
+        other = self._other_board()
+        col = Column.objects.get(pk=self.review.pk)
+        col.board = other
+        col.position = 0
+        self.admin.save_model(self.request, col, None, True)
+        (row,) = self.rows()
+        self.assertEqual((row.old_value, row.new_value, row.actor_id), (self.review.uid, "", self.user.pk))
+        self.assertEqual(_rows(other, "commitment_column_uid"), [])
+
+    def test_moving_a_non_commitment_column_writes_nothing(self):
+        other = self._other_board()
+        col = Column.objects.get(pk=self.doing.pk)
+        col.board = other
+        col.position = 0
+        self.admin.save_model(self.request, col, None, True)
+        self.assertEqual(self.rows(), [])
+
+    def test_moving_an_already_done_commitment_column_writes_nothing(self):
+        Column.objects.filter(pk=self.review.pk).update(is_done=True)
+        other = self._other_board()
+        col = Column.objects.get(pk=self.review.pk)
+        col.board = other
+        col.position = 0
+        self.admin.save_model(self.request, col, None, True)
+        self.assertEqual(self.rows(), [])
+
+    def test_mark_done_then_delete_records_one_loss(self):
+        col = Column.objects.get(pk=self.review.pk)
+        col.is_done = True
+        self.admin.save_model(self.request, col, None, True)
+        self.assertEqual(len(self.rows()), 1)
+        self.admin.delete_model(self.request, Column.objects.get(pk=self.review.pk))
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_mark_done_then_bulk_delete_records_one_loss(self):
+        col = Column.objects.get(pk=self.review.pk)
+        col.is_done = True
+        self.admin.save_model(self.request, col, None, True)
+        self.admin.delete_queryset(self.request, Column.objects.filter(pk=self.review.pk))
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_deleting_a_not_done_commitment_column_records_one_loss(self):
+        self.admin.delete_model(self.request, Column.objects.get(pk=self.review.pk))
+        self.assertEqual(len(self.rows()), 1)
