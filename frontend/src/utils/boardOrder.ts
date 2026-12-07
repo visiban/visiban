@@ -58,6 +58,18 @@ export function boardOrderHeading(sort: LaneSort, options: readonly LaneSortOpti
   return `New board order · ${main.label}, ${main.directions[sort.reverse ? 1 : 0]}${thenBy ? `, then ${thenBy.label}` : ""}`;
 }
 
+/**
+ * The `sort_field` a saved sort records (#2886): the primary key's label, or null when the
+ * primary or the "then by" key is an admin-only lane field. Activity then reads
+ * "sorted by a field". The saved order itself is the same either way.
+ */
+export function recordedSortField(sort: LaneSort, options: readonly LaneSortOption[]): string | null {
+  const main = options.find((o) => o.key === sort.key);
+  const thenBy = sort.thenBy ? options.find((o) => o.key === sort.thenBy) : undefined;
+  if (!main || main.adminOnly || thenBy?.adminOnly) return null;
+  return main.label;
+}
+
 /** The `board_order` object of a `swimlane.reordered` frame (#2699). */
 export interface BoardOrderEvent {
   reason: "sort" | "undo" | "restore" | "manual";

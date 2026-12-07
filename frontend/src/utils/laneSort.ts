@@ -91,6 +91,11 @@ export interface LaneSortOption {
   alwaysHasValue: boolean;
   /** For dropdown / multi-select: the option order. */
   choices?: string[];
+  /**
+   * An admin-only lane field (#2886). A saved board order sorted by one records no field
+   * name: Activity shows "sorted by a field".
+   */
+  adminOnly?: boolean;
 }
 
 const TEXT_DIRS: [string, string] = ["A → Z", "Z → A"];
@@ -138,7 +143,10 @@ export function laneSortOptions(
     opt("health", "Health", "Lane", "health", false),
     ...laneFields
       .filter((f) => isAdmin || !f.is_admin_only)
-      .map((f) => opt(`f:${f.id}`, f.name, "Custom fields", kindForLaneField(f.field_type), false, f.choices ?? [])),
+      .map((f) => {
+        const o = opt(`f:${f.id}`, f.name, "Custom fields", kindForLaneField(f.field_type), false, f.choices ?? []);
+        return f.is_admin_only ? { ...o, adminOnly: true } : o;
+      }),
     opt("card_count", "Card count", "Computed", "count", true),
     opt("wip", "WIP usage", "Computed", "wip", false),
     ...cardFields

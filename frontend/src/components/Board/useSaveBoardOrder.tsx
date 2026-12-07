@@ -4,7 +4,7 @@ import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
-import { boardOrderAudience, boardOrderConflict, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards, undoConflictTitle } from "../../utils/boardOrder";
+import { boardOrderAudience, boardOrderConflict, boardOrderHeading, boardOrderPreview, recordedSortField, restoredBoardOrder, sortDependsOnCards, undoConflictTitle } from "../../utils/boardOrder";
 import SaveBoardOrderDialog, { type SaveBoardOrderOutcome } from "./SaveBoardOrderDialog";
 
 /** Undo lasts 10 seconds (#2699); the toast region pauses it on hover and focus. */
@@ -98,7 +98,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
     const savedSort = sort;
     try {
       const lanes = await saveBoardOrder(boardId, next, previous, {
-        reason: "sort", sort_field: main.label, card_filters: cardFilters ? [...(cardFilterRecord ?? cardFilterLabels)] : [],
+        reason: "sort", sort_field: recordedSortField(sort, options), card_filters: cardFilters ? [...(cardFilterRecord ?? cardFilterLabels)] : [],
       });
       applySwimlaneOrder(lanes);
       setExpected(null);
@@ -140,7 +140,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
       }
       return { ok: false };
     }
-  }, [sort, main, expected, swimlanes, ordered, boardId, cardFilters, cardFilterRecord, cardFilterLabels, applySwimlaneOrder, onConflict, setSort, notify, memberCount]);
+  }, [sort, main, options, expected, swimlanes, ordered, boardId, cardFilters, cardFilterRecord, cardFilterLabels, applySwimlaneOrder, onConflict, setSort, notify, memberCount]);
 
   // Rebuilt from the board order on every render, so a 409 (which applies the
   // other admin's order) rebuilds the preview, and lanes added or deleted since

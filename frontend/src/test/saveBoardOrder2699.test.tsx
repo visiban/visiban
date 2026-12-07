@@ -10,9 +10,9 @@ import { useLaneSort } from '../hooks/useLaneSort'
 import client from '../api/client'
 import type { ToastInput } from '../utils/toastQueue'
 import { boardOrderFilterLabels } from '../components/Board/filterChips'
-import { boardOrderAudience, boardOrderActivityText, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
+import { boardOrderAudience, boardOrderActivityText, boardOrderHeading, boardOrderPreview, recordedSortField, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
 import BoardActivityDrawer, { type ActivityEntry } from '../components/Board/BoardActivityDrawer'
-import type { LaneSortOption } from '../utils/laneSort'
+import { laneSortOptions, newLaneSort, type LaneSortOption } from '../utils/laneSort'
 
 // #2699 — "Save as board order": admins commit the order shown as the shared order.
 
@@ -25,8 +25,8 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames, url }: {
-  isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames, url, laneFieldDefs = [priority] }: {
+  isAdmin: boolean; laneFieldDefs?: SwimlaneCustomFieldDefinition[]; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
   /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
   restoreFrom?: number[]; start?: Swimlane[]
   /** Receives the board's lane setter, to land a teammate's reorder frame as the socket handler would. */
@@ -41,7 +41,7 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
     url.params = searchParams
     url.add = (key, value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set(key, value); return next })
   }
-  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const save = useSaveBoardOrder({
     boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 14, hiddenLaneIds: hidden, cardFilterLabels, cardFilterRecord,
     applySwimlaneOrder: setLanes, notify,
@@ -469,5 +469,65 @@ describe('boardOrderAudience (#2699)', () => {
     expect(boardOrderAudience(1)).toBe('1 member')
     expect(boardOrderAudience(14)).toBe('all 14 members')
     expect(boardOrderAudience(0)).toBe('everyone')
+  })
+})
+
+// #2886 — a saved sort whose primary or "then by" key is an admin-only lane field records no field name.
+describe('Save as board order: recorded sort field (#2886)', () => {
+  const budget = { id: 8, name: 'Budget', field_type: 'number', choices: [], is_admin_only: true } as unknown as SwimlaneCustomFieldDefinition
+  const FIELDS = [priority, budget]
+  const LANES = [
+    lane(1, 'Alpha', { custom_field_values: [{ field_definition: 7, value: 'Low' }, { field_definition: 8, value: '5' }] }),
+    lane(2, 'Bravo', { custom_field_values: [{ field_definition: 7, value: 'Low' }, { field_definition: 8, value: '9' }] }),
+    lane(3, 'Charlie', { custom_field_values: [{ field_definition: 7, value: 'Critical' }, { field_definition: 8, value: '1' }] }),
+  ]
+
+  async function saveAt(url: string) {
+    const post = vi.spyOn(client, 'post').mockResolvedValueOnce({ data: LANES })
+    const user = userEvent.setup()
+    renderAt(url, { isAdmin: true, notify: vi.fn(), laneFieldDefs: FIELDS, start: LANES })
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
+    await user.click(screen.getByRole('button', { name: 'Save as board order…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Save this as the board order?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    return post.mock.calls[0][1] as { order: number[]; board_order: { reason: string; sort_field: string | null; card_filters: string[] } }
+  }
+
+  it('records null when the primary key is an admin-only lane field, and saves the sorted order', async () => {
+    const body = await saveAt('/b/5?lsort=f%3A8')
+    expect(body.board_order).toEqual({ reason: 'sort', sort_field: null, card_filters: [] })
+    expect(body.order).toEqual([2, 1, 3])
+  })
+
+  it('records null when the "then by" key is an admin-only lane field', async () => {
+    const body = await saveAt('/b/5?lsort=f%3A7&lsort_then=f%3A8')
+    expect(body.board_order).toEqual({ reason: 'sort', sort_field: null, card_filters: [] })
+    expect(body.order).toEqual([3, 2, 1])
+  })
+
+  it('records the label when neither key is an admin-only lane field', async () => {
+    const body = await saveAt('/b/5?lsort=f%3A7&lsort_then=name')
+    expect(body.board_order).toEqual({ reason: 'sort', sort_field: 'Priority', card_filters: [] })
+  })
+
+  it('marks only admin-only lane fields on the sort options', () => {
+    const opts = laneSortOptions(FIELDS, [], true)
+    expect(opts.filter((o) => o.adminOnly).map((o) => o.key)).toEqual(['f:8'])
+    // A member never gets the option at all.
+    expect(laneSortOptions(FIELDS, [], false).some((o) => o.key === 'f:8')).toBe(false)
+  })
+
+  it('recordedSortField: label, null for an admin-only key, null for an unknown key', () => {
+    const opts = laneSortOptions(FIELDS, [], true)
+    expect(recordedSortField(newLaneSort('f:7'), opts)).toBe('Priority')
+    expect(recordedSortField(newLaneSort('f:8'), opts)).toBeNull()
+    expect(recordedSortField({ ...newLaneSort('name'), thenBy: 'f:8' }, opts)).toBeNull()
+    expect(recordedSortField(newLaneSort('f:99'), opts)).toBeNull()
+  })
+
+  it('Activity reads "sorted by a field" for a recorded null', () => {
+    expect(boardOrderActivityText({ reason: 'sort', sort_field: null, card_filters: [], lanes_moved: 2, previous_order: [1, 2], actor_name: 'Ada' }))
+      .toBe('changed the board order: sorted by a field, 2 lanes moved.')
   })
 })
