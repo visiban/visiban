@@ -213,6 +213,16 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // Same for collapse: onToggleCollapse is an inline closure upstream (#2843).
   const onToggleCollapseRef = useRef(onToggleCollapse);
   onToggleCollapseRef.current = onToggleCollapse;
+  // #2957: collapsing unmounts the control that held focus (the chevron, or the touch kebab), which
+  // drops focus to body (WCAG 2.4.3). The same instance renders the collapsed strip, so the collapse
+  // sets a flag and the effect moves focus to that strip's Expand button once `collapsed` is true.
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const refocusExpandRef = useRef(false);
+  useEffect(() => {
+    if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
+    refocusExpandRef.current = false;
+  }, [collapsed]);
+  const collapseColumn = () => { refocusExpandRef.current = true; onToggleCollapseRef.current(); };
   // Keyed on lane content, not array identity: a board reload hands down fresh lane objects with
   // the same content, and a new `items` identity would yank focus back to the first menu item.
   const lanesKey = JSON.stringify(addCardLanes ?? []);
@@ -260,7 +270,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             if (trigger) setPolicyRect(trigger.getBoundingClientRect());
           },
         }] : []),
-        { id: "collapse", label: "Collapse column", onSelect: () => onToggleCollapseRef.current() },
+        { id: "collapse", label: "Collapse column", onSelect: () => { refocusExpandRef.current = true; onToggleCollapseRef.current(); } },
       ];
       return [...head, ...(isAdmin ? [{ ...adminItems[0], separatorBefore: true }, ...adminItems.slice(1)] : [])];
     },
@@ -355,6 +365,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       >
         <button
           type="button"
+          ref={expandButtonRef}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
           onClick={onToggleCollapse}
@@ -466,7 +477,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           ) : (
           <button type="button"
-            onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
+            onClick={(e) => { e.stopPropagation(); collapseColumn(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
             // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the

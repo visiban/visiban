@@ -114,6 +114,8 @@ for (const role of ['admin', 'member'] as const) {
       await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
       await page.getByRole('menuitem', { name: 'Collapse column' }).click()
       await expect(page.getByRole('button', { name: /^Expand To Do/ })).toBeVisible()
+      // #2957: the kebab unmounted with the column's header content; focus lands on that column's Expand button, not body.
+      await expect(page.getByRole('button', { name: /^Expand To Do/ })).toBeFocused()
     })
 
     test('Column policy opens the popover anchored to the kebab; Escape returns focus', async ({ page }) => {

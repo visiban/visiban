@@ -138,6 +138,32 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('collapsing from the touch kebab moves focus to the collapsed strip\'s Expand button (#2957)', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn() })
+    await openKebab(user)
+    await user.click(screen.getByRole('menuitem', { name: 'Collapse column' }))
+    rerender(<ColumnHeader {...props} collapsed />)
+    expect(screen.getByRole('button', { name: /^Expand Review/ })).toHaveFocus()
+  })
+
+  it('collapsing from the fine-pointer chevron moves focus to the Expand button (#2957)', async () => {
+    stubCoarse(false)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn() })
+    await user.click(screen.getByRole('button', { name: 'Collapse column Review' }))
+    rerender(<ColumnHeader {...props} collapsed />)
+    expect(screen.getByRole('button', { name: /^Expand Review/ })).toHaveFocus()
+  })
+
+  it('a column collapsed some other way (not from this header) does not steal focus (#2957)', () => {
+    stubCoarse(false)
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn() })
+    rerender(<ColumnHeader {...props} collapsed />)
+    expect(screen.getByRole('button', { name: /^Expand Review/ })).not.toHaveFocus()
+  })
+
   it('Collapse calls onToggleCollapse once and a fresh inline callback does not refocus the open menu', async () => {
     stubCoarse(true)
     const user = userEvent.setup()
