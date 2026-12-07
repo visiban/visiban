@@ -202,8 +202,10 @@ describe('LaneJumpPicker (#2928)', () => {
     renderPicker({ entries: many, currentLaneId: () => 500 })
     const t0 = performance.now()
     await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    // Time the open itself; the 1,000-node role query below is slow in jsdom on a loaded runner and is not what the budget is about.
+    const opened = performance.now() - t0
     expect(screen.getAllByRole('option')).toHaveLength(1000)
-    expect(performance.now() - t0).toBeLessThan(3000)
+    expect(opened).toBeLessThan(3000)
     await user.type(screen.getByRole('combobox', { name: 'Find a lane' }), 'Lane 99')
     // Lane 99, 990-999
     expect(screen.getAllByRole('option')).toHaveLength(11)
