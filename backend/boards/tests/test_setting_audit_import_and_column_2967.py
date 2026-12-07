@@ -1,6 +1,12 @@
 """Audit rows for imported boards and a lost commitment column (#2967, #2968)."""
 
-from boards.models import Board, BoardSettingChange, Column
+from django.contrib.admin.sites import AdminSite
+from django.test import RequestFactory
+
+from boards.admin import ColumnAdmin
+from boards.models import (
+    Board, BoardSettingChange, Column, CustomFieldDefinition, StageTrack, Swimlane,
+)
 from boards.tests.test_import_export_board_settings_2761 import _Base
 from boards.tests.test_flow_metrics import EndpointFixture
 
@@ -42,6 +48,71 @@ class ImportAuditTests(_Base):
         new, _ = self._imported(data)
         self.assertEqual(_rows(new, "commitment_column_uid"), [])
 
+    def test_a_lane_enforcement_gets_a_row_per_lane_attributed_to_the_importer(self):
+        Swimlane.objects.filter(pk=self.lane.pk).update(wip_limit=3, limit_enforcement="hard")
+        Swimlane.objects.create(board=self.board, name="Plain", position=1, wip_limit=2)
+        new, _ = self._imported(self._export())
+        hard = Swimlane.objects.get(board=new, name="General")
+        plain = Swimlane.objects.get(board=new, name="Plain")
+        rows = [r for r in _rows(new) if r.setting.startswith("swimlane:")]
+        self.assertEqual([r.setting for r in rows], [f"swimlane:{hard.uid}:limit_enforcement"])
+        self.assertEqual((rows[0].old_value, rows[0].new_value, rows[0].actor_id), ("", "hard", self.user.pk))
+        self.assertFalse(_rows(new, f"swimlane:{plain.uid}:limit_enforcement"))
+
+    def test_a_row_never_says_dimensions_turned_off_when_the_import_turned_it_back_on(self):
+        field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Security", field_type="dropdown", choices_json=["Pending", "Approved"],
+            is_dimension=True, choice_resolutions={"Approved": "satisfied"},
+        )
+        StageTrack.objects.create(column=self.done, field_definition=field, position=0)
+        data = self._export()
+        data["card_sections"]["dimensions"] = False
+        new, _ = self._imported(data)
+        self.assertTrue(new.card_sections["dimensions"])
+        self.assertEqual(_rows(new, "card_sections.dimensions"), [])
+
+
+class ColumnAdminAuditTests(EndpointFixture):
+    def setUp(self):
+        super().setUp()
+        Board.objects.filter(pk=self.board.pk).update(commitment_column_uid=self.review.uid)
+        self.request = RequestFactory().post("/admin/boards/column/")
+        self.request.user = self.user
+        self.admin = ColumnAdmin(Column, AdminSite())
+
+    def rows(self):
+        return _rows(self.board, "commitment_column_uid")
+
+    def test_save_model_marking_the_commitment_column_done_writes_a_row(self):
+        col = Column.objects.get(pk=self.review.pk)
+        col.is_done = True
+        self.admin.save_model(self.request, col, None, True)
+        (row,) = self.rows()
+        self.assertEqual((row.old_value, row.new_value, row.actor_id), (self.review.uid, "", self.user.pk))
+
+    def test_save_model_on_an_already_done_or_other_column_writes_nothing(self):
+        Column.objects.filter(pk=self.review.pk).update(is_done=True)
+        col = Column.objects.get(pk=self.review.pk)
+        self.admin.save_model(self.request, col, None, True)
+        other = Column.objects.get(pk=self.doing.pk)
+        other.is_done = True
+        self.admin.save_model(self.request, other, None, True)
+        self.assertEqual(self.rows(), [])
+
+    def test_delete_model_of_the_commitment_column_writes_a_row(self):
+        self.admin.delete_model(self.request, Column.objects.get(pk=self.review.pk))
+        (row,) = self.rows()
+        self.assertEqual((row.old_value, row.new_value, row.actor_id), (self.review.uid, "", self.user.pk))
+
+    def test_bulk_delete_writes_a_row_only_for_the_commitment_column(self):
+        qs = Column.objects.filter(pk__in=[self.review.pk, self.doing.pk])
+        self.admin.delete_queryset(self.request, qs)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_deleting_a_non_commitment_column_writes_nothing(self):
+        self.admin.delete_model(self.request, Column.objects.get(pk=self.doing.pk))
+        self.assertEqual(self.rows(), [])
+
 
 class CommitmentColumnLostAuditTests(EndpointFixture):
     def patch(self, value):
@@ -76,8 +147,13 @@ class CommitmentColumnLostAuditTests(EndpointFixture):
         self.assertEqual(self.client.delete(f"/api/v1/boards/{self.board.pk}/columns/{self.doing.pk}/").status_code, 204)
         self.assertEqual(len(self.rows()), self.base)
 
-    def test_a_rename_or_already_done_column_writes_nothing(self):
+    def test_a_rename_writes_nothing(self):
         self.assertEqual(self._col(self.review, name="Renamed").status_code, 200)
+        self.assertEqual(len(self.rows()), self.base)
+
+    def test_an_already_done_column_patched_done_again_writes_nothing(self):
+        Column.objects.filter(pk=self.review.pk).update(is_done=True)
+        self.assertEqual(self._col(self.review, is_done=True).status_code, 200)
         self.assertEqual(len(self.rows()), self.base)
 
     def test_a_board_without_a_commitment_point_writes_nothing(self):

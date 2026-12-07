@@ -3360,12 +3360,13 @@ class BoardImportExportMixin:
                     board.commitment_column_uid = _col.uid
                     Board.objects.filter(pk=board.pk).update(commitment_column_uid=_col.uid)
 
-            # #2967: the audited settings the file set (including the commitment
-            # column resolved just above) get their initial rows, attributed to
-            # the importer, so the history does not start blank. A duplicate is
-            # an export plus this import, so it is covered by the same call.
-            from ..services.setting_changes import record_board_initial_settings
-            record_board_initial_settings(board=board, actor=request.user)
+            # #2967: lane enforcement is audited too; REST create writes a row
+            # per lane that has one, and bulk_create bypasses that path.
+            from ..services.setting_changes import record_swimlane_enforcement_change
+            for _sw in sw_objs:
+                record_swimlane_enforcement_change(
+                    swimlane=_sw, actor=request.user, old_value=None,
+                )
 
             # Create labels — bulk_create avoids one INSERT per label. With the
             # ``labels`` option off, label_map stays empty, which also drops
@@ -3449,6 +3450,13 @@ class BoardImportExportMixin:
                 col_data, column_map, card_field_map, field_set_map,
             )
             import_warnings += _reenable_dimensions_for_requirements(board)
+            # #2967: the audited settings the file set (including the commitment
+            # column) get their initial rows, attributed to the importer, so the
+            # history does not start blank. Recorded after the dimensions
+            # re-enable above so a row never disagrees with the final board.
+            # A duplicate is an export plus this import, so it is covered too.
+            from ..services.setting_changes import record_board_initial_settings
+            record_board_initial_settings(board=board, actor=request.user)
             # Computed values (#2856), after the fields, labels and columns
             # they name exist.
             import_warnings += _import_computed_values(
