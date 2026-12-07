@@ -3360,6 +3360,13 @@ class BoardImportExportMixin:
                     board.commitment_column_uid = _col.uid
                     Board.objects.filter(pk=board.pk).update(commitment_column_uid=_col.uid)
 
+            # #2967: the audited settings the file set (including the commitment
+            # column resolved just above) get their initial rows, attributed to
+            # the importer, so the history does not start blank. A duplicate is
+            # an export plus this import, so it is covered by the same call.
+            from ..services.setting_changes import record_board_initial_settings
+            record_board_initial_settings(board=board, actor=request.user)
+
             # Create labels — bulk_create avoids one INSERT per label. With the
             # ``labels`` option off, label_map stays empty, which also drops
             # every card label link and its LABEL_CHANGE activity below (#119).

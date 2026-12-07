@@ -91,3 +91,24 @@ def record_swimlane_enforcement_change(*, swimlane, actor, old_value):
         setting=f"swimlane:{swimlane.uid}:limit_enforcement",
         old_value=_as_text(old_value), new_value=_as_text(swimlane.limit_enforcement),
     )
+
+
+def record_commitment_column_lost(*, board_id, column, actor):
+    """Record that the commitment column stopped counting as one (#2968).
+
+    Deleting the commitment column or marking it done leaves the stored uid
+    untouched but makes it read as unset (``committed_column_uids``), so cycle
+    time and age are measured against the ADR default from then on. No board
+    field changes, so ``record_board_setting_changes`` never fires; this writes
+    the effective change, old uid to null. Call under the board lock, in the
+    same transaction as the column write. Returns None when ``column`` is not
+    the board's commitment column.
+    """
+    from ..models import Board
+
+    uid = Board.objects.filter(pk=board_id).values_list("commitment_column_uid", flat=True).first()
+    if not uid or uid != column.uid:
+        return None
+    return BoardSettingChange.objects.create(
+        board_id=board_id, actor=actor, setting="commitment_column_uid", old_value=uid, new_value="",
+    )
