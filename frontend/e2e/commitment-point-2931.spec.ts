@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures/test'
+import AxeBuilder from '@axe-core/playwright'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, COLUMN_DONE, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
@@ -181,5 +182,102 @@ test.describe('commitment point edge bar (#2931)', () => {
     await page.mouse.up()
     const after = await headerCard(page, 'Discovery')
     expect(after.width).toBeGreaterThan(before.width + 20)
+  })
+})
+
+// The glyph button and popover (#2931): real focus movement and the name row's height, which
+// jsdom cannot measure.
+test.describe('commitment point glyph button and popover (#2931)', () => {
+  test.use({ viewport: { width: 1400, height: 900 } })
+
+  const GLYPH = 'About the commitment point'
+
+  /** The name row's height, per column. */
+  async function nameRowHeights(page: Page): Promise<number[]> {
+    return page.getByTestId('column-header-line').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+  }
+
+  test('the glyph adds no height to the name row', async ({ page }) => {
+    await open(page, null)
+    const without = await nameRowHeights(page)
+    await expect(page.getByRole('button', { name: GLYPH })).toHaveCount(0)
+    await page.close()
+    const page2 = await page.context().newPage()
+    await open(page2, DEMO.uid)
+    const glyph = page2.getByRole('button', { name: GLYPH })
+    await expect(glyph).toHaveCount(1)
+    const box = (await glyph.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(24)
+    expect(box.height).toBeGreaterThanOrEqual(24)
+    expect(await nameRowHeights(page2)).toEqual(without)
+    // The header row itself keeps its height too.
+    const headerRow = (await page2.getByTestId('board-header-row').boundingBox())!
+    expect(headerRow.height).toBeLessThanOrEqual(56)
+  })
+
+  test('keyboard: Tab reaches the glyph, Enter opens, Escape and Close return focus', async ({ page }) => {
+    await open(page, DEMO.uid)
+    const glyph = page.getByRole('button', { name: GLYPH })
+    // Tab order after the Demo name: the admin kebab (anchored at the end of the name), then the glyph.
+    await page.getByRole('button', { name: /^Demo ?, commitment point\. Cycle time and age start here\.$/ }).focus()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Actions for column "Demo"' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(glyph).toBeFocused()
+    await expect(page.getByRole('tooltip').filter({ hasText: 'Commitment point: cycle time and age start here' })).toBeVisible()
+
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Commitment point' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toBeFocused()
+    await expect(dialog.getByText('Cycle time and age start when a card reaches Demo or a later column.')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Change in board settings' })).toBeVisible()
+    // Anchored under the glyph, 300px wide.
+    const g = (await glyph.boundingBox())!
+    const d = (await dialog.boundingBox())!
+    expect(d.y).toBeGreaterThanOrEqual(g.y + g.height - 1)
+    expect(Math.round(d.width)).toBe(300)
+    const axe = await new AxeBuilder({ page }).include('[data-testid="commitment-popover"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(axe.violations.map((v) => v.id)).toEqual([])
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(glyph).toBeFocused()
+
+    await page.keyboard.press('Space')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(glyph).toBeFocused()
+  })
+
+  test('"Change in board settings" opens Rules & limits on the commitment select', async ({ page }) => {
+    await open(page, DEMO.uid)
+    await page.getByRole('button', { name: GLYPH }).click()
+    await page.getByRole('button', { name: 'Change in board settings' }).click()
+    await expect(page.getByRole('dialog', { name: 'Commitment point' })).toHaveCount(0)
+    await expect(page.getByLabel(/Cycle time starts at/)).toBeVisible()
+  })
+
+  test('a collapsed commitment column: the glyph in the status slot opens the popover; Expand still expands', async ({ page }) => {
+    await open(page, DEMO.uid, { collapsedColumnIds: [DEMO.id] })
+    const strip = page.getByTestId('collapsed-column-header')
+    const glyph = strip.getByRole('button', { name: GLYPH })
+    await expect(glyph).toBeVisible()
+    const s = (await strip.boundingBox())!
+    const g = (await glyph.boundingBox())!
+    // The whole 24px target is inside the strip (which clips its overflow).
+    expect(g.width).toBeGreaterThanOrEqual(24)
+    expect(g.height).toBeGreaterThanOrEqual(24)
+    expect(g.x).toBeGreaterThanOrEqual(s.x)
+    expect(g.x + g.width).toBeLessThanOrEqual(s.x + s.width + 0.5)
+    await glyph.click()
+    await expect(page.getByRole('dialog', { name: 'Commitment point' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(glyph).toBeFocused()
+    // The glyph covers the strip's middle, so click Expand near its top (any spot off the glyph expands).
+    await strip.getByRole('button', { name: /^Expand Demo/ }).click({ position: { x: 20, y: 4 } })
+    await expect(page.getByTestId('collapsed-column-header')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: GLYPH })).toBeVisible()
   })
 })

@@ -241,9 +241,10 @@ describe('ColumnHeader — collapsed commitment column (#2931)', () => {
     renderHeader({ collapsed: true, onToggleCollapse, column: makeColumn({ wip_limit: 1 }), cards: [{ id: 1 }, { id: 2 }] as never })
     const strip = screen.getByTestId('collapsed-column-header')
     const btn = within(strip).getByRole('button', { name: GLYPH_NAME })
-    // Above the stretched Expand button, and it adds no width: a 24px target on a 12px layout box.
+    // Above the stretched Expand button, and it adds no width: a 24px target on a 12px layout box,
+    // reaching left over the count, with the glyph at its right end.
     expect(btn.className).toContain('relative z-[1]')
-    expect(btn.className).toContain('-mx-1.5')
+    expect(btn.className).toContain('-ml-3 justify-end')
     expect(btn.querySelector('svg')).toHaveAttribute('width', '12')
     // The over-limit glyph it displaces stays in the Expand name.
     expect(within(strip).queryByText('⚠')).not.toBeInTheDocument()

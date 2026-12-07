@@ -242,7 +242,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
 
   // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
   // slot of the collapsed one. 24px target (WCAG 2.5.8, like the header's "+"); negative margins keep
-  // it from adding height (expanded) or width (collapsed). The tooltip steps aside while the popover is open.
+  // it from adding height (expanded) or width (collapsed). Collapsed, the w-10 strip clips its overflow, so
+  // the target reaches LEFT over the count (pointer-events-none) with the glyph at its right end: the
+  // glyph keeps the status glyph's 12px spot and the whole 24px stays inside the strip.
+  // The tooltip steps aside while the popover is open.
+  const toggleCommitment = (trigger: HTMLElement) => {
+    const rect = trigger.getBoundingClientRect();
+    setCommitmentRect((prev) => (prev ? null : rect));
+  };
   const commitmentButton = (compact: boolean) => (
     <Tooltip content="Commitment point: cycle time and age start here" disabled={commitmentRect !== null}>
       <button
@@ -254,11 +261,19 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         data-testid="commitment-glyph-button"
         onClick={(e) => {
           e.stopPropagation();
-          const rect = e.currentTarget.getBoundingClientRect();
-          setCommitmentRect((prev) => (prev ? null : rect));
+          toggleCommitment(e.currentTarget);
+        }}
+        // Space must open it too, but the board's Space-to-pan (useBoardPan) cancels a native button's Space
+        // on keydown. So the button owns Space: keydown is swallowed (no native press, no double toggle)
+        // and keyup toggles, like a native button's Space.
+        onKeyDown={(e) => { if (e.key === " ") e.preventDefault(); }}
+        onKeyUp={(e) => {
+          if (e.key !== " ") return;
+          e.preventDefault();
+          toggleCommitment(e.currentTarget);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
-        className={`${compact ? "relative z-[1] -mx-1.5" : "-my-0.5"} shrink-0 w-6 h-6 flex items-center justify-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        className={`${compact ? "relative z-[1] -ml-3 justify-end" : "-my-0.5 justify-center"} shrink-0 w-6 h-6 flex items-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
       >
         <CommitmentGlyph size={compact ? 12 : 14} />
       </button>
