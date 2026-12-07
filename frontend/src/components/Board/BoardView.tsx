@@ -4790,6 +4790,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             currentUserId={currentUser?.id ?? null}
             userTimezone={userTimezone}
             movesPaused={movesPaused}
+            dragDisabled={!!selectedCard || peekCardId !== null}
           />
           {childrenEditLane && (
             <EditSwimlaneModal

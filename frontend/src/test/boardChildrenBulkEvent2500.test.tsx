@@ -59,6 +59,8 @@ vi.mock('@dnd-kit/core', () => ({
   closestCenter: vi.fn(),
   useSensor: () => ({}),
   useSensors: () => [],
+  pointerWithin: () => [],
+  useDraggable: () => ({ setNodeRef: () => {}, listeners: undefined, attributes: {}, isDragging: false, transform: null }),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))
 vi.mock('@dnd-kit/sortable', () => ({

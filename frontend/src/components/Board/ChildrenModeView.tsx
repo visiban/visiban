@@ -73,6 +73,8 @@ interface Props {
   onBoardTotal?: (inProgress: number | null, blockedLabel?: string | null) => void;
   /** The board's socket is reconnecting: drags pause, as on the grid (#2960). */
   movesPaused?: boolean;
+  /** The host turns drag off while a card panel or summary is open, as the grid does (#2960). */
+  dragDisabled?: boolean;
 }
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -166,7 +168,7 @@ async function readPages(p: Params, store: LaneStore, scope: number | null, owne
   return { store: st, head: { board_total: d.board_total, lanes: d.lanes, child_boards: boards } as Head };
 }
 
-export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, movesPaused = false }: Props) {
+export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, movesPaused = false, dragDisabled = false }: Props) {
   // A lane the server no longer finds (deleted since the board loaded) is treated as no lane: Children mode
   // renders with the default expansion, never an error, and a missing lane reads the same as a hidden one (#2370 item 1).
   const [goneLane, setGoneLane] = useState<number | null>(null);
@@ -483,7 +485,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const drag = useChildrenDrag({
     boards,
     currentUserId,
-    enabled: !phone && !moving && !movesPaused,
+    enabled: !phone && !moving && !movesPaused && !dragDisabled,
     onMoved: (child, col, rowId) => {
       setCopied(`${child.title} moved to ${col.name}.`);
       restoreFocus.current = { childId: child.id, rowId, title: child.title };

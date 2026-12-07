@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import ChildrenModeView from '../components/Board/ChildrenModeView'
 import { ChildMovePopover } from '../components/Card/CardChildrenTab'
 import { DEFAULT_CHILDREN_OPTIONS } from '../utils/childrenMode'
@@ -204,6 +204,21 @@ describe('Children mode drag gate in the view (#2960)', () => {
     paused.unmount()
     render(<ChildrenModeView {...base} phone />)
     expect(await screen.findByRole('link', { name: /Scope/ })).not.toHaveAttribute('data-child-drag')
+  })
+
+  it('no card is a drag source while the host has a card panel open (dragDisabled)', async () => {
+    getChildrenView.mockResolvedValue(view('member'))
+    render(<ChildrenModeView {...base} dragDisabled />)
+    expect(await screen.findByRole('link', { name: /Scope/ })).not.toHaveAttribute('data-child-drag')
+    expect(document.querySelector('[data-child-drag]')).toBeNull()
+  })
+
+  it('drag turns off while the Move picker is open', async () => {
+    getChildrenView.mockResolvedValue(view('member'))
+    render(<ChildrenModeView {...base} />)
+    expect(await screen.findByRole('link', { name: /Scope/ })).toHaveAttribute('data-child-drag')
+    fireEvent.click(screen.getByRole('button', { name: 'Move Scope' }))
+    await waitFor(() => expect(document.querySelector('[data-child-drag]')).toBeNull())
   })
 
   it('Move opened from a drop starts on the dropped column', () => {

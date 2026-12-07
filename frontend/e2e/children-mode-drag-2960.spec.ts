@@ -13,7 +13,7 @@ const kid = (id: number, title: string, column_id: number) => ({
 })
 const parentRow = (id: number, title: string, children: ReturnType<typeof kid>[]) => ({
   id, title, swimlane_id: LANE_ID, column_id: PARENT.column, column_name: 'Discovery', assignee: null,
-  rollup: { visible: true, total: children.length, done: 0, doing: 0, todo: children.length, blocked: 0, last_moved_at: null },
+  rollup: { visible: true, total: children.length, done: 0, doing: children.filter((c) => c.column_id !== 100).length, todo: children.filter((c) => c.column_id === 100).length, blocked: 0, last_moved_at: null },
   in_progress: children.length, folded: false, planned: 0, planned_only: false, child_board_id: 7, children,
 })
 function view(spec: { col: number; doingCount?: number }) {
@@ -44,10 +44,11 @@ async function open(page: Page, doingCount?: number) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await routeAuth(page)
   await routeBoard(page, BOARD as typeof BOARD_FULL)
-  const state = { col: 100, doingCount }
-  await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) }),
-  )
+  const state = { col: 100, doingCount, reads: 0 }
+  await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) => {
+    state.reads += 1
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view(state)) })
+  })
   await page.goto(`/boards/${BOARD.id}?show=children`)
   const mode = page.getByTestId('children-mode')
   await expect(mode.getByRole('link', { name: /^Usage export spec/ })).toBeVisible({ timeout: 10_000 })
@@ -76,6 +77,8 @@ test('a child drags to another column in its row: one column-only move, no bounc
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ card: { id: 20 } }) })
   })
   const card = mode.getByRole('link', { name: /^Usage export spec/ })
+  const readsBefore = state.reads
+  await expect(mode.locator('[data-segment="doing"]')).toHaveCount(0)
   await drag(page, card, cell(mode, PARENT.id, 102), false)
   await expect(page.getByTestId('children-drag-overlay')).toHaveText('Usage export spec')
   await expect(cell(mode, PARENT.id, 102)).toHaveAttribute('data-drop-over', 'accept')
@@ -87,6 +90,10 @@ test('a child drags to another column in its row: one column-only move, no bounc
   await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toHaveCount(0)
   await expect(mode.getByRole('link', { name: /^Usage export spec/ })).toBeFocused()
   await expect(page.getByTestId('move-blocked-toast')).toHaveCount(0)
+  // The re-read happened and the row's rollup now counts the child as doing, not to do.
+  await expect.poll(() => state.reads).toBeGreaterThan(readsBefore)
+  await expect(mode.locator('[data-segment="doing"]')).toHaveCount(1)
+  expect(moves).toHaveLength(1)
 })
 
 test('a drop on another row is refused and said, with nothing sent', async ({ page }) => {

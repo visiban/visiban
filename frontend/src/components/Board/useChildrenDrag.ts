@@ -172,6 +172,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   }), [boards, columnName, currentUserId]);
 
   return {
+    // The sensor array's length changes (2 vs 0) as drag toggles; the React warning that causes is tracked in #2963.
     sensors: enabled ? sensors : noSensors,
     enabled,
     collisionDetection: pointerWithin,
