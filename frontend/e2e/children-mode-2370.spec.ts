@@ -199,7 +199,8 @@ test('Children mode Move changes the column only and returns focus to the moved 
   expect(moves).toEqual([expect.objectContaining({ column_id: 101 })])
   expect(moves[0]).not.toHaveProperty('swimlane_id')
   await expect(mode.getByRole('link', { name: /^Usage export spec/ })).toBeFocused()
-  // No parent change and no drag here: the grid has no draggable card.
+  // No parent change here. Pointer drag is #2960 (e2e/children-mode-drag-2960.spec.ts); the browser's own link drag
+  // stays off, so it never takes the gesture from dnd-kit.
   await expect(mode.locator('[draggable="true"]')).toHaveCount(0)
 })
 
