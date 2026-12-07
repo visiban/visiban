@@ -680,7 +680,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <div
             id={extraFieldsId}
             data-testid="swimlane-details"
-            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[21] max-h-[calc(100vh-var(--board-header-h)-var(--board-band-h,38px)-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--board-band-h,38px)-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
             style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
             data-no-pan
           >
