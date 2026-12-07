@@ -168,16 +168,31 @@ describe('Band field reveal (#2943)', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
-  it('the tooltip is clamped inside a 375px viewport using its 320px max width (#2954)', () => {
+  /** Open a hidden-name pair's tooltip at `left` in a viewport `vw` wide, with the tooltip rendering `tipW` wide. */
+  function tooltipLeft(vw: number, left: number, tipW: number, text: string): string {
     const prevW = window.innerWidth
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
-    band('x'.repeat(40), { hideName: true, full: true })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: vw })
+    const ow = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(tipW)
+    band(text, { hideName: true, full: true })
     const pair = screen.getByTestId('band-field')
-    const spy = vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 120, left: 300, right: 360, width: 60, height: 20, x: 300, y: 100, toJSON: () => ({}) } as DOMRect)
+    vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 120, left, right: left + 60, width: 60, height: 20, x: left, y: 100, toJSON: () => ({}) } as DOMRect)
     fireEvent.click(pair)
-    expect(screen.getByRole('tooltip').style.left).toBe('47px')
-    spy.mockRestore()
+    const got = screen.getByRole('tooltip').style.left
+    ow.mockRestore()
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevW })
+    return got
+  }
+
+  it('a wide tooltip is clamped inside a 375px viewport using its measured width (#2954)', () => {
+    expect(tooltipLeft(375, 300, 320, 'x'.repeat(40))).toBe('47px')
+  })
+
+  it('a short tooltip near the right edge stays at its pair, not pushed away by the 320px cap (#2954)', () => {
+    expect(tooltipLeft(1280, 1100, 90, 'Bob')).toBe('1100px')
+  })
+
+  it('a short tooltip that would overflow is pulled back by only its own width (#2954)', () => {
+    expect(tooltipLeft(1280, 1250, 90, 'Bob')).toBe('1182px')
   })
 
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {

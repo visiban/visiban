@@ -77,11 +77,10 @@ for (const role of ['admin', 'member'] as const) {
       }
     })
 
-    test('the admin column-name button is at least 24px tall (WCAG 2.5.8) without changing the header height (#2958)', async ({ page }) => {
-      test.skip(role !== 'admin', 'the name is a button only for an admin')
+    test('the column name is at least 24px tall (WCAG 2.5.8) without changing the header height (#2958)', async ({ page }) => {
       const r = await page.evaluate((names) => names.map((n) => {
         const hdr = document.querySelector(`button[aria-label='Actions for column "${n}"']`)!.closest('.group\\/col')!
-        const name = hdr.querySelector('button[data-testid="column-name"]')!
+        const name = hdr.querySelector('[data-testid="column-name"]')!
         const nb = name.getBoundingClientRect()
         const kebab = hdr.querySelector(`button[aria-label='Actions for column "${n}"']`)!.getBoundingClientRect()
         const add = hdr.querySelector('[data-testid="column-add-card"]')!.getBoundingClientRect()

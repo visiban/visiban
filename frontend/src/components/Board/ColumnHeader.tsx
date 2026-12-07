@@ -552,7 +552,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
                 data-testid="column-name"
-                className="flex-1 min-w-0 [@media(pointer:coarse)]:min-w-8 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="flex-1 min-w-0 [@media(pointer:coarse)]:min-w-8 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 {column.name}
                 {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}

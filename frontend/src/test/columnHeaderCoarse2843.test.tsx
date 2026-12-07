@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColumnHeader from '../components/Board/ColumnHeader'
 import type { Column, ColumnPolicy } from '../types'
@@ -155,6 +155,22 @@ describe('ColumnHeader touch layout (#2843)', () => {
     await user.click(screen.getByRole('button', { name: 'Collapse column Review' }))
     rerender(<ColumnHeader {...props} collapsed />)
     expect(screen.getByRole('button', { name: /^Expand Review/ })).toHaveFocus()
+  })
+
+  it('the refocus flag expires after 1s: a later collapse from elsewhere does not steal focus (#2957)', async () => {
+    stubCoarse(false)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn() })
+      await user.click(screen.getByRole('button', { name: 'Collapse column Review' }))
+      // The parent did not collapse (e.g. a vetoed toggle); a second later something else collapses it.
+      await act(async () => { vi.advanceTimersByTime(1000) })
+      rerender(<ColumnHeader {...props} collapsed />)
+      expect(screen.getByRole('button', { name: /^Expand Review/ })).not.toHaveFocus()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a column collapsed some other way (not from this header) does not steal focus (#2957)', () => {

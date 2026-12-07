@@ -50,8 +50,18 @@ export default function BandFieldReveal({ content, staticClip, always, className
   const show = useCallback(() => {
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    setCoords({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 8 - Math.min(320, window.innerWidth - 16))) });
+    // The pair's left edge; the layout effect below clamps it once the tooltip's real width is known.
+    setCoords({ top: r.bottom + 6, left: r.left });
   }, []);
+  // The tooltip is `w-max`, so a short one is far narrower than the 320px cap: clamp with its measured
+  // width, not the cap, or a short tooltip is pushed away from its pair near the right edge (#2954).
+  const tipRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const tip = tipRef.current;
+    if (!tip || !coords) return;
+    const w = Math.min(tip.offsetWidth, window.innerWidth - 16);
+    tip.style.left = `${Math.max(8, Math.min(coords.left, window.innerWidth - 8 - w))}px`;
+  }, [coords]);
   // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelClose = () => { if (closeTimer.current) clearTimeout(closeTimer.current); closeTimer.current = null; };
@@ -127,6 +137,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
       {reveal && coords && createPortal(
         <span
           id={tipId}
+          ref={tipRef}
           role="tooltip"
           data-testid="band-field-tooltip"
           className="bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] break-words"
