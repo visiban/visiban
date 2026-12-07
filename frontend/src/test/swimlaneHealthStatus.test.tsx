@@ -11,7 +11,6 @@ import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import { InstanceFlagsContext } from '../contexts/InstanceFlagsContext'
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDndContext: () => ({ active: null }),
 }))
 
 vi.mock('@dnd-kit/sortable', () => ({

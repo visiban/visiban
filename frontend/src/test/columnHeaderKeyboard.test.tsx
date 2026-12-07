@@ -1,6 +1,6 @@
 import axe from 'axe-core'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateColumn } from '../api/boards'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -244,13 +244,13 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
   })
 
-  it('the name stays on one line and never breaks mid-word; the full name is the accessible name and the title', () => {
+  it('the name stays on one line and never breaks mid-word; the full name is the accessible name, with no native title beside the tooltip (#2939)', () => {
     const long = { ...column, name: 'Prospecting and qualification' }
     renderHeader({ column: long })
     const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
     expect(nameBtn.className).toContain('truncate')
     expect(nameBtn.className).not.toContain('break-words')
-    expect(nameBtn).toHaveAttribute('title', 'Prospecting and qualification (click to rename)')
+    expect(nameBtn).not.toHaveAttribute('title')
   })
 
   it('#2926 — focus shows the full name and stats in a tooltip (replacing the #2646 wrap); the line never wraps', async () => {
@@ -266,6 +266,18 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(nameBtn).toHaveAttribute('aria-describedby', tip.id)
     await user.tab()
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('#2939 — the admin tooltip ends with the "Click to rename" cue its dropped title gave; a non-admin\'s has none', () => {
+    renderHeader()
+    act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
+    const tip = screen.getByTestId('column-header-tooltip')
+    expect(tip.lastElementChild).toHaveTextContent('Click to rename')
+    cleanup()
+    renderHeader({ isAdmin: false })
+    act(() => screen.getByText('Backlog').focus())
+    expect(screen.getByTestId('column-header-tooltip')).toHaveTextContent('Backlog')
+    expect(screen.getByTestId('column-header-tooltip')).not.toHaveTextContent(/rename/i)
   })
 
   it('#2926 — hovering the line shows the tooltip', async () => {
@@ -297,11 +309,12 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(chevron.className).not.toContain('before:')
   })
 
-  it('a non-admin name truncates too and carries the full name as its title', () => {
+  it('a non-admin name truncates too; the tooltip, not a native title, carries the full name (#2939)', () => {
     renderHeader({ isAdmin: false })
     const name = screen.getByText('Backlog')
     expect(name.className).toContain('truncate')
-    expect(name).toHaveAttribute('title', 'Backlog')
+    expect(name).not.toHaveAttribute('title')
+    expect(name).toHaveAttribute('tabindex', '0')
   })
 })
 

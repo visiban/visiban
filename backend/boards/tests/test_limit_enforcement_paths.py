@@ -346,6 +346,8 @@ class WeightUpdateEnforcementTests(_LimitFixture):
         # the weight check regardless of which tests ran earlier in the shard.
         # The warm-up uses a different weight so the baseline is still a real
         # weight change (a no-op PATCH skips the activity row).
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         count(3, unlimited)
         baseline = count(2, unlimited)
         checked = count(3, self.card)  # `Backlog`: 4 -> 5 of 5, allowed

@@ -254,6 +254,8 @@ class RoleBeforeValidationCardCreateTests(TestCase):
 
         body = {"title": "Q", "column": self.column.pk, "swimlane": self.lane.pk}
         member = self._client(self.users[BoardMembership.Role.MEMBER])
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         member.post(self.url, body, format="json")  # warm caches
         with CaptureQueriesContext(connection) as with_check:
             member.post(self.url, body, format="json")
@@ -342,6 +344,8 @@ class RoleBeforeValidationCardMoveTests(TestCase):
         from boards.services import cards as card_services
 
         member = self._client(self.users[BoardMembership.Role.MEMBER])
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         member.post(self.url, self._valid(self.done), format="json")  # warm caches
         with CaptureQueriesContext(connection) as with_check:
             member.post(self.url, self._valid(self.column), format="json")

@@ -72,7 +72,7 @@ A **track** is a check every card in a stage needs, which can be finished in any
 **Entry criteria** are the short list of what must be true before a card moves into a column. They are part of the column's policy and are guidance: in the web app a column can ask the mover to confirm them, but the server never refuses a move because of them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The **Policy** button in the column header. To write them, the column's **⋮** menu, then **Add policy…**, or **Board settings → Rules & limits → Column policies**.
+- **Where do I find it?** The **Policy** button in the column header (on a touch screen, the column's ⋮ menu, then **Column policy**). To write them, the column's **⋮** menu, then **Add policy…**, or **Board settings → Rules & limits → Column policies**.
 - **Full section:** [Column Policies](column-policies.md#column-policies).
 
 Entry criteria are advisory text. A rule the server enforces on a move, such as a field that must be filled before a card enters a column, is a different thing, called an [entry requirement](#concept-entry-requirements).
@@ -94,7 +94,7 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 A **column policy** is a column's entry criteria and its definition of done, plus a mode: **Advisory**, or **Ask the mover to confirm** (shown as a **Confirm on entry** badge).
 
 - **Belongs to:** the column.
-- **Where do I find it?** The **Policy** button in the column header. Admins edit it from the column's **⋮** menu or from **Board settings → Rules & limits → Column policies**.
+- **Where do I find it?** The **Policy** button in the column header (on a touch screen, the column's ⋮ menu, then **Column policy**). Admins edit it from the column's **⋮** menu or from **Board settings → Rules & limits → Column policies**.
 - **Full section:** [Column Policies](column-policies.md#column-policies).
 
 ### WIP limit
