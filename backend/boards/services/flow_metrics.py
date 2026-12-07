@@ -1807,10 +1807,13 @@ def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, par
             swimlane_name=lane_names.setdefault(lane_name, lane_name), assignee_id=assignee_id,
             archived_at=archived_at, placements=(at_day_end,),
         ))
-    if deciding is None:
-        # No card: the rows read still runs, so the query count does not depend on the board.
-        for _ in _deciding_rows(selected, now=now, as_of=as_of):
-            pass
+    # Read the rows to the end, as the loop before #2962 did: rows past the
+    # last card (the race above) still count against the size limit, the
+    # cursor is closed here rather than at garbage collection, and with no
+    # card at all the rows read still runs, so the query count does not
+    # depend on the board.
+    for _ in deciding if deciding is not None else _deciding_rows(selected, now=now, as_of=as_of):
+        pass
     return BoardFlow(
         board=board, now=now, columns=columns, cards=cards,
         done_uids=done_uids, current_uids={c.uid for c in columns},
