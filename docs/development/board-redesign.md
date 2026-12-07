@@ -219,6 +219,9 @@ Artboard: the canvas's **Commitment point** artboard (#2931 slice 1, #2952 slice
 - **Heading:** the column's name control gains sr-only ", commitment point. Cycle time and age start here.", so it reads "Discovery, commitment point. Cycle time and age start here."
 - **Collapsed column:** the code's collapsed header is one 36px line with no visible abbreviation (the canvas draws the glyph under the abbreviation), so the glyph button takes the status-glyph slot (owner decision); the state it displaces stays in the Expand button's name and title. Clicking the strip anywhere off the glyph still expands.
 
+- **Stats line (#2952):** the board count ends with "· {N} in progress", the glyph before it (`aria-hidden`; a screen reader hears "N in progress"), plain text. Absent when no point is set. N is `commitmentInProgress`, the popover's number. The canvas draws the old "3 swimlanes · 7 columns · 29 cards" line; since the toolbar rework (#2926) the live line is the toolbar's "29 cards · 3 lanes", so the segment follows that one (and the phone's hidden totals, for parity).
+- **Phone (#2952):** the commitment column's chip carries the glyph after its name and a 2px `--primary` bar in the gap before it; the chip reads "Discovery, 10 cards, commitment point". When that column is current, the limit line ends with a "Clock starts here" text button (44px target from negative margins, 12px text because the typography floor has no 13px step) that opens the popover's body as a bottom sheet.
+
 Conventions: `frontend/ui-conventions/board-grid.md` § Commitment point.
 
 ## Stage settings
