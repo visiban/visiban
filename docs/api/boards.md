@@ -1397,7 +1397,7 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 |---|---|---|
 | `time_zone` | IANA name or `null` | Must be a tz database name, as on `PATCH`; `""` or `null` is UTC. Otherwise `400`. |
 | `default_preset` | `"classic"`, `"default"` or `null` | Anything else is `400`. |
-| `commitment_column` | the column's **name** or `null` | Re-keyed to the new column's uid. A name that is not one of the file's columns, or names a done column (the `PATCH` refuses it), is left unset and counted in `import_summary.skipped.board_settings`. |
+| `commitment_column` | the column's **name** or `null` | Re-keyed to the new column's uid. A name that is not one of the file's columns, or names a done column (the `PATCH` refuses it), is left unset and counted in `import_summary.skipped.board_settings`. A name that resolves is recorded in `BoardSettingChange` with the importer as actor (since 1.3, #2967). |
 | `swimlane_rollup_field` | the custom field's **name** or `null` | Re-keyed to the new field. A name that is not a number field of the file's `custom_fields` is left unset and counted in `skipped.board_settings`. |
 | `health_status`, `health_status_note` | the manual pin and its note | Same rules as `POST health-status/`: the note is whitespace-flattened and at most 280 characters (`400` otherwise), and is dropped when `health_status` is `null`. The pin is attributed to the importing user and time; no health history is imported. |
 | `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
@@ -2450,6 +2450,8 @@ A criterion containing a control character (including NUL or a line break) is re
 ```
 
 The `column.updated` socket event carries the column with its `policy`, like every other field.
+
+*(1.3+, #2968)* Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](#allow_assignee_override-since-13-1923).
 
 *(1.3+, #2500)* A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged. *(1.3+, #2654)* Creating a child board's column, or changing its `name`, `color` or `wip_limit`, sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on that board (folded into the `is_done` frame when one is sent), so Children mode shows the change. An `is_done` change when no linked child sits in that column sends the same frame with the empty `parent_ids` list, because Children mode shows `is_done` per column. See [WebSockets](websockets.md).
 
