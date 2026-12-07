@@ -1,3 +1,4 @@
+import CommitmentGlyph from "./CommitmentGlyph";
 import { useEffect, useRef, useState } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
@@ -157,11 +158,24 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
  * itself unmounts). The live region is always mounted and speaks only when the set of chips that
  * are on changes, never when the data does.
  */
-export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
+/** " · N in progress" with the start-gate glyph before it (#2952). The glyph is aria-hidden, so a screen reader hears "N in progress". Plain text, not a button. */
+export function InProgressSegment({ n }: { n: number }) {
+  return (
+    <span data-testid="board-in-progress" className="whitespace-nowrap">
+      <span aria-hidden="true">{" · "}</span>
+      <CommitmentGlyph size={12} className="inline-block align-[-1px] mr-1 text-primary dark:text-primary-emphasis" />
+      {n} in progress
+    </span>
+  );
+}
+
+export function BoardCountStatus({ active, drawn, total, laneCount, inProgress = null, onClear }: {
   active: ShowChipActive;
   drawn?: number | null;
   total?: number | null;
   laneCount?: number | null;
+  /** #2952: BoardView's `commitmentInProgress`; shown after the count on the unfiltered line only. */
+  inProgress?: number | null;
   onClear: () => void;
 }) {
   const { text, clearable } = boardCountText({ active, drawn, total, lanes: laneCount });
@@ -184,6 +198,9 @@ export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
     <>
       {text && (
         <span data-testid="board-count" title={text} className="text-xs text-fg-secondary tabular-nums truncate max-w-[11rem]">{text}</span>
+      )}
+      {text && !clearable && inProgress !== null && (
+        <span className="text-xs text-fg-secondary tabular-nums shrink-0" data-testid="board-count-in-progress"><InProgressSegment n={inProgress} /></span>
       )}
       {text && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}
       {clearable && (

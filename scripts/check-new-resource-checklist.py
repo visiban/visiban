@@ -47,6 +47,9 @@ import re
 import sys
 from pathlib import Path
 
+# `python3 scripts/check-new-resource-checklist.py` puts scripts/ on sys.path.
+from _paths import PathEscapeError, cli_roots, resolve_within  # noqa: E402  (#2969: confine --root)
+
 UPPER = re.compile(r"^_?[A-Z][A-Z0-9_]*$")
 FIXTURE_NAME = re.compile(r"^_(FIXTURE|FIX_|SELF_TEST)")
 COLLECTION_CALLS = ("frozenset", "set", "dict", "list", "tuple")
@@ -91,10 +94,23 @@ def data_rows(section: str):
     return [(a, b) for a, b in rows if not set(a) <= set("-: ") and not set(b) <= set("-: ")][1:] if rows else []
 
 
+def _confined(root: Path, rel: str):
+    """root/rel canonicalized, or None when it escapes root (a `..` or symlink in a Where cell
+    is a stale row, never a read outside the tree)."""
+    try:
+        return resolve_within(root, root / rel)
+    except PathEscapeError:
+        return None
+
+
 def main(argv):
     root = Path(__file__).resolve().parent.parent
     if "--root" in argv:
-        root = Path(argv[argv.index("--root") + 1])
+        try:
+            root = resolve_within(cli_roots(), argv[argv.index("--root") + 1])
+        except PathEscapeError as exc:
+            print(f"ERROR: --root {exc}", file=sys.stderr)
+            return 2
     doc = root / DOC
     if not doc.is_file():
         print(f"ERROR: {DOC} not found under {root}", file=sys.stderr)
@@ -136,8 +152,8 @@ def main(argv):
     for key, (first, where) in sorted(nc_rows.items()):
         name = first.strip("`")
         if first.startswith("`") and UPPER.match(name):
-            paths = [root / p for p in WHERE_PATH.findall(where)]
-            if not any(p.is_file() and re.search(rf"\b{name}\b", p.read_text()) for p in paths):
+            paths = [_confined(root, p) for p in WHERE_PATH.findall(where)]
+            if not any(p is not None and p.is_file() and re.search(rf"\b{name}\b", p.read_text()) for p in paths):
                 fail(f"{DOC} has a stale non-constant registry row for {name}: none of the files "
                      f"in its Where cell ({where}) contains it.")
 

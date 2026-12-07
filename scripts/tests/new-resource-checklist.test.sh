@@ -194,5 +194,13 @@ add_reg_row "$TMP/under" '| `_HIDDEN_BY_DESIGN` | check-demo.py | h |'
 sed -i.bak 's/`SPEC_A`,/`SPEC_A`, `_HIDDEN_BY_DESIGN`,/' "$TMP/under/$DOC"
 expect_pass "underscore constant with a row and trigger" "$TMP/under"
 
+# 16. (#2969) --root outside the allowed roots is a cannot-run error; a Where cell escaping root FAILs unread.
+rc=0; python3 "$CHECK" --root /etc >"$TMP/out" 2>"$TMP/err" || rc=$?
+if [[ $rc -eq 2 ]] && grep -q "escapes the allowed" "$TMP/err"; then check "--root outside allowed roots exits 2" 0; else check "--root outside allowed roots exits 2 (got $rc)" 1; fi
+mk_tree "$TMP/esc"
+echo 'DEMO_ALLOWLIST = {}' > "$TMP/esc-secret.py"
+sed -i.bak 's#`backend/registry.py`#`backend/../../esc-secret.py`#' "$TMP/esc/$DOC"
+expect_fail "Where cell escaping root is a stale row, not a read" "$TMP/esc" "stale non-constant registry row for DEMO_ALLOWLIST"
+
 if [[ $fail -ne 0 ]]; then echo "new-resource-checklist.test.sh: $fail check(s) FAILED"; exit 1; fi
 echo "new-resource-checklist.test.sh: all checks passed"

@@ -946,6 +946,8 @@ interface MoveProps {
   userTimezone?: string;
   onMove: (col: CardChildrenColumn, reason?: string) => void | Promise<void>;
   onClose: () => void;
+  /** Opened from a Children-mode drop that needs the assignee override's reason (#2960): that column starts chosen. */
+  initialColumnId?: number;
 }
 
 /**
@@ -953,8 +955,8 @@ interface MoveProps {
  * child board's counts, at-limit columns disabled with their reason. The server re-checks the limit; its
  * refusal is shown as the tab's error line.
  */
-export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose }: MoveProps) {
-  const [choice, setChoice] = useState<number>(child.column_id);
+export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose, initialColumnId }: MoveProps) {
+  const [choice, setChoice] = useState<number>(initialColumnId ?? child.column_id);
   const firstRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   // A modal over the sheet: its targets are 44px at every width.

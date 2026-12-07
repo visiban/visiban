@@ -1960,6 +1960,31 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
     return { user, onUpdate }
   }
 
+  it('names the commitment point in the hint and links to what it is, keeping the heading help icon', async () => {
+    await openRules(withColumns)
+    const region = screen.getByRole('region', { name: 'Flow metrics' })
+    expect(region).toHaveTextContent("This column is the board's commitment point. Cycle time and age start when a card first reaches this column")
+    const link = screen.getByRole('link', { name: /What is a commitment point\?/ })
+    expect(link.getAttribute('href')).toContain('features/flow-metrics/#commitment-point')
+    expect(screen.getByRole('link', { name: /Learn more about flow metric definitions/ })).toBeInTheDocument()
+  })
+
+  it('highlights the commitment select when opened with initialSetting', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      render(<BoardSettingsModal currentUserId={null} board={withColumns} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="Cycle time starts at" />)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(screen.getByText('Cycle time starts at', { selector: 'label' })).toHaveClass('ring-2')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores an initialSetting that matches no setting', async () => {
+    render(<BoardSettingsModal currentUserId={null} board={withColumns} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialSetting="No such setting" />)
+    expect(screen.getByRole('combobox', { name: 'Cycle time starts at' })).toBeInTheDocument()
+  })
+
   it('lists the default and the not-done columns in board order', async () => {
     const { user } = await openRules(withColumns)
     const select = screen.getByRole('combobox', { name: 'Cycle time starts at' })

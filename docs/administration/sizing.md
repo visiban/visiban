@@ -17,7 +17,7 @@ Opening Analytics on a big board is the request that pushes the backend past its
 - One Analytics overview on a 12k-card board peaked at 551 MB of process memory, and on a 2.4k-card board with three years of history it peaked at 1.1 GB.
 
 !!! warning "512 MB is too small for an old, large board"
-    A 512 MB backend limit is too small for a board with about three years of history and 12k active cards. On such a board, one cumulative-flow day drill-down (`?date=`) peaked at 676-720 MB of process memory. The chart's default `limits.memory` is `1Gi`.
+    A 512 MB backend limit is too small for a board with about three years of history and 12k active cards. On such a board, one cumulative-flow day drill-down (`?date=`) peaked at 676-720 MB of process memory before 1.3 reduced it (see [Measured on a 3-year board](#measured-on-a-3-year-board)). The chart's default `limits.memory` is `1Gi`.
 
 ### Suggested memory tiers
 
@@ -62,7 +62,7 @@ backend:
 
 ### Measured on a 3-year board
 
-The current code was measured on 2026-11-25, over three runs (the third is job 18367981631):
+The code as it stood before #2962 was measured on 2026-11-25, over three runs (the third is job 18367981631):
 
 - **Fixture:** `seed_demo_data --scale 100 --aged-generations 12`, which gave 11,990 active and 143,880 archived cards (12 generations, about 3 years).
 - **Setup:** the NUC runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`.
@@ -77,6 +77,7 @@ The current code was measured on 2026-11-25, over three runs (the third is job 1
 **Yes, but:**
 
 - **Drill-down:** 720 MB on the first run, 678 MB on the second (10 requests, about 5.1-5.8 s each, 218,843 streamed rows) and 676 MB on the third.
+- **Drill-down since #2962:** the figures above, and the drill-down figures elsewhere on this page, were measured before 1.3 cut what one drill-down holds in memory (#2962). On a local board of the same size (macOS, PostgreSQL, one request in a fresh process, a day that lists 83,930 cards) one drill-down added 108-114 MB, against 378-382 MB before, and returned the same bytes. It has not been measured again on the NUC.
 - **Refusals:** 150,001 held movements is over `ANALYTICS_MAX_MOVEMENTS=150000`. The overview is refused on the same count.
 - **Concurrent opens:** from the third run.
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.

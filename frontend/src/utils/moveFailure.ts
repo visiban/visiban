@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { MoveBlockedError } from "../hooks/useBoard";
 
 /** Server `code` values that mean a swimlane's own limit refused the move (#1150). */
 export const SWIMLANE_LIMIT_CODES = new Set([
@@ -39,4 +40,26 @@ export function failureReason(err: unknown, forbidden = "you do not have permiss
   if (err.response.status === 404) return "not found";
   if (err.response.status === 409) return "someone else changed a card";
   return "something went wrong";
+}
+
+/**
+ * A failed move's response as the `MoveBlockedError` the move toast reads (#2960). The same classification as
+ * `useBoard.moveCard`'s catch, minus its board-state work (reload, pending retry, predicted `also` limits), for a
+ * move made outside the board's own state: a child board's card moved from Children mode. A limit or entry body
+ * passes through without `also` (those are server bodies, not sentences); anything unrecognized is `move_failed`,
+ * so a refusal is never silent (#1761).
+ */
+export function moveBlockedFromError(err: unknown): MoveBlockedError {
+  const res = axios.isAxiosError(err) ? err.response : undefined;
+  const data = res?.data as { code?: unknown; detail?: unknown } | undefined;
+  const detail = typeof data?.detail === "string" ? data.detail : undefined;
+  if (res?.status === 403) return { code: "permission_denied", detail: detail ?? "You do not have permission to move this card." };
+  if (res?.status === 503 && data?.code === "maintenance_mode") return { code: "maintenance_mode", detail: detail ?? "Maintenance mode is active." };
+  if (res?.status === 409 && typeof data?.code === "string" && (LIMIT_CODES.has(data.code) || data.code === "version_conflict")) {
+    const { also: _also, ...body } = data as MoveBlockedError & { also?: unknown };
+    void _also;
+    return body as MoveBlockedError;
+  }
+  const reason = res?.status === 404 ? "the card or board no longer exists" : failureReason(err);
+  return { code: "move_failed", detail: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` };
 }
