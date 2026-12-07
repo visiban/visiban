@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
+import SelectedCheck from "../Common/SelectedCheck";
 
 const PANEL_MIN_WIDTH = 240;
 
@@ -30,6 +31,11 @@ export interface OverflowItem {
   separatorBefore?: boolean;
   /** Render the item with destructive (red) styling — for delete-type actions. */
   danger?: boolean;
+  /**
+   * Marks one of a set of choices (the Board menu's current tab, #2927). When defined the item is a
+   * `menuitemradio` with `aria-checked`, and a check mark shows the chosen one; tint is never the only cue.
+   */
+  checked?: boolean;
 }
 
 interface OverflowMenuProps {
@@ -74,6 +80,8 @@ interface OverflowMenuProps {
    * surface instead of the menu (#2890).
    */
   escapePriority?: number;
+  /** A muted, non-interactive line under the items (the Board menu's "Live: connected", #2927). */
+  footer?: ReactNode;
 }
 
 /**
@@ -104,6 +112,7 @@ export default function OverflowMenu({
   triggerTestId,
   align = "right",
   escapePriority,
+  footer,
 }: OverflowMenuProps) {
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
@@ -239,6 +248,7 @@ export default function OverflowMenu({
       role="menu"
       id={menuId}
       aria-label={ariaLabel}
+      aria-describedby={footer !== undefined ? `${menuId}-footer` : undefined}
       style={{
         position: "fixed",
         top: top ?? 0,
@@ -263,7 +273,8 @@ export default function OverflowMenu({
               itemRefs.current[i] = el;
             }}
             type="button"
-            role="menuitem"
+            role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={item.checked}
             disabled={item.disabled}
             title={item.disabled ? item.disabledReason : undefined}
             aria-label={
@@ -298,6 +309,10 @@ export default function OverflowMenu({
               </span>
             )}
             <span className="flex-1 text-left min-w-0 break-words" title={item.label}>{item.label}</span>
+            {item.checked !== undefined && (
+              // Fixed-width slot either way, so checking an item never shifts the row (#2183).
+              <SelectedCheck selected={item.checked} testId="menu-item-check" slotClassName="w-3 shrink-0 text-fg" />
+            )}
             {item.shortcut && (
               <kbd
                 className="bg-surface-hover text-fg-secondary text-xs font-mono px-1.5 py-0.5 rounded border border-line-strong flex-shrink-0"
@@ -309,6 +324,12 @@ export default function OverflowMenu({
           </button>
         </div>
       ))}
+      {footer !== undefined && (
+        // Not a menu item: arrow keys skip it, and the menu's aria-describedby reads it once.
+        <div id={`${menuId}-footer`} role="none" data-testid="overflow-menu-footer" className="mx-3 mt-1 pt-1.5 pb-0.5 border-t border-line text-xs text-fg-muted">
+          {footer}
+        </div>
+      )}
     </div>
   ) : null;
 

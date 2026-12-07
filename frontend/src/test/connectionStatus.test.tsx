@@ -222,4 +222,19 @@ describe('ConnectionStatus on phones (#2348)', () => {
     rerender(<ConnectionStatus status="failed" lastEventAt={null} hideWhenHealthyOnPhone />)
     expect(screen.getByRole('status')).toHaveTextContent('Offline, real-time updates unavailable')
   })
+
+  it('portals its one live region into liveRegionHost, and renders none beside the trigger (#2927)', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const { container, unmount } = render(<ConnectionStatus status="failed" lastEventAt={null} liveRegionHost={host} />)
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    expect(host.querySelector('[role="status"]')).toHaveTextContent('Offline, real-time updates unavailable')
+    unmount()
+    host.remove()
+  })
+
+  it('renders no live region while its host has not mounted yet (null)', () => {
+    const { container } = render(<ConnectionStatus status="failed" lastEventAt={null} liveRegionHost={null} />)
+    expect(container.querySelector('[role="status"]')).toBeNull()
+  })
 })

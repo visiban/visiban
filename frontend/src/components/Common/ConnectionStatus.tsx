@@ -21,6 +21,12 @@ interface Props {
   hideWhenHealthyOnPhone?: boolean;
   /** #2907: below 640px a non-healthy status drops its word and keeps the dot, so the Board toolbar's view tab strip keeps its width. The accessible name (aria-label) is unchanged. */
   iconOnlyOnPhone?: boolean;
+  /**
+   * #2927 — where the one `role="status"` live region is rendered. Omitted: next to the trigger. Given (even as
+   * `null` before it mounts): portaled into that element, which the caller keeps outside any `aria-hidden` or
+   * `inert` subtree, so a status that changes while the Board's tabs row is collapsed is still announced.
+   */
+  liveRegionHost?: HTMLElement | null;
 }
 
 type EffectiveState = SocketStatus | "stale";
@@ -44,6 +50,7 @@ export default function ConnectionStatus({
   tourStep,
   hideWhenHealthyOnPhone = false,
   iconOnlyOnPhone = false,
+  liveRegionHost,
 }: Props) {
   const isStale = useIsStale(status, lastEventAt);
   const effective: EffectiveState = status === "connected" && isStale ? "stale" : status;
@@ -122,6 +129,13 @@ export default function ConnectionStatus({
     failed:       { wrapper: "text-danger-on-tint bg-danger-bg/30 border border-danger-emphasis/40 rounded px-2 py-0.5", dot: "w-2 h-2 rounded-full bg-danger-emphasis shrink-0",        label: "Offline",        labelClass: "",                    aria: "Offline, real-time updates unavailable" },
   }[effective];
 
+  const liveRegionEl = (
+    <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {effective === "connected" ? "" : variant.aria}
+    </span>
+  );
+  const liveRegion = liveRegionHost === undefined ? liveRegionEl : liveRegionHost && createPortal(liveRegionEl, liveRegionHost);
+
   const handleReload = () => {
     setOpen(false);
     setAnchor(null);
@@ -170,9 +184,7 @@ export default function ConnectionStatus({
         {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}`}>{variant.label}</span>}
       </button>
       {/* Outside the button, so hiding the healthy dot on phones never unmounts the live region: a change to reconnecting or offline must still be announced. */}
-      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {effective === "connected" ? "" : variant.aria}
-      </span>
+      {liveRegion}
       {panel && createPortal(panel, document.body)}
     </div>
   );
