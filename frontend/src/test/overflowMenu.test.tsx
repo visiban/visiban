@@ -425,4 +425,50 @@ describe('OverflowMenu — keyboard navigation', () => {
     })
   })
 
+  describe('horizontal fit (#2988)', () => {
+    afterEach(() => { vi.restoreAllMocks() })
+
+    const rectX = (left: number, right: number) =>
+      ({ top: 100, bottom: 124, left, right, width: right - left, height: 24, x: left, y: 100, toJSON: () => ({}) }) as DOMRect
+
+    function openAtX(left: number, right: number, align?: 'left' | 'right', width = 0) {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+      if (width) vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width)
+      render(<OverflowMenu items={[item('a', 'Alpha')]} ariaLabel="Actions" align={align} />)
+      const trigger = screen.getByRole('button', { name: 'Actions' })
+      trigger.getBoundingClientRect = () => rectX(left, right)
+      fireEvent.click(trigger)
+      return screen.getByRole('menu')
+    }
+
+    it('keeps a right-aligned panel inside the left edge for a leftmost trigger', () => {
+      const menu = openAtX(4, 28)
+      expect(menu.style.right).toBe('')
+      expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8)
+    })
+
+    it('uses the measured width, not the 240 minimum, for the fit', () => {
+      // 300px panel: trigger right edge at 280 leaves a negative left (-20) -> clamped.
+      const menu = openAtX(256, 280, 'right', 300)
+      expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8)
+    })
+
+    it('stays right-anchored when the panel fits', () => {
+      const menu = openAtX(900, 924)
+      expect(menu.style.right).toBe(`${window.innerWidth - 924}px`)
+      expect(menu.style.left).toBe('')
+    })
+
+    it('align="left" still flips to right-aligned past the right edge', () => {
+      const menu = openAtX(window.innerWidth - 30, window.innerWidth - 6, 'left')
+      expect(menu.style.right).toBe('6px')
+      expect(menu.style.left).toBe('')
+    })
+
+    it('align="left" anchors at the trigger left when it fits', () => {
+      const menu = openAtX(100, 124, 'left')
+      expect(menu.style.left).toBe('100px')
+    })
+  })
+
 })
