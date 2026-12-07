@@ -220,3 +220,10 @@ export function moveRefusalsFor(board: ForecastBoard & { swimlanes: Swimlane[] }
 }
 
 const EMPTY_MOVE_REFUSALS: ReadonlyMap<number, TrippedLimit> = new Map();
+
+/** The over id when it is this cell or one of its sub-columns, else null: a stable primitive per cell (#2945). */
+export function cellOverId(overId: string | null, columnId: number, laneId: number): string | null {
+  if (overId == null) return null;
+  const id = `cell:${columnId}:${laneId}`;
+  return overId === id || overId.startsWith(`${id}:`) ? overId : null;
+}

@@ -20,7 +20,7 @@ import { STATUS_LABEL, STATUS_SQUARE_CLASS, cardBoardStatus, type CardBoardStatu
 import { cellKey } from "../../gridOverlays/types";
 import type { GridOverlayCellState } from "../../gridOverlays/slot";
 import type { LimitFlags } from "../../utils/placementLimits";
-import { forecastKey, type DropForecast } from "../../utils/dropForecast";
+import { cellOverId, forecastKey, type DropForecast } from "../../utils/dropForecast";
 import type { CellDrag } from "./BoardCell";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
@@ -202,13 +202,6 @@ const NO_FLAGS: LimitFlags = { enforce_wip_limits: false, enforce_wip_hard: fals
 function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   if (laneHealthFields(lane).effective_health_status !== null) return true;
   return autoEnabled && !!lane.health_computed_at;
-}
-
-/** The over id when it is this cell or one of its sub-columns, else null: a stable primitive per cell (#2945). */
-export function cellOverId(overId: string | null, columnId: number, laneId: number): string | null {
-  if (overId == null) return null;
-  const id = `cell:${columnId}:${laneId}`;
-  return overId === id || overId.startsWith(`${id}:`) ? overId : null;
 }
 
 export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { Profiler, memo, useEffect, useState } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import { readFileSync } from 'node:fs'
-import { cellOverId } from '../components/Board/SwimlaneRow'
+import { cellOverId } from '../utils/dropForecast'
 import BoardCell, { type CellDrag } from '../components/Board/BoardCell'
 import type { Column, Swimlane } from '../types'
 import type { TrippedLimit } from '../utils/placementLimits'
@@ -12,7 +12,7 @@ vi.mock('../components/Card/CardItem', () => ({ default: () => <div /> }))
 
 // #2945: a pointer move must not re-render every cell. The cells take the drag as props, so only
 // the cell entering and the cell leaving the over state may commit. This proves the props contract
-// (a cell commits only when its own dragOverId changes) using SwimlaneRow's real `cellOverId` filter;
+// (a cell commits only when its own dragOverId changes) using the real `cellOverId` filter;
 // it starts no drag, so a cell reading useDndContext is guarded by the source test at the bottom.
 
 const base = { uid: 'c', position: 0, color: '#000000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null }
