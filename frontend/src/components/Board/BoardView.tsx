@@ -28,6 +28,8 @@ import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
 import { noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
+import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
+import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
 import {
   DndContext,
   DragOverlay,
@@ -2476,6 +2478,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // ⌘\ / Ctrl+\ — toggle activity drawer (fires even from input fields)
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
         e.preventDefault();
+        // #2927: the row comes back first (the drawer also holds it open), then the drawer toggles as usual.
+        expandChromeRef.current();
         setDrawerOpen((v) => !v);
         return;
       }
@@ -2629,7 +2633,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // Bare `.` — open the overflow menu. Guarded by the input-tag check
         // above so a period typed into a text field does not fire. 
         e.preventDefault();
-        setOverflowOpen((v) => !v);
+        // #2927: the `⋯` lives in tier 1. A collapsed row expands first, and the menu opens once the row has
+        // settled (and its scrollTop compensation has fired: an anchored menu closes on an outside scroll), so it is
+        // placed against the trigger where it ends up.
+        if (chromeCollapsedRef.current) {
+          expandChromeRef.current();
+          window.clearTimeout(overflowAfterExpandTimer.current);
+          overflowAfterExpandTimer.current = window.setTimeout(() => setOverflowOpen(true), 250);
+        } else {
+          setOverflowOpen((v) => !v);
+        }
       }
     };
     document.addEventListener("keydown", handler);
@@ -2880,6 +2893,36 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // render on a second line, in that DOM position (never CSS `order`, #2861). The lane-order status host
   // is a line under the toolbar that LaneOrderControl portals into only when it has something to say.
   const toolbarWide = useMinWidth(BOARD_TOOLBAR_WIDE_PX);
+  // #2927 — tier 1 collapses into `● Board ▾` while the user scrolls deep into the board (useBoardChromeCollapse).
+  // A drag (mouse or keyboard: dnd-kit sets the active item for both) freezes it; open menus and dialogs, Move to
+  // among them, are found by the hook's DOM probe. Only the Board tab on a desktop can collapse, and a degraded
+  // connection or the Activity drawer keeps the row shown.
+  const [chromeEl, setChromeEl] = useState<HTMLDivElement | null>(null);
+  const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const chromeCollapse = useBoardChromeCollapse({
+    scrollEl,
+    chromeEl,
+    frozen: activeCard !== null || activeColumn !== null || activeSwimlane !== null,
+    forceExpanded: isPhone || view !== "board" || movesPaused || drawerOpen,
+    resetKey: `${board.id}:${view}`,
+  });
+  const chromeCollapsed = chromeCollapse.collapsed;
+  // Board ▾ unmounts as the row comes back, so focus goes to the current tab, never to <body>. A frame later, once
+  // the row is no longer inert; focus inside the row then holds it open (the hook's focus freeze).
+  const focusCurrentTabSoon = () => {
+    window.requestAnimationFrame(() => {
+      chromeEl?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+    });
+  };
+  // The menu never outlives the collapsed state it belongs to.
+  useEffect(() => { if (!chromeCollapsed) setBoardMenuOpen(false); }, [chromeCollapsed]);
+  const chromeCollapsedRef = useRef(chromeCollapsed);
+  chromeCollapsedRef.current = chromeCollapsed;
+  const expandChromeRef = useRef(chromeCollapse.expand);
+  expandChromeRef.current = chromeCollapse.expand;
+  // `.` on a collapsed row opens the ⋯ menu after the row settles; cleared on unmount (#1319).
+  const overflowAfterExpandTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(overflowAfterExpandTimer.current), []);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
   const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
     setSearchParams((prev) => {
@@ -4593,7 +4636,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
-        {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). */}
+        {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). It collapses on scroll (#2927). */}
+        <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
         <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
           {isPhone && showModeControl}
           <ViewTabStrip view={view}>
@@ -4604,6 +4648,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <div className="flex-1 max-sm:hidden" />
           {tierOneRight}
         </div>
+        </BoardTabsRowReveal>
         {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
         {!isPhone && (
           // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
@@ -4638,7 +4683,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               {filtersAndView}
             </div>
             {/* `min-[1280px]` must stay a literal for Tailwind; keep it equal to BOARD_TOOLBAR_WIDE_PX. */}
-            <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
+            {/* #2927: while tier 1 is collapsed the slot holds `● Board ▾`, the last element of the first line at every
+                width (DOM order is tab order); otherwise it is the empty 88px spacer phase 1 reserved. */}
+            {chromeCollapsed ? (
+              <div data-testid="board-toolbar-end-slot" className="min-[1280px]:min-w-[88px] flex justify-end shrink-0">
+                <BoardChromeMenu
+                  view={view}
+                  showLens={showLensTab}
+                  socketStatus={socketStatus}
+                  canExport={canExport}
+                  isAdmin={isAdmin}
+                  open={boardMenuOpen}
+                  onOpenChange={setBoardMenuOpen}
+                  onView={(v) => { setViewRef.current(v); focusCurrentTabSoon(); }}
+                  onActivity={() => setDrawerOpen(true)}
+                  onExport={() => setShowExport(true)}
+                  onSettings={() => setShowSettings(true)}
+                  onShortcuts={() => setShowShortcuts(true)}
+                  onShowTabs={() => { chromeCollapse.expand(); focusCurrentTabSoon(); }}
+                />
+              </div>
+            ) : (
+              <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
+            )}
             {!toolbarWide && quickFiltersShown && (
               <div data-testid="board-toolbar-second-line" className="basis-full flex items-center gap-2 flex-wrap">
                 {toolbarChips}
