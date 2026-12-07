@@ -45,6 +45,12 @@ export default function CommitmentPopover({ columnName, inProgress, anchorRect, 
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
       onDismiss();
+      // Focus returns to the glyph unless the click lands on a control that takes focus itself.
+      const el = target instanceof Element ? target : null;
+      if (!el?.closest('a[href],button,input,select,textarea,summary,[tabindex],[contenteditable="true"],[role="button"],[role="menuitem"]')) {
+        // Deferred: the mousedown's own default action (blurring to the body) runs after this listener.
+        setTimeout(() => triggerRef.current?.focus(), 0);
+      }
     };
     // Closes when keyboard focus leaves the panel and its trigger too, so it never floats over the
     // board with focus elsewhere.

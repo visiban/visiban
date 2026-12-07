@@ -328,7 +328,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <button
           type="button"
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
-          aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
+          aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
           onClick={onToggleCollapse}
           title={`${
             overWip

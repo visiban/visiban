@@ -182,6 +182,13 @@ test.describe('commitment point edge bar (#2931)', () => {
     await page.mouse.up()
     const after = await headerCard(page, 'Discovery')
     expect(after.width).toBeGreaterThan(before.width + 20)
+    // The bars survive the resize: every one still sits at the commitment column's new left edge.
+    const demoAfter = await headerCard(page, 'Demo')
+    const linesAfter = await barLines(page)
+    expect(linesAfter.length).toBe(lines.length)
+    for (const line of linesAfter) {
+      expect(Math.abs(centerX(line) - (demoAfter.x - 4))).toBeLessThanOrEqual(0.75)
+    }
   })
 })
 

@@ -467,5 +467,12 @@ describe('BoardView — toolbar in-progress segment (#2952)', () => {
     expect(el.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(el.closest('button')).toBeNull()
     expect(el.querySelector('button')).toBeNull()
+    // The " · " separator is hidden too, so what is read is exactly "3 in progress".
+    const sep = Array.from(el.querySelectorAll('span')).find((s) => s.textContent === ' · ')
+    expect(sep).toHaveAttribute('aria-hidden', 'true')
+    const audible = Array.from(el.childNodes)
+      .filter((n) => !(n instanceof Element && (n.getAttribute('aria-hidden') === 'true')))
+      .map((n) => n.textContent).join('').trim()
+    expect(audible).toBe('3 in progress')
   })
 })

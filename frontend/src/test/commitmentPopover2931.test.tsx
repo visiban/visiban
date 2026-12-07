@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, within, act } from '@testing-library/react'
+import { render, screen, within, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColumnHeader from '../components/Board/ColumnHeader'
 import CommitmentPopover from '../components/Board/CommitmentPopover'
@@ -187,9 +187,19 @@ describe('ColumnHeader — commitment glyph button (#2931)', () => {
     await user.click(glyph())
     await user.click(document.body)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(glyph()).toHaveFocus())
     await user.click(glyph())
     act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus())
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a click on another focusable control closes it and that control keeps the focus', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(glyph())
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus()
   })
 
   it('a second click on the glyph toggles the popover closed', async () => {
@@ -248,7 +258,7 @@ describe('ColumnHeader — collapsed commitment column (#2931)', () => {
     expect(btn.querySelector('svg')).toHaveAttribute('width', '12')
     // The over-limit glyph it displaces stays in the Expand name.
     expect(within(strip).queryByText('⚠')).not.toBeInTheDocument()
-    const expand = within(strip).getByRole('button', { name: /^Expand Discovery, over WIP limit \(2\/1\)/ })
+    const expand = within(strip).getByRole('button', { name: /^Expand Discovery, over WIP limit \(2\/1\).*, commitment point$/ })
     await user.click(btn)
     expect(screen.getByRole('dialog', { name: 'Commitment point' })).toBeInTheDocument()
     expect(onToggleCollapse).not.toHaveBeenCalled()

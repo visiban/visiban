@@ -156,7 +156,7 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
 export function InProgressSegment({ n }: { n: number }) {
   return (
     <span data-testid="board-in-progress" className="whitespace-nowrap">
-      {" · "}
+      <span aria-hidden="true">{" · "}</span>
       <CommitmentGlyph size={12} className="inline-block align-[-1px] mr-1 text-primary dark:text-primary-emphasis" />
       {n} in progress
     </span>
