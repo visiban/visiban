@@ -88,6 +88,3 @@ export const OTHER_ROW_CHIP = "⛔ Same row only";
 
 /** Said (polite) when a card is dropped in another row or lane. */
 export const otherRowMessage = (title: string) => `${title} stays in its row. A drag changes the column only; open the card to change its parent or lane.`;
-
-/** Said when the picker's rule refuses the column before anything is sent. */
-export const refusedMessage = (title: string, column: string, reason: string) => `${title} can't move to ${column}: ${reason.toLowerCase()}.`;

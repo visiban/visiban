@@ -69,7 +69,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
 
   /** A children read starts: returns its sequence number for `readDone`. */
   const readStarted = useCallback(() => ++reads.current, []);
-  /** A read finished (data or a real failure): it clears every move that resolved before it started. */
+  /** A read landed: it clears every move that resolved before it started. A failed read clears nothing. */
   const readDone = useCallback((seq: number) => {
     setPending((m) => {
       if (![...m.values()].some((p) => p.settledAt != null && p.settledAt < seq)) return m;

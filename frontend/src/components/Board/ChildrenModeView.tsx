@@ -75,6 +75,8 @@ interface Props {
   movesPaused?: boolean;
 }
 
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 /** A child card's drag source (#2960): dnd-kit listeners only, never its `attributes`, which would add role=button and overwrite the roving tabIndex. */
 function DraggableChild({ id, data, disabled, children }: { id: string; data: ChildDragSource; disabled: boolean; children: (d: { setNodeRef: (el: HTMLElement | null) => void; listeners: DraggableSyntheticListeners; isDragging: boolean }) => React.ReactNode }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, data, disabled });
@@ -301,8 +303,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         if (p.laneId != null) scrollToLane.current = p.laneId;
       })
       .catch((e: unknown) => {
+        // A failed read leaves a dropped card's overlay in place: the next read that lands clears it (#2960).
         if (ctrl.signal.aborted || (e as { name?: string })?.name === "CanceledError") return;
-        dragReads.current?.readDone(seq);
         if (p.scope != null && (e as { response?: { status?: number } })?.response?.status === 404) { setGoneLane(p.scope); return; }
         setError(true);
       })
@@ -918,7 +920,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                   const cell = (
                     <DropCell key={col.id} id={childCellId(board.id, row.id, col.id)} data={{ rowId: row.id, boardId: board.id, columnId: col.id }} disabled={phone}>
                     {(dropRef) => (
-                    <div role="gridcell" ref={dropRef} data-cell={`${row.id}:${col.id}`} {...(hovered ? { "data-drop-over": refusing ? "refuse" : "accept" } : {})} aria-label={cellName(row.title, col.name, count)} className={`relative flex flex-col gap-1.5 min-w-0 ${phone ? "" : `rounded-lg p-1.5 ${dropTone} transition motion-reduce:transition-none`} ${doneFolded ? "items-center justify-center" : ""}`}>
+                    <div role="gridcell" ref={dropRef} data-cell={`${row.id}:${col.id}`} {...(hovered ? { "data-drop-over": refusing ? "refuse" : "accept" } : {})} aria-label={cellName(row.title, col.name, count)} className={`relative flex flex-col gap-1.5 min-w-0 ${phone ? "" : `rounded-lg p-1.5 ${dropTone} transition-colors motion-reduce:transition-none`} ${doneFolded ? "items-center justify-center" : ""}`}>
                       {chip && (
                         <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none">{chip}</span>
                       )}
@@ -1233,7 +1235,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </section>
         );
       })}
-      <DragOverlay>
+      {/* No drop animation under reduced motion, as the cells' motion-reduce:transition-none. */}
+      <DragOverlay dropAnimation={reducedMotion() ? null : undefined}>
         {drag.active && (
           <div data-testid="children-drag-overlay" className="rounded-lg border border-info bg-surface px-3 py-2 shadow-xl opacity-90 text-[13px] font-medium text-fg max-w-[280px] truncate">{drag.active.child.title}</div>
         )}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canDragChild, childCellId, childDragId, childDropForecast, otherRowMessage, refusedMessage, resolveChildDrop, type ChildDragSource } from '../utils/childDrag'
+import { canDragChild, childCellId, childDragId, childDropForecast, otherRowMessage, resolveChildDrop, type ChildDragSource } from '../utils/childDrag'
 import type { ChildrenViewBoard } from '../types'
 
 // Children mode drag and drop (#2960): the drop resolution and its gate, the Move picker's own rule.
@@ -78,6 +78,5 @@ describe('childDropForecast (#2960, #2930)', () => {
   })
   it('words the refusals', () => {
     expect(otherRowMessage('Scope')).toBe('Scope stays in its row. A drag changes the column only; open the card to change its parent or lane.')
-    expect(refusedMessage('Scope', 'Doing', 'At its limit of 5')).toBe("Scope can't move to Doing: at its limit of 5.")
   })
 })
