@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
@@ -4635,6 +4635,24 @@ describe('BoardView card actions (#2059)', () => {
   it('online: drag keeps its sensors (#2325)', () => {
     render(<BoardView currentUser={fakeUser} />)
     expect(capturedSensors).toHaveLength(2)
+    expect(dragOff()).toBe(false)
+  })
+
+  it('phone viewport: drag sensors are disabled, desktop keeps them on (#2963)', () => {
+    const phoneMq = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: vi.fn((q: string) => ({ ...phoneMq, matches: q === '(max-width: 639px)' })),
+    })
+    try {
+      render(<BoardView currentUser={fakeUser} />)
+      expect(capturedSensors).toHaveLength(2)
+      expect(dragOff()).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
+    cleanup()
+    render(<BoardView currentUser={fakeUser} />)
     expect(dragOff()).toBe(false)
   })
 
