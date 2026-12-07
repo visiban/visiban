@@ -119,7 +119,7 @@ A line under the value says where it came from (for example "checklist item 4 of
 
 Hover over a card for 600 ms to open a read-only **peek popover**. It shows the card's description (rendered as markdown) and, under a **Needs attention** list, every attention signal in words (Blocked with its reason, Overdue, Due soon, Needed now, Planned, unmet entry requirements, Stale), because the card face draws only the lead signal as a word and the rest as glyphs. Below that come the due date, the labels, checklist progress (`done / total`), a **Pinned fields** list with every populated pinned field in full as `Name: value` (so a value the face dropped into +N is still readable), the non-pinned custom fields, a metrics line (weight, links and files, the reference link), the child-card progress bar for a parent card, and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, as does opening the card's ⋯ or right-click menu (the popover does not reopen on that card while the menu is open), and it never covers the toolbar or filter row. Its one control is **Edit**, which switches it to the editable [summary](#card-peek-sheet); you can also click the card to open its detail panel, or Shift+click it for the editable summary. The popover footer carries the hint "Shift+Enter to edit · Enter to open".
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> **On a touch screen**, press and hold a card for about half a second, then lift your finger without moving it, to open the same read-only summary; tap **Edit** in it for the editable summary. Moving your finger while holding drags the card instead.
+<span class="vb-version" title="Added in 1.3">1.3+</span> **On a tablet**, press and hold a card for about half a second, then lift your finger without moving it, to open the same read-only summary; tap **Edit** in it for the editable summary. Moving your finger while holding drags the card instead. On a phone (below 640 px) a long press does nothing; use **Summary** in the card's [actions menu](#card-actions-menu) instead.
 
 - The peek is not shown on any card while the card detail panel is open, so it never covers the fields you are editing. Closing the panel does not bring a peek back; hover a card again to see it.
 - The 600 ms delay means casual scrolling and rapid drag-and-drop do not trigger the popover unintentionally.
@@ -235,7 +235,7 @@ Right-click a card to act on it without opening it: show its read-only summary (
 
 - **Mouse:** right-click a card.
 - **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>.
-- **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. A long press still picks the card up to drag it.
+- **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. Pressing and holding a card picks it up to drag it; lift your finger without moving it and the card's read-only summary opens instead (see [Card peek](#card-peek)).
 
 **Which cards it acts on:** right-click a card that is part of your current selection and the menu acts on every selected card. Right-click any other card and it acts on that one card only, without changing your selection; that card is outlined while the menu is open.
 

@@ -173,7 +173,8 @@
   /* Urgent (#1594): red-700 fill/border; red-900 text on `bg-urgent/20` over white: 7.1:1 (6.8:1 on sunken). */
   --urgent: 185 28 28;             /* red-700 */
   --urgent-on-tint: 127 29 29;     /* red-900 */
-  /* Stale 3x aging stage (#1841): maroon fill + ring. Ring vs its fill composite 6.91:1, vs canvas 9.15:1. */
+  /* Stale 3x aging stage (#1841): maroon `bg-stale-severe/20` fill only. The 3x inset ring (and its 6.91:1 / 9.15:1
+     pins) was removed in #2911: a red outline means overdue only. */
   --stale-severe: 127 29 29;       /* red-900 */
   /* Stale 1-2x fill (#2029): orange-600, the old light --warning. With orange-700 the stale badge (`warning-on-tint` text at opacity .85) fell to 4.44:1; the title holds 9.71. */
   --stale-tint: 234 88 12;         /* orange-600 */
