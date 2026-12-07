@@ -147,7 +147,7 @@ CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alert
 
 # App version — pin to a release tag of the form vX.Y.Z (see CHANGELOG.md);
 # the bare X.Y.Z form is not published on GHCR and the pull will fail.
-APP_VERSION=v1.3.0-alpha.1
+APP_VERSION=v1.3.0-alpha.2
 ```
 
 <a id="pre-flight-security-checklist"></a>

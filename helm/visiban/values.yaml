@@ -52,7 +52,7 @@ backend:
   image:
     repository: ghcr.io/visiban/visiban/backend
     pullPolicy: IfNotPresent
-    tag: "v1.3.0-alpha.1"
+    tag: "v1.3.0-alpha.2"
 
   service:
     type: ClusterIP
@@ -334,7 +334,7 @@ frontend:
   image:
     repository: ghcr.io/visiban/visiban/frontend
     pullPolicy: IfNotPresent
-    tag: "v1.3.0-alpha.1"
+    tag: "v1.3.0-alpha.2"
 
   service:
     type: ClusterIP

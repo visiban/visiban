@@ -1,7 +1,7 @@
 # Visiban
 
 !!! warning "Pre-release"
-    **1.3.0-alpha.1** is a pre-release development build of the upcoming release — expect bugs and breaking changes. [Report issues](https://gitlab.com/visiban/visiban/-/issues) or see the [installation guide](getting-started/installation.md) if you want to try it early.
+    **1.3.0-alpha.2** is a pre-release development build of the upcoming release — expect bugs and breaking changes. [Report issues](https://gitlab.com/visiban/visiban/-/issues) or see the [installation guide](getting-started/installation.md) if you want to try it early.
 
 **See how work flows. Know what needs attention.**
 
