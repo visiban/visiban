@@ -199,6 +199,29 @@ describe('summarizeForecast and the pickup clause', () => {
     const mixed: DropForecast = new Map([[forecastKey(2, 10), t('block')], [forecastKey(2, 20), t('hard')]])
     expect(clause(mixed, true)).toBe(' 1 column will refuse it.')
   })
+
+  describe('one lane (every board template starts with one)', () => {
+    const L1 = [{ id: 10 }]
+    const one = (map: DropForecast, o: { column: number; swimlane: number } | null, cols: Array<{ id: number }> = C) =>
+      forecastPickupClause(summarizeForecast(map, cols, L1, o), map, false)
+
+    it('names columns, never the lone lane, when the other columns refuse', () => {
+      expect(one(mapOf([[2, 10], [3, 10]]), origin)).toBe(' 2 columns will refuse it.')
+    })
+
+    it('counts every column when there is no origin', () => {
+      expect(one(mapOf([[1, 10], [2, 10], [3, 10]]), null)).toBe(' 3 columns will refuse it.')
+    })
+
+    it('reads "1 column" whether or not the other column is the only one drawn', () => {
+      const two = [{ id: 1 }, { id: 2 }]
+      expect(one(mapOf([[2, 10]]), origin, two)).toBe(' 1 column will refuse it.')
+    })
+
+    it('adds no clause for a single drawn column and one lane', () => {
+      expect(one(EMPTY_DROP_FORECAST, origin, [{ id: 1 }])).toBe('')
+    })
+  })
 })
 
 describe('forecastChipLabel', () => {

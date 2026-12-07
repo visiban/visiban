@@ -117,7 +117,10 @@ export function summarizeForecast(
       } else all = false;
     }
     if (!(any && all)) continue;
-    if (drawn <= 1 && !outsideFullLane) continue;
+    // Only a multi-lane board has a lane to blame. On one lane a refusing
+    // column is a column: a lane that is full there is just every column
+    // refusing, and the sentence must name columns, never the lone lane.
+    if (lanes.length > 1 && drawn <= 1 && !outsideFullLane) continue;
     fullColumns.add(col.id);
   }
   const fullLanes = new Set<number>();
