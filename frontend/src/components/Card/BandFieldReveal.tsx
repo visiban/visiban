@@ -52,12 +52,25 @@ export default function BandFieldReveal({ content, staticClip, always, className
     const r = ref.current.getBoundingClientRect();
     setCoords({ top: r.bottom + 6, left: Math.max(8, r.left) });
   };
-  const hide = () => setCoords(null);
+  // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = () => { if (closeTimer.current) clearTimeout(closeTimer.current); closeTimer.current = null; };
+  const hide = () => { cancelClose(); setCoords(null); };
+  const hideSoon = () => { cancelClose(); closeTimer.current = setTimeout(() => setCoords(null), 150); };
+  useEffect(() => cancelClose, []);
   useEffect(() => {
     if (!coords) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setCoords(null); };
+    const close = () => setCoords(null);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // The tooltip is fixed, so a scroll or resize would strand it.
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
   }, [coords]);
   useEffect(() => { if (!reveal) setCoords(null); }, [reveal]);
 
@@ -65,15 +78,19 @@ export default function BandFieldReveal({ content, staticClip, always, className
     <>
       <span
         ref={ref}
-        className={`${className} ${reveal ? "rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis" : ""}`}
+        className={`${className} ${reveal ? "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
         title={reveal ? undefined : content}
         data-testid="band-field"
         tabIndex={reveal ? 0 : undefined}
         aria-describedby={reveal && coords ? tipId : undefined}
+        aria-label={always ? content : undefined}
         onFocus={reveal ? show : undefined}
         onBlur={reveal ? hide : undefined}
-        onMouseEnter={reveal ? show : undefined}
-        onMouseLeave={reveal ? hide : undefined}
+        // A tap also shows it where the browser does not focus a plain tab stop (iOS Safari).
+        onClick={reveal ? show : undefined}
+        onKeyDown={reveal ? (e) => { if (e.key === "Enter" || e.key === " ") show(); } : undefined}
+        onMouseEnter={reveal ? () => { cancelClose(); show(); } : undefined}
+        onMouseLeave={reveal ? hideSoon : undefined}
       >
         {children}
       </span>
@@ -82,8 +99,10 @@ export default function BandFieldReveal({ content, staticClip, always, className
           id={tipId}
           role="tooltip"
           data-testid="band-field-tooltip"
-          className="bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg pointer-events-none z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] break-words"
+          className="bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] break-words"
           style={{ position: "fixed", top: coords.top, left: coords.left }}
+          onMouseEnter={cancelClose}
+          onMouseLeave={hideSoon}
         >
           {content}
         </span>,

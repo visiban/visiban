@@ -217,8 +217,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // The Details toggle opens the lane details panel (#2354, #2439, #2926). Remembered per lane on
   // this device, collapsed by default (#2936).
   const [fieldsOpen, setFieldsOpenState] = useState(() => loadLaneDetailsOpen(boardId, swimlane.id));
-  const setFieldsOpen = (updater: (open: boolean) => boolean) => {
-    const next = updater(fieldsOpen);
+  const toggleFieldsOpen = () => {
+    const next = !fieldsOpen;
     setFieldsOpenState(next);
     saveLaneDetailsOpen(boardId, swimlane.id, next);
   };
@@ -634,7 +634,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {showFieldToggle && (
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); setFieldsOpen((o) => !o); }}
+              onClick={(e) => { e.stopPropagation(); toggleFieldsOpen(); }}
               aria-expanded={fieldsOpen}
               aria-controls={fieldsOpen ? extraFieldsId : undefined}
               // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
