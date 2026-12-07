@@ -334,6 +334,26 @@ describe('CardItem — card_density (#961)', () => {
       expect(avatar.className).not.toContain('absolute')
     })
 
+    it('wraps the right group onto its own right-aligned line instead of squeezing the counts (#2984)', () => {
+      render(
+        <WeightLimitActiveContext.Provider value>
+          <CardItem card={makeCard({ weight: 5, due_date: FAR_DUE, checklist_total: 3, checklist_done: 3 })} density="standard" />
+        </WeightLimitActiveContext.Provider>,
+      )
+      const footer = screen.getByTestId('card-footer')
+      expect(footer.className).toContain('flex-wrap')
+      const counts = screen.getByTestId('card-footer-counts')
+      const meta = screen.getByTestId('card-footer-meta')
+      // counts left, meta right, in that order; the counts group must not be a squeezable flex-1/min-w-0 box
+      expect(footer.children[0]).toBe(counts)
+      expect(footer.children[1]).toBe(meta)
+      expect(counts.className).toContain('grow')
+      expect(counts.className).not.toContain('min-w-0')
+      expect(counts.className).not.toContain('flex-1')
+      expect(meta.className).toContain('ml-auto')
+      expect(meta.className).toContain('max-w-full')
+    })
+
     it('marks an unassigned card with a dashed circle and sr-only text (#2892)', () => {
       render(<CardItem card={makeCard({ assignee: null })} density="comfortable" />)
       const marker = screen.getByTestId('card-unassigned')
