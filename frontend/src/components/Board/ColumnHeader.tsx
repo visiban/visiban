@@ -218,6 +218,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // sets a flag and the effect moves focus to that strip's Expand button once `collapsed` is true.
   const expandButtonRef = useRef<HTMLButtonElement>(null);
   const refocusExpandRef = useRef(false);
+  const refocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current); }, []);
   useEffect(() => {
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
     refocusExpandRef.current = false;
@@ -227,7 +229,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const collapseColumn = () => {
     refocusExpandRef.current = true;
     onToggleCollapseRef.current();
-    setTimeout(() => { refocusExpandRef.current = false; }, 1000);
+    if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current);
+    refocusTimerRef.current = setTimeout(() => { refocusExpandRef.current = false; }, 1000);
   };
   collapseColumnRef.current = collapseColumn;
   // Keyed on lane content, not array identity: a board reload hands down fresh lane objects with
