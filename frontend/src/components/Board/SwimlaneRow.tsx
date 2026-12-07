@@ -21,7 +21,8 @@ import { STATUS_LABEL, STATUS_SQUARE_CLASS, cardBoardStatus, type CardBoardStatu
 import { cellKey } from "../../gridOverlays/types";
 import type { GridOverlayCellState } from "../../gridOverlays/slot";
 import type { LimitFlags } from "../../utils/placementLimits";
-import { forecastKey, type DropForecast } from "../../utils/dropForecast";
+import { cellOverId, forecastKey, type DropForecast } from "../../utils/dropForecast";
+import type { CellDrag } from "./BoardCell";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
@@ -174,6 +175,10 @@ interface Props {
    * (#1150), and never computes a verdict itself. Absent or empty: no marks.
    */
   dropForecast?: DropForecast;
+  /** The drag in progress (#2945), stable for the whole drag; null when none. Handed to each cell as-is. */
+  drag?: CellDrag | null;
+  /** The droppable id under the pointer during a card drag (#2945); each cell gets it only when it is that cell's. */
+  dragOverId?: string | null;
   /** Lane drag (#2885): set on the dragged lane only; draws its old-slot outline and "Was 3rd" chip. */
   laneDragCue?: { was: string };
   /** Entry criteria a dragged card would meet in *column* (#1101); empty for none. */
@@ -200,7 +205,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -880,6 +885,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 overlayCell={overlayCells?.get(cellKey(col.id, swimlane.id))}
                 overlayLabel={overlayLabel}
                 forecast={dropForecast?.get(forecastKey(col.id, swimlane.id))}
+                drag={drag}
+                dragOverId={cellOverId(dragOverId, col.id, swimlane.id)}
                 getEntryCriteria={getEntryCriteria}
                 entryUnmetByCard={entryUnmetByCard}
               />

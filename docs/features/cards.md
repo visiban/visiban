@@ -147,7 +147,9 @@ Every drag that changes column or swimlane creates a `CardMovement` audit record
 
 While you drag, the card tilts slightly and lifts, and the cell under it gets a dashed outline and tint. A cell that would go over a limit shows the reason in text before you drop. With reduced motion turned on in your system settings, the tilt and lift are dropped.
 
-As soon as you pick a card up, every cell that would refuse it is marked with a light amber fill and a short reason, such as **⚠ WIP 5/5** or **⚠ 2 unmet** (⛔ for a hard limit that no one can override), so you can see where it can't go without hovering over each cell. Cells that would only warn are not marked. When you move over a marked cell, it shows the full reason. With the keyboard, the pickup announcement says how many will refuse it, for example "Card 'Fix login' picked up. 2 columns will refuse it." This is a prediction: the board still checks the move when you drop, and if it is refused you get the same message as before.
+As soon as you pick a card up, every cell that would refuse it is marked with a light amber fill and a short reason, such as **⚠ WIP 5/5** or **⚠ 2 unmet** (⛔ for a hard limit that no one can override). The reason sits on the cell's bottom edge, so it never covers a card. You can see where it can't go without hovering over each cell. Cells that would only warn are not marked. When you move over a marked cell, it shows the full reason. With the keyboard, the pickup announcement says how many will refuse it, for example "Card 'Fix login' picked up. 2 columns will refuse it." This is a prediction: the board still checks the move when you drop, and if it is refused you get the same message as before.
+
+The same reasons appear in the card's **Move to** menu (on a phone, where cards are not dragged, the only way to move a card): a column that would refuse the card shows its reason beside its name (and screen readers hear it). You can still pick it; the board checks the move and tells you if it is refused.
 
 ### Touch screens
 

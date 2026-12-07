@@ -11,8 +11,12 @@ const dnd = vi.hoisted(() => ({ active: null as { id: string } | null, over: new
 
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: ({ id }: { id: string }) => ({ setNodeRef: () => {}, isOver: dnd.over.has(id) }),
-  useDndContext: () => ({ active: dnd.active }),
 }))
+
+// The cell takes the drag as a prop (#2945); these tests keep driving it through `dnd.active`.
+const dragOf = (a: { id: string; rect?: { current: { initial: { height: number } } } } | null) =>
+  a ? { cardId: /^(swim|col):/.test(a.id) ? null : Number(a.id), height: a.rect?.current?.initial?.height ?? 40 } : null
+
 
 vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -48,6 +52,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 }
 
 const defaultProps = () => ({
+  drag: dragOf(dnd.active),
   column,
   swimlane,
   cards: [] as Card[],
@@ -654,11 +659,11 @@ describe('BoardCell gated stage (#2278)', () => {
     props.cards = [makeCard({ id: 1, gates_passed: 0 })]
     const dragId = `cell:10:20:1`
     dnd.over = new Set([dragId])
-    const idle = render(<BoardCell {...props} />)
+    const idle = render(<BoardCell {...props} drag={dragOf(dnd.active)} />)
     expect(screen.queryByTestId('sub-column-drag-name')).not.toBeInTheDocument()
     idle.unmount()
     dnd.active = { id: 'card:1' }
-    render(<BoardCell {...props} />)
+    render(<BoardCell {...props} drag={dragOf(dnd.active)} />)
     const pill = screen.getByTestId('sub-column-drag-name')
     expect(pill).toHaveTextContent('Ready')
     expect(pill).toHaveAttribute('aria-hidden', 'true')
@@ -672,7 +677,7 @@ describe('BoardCell gated stage (#2278)', () => {
     const props = { ...defaultProps(), column: stage, cards: [makeCard({ id: 1, gates_passed: 0 })], forecast: verdict }
     dnd.over = new Set(['cell:10:20', 'cell:10:20:1'])
     dnd.active = { id: '9' }
-    render(<BoardCell {...props} />)
+    render(<BoardCell {...props} drag={dragOf(dnd.active)} />)
     expect(screen.getByTestId('cell-drop-blocked')).toBeInTheDocument()
     expect(screen.queryByTestId('sub-column-drag-name')).not.toBeInTheDocument()
   })
@@ -681,7 +686,7 @@ describe('BoardCell gated stage (#2278)', () => {
     const props = { ...defaultProps(), column: stage, cards: [makeCard({ id: 1, gates_passed: 0 })], getEntryCriteria: () => ['Spec approved'] }
     dnd.over = new Set(['cell:10:20', 'cell:10:20:1'])
     dnd.active = { id: '9' }
-    render(<BoardCell {...props} />)
+    render(<BoardCell {...props} drag={dragOf(dnd.active)} />)
     expect(screen.getByTestId('cell-drop-entry-criteria')).toBeInTheDocument()
     expect(screen.queryByTestId('sub-column-drag-name')).not.toBeInTheDocument()
   })
