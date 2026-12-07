@@ -329,10 +329,8 @@ describe('BoardView — board presets (#1146)', () => {
           swimlanes: [{ ...base.swimlanes[0], custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `val${d.id}` })) }],
         })
       }
-      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s keeps lane fields behind Details (#2926)', (card_density) => {
+      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s shows Band fields inline on the lane band (#2940)', (card_density) => {
         renderBoard(pinnedBoard(card_density), 'preset=classic')
-        expect(screen.queryAllByText(/^val\d$/)).toHaveLength(0)
-        fireEvent.click(screen.getByRole('button', { name: 'Show details for Customer A' }))
         expect(within(screen.getByTestId('swimlane-band-fields')).queryAllByText(/^val\d$/)).toHaveLength(2)
       })
     })

@@ -4671,7 +4671,7 @@ describe('BoardSettingsModal docs links by section (#2593)', () => {
 })
 
 describe('BoardSettingsModal — band slots wiring (#2663)', () => {
-  it('shows the Band count without a per-screen "fit" suffix (#2926 dropped the Show N more split)', () => {
+  it('shows the Band count with the per-screen "fit" suffix and a helper line when more are marked than fit (#2940)', () => {
     const defs = [1, 2, 3].map((id) => ({
       id, uid: `sfuid000000${id}`, name: `Lane field ${id}`, field_type: 'text', choices: [], position: id,
       show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band',
@@ -4679,7 +4679,8 @@ describe('BoardSettingsModal — band slots wiring (#2663)', () => {
     }))
     const board = { ...fakeBoard, swimlane_custom_field_definitions: defs } as unknown as BoardFull
     render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" bandSlots={2} />)
-    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^\s*3 \/ 6\s*$/)
+    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent(/^\s*3 \/ 6 · 2 fit on this screen\s*$/)
+    expect(screen.getByText('Narrower screens show the first fields and list the rest first in Details.')).toBeInTheDocument()
   })
 })
 

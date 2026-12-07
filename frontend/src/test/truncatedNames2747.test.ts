@@ -67,7 +67,7 @@ const ALLOWED: Record<string, number> = {
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
-  'components/Card/CustomFieldValueDisplay.tsx': 1, // chip; the card's Custom fields name it in full
+  'components/Card/CustomFieldValueDisplay.tsx': 1, // card chip: the card's Custom fields name it in full; the lane band variant's field name is `title`-only today, and #2943 tracks a keyboard/touch reveal
   'components/Card/TrackChips.tsx': 1, // card face dimension chip; the card's Custom fields name it
   'components/Card/ChoiceValue.tsx': 1, // `wrap` is the full form
   'components/Card/FieldSetBlocks.tsx': 1, // card title above its own dialog

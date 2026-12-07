@@ -470,11 +470,14 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start mb-3 p-3 rounded-lg border border-line bg-sunken" data-testid="swimlane-tier-summary">
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">On the band</p>
-            <p className="text-xs text-fg-muted">First in lane details · up to {BAND_MAX_COUNT}</p>
+            <p className="text-xs text-fg-muted">Beside the lane name · up to {BAND_MAX_COUNT}</p>
             <p className="text-xs font-semibold text-fg mt-1" data-testid="swimlane-band-counter">
               {bandCount} / {BAND_MAX_COUNT}
+              {bandSlots !== undefined && bandCount > bandSlots && <span className="font-normal text-fg-muted"> · {bandSlots} fit on this screen</span>}
             </p>
-            <p className="text-xs text-fg-muted mt-1">On phones, Band fields stay beside the lane name.</p>
+            {bandSlots !== undefined && bandCount > bandSlots && (
+              <p className="text-xs text-fg-muted mt-1">Narrower screens show the first fields and list the rest first in Details.</p>
+            )}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">In lane details</p>
@@ -748,46 +751,45 @@ function TierControl({ def, tier, blockedReason, onChange }: {
 }
 
 /**
- * A live lane built from the current settings (#2439, #2926): the desktop lane, i.e. the name and a
- * Details toggle on the band, and in the opened panel the Band fields first, then Details. Phones still
- * draw the Band fields beside the name; the copy says so.
+ * A live lane built from the current settings (#2439, #2940): the desktop band, i.e. the name, the Band
+ * fields that fit this screen (`bandSlots`) as inline `Label value` pairs, and a Details toggle. Band
+ * fields that do not fit are listed first under Details, as on the lane.
  */
-function TierPreview({ board, fields, tierOf }: {
+function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
   board: BoardFull; fields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
 }) {
   const lane = board.swimlanes?.[0];
   const values = new Map((lane?.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
-  const band = fields.filter((f) => tierOf(f) === "band");
-  const details = fields.filter((f) => tierOf(f) === "details");
+  const onBand = fields.filter((f) => tierOf(f) === "band");
+  // #2663: the same fit as the lane; Band fields past this screen's slots move to the front of Details.
+  const band = onBand.slice(0, bandSlots);
+  const details = [...onBand.slice(band.length), ...fields.filter((f) => tierOf(f) === "details")];
   const hidden = fields.filter((f) => tierOf(f) === "hidden");
+  // The lane's rule: the toggle shows when something sits behind it (no default-team row in a preview).
+  const showToggle = details.length + hidden.length > 0;
   return (
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
-      <div className="rounded border border-line bg-surface text-sm">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-          <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
-          {/* The lane's toggle, drawn inert: Details with a chevron (#2926). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm" data-testid="swimlane-tier-preview-band">
+        <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
+        {band.map((f) => {
+          const v = values.get(f.id);
+          // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
+          return v
+            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
+            : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
+        })}
+        {showToggle && (
+          // The lane's toggle, drawn inert: after the Band fields, text-link color, chevron.
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-info-on-tint" data-testid="swimlane-tier-preview-toggle">
             Details
             <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
           </span>
-          <span className="text-xs text-fg-muted">Overdue and stale counts show here when a lane has them</span>
-        </div>
-        {band.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-2" data-testid="swimlane-tier-preview-band">
-            {band.map((f) => {
-              const v = values.get(f.id);
-              // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
-              return v
-                ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
-                : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
-            })}
-          </div>
         )}
       </div>
       <p className="mt-1 text-xs text-fg-muted">Details: {details.length ? details.map((f) => f.name).join(", ") : "none"}</p>
       <p className="text-xs text-fg-muted">Hidden on band: {hidden.length ? hidden.map((f) => f.name).join(", ") : "none"}</p>
-      <p className="text-xs text-fg-muted">On a desktop lane, Band fields are listed first inside Details. Phones still show Band fields on the lane header.</p>
+      <p className="text-xs text-fg-muted">On phones, Band fields stay beside the lane name.</p>
     </div>
   );
 }

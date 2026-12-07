@@ -226,8 +226,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // the toggle but is not counted.
   const moreCount = tiers.details.length + tiers.hidden.length;
   const bandFields = tiers.band;
-  // #2926 — the band is one fixed-height line (name, Details, overdue and stale), so it can stick under
-  // the column headers. The Band-tier fields moved behind Details with everything else.
+  // #2926 — the band is one fixed-height line, so it can stick under the column headers. #2940: the
+  // Band fields (as many as `bandSlots` fit) stay on it as `Label value` pairs that truncate; the ones
+  // that did not fit are already first in `tiers.details`, so the Details panel never repeats the rest.
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -240,12 +241,12 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const limit = laneBandLimit(swimlane, columns, cards, limitFlags, collapsed);
   // Number rollup (#2275); null when the board chose no number field.
   const rollup = laneRollup(swimlane.id, rollupField, columns, cards);
-  // #2926 — only a violated limit stays on the band; a calm one is a Details line with the rollup.
+  // #2926 — only a violated limit stays on the band; a calm one is a Details line. The rollup stays on the band (#2940).
   const limitViolated = limit !== null && (limit.reading.state === "overWip" || limit.reading.state === "overWeight");
   const contactShown = isAdmin && !!swimlane.contact_email;
   // The Details toggle shows only when the panel would have something in it; a collapsed lane has none
   // (its open state is kept for when it expands).
-  const showFieldToggle = !collapsed && (bandFields.length > 0 || moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated) || rollup !== null);
+  const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated));
   const detailsOpen = showFieldToggle && fieldsOpen;
 
   const startRenaming = () => {
@@ -361,9 +362,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
-      // #2926: Band fields render only in the open Details panel, each label and value in full (#2668).
-      singleLine={false}
-      full
+      // #2940: inline on the one-line band; a long value truncates (its `title` carries the full text).
+      singleLine
     />
   );
 
@@ -465,7 +465,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               // without hover.
               // #2926: the non-admin name is focusable (tabIndex 0, it opens the name tooltip), so it draws the
               // focus ring; p-0.5 -m-0.5 keeps the ring inside the clip box. The admin rename button has its own.
-              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate max-w-full ${isAdmin ? "" : "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"}`}
+              // #2940: no max-w-full here. The wrapper is only as wide as the text (the margins cancel the
+              // padding), so a 100% cap on this border box left the text 4px short and every short name read
+              // "North Ame…". The wrapper's own min-w-0 max-w-full is the cap: when the band runs out of room
+              // the wrapper shrinks and this min-w-0 flex item shrinks and truncates with it.
+              className={`min-w-0 p-0.5 -m-0.5 text-[15px] leading-5 font-semibold text-fg truncate ${isAdmin ? "" : "rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
               tabIndex={isAdmin ? undefined : 0}
@@ -594,9 +598,18 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
+          {/* #2940 — the Band fields as "Label value" pairs, after the name and health and before Details.
+              The same count on every lane (`bandSlots`, #2663). The group takes the free space and clips, so
+              a long value truncates and never wraps the one-line band (p-0.5 keeps a link's focus ring
+              inside the clip). They stay while the lane is collapsed. */}
+          {bandFields.length > 0 && (
+            <div className="flex flex-1 basis-0 min-w-24 items-center gap-x-3 p-0.5 -m-0.5 overflow-clip" data-testid="swimlane-band-fields">
+              {bandFields.map((bandField) => renderField(bandField))}
+            </div>
+          )}
           {/* #2926 — Details (canvas Flow-1-Top): a borderless text toggle that opens the panel under the
-              band, which holds the Band and Details tier fields, the default team, the contact email,
-              a calm limit line and the rollup. Shown only when there is something to open. */}
+              band, which holds the Band fields that did not fit, the Details tier fields, the default team, the contact email,
+              and a calm limit line. Shown only when there is something to open. */}
           {showFieldToggle && (
             <button
               type="button"
@@ -612,7 +625,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
             </button>
           )}
-          <div className="flex-1 min-w-0" />
+          {bandFields.length === 0 && <div className="flex-1 min-w-0" />}
 
           {/* Trailing stats (tiers: frontend/CLAUDE.md § Swimlane bands, #2335): overdue and
               stale (secondary, omitted at zero), the limit line (#1150; tertiary: a calm one
@@ -628,6 +641,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             {staleCount > 0 && <span className="text-warning-on-tint whitespace-nowrap" data-testid="swimlane-stale-count">{staleCount} {STATUS_LABEL.stale}</span>}
             {limit !== null && limitViolated && (
               <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
+            )}
+            {/* Number rollup (#2275): the board's chosen number field summed over the
+                lane's cards not in a done column. Hidden with no (number) field chosen. */}
+            {rollup !== null && (
+              <span className="text-fg whitespace-nowrap" data-testid="swimlane-rollup" title={`${rollup.fieldName}: total of the cards not in a done column`}>
+                {/* The field name for screen readers: a span's aria-label is not announced
+                    (generic role), and the visible "$413k open" does not say what it sums. */}
+                <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
+              </span>
             )}
           </div>
           )}
@@ -649,26 +671,12 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 <span className="font-medium">Default team:</span> {teamNames.join(", ")}
               </p>
             )}
-            {bandFields.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="swimlane-band-fields">
-                {bandFields.map((bandField) => renderField(bandField))}
-              </div>
-            )}
             {contactShown && <span className="text-xs text-fg-secondary min-w-0 break-all" data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
-            {((limit !== null && !limitViolated) || rollup !== null) && (
+            {(limit !== null && !limitViolated) && (
               <div className="flex flex-wrap items-center gap-x-3 text-sm font-semibold" data-testid="swimlane-details-stats">
                 {limit !== null && !limitViolated && (
                   <SwimlaneLimitStat swimlane={swimlane} usage={limit.usage} reading={limit.reading} hard={limit.hard} showAtLimit={showWipAtLimit} />
                 )}
-            {/* Number rollup (#2275): the board's chosen number field summed over the
-                lane's cards not in a done column. Hidden with no (number) field chosen. */}
-            {rollup !== null && (
-              <span className="text-fg whitespace-nowrap" data-testid="swimlane-rollup" title={`${rollup.fieldName}: total of the cards not in a done column`}>
-                {/* The field name for screen readers: a span's aria-label is not announced
-                    (generic role), and the visible "$413k open" does not say what it sums. */}
-                <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
-              </span>
-            )}
               </div>
             )}
             {/* The aligned field grid (#2354). */}
