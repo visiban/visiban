@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import SwimlaneRow from '../components/Board/SwimlaneRow'
 import BoardSettingsSwimlaneFieldsTab from '../components/Board/BoardSettingsSwimlaneFieldsTab'
 import SwimlaneFieldEditRow from '../components/Board/SwimlaneFieldEditRow'
-import { laneToggleState } from '../utils/laneBand'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { BoardFull, CardDensity, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
 
@@ -153,12 +152,17 @@ describe('SwimlaneRow — hidden field names (#1418)', () => {
     expect(label).toHaveClass('text-fg-tertiary')
   })
 
-  it('drops the visible name but keeps it for screen readers and in the title when hidden', () => {
+  it('drops the visible name but keeps it for screen readers and in a focus and hover reveal when hidden (#2943)', async () => {
     renderRow(laneWith('J. Rivera'), [owner], false, { hideRowChipFieldNames: true })
     const label = screen.getByText('Owner:')
     expect(label).toHaveClass('sr-only')
     expect(screen.getByText('J. Rivera')).toBeInTheDocument()
-    expect(screen.getByTitle('Owner: J. Rivera')).toBeInTheDocument()
+    // Not title-only: the pair is a tab stop whose focus (and so a tap) shows the name.
+    const pair = screen.getByTestId('band-field')
+    expect(pair).not.toHaveAttribute('title')
+    expect(pair).toHaveAttribute('tabindex', '0')
+    act(() => pair.focus())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Owner: J. Rivera')
   })
 
   it('always shows the name on a checkbox field, a bare Yes/No says nothing', () => {
@@ -1182,14 +1186,17 @@ describe('Swimlane URL fields (#1390)', () => {
     expect(screen.getByTitle('CRM: https://www.crm.example.com/acct/42')).toBeInTheDocument()
   })
 
-  it('clips a long hostname on the one-line band at 20 characters; the full URL stays in the title (#2940)', () => {
+  it('clips a long hostname on the one-line band at 20 characters; the full URL shows on focus (#2940, #2943)', () => {
     const def = makeDef({ id: 1, name: 'CRM', field_type: 'url' })
     renderRow(
       makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'https://a-very-long-subdomain.example.com/' }] }),
       [def]
     )
     expect(screen.getByRole('link')).not.toHaveTextContent('a-very-long-subdomain.example.com')
-    expect(screen.getByTitle('CRM: https://a-very-long-subdomain.example.com/')).toBeInTheDocument()
+    const pair = screen.getByTestId('band-field')
+    expect(pair).toHaveAttribute('tabindex', '0')
+    act(() => pair.focus())
+    expect(screen.getByRole('tooltip')).toHaveTextContent('CRM: https://a-very-long-subdomain.example.com/')
   })
 
   it('double-clicking the link does not open the swimlane editor', () => {
@@ -1404,7 +1411,7 @@ describe('lane field tiers (#2439)', () => {
     { field_definition: 1, value: 'Diane' }, { field_definition: 3, value: 'Renewal soon' }, { field_definition: 4, value: 'Top' },
   ] })
 
-  it('shows Band fields, "Show N more", then details, Hidden on band and the footer', async () => {
+  it('shows Band fields, the Details toggle, then details, Hidden on band and the footer', async () => {
     const onManageSwimlaneFields = vi.fn()
     renderRow(lane(), tiered(), false, { onManageSwimlaneFields })
     expect(screen.getByText('Diane')).toBeInTheDocument()
@@ -1633,13 +1640,6 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
 
 describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
   const bandDefs = (n: number) => Array.from({ length: n }, (_, i) => makeDef({ id: i + 1, name: `B${i}`, position: i, band_visibility: 'band' }))
-
-  it('laneToggleState counts fields, says "Show details" at N=0, and shows for a team row or a one-line band', () => {
-    expect(laneToggleState(3, 0, 2)).toEqual({ show: true, text: 'Show 3 more' })
-    expect(laneToggleState(0, 1, 1)).toEqual({ show: true, text: 'Show details' })
-    expect(laneToggleState(0, 0, 3)).toEqual({ show: true, text: 'Show details' })
-    expect(laneToggleState(0, 0, 2).show).toBe(false)
-  })
 
   // Ported from the pre-#2926 band tests: the same rules hold for Band fields on the band (#2940) and
   // for overflow and Details fields inside the Details panel.

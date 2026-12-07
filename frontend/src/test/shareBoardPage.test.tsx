@@ -410,3 +410,21 @@ describe('ShareBoardPage — long card text wraps on the read-only card (#2747)'
     expect(title.className).not.toContain('line-clamp')
   })
 })
+
+describe('ShareBoardPage — headers keep the wrapping layout by decision (#2937)', () => {
+  it('column and lane names wrap in full; nothing on the page is a one-line clipped header', async () => {
+    vi.clearAllMocks()
+    mockGetPublicBoard.mockResolvedValue({
+      ...fakeBoard,
+      columns: [{ ...fakeBoard.columns[0], name: 'A very long column name that would not fit on one line' }, fakeBoard.columns[1]],
+    })
+    renderSharePage()
+    const name = await screen.findByText('A very long column name that would not fit on one line')
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+    expect(name.closest('[data-testid="share-sub-columns"]')).toBeNull()
+    const lane = screen.getByText(fakeBoard.swimlanes[0].name)
+    expect(lane.className).toContain('break-words')
+    expect(lane.className).not.toContain('truncate')
+  })
+})

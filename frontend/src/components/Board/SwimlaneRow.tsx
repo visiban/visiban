@@ -24,6 +24,7 @@ import { forecastKey, type DropForecast } from "../../utils/dropForecast";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
+import { loadLaneDetailsOpen, saveLaneDetailsOpen } from "../../utils/laneDetailsOpen";
 import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
@@ -213,8 +214,14 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const focusTriggerRef = useRef(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const heightResizeState = useRef<{ startY: number; startHeight: number } | null>(null);
-  // The Details toggle opens the lane details panel (#2354, #2439, #2926). Not persisted.
-  const [fieldsOpen, setFieldsOpen] = useState(false);
+  // The Details toggle opens the lane details panel (#2354, #2439, #2926). Remembered per lane on
+  // this device, collapsed by default (#2936).
+  const [fieldsOpen, setFieldsOpenState] = useState(() => loadLaneDetailsOpen(boardId, swimlane.id));
+  const toggleFieldsOpen = () => {
+    const next = !fieldsOpen;
+    setFieldsOpenState(next);
+    saveLaneDetailsOpen(boardId, swimlane.id, next);
+  };
   const extraFieldsId = useId();
 
   // #2439 / #2658: every board renders through the tiers. The band shows its Band fields (as many
@@ -366,7 +373,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
-      // #2940: inline on the one-line band; a long value truncates (its `title` carries the full text).
+      // #2940: inline on the one-line band; a long value truncates, and hovering, tabbing to or tapping it
+      // shows the full text (BandFieldReveal, #2943).
       singleLine
     />
   );
@@ -627,7 +635,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {showFieldToggle && (
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); setFieldsOpen((o) => !o); }}
+              onClick={(e) => { e.stopPropagation(); toggleFieldsOpen(); }}
               aria-expanded={fieldsOpen}
               aria-controls={fieldsOpen ? extraFieldsId : undefined}
               // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
