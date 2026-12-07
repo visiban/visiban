@@ -35,6 +35,8 @@ interface Args {
   onOverlayChange: (source: ChildDragSource) => void;
 }
 
+/** The grid's wording for the same case (BoardView, #2325). */
+export const PAUSED_MESSAGE = "Move canceled, moves are paused while the board is offline";
 const sourceOf = (d: unknown) => (d as { current?: ChildDragSource } | undefined)?.current ?? null;
 const targetOf = (d: unknown) => (d as { current?: ChildDropTarget } | undefined)?.current ?? null;
 
@@ -55,6 +57,9 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const reads = useRef(0);
   const cb = useRef({ onMoved, onNeedsReason, onOverlayChange });
   cb.current = { onMoved, onNeedsReason, onOverlayChange };
+  // Read at drop time: swapping to the empty sensor list does not cancel a drag already in progress (#2325).
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
 
   const patch = useCallback((source: ChildDragSource, entry: Pending | null) => {
     const id = source.child.id;
@@ -116,6 +121,8 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
     setActive(null);
     setOver(null);
     if (!source) return;
+    // A drag that started before moves were paused must not land (#2325); its announcement says so.
+    if (!enabledRef.current) return;
     const board = boards.get(source.boardId);
     const drop = resolveChildDrop(source, target, board, { userId: currentUserId });
     if (drop.kind === "none") return;
@@ -163,6 +170,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
       const s = sourceOf(a.data);
       const t = targetOf(o?.data);
       if (!s) return undefined;
+      if (!enabledRef.current) return PAUSED_MESSAGE;
       // A refusal is said by the move toast; an accepted move by the view's own status line.
       if (t && (t.rowId !== s.rowId || t.boardId !== s.boardId)) return `${s.child.title} dropped outside its row. Not moved.`;
       if (!t || t.columnId === s.child.column_id) return `${s.child.title} was dropped where it was.`;

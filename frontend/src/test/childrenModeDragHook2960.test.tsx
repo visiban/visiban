@@ -140,6 +140,20 @@ describe('useChildrenDrag drop (#2960)', () => {
     expect(setup().hook.result.current.sensors.length).toBeGreaterThan(0)
   })
 
+  it('a drag in progress when moves are paused does not land, and says so (#2325)', () => {
+    const board = makeBoard()
+    const cbs = { onMoved: vi.fn(), onNeedsReason: vi.fn(), onOverlayChange: vi.fn() }
+    const hook = renderHook(({ enabled }) => useChildrenDrag({ boards: new Map([[7, board]]), currentUserId: 1, enabled, ...cbs }), { initialProps: { enabled: true } })
+    act(() => hook.result.current.onDragStart({ active: { id: 'child:5', data: { current: src } } } as unknown as DragStartEvent))
+    hook.rerender({ enabled: false })
+    const drop = end({ rowId: 40, boardId: 7, columnId: 32 })
+    act(() => hook.result.current.onDragEnd(drop))
+    expect(moveCard).not.toHaveBeenCalled()
+    expect(hook.result.current.active).toBeNull()
+    expect(hook.result.current.pending.size).toBe(0)
+    expect(hook.result.current.announcements.onDragEnd(drop as never)).toBe('Move canceled, moves are paused while the board is offline')
+  })
+
   it('announces with card titles and column names, never dnd-kit ids', () => {
     const a = setup().hook.result.current.announcements
     const active = { id: 'child:5', data: { current: src } } as never
