@@ -10,6 +10,8 @@ interface Props {
   entries: LaneJumpEntry[];
   /** Lanes hidden by View or the lane filters: counted in the footer, never listed (they cannot be scrolled to). */
   hiddenCount: number;
+  /** True when "Hide lanes with no matching cards" is hiding some of those lanes: the footer then names it. */
+  hideUnmatched?: boolean;
   /** The lane the board is on now (its band is stuck at the top, or it holds focus): active on open. */
   currentLaneId: () => number | null;
   /** Scroll the lane's band to the top, focus it and announce it. Called after the picker closes. */
@@ -28,7 +30,7 @@ const PANEL_EDGE_PX = 360 + 8;
  * and a listbox driven by `aria-activedescendant`. It carries `data-shortcut-scope="popover"`, so
  * the board's single-key shortcuts (J and K included) never act behind it.
  */
-export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, onJump, phone = false }: Props) {
+export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = false, currentLaneId, onJump, phone = false }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -39,7 +41,8 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
   const listId = useId();
   const optId = (id: number) => `${listId}-lane-${id}`;
   const shown = useMemo(() => filterLaneEntries(entries, query), [entries, query]);
-  const current = open ? currentLaneId() : null;
+  // Measured once, when the picker opens (it reads the DOM per lane): never while typing or hovering.
+  const [current, setCurrent] = useState<number | null>(null);
   useFocusTrap(panelRef, open && phone);
 
   const openPicker = () => {
@@ -47,6 +50,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
     if (rect) setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_EDGE_PX)) });
     setQuery("");
     const cur = currentLaneId();
+    setCurrent(cur);
     setActiveId(cur !== null && entries.some((e) => e.id === cur) ? cur : entries[0]?.id ?? null);
     setOpen(true);
   };
@@ -179,7 +183,9 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
         )}
         {hiddenCount > 0 && (
           <p className="px-3 py-2 border-t border-line text-xs text-fg-tertiary" data-testid="lane-jump-hidden">
-            {hiddenCount === 1 ? "1 lane hidden by View or lane filters isn't listed." : `${hiddenCount} lanes hidden by View or lane filters aren't listed.`}
+            {hiddenCount === 1 ? "1 lane hidden by " : `${hiddenCount} lanes hidden by `}
+            {hideUnmatched ? "View, lane filters or Hide lanes with no matching cards" : "View or lane filters"}
+            {hiddenCount === 1 ? " isn't listed." : " aren't listed."}
           </p>
         )}
       </div>

@@ -4598,7 +4598,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <>
                 {toolbarWide && showModeControl && toolbarDivider}
                 <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
-                {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
+                {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
               </>
             )}
             {toolbarWide && quickFiltersShown && (
@@ -4757,7 +4757,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <div className="flex-1 min-w-0 [&>[data-lane-order]]:border-b-0">
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
         </div>
-        {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
+        {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
         </div>
       )}
       {laneReorder.prompt}

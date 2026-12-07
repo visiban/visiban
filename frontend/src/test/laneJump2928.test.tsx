@@ -176,4 +176,36 @@ describe('LaneJumpPicker (#2928)', () => {
     await user.click(dialog.previousElementSibling as HTMLElement)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+  it('measures the current lane once, on open: typing and hovering never re-measure (#2928)', async () => {
+    const user = userEvent.setup()
+    const currentLaneId = vi.fn(() => 2)
+    renderPicker({ currentLaneId })
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    expect(currentLaneId).toHaveBeenCalledTimes(1)
+    await user.type(screen.getByRole('combobox', { name: 'Find a lane' }), 'end')
+    await user.hover(screen.getByRole('option', { name: /Backend/ }))
+    await user.keyboard('{ArrowDown}')
+    expect(currentLaneId).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('option', { name: /Backend/ })).toBeInTheDocument()
+  })
+
+  it('names "Hide lanes with no matching cards" in the footer only when that setting hides lanes', async () => {
+    const user = userEvent.setup()
+    renderPicker({ hiddenCount: 1, hideUnmatched: true })
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    expect(screen.getByTestId('lane-jump-hidden')).toHaveTextContent("1 lane hidden by View, lane filters or Hide lanes with no matching cards isn't listed.")
+  })
+
+  it('stays cheap with 1,000 lanes: filtering renders only the matches, and opening is fast', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 1000 }, (_, i) => entry(i + 1, `Lane ${i + 1}`))
+    renderPicker({ entries: many, currentLaneId: () => 500 })
+    const t0 = performance.now()
+    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    expect(screen.getAllByRole('option')).toHaveLength(1000)
+    expect(performance.now() - t0).toBeLessThan(3000)
+    await user.type(screen.getByRole('combobox', { name: 'Find a lane' }), 'Lane 99')
+    // Lane 99, 990-999
+    expect(screen.getAllByRole('option')).toHaveLength(11)
+  })
 })
