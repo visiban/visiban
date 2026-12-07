@@ -161,7 +161,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     if (revealPath) {
       const staticClip = !wrapFull && ((!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3));
       return (
-        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={hiddenName} className={wrapFull ? `${spanClass} [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3` : spanClass}>
+        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={hiddenName} className={spanClass}>
           {pair}
         </BandFieldReveal>
       );

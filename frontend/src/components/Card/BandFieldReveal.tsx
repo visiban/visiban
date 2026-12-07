@@ -50,7 +50,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
   const show = useCallback(() => {
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    setCoords({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 8 - 160)) });
+    setCoords({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 8 - Math.min(320, window.innerWidth - 16))) });
   }, []);
   // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

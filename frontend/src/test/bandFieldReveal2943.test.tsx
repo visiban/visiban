@@ -168,6 +168,18 @@ describe('Band field reveal (#2943)', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
+  it('the tooltip is clamped inside a 375px viewport using its 320px max width (#2954)', () => {
+    const prevW = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    band('x'.repeat(40), { hideName: true, full: true })
+    const pair = screen.getByTestId('band-field')
+    const spy = vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 120, left: 300, right: 360, width: 60, height: 20, x: 300, y: 100, toJSON: () => ({}) } as DOMRect)
+    fireEvent.click(pair)
+    expect(screen.getByRole('tooltip').style.left).toBe('47px')
+    spy.mockRestore()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevW })
+  })
+
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
     vi.useFakeTimers()
     try {
