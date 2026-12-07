@@ -209,6 +209,38 @@ describe('useBoardPan', () => {
   })
 })
 
+describe('useBoardPan leaves Space to a focused control (#2966)', () => {
+  it.each([
+    ['button', {}],
+    ['a', { href: '#x' }],
+    ['div', { role: 'button', tabindex: '0' }],
+    ['div', { role: 'menuitem', tabindex: '0' }],
+    ['div', { role: 'switch', tabindex: '0' }],
+  ] as const)('<%s %o> keeps its Space press and pan stays off', (tag, attrs) => {
+    const el = makeScrollEl()
+    renderPan(el)
+    const control = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) control.setAttribute(k, v)
+    el.appendChild(control)
+    control.focus()
+    let notCanceled = false
+    act(() => { notCanceled = fireEvent.keyDown(control, { code: 'Space' }) })
+    expect(notCanceled).toBe(true)
+    expect(el.style.cursor).toBe('')
+  })
+
+  it('a span inside a button counts as the button', () => {
+    const el = makeScrollEl()
+    renderPan(el)
+    const button = document.createElement('button')
+    const inner = document.createElement('span')
+    button.appendChild(inner)
+    el.appendChild(button)
+    act(() => { fireEvent.keyDown(inner, { code: 'Space' }) })
+    expect(el.style.cursor).toBe('')
+  })
+})
+
 describe('useBoardPan inside dialogs and popovers (#2710)', () => {
   it.each([
     ['aria-modal', 'true'],
