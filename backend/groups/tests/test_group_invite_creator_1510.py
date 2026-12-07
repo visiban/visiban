@@ -390,6 +390,8 @@ class RevokeQueryCountTests(TestCase):
         return len(ctx)
 
     def test_member_delete_without_links_skips_subtree_walk(self):
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         self._delete_count(False)  # warm one-time caches
         none = self._delete_count(False)
         # Constant: the no-links path adds one links query and no subtree BFS.
@@ -428,6 +430,8 @@ class JoinPostQueryCountTests(TestCase):
         return len(ctx)
 
     def test_join_post_query_count_independent_of_depth(self):
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         self._count(1)  # warm one-time caches
         self.assertEqual(self._count(1), self._count(5))
 
