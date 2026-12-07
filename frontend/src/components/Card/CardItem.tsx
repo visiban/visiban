@@ -855,7 +855,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       // right-to-left clip — overflow-hidden + the inner span's
                       // min-w-0 (above) just stop its own text bleeding past its
                       // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       {content}
                     </a>
@@ -865,7 +865,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       aria-label={`${externalRef.ref}, ${label}`}
                       title={`${label} ${externalRef.ref}`}
                       // Same shrink-0-is-intentional note as the <a> branch above.
-                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[10rem] min-w-0 overflow-hidden"
+                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[min(10rem,100%)] min-w-0 overflow-hidden"
                     >
                       {content}
                     </span>
@@ -1497,15 +1497,17 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
         {/* Slots 5 and 6, footer (#2892): counts left; weight, due date, owner right. Owner always last. */}
         {fullFace && (
-          <div data-testid="card-footer" className={`mt-1.5 flex items-center gap-2 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
-            <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+          <div data-testid="card-footer" className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+            {/* #2984: wrap, don't cut. The left group grows from its own width (no flex-1 basis of 0, no min-w-0), so
+                the row wraps the right group onto its own line, right-aligned, before any count is squeezed under it. */}
+            <div data-testid="card-footer-counts" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 grow max-w-full">
               {shownCounts}
               {secondaryGlyph("stale", false)}
               {/* #2906 decision: an unmet entry requirement below the lead marks the footer with the lock, like
                   the stale clock, so it is not spoken-only on the full faces; its words are in card-secondary-sr. */}
               {secondaryGlyph("entry", false)}
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div data-testid="card-footer-meta" className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 ml-auto max-w-full">
               {weightNode}
               {showFooterDue && (
                 <span className="inline-flex items-center gap-0.5 text-xs font-medium text-fg-tertiary" title={`Due ${card.due_date}`}>
