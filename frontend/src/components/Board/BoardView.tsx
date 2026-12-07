@@ -3150,7 +3150,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const laneJumpEntriesRef = useRef(laneJumpEntries);
   laneJumpEntriesRef.current = laneJumpEntries;
   // The lane the board is on: the one holding focus, else the first whose row reaches below the stuck column headers.
+  // The lane a jump just chose, until its deferred focus lands: a second J/K pressed before then
+  // would otherwise read the stale focused lane and repeat the jump instead of stepping or stopping.
+  const pendingJumpLaneRef = useRef<number | null>(null);
   const currentJumpLaneId = useCallback((): number | null => {
+    if (pendingJumpLaneRef.current !== null) return pendingJumpLaneRef.current;
     const scroller = document.querySelector<HTMLElement>("[data-board-scroll]");
     const ids = laneJumpEntriesRef.current.map((e) => e.id);
     const focused = (document.activeElement as HTMLElement | null)?.closest?.("[data-swimlane-id]")?.getAttribute("data-swimlane-id");
@@ -3176,8 +3180,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
       scroller.scrollTop = Math.max(0, row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - headerH);
     }
+    pendingJumpLaneRef.current = laneId;
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-lane-row="${laneId}"] [data-lane-jump-target="${laneId}"]`)?.focus({ preventScroll: true });
+      pendingJumpLaneRef.current = null;
     });
     announceBulk(laneJumpAnnouncement(entries[index], index, entries.length));
   }, [announceBulk]);
