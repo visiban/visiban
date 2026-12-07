@@ -290,7 +290,12 @@ The script will automatically:
    also green before tagging. A merge-request pipeline going green is not the same promise
    as the subsequent `push` pipeline on `main`, which can run a different job set.
    This is the client-side half. The tag pipeline re-checks the same thing in CI, job by
-   job (`release-main-pipeline-guard`, #1154; see below)
+   job (`release-main-pipeline-guard`, #1154; see below). The wait is 45 minutes, the same
+   as the guard's; `RELEASE_MAIN_PIPELINE_TIMEOUT` (seconds) changes it and is refused
+   before the branch if it is not a positive whole number. If it runs out, the MR is merged
+   and nothing is tagged: the script keeps the approved notes in a file and prints the
+   tag, release and (stable only) milestone steps to finish by hand once `main` is green
+   (#2992; `docs/maintainers/known-ci-failures.md`)
 11. Tag the MR's merge commit (its `merge_commit_sha`, falling back to `squash_commit_sha`;
    the script fails closed if neither is set or the commit is not in local `main`) and push
    the tag — not whatever `HEAD` is after the pull
