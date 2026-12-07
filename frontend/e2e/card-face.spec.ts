@@ -295,7 +295,8 @@ test.describe('card footer geometry (#2984)', () => {
   const FULL_FOOTER = {
     ...BUSY,
     title: 'Real-time fraud scoring pilot',
-    due_date: '2026-12-14',
+    due_date: '2099-12-14',
+    checklist_open_due_dates: ['2020-01-01'],
     weight: 5,
     checklist_total: 3,
     checklist_done: 3,
@@ -304,7 +305,8 @@ test.describe('card footer geometry (#2984)', () => {
     children_rollup: { visible: true, total: 3, done: 1, doing: 1, todo: 1, blocked: 1, last_moved_at: null },
   }
 
-  for (const [width, extraColumns] of [[1100, 4], [900, 4], [1900, 5]] as const) {
+  // 1500px with 9 columns is the 160px minimum track: a ~148px card, where the old footer truly overlapped.
+  for (const [width, extraColumns] of [[1100, 4], [900, 4], [1900, 5], [1500, 8]] as const) {
     test(`no two footer items intersect at ${width}px with ${extraColumns + 1} columns`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       await routeAuth(page)
@@ -338,12 +340,23 @@ test.describe('card footer geometry (#2984)', () => {
           expect(overlap, `footer items ${i} and ${j} intersect`).toBe(false)
         }
       }
-      // The counts fit on one line in this card, so they must share one row (the old footer stacked them one per
-      // line under a collapsed left group), and the right group is one unit on a row of its own or beside them.
-      const countTops = await footer.getByTestId('card-footer-counts').evaluate((el) => Array.from(el.children).map((c) => Math.round(c.getBoundingClientRect().top)))
-      expect(new Set(countTops).size).toBe(1)
-      // the owner is the last item in reading order
-      await expect(footer.getByTestId('card-footer-meta').locator('> *').last()).toBeVisible()
+      // At ordinary widths the counts fit on one line, so they must share one row (the old footer stacked them one
+      // per line under a collapsed left group). At the ~148px minimum track they may wrap, so no row assertion there.
+      if (extraColumns < 8) {
+        const countTops = await footer.getByTestId('card-footer-counts').evaluate((el) => Array.from(el.children).map((c) => Math.round(c.getBoundingClientRect().top)))
+        expect(new Set(countTops).size).toBe(1)
+      }
+      // The owner is the last child of the right group and never above the due label (it may wrap below it).
+      const order = await footer.getByTestId('card-footer-meta').evaluate((el) => {
+        const kids = Array.from(el.children)
+        const owner = kids[kids.length - 1]
+        const due = el.querySelector('[title^="Due "]')!
+        return { ownerIsUnassigned: owner.matches('[data-testid="card-unassigned"]') || !!owner.querySelector('[data-testid="card-unassigned"]'), ownerMid: (owner.getBoundingClientRect().top + owner.getBoundingClientRect().bottom) / 2, dueTop: due.getBoundingClientRect().top, ownerRight: owner.getBoundingClientRect().right }
+      })
+      expect(order.ownerIsUnassigned).toBe(true)
+      // compare the owner's vertical middle: on a shared row the 18px circle's top sits above the text line's top
+      expect(order.ownerMid).toBeGreaterThanOrEqual(order.dueTop)
+      expect(order.ownerRight).toBeLessThanOrEqual(cardBox.r + 0.5)
     })
   }
 })
