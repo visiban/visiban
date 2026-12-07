@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { Profiler, memo, useState } from 'react'
+import { Profiler, memo, useEffect, useState } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import { readFileSync } from 'node:fs'
 import BoardCell, { type CellDrag } from '../components/Board/BoardCell'
 import type { Column, Swimlane } from '../types'
-import type { TrippedLimit } from '../utils/limitVerdict'
+import type { TrippedLimit } from '../utils/placementLimits'
 
 vi.mock('../components/Card/CardItem', () => ({ default: () => <div /> }))
 
@@ -23,7 +23,8 @@ const NO_SELECTION = new Set<number>()
 const NO_CARDS: never[] = []
 
 let commits: Record<number, number> = {}
-let setOver: (id: string | null) => void = () => {}
+const api = { setOver: (_id: string | null) => {} }
+const setOver = (id: string | null) => api.setOver(id)
 
 // Memoized like SwimlaneRow's cell wrapper, so the Profiler fires only when the cell itself commits
 // (a Profiler re-renders, and reports, whenever its parent hands it a new element).
@@ -42,7 +43,7 @@ const Probe = memo(function Probe({ column, over, forecast }: { column: Column; 
 
 function Harness() {
   const [overId, setOverId] = useState<string | null>(null)
-  setOver = setOverId
+  useEffect(() => { api.setOver = setOverId }, [])
   return (
     <DndContext>
       {columns.map((column) => {

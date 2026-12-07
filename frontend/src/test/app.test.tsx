@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
@@ -501,8 +501,8 @@ describe('App', () => {
       created_at: '', updated_at: '', current_user_role: 'admin' as const,
     })
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(1), loading: false, error: null })
-    let go: (to: string) => void = () => {}
-    const Nav = () => { go = useNavigate(); return null }
+    const nav = { go: (_to: string) => {} }
+    const Nav = () => { const navigate = useNavigate(); useEffect(() => { nav.go = (to) => { void navigate(to) } }); return null }
     const view = render(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     const before = boardViewMounts.count
     // Same board, new data: a re-render, not a remount.
@@ -510,7 +510,7 @@ describe('App', () => {
     view.rerender(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     expect(boardViewMounts.count).toBe(before)
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(2), loading: false, error: null })
-    act(() => go('/boards/2'))
+    act(() => nav.go('/boards/2'))
     expect(boardViewMounts.count).toBe(before + 1)
   })
 

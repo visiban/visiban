@@ -199,3 +199,24 @@ export function drawnForecastAxes(
     lanes: lanes.filter((l) => !drawn.collapsedLaneIds.has(l.id)),
   };
 }
+
+/**
+ * The columns the phone Move submenu should mark as refusing (#2946): the drop forecast for this one card
+ * within its own swimlane (a Move keeps the lane), by column id. The same `computeDropForecast` the drag
+ * uses, so there is one copy of the rule. An unknown card or lane gives an empty map and nothing is marked;
+ * the server still decides.
+ */
+export function moveRefusalsFor(board: ForecastBoard & { swimlanes: Swimlane[] }, card: Pick<Card, "id" | "swimlane">): ReadonlyMap<number, TrippedLimit> {
+  const lane = board.swimlanes.find((l) => l.id === card.swimlane);
+  if (!lane) return EMPTY_MOVE_REFUSALS;
+  const forecast = computeDropForecast(board, card.id, board.columns, [lane]);
+  if (forecast.size === 0) return EMPTY_MOVE_REFUSALS;
+  const out = new Map<number, TrippedLimit>();
+  for (const column of board.columns) {
+    const t = forecast.get(forecastKey(column.id, lane.id));
+    if (t) out.set(column.id, t);
+  }
+  return out;
+}
+
+const EMPTY_MOVE_REFUSALS: ReadonlyMap<number, TrippedLimit> = new Map();

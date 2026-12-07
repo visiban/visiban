@@ -4,7 +4,9 @@ import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampL
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import type { BoardFull, Column } from "../../types";
-import { CARD_MENU_GROUPS, assignChoices, moveChoices, priorityChoices, type CardActionEntry, type CardActionId, type CardChoice } from "../../utils/cardActions";
+import { forecastChipLabel } from "../../utils/dropForecast";
+import { trippedLimitLabel, type TrippedLimit } from "../../utils/placementLimits";
+import { CARD_MENU_GROUPS, assignChoices, moveChoices, parseMoveChoice, priorityChoices, type CardActionEntry, type CardActionId, type CardChoice } from "../../utils/cardActions";
 
 /**
  * Escape priority of the card context menu (#2059). The 1.3 UI spec proposed
@@ -57,6 +59,12 @@ interface Props {
    * Move submenu before the columns. Empty or omitted: columns only.
    */
   reorder?: CardChoice[];
+  /**
+   * The destinations the drop forecast says would refuse the card in hand (#2946), by column id,
+   * for a single card. The Move submenu marks each in text (warning tokens) and still lets it be
+   * picked: the server decides. Omitted or empty: nothing is marked.
+   */
+  moveRefusals?: ReadonlyMap<number, TrippedLimit>;
   onAction: (action: CardActionId, value?: number | string | null) => void;
   /** Called on every close; `escape`/`tab` mean focus should return to the target card. */
   onClose: (reason: CardMenuCloseReason) => void;
@@ -73,7 +81,7 @@ interface Props {
  * second line (never hidden), so a keyboard user can read why; activating one
  * does nothing and re-announces the reason.
  */
-export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], onAction, onClose }: Props) {
+export default function CardContextMenu({ anchor, label, header, entries, columns, members, reorder = [], moveRefusals, onAction, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
@@ -342,6 +350,17 @@ export default function CardContextMenu({ anchor, label, header, entries, column
             >
               {item.dot && <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />}
               <span className="truncate">{item.label}</span>
+              {(() => {
+                // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.
+                const refused = submenu.id === "move" && typeof item.value !== "undefined" ? moveRefusals?.get(parseMoveChoice(item.value)?.columnId ?? -1) : undefined;
+                if (!refused) return null;
+                return (
+                  <>
+                    <span aria-hidden="true" data-testid="move-refusal" className="ml-auto shrink-0 text-xs font-medium text-warning-on-tint">{forecastChipLabel(refused)}</span>
+                    <span className="sr-only">{`${refused.mode === "hard" ? "Will be refused" : "Will be refused unless overridden"}: ${trippedLimitLabel(refused)}`}</span>
+                  </>
+                );
+              })()}
             </button>
           )).flatMap((el, i) => (
             // One divider between the in-cell steps and the columns.

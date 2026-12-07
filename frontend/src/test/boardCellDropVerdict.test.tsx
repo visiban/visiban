@@ -38,7 +38,7 @@ function renderCell(forecast?: TrippedLimit, getEntryCriteria?: () => string[]) 
     <BoardCell
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
-      onCardClick={vi.fn()} onCardAdded={vi.fn()} drag={dragOf(dnd.active)}
+      onCardClick={vi.fn()} onCardAdded={vi.fn()}
       forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
     />,
   )
@@ -188,7 +188,7 @@ describe('BoardCell entry criteria drop message (#1101)', () => {
     <BoardCell
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
-      onCardClick={vi.fn()} onCardAdded={vi.fn()} drag={dragOf(dnd.active)}
+      onCardClick={vi.fn()} onCardAdded={vi.fn()}
       forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
     />,
   )

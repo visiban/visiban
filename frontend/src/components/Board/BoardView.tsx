@@ -43,7 +43,7 @@ import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import type { CellDrag } from "./BoardCell";
-import { cardPickupSentence, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
+import { cardPickupSentence, moveRefusalsFor, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
 import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -3595,7 +3595,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
       // the forecast for this card exists.
       setActiveCard(board.cards.find((c) => c.id === Number(id)) ?? null);
-      setPickupHeight(e.active.rect.current.initial?.height ?? 40);
+      setPickupHeight(e.active.rect?.current?.initial?.height ?? 40); // a test or synthetic start may carry no measured rect
     }
   };
 
@@ -5222,6 +5222,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             entries={cardActionEntries(menuCards, cardActionContext)}
             columns={board.columns}
             members={board.members}
+            moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
             reorder={menuCards.length === 1 ? [
               ...reorderChoices(cellOrderOf(board.cards, menuCards[0], filteredCardIds, board.columns.find((c) => c.id === menuCards[0].column))),
               ...subColumnChoices(subColumnNeighbors(menuCards[0], board.columns)),
