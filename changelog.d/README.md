@@ -35,6 +35,12 @@ previously export → import round-trips silently dropped all timeline data (#43
 Multiple bullets in one file are fine when they belong to the same logical
 change. Use one file per issue/topic, not one file per bullet.
 
+Put placeholders and anything else in angle brackets in backticks:
+`` "Card summary: `<title>`" ``, not `"Card summary: <title>"`. The text ships
+verbatim as the GitLab Release body, and GitLab reads a bare `<title>` as an
+HTML tag that hides the rest of the page. `changelog-check` refuses it
+(`scripts/check-changelog-markup.sh`, #2991).
+
 ## What happens at release time
 
 `scripts/assemble-changelog.sh` collects all fragments, groups them by type,

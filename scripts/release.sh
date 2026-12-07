@@ -428,6 +428,12 @@ resolve_release_summary() {
       echo "Error: summary file '${file}' has a '---' line; the release tooling strips those from some bodies and not others. Remove it (use a blank line or a bold heading instead)." >&2
       return 1
     fi
+    # A bare <placeholder> is read as HTML by GitLab and hides the rest of the
+    # Release body (#2991). Fragments are checked in CI; the summary never is.
+    if ! bash "$(dirname "${BASH_SOURCE[0]}")/check-changelog-markup.sh" "$file" >&2; then
+      echo "Error: summary file '${file}' has a bare HTML tag (above); wrap it in backticks." >&2
+      return 1
+    fi
     printf '%s\n' "$text"
     return 0
   fi
@@ -781,6 +787,10 @@ dependencies:
   _sum_case "summary: missing file is refused" 1 "" 1.2.0 "$tmp/nope.md"
   _sum_case "summary: empty file is refused" 1 "" 1.2.0 "$tmp/sum-empty.md"
   _sum_case "summary: whitespace-only file is refused" 1 "" 1.2.0 "$tmp/sum-blank.md"
+  printf '%s\n' '### Highlights' '' '- Card summary: <title>' > "$tmp/sum-tag.md"
+  printf '%s\n' '### Highlights' '' '- Card summary: `<title>`' > "$tmp/sum-tag-ok.md"
+  _sum_case "summary: a bare HTML tag is refused (#2991)" 1 "" 1.2.0 "$tmp/sum-tag.md"
+  _sum_case "summary: a backticked placeholder is kept" 0 "$(cat "$tmp/sum-tag-ok.md")" 1.2.0 "$tmp/sum-tag-ok.md"
   _sum_case "summary: empty file is refused for a patch too" 1 "" 1.1.1 "$tmp/sum-empty.md"
   if [[ "$(RELEASE_SKIP_SUMMARY=1 resolve_release_summary 1.2.0 "" 2>/dev/null; echo "rc=$?")" == "rc=0" ]]; then
     echo "SELF-TEST OK: summary: RELEASE_SKIP_SUMMARY=1 bypasses the stable-feature requirement"

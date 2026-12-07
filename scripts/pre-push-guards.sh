@@ -64,6 +64,8 @@ GUARDS=(
 # Members of the folded lint-selftests-alpine job (#2523); each row is that member's read-set.
 "gate-selftest-parity${TAB}lint-selftests-alpine:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/)${TAB}bash scripts/check-gate-selftest-parity.sh --self-test ;; bash scripts/check-gate-selftest-parity.sh"
 "pipefail-grep-q${TAB}lint-selftests-alpine:subset${TAB}(\\.sh$|^scripts/wt$|^\\.gitlab-ci\\.yml$|^\\.gitlab/.*\\.yml$)${TAB}bash scripts/check-pipefail-grep-q.sh --self-test ;; bash scripts/check-pipefail-grep-q.sh"
+# changelog-check runs on every MR; the markup check reads only the release-note files.
+"changelog-markup${TAB}changelog-check${TAB}^(CHANGELOG\\.md$|changelog\\.d/|scripts/check-changelog-markup\\.sh$)${TAB}bash scripts/check-changelog-markup.sh --self-test ;; bash scripts/check-changelog-markup.sh"
 "skill-positionals${TAB}lint-selftests-alpine:subset${TAB}^(\\.claude/skills/.*SKILL\\.md$|\\.claude/commands/.*\\.md$|scripts/check-skill-positionals\\.sh$)${TAB}bash scripts/check-skill-positionals.sh --self-test ;; bash scripts/check-skill-positionals.sh"
 )
 

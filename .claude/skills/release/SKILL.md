@@ -196,7 +196,10 @@ Use `###` or bold headings only inside the summary, never `##`: it lands between
 `## [X.Y.0]` heading and `### Added`, and `docs/changelog.md` includes `CHANGELOG.md` verbatim,
 so an H2 would become a stray top-level docs section. A line starting `## [` is refused by
 `release.sh` outright (it would truncate the notes), and so is a `---` divider line (the release bodies
-would differ).
+would differ), and a bare HTML tag such as a `<title>` placeholder (GitLab reads it as HTML and
+hides the rest of the Release body; put it in backticks, #2991). Fragments get the same check in
+`changelog-check`; when showing the notes in Step 1c-iii, run
+`scripts/check-changelog-markup.sh` if any fragment was edited after its MR merged.
 
 Write the approved text to a file outside the repo tree (scratchpad), for example
 `$TMPDIR/release-summary-{version}.md`. It becomes the opening of the dated `CHANGELOG.md`
