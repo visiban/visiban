@@ -49,7 +49,9 @@ describe('LazyAnalyticsView (#2829)', () => {
     await waitFor(() => expect(status).toHaveTextContent('Loading Analytics…'))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     expect(screen.getByRole('status')).toBe(status)
-    expect(status).toBeEmptyDOMElement()
+    // PendingCue clears the text from a passive-effect cleanup, one flush after the view mounts, so
+    // findByTestId can resolve first. Wait for it: an immediate assertion failed about 1 run in 3.
+    await waitFor(() => expect(status).toBeEmptyDOMElement())
   })
 
   it('shows an alert with Retry when the chunk fails, and Retry loads the view', async () => {
