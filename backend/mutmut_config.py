@@ -883,10 +883,10 @@ def _self_test(ci_file: Path | None) -> int:
             )
         if not (BACKEND / target.path).is_file():
             problems.append(f"{target.name}: {target.path} does not exist")
-        elif not (BACKEND / target.path).read_bytes().endswith(b"\n"):
+            continue
+        if not (BACKEND / target.path).read_bytes().endswith(b"\n"):
             # The truncated-.bak rule (#2948) relies on every target ending in a newline.
             problems.append(f"{target.name}: {target.path} must end with a newline")
-            continue
         problems += [
             f"{target.name}: test file {TESTS_DIR}{t} does not exist"
             for t in target.tests
