@@ -40,3 +40,13 @@ export function inProgressCount(
   const counted = new Set(columns.filter((c) => !c.is_done && c.position >= anchor.position).map((c) => c.id));
   return (cards ?? []).reduce((n, card) => (!card.archived_at && counted.has(card.column) ? n + 1 : n), 0);
 }
+
+/**
+ * The "{N} cards are in progress past it." line of the commitment popover (#2931). Zero reads "No cards", one is singular,
+ * so the sentence never says "0 cards" or "1 cards".
+ */
+export function inProgressSentence(n: number): string {
+  if (n === 0) return "No cards are in progress past it.";
+  if (n === 1) return "1 card is in progress past it.";
+  return `${n} cards are in progress past it.`;
+}

@@ -5,9 +5,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
-import type { BoardFull, Column, User } from '../types'
+import type { BoardFull, Card, Column, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 
@@ -98,8 +99,11 @@ vi.mock('../components/Board/AddColumnModal', () => ({
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
   default: () => <div data-testid="add-swimlane-modal" />,
 }))
+// Exposes the deep-link props "Change in board settings" sets (#2931).
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: () => <div data-testid="settings-modal" />,
+  default: ({ initialTab, initialSetting }: { initialTab?: string; initialSetting?: string }) => (
+    <div data-testid="settings-modal" data-initial-tab={initialTab ?? ''} data-initial-setting={initialSetting ?? ''} />
+  ),
 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
@@ -313,5 +317,75 @@ describe('BoardView — commitment bar wiring (#2931)', () => {
     renderBoard({ commitment_column_uid: 'coluid000012' })
     expect(headerBarIndexes()).toEqual([2])
     expect(laneIndexes()).toEqual(['2', '2'])
+  })
+})
+
+const card = (id: number, column: number, extra: Partial<Card> = {}): Card => ({
+  id, uid: `carduid0000${id}`, column, swimlane: 20, title: `Card ${id}`,
+  description: '', priority: 'medium', assignee: null, labels: [], due_date: null, weight: 1, position: id,
+  created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+  created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null,
+  attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+  ...extra,
+} as Card)
+// Col 10 (before), 11 (the point), 12 (past it), 13 (done).
+const CARDS = [card(1, 10), card(2, 11), card(3, 11), card(4, 12), card(5, 13)]
+const GLYPH = 'About the commitment point'
+
+describe('BoardView — commitment glyph button wiring (#2931)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+  })
+
+  it('only the commitment column header carries the glyph button', () => {
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    expect(screen.getAllByRole('button', { name: GLYPH })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^Col 11 ?, commitment point\. Cycle time and age start here\.$/ })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['unset', null],
+    ['stale (deleted)', 'coluid999999'],
+    ['a done column', 'coluid000013'],
+  ])('draws no glyph button when the point is %s', (_label, uid) => {
+    renderBoard({ commitment_column_uid: uid, cards: CARDS })
+    expect(screen.queryByRole('button', { name: GLYPH })).not.toBeInTheDocument()
+    expect(screen.queryByText(/commitment point\. Cycle time/)).not.toBeInTheDocument()
+  })
+
+  it('draws no glyph button when the viewer hid the commitment column', () => {
+    localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenColumnIds: [11] }))
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    expect(screen.queryByRole('button', { name: GLYPH })).not.toBeInTheDocument()
+  })
+
+  it('the popover counts cards at or past the point and not done, from the unfiltered board', async () => {
+    const user = userEvent.setup()
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    await user.click(screen.getByRole('button', { name: GLYPH }))
+    const dialog = screen.getByRole('dialog', { name: 'Commitment point' })
+    // Cards 2, 3 (at the point) and 4 (past it); not 1 (before) or 5 (done).
+    expect(within(dialog).getByText('3 cards are in progress past it.')).toBeInTheDocument()
+    expect(within(dialog).getByText(/when a card reaches/).textContent).toContain('Col 11')
+  })
+
+  it('an admin\'s "Change in board settings" opens Rules & limits with the select highlighted', async () => {
+    const user = userEvent.setup()
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    await user.click(screen.getByRole('button', { name: GLYPH }))
+    await user.click(screen.getByRole('button', { name: 'Change in board settings' }))
+    const modal = screen.getByTestId('settings-modal')
+    expect(modal).toHaveAttribute('data-initial-tab', 'rules')
+    expect(modal).toHaveAttribute('data-initial-setting', 'Cycle time starts at')
+  })
+
+  it('a viewer gets the popover without "Change in board settings"', async () => {
+    const user = userEvent.setup()
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS, current_user_role: 'viewer', members: [{ id: 1, user: fakeUser, role: 'viewer', is_moderator: false, joined_at: '' }] })
+    await user.click(screen.getByRole('button', { name: GLYPH }))
+    const dialog = screen.getByRole('dialog', { name: 'Commitment point' })
+    expect(within(dialog).queryByRole('button', { name: 'Change in board settings' })).not.toBeInTheDocument()
   })
 })

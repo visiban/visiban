@@ -15,6 +15,12 @@ import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { columnStatSentence, columnTooltipLines } from "../../utils/columnTooltip";
+import Tooltip from "../Common/Tooltip";
+import CommitmentGlyph from "./CommitmentGlyph";
+import CommitmentPopover from "./CommitmentPopover";
+
+/** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
+const COMMITMENT_SR_SUFFIX = ", commitment point. Cycle time and age start here.";
 
 const ADD_ICON = (
   <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
@@ -63,9 +69,19 @@ interface Props {
    * calls `onAddCard()` directly.
    */
   addCardLanes?: { id: number; name: string; color: string; collapsed: boolean }[];
+  /**
+   * #2931 — this column is the board's commitment point (BoardView resolves it from the FULL column
+   * list; unset, stale, done or hidden passes false). Draws the start-gate glyph button, which opens
+   * the commitment popover, and the sr-only heading suffix.
+   */
+  isCommitmentPoint?: boolean;
+  /** #2931 — `commitmentInProgress`, counted once by BoardView with `inProgressCount`; the popover's "{N} cards" line. */
+  commitmentInProgress?: number;
+  /** #2931 — opens Board settings › Rules & limits with "Cycle time starts at" highlighted. Admins only (`isAdmin && !demoMode`). */
+  onOpenCommitmentSetting?: () => void;
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -79,6 +95,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // added again. Adjusted during render, so no stale frame is committed.
   if (!hasPolicy && policyRect !== null) setPolicyRect(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
+  // #2931 — the commitment popover's anchor, null while closed. Cleared during render when the column
+  // stops being the commitment point (changed over the socket), like the policy popover above.
+  const [commitmentRect, setCommitmentRect] = useState<DOMRect | null>(null);
+  const commitmentTriggerRef = useRef<HTMLButtonElement>(null);
+  if (!isCommitmentPoint && commitmentRect !== null) setCommitmentRect(null);
+  const closeCommitment = useCallback(() => setCommitmentRect(null), []);
   const [renaming, setRenaming] = useState(false);
   // Full name shown (wrapped) while the name has keyboard focus or a tap toggled it: `title` is hover-only (#2646).
   const [nameShown, setNameShown] = useState(false);
@@ -218,6 +240,41 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements],
   );
 
+  // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
+  // slot of the collapsed one. 24px target (WCAG 2.5.8, like the header's "+"); negative margins keep
+  // it from adding height (expanded) or width (collapsed). The tooltip steps aside while the popover is open.
+  const commitmentButton = (compact: boolean) => (
+    <Tooltip content="Commitment point: cycle time and age start here" disabled={commitmentRect !== null}>
+      <button
+        ref={commitmentTriggerRef}
+        type="button"
+        aria-label="About the commitment point"
+        aria-haspopup="dialog"
+        aria-expanded={commitmentRect !== null}
+        data-testid="commitment-glyph-button"
+        onClick={(e) => {
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          setCommitmentRect((prev) => (prev ? null : rect));
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={`${compact ? "relative z-[1] -mx-1.5" : "-my-0.5"} shrink-0 w-6 h-6 flex items-center justify-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+      >
+        <CommitmentGlyph size={compact ? 12 : 14} />
+      </button>
+    </Tooltip>
+  );
+  const commitmentPopover = isCommitmentPoint && commitmentRect && (
+    <CommitmentPopover
+      columnName={column.name}
+      inProgress={commitmentInProgress}
+      anchorRect={commitmentRect}
+      triggerRef={commitmentTriggerRef}
+      onDismiss={closeCommitment}
+      onChangeSetting={onOpenCommitmentSetting}
+    />
+  );
+
   // Hidden by view prefs — render a narrow stub matching hidden cell width
   if (hidden) {
     return (
@@ -234,11 +291,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
 
   if (collapsed) {
     return (
-      // No role on the strip (#2839): it holds the admin drag handle (dnd-kit's role="button",
-      // tabindex=0), and a role="button" container may not hold a focusable control (axe
-      // `nested-interactive`, WCAG 4.1.2; the card's fix is #2560). The Expand control is a real
-      // <button> stretched over the strip (sibling of the handle, which sits above it), so a click
-      // anywhere on the strip and Enter/Space on the focused control both expand.
+      <>
+      {/* No role on the strip (#2839): it holds the admin drag handle (dnd-kit's role="button",
+          tabindex=0), and a role="button" container may not hold a focusable control (axe
+          `nested-interactive`, WCAG 4.1.2; the card's fix is #2560). The Expand control is a real
+          <button> stretched over the strip (sibling of the handle, which sits above it), so a click
+          anywhere on the strip and Enter/Space on the focused control both expand. The commitment
+          glyph button (#2931) sits above it the same way. */}
       <div
         ref={setNodeRef}
         style={style}
@@ -289,7 +348,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         >
           {cardCount}
         </span>
-        {overWip || overWeight ? (
+        {/* #2931 — the commitment column's glyph button takes the status-glyph slot; the state it displaces
+            stays in the Expand button's name and title. */}
+        {isCommitmentPoint ? (
+          commitmentButton(true)
+        ) : overWip || overWeight ? (
           <span aria-hidden="true" className="text-xs leading-4 text-warning-on-tint pointer-events-none">⚠</span>
         ) : entryLine ? (
           <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
@@ -297,6 +360,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
         ) : null}
       </div>
+      {commitmentPopover}
+      </>
     );
   }
 
@@ -370,6 +435,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
               >
                 {column.name}
+                {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
               </button>
             ) : (
               // One line, truncated (#2926): focus (keyboard) and hover show the full name and stats in the
@@ -383,6 +449,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 {column.name}
+                {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
               </span>
             )
           )}
@@ -397,6 +464,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             )}
             </div>
           )}
+          {isCommitmentPoint && commitmentButton(false)}
           {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
@@ -577,6 +645,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setEditTab("policy"); } : undefined}
         />
       )}
+
+      {commitmentPopover}
 
       {isAdmin && editTab && (
         <EditColumnModal
