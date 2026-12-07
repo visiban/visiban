@@ -424,7 +424,7 @@ describe('BoardView — commitment glyph button wiring (#2931)', () => {
   })
 })
 
-describe('BoardView — in-progress stats segment (#2952)', () => {
+describe('BoardView — toolbar in-progress segment (#2952)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockSearchParams = new URLSearchParams()
@@ -433,7 +433,7 @@ describe('BoardView — in-progress stats segment (#2952)', () => {
 
   const segment = () => screen.queryByTestId('board-in-progress')
 
-  it('the stats line and the popover show the SAME number, from one board', async () => {
+  it('the toolbar count status and the popover show the SAME number, from one board', async () => {
     const user = userEvent.setup()
     renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
     expect(segment()).toHaveTextContent('3 in progress')

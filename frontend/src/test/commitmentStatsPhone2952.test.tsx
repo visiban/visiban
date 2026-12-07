@@ -1,5 +1,5 @@
 /**
- * Commitment point slice 2 (#2952): the stats-line segment on ShowChips and the phone board's
+ * Commitment point slice 2 (#2952): the toolbar count status's in-progress segment and the phone board's
  * commitment chip, "Clock starts here" and its bottom sheet.
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -14,26 +14,14 @@ vi.mock('../api/boards', () => ({ patchSwimlane: vi.fn(), getSwimlaneDefaultTeam
 
 const counts = { all: 3, overdue: 0, stale: 0, due_soon: 0 }
 
-describe('ShowChips stats line (#2952)', () => {
-  const chips = (inProgress?: number | null) =>
-    render(<ShowChips active="all" counts={counts} onChange={() => {}} columnCount={3} laneCount={2} cardCount={3} inProgress={inProgress} />)
-
-  it('ends with "· N in progress" and a decorative glyph when a point is set', () => {
-    chips(20)
-    const totals = screen.getByTestId('board-totals')
-    expect(totals.textContent).toBe('2 swimlanes · 3 columns · 3 cards · 20 in progress')
-    expect(totals.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  it('zero is "0 in progress"', () => {
-    chips(0)
-    expect(screen.getByTestId('board-totals').textContent).toContain('· 0 in progress')
-  })
-
-  it.each([[null], [undefined]])('is absent when the value is %s', (v) => {
-    chips(v)
-    expect(screen.queryByTestId('board-in-progress')).not.toBeInTheDocument()
+describe('ShowChips totals line (#2952)', () => {
+  // The totals line is hidden on phones and ShowChips only renders there, so it carries no
+  // in-progress count; the count lives in the desktop toolbar's BoardCountStatus.
+  it('renders no in-progress text', () => {
+    render(<ShowChips active="all" counts={counts} onChange={() => {}} columnCount={3} laneCount={2} cardCount={3} phone />)
     expect(screen.getByTestId('board-totals').textContent).toBe('2 swimlanes · 3 columns · 3 cards')
+    expect(screen.queryByTestId('board-in-progress')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/in progress/i)
   })
 })
 
@@ -98,6 +86,12 @@ describe('PhoneBoard commitment chip (#2952)', () => {
     expect(screen.getAllByTestId('phone-commitment-bar')).toHaveLength(1)
     expect(screen.getAllByTestId('commitment-glyph')).toHaveLength(1) // Prospect is current: no sheet button glyph
     expect(screen.getByRole('tab', { name: 'Prospect, 1 card' })).toBeInTheDocument()
+  })
+
+  it('shows no in-progress count on the phone board (no design places one yet)', () => {
+    setup()
+    expect(screen.queryByTestId('board-in-progress')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/in progress/i)
   })
 
   it('has no nested interactive element inside any tab', () => {

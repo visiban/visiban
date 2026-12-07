@@ -28,8 +28,6 @@ interface Props {
   onToggleLanes?: () => void;
   /** Phone width (#2277): one row that scrolls sideways inside itself, 44px targets. */
   phone?: boolean;
-  /** #2952: cards in progress at or past the commitment point (BoardView's `commitmentInProgress`); `null`/absent: no point set, no segment. */
-  inProgress?: number | null;
 }
 
 /**
@@ -41,7 +39,7 @@ interface Props {
  * same state as the View menu items; its label, not a pressed state, carries
  * what a click will do, so it is never announced as a toggle with a stale name.
  */
-export default function ShowChips({ active, counts, onChange, columnCount, laneCount, cardCount, allLanesCollapsed = false, onToggleLanes, phone = false, inProgress = null }: Props) {
+export default function ShowChips({ active, counts, onChange, columnCount, laneCount, cardCount, allLanesCollapsed = false, onToggleLanes, phone = false }: Props) {
   // Live-region message for the lane toggle (#2321). Set on click from the state the
   // click is leaving, so the announcement names the action just taken; the region is
   // always mounted so screen readers register it before the text changes.
@@ -92,7 +90,6 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
       <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{laneAnnouncement}</span>
       <span className={`text-xs text-fg-secondary ${phone ? "hidden" : ""}`} data-testid="board-totals">
         {plural(laneCount, "swimlane", "swimlanes")} · {plural(columnCount, "column", "columns")} · {plural(cardCount, "card", "cards")}
-        {inProgress !== null && <InProgressSegment n={inProgress} />}
       </span>
       {onToggleLanes && laneCount > 0 && (
         <button

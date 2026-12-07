@@ -4794,7 +4794,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           allLanesCollapsed={allLanesCollapsed}
           onToggleLanes={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes}
           phone={isPhone}
-          inProgress={commitmentInProgress}
         />
       )}
 
