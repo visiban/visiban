@@ -188,9 +188,16 @@ test('the parent board keeps its scroll and filters across Open board and back, 
   // Opening the sheet may itself scroll the board (the highlighted card is brought into view): compare against what Open board saw.
   const before = await scroller.evaluate((el) => ({ top: el.scrollTop, left: el.scrollLeft }))
   expect(before.left).toBeGreaterThan(0)
+  // O is bound on the well, and the row click focuses it from an effect: wait for that focus, or on a loaded
+  // runner the key lands on the row and nothing navigates.
+  await expect(page.getByTestId('child-board-preview')).toBeFocused()
   await page.keyboard.press('o')
-  await expect(page).toHaveURL(/\/boards\/7\?card=10&from_parent=\d+/)
+  // The board reads `card` and `from_parent` once and strips them (BoardView), and since the seeded first paint
+  // (#2749) that can happen before a URL poll sees them. Assert what they produce instead: the child board, the
+  // card's sheet, and the "‹ parent" link that only `from_parent` renders.
+  await expect(page).toHaveURL(/\/boards\/7(\?|$)/)
   await expect(page.getByText('Firewall review').first()).toBeVisible()
+  await expect(page.getByTestId('back-to-parent')).toBeVisible()
   // Open board revalidates in the background (#2749); let that read land before using the sheet, so the header
   // is stable when clicked (no `force`). A slow machine adds the socket's first-open resync (#1968), a third read.
   await expect.poll(() => counts.full).toBeGreaterThanOrEqual(2)

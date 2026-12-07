@@ -1081,6 +1081,8 @@ class CommentAddedNotificationTests(TestCase):
         # bulk INSERT, regardless of how many watchers there are. Pin the whole
         # request so a per-watcher query shows up as a failure.
         card_one = self._card(created_by=self.creator, assignee=None)
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         # Warm-up: the first request of a test fills process-level caches.
         self.assertEqual(self._post_comment(card=card_one).status_code, 201)
         with CaptureQueriesContext(connection) as one_watcher:

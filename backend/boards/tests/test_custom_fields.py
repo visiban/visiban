@@ -30,7 +30,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from accounts.models import get_maintenance_state
+from boards.tests.query_budget import warm_maintenance_state
 from boards import hooks
 from boards.models import (
     BoardMembership, Card, CustomFieldDefinition, CustomFieldValue,
@@ -1069,8 +1069,10 @@ class CustomFieldQueryCountTests(CustomFieldTestBase):
         # test in the same pytest-split shard can evict that entry (LocMem culls
         # past 300 keys), which would add site_settings queries to whichever
         # measurement lands first and break the exact-delta assertion. Prime it
-        # here so the count depends only on the write path under test.
-        get_maintenance_state()
+        # here so the count depends only on the write path under test. The
+        # helper also creates the site_settings row, so a miss is one SELECT,
+        # not get_or_create's four (#2982).
+        warm_maintenance_state()
         with CaptureQueriesContext(connection) as ctx:
             r = self._set_values([{"field_definition": definition.id, "value": value}])
             self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)

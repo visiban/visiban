@@ -80,6 +80,8 @@ for (const role of ['admin', 'member'] as const) {
     test('the kebab menu items are 44px tall', async ({ page }) => {
       await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
       const items = page.getByRole('menuitem')
+      // count() does not wait: on a loaded runner it ran before the menu rendered and read 0.
+      await expect(items.first()).toBeVisible()
       const n = await items.count()
       expect(n).toBeGreaterThan(0)
       for (let i = 0; i < n; i++) expect((await items.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44)
