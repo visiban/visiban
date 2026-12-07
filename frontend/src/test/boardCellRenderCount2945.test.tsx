@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { Profiler, useState, type ReactNode } from 'react'
+import { Profiler, memo, useState } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import { readFileSync } from 'node:fs'
 import BoardCell, { type CellDrag } from '../components/Board/BoardCell'
@@ -25,25 +25,30 @@ const NO_CARDS: never[] = []
 let commits: Record<number, number> = {}
 let setOver: (id: string | null) => void = () => {}
 
-function Harness({ children }: { children?: ReactNode }) {
+// Memoized like SwimlaneRow's cell wrapper, so the Profiler fires only when the cell itself commits
+// (a Profiler re-renders, and reports, whenever its parent hands it a new element).
+const Probe = memo(function Probe({ column, over, forecast }: { column: Column; over: string | null; forecast?: TrippedLimit }) {
+  return (
+    <Profiler id={String(column.id)} onRender={() => { commits[column.id] = (commits[column.id] ?? 0) + 1 }}>
+      <BoardCell
+        column={column} swimlane={lane} cards={NO_CARDS} boardId={1} canEdit closeEditorOnEnter={false}
+        filteredCardIds={null} selectedCardIds={NO_SELECTION} onToggleCardSelection={noop}
+        onCardClick={noop} onCardAdded={noop}
+        drag={DRAG} dragOverId={over} forecast={forecast}
+      />
+    </Profiler>
+  )
+})
+
+function Harness() {
   const [overId, setOverId] = useState<string | null>(null)
   setOver = setOverId
   return (
     <DndContext>
       {columns.map((column) => {
         const id = `cell:${column.id}:${lane.id}`
-        return (
-          <Profiler key={column.id} id={String(column.id)} onRender={() => { commits[column.id] = (commits[column.id] ?? 0) + 1 }}>
-            <BoardCell
-              column={column} swimlane={lane} cards={NO_CARDS} boardId={1} canEdit closeEditorOnEnter={false}
-              filteredCardIds={null} selectedCardIds={NO_SELECTION} onToggleCardSelection={noop}
-              onCardClick={noop} onCardAdded={noop}
-              drag={DRAG} dragOverId={overId === id ? overId : null} forecast={column.id === 3 ? tripped : undefined}
-            />
-          </Profiler>
-        )
+        return <Probe key={column.id} column={column} over={overId === id ? overId : null} forecast={column.id === 3 ? tripped : undefined} />
       })}
-      {children}
     </DndContext>
   )
 }
