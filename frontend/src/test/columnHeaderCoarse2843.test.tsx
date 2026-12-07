@@ -149,8 +149,13 @@ describe('ColumnHeader touch layout (#2843)', () => {
     await openKebab(user)
     const item = screen.getByRole('menuitem', { name: 'Collapse column' })
     item.focus()
-    rerender(<ColumnHeader {...props} onToggleCollapse={() => {}} />)
+    const fresh = vi.fn()
+    rerender(<ColumnHeader {...props} onToggleCollapse={fresh} />)
     expect(item).toHaveFocus()
+    await user.click(item)
+    // The menu memo omits onToggleCollapse; the ref must route the call to the latest callback.
+    expect(fresh).toHaveBeenCalledTimes(1)
+    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
   })
 
   it('a policy cleared while the popover is open closes it and the menu offers Add policy…', async () => {

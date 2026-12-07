@@ -76,7 +76,7 @@ The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow 
 
 ## Collapsed columns
 
-Click the chevron at the left of a column header (it appears on hover and on keyboard focus) to collapse the column to a narrow vertical strip. When collapsed:
+Click the chevron at the left of a column header (it appears on hover and on keyboard focus) to collapse the column to a narrow vertical strip. On a touch screen, open the column's ⋮ menu and choose **Collapse column** instead. When collapsed:
 
 - The column spans the full board height across all swimlanes.
 - Each swimlane cell shows the card count for that specific swimlane.
@@ -97,7 +97,7 @@ Columns represent pipeline stages. Each column has:
 - **Intake column note <span class="vb-version" title="Added in 1.3">1.3+</span>** — the board's first column that is not done is its intake column, where new work arrives. Its **Edit settings** shows a short note under the **Done column** setting: Analytics never names that column as the bottleneck, because a growing queue there is demand, not a hold-up. It still appears in cumulative flow, WIP, WIP age, dwell, and cycle-time. **More** explains why and links to [how the bottleneck is chosen](analytics.md#bottleneck). The role follows position: reordering columns, or adding a not-done column to the left of the intake column, moves it to the new first not-done column. **Add Column** tells you when the new column will take over the role.
 - **Not named as the bottleneck checkbox <span class="vb-version" title="Added in 1.3">1.3+</span>** — on the intake column, **Edit settings** also shows a checked, grayed-out **Not named as the bottleneck** checkbox in the **Analytics behavior** section. It is informational and cannot be changed; it moves with the intake role.
 - **Done column More <span class="vb-version" title="Added in 1.3">1.3+</span>** — a Done column's **Count as completed** checkbox has a **More** disclosure: completion feeds throughput, lead time, and cycle time, while dwell time and the heatmap skip that column.
-- **Policy <span class="vb-version" title="Added in 1.3">1.3+</span>** — the column's entry criteria and definition of done, shown from a **Policy** button in its header. See [Column Policies](column-policies.md).
+- **Policy <span class="vb-version" title="Added in 1.3">1.3+</span>** — the column's entry criteria and definition of done, shown from a **Policy** button in its header (on a touch screen, the column's ⋮ menu, then **Column policy**). See [Column Policies](column-policies.md).
 
 **Managing a column:**
 
