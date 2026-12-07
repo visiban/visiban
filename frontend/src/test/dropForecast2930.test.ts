@@ -167,12 +167,23 @@ describe('summarizeForecast and the pickup clause', () => {
 
   it('counts swimlanes, and columns and swimlanes together', () => {
     // Every cell refused but the origin: whole columns cover it, no lane is left to count.
-    expect(clause(mapOf([[1, 20], [2, 20], [3, 20], [2, 10], [3, 10]]))).toBe(' 3 columns will refuse it.')
+    // The origin column's one other cell is just lane 20, so it is not a third column.
+    expect(clause(mapOf([[1, 20], [2, 20], [3, 20], [2, 10], [3, 10]]))).toBe(' 2 columns and 1 swimlane will refuse it.')
     const L3 = [{ id: 10 }, { id: 20 }, { id: 30 }]
     const both = mapOf([[2, 10], [2, 20], [2, 30], [3, 10], [3, 20], [3, 30], [1, 20]])
     expect(forecastPickupClause(summarizeForecast(both, C, L3, origin), both, false)).toBe(' 2 columns and 1 swimlane will refuse it.')
     const map = mapOf([[2, 10], [3, 10], [1, 20], [2, 20], [3, 20]])
     expect(forecastPickupClause(summarizeForecast(map, C, L3, origin), map, false)).toBe(' 2 swimlanes will refuse it.')
+  })
+
+  it('a two-lane board reports one refusing lane as 1 swimlane, never also a column', () => {
+    expect(clause(mapOf([[1, 20], [2, 20], [3, 20]]))).toBe(' 1 swimlane will refuse it.')
+    expect(summarizeForecast(mapOf([[1, 20], [2, 20], [3, 20]]), C, L, origin)).toEqual({ columns: 0, lanes: 1, cells: 0, refusedCellCount: 3 })
+  })
+
+  it('a two-lane board reports one refusing column as 1 column', () => {
+    expect(clause(mapOf([[2, 10], [2, 20]]))).toBe(' 1 column will refuse it.')
+    expect(summarizeForecast(mapOf([[2, 10], [2, 20]]), C, L, origin)).toEqual({ columns: 1, lanes: 0, cells: 0, refusedCellCount: 2 })
   })
 
   it('any leftover cell switches the whole count to cells', () => {

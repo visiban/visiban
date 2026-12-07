@@ -60,7 +60,7 @@ The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow 
 
 - **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
 - The **connection status**, placed before Activity. A healthy connection is a quiet dot; on a phone it is drawn only when the connection is not healthy
-- **Activity**, then **Export** and **Settings** where you are allowed to use them
+- **Activity**, then **Export** and **Settings** where you are allowed to use them (on a phone these two are items in the overflow menu instead)
 - The overflow menu (`...`), which ends the row
 
 **Tier 2** holds the controls of the tab you are on. On the Board tab these are:

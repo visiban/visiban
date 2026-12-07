@@ -88,15 +88,37 @@ export function summarizeForecast(
 ): ForecastSummary {
   const isOrigin = (c: number, l: number) => origin !== null && origin.column === c && origin.swimlane === l;
   const refused = (c: number, l: number) => forecast.has(forecastKey(c, l));
+  // A lane is "full" when it has a refused cell and every drawn cell in it
+  // (the origin aside) refuses. Computed first so a column with a single
+  // non-origin cell (the card's own column on a two-lane board) is not
+  // double counted as a column when that cell is just a refusing lane.
+  const rawFullLane = (lane: number) => {
+    let any = false;
+    for (const col of columns) {
+      if (isOrigin(col.id, lane)) continue;
+      if (!refused(col.id, lane)) return false;
+      any = true;
+    }
+    return any;
+  };
+  const rawFullLanes = new Set(lanes.filter((l) => rawFullLane(l.id)).map((l) => l.id));
   const fullColumns = new Set<number>();
   for (const col of columns) {
     let any = false;
     let all = true;
+    let drawn = 0;
+    let outsideFullLane = false;
     for (const lane of lanes) {
       if (isOrigin(col.id, lane.id)) continue;
-      if (refused(col.id, lane.id)) any = true; else all = false;
+      drawn += 1;
+      if (refused(col.id, lane.id)) {
+        any = true;
+        if (!rawFullLanes.has(lane.id)) outsideFullLane = true;
+      } else all = false;
     }
-    if (any && all) fullColumns.add(col.id);
+    if (!(any && all)) continue;
+    if (drawn <= 1 && !outsideFullLane) continue;
+    fullColumns.add(col.id);
   }
   const fullLanes = new Set<number>();
   for (const lane of lanes) {

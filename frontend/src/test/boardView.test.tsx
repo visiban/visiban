@@ -5896,5 +5896,14 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       expect(reorderSwimlanes).toHaveBeenCalledWith([20, 30, 21, 22])
       mockCreatedLane = null
     })
+
+    it('a lane drag that ends over a cell commits to that cell\'s lane (#2885)', async () => {
+      setup('')
+      const { saveBoardOrder } = await import('../api/boards')
+      vi.mocked(saveBoardOrder).mockClear()
+      const endOnCell = { active: { id: 'swim:20', data: { current: {} }, rect: { current: { translated: null, initial: null } } }, over: { id: 'cell:10:22', data: { current: {} }, rect: {} }, delta: { x: 0, y: 0 } } as unknown as DragEndEvent
+      act(() => { capturedOnDragEnd!(endOnCell) })
+      await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 22, 20], [20, 21, 22], { reason: 'manual' }))
+    })
   })
 })
