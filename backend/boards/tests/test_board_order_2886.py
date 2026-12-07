@@ -88,6 +88,18 @@ class SortFieldNullTests(TestCase):
                 bcast.assert_not_called()
         self.assertFalse(BoardEvent.objects.filter(board_id=self.board.pk, event="swimlane.reordered").exists())
 
+    def test_member_sending_null_is_still_refused(self):
+        member = User.objects.create_user("member2886", "m2886@example.com", "pw")
+        BoardMembership.objects.create(board=self.board, user=member, role="member")
+        self.client.force_authenticate(member)
+        resp, bcast = self._post({
+            "order": list(reversed(self.ids)),
+            "board_order": {"reason": "sort", "sort_field": None, "card_filters": []},
+        })
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self._positions(), self.ids)
+        bcast.assert_not_called()
+
 
 class ParseBoardOrderNullTests(TestCase):
     def test_null_is_kept_for_sort(self):
