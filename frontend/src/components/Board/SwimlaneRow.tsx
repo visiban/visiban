@@ -373,7 +373,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
-      // #2940: inline on the one-line band; a long value truncates (its `title` carries the full text).
+      // #2940: inline on the one-line band; a long value truncates, and hovering, tabbing to or tapping it
+      // shows the full text (BandFieldReveal, #2943).
       singleLine
     />
   );

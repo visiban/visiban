@@ -124,6 +124,9 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     const fullTitle = adminOnly
       ? `${definition.name}: ${displayText} · Only board admins can see this`
       : `${definition.name}: ${displayText}`;
+    // #2943: on the one-line band the reveal's tooltip carries the full value, so the pieces inside
+    // the pair carry no native `title` of their own (a second tooltip on top of it, #2939).
+    const revealPath = band && !!singleLine && !wrapFull;
     const pair = (
       <>
         {adminOnly && <AdminOnlyFieldGlyph />}
@@ -140,7 +143,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           <CustomFieldLink value={value} variant="host" maxHostChars={wrapFull ? undefined : 20} stopPropagation />
         ) : multiEntries ? (
           // Up to three, wrapping: the row header is a narrow vertical column.
-          <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} />
+          <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} omitTitles={revealPath} />
         ) : colorKey ? (
           <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
         ) : (
@@ -152,7 +155,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     );
     // #2943: the one-line lane band (singleLine, not full) reveals a clipped value, or a hidden field
     // name, on hover, focus and tap; `title` alone reaches neither keyboard nor touch.
-    if (band && singleLine && !wrapFull) {
+    if (revealPath) {
       const staticClip = (!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3);
       return (
         <BandFieldReveal content={fullTitle} staticClip={staticClip} always={!!hideName && definition.field_type !== "checkbox"} className={spanClass}>

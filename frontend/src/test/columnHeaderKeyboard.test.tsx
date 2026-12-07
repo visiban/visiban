@@ -1,6 +1,6 @@
 import axe from 'axe-core'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateColumn } from '../api/boards'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -266,6 +266,18 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(nameBtn).toHaveAttribute('aria-describedby', tip.id)
     await user.tab()
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('#2939 — the admin tooltip ends with the "Click to rename" cue its dropped title gave; a non-admin\'s has none', () => {
+    renderHeader()
+    act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
+    const tip = screen.getByTestId('column-header-tooltip')
+    expect(tip.lastElementChild).toHaveTextContent('Click to rename')
+    cleanup()
+    renderHeader({ isAdmin: false })
+    act(() => screen.getByText('Backlog').focus())
+    expect(screen.getByTestId('column-header-tooltip')).toHaveTextContent('Backlog')
+    expect(screen.getByTestId('column-header-tooltip')).not.toHaveTextContent(/rename/i)
   })
 
   it('#2926 — hovering the line shows the tooltip', async () => {

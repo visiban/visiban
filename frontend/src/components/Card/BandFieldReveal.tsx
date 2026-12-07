@@ -47,31 +47,43 @@ export default function BandFieldReveal({ content, staticClip, always, className
   }, [measure, content]);
 
   const reveal = always || staticClip || measured;
-  const show = () => {
+  const show = useCallback(() => {
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
     setCoords({ top: r.bottom + 6, left: Math.max(8, r.left) });
-  };
+  }, []);
   // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelClose = () => { if (closeTimer.current) clearTimeout(closeTimer.current); closeTimer.current = null; };
   const hide = () => { cancelClose(); setCoords(null); };
   const hideSoon = () => { cancelClose(); closeTimer.current = setTimeout(() => setCoords(null), 150); };
   useEffect(() => cancelClose, []);
+  const open = coords !== null;
   useEffect(() => {
-    if (!coords) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setCoords(null); };
-    const close = () => setCoords(null);
+    // The tooltip is fixed, so a scroll or resize would strand it. While the pair holds focus it
+    // follows the pair: keyboard focus on a pair below the fold makes the browser scroll it into
+    // view, and that very scroll lands here just after `onFocus` opened the reveal, so closing would
+    // leave a focused pair with nothing to read. It closes once the pair has left the viewport. A
+    // reveal the pointer opened without focus (hover, or an iOS tap) closes, since the scroll has
+    // moved the pair out from under the pointer.
+    const follow = () => {
+      const el = ref.current;
+      if (!el || el !== document.activeElement) { setCoords(null); return; }
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) { setCoords(null); return; }
+      show();
+    };
     document.addEventListener("keydown", onKey);
-    // The tooltip is fixed, so a scroll or resize would strand it.
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
     return () => {
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
     };
-  }, [coords]);
+  }, [open, show]);
   useEffect(() => { if (!reveal) setCoords(null); }, [reveal]);
 
   return (

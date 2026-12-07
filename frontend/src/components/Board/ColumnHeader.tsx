@@ -134,7 +134,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // #2926 — what the one-line header abbreviates, for the tooltip and the screen-reader sentence.
   const tooltipId = `col-tip-${column.id}`;
   const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryLine?.text ?? null, entryUnmet };
-  const tooltipLines = columnTooltipLines(columnStats);
+  // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
+  const tooltipLines = isAdmin ? [...columnTooltipLines(columnStats), "Click to rename"] : columnTooltipLines(columnStats);
   const statSentence = columnStatSentence(columnStats);
 
   const startRenaming = () => {

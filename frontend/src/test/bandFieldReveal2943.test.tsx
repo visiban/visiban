@@ -90,12 +90,43 @@ describe('Band field reveal (#2943)', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
   })
 
-  it('a scroll hides it', () => {
+  it('a scroll closes a reveal the pointer opened without focus (hover, an iOS tap)', () => {
     band('x'.repeat(40))
     fireEvent.click(screen.getByTestId('band-field'))
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     fireEvent.scroll(window)
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('a scroll keeps a focused pair\'s reveal open: focusing a pair below the fold scrolls it into view', () => {
+    band('x'.repeat(40))
+    const pair = screen.getByTestId('band-field')
+    act(() => pair.focus())
+    const tip = screen.getByRole('tooltip')
+    fireEvent.scroll(window)
+    expect(screen.getByRole('tooltip')).toBe(tip)
+    expect(pair).toHaveAttribute('aria-describedby', tip.id)
+    fireEvent(window, new Event('resize'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('a scroll moves a focused pair\'s reveal with it, and closes it once the pair leaves the viewport', () => {
+    band('x'.repeat(40))
+    const pair = screen.getByTestId('band-field')
+    const rect = (top: number) => ({ top, bottom: top + 20, left: 40, right: 140, width: 100, height: 20, x: 40, y: top, toJSON: () => ({}) }) as DOMRect
+    const spy = vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue(rect(600))
+    try {
+      act(() => pair.focus())
+      spy.mockReturnValue(rect(200))
+      fireEvent.scroll(window)
+      expect(screen.getByRole('tooltip').style.top).toBe('226px')
+      spy.mockReturnValue(rect(-50))
+      fireEvent.scroll(window)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      expect(document.activeElement).toBe(pair)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
@@ -117,6 +148,31 @@ describe('Band field reveal (#2943)', () => {
   it('a checkbox keeps its name visible, so it needs no reveal when unclipped', () => {
     band('true', { definition: def({ field_type: 'checkbox', name: 'Signed' }), hideName: true })
     expect(screen.getByTestId('band-field')).not.toHaveAttribute('tabindex')
+  })
+
+  it('on the reveal path nothing inside the pair carries a native title, so one tooltip shows (#2939)', () => {
+    const ms = def({ field_type: 'multi_select', name: 'Tags', choices: ['alpha', 'beta', 'gamma', 'delta', 'epsilon'], choice_colors: { alpha: 'blue' } } as Partial<FieldDefinitionShape>)
+    band('["alpha","beta","gamma","delta","epsilon"]', { definition: ms })
+    let pair = screen.getByTestId('band-field')
+    expect(pair).toHaveTextContent('+2')
+    expect(pair.querySelectorAll('[title]')).toHaveLength(0)
+    expect(pair).not.toHaveAttribute('title')
+    cleanup()
+    band('https://' + 'very-long-subdomain-name.'.repeat(2) + 'example.com/path', { definition: def({ field_type: 'url', name: 'Spec' }) })
+    pair = screen.getByTestId('band-field')
+    expect(pair.querySelector('a')?.textContent).toMatch(/…$/)
+    expect(pair.querySelectorAll('[title]')).toHaveLength(0)
+    expect(pair).not.toHaveAttribute('title')
+  })
+
+  it('off the reveal path the multi-select chips and "+N" keep their titles', () => {
+    const ms = def({ field_type: 'multi_select', name: 'Tags', choices: ['alpha', 'beta', 'gamma', 'delta', 'epsilon'] } as Partial<FieldDefinitionShape>)
+    const { container } = band('["alpha","beta","gamma","delta","epsilon"]', { definition: ms, singleLine: false })
+    expect(container.querySelector('[title="alpha"]')).not.toBeNull()
+    expect(container.querySelector('[title="alpha, beta, gamma, delta, epsilon"]')).not.toBeNull()
+    cleanup()
+    const detail = render(<CustomFieldValueDisplay definition={ms} value='["alpha","beta"]' variant="detail" />)
+    expect(detail.container.querySelector('[title="beta"]')).not.toBeNull()
   })
 
   it('the wrapping (full) and non-single-line forms keep the plain title and add no reveal', () => {

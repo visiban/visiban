@@ -17,6 +17,11 @@ interface Props {
   fullText?: boolean;
   /** Never cut an entry (#2910): the caller has measured that they fit, so no cap and no ellipsis. */
   whole?: boolean;
+  /**
+   * Drop the per-chip and "+N" `title`s (#2943): the one-line lane band's reveal already shows the
+   * whole value in its own tooltip, and a native title inside it would stack a second one (#2939).
+   */
+  omitTitles?: boolean;
 }
 
 /**
@@ -28,9 +33,10 @@ interface Props {
  * choice), or a color key this client does not know — is the neutral
  * `bg-surface-hover` chip. The label is always the text. Each chip truncates
  * with its full text in `title`; the `+N` overflow pill's `title` lists every
- * entry, so nothing is reachable only by opening the card.
+ * entry, so nothing is reachable only by opening the card. The lane band's reveal omits both, as
+ * its tooltip carries the full value (`omitTitles`).
  */
-export default function MultiSelectChips({ entries, definition, max, wrap = false, fullText = false, whole = false }: Props) {
+export default function MultiSelectChips({ entries, definition, max, wrap = false, fullText = false, whole = false, omitTitles = false }: Props) {
   if (entries.length === 0) return null;
   const shown = max === undefined ? entries : entries.slice(0, max);
   const hidden = entries.length - shown.length;
@@ -43,7 +49,7 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
         const colorKey = definition ? explicitChoiceColor(definition, entry) : null;
         if (colorKey) {
           return (
-            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={entry} wrap={fullText || whole}>
+            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={omitTitles ? undefined : entry} wrap={fullText || whole}>
               {entry}
             </ChoiceBadge>
           );
@@ -52,14 +58,14 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
           <span
             key={entry}
             className={`text-xs px-1.5 py-0.5 rounded ${fullText ? "break-words" : whole ? "" : "truncate"} bg-surface-hover text-fg-secondary min-w-0 ${width}`}
-            title={entry}
+            title={omitTitles ? undefined : entry}
           >
             {entry}
           </span>
         );
       })}
       {hidden > 0 && (
-        <span className="text-fg-tertiary text-xs shrink-0" title={entries.join(", ")}>
+        <span className="text-fg-tertiary text-xs shrink-0" title={omitTitles ? undefined : entries.join(", ")}>
           +{hidden}
         </span>
       )}
