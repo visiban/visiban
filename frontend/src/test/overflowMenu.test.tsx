@@ -469,6 +469,27 @@ describe('OverflowMenu — keyboard navigation', () => {
       const menu = openAtX(100, 124, 'left')
       expect(menu.style.left).toBe('100px')
     })
+
+    describe('narrow viewports', () => {
+      const originalWidth = window.innerWidth
+      const setWidth = (w: number) =>
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: w })
+      afterEach(() => { setWidth(originalWidth) })
+
+      it('keeps a flipped panel inside a 375px phone viewport', () => {
+        setWidth(375)
+        const menu = openAtX(4, 28)
+        const left = parseFloat(menu.style.left)
+        expect(left).toBeGreaterThanOrEqual(8)
+        expect(left + 240).toBeLessThanOrEqual(367)
+      })
+
+      it('keeps the right anchor when the viewport is narrower than the panel', () => {
+        setWidth(200)
+        const menu = openAtX(4, 28)
+        expect(menu.style.right).not.toBe('')
+      })
+    })
   })
 
 })
