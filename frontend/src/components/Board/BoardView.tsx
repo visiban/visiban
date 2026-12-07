@@ -2341,7 +2341,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         return;
       }
       case "summary": {
-        // The read-only peek (#2358): the touch and menu path to what Shift+click opens.
+        // The editable summary (#2358): the touch and menu path to what Shift+click opens.
         clearSelection();
         setDrawerOpen(false);
         setShowArchived(false);

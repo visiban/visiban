@@ -229,7 +229,7 @@ Right-click the empty space in any board cell to open an inline card creation in
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Right-click a card to act on it without opening it: show its read-only summary (**Summary**, the touch path to the editable summary), move it, assign it, set its priority, block it, archive it, and more.
+Right-click a card to act on it without opening it: open its editable summary (**Summary**), move it, assign it, set its priority, block it, archive it, and more.
 
 **How to open it:**
 
