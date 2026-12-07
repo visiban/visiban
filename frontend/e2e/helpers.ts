@@ -102,3 +102,16 @@ export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> 
  * Cmd+ArrowRight is macOS's `moveToRightEndOfLine:`.
  */
 export const END_OF_LINE = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+
+/**
+ * Open board Settings or Export from the board toolbar at any width. Below 640px the toolbar has neither button (#2907:
+ * they live in the More board actions menu as "Board settings" and "Export board"), so a phone spec opens the menu.
+ */
+export async function openToolbarAction(page: Page, action: 'Settings' | 'Export'): Promise<void> {
+  if (page.viewportSize()!.width < 640) {
+    await page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'More board actions' }).click()
+    await page.getByRole('menuitem', { name: action === 'Settings' ? /^Board settings/ : /^Export board/ }).click()
+    return
+  }
+  await page.getByRole('button', { name: action, exact: true }).click()
+}
