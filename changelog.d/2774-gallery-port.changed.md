@@ -1,2 +1,0 @@
-- The Software Development import-gallery sample is now exported from a hosted-demo board of the same name, so the demo and the gallery show one board. It keeps the same cards, fields, column limits and links (a few card ages are adjusted to the demo rules); its archived Analytics history now comes from the demo seed, and its assignees are `demo1` to `demo3` (#2774).
-- Hosted demo: a Software Development board is added after Rollout Waves (id 14), so no existing demo board URL changes (#2774).

@@ -354,8 +354,8 @@ If you maintain your own nginx config, keep the same rule: put a per-path header
 helm upgrade visiban helm/visiban \
   --namespace visiban \
   -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.3.0-alpha.1 \
-  --set frontend.image.tag=v1.3.0-alpha.1
+  --set backend.image.tag=v1.3.0-alpha.2 \
+  --set frontend.image.tag=v1.3.0-alpha.2
 ```
 
 **Pass your values file on each upgrade.** `--reuse-values` starts from the previous release's stored values, which lack keys a newer chart added, so it cannot move you off the 1.1 chart. Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the 1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:` values block must be translated to `valkey:`.
