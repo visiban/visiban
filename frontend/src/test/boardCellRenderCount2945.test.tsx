@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { Profiler, memo, useEffect, useState } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import { readFileSync } from 'node:fs'
+import { cellOverId } from '../components/Board/SwimlaneRow'
 import BoardCell, { type CellDrag } from '../components/Board/BoardCell'
 import type { Column, Swimlane } from '../types'
 import type { TrippedLimit } from '../utils/placementLimits'
@@ -10,8 +11,9 @@ import type { TrippedLimit } from '../utils/placementLimits'
 vi.mock('../components/Card/CardItem', () => ({ default: () => <div /> }))
 
 // #2945: a pointer move must not re-render every cell. The cells take the drag as props, so only
-// the cell entering and the cell leaving the over state may commit; the real dnd-kit context is
-// mounted so a cell that read it (useDndContext) would show up here as an extra commit.
+// the cell entering and the cell leaving the over state may commit. This proves the props contract
+// (a cell commits only when its own dragOverId changes) using SwimlaneRow's real `cellOverId` filter;
+// it starts no drag, so a cell reading useDndContext is guarded by the source test at the bottom.
 
 const base = { uid: 'c', position: 0, color: '#000000', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null }
 const lane: Swimlane = { id: 20, uid: 's20', name: 'Payouts', position: 0, color: '#000000', is_collapsed: false, created_at: '', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null }
@@ -47,8 +49,7 @@ function Harness() {
   return (
     <DndContext>
       {columns.map((column) => {
-        const id = `cell:${column.id}:${lane.id}`
-        return <Probe key={column.id} column={column} over={overId === id ? overId : null} forecast={column.id === 3 ? tripped : undefined} />
+        return <Probe key={column.id} column={column} over={cellOverId(overId, column.id, lane.id)} forecast={column.id === 3 ? tripped : undefined} />
       })}
     </DndContext>
   )
@@ -91,6 +92,15 @@ describe('BoardCell re-renders during a card drag (#2945)', () => {
     const cls = screen.getByTestId('cell-drop-blocked').className
     expect(cls).toContain('-bottom-2')
     expect(cls).not.toContain('top-1')
+  })
+
+  it('cellOverId passes only its own cell and sub-columns of it (SwimlaneRow filter)', () => {
+    expect(cellOverId('cell:2:20', 2, 20)).toBe('cell:2:20')
+    expect(cellOverId('cell:2:20:5', 2, 20)).toBe('cell:2:20:5')
+    expect(cellOverId('cell:2:20', 1, 20)).toBeNull()
+    expect(cellOverId('cell:2:200', 2, 20)).toBeNull()
+    expect(cellOverId('cell:2:21', 2, 20)).toBeNull()
+    expect(cellOverId(null, 2, 20)).toBeNull()
   })
 
   it('never reads the dnd-kit context', () => {

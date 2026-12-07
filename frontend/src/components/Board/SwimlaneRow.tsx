@@ -205,7 +205,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
 }
 
 /** The over id when it is this cell or one of its sub-columns, else null: a stable primitive per cell (#2945). */
-function cellOverId(overId: string | null, columnId: number, laneId: number): string | null {
+export function cellOverId(overId: string | null, columnId: number, laneId: number): string | null {
   if (overId == null) return null;
   const id = `cell:${columnId}:${laneId}`;
   return overId === id || overId.startsWith(`${id}:`) ? overId : null;
