@@ -1995,16 +1995,31 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
   // #2051 — the flow-metric time zone
   const TZ = 'Time zone for days and weeks'
 
+  // The time zone picker renders every IANA zone (~418 role="option" divs plus
+  // separators). getAllByRole/getByRole(..., { name }) run an accessibility check
+  // (getComputedStyle up the ancestor chain) and an accessible-name computation per
+  // option, which timed out the 15s limit on a loaded CI runner (main pipeline
+  // 3161684094). Read the listbox once and use plain DOM queries. Do not tidy these
+  // back to role queries.
+  const tzOptions = (): HTMLElement[] =>
+    Array.from(screen.getByRole('listbox').querySelectorAll<HTMLElement>('[role="option"]'))
+  const tzOptionTexts = () => tzOptions().map((o) => o.textContent)
+  const clickTzOption = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+    const match = tzOptions().find((o) => o.textContent === label)
+    if (!match) throw new Error(`No time zone option labeled "${label}"`)
+    await user.click(match)
+  }
+
   it('defaults to UTC and sends an IANA name, or null for the default', async () => {
     const { user, onUpdate } = await openRules(withColumns)
     const select = screen.getByRole('combobox', { name: TZ })
     expect(select).toHaveTextContent('UTC (default)')
     await user.click(select)
-    const names = screen.getAllByRole('option').map((o) => o.textContent)
+    const names = tzOptionTexts()
     expect(names[0]).toBe('UTC (default)')
     expect(names).toContain('America/Los Angeles')
     expect(names.filter((n) => n === 'UTC')).toEqual([])
-    await user.click(screen.getByRole('option', { name: 'America/Los Angeles' }))
+    await clickTzOption(user, 'America/Los Angeles')
     expect(onUpdate).toHaveBeenCalledWith({ time_zone: 'America/Los_Angeles' })
   })
 
@@ -2012,7 +2027,7 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
     const { user, onUpdate } = await openRules({ ...withColumns, time_zone: 'Europe/Berlin' })
     expect(screen.getByRole('combobox', { name: TZ })).toHaveTextContent('Europe/Berlin')
     await user.click(screen.getByRole('combobox', { name: TZ }))
-    await user.click(screen.getByRole('option', { name: 'UTC (default)' }))
+    await clickTzOption(user, 'UTC (default)')
     expect(onUpdate).toHaveBeenCalledWith({ time_zone: null })
   })
 
@@ -2020,7 +2035,7 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
     const { user } = await openRules({ ...withColumns, time_zone: 'Mars/Olympus_Mons' })
     expect(screen.getByRole('combobox', { name: TZ })).toHaveTextContent('Mars/Olympus Mons')
     await user.click(screen.getByRole('combobox', { name: TZ }))
-    expect(screen.getAllByRole('option')[1]).toHaveTextContent('Mars/Olympus Mons')
+    expect(tzOptionTexts()[1]).toBe('Mars/Olympus Mons')
   })
 
   it('reads an explicit UTC as the default', async () => {
