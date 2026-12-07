@@ -527,7 +527,8 @@ describe('ArchivedCardsPanel follows other clients (#2062)', () => {
     await userEvent.click(screen.getByText(/Load more/))
     await screen.findByText('Second')
     await act(async () => { resolvePull(makePage([fresh, archivedCard], 4)) })
-    await screen.findByText('Fresh')
+    expect(await screen.findByText('Fresh')).toBeInTheDocument()
+    expect(screen.getByText('Second')).toBeInTheDocument()
   })
 
   it('does not duplicate rows a remote archive shifted into the next page', async () => {
