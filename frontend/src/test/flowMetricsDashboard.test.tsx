@@ -1697,3 +1697,21 @@ describe('instants read in the board time zone (#2051)', () => {
     }
   })
 })
+
+describe('AnalyticsOverview hands the commitment column name to its panels (#2931)', () => {
+  const SET = 'Measured from Doing, the commitment point.'
+  const UNSET = "Measured from a card's first move out of the column it was created in."
+
+  it('names the column on the cycle time and age panels (lead time is covered in measuredFrom2931)', async () => {
+    mockAll()
+    await renderLoaded({ commitmentColumnName: 'Doing' })
+    const lines = screen.getAllByTestId('measured-from')
+    expect(lines.map((l) => l.textContent)).toEqual([SET, SET])
+  })
+
+  it('falls back to the default wording when the board resolves no commitment column', async () => {
+    mockAll()
+    await renderLoaded({ commitmentColumnName: null })
+    expect(screen.getAllByTestId('measured-from').map((l) => l.textContent)).toEqual([UNSET, UNSET])
+  })
+})

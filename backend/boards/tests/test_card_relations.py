@@ -34,7 +34,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from accounts.models import get_maintenance_state
+from boards.tests.query_budget import warm_maintenance_state
 from boards.models import Card, CardRelation
 from boards.card_signals import blocked_q
 from boards.serializers import (
@@ -942,8 +942,11 @@ class CardRelationPeerBroadcastQueryCountTests(_RelationTestBase):
         # process and diffs the two query counts, so an uncached first call
         # skews the diff by exactly the same amount it skews an absolute
         # budget elsewhere. Warm it here so the diff reflects the steady
-        # state, not which archive call happened to run first.
-        get_maintenance_state()
+        # state, not which archive call happened to run first. The helper
+        # also creates the site_settings row and restarts the TTL, so an
+        # entry that lapses mid-test costs one SELECT, not get_or_create's
+        # four (#2982).
+        warm_maintenance_state()
 
     def _archive_query_count(self, card):
         url = f"/api/v1/boards/{self.board.id}/cards/{card.id}/archive/"

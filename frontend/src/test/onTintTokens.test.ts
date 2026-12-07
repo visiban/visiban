@@ -6,7 +6,7 @@ import { INVITE_STATUS_STYLES } from '../constants/invites'
 import { AGING_STAGE_CLASSES, staleBadgeToneClass, urgencyBadgeToneClass } from '../utils/agingTint'
 import { CHOICE_COLORS } from '../constants/choiceColors'
 import { HEALTH_STATUS_STYLES, HEALTH_STATUS_TEXT } from '../constants/healthStatus'
-import { DIMMED_CHIP_SURFACES } from '../utils/colorContrast'
+import { COLUMN_TINT_FILL, DIMMED_CHIP_SURFACES } from '../utils/colorContrast'
 
 // #1550: every on-tint text token must be declared in both theme blocks of index.css and exposed
 // to Tailwind. Read from disk: Vitest stubs CSS imports (`?raw` on a .css file comes back empty).
@@ -1036,5 +1036,60 @@ describe('Filter panel active chip contrast (#2692)', () => {
     const bg = rgbOf(block, 'surface')
     const tint = fill.map((v, i) => 0.1 * v + 0.9 * bg[i])
     expect(ratio(text, tint)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// #2931: the commitment point's edge bar is `bg-primary` in the board's separator gap, which
+// shows `bg-sunken` (the board scroll area and header row are both `bg-sunken`; the separator's
+// own fill is `bg-sunken/70` over it). Its glyph sits on the column header card, whose fill is
+// the column color at COLUMN_TINT_FILL over `bg-sunken` (`columnTintStyle`): `text-primary` in
+// light, `dark:text-primary-emphasis` in dark, because blue-600 drops to ~2.96:1 there on green,
+// amber and cyan columns. Both are non-text marks: WCAG 1.4.11 asks >= 3:1. Values read from
+// index.css, so a token change re-measures here.
+describe('commitment point bar and glyph contrast (#2931)', () => {
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const mixOver = (c: number[], bg: number[], a: number) => c.map((v, i) => a * v + (1 - a) * bg[i])
+
+  it.each([
+    ['dark', darkBlock, 3.45],
+    ['light', lightBlock, 4.93],
+  ])('%s theme: the bar (--primary) holds >= 3:1 on the board gap (bg-sunken)', (_n, block, pinned) => {
+    const r = ratio(rgbOf(block, 'primary'), rgbOf(block, 'surface-sunken'))
+    expect(r).toBeGreaterThanOrEqual(3)
+    expect(r).toBeGreaterThanOrEqual(pinned)
+  })
+
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: the bar holds >= 3:1 on the hovered separator wash (bg-info/5 over bg-sunken)', (_n, block) => {
+    const sunken = rgbOf(block, 'surface-sunken')
+    expect(ratio(rgbOf(block, 'primary'), mixOver(rgbOf(block, 'info'), sunken, 0.05))).toBeGreaterThanOrEqual(3)
+  })
+
+  // The canvas's green, amber and cyan columns are the dark-theme worst cases for blue-600.
+  const COLUMN_HEXES = [['green', '#10B981'], ['amber', '#F59E0B'], ['cyan', '#06B6D4']] as const
+
+  it.each(COLUMN_HEXES)('dark theme: the glyph (--primary-emphasis) holds >= 4:1 on a %s header tint', (_n, h) => {
+    const tint = mixOver(hex(h), rgbOf(darkBlock, 'surface-sunken'), COLUMN_TINT_FILL)
+    const r = ratio(rgbOf(darkBlock, 'primary-emphasis'), tint)
+    expect(r).toBeGreaterThanOrEqual(4.1)
+    // Why the dark glyph is not --primary: blue-600 fails 3:1 on the same tint.
+    expect(ratio(rgbOf(darkBlock, 'primary'), tint)).toBeLessThan(3)
+  })
+
+  it.each(COLUMN_HEXES)('light theme: the glyph (--primary) holds >= 4.5:1 on a %s header tint', (_n, h) => {
+    const tint = mixOver(hex(h), rgbOf(lightBlock, 'surface-sunken'), COLUMN_TINT_FILL)
+    expect(ratio(rgbOf(lightBlock, 'primary'), tint)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('both themes: the glyph holds >= 3:1 on a header tint of any column color (RGB cube sweep)', () => {
+    const steps = [0, 51, 102, 153, 204, 255]
+    for (const r of steps) for (const g of steps) for (const b of steps) {
+      const dark = mixOver([r, g, b], rgbOf(darkBlock, 'surface-sunken'), COLUMN_TINT_FILL)
+      const light = mixOver([r, g, b], rgbOf(lightBlock, 'surface-sunken'), COLUMN_TINT_FILL)
+      expect(ratio(rgbOf(darkBlock, 'primary-emphasis'), dark)).toBeGreaterThanOrEqual(3)
+      expect(ratio(rgbOf(lightBlock, 'primary'), light)).toBeGreaterThanOrEqual(3)
+    }
   })
 })

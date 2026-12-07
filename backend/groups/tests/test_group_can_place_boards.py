@@ -168,6 +168,8 @@ class CanPlaceBoardsDepthTests(TestCase):
 
     def _measure(self, request, depths=(1, 5)):
         counts = []
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         request(*self._chain(1))  # warm one-time caches
         for depth in depths:
             client, leaf, heir = self._chain(depth)

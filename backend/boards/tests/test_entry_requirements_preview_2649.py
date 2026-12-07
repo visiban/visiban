@@ -116,6 +116,8 @@ class PreviewTests(_Fixture):
             return len(ctx.captured_queries)
 
         self._require("block")
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         count()  # warm per-request caches (user, site settings)
         before = count()
         for i in range(6):

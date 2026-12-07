@@ -9,7 +9,7 @@ Done(3, done) and Released(4, done).
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from boards.models import Board, BoardMembership, Column
+from boards.models import Board, BoardMembership, BoardSettingChange, Column
 from boards.services import flow_metrics as fm
 from boards.tests.test_flow_metrics import EndpointFixture, FlowFixture
 
@@ -154,3 +154,50 @@ class CommitmentSerializerTests(EndpointFixture):
         self.commit_at(self.review)
         resp = self.client.get(self.url("cycle-time"))
         self.assertEqual(resp.json()["definition"], fm.COMMITMENT_DEFINITIONS["cycle_time"])
+
+
+class CommitmentAuditTests(CommitmentSerializerTests):
+    """#2931: every change of the commitment point writes a BoardSettingChange."""
+
+    def rows(self):
+        return list(BoardSettingChange.objects.filter(board=self.board, setting="commitment_column_uid").order_by("id"))
+
+    def test_setting_it_writes_one_row_with_old_new_and_actor(self):
+        self.assertEqual(self.patch(self.review.uid).status_code, 200)
+        (row,) = self.rows()
+        self.assertEqual((row.old_value, row.new_value, row.actor_id), ("", self.review.uid, self.user.pk))
+
+    def test_clearing_it_writes_one_row(self):
+        self.patch(self.review.uid)
+        self.assertEqual(self.patch(None).status_code, 200)
+        last = self.rows()[-1]
+        self.assertEqual((last.old_value, last.new_value), (self.review.uid, ""))
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_changing_it_writes_a_row_for_the_new_value(self):
+        self.patch(self.review.uid)
+        self.assertEqual(self.patch(self.doing.uid).status_code, 200)
+        last = self.rows()[-1]
+        self.assertEqual((last.old_value, last.new_value), (self.review.uid, self.doing.uid))
+
+    def test_an_unchanged_value_writes_no_row(self):
+        self.patch(self.review.uid)
+        self.patch(self.review.uid)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_a_refused_value_writes_no_row(self):
+        self.assertEqual(self.patch(self.done.uid).status_code, 400)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_non_admin_attempt_writes_no_row(self):
+        user = User.objects.create_user(username="commit_audit_member", password="pw")
+        BoardMembership.objects.create(board=self.board, user=user, role="member")
+        self.assertEqual(self.patch(self.review.uid, user=user).status_code, 403)
+        self.assertEqual(self.rows(), [])
+
+    def test_creating_a_board_with_no_commitment_point_writes_no_row(self):
+        resp = self.client.post("/api/v1/boards/", {"name": "Fresh"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(
+            BoardSettingChange.objects.filter(board_id=resp.json()["id"], setting="commitment_column_uid").exists()
+        )

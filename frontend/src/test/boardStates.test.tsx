@@ -96,6 +96,13 @@ describe('board states (#2324)', () => {
     expect(noMatchLine(chip, n)).toBe(line)
   })
 
+  it('noMatchLine names every chip that is on (#2934)', () => {
+    expect(noMatchLine(['overdue', 'stale'], null)).toBe('No cards are overdue or stale')
+    expect(noMatchLine(['stale', 'due_soon', 'overdue'], 4)).toBe('No cards are overdue, stale or due soon')
+    expect(noMatchLine(['overdue', 'stale'], 0)).toBe('No cards match the active filters')
+    expect(noMatchLine([], 3)).toBe('No cards match the active filters')
+  })
+
   it('the no-match panel shows its line and Show all cards', async () => {
     const onShowAll = vi.fn()
     render(<BoardNoMatchState line="No cards are due soon" onShowAll={onShowAll} />)

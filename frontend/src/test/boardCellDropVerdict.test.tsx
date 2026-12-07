@@ -12,8 +12,12 @@ const dnd = vi.hoisted(() => ({ isOver: true, active: { id: '7' } as { id: strin
 
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: dnd.isOver }),
-  useDndContext: () => ({ active: dnd.active }),
 }))
+
+// The cell takes the drag as a prop (#2945); these tests keep driving it through `dnd.active`.
+const dragOf = (a: { id: string; rect?: { current: { initial: { height: number } } } } | null) =>
+  a ? { cardId: /^(swim|col):/.test(a.id) ? null : Number(a.id), height: a.rect?.current?.initial?.height ?? 40 } : null
+
 
 vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -35,7 +39,7 @@ function renderCell(forecast?: TrippedLimit, getEntryCriteria?: () => string[]) 
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      forecast={forecast} getEntryCriteria={getEntryCriteria}
+      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
     />,
   )
 }
@@ -185,7 +189,7 @@ describe('BoardCell entry criteria drop message (#1101)', () => {
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      forecast={forecast} getEntryCriteria={getEntryCriteria}
+      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
     />,
   )
 
@@ -218,7 +222,7 @@ describe('BoardCell populated drop target (#2326, #2320)', () => {
     <BoardCell
       column={column} swimlane={swimlane} cards={cards} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
-      onCardClick={vi.fn()} onCardAdded={vi.fn()}
+      onCardClick={vi.fn()} onCardAdded={vi.fn()} drag={dragOf(dnd.active)}
     />,
   )
 

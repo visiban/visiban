@@ -1272,7 +1272,7 @@ export default function FilterPanel({
 
   return (
     <>
-      {/* Tooltip clones its child and takes over the child's ref, so the trigger ref lives on the button inside this span. */}
+      {/* Tooltip forwards its node to the child's own ref, so the trigger ref could sit on the span; it lives on the button inside it. */}
       <Tooltip content={tooltipText} disabled={open}>
         <span className="inline-flex shrink-0">
         <button

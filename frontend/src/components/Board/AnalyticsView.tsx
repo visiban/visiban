@@ -33,6 +33,8 @@ interface Props {
   boardName?: string;
   /** #2051 — the board's flow-metric time zone; null or omitted is UTC. */
   timeZone?: string | null;
+  /** #2931: the board's resolved commitment column name, null when unset or stale. */
+  commitmentColumnName?: string | null;
   /** Swimlane custom fields, for the Swimlanes view's "Group lanes by" (#2267). */
   swimlaneFields?: { id: number; name: string }[];
   /** "Go to board" and "Open on board" switch back to the board. */
@@ -103,7 +105,7 @@ function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone
  */
 export default function AnalyticsView({
   boardId, currentUserRole, onOpenCard, swimlanes = [], labels = [], columns = [], boardName, onGoToBoard, swimlaneFields = [], customFields, urlSource,
-  timeZone,
+  timeZone, commitmentColumnName,
 }: Props) {
   const zone = resolveZone(timeZone || "UTC");
   const url = useAnalyticsUrlParams(urlSource);
@@ -243,6 +245,7 @@ export default function AnalyticsView({
           swimlanes={swimlanes}
           labels={labels}
           columns={columns}
+          commitmentColumnName={commitmentColumnName}
           customFields={customFields}
           breakdown={breakdown}
           onBreakdownChange={setBreakdown}

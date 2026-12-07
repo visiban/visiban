@@ -131,6 +131,8 @@ docker compose exec backend pytest boards/tests/test_query_counts.py -q
 
 All three benchmarks and every test in the module must pass before proceeding (the module has dozens; do not cite a count, it goes stale).
 
+A new query-count test that measures a write request (POST, PATCH, DELETE) calls `warm_maintenance_state()` from `boards/tests/query_budget.py` in `setUp`. Without it the count depends on test order (see `docs/development/testing.md`, #2982).
+
 ---
 
 ### 6. Update query budgets if they legitimately change

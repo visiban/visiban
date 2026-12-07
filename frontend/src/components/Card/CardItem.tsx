@@ -327,8 +327,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const [quickEditFieldId, setQuickEditFieldId] = useState<number | null>(null);
   const [quickEditAnchor, setQuickEditAnchor] = useState<DOMRect | null>(null);
   // Tracks tooltip visibility for the aging indicator. We manage this with
-  // local state rather than wrapping the card in <Tooltip> (which uses
-  // cloneElement and would clobber ref={setNodeRef} from useDraggable).
+  // local state rather than wrapping the card in <Tooltip> (a sibling overlay
+  // keeps the draggable root's ref={setNodeRef} untouched and needs no wrapper).
   const [showTooltip, setShowTooltip] = useState(false);
 
   // #2892: someone else moved this card a moment ago: a ring and the word "Moved" for 4 s.
@@ -1190,8 +1190,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
     <>
     <div className="relative">
       {/* Sibling tooltip — rendered as an absolutely-positioned overlay so we
-          never need to wrap the card root div in cloneElement-based <Tooltip>,
-          which would clobber ref={setNodeRef} from useDraggable. */}
+          never need to wrap the card root div in <Tooltip>, so the
+          draggable root keeps ref={setNodeRef} untouched. */}
       {overlayClass && showTooltip && agingTooltip && (
         <div
           role="tooltip"

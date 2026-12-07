@@ -39,10 +39,11 @@ const { getOnEvent } = vi.hoisted(() => {
 })
 
 let mockSearchParams = new URLSearchParams()
+const socketState = vi.hoisted(() => ({ status: 'connected' }))
 vi.mock('../hooks/useBoardSocket', () => ({
   useBoardSocket: (_boardId: number, onEvent: (e: BoardEvent) => void, options?: { onReconnected?: () => void; onFirstConnected?: () => void }) => {
     getOnEvent.capture(onEvent, options?.onReconnected, options?.onFirstConnected)
-    return { connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }
+    return { connected: true, status: socketState.status, lastEventAt: null, reconnectAttempt: 0 }
   },
 }))
 
@@ -59,6 +60,8 @@ vi.mock('@dnd-kit/core', () => ({
   closestCenter: vi.fn(),
   useSensor: () => ({}),
   useSensors: () => [],
+  pointerWithin: () => [],
+  useDraggable: () => ({ setNodeRef: () => {}, listeners: undefined, attributes: {}, isDragging: false, transform: null }),
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
 }))
 vi.mock('@dnd-kit/sortable', () => ({
@@ -981,5 +984,55 @@ describe('tier 2 board-wide count (#2763)', () => {
       view.mockRestore()
       mockSearchParams = new URLSearchParams()
     }
+  })
+})
+
+describe('BoardView — Children mode drag is off while moves are paused or a card panel is open (#2960)', () => {
+  const child = { id: 5, title: 'Scope', column_id: 30, swimlane_id: 12, position: 0, state: 'todo' as const, assignee: null, blocked: false, blocked_at: null, blocked_reason: null, planned: false }
+  const childrenView = {
+    board_total: { in_progress: 1, total: 1, blocked: 0, hidden: 0, planned: 0 },
+    lanes: [{ id: 3, name: 'Acme Corp', position: 0, parents: 1, child_boards: 1, total: 1, in_progress: 1, done: 0, doing: 0, todo: 1, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null }],
+    rows: [{
+      id: 7, title: 'Alpha', swimlane_id: 3, column_id: 9, column_name: 'Discovery', assignee: null,
+      rollup: { visible: true, total: 1, done: 0, doing: 0, todo: 1, blocked: 0, last_moved_at: null },
+      in_progress: 1, folded: false, planned: 0, planned_only: false, child_board_id: 77, children: [child],
+    }],
+    child_boards: [{ id: 77, name: 'Delivery', role: 'member', enforce_wip_limits: false, enforce_wip_hard: false, columns: [
+      { id: 30, name: 'To do', color: '', wip_limit: null, is_done: false, card_count: 1 },
+      { id: 32, name: 'Done', color: '', wip_limit: null, is_done: true, card_count: 0 },
+    ] }],
+    next_cursor: null,
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams('show=children')
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(childrenView as never)
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true, cards: [makeCard({ id: 7 })] }) })
+  })
+  afterEach(() => { socketState.status = 'connected'; mockSearchParams = new URLSearchParams(); vi.restoreAllMocks() })
+
+  it('connected, with no card panel, a card is a drag source (control)', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    await screen.findByText('Scope')
+    expect(document.querySelector('[data-child-drag]')).not.toBeNull()
+  })
+
+  it('no card is a drag source while the socket is reconnecting (movesPaused)', async () => {
+    socketState.status = 'reconnecting'
+    render(<BoardView />)
+    await act(async () => {})
+    await screen.findByText('Scope')
+    expect(document.querySelector('[data-child-drag]')).toBeNull()
+  })
+
+  it('no card is a drag source once a card panel is open (dragDisabled)', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    await screen.findByText('Scope')
+    expect(document.querySelector('[data-child-drag]')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Alpha/ }))
+    await screen.findByTestId('card-detail')
+    expect(document.querySelector('[data-child-drag]')).toBeNull()
   })
 })

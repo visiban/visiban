@@ -1,4 +1,5 @@
 import axios from "axios";
+import { DndContext, DragOverlay, useDraggable, useDroppable, type DraggableSyntheticListeners } from "@dnd-kit/core";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 import { getChildrenView, moveCard } from "../../api/cards";
@@ -13,6 +14,9 @@ import {
 import { columnTintStyle } from "../../utils/colorContrast";
 import { ChildMovePopover } from "../Card/CardChildrenTab";
 import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
+import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
+import MoveBlockedToast from "./MoveBlockedToast";
+import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
@@ -20,8 +24,10 @@ import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 /**
  * Children mode on the Board tab (#2370, planned sections #2550; canvas 6a/6b/7/8 §3): one row per parent, grouped
  * under its lane, with the parent's children in their real columns on the child board. Every count is the server's
- * per-viewer count; a locked row is a count only. A child moves only through the Move picker (column change only,
- * MEMBER+ on the child board, no drag), and a live re-read never re-sorts rows under focus (item 9).
+ * per-viewer count; a locked row is a count only. A child moves through the Move picker or, by pointer, a drag to
+ * another column in its own row (#2960, reversing item 9's "no drag"): column change only, MEMBER+ on the child
+ * board, the picker's limits and reasons, no drag on phone; a drop on another row or lane is refused. A live
+ * re-read never re-sorts rows under focus (item 9) and never undoes a drop (`useChildrenDrag`'s overlay).
  */
 
 interface Props {
@@ -65,6 +71,24 @@ interface Props {
   /** Desktop: the host draws the board total in its tier 2 toolbar row, after the Show switch (#2763); without it the view draws its own line. */
   /** The board-wide in-progress count and its blocked label ("none blocked", "3 blocked"), for tier 2 (#2763). */
   onBoardTotal?: (inProgress: number | null, blockedLabel?: string | null) => void;
+  /** The board's socket is reconnecting: drags pause, as on the grid (#2960). */
+  movesPaused?: boolean;
+  /** The host turns drag off while a card panel or summary is open, as the grid does (#2960). */
+  dragDisabled?: boolean;
+}
+
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** A child card's drag source (#2960): dnd-kit listeners only, never its `attributes`, which would add role=button and overwrite the roving tabIndex. */
+function DraggableChild({ id, data, disabled, children }: { id: string; data: ChildDragSource; disabled: boolean; children: (d: { setNodeRef: (el: HTMLElement | null) => void; listeners: DraggableSyntheticListeners; isDragging: boolean }) => React.ReactNode }) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id, data, disabled });
+  return <>{children({ setNodeRef, listeners: disabled ? undefined : listeners, isDragging })}</>;
+}
+
+/** A child-board column in one parent row as a drop target (#2960): every cell, so a drop on another row can be refused. */
+function DropCell({ id, data, disabled, children }: { id: string; data: ChildDropTarget; disabled: boolean; children: (setNodeRef: (el: HTMLElement | null) => void) => React.ReactNode }) {
+  const { setNodeRef } = useDroppable({ id, data, disabled });
+  return <>{children(setNodeRef)}</>;
 }
 
 // 44px on phone and under a coarse pointer at any width; 32px only for a fine pointer from `sm` up (#2370 ruling).
@@ -144,7 +168,7 @@ async function readPages(p: Params, store: LaneStore, scope: number | null, owne
   return { store: st, head: { board_total: d.board_total, lanes: d.lanes, child_boards: boards } as Head };
 }
 
-export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal }: Props) {
+export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, movesPaused = false, dragDisabled = false }: Props) {
   // A lane the server no longer finds (deleted since the board loaded) is treated as no lane: Children mode
   // renders with the default expansion, never an error, and a missing lane reads the same as a hidden one (#2370 item 1).
   const [goneLane, setGoneLane] = useState<number | null>(null);
@@ -211,7 +235,9 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const scrollToLane = useRef<number | null>(null);
   // Bumped by the pill: its own blur may already have applied the order, so a data change alone can't place focus.
   const [focusTick, setFocusTick] = useState(0);
-  const [moving, setMoving] = useState<{ child: ChildrenViewChild; rowId: number; board: ChildrenViewBoard } | null>(null);
+  const [moving, setMoving] = useState<{ child: ChildrenViewChild; rowId: number; board: ChildrenViewBoard; columnId?: number } | null>(null);
+  // The drag hook's read bookkeeping, reached from runRead (declared before the hook).
+  const dragReads = useRef<{ readStarted: () => number; readDone: (seq: number) => void } | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   // Phone only: the child board shown per lane (lane id → board id) and the column shown per section (grid key → column id).
   const [phoneBoard, setPhoneBoard] = useState<Record<number, number>>({});
@@ -222,6 +248,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     const ctrl = new AbortController();
     inFlight.current = ctrl;
     if (!live) generation.current += 1;
+    const seq = dragReads.current?.readStarted() ?? 0;
     const read = async () => {
       const shown = laneRowsRef.current;
       // A live re-read covers every row on screen: the main read as far as it was paged, then each lane that
@@ -267,6 +294,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         }
         setHead(h);
         setReadSeq((n) => n + 1);
+        dragReads.current?.readDone(seq);
         if (live) return;
         if (laneParamRef.current !== p.laneId) collapseTouched.current = false;
         if (!collapseTouched.current) {
@@ -277,6 +305,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         if (p.laneId != null) scrollToLane.current = p.laneId;
       })
       .catch((e: unknown) => {
+        // A failed read leaves a dropped card's overlay in place: the next read that lands clears it (#2960).
         if (ctrl.signal.aborted || (e as { name?: string })?.name === "CanceledError") return;
         if (p.scope != null && (e as { response?: { status?: number } })?.response?.status === 404) { setGoneLane(p.scope); return; }
         setError(true);
@@ -452,6 +481,23 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
 
   const boards = useMemo(() => new Map((head?.child_boards ?? []).map((b) => [b.id, b])), [head]);
 
+  // Drag and drop (#2960): no sensors on phone, while the Move picker is open, or while moves are paused (the grid's gate).
+  const drag = useChildrenDrag({
+    boards,
+    currentUserId,
+    enabled: !phone && !moving && !movesPaused && !dragDisabled,
+    onMoved: (child, col, rowId) => {
+      setCopied(`${child.title} moved to ${col.name}.`);
+      restoreFocus.current = { childId: child.id, rowId, title: child.title };
+      setFocusTick((n) => n + 1);
+      setReloadTick((n) => n + 1);
+    },
+    onNeedsReason: ({ child, rowId, boardId }, col) => { const b = boards.get(boardId); if (b) { setMoveError(null); setMoving({ child, rowId, board: b, columnId: col.id }); } },
+    // The card remounts in another cell (or back): focus follows it, through the restore effect.
+    onOverlayChange: ({ child, rowId }) => { restoreFocus.current = { childId: child.id, rowId, title: child.title }; setFocusTick((n) => n + 1); },
+  });
+  dragReads.current = drag;
+
   if (error && !head) {
     return (
       <div role="alert" className="p-4 text-sm text-danger flex items-center gap-3">
@@ -523,13 +569,17 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     // the card, never a text button beside it, and lives inside the card's roving stop (Right reaches it).
     const canMove = WRITE_ROLES.has(board.role);
     const href = `/boards/${row.child_board_id}?card=${child.id}&from_parent=${row.id}`;
+    // A drag is the pointer path to Move (#2960): the same gate, off on phone and while a move of this card is pending.
+    const canDrag = canMove && drag.enabled && !drag.pending.has(child.id);
     const cardProps = {
       "aria-label": childCardName(child, colName),
       ...focusProps(stop),
       "data-grid": gridKey,
       "data-child-card": child.id,
+      // The browser's own link drag would take the mouse from dnd-kit, and the touch hold would raise the iOS link callout.
+      ...(canDrag ? { draggable: false, "data-child-drag": "" } : {}),
       // The Move icon overlays the avatar on hover and focus; on touch it is always shown, so room is kept for it.
-      className: `${FOCUS} min-h-11 flex flex-col justify-center gap-1 min-w-0 rounded-lg border bg-surface shadow-sm px-2.5 py-1.5 text-[13px] text-fg hover:bg-surface-hover ${canMove ? "[@media(hover:none)]:pr-11" : ""} ${child.planned ? "border-dashed border-line-strong" : "border-line"}`,
+      className: `${FOCUS} min-h-11 flex flex-col justify-center gap-1 min-w-0 rounded-lg border bg-surface shadow-sm px-2.5 py-1.5 text-[13px] text-fg hover:bg-surface-hover ${canMove ? "[@media(hover:none)]:pr-11" : ""} ${canDrag ? "select-none [-webkit-touch-callout:none]" : ""} ${child.planned ? "border-dashed border-line-strong" : "border-line"}`,
     };
     const body = (
       <>
@@ -546,9 +596,11 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       </>
     );
     return (
-      <div key={child.id} className="group/card relative">
+      <DraggableChild key={child.id} id={childDragId(child.id)} data={{ child, rowId: row.id, boardId: board.id }} disabled={!canDrag}>
+        {({ setNodeRef, listeners, isDragging }) => (
+      <div className={`group/card relative ${isDragging ? "opacity-25 [&>*]:!shadow-none" : ""}`}>
         {/* An in-app route, as every board link (#2370 fix A11); a bare render (tests, no router) falls back to <a>. */}
-        {inRouter ? <Link to={href} {...cardProps}>{body}</Link> : <a href={href} {...cardProps}>{body}</a>}
+        {inRouter ? <Link to={href} ref={setNodeRef} {...cardProps} {...listeners}>{body}</Link> : <a href={href} ref={setNodeRef} {...cardProps} {...listeners}>{body}</a>}
         {canMove && (
           <button
             type="button"
@@ -557,7 +609,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             aria-label={`Move ${child.title}`}
             title={`Move ${child.title}`}
             onClick={() => { setMoveError(null); setMoving({ child, rowId: row.id, board }); }}
-            className={`${FOCUS} absolute right-0 top-0 inline-flex items-center justify-center min-w-11 min-h-11 sm:[@media(pointer:fine)]:min-w-8 sm:[@media(pointer:fine)]:min-h-8 rounded bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover/card:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100`}
+            className={`${FOCUS} absolute right-0 top-0 inline-flex items-center justify-center min-w-11 min-h-11 sm:[@media(pointer:fine)]:min-w-8 sm:[@media(pointer:fine)]:min-h-8 rounded bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover ${isDragging ? "opacity-0 pointer-events-none" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"}`}
           >
             {/* Move glyph: two opposed arrows, inline SVG on currentColor. */}
             <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -566,10 +618,14 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </button>
         )}
       </div>
+        )}
+      </DraggableChild>
     );
   };
 
-  const renderSection = (lane: ChildrenViewLane, board: ChildrenViewBoard, rows: ChildrenViewRow[], layout: { maxCols: number; narrowDone: boolean; first: boolean }, large: boolean) => {
+  const renderSection = (lane: ChildrenViewLane, board: ChildrenViewBoard, readRows: ChildrenViewRow[], layout: { maxCols: number; narrowDone: boolean; first: boolean }, large: boolean) => {
+    // A dropped card shows in its new column until a read started after the move returns (#2960).
+    const rows = drag.applyPending(readRows);
     const gridKey = `${lane.id}-${board.id}`;
     const allCols = board.columns;
     const firstColId = allCols[0]?.id;
@@ -852,8 +908,24 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                   const base = { r, c: ci + 1 };
                   const count = plannedShown ? kids.length : kids.length + planned.length;
                   const doneFolded = col.is_done && !options.showDone;
+                  // Drop feedback (#2960, as the grid's #2930): the card's own row marks the columns that would refuse
+                  // it from pickup; another row says "Same row only" on hover only. The card's own cell stays quiet.
+                  const src = drag.active;
+                  const sameRow = !!src && src.rowId === row.id && src.boardId === board.id;
+                  const hovered = !!src && drag.over?.rowId === row.id && drag.over.boardId === board.id && drag.over.columnId === col.id && !(sameRow && src.child.column_id === col.id);
+                  const ahead = sameRow ? drag.forecast.get(col.id) : undefined;
+                  const chip = hovered && !sameRow ? OTHER_ROW_CHIP : ahead;
+                  const refusing = !!chip;
+                  const dropTone = hovered
+                    ? (refusing ? "bg-warning/20 outline-dashed outline-1 outline-warning" : "bg-primary/20 outline-dashed outline-1 outline-info")
+                    : ahead ? "bg-warning/10" : phone ? "" : "bg-canvas";
                   const cell = (
-                    <div role="gridcell" key={col.id} data-cell={`${row.id}:${col.id}`} aria-label={cellName(row.title, col.name, count)} className={`flex flex-col gap-1.5 min-w-0 ${phone ? "" : "rounded-lg bg-canvas p-1.5"} ${doneFolded ? "items-center justify-center" : ""}`}>
+                    <DropCell key={col.id} id={childCellId(board.id, row.id, col.id)} data={{ rowId: row.id, boardId: board.id, columnId: col.id }} disabled={phone}>
+                    {(dropRef) => (
+                    <div role="gridcell" ref={dropRef} data-cell={`${row.id}:${col.id}`} {...(hovered ? { "data-drop-over": refusing ? "refuse" : "accept" } : {})} aria-label={cellName(row.title, col.name, count)} className={`relative flex flex-col gap-1.5 min-w-0 ${phone ? "" : `rounded-lg p-1.5 ${dropTone} transition-colors motion-reduce:transition-none`} ${doneFolded ? "items-center justify-center" : ""}`}>
+                      {chip && (
+                        <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none">{chip}</span>
+                      )}
                       {col.is_done && !options.showDone ? (
                         row.rollup.visible && row.rollup.done > 0 ? (
                           <button
@@ -898,6 +970,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                         </>
                       )}
                     </div>
+                    )}
+                    </DropCell>
                   );
                   return !phone && ci === padAt ? [...pads(`pad-${row.id}`), cell] : [cell];
                 })}
@@ -913,7 +987,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     <div
       ref={rootRef}
       data-testid="children-mode"
-      className="flex-1 min-h-0 overflow-y-auto bg-surface-sunken"
+      className={`flex-1 min-h-0 overflow-y-auto ${phone ? "" : "scroll-pt-16"} bg-surface-sunken`}
       onFocus={(e) => { focusedLane.current = (e.target as HTMLElement).closest<HTMLElement>("[data-lane-section]")?.dataset.laneSection ?? null; }}
       onBlur={(e) => { const t = e.target as HTMLElement; queueMicrotask(() => { if (t.isConnected) focusedLane.current = null; }); }}
     >
@@ -933,6 +1007,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           userTimezone={userTimezone}
           onMove={doMove}
           onClose={closeMove}
+          initialColumnId={moving.columnId}
         />
       )}
       {empty && (
@@ -941,6 +1016,25 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           <p className="mt-1 text-sm text-fg-secondary">Add a child from a card&apos;s Children tab, and its parent shows here under its lane.</p>
         </div>
       )}
+      {drag.blocked && (
+        <MoveBlockedToast
+          error={drag.blocked.error}
+          eligibility={drag.blocked.eligibility}
+          cardId={drag.blocked.childId}
+          onForce={drag.blocked.retry ?? (() => undefined)}
+          onDismiss={drag.dismissBlocked}
+        />
+      )}
+      {/* Its own drag context (#2960): Children mode is drawn instead of the grid, outside the board's DndContext. */}
+      <DndContext
+        sensors={drag.sensors}
+        collisionDetection={drag.collisionDetection}
+        accessibility={{ announcements: drag.announcements }}
+        onDragStart={drag.onDragStart}
+        onDragOver={drag.onDragOver}
+        onDragEnd={drag.onDragEnd}
+        onDragCancel={drag.onDragCancel}
+      >
       {!empty && drawnLanes.map((lane) => {
         const isCollapsed = collapsed.has(lane.id);
         const st = laneRows[lane.id];
@@ -1045,7 +1139,11 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 {!isCollapsed && <div data-testid="children-lane-actions" className="flex flex-wrap items-center gap-2 border-t border-line-subtle px-3 pb-2.5 pt-2">{actions}</div>}
               </div>
             ) : (
-            <div role="group" aria-label={laneBandName(lane)} className="group/lane flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
+            /* Sticky (#2935): pinned to the top of this view's own scroller until the next lane's band pushes it off. The lane
+                section is its containing block, so bands never stack, with no scroll listener. Children mode draws no column
+                header row, so there is nothing to sit under (top-0). Nothing between the band and the scroller may set
+                overflow, contain or content-visibility. z as the grid's band (board-grid.md § Swimlane bands).  */
+            <div role="group" aria-label={laneBandName(lane)} className="group/lane sticky top-0 z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
               <h3 className="m-0">
                 <button
                   type="button"
@@ -1143,6 +1241,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </section>
         );
       })}
+      {/* No drop animation under reduced motion, as the cells' motion-reduce:transition-none. */}
+      <DragOverlay dropAnimation={reducedMotion() ? null : undefined}>
+        {drag.active && (
+          <div data-testid="children-drag-overlay" className="rounded-lg border border-info bg-surface px-3 py-2 shadow-xl opacity-90 text-[13px] font-medium text-fg max-w-[280px] truncate">{drag.active.child.title}</div>
+        )}
+      </DragOverlay>
+      </DndContext>
       {!empty && grouped && (
         <div data-testid="children-empty-lanes" className="mx-3 mb-2">
           {/* The whole row is the disclosure button, chevron and count included. */}

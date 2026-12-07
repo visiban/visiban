@@ -7,7 +7,6 @@ import type { Card, Column, Swimlane } from '../types'
 // network are mocked, so the `currentCardId` -> `peekSuppressed` wiring is real.
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDndContext: () => ({ active: null }),
   useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
 }))
 vi.mock('@dnd-kit/sortable', () => ({

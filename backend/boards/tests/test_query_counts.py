@@ -20,18 +20,20 @@ a doubling through — see that class's own docstring.
 """
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import User, get_maintenance_state
+from accounts.models import MAINTENANCE_CACHE_KEY, SiteSetting, User
 from boards.models import (
     Board, BoardMembership, Card, CardAttachment, CardChecklist, CardParentLink, CardReference,
     CardMovement, Column, CustomFieldDefinition, CustomFieldSet, Label, Swimlane,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
+from boards.tests.query_budget import warm_maintenance_state
 
 
 # ── fixture helpers ────────────────────────────────────────────────────────────
@@ -1874,7 +1876,13 @@ class CardMutationQueryCountTests(TestCase):
         # free — an order-dependent failure, not a real regression. Warming
         # it explicitly makes every test see the steady-state (cache warm)
         # cost the budgets are meant to measure.
-        get_maintenance_state()
+        #
+        # A bare get_maintenance_state() was not enough (#2982): when an
+        # earlier test left the entry warm it created no site_settings row and
+        # did not restart the 60s TTL, so an entry that lapsed between this
+        # test's requests cost the measured one SiteSetting.get()'s whole
+        # get_or_create (4 queries). See boards/tests/query_budget.py.
+        warm_maintenance_state()
 
         self._broadcast_patcher = patch("boards.broadcast.broadcast_board_event")
         self._broadcast_patcher.start()
@@ -2058,6 +2066,44 @@ class CardMutationQueryCountTests(TestCase):
         self._assert_budget(
             ctx, self.BUDGET_RELATION_DELETE, "DELETE relations/{id}/", 204, r.status_code,
         )
+
+    def _relation_delete_count_after(self, between_requests):
+        """``DELETE relations/{id}/``'s query count when ``between_requests`` runs
+        between the POST that creates the relation and the measured DELETE."""
+        relation_id = self.client.post(
+            self._relations_url(self.card),
+            {"to_card": self.cards[1].id, "direction": "blocked_by"},
+            format="json",
+        ).data["id"]
+        between_requests()
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.delete(self._relations_url(self.card, relation_id))
+        self.assertEqual(r.status_code, 204)
+        return len(ctx)
+
+    def test_relation_delete_budget_holds_when_the_maintenance_entry_lapses_mid_test(self):
+        """The backend-test 4/8 failure of main pipeline 3164146755, replayed (#2982).
+
+        State an earlier test in the shard leaves behind: the maintenance
+        entry is warm and this test's transaction has no site_settings row.
+        setUp's warm-up then runs, and the entry lapses (TTL out or LocMem
+        cull) between the POST and the DELETE. With a bare
+        get_maintenance_state() warm-up this DELETE cost 24 queries: the
+        middleware's miss ran SiteSetting.get()'s get_or_create.
+        """
+        SiteSetting.objects.filter(pk=1).delete()
+        cache.set(MAINTENANCE_CACHE_KEY, (False, ""), 60)
+        warm_maintenance_state()  # what setUp runs, now under that state
+
+        warm = self._relation_delete_count_after(lambda: None)
+        lapsed = self._relation_delete_count_after(lambda: cache.delete(MAINTENANCE_CACHE_KEY))
+        cleared = self._relation_delete_count_after(cache.clear)
+
+        self.assertLessEqual(lapsed, self.BUDGET_RELATION_DELETE)
+        self.assertLessEqual(cleared, self.BUDGET_RELATION_DELETE)
+        # A miss now costs the one SELECT, never the INSERT path.
+        self.assertEqual(lapsed, warm + 1)
+        self.assertEqual(cleared, warm + 1)
 
     # ── scaling guards ────────────────────────────────────────────────────
 

@@ -46,7 +46,7 @@ const MOVES = {
 }
 
 
-async function setup(page: Page, opts: { delayChildFull?: boolean } = {}) {
+async function setup(page: Page, opts: { delayChildFull?: boolean; holdAllChildFull?: boolean } = {}) {
   // Lowest priority (registered first): any read this spec does not stub fails fast, as with no backend, so a dev stack on :8000 can never answer 401 and sign the test out.
   await page.route('**/api/v1/**', (route) => route.abort())
   await routeAuth(page)
@@ -69,7 +69,8 @@ async function setup(page: Page, opts: { delayChildFull?: boolean } = {}) {
   let held = 0
   await page.route('**/api/v1/boards/7/full/', async (route) => {
     held += 1
-    if (opts.delayChildFull && held > 1) await new Promise<void>((res) => { counts.release = res })
+    // #2949: hold every read, the preview's included, so Open board can be pressed before any data lands.
+    if (opts.holdAllChildFull || (opts.delayChildFull && held > 1)) await new Promise<void>((res) => { counts.release = res })
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CHILD_BOARD) })
   })
   await page.route(/\/api\/v1\/boards\/7\/movements\/\?.*$/, (route) =>
@@ -151,6 +152,21 @@ test('Open board paints from the preview read, revalidates in the background, an
   await expect.poll(() => counts.full).toBeGreaterThan(beforeReload)
 })
 
+test('Open board before the preview has data closes the parent card sheet over the loading child board (#2949)', async ({ page }) => {
+  const counts = await setup(page, { holdAllChildFull: true })
+  await page.goto(`/boards/${PARENT_BOARD.id}?card=${CARD.id}&tab=children`)
+  const tab = page.getByTestId('card-children-tab')
+  await tab.getByRole('button', { name: /^Pen-test scoping call/ }).click({ timeout: 10_000 })
+  await expect(tab.getByTestId('preview-pinned')).toBeVisible()
+  // The preview's read is held: there is no data to seed the child board with.
+  await page.keyboard.press('o')
+  await expect(page).toHaveURL(/\/boards\/7\?/)
+  // The parent's sheet closes at once; only the child board's loading skeleton shows.
+  await expect(page.getByTestId('board-skeleton')).toBeVisible()
+  await expect(page.getByTestId('card-children-tab')).toHaveCount(0)
+  counts.release?.()
+})
+
 test('the parent board keeps its scroll and filters across Open board and back, and the return params are stripped (#2740)', async ({ page }) => {
   const counts = await setup(page)
   await page.goto(`/boards/${PARENT_BOARD.id}`)
@@ -172,9 +188,16 @@ test('the parent board keeps its scroll and filters across Open board and back, 
   // Opening the sheet may itself scroll the board (the highlighted card is brought into view): compare against what Open board saw.
   const before = await scroller.evaluate((el) => ({ top: el.scrollTop, left: el.scrollLeft }))
   expect(before.left).toBeGreaterThan(0)
+  // O is bound on the well, and the row click focuses it from an effect: wait for that focus, or on a loaded
+  // runner the key lands on the row and nothing navigates.
+  await expect(page.getByTestId('child-board-preview')).toBeFocused()
   await page.keyboard.press('o')
-  await expect(page).toHaveURL(/\/boards\/7\?card=10&from_parent=\d+/)
+  // The board reads `card` and `from_parent` once and strips them (BoardView), and since the seeded first paint
+  // (#2749) that can happen before a URL poll sees them. Assert what they produce instead: the child board, the
+  // card's sheet, and the "‹ parent" link that only `from_parent` renders.
+  await expect(page).toHaveURL(/\/boards\/7(\?|$)/)
   await expect(page.getByText('Firewall review').first()).toBeVisible()
+  await expect(page.getByTestId('back-to-parent')).toBeVisible()
   // Open board revalidates in the background (#2749); let that read land before using the sheet, so the header
   // is stable when clicked (no `force`). A slow machine adds the socket's first-open resync (#1968), a third read.
   await expect.poll(() => counts.full).toBeGreaterThanOrEqual(2)
