@@ -479,19 +479,21 @@ def _restore_backup(source: str | os.PathLike | None) -> None:
     (``mutate_file``), moving it back only in a ``finally`` that SIGTERM/SIGKILL skips.
     ``source`` is the target's own path (never user input), as given to ``--paths-to-mutate``.
 
-    An empty ``.bak`` is never restored (#2929). A non-empty one is treated as truncated, and
-    replaced by the file at git HEAD, only when it is a strict prefix of HEAD's blob. That rule
-    reads the ``.bak`` alone, so it has two known edge cases, both outside CI:
+    With git available, an empty ``.bak`` is never restored (#2929), and a non-empty one is
+    replaced by the file at git HEAD when it is a strict prefix of HEAD's blob (a truncation).
+    That rule reads the ``.bak`` alone, so it has two known edge cases, both outside CI:
 
     * a source with an uncommitted edit that made it legitimately *shorter*, whose ``.bak`` is
       therefore a strict prefix of HEAD, is replaced by HEAD and the edit is lost;
     * a ``.bak`` cut short from a source with uncommitted edits is not a HEAD prefix, so it
       is restored, truncated.
 
-    Both need uncommitted edits to the target, which a CI checkout never has. Where git is
-    absent or has no copy of the file (the ``python:3.12-slim`` images run this without git),
-    there is no HEAD to compare with: a non-empty ``.bak`` is restored as it is, and only the
-    empty one is refused.
+    Both need uncommitted edits to the target, which a CI checkout never has.
+
+    Without git (the ``python:3.12-slim`` image of the ``backend-mutation`` job has none) there
+    is no HEAD to compare with, so only an EMPTY ``.bak`` is refused. A non-empty ``.bak`` that
+    was cut short is still restored as it is, and the truncated source it leaves is not
+    detected. Refusing it git-free is tracked as a follow-up to #2929.
     """
     if source is None:
         return
@@ -521,8 +523,8 @@ def _restore_backup(source: str | os.PathLike | None) -> None:
         )
     else:
         print(
-            f"SUPERVISOR: {bak.name} is empty or truncated and git HEAD has no copy of "
-            f"{source}; left both untouched, {source} may still be mutated",
+            f"SUPERVISOR: {bak.name} is empty and git HEAD has no copy of {source}; "
+            f"did not restore the empty {bak.name}, left {source} as it is",
             flush=True,
         )
 
