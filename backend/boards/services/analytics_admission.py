@@ -19,9 +19,12 @@ Two limits, both operator settings:
   internal ceiling of ``STREAMED_ROWS_MULTIPLE`` times the same setting.
   Held rows are what one request's memory grows with; streamed rows cost
   CPU time, not memory, so they get the wider ceiling, and a runaway still
-  stops with the same ``analytics_too_large``. Rows are counted as they
-  stream (``Ticket.count_rows``), so a request is refused at the first row
-  past its budget, with no extra COUNT query.
+  stops with the same ``analytics_too_large``. A load that holds rows
+  first runs one bounded count of them (``LIMIT budget + 1``, #2880), so one
+  over its budget is refused before it reads any of them; a load under it
+  pays that one count. The rows are still counted as they stream
+  (``Ticket.count_rows``), which stays the limit for the streamed passes and
+  for a table that grows between the count and the read.
 
 A third limit bounds how long one admitted request may run:
 

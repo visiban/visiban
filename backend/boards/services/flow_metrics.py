@@ -1037,8 +1037,27 @@ def _movement_rows(selected, *, column_ids=False, held=True):
     # The size limit (#2428): rows are counted as they stream, on the
     # request's ticket when one is active (every load of one request shares
     # it), else on a per-load counter at ANALYTICS_MAX_MOVEMENTS. Refused at
-    # the first row past the limit, before more are held.
+    # the first row past the limit, before more are held (the count
+    # below makes this a backstop for a table that grew meanwhile).
     counter = analytics_admission.row_counter()
+    if held:
+        # Why a count first, for every held load and every range (#2880): the
+        # budget is on the rows the load holds, which is each loaded card's
+        # whole history, so the in-range lower bound of
+        # ``refuse_if_range_exceeds_budget`` misses a default-range load on an
+        # old board (few movements in the window, long histories behind them).
+        # This counts exactly the rows the stream below would read, stopped
+        # one past the room left on the budget, so a load that would be
+        # refused is refused before it reads or decodes any of them. It
+        # applies the same filters as the stream (it counts through
+        # ``selected``), so a swimlane/label/parent filter needs no skip here.
+        # A load under the budget pays this one bounded count on top of the stream.
+        room = max(0, counter.budget - counter.movements)
+        counted = (
+            CardMovement.objects.filter(card__in=selected.order_by().values("id")).order_by().values("id")
+        )
+        if counted[: room + 1].count() > room:
+            raise analytics_admission.AnalyticsTooLarge()
     for row in movements.iterator(chunk_size=2000):
         counter.count_rows(1, held=held)
         yield _movement_from_row(row, interned, column_ids)
