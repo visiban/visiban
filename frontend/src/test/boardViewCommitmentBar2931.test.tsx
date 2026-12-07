@@ -77,7 +77,10 @@ vi.mock('../components/Board/SummaryView', () => ({
   default: () => <div data-testid="summary-view">Summary</div>,
 }))
 vi.mock('../components/Board/AnalyticsView', () => ({
-  default: () => <div data-testid="analytics-view">Analytics</div>,
+  // Exposes the commitment column name BoardView hands the Analytics tab (#2931).
+  default: ({ commitmentColumnName }: { commitmentColumnName?: string | null }) => (
+    <div data-testid="analytics-view" data-commitment-name={commitmentColumnName ?? 'none'}>Analytics</div>
+  ),
 }))
 // SwimlaneRow double: exposes the commitment separator index BoardView hands each lane (#2931).
 vi.mock('../components/Board/SwimlaneRow', () => ({
@@ -317,6 +320,37 @@ describe('BoardView — commitment bar wiring (#2931)', () => {
     renderBoard({ commitment_column_uid: 'coluid000012' })
     expect(headerBarIndexes()).toEqual([2])
     expect(laneIndexes()).toEqual(['2', '2'])
+  })
+})
+
+describe('BoardView — reorder and the Analytics column name (#2931)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+  })
+
+  it('the bar follows the commitment column when the columns are reordered', () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: COLUMNS, swimlanes: LANES, commitment_column_uid: 'coluid000012' }) })
+    const { rerender } = render(<BoardView />)
+    expect(headerBarIndexes()).toEqual([2])
+    // Column 12 moves to the front: the same uid now sits at index 0.
+    const reordered = [COLUMNS[2], COLUMNS[0], COLUMNS[1], COLUMNS[3]].map((c, position) => ({ ...c, position }))
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: reordered, swimlanes: LANES, commitment_column_uid: 'coluid000012' }) })
+    rerender(<BoardView />)
+    expect(headerBarIndexes()).toEqual([0])
+    expect(laneIndexes()).toEqual(['0', '0'])
+  })
+
+  it.each([
+    ['a live commitment column', 'coluid000011', 'Col 11'],
+    ['a deleted one', 'coluid999999', 'none'],
+    ['a done column', 'coluid000013', 'none'],
+    ['no point set', null, 'none'],
+  ])('the Analytics tab gets the column name for %s', async (_label, uid, expected) => {
+    mockSearchParams = new URLSearchParams('view=analytics')
+    renderBoard({ commitment_column_uid: uid })
+    expect(await screen.findByTestId('analytics-view')).toHaveAttribute('data-commitment-name', expected)
   })
 })
 

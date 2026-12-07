@@ -36,7 +36,7 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 - **Cycle time (commitment point):** the time from a card's first entry into the board's commitment column, or a column after it that is not done, until its first entry into a done column. A card that reaches a done column first has no cycle time.
 - **Age (commitment point):** how long an in-progress card has been in progress: the time since it first entered the board's commitment column or a column after it, or since it last left a done column, whichever is later.
 
-Changing the commitment point re-measures the board's past, the same way marking a column done does. Every change is recorded in the board's setting change history (who, when, and the old and new column), so a retrospective can tell when past numbers moved.
+Changing the commitment point re-measures the board's past, the same way marking a column done does. Every change is recorded (who, when, and the old and new column), but no screen shows that history yet.
 
 On the board, a thin blue bar in the gap left of the commitment column marks it on every row, and a start-gate glyph after the column's name opens a short explanation with the number of cards in progress past it (see [Columns](board.md#board-columns)). That count is positional: it counts the cards that are now in the commitment column or a later column that is not done. Age also counts a card that reached the point and then moved back to an earlier column, so the two can differ.
 
