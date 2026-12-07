@@ -79,6 +79,9 @@ test.describe('view tab strip width at 320px (#2907)', () => {
         await routeBoard(page, board as typeof BOARD_FULL)
         // Summary and Analytics draw no tier-1 controls on a phone (#2763), so they never show the status.
         await page.route('**/api/v1/boards/*/summary/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+        // The Analytics view reads metrics/overview on open; the API guard (#2533) fails a spec on an unanswered
+        // read. Aborting it is answering it: the strip measurement below does not need the charts.
+        await page.route('**/api/v1/boards/*/metrics/overview/**', (r) => r.abort('connectionrefused'))
         if (offline) await page.routeWebSocket(`**/ws/boards/${board.id}/`, (ws) => { ws.close({ code: 1006 }) })
         await page.goto(`/boards/${board.id}?view=${view}`)
         const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
