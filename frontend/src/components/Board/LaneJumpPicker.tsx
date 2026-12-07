@@ -19,6 +19,8 @@ interface Props {
 }
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+/** The desktop panel's width (`w-[360px]`) plus an 8px margin from the viewport's right edge. */
+const PANEL_EDGE_PX = 360 + 8;
 
 /**
  * Go to lane (#2928): the toolbar button and its picker. Modeled on `BoardSwitcher`: a portaled,
@@ -42,7 +44,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
 
   const openPicker = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - 368)) });
+    if (rect) setPos({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_EDGE_PX)) });
     setQuery("");
     const cur = currentLaneId();
     setActiveId(cur !== null && entries.some((e) => e.id === cur) ? cur : entries[0]?.id ?? null);
@@ -102,7 +104,9 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
       e.preventDefault();
       if (activeId !== null && i !== -1) choose(activeId);
     } else if (e.key === "Tab" && !phone) {
-      setOpen(false);
+      // The panel is portaled to the end of <body>: hand focus back to the trigger first (no
+      // preventDefault), so this Tab moves on from the trigger instead of out of the page.
+      close(true);
     }
   };
 
@@ -153,15 +157,15 @@ export default function LaneJumpPicker({ entries, hiddenCount, currentLaneId, on
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveId(entry.id)}
                 onClick={() => choose(entry.id)}
-                className={`flex items-center gap-2 min-h-9 max-sm:min-h-11 px-3 mx-1 rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
+                className={`flex items-center gap-2 py-1.5 min-h-9 max-sm:min-h-11 px-3 mx-1 rounded-md text-sm cursor-pointer ${active ? "bg-surface-hover text-fg" : "text-fg-secondary"}`}
               >
-                <span className="flex-1 truncate" title={entry.name}>{entry.name}</span>
+                <span className="flex-1 min-w-0 break-words">{entry.name}</span>
                 {entry.noMatch ? (
                   <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>No matching cards</span>
                 ) : (
                   <>
-                    {entry.overdue > 0 && <span className="text-xs text-danger whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.overdue} overdue</span>}
-                    {entry.stale > 0 && <span className="text-xs text-warning whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.stale} stale</span>}
+                    {entry.overdue > 0 && <span className="text-xs text-danger-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.overdue} overdue</span>}
+                    {entry.stale > 0 && <span className="text-xs text-warning-on-tint whitespace-nowrap tabular-nums"><span className="sr-only">, </span>{entry.stale} stale</span>}
                   </>
                 )}
                 {entry.collapsed && <span className="text-xs text-fg-tertiary whitespace-nowrap"><span className="sr-only">, </span>Collapsed</span>}

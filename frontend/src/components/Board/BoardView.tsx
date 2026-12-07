@@ -4753,8 +4753,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && isPhone && (
-        <div data-testid="phone-lanes-row" className="flex items-center gap-2 pr-3 bg-surface border-b border-line shrink-0 [&>*:first-child]:flex-1 [&>*:first-child]:min-w-0 [&>*:first-child]:border-b-0">
+        <div data-testid="phone-lanes-row" className="flex items-center gap-2 pr-3 bg-surface border-b border-line shrink-0">
+        <div className="flex-1 min-w-0 [&>[data-lane-order]]:border-b-0">
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        </div>
         {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
         </div>
       )}

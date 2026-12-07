@@ -145,9 +145,13 @@ describe('LaneJumpPicker (#2928)', () => {
     expect(screen.getByTestId('lane-jump-hidden')).toHaveTextContent("2 lanes hidden by View or lane filters aren't listed.")
     await act(async () => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Go to lane' }))
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    await user.click(trigger)
+    // Tab hands focus back to the trigger before moving on, so it never falls off the end of <body>.
+    const focusSpy = vi.spyOn(trigger, 'focus')
     await user.keyboard('{Tab}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(focusSpy).toHaveBeenCalled()
   })
 
   it('the trigger toggles; one hidden lane reads in the singular', async () => {
