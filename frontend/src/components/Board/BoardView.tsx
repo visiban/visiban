@@ -2911,8 +2911,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     resetKey: `${board.id}:${view}`,
   });
   const chromeCollapsed = chromeCollapse.collapsed;
-  // Board ▾ unmounts as the row comes back, so focus goes to the current tab, never to <body>. A frame later, once
-  // the row is no longer inert; focus inside the row then holds it open (the hook's focus freeze).
+  // Board ▾ unmounts as the row comes back. When focus was on its trigger or in its open menu, whatever brought the
+  // row back (a tab pick, Show board tabs, a wheel back to the top, a dropped connection forcing it open), it goes
+  // to the current tab instead of falling to <body> (BoardChromeMenu's onUnmountWithFocus). Focus elsewhere is left
+  // alone. A frame later, once the row is no longer inert; focus inside the row then holds it open (the hook's
+  // focus freeze).
   const focusCurrentTabSoon = () => {
     window.requestAnimationFrame(() => {
       chromeEl?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
@@ -4708,6 +4711,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   onSettings={() => setShowSettings(true)}
                   onShortcuts={() => setShowShortcuts(true)}
                   onShowTabs={() => { chromeCollapse.expand(); focusCurrentTabSoon(); }}
+                  onUnmountWithFocus={focusCurrentTabSoon}
                 />
               </div>
             ) : (

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
 import BoardView from '../components/Board/BoardView'
@@ -16,8 +16,13 @@ import type { CollisionDetection } from '@dnd-kit/core'
 let mockSearchParams = new URLSearchParams()
 const mockSetSearchParams = vi.fn()
 
+// The latest DndContext onDragStart, so a test can start a drag (mouse or keyboard: both reach BoardView this way).
+const dnd = vi.hoisted(() => ({ onDragStart: null as null | ((e: { active: { id: string } }) => void) }))
 vi.mock('@dnd-kit/core', () => ({
-  DndContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DndContext: ({ children, onDragStart }: { children: React.ReactNode; onDragStart: (e: { active: { id: string } }) => void }) => {
+    dnd.onDragStart = onDragStart
+    return <div>{children}</div>
+  },
   DragOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   MouseSensor: class { static activators = [] },
   TouchSensor: class {},
@@ -278,10 +283,10 @@ const chrome = vi.hoisted(() => ({
   collapsed: false,
   expand: vi.fn(),
   // The options BoardView passed on its latest render, so the wiring (what freezes, what forces the row open) is asserted.
-  last: null as null | { frozen: boolean; forceExpanded: boolean },
+  last: null as null | { frozen: boolean; forceExpanded: boolean; resetKey: unknown },
 }))
 vi.mock('../hooks/useBoardChromeCollapse', () => ({
-  useBoardChromeCollapse: (opts: { frozen: boolean; forceExpanded: boolean }) => {
+  useBoardChromeCollapse: (opts: { frozen: boolean; forceExpanded: boolean; resetKey: unknown }) => {
     chrome.last = opts
     return { collapsed: chrome.collapsed, expand: chrome.expand }
   },
@@ -369,6 +374,27 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
       const menu = await openMenu()
       await userEvent.click(within(menu).getByRole('menuitemradio', { name: /Summary/ }).closest('[role]') as HTMLElement)
       expect(chrome.last?.forceExpanded).toBe(true)
+    })
+
+    // The column and lane exist in makeBoard()'s board; a card id that matches no card leaves activeCard null.
+    it.each([['a column', 'col:10'], ['a swimlane', 'swim:20']])('is frozen while %s is dragged', (_label, id) => {
+      render(<BoardView />)
+      expect(chrome.last?.frozen).toBe(false)
+      act(() => dnd.onDragStart?.({ active: { id } }))
+      expect(chrome.last?.frozen).toBe(true)
+    })
+
+    it('changes the reset key on a tab switch and on a board switch', async () => {
+      const { rerender } = render(<BoardView />)
+      const onBoard = chrome.last?.resetKey
+      const menu = await openMenu()
+      await userEvent.click(within(menu).getByRole('menuitemradio', { name: /Summary/ }).closest('[role]') as HTMLElement)
+      await screen.findByTestId('summary-view')
+      const onSummary = chrome.last?.resetKey
+      expect(onSummary).not.toEqual(onBoard)
+      setBoard([LANES[0]], { id: 2 })
+      rerender(<BoardView />)
+      expect(chrome.last?.resetKey).not.toEqual(onSummary)
     })
 
     it('forces the row open while the Activity drawer is open', async () => {

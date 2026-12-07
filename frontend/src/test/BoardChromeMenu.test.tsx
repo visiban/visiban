@@ -134,3 +134,40 @@ describe("BoardTabsRowReveal (#2927)", () => {
     vi.useRealTimers();
   });
 });
+
+describe("BoardChromeMenu focus on unmount (#2927)", () => {
+  // The row expands with no user action on the menu (a wheel back to the top, a dropped connection), so Board ▾
+  // unmounts under the user's focus; the caller must get the chance to move it, or it falls to <body>.
+  it("calls onUnmountWithFocus when it unmounts with focus on the trigger", () => {
+    const onUnmountWithFocus = vi.fn();
+    const { unmount } = render(<Harness onUnmountWithFocus={onUnmountWithFocus} />);
+    trigger().focus();
+    expect(trigger()).toHaveFocus();
+    unmount();
+    expect(onUnmountWithFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onUnmountWithFocus when focus is inside the open menu, which is portaled outside its root", async () => {
+    const onUnmountWithFocus = vi.fn();
+    const { unmount } = render(<Harness onUnmountWithFocus={onUnmountWithFocus} />);
+    fireEvent.click(trigger());
+    const menu = await screen.findByRole("menu", { name: "Board" });
+    expect(screen.getByTestId("board-chrome-menu").contains(menu)).toBe(false);
+    const item = screen.getByRole("menuitem", { name: "Show board tabs" });
+    act(() => item.focus());
+    expect(item).toHaveFocus();
+    unmount();
+    expect(onUnmountWithFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call it when focus is elsewhere", () => {
+    const onUnmountWithFocus = vi.fn();
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    const { unmount } = render(<Harness onUnmountWithFocus={onUnmountWithFocus} />);
+    outside.focus();
+    unmount();
+    expect(onUnmountWithFocus).not.toHaveBeenCalled();
+    outside.remove();
+  });
+});

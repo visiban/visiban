@@ -25,13 +25,18 @@ async function openBoard(page: Page, opts: { offline?: boolean } = {}) {
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
   )
+  // The latest board socket, so a test can drop the connection mid-session; later connects stay offline.
+  let socket: { close: () => Promise<void> } | null = null
+  let dropped = false
   await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
-    if (opts.offline) { ws.close(); return }
+    if (opts.offline || dropped) { ws.close(); return }
+    socket = ws
     ws.send(JSON.stringify({ event: 'connected', data: {} }))
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/boards/${BOARD_FULL.id}`)
   await expect(page.getByText('Lane 1 card 1').first()).toBeVisible({ timeout: 10_000 })
+  return { dropSocket: async () => { dropped = true; await socket?.close() } }
 }
 
 const tabsRow = (page: Page) => page.getByTestId('board-tabs-row')
@@ -112,6 +117,34 @@ test.describe('tabs row collapse (#2927)', () => {
     await wheel(page, 600)
     await expect(boardMenu(page)).toBeVisible()
     await expect(page.getByRole('note')).toHaveCount(0)
+  })
+
+  // Board ▾ unmounts whenever the row comes back. Focus on it, or in its open menu, goes to the current tab, never to
+  // <body>, including when nothing the user did on the menu brought the row back.
+  const currentTab = (page: Page) => page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]')
+
+  test('focus on Board ▾ goes to the current tab when a wheel back to the top expands the row', async ({ page }) => {
+    await openBoard(page)
+    await wheel(page, 600)
+    await boardMenu(page).focus()
+    await expect(boardMenu(page)).toBeFocused()
+    await wheel(page, -20_000)
+    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expect(boardMenu(page)).toHaveCount(0)
+    await expect(currentTab(page)).toBeFocused()
+  })
+
+  test('focus in the open Board menu goes to the current tab when the connection drops and forces the row open', async ({ page }) => {
+    const { dropSocket } = await openBoard(page)
+    await wheel(page, 600)
+    await boardMenu(page).click()
+    const item = page.getByRole('menu', { name: 'Board' }).getByRole('menuitem', { name: 'Show board tabs' })
+    await item.focus()
+    await expect(item).toBeFocused()
+    await dropSocket()
+    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expect(boardMenu(page)).toHaveCount(0)
+    await expect(currentTab(page)).toBeFocused()
   })
 
   test('`.` expands the row first, then opens the ⋯ menu', async ({ page }) => {

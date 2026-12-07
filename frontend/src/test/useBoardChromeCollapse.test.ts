@@ -289,4 +289,22 @@ describe("useBoardChromeCollapse (#2927)", () => {
     expect(result.current.collapsed).toBe(true);
     vi.unstubAllGlobals();
   });
+
+  it("a compensating scroll inside a wheel's window never crosses a threshold", () => {
+    let cb: ResizeObserverCallback = () => {};
+    vi.stubGlobal("ResizeObserver", class { constructor(c: ResizeObserverCallback) { cb = c; } observe() {} disconnect() {} });
+    let h = 0;
+    vi.spyOn(chromeEl, "getBoundingClientRect").mockImplementation(() => ({ height: h } as DOMRect));
+    const { result } = setup();
+    wheelTo(CHROME_COLLAPSE_AT - 20); // the user's scroll stops short of the threshold...
+    h = 40; // ...and the row's growth pushes scrollTop past it, while the wheel's window is still open
+    act(() => cb([], {} as ResizeObserver));
+    expect(scrollEl.scrollTop).toBe(CHROME_COLLAPSE_AT + 20);
+    act(() => { scrollEl.dispatchEvent(new Event("scroll")); });
+    expect(result.current.collapsed).toBe(false);
+    // The user's next real scroll still counts.
+    wheelTo(500);
+    expect(result.current.collapsed).toBe(true);
+    vi.unstubAllGlobals();
+  });
 });

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut } from "../../utils/platform";
@@ -47,6 +47,12 @@ export interface BoardChromeMenuProps {
   /** Controlled open state, so BoardView can freeze the collapse while the menu is open. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Called when this menu unmounts while focus is on its trigger or inside its open (portaled) panel, so the caller
+   * can put focus somewhere real instead of letting it fall to `<body>`. The row expands for reasons with no user
+   * action on the menu (a scroll back to the top, a dropped connection), so the unmount itself is the signal.
+   */
+  onUnmountWithFocus?: () => void;
 }
 
 /**
@@ -59,6 +65,21 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
   const liveId = useId();
   // Read once on mount: this component mounts on each collapse, so the first mount of the session shows it.
   const [hint, setHint] = useState(() => !readHintSeen());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onUnmountWithFocusRef = useRef(props.onUnmountWithFocus);
+  onUnmountWithFocusRef.current = props.onUnmountWithFocus;
+  // A layout-effect cleanup runs before React removes this subtree's DOM, so focus is still where the user left it.
+  // The panel is portaled to <body>, outside the root, so it is found through the trigger's aria-controls.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      const active = document.activeElement;
+      if (!root || !active || active === document.body) return;
+      const panelId = root.querySelector('[aria-haspopup="menu"]')?.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (root.contains(active) || panel?.contains(active)) onUnmountWithFocusRef.current?.();
+    };
+  }, []);
   useEffect(() => {
     if (hint) writeHintSeen();
   }, [hint]);
@@ -84,7 +105,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
   ];
 
   return (
-    <div className="relative" data-testid="board-chrome-menu">
+    <div ref={rootRef} className="relative" data-testid="board-chrome-menu">
       <OverflowMenu
         items={items}
         ariaLabel="Board"
