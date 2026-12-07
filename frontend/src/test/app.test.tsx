@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import App from '../App'
 import type { User } from '../types'
 import { useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
@@ -501,15 +501,48 @@ describe('App', () => {
       created_at: '', updated_at: '', current_user_role: 'admin' as const,
     })
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(1), loading: false, error: null })
-    const view = render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    const nav = { go: (_to: string) => {} }
+    const Nav = () => { const navigate = useNavigate(); useEffect(() => { nav.go = (to) => { void navigate(to) } }); return null }
+    const view = render(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     const before = boardViewMounts.count
     // Same board, new data: a re-render, not a remount.
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: { ...boardOf(1), name: 'Renamed' }, loading: false, error: null })
-    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     expect(boardViewMounts.count).toBe(before)
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(2), loading: false, error: null })
-    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    act(() => nav.go('/boards/2'))
     expect(boardViewMounts.count).toBe(before + 1)
+  })
+
+  it('draws only the board the route names: the previous board (and its open card sheet) goes while the next one loads (#2949)', () => {
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const boardOf = (id: number) => ({
+      id, name: `Board ${id}`, description: '', group: null, group_name: null,
+      columns: [], swimlanes: [], cards: [], labels: [], members: [],
+      created_at: '', updated_at: '', current_user_role: 'admin' as const,
+    })
+    // The hook keeps board 1 while board 2 loads.
+    mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(1), loading: true, error: null })
+    const before = boardViewMounts.count
+    render(<MemoryRouter initialEntries={['/boards/2']}><App /></MemoryRouter>)
+    expect(boardViewMounts.count).toBe(before)
+    expect(screen.getByTestId('board-skeleton')).toBeInTheDocument()
+  })
+
+  it('shows the skeleton, not a blank frame, on the first commit after a board-to-board navigation (#2949)', () => {
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const board1 = {
+      id: 1, name: 'Board 1', description: '', group: null, group_name: null,
+      columns: [], swimlanes: [], cards: [], labels: [], members: [],
+      created_at: '', updated_at: '', current_user_role: 'admin' as const,
+    }
+    // useBoard sets loading only in its load effect, so the first commit still has loading=false.
+    mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: board1, loading: false, error: null })
+    const before = boardViewMounts.count
+    render(<MemoryRouter initialEntries={['/boards/2']}><App /></MemoryRouter>)
+    expect(boardViewMounts.count).toBe(before)
+    expect(screen.queryByTestId('board-view')).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-skeleton')).toBeInTheDocument()
   })
 
   it('shows the fallback menu bar on a route that renders no header (#2473)', () => {

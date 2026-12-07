@@ -14,6 +14,7 @@ import { updateColumn } from "../../api/boards";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { columnTintStyle } from "../../utils/colorContrast";
+import { useCoarsePointer } from "../../hooks/useCoarsePointer";
 import { columnStatSentence, columnTooltipLines } from "../../utils/columnTooltip";
 import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
@@ -88,6 +89,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // Policy popover anchor (#1101), null while closed.
   const [policyRect, setPolicyRect] = useState<DOMRect | null>(null);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
+  // Touch layout (#2843): structure (kebab in the chevron's slot, no Policy button) follows the pointer; sizing uses the variant.
+  const coarse = useCoarsePointer();
+  const coarseKebabRef = useRef<HTMLDivElement>(null);
+  // What the policy popover returns focus to: the Policy button (fine) or the kebab trigger (coarse).
+  const policyAnchorRef = useRef<HTMLButtonElement | null>(null);
   const policy = columnPolicy(column);
   const hasPolicy = policy !== null;
   // A policy removed over the socket closes the popover for good: left set,
@@ -155,6 +161,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const meterPct = hasLimit ? Math.min(100, (cardCount / column.wip_limit!) * 100) : 0;
   // #2926 — what the one-line header abbreviates, for the tooltip and the screen-reader sentence.
   const tooltipId = `col-tip-${column.id}`;
+  const policyDescId = `col-policy-desc-${column.id}`;
   const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryLine?.text ?? null, entryUnmet };
   // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
   const tooltipLines = isAdmin ? [...columnTooltipLines(columnStats), "Click to rename"] : columnTooltipLines(columnStats);
@@ -203,6 +210,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // onAddCard is an inline closure upstream, so read it through a ref to keep `laneItems` stable.
   const onAddCardRef = useRef(onAddCard);
   onAddCardRef.current = onAddCard;
+  // Same for collapse: onToggleCollapse is an inline closure upstream (#2843).
+  const onToggleCollapseRef = useRef(onToggleCollapse);
+  onToggleCollapseRef.current = onToggleCollapse;
   // Keyed on lane content, not array identity: a board reload hands down fresh lane objects with
   // the same content, and a new `items` identity would yank focus back to the first menu item.
   const lanesKey = JSON.stringify(addCardLanes ?? []);
@@ -218,7 +228,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [lanesKey],
   );
   const kebabItems = useMemo<OverflowItem[]>(
-    () => [
+    () => {
+      const adminItems: OverflowItem[] = [
       { id: "rename", label: "Rename", onSelect: startRenaming },
       { id: "edit", label: "Edit settings…", onSelect: () => setEditTab("settings") },
       // #1101: an admin with no policy gets a direct path to write one. With a
@@ -235,9 +246,26 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         separatorBefore: true,
         onSelect: () => onRequestDelete(column),
       },
-    ],
+      ];
+      if (!coarse) return adminItems;
+      // Touch (#2843): the Policy button and the collapse chevron leave the row and become items, for every role.
+      const head: OverflowItem[] = [
+        ...(hasPolicy ? [{
+          id: "policy",
+          label: "Column policy",
+          onSelect: () => {
+            // OverflowMenu focuses its trigger before onSelect (#1775); the popover anchors to and returns focus to it.
+            const trigger = coarseKebabRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? null;
+            policyAnchorRef.current = trigger;
+            if (trigger) setPolicyRect(trigger.getBoundingClientRect());
+          },
+        }] : []),
+        { id: "collapse", label: "Collapse column", onSelect: () => onToggleCollapseRef.current() },
+      ];
+      return [...head, ...(isAdmin ? [{ ...adminItems[0], separatorBefore: true }, ...adminItems.slice(1)] : [])];
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
-    [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements],
+    [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements, coarse, isAdmin],
   );
 
   // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
@@ -396,11 +424,47 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {/* Line 1 (#2926): collapse toggle, color dot, name, stats, policy, add card, kebab. Hovering it, or
             focusing the name, shows the tooltip with everything the line abbreviates. */}
         <div
-          className="relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 min-w-0"
+          className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
           onMouseEnter={() => setNameShown(true)}
           onMouseLeave={() => setNameShown(false)}
         >
+          {coarse ? (
+            // Touch (#2843): the kebab takes the chevron's 44x44 slot in the header's left padding (#2713 geometry).
+            // The box is the hit area, never a pseudo-element past the header. Always visible: no opacity reveal.
+            <div
+              ref={coarseKebabRef}
+              role="presentation"
+              data-testid="column-kebab-coarse"
+              data-has-policy={hasPolicy || undefined}
+              className="absolute -left-11 top-1/2 -translate-y-1/2 w-11 h-11"
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <OverflowMenu
+                items={kebabItems}
+                ariaLabel={`Actions for column "${column.name}"`}
+                triggerTestId="column-actions"
+                triggerDescribedBy={hasPolicy ? policyDescId : undefined}
+                triggerClassName="w-11 h-11 flex items-center justify-center gap-0.5 rounded text-fg-secondary hover:text-fg aria-expanded:text-info-on-tint aria-expanded:bg-info/10 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+                triggerIcon={
+                  <>
+                    {hasPolicy && (
+                      <svg aria-hidden="true" className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="2.5" width="10" height="12" rx="1.5" />
+                        <path d="M6 2.5V1.75h4v.75M5.75 7h4.5M5.75 9.5h4.5M5.75 12h2.5" />
+                      </svg>
+                    )}
+                    <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="12" cy="5" r="1.75" />
+                      <circle cx="12" cy="12" r="1.75" />
+                      <circle cx="12" cy="19" r="1.75" />
+                    </svg>
+                  </>
+                }
+              />
+            </div>
+          ) : (
           <button type="button"
             onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
@@ -418,6 +482,10 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             {/* An SVG, not the ◀ glyph: the glyph's width depends on the font that resolves it and overlapped the dot. 7x8px, clear of the dot at 0 + 7px, 3px short of the 10px padding. */}
             <svg aria-hidden="true" width="7" height="8" viewBox="0 0 7 8" fill="currentColor"><path d="M7 0 0 4l7 4z" /></svg>
           </button>
+          )}
+          {coarse && policy && (
+            <span id={policyDescId} className="sr-only">{`Column policy: ${policyCountSummary(policy)}`}</span>
+          )}
           <span
             className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ backgroundColor: column.color }}
@@ -443,7 +511,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <button
                 type="button"
                 ref={renameTriggerRef}
-                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                data-testid="column-name"
+                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
@@ -461,7 +530,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
-                className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                data-testid="column-name"
+                className="flex-1 min-w-0 [@media(pointer:coarse)]:min-w-8 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 {column.name}
                 {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
@@ -470,7 +540,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           )}
           {/* #2926 ux-review: the hover-reveal kebab anchors to the END OF THE NAME (a zero-width anchor between
               the name and the stats), so revealing it covers only the truncatable name, never the stats. */}
-          {isAdmin && (
+          {isAdmin && !coarse && (
             <div className="relative w-0 h-full shrink-0">
           {isAdmin && (
               <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
@@ -482,18 +552,18 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {isCommitmentPoint && commitmentButton(false)}
           {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
-          <span className="shrink-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
+          <span className="shrink-0 [@media(pointer:coarse)]:shrink [@media(pointer:coarse)]:min-w-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
             <span className="sr-only" data-testid="column-stat-sentence">{statSentence}</span>
             <span
               aria-hidden="true"
               data-testid="column-count"
-              className={overWip ? "font-semibold text-warning-on-tint" : undefined}
+              className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate ${overWip ? "font-semibold text-warning-on-tint" : ""}`}
             >
               {overWip && (hardWipEnforced ? "⛔ " : "⚠ ")}
               {hasLimit ? `${cardCount}/${column.wip_limit}` : cardCount}
             </span>
             {column.weight_limit !== null && (
-              <span aria-hidden="true" data-testid="column-weight" className={overWeight ? "font-semibold text-warning-on-tint" : undefined}>
+              <span aria-hidden="true" data-testid="column-weight" className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate [@media(pointer:coarse)]:[flex-shrink:100] ${overWeight ? "font-semibold text-warning-on-tint" : ""}`}>
                 <span className="text-fg-tertiary">·</span> {overWeight && "⚠ "}W {totalWeight}/{column.weight_limit}
               </span>
             )}
@@ -520,7 +590,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               a policy, a recorded exception to hover-reveal (frontend/CLAUDE.md
               § Column headers): the policy is information for every reader,
               not an action. Icon only below lg, same accessible name. */}
-          {policy && (
+          {policy && !coarse && (
             <button
               ref={policyTriggerRef}
               type="button"
@@ -531,6 +601,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               onClick={(e) => {
                 e.stopPropagation();
                 const rect = e.currentTarget.getBoundingClientRect();
+                policyAnchorRef.current = policyTriggerRef.current;
                 setPolicyRect((prev) => (prev ? null : rect));
               }}
               onDoubleClick={(e) => e.stopPropagation()}
@@ -562,7 +633,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 triggerAriaLabel={`Add card to ${column.name}`}
                 triggerTitle="Add card"
                 triggerTestId="column-add-card"
-                triggerClassName="shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                triggerClassName="shrink-0 w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 triggerIcon={ADD_ICON}
                 items={laneItems}
               />
@@ -575,7 +646,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-add-card"
               onClick={(e) => { e.stopPropagation(); onAddCard(addCardLanes?.[0]?.id); }}
               onDoubleClick={(e) => e.stopPropagation()}
-              className="shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="shrink-0 w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {ADD_ICON}
             </button>
@@ -652,12 +723,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           columnName={column.name}
           policy={policy}
           anchorRect={policyRect}
-          triggerRef={policyTriggerRef}
+          triggerRef={policyAnchorRef}
           onDismiss={closePolicy}
           // The popover unmounts as the modal opens, so focus moves to the
           // Policy button first: the modal's focus trap restores to its opener
           // on close, and a removed opener would leave focus on the body.
-          onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setEditTab("policy"); } : undefined}
+          onEdit={isAdmin ? () => { policyAnchorRef.current?.focus(); setEditTab("policy"); } : undefined}
         />
       )}
 

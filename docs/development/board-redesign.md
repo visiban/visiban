@@ -93,7 +93,7 @@ All cards, Overdue, Stale, Due soon. Each shows a color swatch, a label and a co
 
 Screenshot: `components.png`.
 
-Each header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis and the full name as its title, #2389), an add-card button, the collapse chevron (hidden until hover or focus; always shown on a device with no hover), a 3px meter, then the count line.
+Each header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis and the full name as its title, #2389), an add-card button, the collapse chevron (hidden until hover or focus; always shown on a device with no hover), (on a touch screen the chevron and the Policy button move into a 44px column menu, #2843), a 3px meter, then the count line.
 
 | State | Count line | Meter |
 |---|---|---|

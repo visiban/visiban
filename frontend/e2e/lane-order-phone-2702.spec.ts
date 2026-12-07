@@ -110,7 +110,10 @@ test.describe('lane order on a phone (#2702)', () => {
     expect(viewWidth).toBe(390)
     const box = await control.boundingBox()
     expect(box!.height).toBeGreaterThanOrEqual(43.5)
-    expect(box!.width).toBeGreaterThan(viewWidth - 40) // full-width row
+    // full-width row: it fills everything left of the Go to lane button beside it (#2928)
+    const picker = await page.getByRole('button', { name: /Go to lane/ }).boundingBox()
+    expect(box!.x).toBeLessThanOrEqual(16)
+    expect(picker!.x - (box!.x + box!.width)).toBeLessThanOrEqual(24)
 
     await control.click()
     const sheet = page.getByRole('dialog', { name: 'Lane order' })

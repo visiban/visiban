@@ -701,6 +701,8 @@ class TeamPrefetchQueryCountTests(TeamFixture):
         # Warm-up (#2845): the first PATCH in a fresh process pays one-time cache reads
         # the later ones do not, so measuring it makes the test depend on run order
         # (it fails when it is the first test in a shard). Measure only warm requests.
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         patch_count("Warm-up")
         small, _ = patch_count("Renamed A")
         extra = [self.user_with(f"p{i}", parent=Role.MEMBER) for i in range(8)]

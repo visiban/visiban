@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import {
   cardPickupSentence, computeDropForecast, drawnForecastAxes, EMPTY_DROP_FORECAST, forecastChipLabel, forecastKey,
-  forecastPickupClause, summarizeForecast, type DropForecast, type ForecastBoard,
+  forecastPickupClause, moveRefusalsFor, summarizeForecast, type DropForecast, type ForecastBoard,
 } from '../utils/dropForecast'
 import type { TrippedLimit } from '../utils/placementLimits'
 import type { Card, Column, Swimlane } from '../types'
@@ -251,5 +251,32 @@ describe('drag-start cost', () => {
     console.info(`[#2930] computeDropForecast: 2400 cards x 80 cells = ${ms.toFixed(1)} ms per drag start (${size} refusing cells)`)
     expect(size).toBeGreaterThan(0)
     expect(ms).toBeLessThan(500)
+  })
+})
+
+// #2946: the phone Move submenu marks refused destinations from the same forecast, one lane (the card's own).
+describe('moveRefusalsFor (#2946)', () => {
+  const backlog = col(1, 'Backlog')
+  const doing = col(2, 'Doing', { wip_limit: 1 })
+  const review = col(3, 'Review', { entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: 'missing', field_set_uid: null, operator: 'filled', operand: null, position: 0 }] })
+  const qa = col(4, 'QA', { entry_enforcement: 'warn', entry_requirements: [{ uid: 'r2', field_uid: 'missing', field_set_uid: null, operator: 'filled', operand: null, position: 0 }] })
+  const columns = [backlog, doing, review, qa, col(5, 'Done')]
+  const a = lane(10, 'A')
+  const moving = card(1, 10)
+  const full = (cards: Card[]) => ({ ...board(columns, cards), swimlanes: [a] })
+
+  it('lists blocked destinations by column id and leaves warn and open ones out', () => {
+    const refusals = moveRefusalsFor(full([moving, card(2, 10)]), moving)
+    expect(refusals.get(2)?.kind).toBe('wip')
+    expect(refusals.get(3)?.kind).toBe('entry')
+    expect(forecastChipLabel(refusals.get(2)!)).toBe('⚠ WIP 1/1')
+    expect(refusals.has(4)).toBe(false)
+    expect(refusals.has(5)).toBe(false)
+    expect(refusals.has(1)).toBe(false)
+  })
+
+  it('shows nothing for an unknown card or lane (fails open)', () => {
+    expect(moveRefusalsFor(full([moving, card(2, 10)]), { id: 99999, swimlane: 10 }).size).toBe(0)
+    expect(moveRefusalsFor(full([moving, card(2, 10)]), { id: moving.id, swimlane: 404 }).size).toBe(0)
   })
 })
