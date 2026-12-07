@@ -126,7 +126,10 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
       : `${definition.name}: ${displayText}`;
     // #2943: on the one-line band the reveal's tooltip carries the full value, so the pieces inside
     // the pair carry no native `title` of their own (a second tooltip on top of it, #2939).
-    const revealPath = band && !!singleLine && !wrapFull;
+    const hiddenName = !!hideName && definition.field_type !== "checkbox";
+    // #2954: the phone band (`full`: wraps, never clips) has nothing to reveal but a hidden field name, which
+    // only a title named, and a title does not reach touch.
+    const revealPath = band && ((!!singleLine && !wrapFull) || (wrapFull && hiddenName));
     const pair = (
       <>
         {adminOnly && <AdminOnlyFieldGlyph />}
@@ -156,9 +159,9 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // #2943: the one-line lane band (singleLine, not full) reveals a clipped value, or a hidden field
     // name, on hover, focus and tap; `title` alone reaches neither keyboard nor touch.
     if (revealPath) {
-      const staticClip = (!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3);
+      const staticClip = !wrapFull && ((!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3));
       return (
-        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={!!hideName && definition.field_type !== "checkbox"} className={spanClass}>
+        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={hiddenName} className={spanClass}>
           {pair}
         </BandFieldReveal>
       );

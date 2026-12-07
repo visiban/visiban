@@ -213,6 +213,26 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // Same for collapse: onToggleCollapse is an inline closure upstream (#2843).
   const onToggleCollapseRef = useRef(onToggleCollapse);
   onToggleCollapseRef.current = onToggleCollapse;
+  // #2957: collapsing unmounts the control that held focus (the chevron, or the touch kebab), which
+  // drops focus to body (WCAG 2.4.3). The same instance renders the collapsed strip, so the collapse
+  // sets a flag and the effect moves focus to that strip's Expand button once `collapsed` is true.
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const refocusExpandRef = useRef(false);
+  const refocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current); }, []);
+  useEffect(() => {
+    if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
+    refocusExpandRef.current = false;
+  }, [collapsed]);
+  // The flag expires if the parent never collapses, so a later collapse from elsewhere cannot steal focus.
+  const collapseColumnRef = useRef<() => void>(() => {});
+  const collapseColumn = () => {
+    refocusExpandRef.current = true;
+    onToggleCollapseRef.current();
+    if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current);
+    refocusTimerRef.current = setTimeout(() => { refocusExpandRef.current = false; }, 1000);
+  };
+  collapseColumnRef.current = collapseColumn;
   // Keyed on lane content, not array identity: a board reload hands down fresh lane objects with
   // the same content, and a new `items` identity would yank focus back to the first menu item.
   const lanesKey = JSON.stringify(addCardLanes ?? []);
@@ -260,7 +280,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             if (trigger) setPolicyRect(trigger.getBoundingClientRect());
           },
         }] : []),
-        { id: "collapse", label: "Collapse column", onSelect: () => onToggleCollapseRef.current() },
+        { id: "collapse", label: "Collapse column", onSelect: () => collapseColumnRef.current() },
       ];
       return [...head, ...(isAdmin ? [{ ...adminItems[0], separatorBefore: true }, ...adminItems.slice(1)] : [])];
     },
@@ -289,15 +309,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         data-testid="commitment-glyph-button"
         onClick={(e) => {
           e.stopPropagation();
-          toggleCommitment(e.currentTarget);
-        }}
-        // Space must open it too, but the board's Space-to-pan (useBoardPan) cancels a native button's Space
-        // on keydown. So the button owns Space: keydown is swallowed (no native press, no double toggle)
-        // and keyup toggles, like a native button's Space.
-        onKeyDown={(e) => { if (e.key === " ") e.preventDefault(); }}
-        onKeyUp={(e) => {
-          if (e.key !== " ") return;
-          e.preventDefault();
           toggleCommitment(e.currentTarget);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
@@ -355,6 +366,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       >
         <button
           type="button"
+          ref={expandButtonRef}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
           onClick={onToggleCollapse}
@@ -466,7 +478,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           ) : (
           <button type="button"
-            onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
+            onClick={(e) => { e.stopPropagation(); collapseColumn(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
             // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the
@@ -512,7 +524,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 type="button"
                 ref={renameTriggerRef}
                 data-testid="column-name"
-                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
@@ -531,7 +543,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
                 data-testid="column-name"
-                className="flex-1 min-w-0 [@media(pointer:coarse)]:min-w-8 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="flex-1 min-w-0 [@media(pointer:coarse)]:min-w-8 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 {column.name}
                 {isCommitmentPoint && <span className="sr-only">{COMMITMENT_SR_SUFFIX}</span>}
