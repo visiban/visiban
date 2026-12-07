@@ -6,7 +6,7 @@ card into a full ``CardFlow`` (every analysis field, five lists, the whole
 placement list) and kept them all until the JSON was encoded; the card query
 was not streamed; and each directory entry had a swimlane dict of its own.
 Measured locally on a board of that shape (Postgres, one request in a fresh
-process): 378 MB of growth before, 108-113 MB after, the same bytes.
+process): 378 MB of growth before, 108-114 MB after, the same bytes.
 
 These tests pin the reduction itself, not only the answer (which
 ``test_flow_range_narrowing_2425`` and ``test_cumulative_flow_bounded_2444``

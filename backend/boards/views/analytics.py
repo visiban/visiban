@@ -2721,7 +2721,7 @@ class BoardAnalyticsMixin:
             payload["cards"] = flow_metrics.card_directory(
                 flow, (uid for column in payload["columns"] for uid in column["card_uids"]),
             )
-            # Every card of the board is in ``flow``: let it go before the JSON
+            # ``flow`` holds the cards resting in a column that day: let it go before the JSON
             # encoding, the request's other large allocation (#2962).
             del flow
             return _rendered(self, request, payload)

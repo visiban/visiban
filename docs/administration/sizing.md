@@ -77,7 +77,7 @@ The code as it stood before #2962 was measured on 2026-11-25, over three runs (t
 **Yes, but:**
 
 - **Drill-down:** 720 MB on the first run, 678 MB on the second (10 requests, about 5.1-5.8 s each, 218,843 streamed rows) and 676 MB on the third.
-- **Drill-down since #2962:** the figures above, and the drill-down figures elsewhere on this page, were measured before 1.3 cut what one drill-down holds in memory (#2962). On a local board of the same size (macOS, PostgreSQL, one request in a fresh process, a day that lists 83,930 cards) one drill-down added 108-113 MB, against 378-382 MB before, and returned the same bytes. It has not been measured again on the NUC.
+- **Drill-down since #2962:** the figures above, and the drill-down figures elsewhere on this page, were measured before 1.3 cut what one drill-down holds in memory (#2962). On a local board of the same size (macOS, PostgreSQL, one request in a fresh process, a day that lists 83,930 cards) one drill-down added 108-114 MB, against 378-382 MB before, and returned the same bytes. It has not been measured again on the NUC.
 - **Refusals:** 150,001 held movements is over `ANALYTICS_MAX_MOVEMENTS=150000`. The overview is refused on the same count.
 - **Concurrent opens:** from the third run.
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.

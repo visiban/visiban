@@ -96,9 +96,9 @@ rename to `valkey:`; see [Bundled Valkey](#bundled-valkey).
 
 The default `backend.resources` are `requests: 100m / 256Mi` and `limits: 500m / 1Gi`. Before 1.3 the memory limit was `512Mi`; **a 512 MB limit is too small for a board with about three years of history and 12k active cards**, so the default is now `1Gi`. One Analytics overview peaked at 551 MB of process memory on a 12k-card board, and at 1.1 GB on a 2.4k-card board with three years of history. Idle, the backend uses about 115 MB. A pod over its limit is `OOMKilled`, which drops every WebSocket.
 
-**Measured on the current code:** the 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595), runs 1-2 reported 2026-11-25, run 3 on 2026-11-25 (job 18367981631)) used a board with 11,990 active and 143,880 archived cards (12 generations, about 3 years), `daphne`, `DEBUG=False` and `analyticsMaxConcurrent: 1`:
+**Measured on the code as it stood before [#2962](https://gitlab.com/visiban/visiban/-/issues/2962):** the 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595), runs 1-2 reported 2026-11-25, run 3 on 2026-11-25 (job 18367981631)) used a board with 11,990 active and 143,880 archived cards (12 generations, about 3 years), `daphne`, `DEBUG=False` and `analyticsMaxConcurrent: 1`:
 
-- **Drill-down:** one `metrics/cumulative-flow/?date=` request peaked at 676-720 MB of process memory.
+- **Drill-down:** one `metrics/cumulative-flow/?date=` request peaked at 676-720 MB of process memory. #2962 has since cut what one drill-down holds in memory; the figure has not been measured again on the NUC.
 - **Refused:** the cumulative-flow chart and the Analytics overview returned `422 analytics_too_large` at the default `analyticsMaxMovements` of 150000.
 - **Concurrent opens:** peak process memory was 572 MB (third run, at `ANALYTICS_MAX_CONCURRENT=1`).
 
@@ -106,7 +106,7 @@ The default `backend.resources` are `requests: 100m / 256Mi` and `limits: 500m /
 |---|---|
 | Up to about 2.4k active cards, under a year of history | `512Mi` (the pre-1.3 default; `1Gi` also works) |
 | Up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history | `1Gi` (the default) |
-| About 12k active cards with 3 years of history, with `analyticsMaxConcurrent: 1` | `1Gi` (measured peak 720 MB; see the known limits in [Analytics](https://gitlab.com/visiban/visiban/-/blob/main/docs/features/analytics.md)) |
+| About 12k active cards with 3 years of history, with `analyticsMaxConcurrent: 1` | `1Gi` (measured peak 720 MB before #2962; see the known limits in [Analytics](https://gitlab.com/visiban/visiban/-/blob/main/docs/features/analytics.md)) |
 | Larger than the rows above, or `analyticsMaxMovements` raised or `analyticsMaxConcurrent` above 1 | `2Gi` (leaves only about 190 MB over the 1,956 MB burst peak) |
 
 The 3-year row is measured (NUC runner, 2026-11-25). The other tiers are interpolated from peaks measured on 2026-11-20, before #2426 and #2427 shipped. Process memory for 12k cards with a year of history was never measured.
