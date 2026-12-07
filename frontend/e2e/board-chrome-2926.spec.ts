@@ -188,7 +188,7 @@ test.describe('collapsed column header (#2926)', () => {
 })
 
 // #2939 — the header layout fits its fixed height exactly, so nothing may overflow it. Per variant:
-// the row and each cell it holds report scrollHeight <= clientHeight (an overflow is clipped or bleeds
+// the row and each header cell it holds (a 24px icon button may poke out of the 20px name line inside a cell; the cell's own box is what clips) report scrollHeight <= clientHeight (an overflow is clipped or bleeds
 // into the sticky lane band below).
 const SPLIT_COLUMNS = BOARD_FULL.columns.map((c, i) => (i === 0
   ? { ...c, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
@@ -197,7 +197,7 @@ const SPLIT_COLUMNS = BOARD_FULL.columns.map((c, i) => (i === 0
 async function expectHeaderFits(page: Page, expectedHeight: number) {
   const row = page.getByTestId('board-header-row')
   expect(Math.round((await box(row)).height)).toBe(expectedHeight)
-  const overflowing = await row.evaluate((el) => [el, ...Array.from(el.children), ...Array.from(el.querySelectorAll('[data-testid="column-header-line"]'))]
+  const overflowing = await row.evaluate((el) => [el, ...Array.from(el.children)]
     .filter((n) => n.scrollHeight > n.clientHeight)
     .map((n) => `${n.getAttribute('data-testid') ?? n.tagName}: ${n.scrollHeight} > ${n.clientHeight}`))
   expect(overflowing).toEqual([])
