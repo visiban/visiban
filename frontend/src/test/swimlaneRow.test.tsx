@@ -1,6 +1,6 @@
 import type React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SwimlaneRow from '../components/Board/SwimlaneRow'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
@@ -12,7 +12,6 @@ vi.mock('../api/boards', () => ({ updateSwimlane: vi.fn(), patchSwimlane: vi.fn(
 import { updateSwimlane } from '../api/boards'
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDndContext: () => ({ active: null }),
 }))
 
 vi.mock('@dnd-kit/sortable', () => ({
@@ -1055,12 +1054,15 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
   })
 
-  it('a long Band value truncates inside the clipped group and keeps its full text in a title (#2940)', () => {
+  it('a long Band value truncates inside the clipped group and shows its full text on focus (#2940, #2943)', () => {
     const long = 'x'.repeat(80)
     render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, custom_field_values: [{ field_definition: 1, value: long }] }} swimlaneFieldDefinitions={defs} />)
     const group = screen.getByTestId('swimlane-band-fields')
     expect(group.className).toMatch(/min-w-24/)
-    expect(group.querySelector(`[title*="${long}"]`)).not.toBeNull()
+    const pair = within(group).getByTestId('band-field')
+    expect(pair).toHaveAttribute('tabindex', '0')
+    act(() => pair.focus())
+    expect(screen.getByRole('tooltip')).toHaveTextContent(long)
   })
 
   it('a lane with nothing to show has no Details toggle', () => {
@@ -1096,5 +1098,39 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     const name = screen.getByText('Customer A')
     expect(name.className).toContain('text-[15px]')
     expect(name.className).toContain('truncate')
+  })
+})
+
+describe('SwimlaneRow — Details open state is remembered per lane (#2936)', () => {
+  const key = `board:${1}:lane-details-open`
+  const open = () => screen.queryByTestId('swimlane-details')
+
+  it('is collapsed by default, stores nothing, and remembers an opened lane across a remount', () => {
+    const view = render(<SwimlaneRow {...defaultProps()} />)
+    expect(open()).toBeNull()
+    expect(localStorage.getItem(key)).toBeNull()
+    fireEvent.click(screen.getByTestId('swimlane-fields-toggle'))
+    expect(open()).not.toBeNull()
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual([swimlane.id])
+    view.unmount()
+    render(<SwimlaneRow {...defaultProps()} />)
+    expect(open()).not.toBeNull()
+  })
+
+  it('closing it forgets it, and another lane stays collapsed', () => {
+    localStorage.setItem(key, JSON.stringify([swimlane.id, 999]))
+    const view = render(<SwimlaneRow {...defaultProps()} />)
+    expect(open()).not.toBeNull()
+    fireEvent.click(screen.getByTestId('swimlane-fields-toggle'))
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual([999])
+    view.unmount()
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, id: swimlane.id + 1 }} />)
+    expect(open()).toBeNull()
+  })
+
+  it('survives a corrupt or unavailable store by staying collapsed', () => {
+    localStorage.setItem(key, '{not json')
+    render(<SwimlaneRow {...defaultProps()} />)
+    expect(open()).toBeNull()
   })
 })

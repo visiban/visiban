@@ -26,7 +26,7 @@ export interface LaneBandField {
  * empty values included (`""`), so each lane's grid has the same rows in the same
  * places. The server ships every swimlane definition to every board reader (only
  * row values are filtered), so an admin-only definition is dropped here for a
- * non-admin: it would otherwise inflate the "Show N more" count and render as an
+ * non-admin: it would otherwise inflate the Details count and render as an
  * unset row, which falsely says the field is empty. The length is the count.
  */
 export function laneGridFields(lane: Swimlane, definitions: SwimlaneCustomFieldDefinition[] | undefined, isAdmin: boolean): LaneBandField[] {
@@ -114,13 +114,13 @@ export interface LaneTierFields {
 
 /**
  * The lane's fields split by tier (#2439). Every board renders through this (#2658): one with no
- * tiers set resolves by position (`resolveLaneTiers`), so it has "Show N more", Hidden on band and
+ * tiers set resolves by position (`resolveLaneTiers`), so it has Details, Hidden on band and
  * the manage link like any other. Built on `laneGridFields`, so every tier (and so every count) leaves out admin-only fields
  * for a non-admin; a caller that cannot tell the viewer's role passes `false`.
  *
  * `slots` (#2663) is how many Band fields this screen shows (`bandSlotsFor`); absent means the
  * default two. Slots are counted over the viewer's Band *definitions*, not the non-empty values,
- * so every lane has the same slots and the same "Show N more" count. Overflow is display-only.
+ * so every lane has the same slots and the same Details count. Overflow is display-only.
  */
 export function laneTierFields(lane: Swimlane, definitions: SwimlaneCustomFieldDefinition[] | undefined, isAdmin: boolean, cap: number, slots: number = BAND_DEFAULT_COUNT): LaneTierFields {
   const tiers = resolveLaneTiers(definitions, cap);
@@ -132,15 +132,6 @@ export function laneTierFields(lane: Swimlane, definitions: SwimlaneCustomFieldD
     details: [...onBand.slice(fit), ...grid.filter((f) => tiers.get(f.def.id) === "details")],
     hidden: grid.filter((f) => tiers.get(f.def.id) === "hidden"),
   };
-}
-
-/**
- * The lane details toggle (#2662, #2668): shown when fields sit behind it, a default-team row does,
- * or the Band is one line (a value may be clipped). Its text counts the fields behind it ("Show N
- * more") or, at N=0, says "Show details". One rule for the lane and the Swimlane fields Preview (#2723).
- */
-export function laneToggleState(moreCount: number, teamRows: number, bandLength: number): { show: boolean; text: string } {
-  return { show: moreCount > 0 || teamRows > 0 || bandLength > BAND_DEFAULT_COUNT, text: moreCount > 0 ? `Show ${moreCount} more` : "Show details" };
 }
 
 export interface LaneBandLimit {

@@ -67,7 +67,7 @@ const ALLOWED: Record<string, number> = {
   'components/Card/CardSummary.tsx': 1, // label chip; the full card shows it
   'components/Card/CardRelationsSection.tsx': 2, // opens the related card
   'components/Card/ChildBoardPreview.tsx': 2, // the child board is one link away
-  'components/Card/CustomFieldValueDisplay.tsx': 1, // card chip: the card's Custom fields name it in full; the lane band variant's field name is `title`-only today, and #2943 tracks a keyboard/touch reveal
+  'components/Card/CustomFieldValueDisplay.tsx': 1, // card chip: the card's Custom fields name it in full; the lane band's one-line pair swaps `title` for `BandFieldReveal` (focus, hover and tap tooltip) once clipped or its name is hidden (#2943), and only an unclipped pair keeps the title
   'components/Card/TrackChips.tsx': 1, // card face dimension chip; the card's Custom fields name it
   'components/Card/ChoiceValue.tsx': 1, // `wrap` is the full form
   'components/Card/FieldSetBlocks.tsx': 1, // card title above its own dialog
@@ -78,7 +78,7 @@ const ALLOWED: Record<string, number> = {
   'pages/AdminPage.tsx': 1, // link URL, copy button
   'components/Layout/UserMenu.tsx': 2, // the viewer's own name and email, also in Profile
   // Clips only in one state.
-  'components/Board/ColumnHeader.tsx': 3, // one line by rule (#2926): the name (tooltip on hover or focus) and sub-column cells (sr sentence)
+  'components/Board/ColumnHeader.tsx': 1, // sub-column cells (sr sentence); the name has the tooltip only, no native title beside it (#2939)
   'components/Board/ShowChips.tsx': 1, // toolbar count text (#2926), app copy
   'components/Board/LaneOrderControl.tsx': 1, // toolbar Lanes label (#2926); the popover names the order in full
   'components/Board/SwimlaneRow.tsx': 2, // one-line sticky band (#2926): the name; focusing it shows the full name in a tooltip (as the column header does)

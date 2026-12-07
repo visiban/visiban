@@ -99,7 +99,7 @@ By default each field in the band shows its name before the value, for example `
 
 With names hidden, a band field shows only its value (`Diane Foster`). The name is still available:
 
-- **On hover:** the value's tooltip reads `Field name: value`, as before.
+- **On hover, keyboard focus or tap:** the value's tooltip reads `Field name: value`. On the one-line band each such value is a tab stop, so you can tab to it, or tap it on a touch device.
 - **For screen readers:** the name is still announced before the value.
 - **In Board Settings:** the Swimlane fields tab lists every field by name, in the order the band uses.
 

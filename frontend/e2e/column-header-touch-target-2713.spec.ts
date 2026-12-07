@@ -2,7 +2,8 @@ import { test, expect, devices } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, COLUMN_DONE, COLUMN_TODO } from './fixtures/board'
 
-// The collapse chevron's coarse-pointer touch target (#2646, #2713).
+// The coarse-pointer header target in the left padding slot (#2646, #2713). Since #2843 that slot holds the
+// column kebab (the chevron became its Collapse column item); the geometry rule is unchanged.
 //
 // Its 44x44 target once came from a `before:` pseudo-element inset 19px past the
 // button, which reached past the header's left border over the 8px column
@@ -26,7 +27,7 @@ test.describe('column header chevron touch target (#2713)', () => {
     await routeAuth(page)
     await routeBoard(page, BOARD)
     await page.goto(`/boards/${BOARD.id}`)
-    await expect(page.getByRole('button', { name: 'Collapse column Done' })).toBeAttached({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: 'Actions for column "Done"' })).toBeAttached({ timeout: 10_000 })
   })
 
   test('the context is a coarse pointer, so the coarse-only classes apply', async ({ page }) => {
@@ -34,7 +35,7 @@ test.describe('column header chevron touch target (#2713)', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
   })
 
-  test('a separator wins every point of its gap in the top 44px, never a Collapse column button', async ({ page }) => {
+  test('a separator wins every point of its gap in the top 44px, never a header button', async ({ page }) => {
     const result = await page.evaluate((names) => {
       const describe = (el: Element | null) => {
         if (!el) return 'null'
@@ -42,7 +43,7 @@ test.describe('column header chevron touch target (#2713)', () => {
         return `${el.tagName.toLowerCase()}.${String(el.getAttribute('class') ?? '').slice(0, 60)}${label ? ` in "${label}"` : ''}`
       }
       const headers = names.map((n) => {
-        const btn = document.querySelector(`button[aria-label="Collapse column ${n}"]`)
+        const btn = document.querySelector(`button[aria-label='Actions for column "${n}"']`)
         const hdr = btn?.closest('.group\\/col')
         if (!hdr) throw new Error(`no header for ${n}`)
         return hdr.getBoundingClientRect()
@@ -73,14 +74,14 @@ test.describe('column header chevron touch target (#2713)', () => {
             probes.push({ x, y, ok: !!hit && sep.contains(hit), hit: describe(hit) })
           }
         }
-        // The previous column's right padding belongs to that column, never to the next one's chevron.
+        // The previous column's right padding belongs to that column, never to the next one's kebab.
         for (const dx of [1, 4, 8]) {
           for (const dy of [1, 16, 32, 43]) {
             const x = left.right - dx
             const y = right.top + dy
             const hit = document.elementFromPoint(x, y)
             const label = hit?.closest('button')?.getAttribute('aria-label') ?? ''
-            probes.push({ x, y, ok: !label.startsWith(`Collapse column ${names[i + 1]}`), hit: describe(hit) })
+            probes.push({ x, y, ok: !label.includes(`"${names[i + 1]}"`), hit: describe(hit) })
           }
         }
         gaps.push({ sepCount: 1, width: gapRight - gapLeft, probes, dbg: [r.left, r.right, left.right, right.left, right.top] })
@@ -96,9 +97,9 @@ test.describe('column header chevron touch target (#2713)', () => {
     }
   })
 
-  test('the chevron target is at least 44x44, inside its header, and leaves the dot and "+" their taps', async ({ page }) => {
+  test('the kebab target is at least 44x44, inside its header, and leaves the dot and "+" their taps', async ({ page }) => {
     const result = await page.evaluate((name) => {
-      const btn = document.querySelector(`button[aria-label="Collapse column ${name}"]`)!
+      const btn = document.querySelector(`button[aria-label='Actions for column "${name}"']`)!
       const hdr = btn.closest('.group\\/col')!
       const b = btn.getBoundingClientRect()
       const h = hdr.getBoundingClientRect()
@@ -127,15 +128,15 @@ test.describe('column header chevron touch target (#2713)', () => {
         misses,
         dotWins: !!dotHit?.classList.contains('color-dot'),
         addWins: owner(a.left + a.width / 2, a.top + a.height / 2) === add,
-        // The chevron must not reach the "+" at all.
+        // The kebab must not reach the "+" at all.
         clearOfAdd: b.right <= a.left,
       }
     }, COLUMN_TODO.name)
 
     expect(result.width).toBeGreaterThanOrEqual(44)
     expect(result.height).toBeGreaterThanOrEqual(44)
-    expect(result.inside, 'the chevron box stays inside its header').toBe(true)
-    expect(result.misses, 'edge probes that missed the chevron').toEqual([])
+    expect(result.inside, 'the kebab box stays inside its header').toBe(true)
+    expect(result.misses, 'edge probes that missed the kebab').toEqual([])
     expect(result.dotWins, 'the color dot keeps its taps').toBe(true)
     expect(result.addWins, 'the "+" keeps its taps').toBe(true)
     expect(result.clearOfAdd).toBe(true)

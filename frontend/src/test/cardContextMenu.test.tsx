@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, fireEvent, within, act, cleanup } from '@testing-library/react'
 import CardContextMenu, { CARD_MENU_ESCAPE_PRIORITY, SUBMENU_CLOSE_GRACE_MS } from '../components/Card/CardContextMenu'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { cardActionEntries, reorderChoices, type CardActionContext } from '../utils/cardActions'
 import { DEMO_CARD_FOOTER_NOTE } from '../constants/demoCopy'
 import type { BoardFull, Card, Column } from '../types'
+import type { TrippedLimit } from '../utils/placementLimits'
 
 // Card context menu (#2059, 1.3 UI spec Part 9 § 2).
 
@@ -354,5 +355,42 @@ describe('CardContextMenu', () => {
       unmount()
       expect(vi.getTimerCount()).toBe(before)
     })
+  })
+})
+
+describe('Move submenu marks refused destinations (#2946)', () => {
+  const wip: TrippedLimit = { scope: 'column', kind: 'wip', mode: 'block', name: 'Doing', current: 5, limit: 5, cardWeight: 1 }
+  const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>) => {
+    const utils = renderMenu([makeCard()], member, { moveRefusals })
+    fireEvent.keyDown(item(/Move to…/), { key: 'ArrowRight' })
+    return { ...utils, sub: screen.getByRole('menu', { name: 'Move to column' }) }
+  }
+
+  it('shows the drag chip text on a refusing destination and keeps it selectable', () => {
+    const { sub, onAction } = open(new Map([[11, wip]]))
+    const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
+    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('⚠ WIP 5/5')
+    expect(within(doing).getByTestId('move-refusal').className).toContain('text-warning-on-tint')
+    expect(within(doing).getByTestId('move-refusal').className).not.toContain('danger')
+    // Screen readers hear the reason with the destination's name.
+    expect(doing).toHaveAccessibleName(/Doing\s*Will be refused unless overridden: WIP limit 5\/5/)
+    expect(doing).not.toBeDisabled()
+    fireEvent.click(doing)
+    expect(onAction).toHaveBeenCalledWith('move', 11)
+  })
+
+  it('says a hard refusal cannot be overridden', () => {
+    const { sub } = open(new Map([[11, { ...wip, mode: 'hard' as const }]]))
+    const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
+    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('⛔')
+    expect(doing).toHaveAccessibleName(/Doing\s*Will be refused: /)
+  })
+
+  it('marks nothing for open destinations, and nothing without a forecast', () => {
+    const { sub } = open(new Map([[11, wip]]))
+    expect(within(within(sub).getByRole('menuitem', { name: 'To Do' })).queryByTestId('move-refusal')).toBeNull()
+    cleanup()
+    const none = open(undefined)
+    expect(within(none.sub).queryAllByTestId('move-refusal')).toHaveLength(0)
   })
 })

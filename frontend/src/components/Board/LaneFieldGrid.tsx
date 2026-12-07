@@ -16,8 +16,8 @@ interface Props {
 }
 
 /**
- * The aligned definition grid a lane band opens under its "Show N more" (or "Show details", when
- * nothing is counted) toggle (#2354), shared by the grid band and the phone band. Labels sit in a fixed
+ * The aligned definition grid a lane band opens under its Details toggle (#2354; "Show N more" on
+ * the phone band), shared by the grid band and the phone band. Labels sit in a fixed
  * `w-36` column and are always shown (even when the board hides row chip field
  * names), and an unset value is "—", so the same field sits in the same slot on
  * every lane. One column at phone width follows from the 18rem track minimum.

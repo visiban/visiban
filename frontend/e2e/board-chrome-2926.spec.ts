@@ -186,3 +186,62 @@ test.describe('collapsed column header (#2926)', () => {
     await expectCollapsedCountInsideRow(page)
   })
 })
+
+// #2939 — the header layout fits its fixed height exactly, so nothing may overflow it. Per variant:
+// the row and each header cell it holds (a 24px icon button may poke out of the 20px name line inside a cell; the cell's own box is what clips) report scrollHeight <= clientHeight (an overflow is clipped or bleeds
+// into the sticky lane band below).
+const SPLIT_COLUMNS = BOARD_FULL.columns.map((c, i) => (i === 0
+  ? { ...c, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
+  : c))
+
+async function expectHeaderFits(page: Page, expectedHeight: number) {
+  const row = page.getByTestId('board-header-row')
+  expect(Math.round((await box(row)).height)).toBe(expectedHeight)
+  const overflowing = await row.evaluate((el) => [el, ...Array.from(el.children)]
+    .filter((n) => n.scrollHeight > n.clientHeight)
+    .map((n) => `${n.getAttribute('data-testid') ?? n.tagName}: ${n.scrollHeight} > ${n.clientHeight}`))
+  expect(overflowing).toEqual([])
+}
+
+const FIT_VARIANTS = [
+  { name: '36px, no sub-columns', columns: undefined, height: 36 },
+  { name: '56px, sub-column line', columns: SPLIT_COLUMNS, height: 56 },
+]
+
+test.describe('column header exact fit, fine pointer (#2939)', () => {
+  for (const v of FIT_VARIANTS) {
+    test(`${v.name}: expanded headers do not overflow the row`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await openBoard(page, v.columns)
+      await expectHeaderFits(page, v.height)
+    })
+
+    test(`${v.name}: with a collapsed strip nothing overflows the row`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await openBoard(page, v.columns)
+      await page.getByRole('button', { name: 'Collapse column To Do' }).click()
+      await expect(page.getByTestId('collapsed-column-header')).toBeVisible()
+      await expectHeaderFits(page, v.height)
+    })
+  }
+})
+
+test.describe('column header exact fit, coarse pointer (#2939)', () => {
+  test.use({ hasTouch: true })
+  const COARSE = [
+    { name: '60px, no sub-columns', columns: undefined, height: 60 },
+    { name: '80px, sub-column line', columns: SPLIT_COLUMNS, height: 80 },
+  ]
+  for (const v of COARSE) {
+    test(`${v.name}: expanded headers and a collapsed strip do not overflow the row`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await openBoard(page, v.columns)
+      await expectHeaderFits(page, v.height)
+      // Coarse pointer: since #2843 Collapse lives in the column kebab, not a header button.
+      await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
+      await page.getByRole('menuitem', { name: 'Collapse column' }).click()
+      await expect(page.getByTestId('collapsed-column-header')).toBeVisible()
+      await expectHeaderFits(page, v.height)
+    })
+  }
+})
