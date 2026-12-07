@@ -231,8 +231,10 @@ describe('ColumnHeader — commitment heading text (#2931)', () => {
 
   it('the non-admin focusable name carries the same text', () => {
     renderHeader({ isAdmin: false })
-    const name = screen.getByTitle('Discovery')
+    // #2939 dropped the name's native `title`, so the name is found through its sr-only suffix.
+    const name = screen.getByText(SR_SUFFIX).parentElement as HTMLElement
     expect(name).toHaveAttribute('tabindex', '0')
+    expect(name).not.toHaveAttribute('title')
     expect(name.textContent).toBe(`Discovery${SR_SUFFIX}`)
     expect(within(name).getByText(SR_SUFFIX)).toHaveClass('sr-only')
   })
