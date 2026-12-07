@@ -42,6 +42,7 @@ import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../.
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
+import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 
 
 
@@ -282,10 +283,10 @@ function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): b
 // summary, #2358, #2892) rather than act on their own.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 // #2920: the touch long-press that opens the read-only summary. 500 ms is the platform long-press convention and sits
-// past dnd-kit's 250 ms touch drag start; the slop is a little above TOUCH_ACTIVATION's 5 px tolerance, so a press that
-// did not move enough to drag still counts. The guard swallows the click the browser sends after the release.
+// past dnd-kit's 250 ms touch drag start; the slop (LONG_PRESS_SLOP_PX, shared with BoardView's drop handler) is a
+// little above TOUCH_ACTIVATION's 5 px tolerance, so a press that did not move enough to drag still counts. The guard
+// swallows the click the browser sends after the release.
 const LONG_PRESS_MS = 500;
-const LONG_PRESS_SLOP_PX = 8;
 const LONG_PRESS_CLICK_GUARD_MS = 700;
 // #2920: the drag a touch long-press starts ends in a re-render that remounts the card (dnd-kit drop; observed in Chromium
 // touch emulation), which would throw away the peek the release just opened. The release records the card here and

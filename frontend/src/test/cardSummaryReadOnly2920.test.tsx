@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import CardPeekPopover from '../components/Card/CardPeekPopover'
 import type { Card } from '../types'
@@ -7,8 +7,10 @@ import type { Card } from '../types'
 // #2920 (owner ruling 2026-12-06): the read-only summary is a non-modal dialog, not role="tooltip", with an Edit
 // button that switches to the editable summary; on touch a long-press (500 ms, released within 8 px) opens it.
 
+// `dnd.dragging` stands in for dnd-kit's held touch drag (a 500 ms hold is also its 250 ms drag start).
+const dnd = vi.hoisted(() => ({ dragging: false }))
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: dnd.dragging }),
 }))
 vi.mock('../components/Common/Avatar', () => ({
   default: ({ user }: { user: { display_name: string } }) => <span>{user.display_name}</span>,
@@ -33,7 +35,7 @@ const face = () => document.querySelector<HTMLElement>('[data-card-id="7"]')!
 const touch = { pointerType: 'touch', pointerId: 3, isPrimary: true }
 
 beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => { vi.useRealTimers(); dnd.dragging = false })
 
 describe('read-only summary dialog and Edit (#2920)', () => {
   it('opens on a 600 ms rest as a named, non-modal dialog that does not take focus', async () => {
@@ -146,5 +148,76 @@ describe('touch long-press opens the read-only summary (#2920)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     act(() => { fireEvent.pointerDown(document.body, touch) })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+// The drag a long-press starts ends in a drop that remounts the card (observed in Chromium touch emulation), which throws
+// away the summary the release opened. The release records the card while the drag is live, and a remount within
+// LONG_PRESS_REMOUNT_WINDOW_MS (1200 ms) reopens it. Card 8, and every test ends on endHover (which clears the record),
+// so nothing carries into another test's mount.
+describe('a long-press summary survives the drop remount (#2920)', () => {
+  const face8 = () => document.querySelector<HTMLElement>('[data-card-id="8"]')!
+  const releaseWhileDragging = () => {
+    dnd.dragging = true
+    const view = render(<CardItem card={makeCard({ id: 8, title: 'Held card' })} onClick={vi.fn()} />)
+    act(() => { fireEvent.pointerDown(face8(), { ...touch, clientX: 50, clientY: 20 }) })
+    act(() => { vi.advanceTimersByTime(550) })
+    act(() => { fireEvent.pointerUp(face8(), { ...touch, clientX: 52, clientY: 21 }) })
+    // Hidden while the drag is live: the peek never renders over a dragging card.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.unmount()
+    dnd.dragging = false
+  }
+  const remount = () => render(<CardItem card={makeCard({ id: 8, title: 'Held card' })} onClick={vi.fn()} />)
+
+  it('the remounted card reopens the summary within the window', () => {
+    releaseWhileDragging()
+    act(() => { vi.advanceTimersByTime(300) })
+    remount()
+    expect(screen.getByRole('dialog', { name: 'Card summary: Held card' })).toBeInTheDocument()
+    act(() => { fireEvent.mouseLeave(face8()) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a remount after the window does not reopen it', () => {
+    releaseWhileDragging()
+    act(() => { vi.advanceTimersByTime(1300) })
+    remount()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => { fireEvent.mouseLeave(face8()) })
+  })
+
+  it('ending the hover clears the record: a later remount does not reopen it', () => {
+    dnd.dragging = true
+    const view = render(<CardItem card={makeCard({ id: 8, title: 'Held card' })} onClick={vi.fn()} />)
+    act(() => { fireEvent.pointerDown(face8(), { ...touch, clientX: 50, clientY: 20 }) })
+    act(() => { vi.advanceTimersByTime(550) })
+    act(() => { fireEvent.pointerUp(face8(), { ...touch, clientX: 50, clientY: 20 }) })
+    act(() => { fireEvent.mouseLeave(face8()) })
+    view.unmount()
+    dnd.dragging = false
+    remount()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a release with no live drag records nothing: the summary opens in place, and a remount does not reopen it', () => {
+    const view = render(<CardItem card={makeCard({ id: 8, title: 'Held card' })} onClick={vi.fn()} />)
+    act(() => { fireEvent.pointerDown(face8(), { ...touch, clientX: 50, clientY: 20 }) })
+    act(() => { vi.advanceTimersByTime(550) })
+    act(() => { fireEvent.pointerUp(face8(), { ...touch, clientX: 50, clientY: 20 }) })
+    expect(screen.getByRole('dialog', { name: 'Card summary: Held card' })).toBeInTheDocument()
+    view.unmount()
+    remount()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => { fireEvent.mouseLeave(face8()) })
+  })
+
+  it('the drag overlay copy never reopens it', () => {
+    releaseWhileDragging()
+    render(<CardItem card={makeCard({ id: 8, title: 'Held card' })} onClick={vi.fn()} overlay />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    remount()
+    act(() => { fireEvent.mouseLeave(face8()) })
   })
 })

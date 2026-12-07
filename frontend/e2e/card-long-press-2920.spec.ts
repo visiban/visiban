@@ -14,7 +14,8 @@ const touch = (cdp: CDPSession, type: 'touchStart' | 'touchEnd', p?: { x: number
 
 async function setup(page: Page) {
   const moves: unknown[] = []
-  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/move/`, async (route) => {
+  // Any card's move: a long-press must send none, whichever card it lands on.
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/*/move/`, async (route) => {
     moves.push(JSON.parse(route.request().postData() ?? '{}'))
     return route.fulfill({
       status: 200,
@@ -27,7 +28,7 @@ async function setup(page: Page) {
   await expect(card).toBeVisible({ timeout: 10_000 })
   const box = await card.boundingBox()
   if (!box) throw new Error('no card box')
-  // The face centre: clear of the select checkbox and the More actions button.
+  // The face center: clear of the select checkbox and the More actions button.
   return { moves, card, cdp: await page.context().newCDPSession(page), at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
 }
 
@@ -49,6 +50,21 @@ test.describe('touch long-press opens the read-only summary (#2920)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1)
     // The aborted drag settled: the card is at full opacity again.
     await expect.poll(() => card.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    await page.waitForTimeout(500)
+    expect(moves).toHaveLength(0)
+  })
+
+  test('a hold on a card that is not last in its cell sends no move (it is not reordered to the end)', async ({ page }) => {
+    // A drop into the card's own cell commits at the end of the cell, so with a card after this one the held drag a
+    // long-press starts used to reorder it (round-2 completeness finding). BOARD_FULL has one card per cell.
+    const SECOND = { ...CARD, id: CARD.id + 900, uid: 'card00901zz', title: 'Second task', position: CARD.position + 1 }
+    await routeBoard(page, { ...BOARD_FULL, cards: [CARD, SECOND] })
+    const { moves, cdp, at } = await setup(page)
+    await expect(page.locator(`[data-card-id="${SECOND.id}"]`)).toBeVisible()
+    await touch(cdp, 'touchStart', at)
+    await page.waitForTimeout(600)
+    await touch(cdp, 'touchEnd')
+    await expect(page.getByRole('dialog', { name: /^Card summary: First task/ })).toBeVisible()
     await page.waitForTimeout(500)
     expect(moves).toHaveLength(0)
   })

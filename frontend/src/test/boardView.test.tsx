@@ -2532,6 +2532,53 @@ describe('BoardView', () => {
     })
   })
 
+  // #2920: a touch long-press is a held drag released where it started. A drop into the card's own cell commits at the
+  // end of the cell, so a barely-moved drop of a card that is not last must send nothing; a real drag still reorders.
+  describe('a drop into the own cell within the long-press slop is no move (#2920)', () => {
+    const cellCard = (id: number, position: number) => ({
+      id, uid: `carduid${id}`, column: 10, swimlane: 20, title: `Card ${id}`,
+      description: '', priority: 'medium' as const, assignee: null,
+      labels: [], due_date: null, weight: 1, position, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+      created_at: '', updated_at: '', last_moved_at: null, attachment_count: 0, checklist_total: 0,
+      checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+      custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    })
+    const dropOwnCell = async (delta: { x: number; y: number }, overId = 'cell:10:20') => {
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [cellCard(1, 0), cellCard(2, 1)] }), moveCard })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {
+        capturedOnDragEnd!({
+          active: { id: 1, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+          over: { id: overId, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+          delta,
+          activatorEvent: new TouchEvent('touchstart'),
+        } as unknown as DragEndEvent)
+      })
+      return moveCard
+    }
+
+    it.each([
+      ['no movement', { x: 0, y: 0 }],
+      ['movement at the slop (8 px)', { x: 0, y: 8 }],
+      ['movement within the slop on both axes', { x: 4, y: -5 }],
+    ])('a card with a later sibling, released after %s: no move, a cancel announcement', async (_n, delta) => {
+      const moveCard = await dropOwnCell(delta)
+      expect(moveCard).not.toHaveBeenCalled()
+      expect(screen.getByText('Move canceled, card returned to original position')).toBeInTheDocument()
+    })
+
+    it('a real drag within the cell (past the slop) still moves the card to the end of the cell', async () => {
+      const moveCard = await dropOwnCell({ x: 0, y: 9 })
+      expect(moveCard).toHaveBeenCalledWith(1, 10, 20, 1)
+    })
+
+    it('a barely-moved drop into another cell is still a move (the slop applies to the own cell only)', async () => {
+      const moveCard = await dropOwnCell({ x: 0, y: 0 }, 'cell:11:20')
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
+    })
+  })
+
   describe('keyboard-move verdict in the drag live region (#1150)', () => {
     const card = (id: number, column: number, swimlane: number) => ({
       id, uid: `carduid${id}`, column, swimlane, title: `Card ${id}`,

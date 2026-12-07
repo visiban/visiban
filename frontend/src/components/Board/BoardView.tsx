@@ -24,6 +24,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { markArrival, clearArrivals, arrivalAnnouncement, ANNOUNCE_COALESCE_MS, type RemoteMove } from "../../utils/arrivalCue";
 import { useLiveAnnouncer, laneStateMessage, boardStateMessage } from "../../hooks/useLiveAnnouncer";
 import { useDragSensors } from "../../hooks/useDragSensors";
+import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { markBoardTreePointerEvent } from "../../hooks/useCardSheetPlacement";
 import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
@@ -3974,6 +3975,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       .filter((c) => c.column === targetColumnId && c.swimlane === targetSwimlaneId && c.id !== cardId)
       .sort((a, b) => a.position - b.position);
 
+    // A drop into the card's own cell that barely moved is no move (#2920). A touch long-press is a held drag released
+    // where it started, and a drop into the own cell commits at the end of the cell (siblings.length), so without this a
+    // long-press on any card but the last reordered it. Same slop as the long-press itself, so every release that opens
+    // the summary is also one that moves nothing. A real drag is far past it; a mouse drag needs 5 px just to start.
+    // Unsplit cells only: a split cell's targets are sub-columns, where a drop on the card's own sub-column is already
+    // no move (below) and a drop on another one is a stage step whatever the distance.
+    if (
+      gatesPassed === undefined && card.column === targetColumnId && card.swimlane === targetSwimlaneId
+      && Math.hypot(e.delta.x, e.delta.y) <= LONG_PRESS_SLOP_PX
+    ) {
+      setDndAnnouncement("Move canceled, card returned to original position");
+      return;
+    }
+
     // Confirm on entry (#1101): hold the move for the checklist. A limit block
     // wins, in the same order the server applies: when the drop would trip a
     // limit, send it as is so the refusal raises MoveBlockedToast, and open
@@ -3994,8 +4009,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setDndAnnouncement("Move canceled, card returned to original position");
       return;
     }
-    // A drop into the card's own cell lands it last (siblings.length): when it already is last, nothing changes. A touch
-    // long-press (#2920) is a held drag released on the same spot, so without this every long-press sent a no-op move.
+    // A drop into the card's own cell lands it last (siblings.length): when it already is last, nothing changes. (A drop
+    // that barely moved is caught above, #2920; this is a real drag within the cell of the card that is already last.)
     if (
       gatesPassed === undefined && card.column === targetColumnId && card.swimlane === targetSwimlaneId
       && siblings.every((c) => c.position < card.position)
