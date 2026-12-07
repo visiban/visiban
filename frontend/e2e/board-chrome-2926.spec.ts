@@ -237,7 +237,9 @@ test.describe('column header exact fit, coarse pointer (#2939)', () => {
       await page.setViewportSize({ width: 1280, height: 720 })
       await openBoard(page, v.columns)
       await expectHeaderFits(page, v.height)
-      await page.getByRole('button', { name: 'Collapse column To Do' }).click()
+      // Coarse pointer: since #2843 Collapse lives in the column kebab, not a header button.
+      await page.getByRole('button', { name: 'Actions for column "To Do"' }).click()
+      await page.getByRole('menuitem', { name: 'Collapse column' }).click()
       await expect(page.getByTestId('collapsed-column-header')).toBeVisible()
       await expectHeaderFits(page, v.height)
     })
