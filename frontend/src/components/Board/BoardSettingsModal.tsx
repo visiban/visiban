@@ -56,6 +56,7 @@ import { EMAIL_RE } from "../../constants/inviteEmail";
 import type { EmailInviteFormHandle } from "../Common/EmailInviteForm";
 import { DEMO_SETTINGS_REASON } from "../../constants/demoCopy";
 import { LOCKED_MEMBERSHIP_NOTE } from "../../constants/membership";
+import { resolveCommitmentColumn } from "../../utils/commitment";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
 
 // Chip tooltip and accessible description for a member whose all-content access
@@ -599,7 +600,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // done, in board order. A stored uid that no longer matches one reads as unset,
   // the same rule the server applies.
   const commitmentOptions = [...board.columns].filter((c) => !c.is_done).sort((a, b) => a.position - b.position);
-  const commitmentColumn = commitmentOptions.find((c) => c.uid === board.commitment_column_uid) ?? null;
+  const commitmentColumn = resolveCommitmentColumn(board.columns, board.commitment_column_uid);
   const commitmentIsStale = !!board.commitment_column_uid && commitmentColumn === null;
   // #2051 — the board's flow-metric time zone. The browser's IANA list; a stored
   // name it lacks is still offered so the current value always shows.
