@@ -419,6 +419,7 @@ export default function PhoneBoard({
               type="button"
               data-testid="phone-clock-starts-here"
               aria-haspopup="dialog"
+              aria-expanded={commitmentSheetOpen}
               onClick={() => setCommitmentSheetOpen(true)}
               className="ml-auto inline-flex items-center gap-1 text-xs text-fg-secondary px-3 -mx-3 py-3.5 -my-3.5 min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
