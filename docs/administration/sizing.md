@@ -62,7 +62,7 @@ backend:
 
 ### Measured on a 3-year board
 
-The current code was measured on 2026-11-25, over three runs (the third is job 18367981631):
+The code as it stood before #2962 was measured on 2026-11-25, over three runs (the third is job 18367981631):
 
 - **Fixture:** `seed_demo_data --scale 100 --aged-generations 12`, which gave 11,990 active and 143,880 archived cards (12 generations, about 3 years).
 - **Setup:** the NUC runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`.

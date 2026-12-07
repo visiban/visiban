@@ -21,9 +21,13 @@ compare against the full replay):
 import datetime
 import gc
 import tracemalloc
+from unittest import mock
 
-from boards.models import Card, CardMovement
+from django.test import override_settings
+
+from boards.models import Card, CardMovement, Swimlane
 from boards.services import flow_metrics as fm
+from boards.services.analytics_admission import AnalyticsTooLarge, analytics_slot
 from boards.tests.test_flow_metrics import MOVE, FlowFixture
 from boards.tests.test_flow_range_narrowing_2425 import AgedBoardMixin
 
@@ -115,3 +119,70 @@ class DayCardMemoryTests(FlowFixture):
         large = self.held(day, 2000)
         per_card = (large - small) / 1500
         self.assertLess(per_card, self.MAX_BYTES_PER_CARD, f"{per_card:.0f} bytes held per card")
+
+
+class DayRowsRaceTests(FlowFixture):
+    """The merge of the card read and the deciding rows, under the race its comments name (#2962).
+
+    The rows read runs after the card read, so a card added between the two
+    has rows but no card in this day's answer.
+    """
+
+    def two_cards(self):
+        # Moved on after the day, so a card placed without its rows lands in Done, not Doing.
+        self.path(self.backlog, 30, self.doing, 20, self.done, 5)
+        self.path(self.backlog, 25, self.doing, 15, self.done, 4)
+        return (self.now - datetime.timedelta(days=10)).date()
+
+    def test_rows_of_a_card_not_in_the_card_read_are_skipped(self):
+        day = self.two_cards()
+        expected = fm.cumulative_flow_cards(fm.load_cumulative_day(self.board, day, now=self.now), day, zone=_UTC)
+        real = fm._deciding_rows
+
+        def with_strays(*args, **kwargs):
+            rows = list(real(*args, **kwargs))
+            strays = [(rows[0][0] - 0.5, rows[0][1]), (rows[0][0] + 0.5, rows[1][1])]  # before, and between, real cards
+            yield strays[0]
+            yield rows[0]
+            yield strays[1]
+            yield from rows[1:]
+
+        with mock.patch.object(fm, "_deciding_rows", with_strays):
+            flow = fm.load_cumulative_day(self.board, day, now=self.now)
+        self.assertEqual(fm.cumulative_flow_cards(flow, day, zone=_UTC), expected)
+        self.assertEqual({card.uid: card.placements[0][1] for card in flow.cards},
+                         {card.uid: card.placements[0][1] for card in
+                          fm.load_cumulative_day(self.board, day, now=self.now).cards})
+        self.assertEqual(_listed(expected), {c.uid for c in Card.objects.filter(board=self.board)})
+        self.assertEqual({band["column_uid"] for band in expected["columns"] if band["card_uids"]}, {self.doing.uid})
+
+    def test_rows_left_after_the_last_card_are_drained_and_counted(self):
+        # The card read is narrowed to one lane; the rows read is widened to the board, so the late
+        # card's rows come after every card the read returned, as a card added between the two does.
+        other = Swimlane.objects.create(board=self.board, name="Late lane", position=9)
+        self.path(self.backlog, 30, self.doing, 20, self.done, 5)
+        self.path(self.backlog, 25, self.doing, 15, self.done, 4)
+        self.path(self.backlog, 16, self.doing, 15, lane=other)
+        late = self.path(self.backlog, 15, self.doing, 14, lane=other)
+        day = (self.now - datetime.timedelta(days=10)).date()
+        real = fm._deciding_rows
+
+        def widened(cards, **kwargs):
+            return real(Card.objects.filter(board=self.board), **kwargs)
+
+        def load():
+            with mock.patch.object(fm, "_deciding_rows", widened):
+                return fm.load_cumulative_day(self.board, day, now=self.now, swimlane_id=self.lane.id)
+
+        self.assertGreater(late.id, Card.objects.exclude(pk=late.pk).order_by("-id").first().id)
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=2), analytics_slot(
+            self.user, board_id=self.board.pk, endpoint="test",
+        ) as ticket:
+            flow = load()
+        self.assertEqual(len(flow.cards), 2)
+        # Two rows for each of the two cards, and two for each of two late cards after them.
+        self.assertEqual(ticket.streamed, 8)
+        # (The row after the last card is read by the merge itself, so two late cards are needed to leave rows for the drain.)
+        # The limit is 4 times the setting: eight rows are over it, the four the cards own are not.
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=1), self.assertRaises(AnalyticsTooLarge):
+            load()
