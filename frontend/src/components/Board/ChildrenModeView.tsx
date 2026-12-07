@@ -1045,7 +1045,11 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 {!isCollapsed && <div data-testid="children-lane-actions" className="flex flex-wrap items-center gap-2 border-t border-line-subtle px-3 pb-2.5 pt-2">{actions}</div>}
               </div>
             ) : (
-            <div role="group" aria-label={laneBandName(lane)} className="group/lane flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
+            /* Sticky (#2935): pinned to the top of this view's own scroller until the next lane's band pushes it off. The lane
+                section is its containing block, so bands never stack, with no scroll listener. Children mode draws no column
+                header row, so there is nothing to sit under (top-0). Nothing between the band and the scroller may set
+                overflow, contain or content-visibility. z as the grid's band (board-grid.md § Swimlane bands).  */
+            <div role="group" aria-label={laneBandName(lane)} className="group/lane sticky top-0 z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
               <h3 className="m-0">
                 <button
                   type="button"
