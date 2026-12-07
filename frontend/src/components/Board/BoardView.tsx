@@ -154,8 +154,10 @@ import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
-import { parseShowChip, showChipCardIds, showChipCounts, type ShowChipKey, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
+import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
+import LaneJumpPicker from "./LaneJumpPicker";
+import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import { useMinWidth } from "../../hooks/useMinWidth";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
@@ -837,6 +839,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Page-level announcer for the bulk lane/column controls that unmount or live outside
   // any menu: the `e` shortcut and the collapsed-lanes strip button (#2338).
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
+  // #2928 — J / K (next / previous lane). The key listener registers once, so it reads the latest
+  // step function through this ref; null whenever Go to lane is not offered (one lane, Children, Matrix).
+  const laneStepRef = useRef<((direction: 1 | -1) => void) | null>(null);
   const remoteMovesRef = useRef<RemoteMove[]>([]);
   const remoteMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A board change or unmount ends the arrival cues and drops the pending announcement: another board's
@@ -2555,7 +2560,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         setViewRef.current("lens");
         return;
-      } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/")) {
+      } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
         // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
         return;
       } else if (e.key === "e") {
@@ -2581,6 +2586,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // reserved for the Analytics view tab above.
         e.preventDefault();
         setShowArchived((v) => !v);
+        return;
+      } else if (e.key === "j" || e.key === "k") {
+        // #2928 — next / previous lane, in the drawn order. Does nothing where Go to lane is not offered.
+        if (!laneStepRef.current) return;
+        e.preventDefault();
+        laneStepRef.current(e.key === "j" ? 1 : -1);
         return;
       }
       if (e.key === "f") {
@@ -2860,18 +2871,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Show chips (#2272): a quick view in the URL (`?show=`), deliberately not in
   // the persisted or saved filter state. It narrows the Filter panel's result
   // further, so both apply; column and lane counts keep reading the whole board.
-  // `?show=children` is Children mode (#2370), not a chip: parseShowChip reads it as
-  // "all", and the chip setter never clears it, so the two share the param.
-  const showChip = parseShowChip(searchParams.get("show"));
+  // `?show=children` is Children mode (#2370), not a chip: parseShowChips reads it as
+  // no chip, and the chip setter never clears it, so the two share the param.
+  // Several chips can be on (#2934): `?show=overdue,stale`; a single value still reads.
+  const showParamRaw = searchParams.get("show");
+  const showChips = useMemo(() => parseShowChips(showParamRaw), [showParamRaw]);
   // #2926 — the one toolbar row: at BOARD_TOOLBAR_WIDE_PX and wider the chips sit in line; below it they
   // render on a second line, in that DOM position (never CSS `order`, #2861). The lane-order status host
   // is a line under the toolbar that LaneOrderControl portals into only when it has something to say.
   const toolbarWide = useMinWidth(BOARD_TOOLBAR_WIDE_PX);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
-  const setShowChip = useCallback((next: ShowChipKey) => {
+  const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
     setSearchParams((prev) => {
-      if (next === "all") { if (prev.get("show") !== "children") prev.delete("show"); }
-      else prev.set("show", next);
+      const value = serializeShowChips(next);
+      if (value === null) { if (prev.get("show") !== "children") prev.delete("show"); }
+      else prev.set("show", value);
       return prev;
     }, { replace: true });
   }, [setSearchParams]);
@@ -3025,11 +3039,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
-    if (showChip === "all") return panelFilteredCardIds;
-    const chipIds = showChipCardIds(board.cards, board.columns, showChip);
+    if (showChips.length === 0) return panelFilteredCardIds;
+    const chipIds = showChipCardIds(board.cards, board.columns, showChips);
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
-  }, [panelFilteredCardIds, board.cards, board.columns, showChip]);
+  }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
   // Never on an empty board ("No cards yet" owns that) or when the lane rules hide
@@ -3116,6 +3130,80 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2701 — manual lane reorder from the handle: keys, announced results, Undo, the sorted prompt.
   // The lanes as drawn (hidden removed, lane sort applied): Previous / Next in the card sheet step in this order (#2905).
   const renderedLanes = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)), [liveLanes.displayed, renderHiddenSwimlaneIds]);
+  // #2928 — Go to lane: the picker's rows (drawn order, sorted orders included; lanes hidden by View or
+  // the lane rules are not drawn, so not listed) and the jump itself, shared by the picker and J / K.
+  const laneJumpShown = view === "board" && !childrenMode && !matrixMode && board.columns.length > 0 && board.swimlanes.length > 1;
+  const laneJumpEntries: LaneJumpEntry[] = useMemo(() => {
+    if (!laneJumpShown) return [];
+    const byLane = new Map<number, Card[]>();
+    for (const c of board.cards) {
+      const list = byLane.get(c.swimlane);
+      if (list) list.push(c); else byLane.set(c.swimlane, [c]);
+    }
+    return renderedLanes.map((s) => {
+      const cards = byLane.get(s.id) ?? [];
+      return {
+        id: s.id,
+        name: s.name,
+        ...laneStatusCounts(cards, board.columns),
+        // Only while a card filter or quick filter is on: then a lane none of whose cards match says so.
+        noMatch: filteredCardIds !== null && !cards.some((c) => filteredCardIds.has(c.id)),
+        collapsed: collapsedSwimlaneIds.has(s.id),
+      };
+    });
+  }, [laneJumpShown, renderedLanes, board.cards, board.columns, filteredCardIds, collapsedSwimlaneIds]);
+  const laneJumpEntriesRef = useRef(laneJumpEntries);
+  laneJumpEntriesRef.current = laneJumpEntries;
+  // The lane the board is on: the one holding focus, else the first whose row reaches below the stuck column headers.
+  // The lane a jump just chose, until its deferred focus lands: a second J/K pressed before then
+  // would otherwise read the stale focused lane and repeat the jump instead of stepping or stopping.
+  const pendingJumpLaneRef = useRef<number | null>(null);
+  const currentJumpLaneId = useCallback((): number | null => {
+    if (pendingJumpLaneRef.current !== null) return pendingJumpLaneRef.current;
+    const scroller = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const ids = laneJumpEntriesRef.current.map((e) => e.id);
+    const focused = (document.activeElement as HTMLElement | null)?.closest?.("[data-swimlane-id]")?.getAttribute("data-swimlane-id");
+    if (focused && ids.includes(Number(focused))) return Number(focused);
+    if (!scroller) return ids[0] ?? null;
+    const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
+    const line = scroller.getBoundingClientRect().top + headerH;
+    for (const id of ids) {
+      const row = scroller.querySelector<HTMLElement>(`[data-lane-row="${id}"]`);
+      if (row && row.getBoundingClientRect().bottom > line + 1) return id;
+    }
+    return ids[0] ?? null;
+  }, []);
+  // Put the lane's band where it sticks (its top just under the column headers), instantly: a smooth
+  // scroll across 50 lanes is slow and fights the focus call. A collapsed lane stays collapsed.
+  const jumpToLane = useCallback((laneId: number) => {
+    const entries = laneJumpEntriesRef.current;
+    const index = entries.findIndex((e) => e.id === laneId);
+    if (index === -1) return;
+    const scroller = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const row = scroller?.querySelector<HTMLElement>(`[data-lane-row="${laneId}"]`);
+    if (scroller && row) {
+      const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
+      scroller.scrollTop = Math.max(0, row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - headerH);
+    }
+    pendingJumpLaneRef.current = laneId;
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-lane-row="${laneId}"] [data-lane-jump-target="${laneId}"]`)?.focus({ preventScroll: true });
+      pendingJumpLaneRef.current = null;
+    });
+    announceBulk(laneJumpAnnouncement(entries[index], index, entries.length));
+  }, [announceBulk]);
+  laneStepRef.current = laneJumpShown ? (direction) => {
+    const ids = laneJumpEntriesRef.current.map((e) => e.id);
+    const { id, atEdge } = adjacentLaneId(ids, currentJumpLaneId(), direction);
+    if (id === null) return;
+    if (atEdge) {
+      const entry = laneJumpEntriesRef.current.find((e) => e.id === id);
+      if (entry) announceBulk(laneEdgeAnnouncement(direction, entry.name));
+      return;
+    }
+    jumpToLane(id);
+  } : null;
+  const laneJumpHidden = board.swimlanes.length - renderedLanes.length;
   const laneReorderVisibleIds = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id), [liveLanes.displayed, renderHiddenSwimlaneIds]);
   const laneReorder = useLaneReorder({
     boardId: board.id,
@@ -3196,7 +3284,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
       `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
     );
-    setShowChip("all");
+    setShowChips([]);
     // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
     // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
     setTimeout(() => {
@@ -3205,7 +3293,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         ?? document.querySelector<HTMLElement>("[data-board-scroll]");
       target?.focus();
     }, 0);
-  }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, setShowChips, filters.laneFilter]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per
@@ -3353,7 +3441,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   const noMatchPanel = noCardMatch ? (
     <BoardNoMatchState
-      line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)}
+      line={noMatchLine(showChips, panelFilteredCardIds?.size ?? null)}
       onShowAll={showAllCards}
       hiddenBarFilterCount={showFilters ? 0 : activeFilterCount}
       onShowFilterBar={showFilterBarFromNoMatch}
@@ -4486,10 +4574,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
-  const toolbarChips = <ToolbarShowChips active={showChip} counts={showChipCountsValue} onChange={setShowChip} />;
+  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <BoardCountStatus active={showChip} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChip("all")} />
+      <BoardCountStatus active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
     </span>
   );
 
@@ -4532,6 +4620,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               <>
                 {toolbarWide && showModeControl && toolbarDivider}
                 <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+                {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
               </>
             )}
             {toolbarWide && quickFiltersShown && (
@@ -4686,7 +4775,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && isPhone && (
+        <div data-testid="phone-lanes-row" className="flex items-center gap-2 pr-3 bg-surface border-b border-line shrink-0">
+        <div className="flex-1 min-w-0 [&>[data-lane-order]]:border-b-0">
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        </div>
+        {laneJumpShown && <LaneJumpPicker phone entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
+        </div>
       )}
       {laneReorder.prompt}
       {saveBoardOrder.dialog}
@@ -4769,9 +4863,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Phones keep their own Show row (#2909); desktop's chips are in the toolbar row (#2926). */}
       {isPhone && board.columns.length > 0 && !childrenMode && !matrixMode && (
         <ShowChips
-          active={showChip}
+          active={showChips}
           counts={showChipCountsValue}
-          onChange={setShowChip}
+          onChange={setShowChips}
           columnCount={board.columns.length}
           laneCount={board.swimlanes.length}
           cardCount={showChipCountsValue.all}

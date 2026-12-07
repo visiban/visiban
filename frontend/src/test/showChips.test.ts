@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { cardShowChip, parseShowChip, showChipCardIds, showChipCounts } from '../utils/showChips'
+import { cardShowChip, parseShowChip, parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, showChipList, showChipWords, toggleShowChip } from '../utils/showChips'
 import { cardBoardStatus } from '../constants/laneStatus'
 import { buildCardStatusLine, formatShortMonthDay } from '../utils/cardStatusLine'
 
@@ -69,5 +69,68 @@ describe('buildCardStatusLine (#2272)', () => {
       .toMatchObject({ text: 'Stale 39d', shortText: '39d', shortSrPrefix: 'Stale ' })
     expect(buildCardStatusLine({ kind: 'stale', dueDate: null, dueLabel: null, idleDays: 0 }))
       .toMatchObject({ text: 'Stale', shortText: 'Stale', shortSrPrefix: '' })
+  })
+})
+
+describe('multi-select Show chips (#2934)', () => {
+  it('parses a comma list in toolbar order, de-duplicated, ignoring unknown values and Children mode', () => {
+    expect(parseShowChips(null)).toEqual([])
+    expect(parseShowChips('')).toEqual([])
+    expect(parseShowChips('overdue')).toEqual(['overdue'])
+    expect(parseShowChips('stale,overdue')).toEqual(['overdue', 'stale'])
+    expect(parseShowChips('due_soon, stale,overdue,stale')).toEqual(['overdue', 'stale', 'due_soon'])
+    expect(parseShowChips('children')).toEqual([])
+    expect(parseShowChips('bogus,stale')).toEqual(['stale'])
+    // the #2272 single-value reader keeps working, and reads a list as its first chip
+    expect(parseShowChip('stale')).toBe('stale')
+    expect(parseShowChip('stale,overdue')).toBe('overdue')
+    expect(parseShowChip('children')).toBe('all')
+  })
+
+  it('serializes one chip as the single #2272 value, several as a list, none as null', () => {
+    expect(serializeShowChips([])).toBeNull()
+    expect(serializeShowChips('all')).toBeNull()
+    expect(serializeShowChips('overdue')).toBe('overdue')
+    expect(serializeShowChips(['stale', 'overdue'])).toBe('overdue,stale')
+    expect(parseShowChips(serializeShowChips(['due_soon', 'overdue']))).toEqual(['overdue', 'due_soon'])
+  })
+
+  it('toggles one chip and keeps the rest', () => {
+    expect(toggleShowChip([], 'stale')).toEqual(['stale'])
+    expect(toggleShowChip(['stale'], 'overdue')).toEqual(['overdue', 'stale'])
+    expect(toggleShowChip(['overdue', 'stale'], 'overdue')).toEqual(['stale'])
+    expect(toggleShowChip('due_soon', 'due_soon')).toEqual([])
+    expect(toggleShowChip('all', 'overdue')).toEqual(['overdue'])
+  })
+
+  it('names the chips that are on', () => {
+    expect(showChipList('all')).toEqual([])
+    expect(showChipList(undefined)).toEqual([])
+    expect(showChipWords([])).toBe('')
+    expect(showChipWords(['stale'])).toBe('stale')
+    expect(showChipWords(['stale', 'overdue'])).toBe('overdue or stale')
+    expect(showChipWords(['due_soon', 'stale', 'overdue'])).toBe('overdue, stale or due soon')
+  })
+
+  it('keeps the union of the chips that are on: every combination', () => {
+    // one card per chip (overdue, due soon, stale), one on-track card, one stale card in a done column
+    const cards = [
+      { id: 1, column: 1, due_date: '2026-01-01', is_stale: false },
+      { id: 2, column: 1, due_date: '2026-06-16', is_stale: false },
+      { id: 3, column: 1, due_date: null, is_stale: true },
+      { id: 4, column: 1, due_date: null, is_stale: false },
+      { id: 5, column: 2, due_date: null, is_stale: true },
+    ]
+    const cols = [{ id: 1, is_done: false }, { id: 2, is_done: true }]
+    const now = Date.parse('2026-06-15T12:00:00Z')
+    const ids = (on: Parameters<typeof showChipCardIds>[2]) => [...showChipCardIds(cards, cols, on, now)].sort()
+    expect(ids('overdue')).toEqual([1])
+    expect(ids(['due_soon'])).toEqual([2])
+    expect(ids(['stale'])).toEqual([3])
+    expect(ids(['overdue', 'stale'])).toEqual([1, 3])
+    expect(ids(['overdue', 'due_soon'])).toEqual([1, 2])
+    expect(ids(['stale', 'due_soon'])).toEqual([2, 3])
+    expect(ids(['overdue', 'stale', 'due_soon'])).toEqual([1, 2, 3])
+    expect(ids([])).toEqual([])
   })
 })

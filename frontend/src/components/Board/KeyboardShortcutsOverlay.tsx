@@ -70,6 +70,8 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "F", description: "Toggle the filter bar" },
         { key: "E", description: "Collapse or expand everything" },
         { key: "C", description: "Collapse the hovered swimlane" },
+        { key: "J", description: "Go to the next lane" },
+        { key: "K", description: "Go to the previous lane" },
         { key: "Y", description: "Toggle the Archived tab of the Activity drawer" },
         { key: ".", description: "Open the More board actions menu (Full history, Keyboard shortcuts)" },
         { key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" },

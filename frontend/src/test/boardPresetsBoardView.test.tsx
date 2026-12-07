@@ -1152,11 +1152,11 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     const base = makeBoard()
     renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
     const stops = tabStops()
-    // One entry per tab stop, in DOM order: the mode switch, Lanes, [chips and Clear,] Collapse all, Filters, View.
+    // One entry per tab stop, in DOM order: the mode switch, Lanes, Go to lane (#2928), [chips and Clear,] Collapse all, Filters, View.
     const names = stops.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\d+\s*cards?$/, '').trim())
     const group = (re: RegExp) => names.findIndex((n) => re.test(n))
-    const key = names.map((n) => (/^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^(Overdue|Stale|Due soon)$/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : n === 'Filters' ? 'filters' : n === 'View' ? 'view' : n))
-    const mode = ['mode', 'mode', 'lanes']
+    const key = names.map((n) => (/^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)$/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : n === 'Filters' ? 'filters' : n === 'View' ? 'view' : n))
+    const mode = ['mode', 'mode', 'lanes', 'jump']
     expect(group(/^Lanes/)).toBe(2)
     expect(key).toEqual(wide
       ? [...mode, 'chip', 'chip', 'chip', 'clear', 'collapse', 'filters', 'view']

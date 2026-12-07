@@ -15,7 +15,7 @@ import { laneOrderToolbarLabel } from '../utils/laneSort'
 import { columnStatSentence, columnTooltipLines } from '../utils/columnTooltip'
 import { useLaneSort } from '../hooks/useLaneSort'
 import { useMinWidth } from '../hooks/useMinWidth'
-import { BOARD_TOOLBAR_WIDE_PX, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipKey } from '../utils/showChips'
+import { BOARD_TOOLBAR_WIDE_PX, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from '../utils/showChips'
 
 const counts: Record<ShowChipKey, number> = { all: 114, overdue: 7, stale: 1, due_soon: 0 }
 
@@ -36,6 +36,11 @@ describe('boardCountText (#2926)', () => {
     // A chip with no drawn count: Clear, but never "Showing 0 of N".
     expect(boardCountText({ active: 'overdue', drawn: null, total: 114, lanes: 6 })).toEqual({ text: '', clearable: true })
     expect(boardCountText({ active: 'overdue', drawn: 3, total: undefined })).toEqual({ text: '', clearable: true })
+    // #2934: a set of chips reads like one chip; an empty set is no chip
+    expect(boardCountText({ active: ['overdue', 'stale'], drawn: 9, total: 114, lanes: 6 })).toEqual({ text: 'Showing 9 of 114', clearable: true })
+    expect(boardCountText({ active: ['overdue', 'stale', 'due_soon'], drawn: 0, total: 114, lanes: 6 })).toEqual({ text: 'Showing 0 of 114', clearable: true })
+    expect(boardCountText({ active: [], drawn: 9, total: 114, lanes: 6 })).toEqual({ text: '114 cards · 6 lanes', clearable: false })
+    expect(boardCountText({ active: ['stale', 'due_soon'], drawn: null, total: 114, lanes: 6 })).toEqual({ text: '', clearable: true })
   })
   it('announcement text, empty when an input is absent', () => {
     expect(showChipAnnouncement('overdue', 43, 114)).toBe('Showing 43 of 114 cards, overdue')
@@ -43,6 +48,11 @@ describe('boardCountText (#2926)', () => {
     expect(showChipAnnouncement('all', null, 114)).toBe('Showing all 114 cards')
     expect(showChipAnnouncement('all', null, null)).toBe('')
     expect(showChipAnnouncement('stale', null, 114)).toBe('')
+    // #2934: several chips, named in toolbar order whatever order they came in
+    expect(showChipAnnouncement(['stale', 'overdue'], 9, 114)).toBe('Showing 9 of 114 cards, overdue or stale')
+    expect(showChipAnnouncement(['due_soon', 'stale', 'overdue'], 12, 114)).toBe('Showing 12 of 114 cards, overdue, stale or due soon')
+    expect(showChipAnnouncement([], null, 114)).toBe('Showing all 114 cards')
+    expect(showChipAnnouncement(['overdue', 'stale'], null, 114)).toBe('')
   })
   it('the toolbar draws no All cards chip and the wide breakpoint is one constant', () => {
     expect(TOOLBAR_SHOW_CHIP_ORDER).toEqual(['overdue', 'stale', 'due_soon'])
@@ -50,18 +60,18 @@ describe('boardCountText (#2926)', () => {
   })
 })
 
-function ChipsHarness({ initial = 'all' as ShowChipKey, drawn = 7 as number | null, total = 114 as number | null }) {
-  const [active, setActive] = useState<ShowChipKey>(initial)
+function ChipsHarness({ initial = 'all' as ShowChipActive, drawn = 7 as number | null, total = 114 as number | null }) {
+  const [active, setActive] = useState<ShowChipActive>(initial)
   return (
     <>
-      <ToolbarShowChips active={active} counts={counts} onChange={setActive} />
-      <BoardCountStatus active={active} drawn={drawn} total={total} laneCount={6} onClear={() => setActive('all')} />
+      <ToolbarShowChips active={active} counts={counts} onChange={(next: ShowChipFilter[]) => setActive(next)} />
+      <BoardCountStatus active={active} drawn={drawn} total={total} laneCount={6} onClear={() => setActive([])} />
     </>
   )
 }
 
 describe('ToolbarShowChips + BoardCountStatus (#2926)', () => {
-  it('single-select: clicking a chip turns it on, clicking it again turns it off and keeps focus', async () => {
+  it('clicking a chip turns it on, clicking it again turns it off and keeps focus', async () => {
     const user = userEvent.setup()
     render(<ChipsHarness />)
     const group = screen.getByRole('group', { name: 'Show' })
@@ -79,6 +89,48 @@ describe('ToolbarShowChips + BoardCountStatus (#2926)', () => {
     expect(overdue).toHaveAttribute('aria-pressed', 'false')
     expect(overdue).toHaveFocus()
     expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing all 114 cards')
+  })
+
+  it('multi-select (#2934): a second chip stays on with the first, and the announcement names both', async () => {
+    const user = userEvent.setup()
+    render(<ChipsHarness />)
+    const overdue = screen.getByRole('button', { name: 'Overdue 7 cards' })
+    const stale = screen.getByRole('button', { name: 'Stale 1 card' })
+    const dueSoon = screen.getByRole('button', { name: /^Due soon/ })
+    await user.click(overdue)
+    await user.click(stale)
+    expect(overdue).toHaveAttribute('aria-pressed', 'true')
+    expect(stale).toHaveAttribute('aria-pressed', 'true')
+    expect(dueSoon).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 7 of 114')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 7 of 114 cards, overdue or stale')
+    await user.click(dueSoon)
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 7 of 114 cards, overdue, stale or due soon')
+    await user.click(overdue)
+    expect(overdue).toHaveAttribute('aria-pressed', 'false')
+    expect(stale).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 7 of 114 cards, stale or due soon')
+    expect(screen.getByTestId('show-chips-clear')).toBeInTheDocument()
+  })
+
+  it('Clear with several chips on turns them all off and focuses the first that was on (#2934)', async () => {
+    const user = userEvent.setup()
+    render(<ChipsHarness initial={['due_soon', 'stale']} />)
+    expect(screen.getByRole('button', { name: /^Stale/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Due soon/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Clear quick filters, show all 114 cards' }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    for (const b of within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button')) expect(b).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^Stale/ })).toHaveFocus()
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing all 114 cards')
+  })
+
+  it('a new list with the same chips is not a change: no re-announcement (#2934)', () => {
+    const { rerender } = render(<BoardCountStatus active={['overdue']} drawn={3} total={10} laneCount={2} onClear={() => {}} />)
+    rerender(<BoardCountStatus active={['overdue']} drawn={4} total={11} laneCount={2} onClear={() => {}} />)
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('')
+    rerender(<BoardCountStatus active={['overdue', 'stale']} drawn={5} total={11} laneCount={2} onClear={() => {}} />)
+    expect(screen.getByTestId('show-chip-status')).toHaveTextContent('Showing 5 of 11 cards, overdue or stale')
   })
 
   it('Clear resets the chip and returns focus to the chip that was on', async () => {
