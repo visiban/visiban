@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD, CARD_BUSY, COLUMN_TODO } from './fixtures/board'
+import { BOARD_FULL, BOARD_USER, CARD, CARD_BUSY, COLUMN_TODO } from './fixtures/board'
 
 // The card face (#2892): fixed slots at every density and in the compact layout; the title is never cut off,
 // the owner closes the footer, and the selection box and ⋯ sit over the padding.
@@ -305,16 +305,28 @@ test.describe('card footer geometry (#2984)', () => {
     children_rollup: { visible: true, total: 3, done: 1, doing: 1, todo: 1, blocked: 1, last_moved_at: null },
   }
 
+  // The second card adds what the first lacks: an assignee (an avatar, not the unassigned marker) and the PR/MR
+  // reference, the widest count (it must clamp to the card at the minimum track).
+  const WITH_REF = {
+    ...FULL_FOOTER,
+    id: 98,
+    uid: 'card000098x',
+    children_rollup: undefined,
+    assignee: BOARD_USER,
+    external_ref: { provider: 'gitlab', ref: 'visiban/visiban!12345', url: 'https://gitlab.com/visiban/visiban/-/merge_requests/12345' },
+  }
+
+  for (const [which, face] of [['unassigned, no ref', FULL_FOOTER], ['assigned, PR ref', WITH_REF]] as const) {
   // 1500px with 9 columns is the 160px minimum track: a ~148px card, where the old footer truly overlapped.
   for (const [width, extraColumns] of [[1100, 4], [900, 4], [1900, 5], [1500, 8]] as const) {
-    test(`no two footer items intersect at ${width}px with ${extraColumns + 1} columns`, async ({ page }) => {
+    test(`${which}: no two footer items intersect at ${width}px with ${extraColumns + 1} columns`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       await routeAuth(page)
       const extra = Array.from({ length: extraColumns }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
       const columns = [{ ...BOARD_FULL.columns[0], weight_limit: 50 }, ...BOARD_FULL.columns.slice(1), ...extra]
-      await routeBoard(page, { ...BOARD_FULL, card_density: 'comfortable', enforce_weight_limits: true, columns, cards: [FULL_FOOTER] } as unknown as typeof BOARD_FULL)
+      await routeBoard(page, { ...BOARD_FULL, card_density: 'comfortable', enforce_weight_limits: true, columns, cards: [face] } as unknown as typeof BOARD_FULL)
       await page.goto(`/boards/${BOARD_FULL.id}`)
-      const card = page.locator(`[data-card-id="${FULL_FOOTER.id}"]`)
+      const card = page.locator(`[data-card-id="${face.id}"]`)
       await expect(card).toBeVisible({ timeout: 10_000 })
       const footer = card.getByTestId('card-footer')
       await expect(footer).toBeVisible()
@@ -342,7 +354,7 @@ test.describe('card footer geometry (#2984)', () => {
       }
       // At ordinary widths the counts fit on one line, so they must share one row (the old footer stacked them one
       // per line under a collapsed left group). At the ~148px minimum track they may wrap, so no row assertion there.
-      if (extraColumns < 8) {
+      if (extraColumns < 8 && which.startsWith('unassigned')) {
         const countTops = await footer.getByTestId('card-footer-counts').evaluate((el) => Array.from(el.children).map((c) => Math.round(c.getBoundingClientRect().top)))
         expect(new Set(countTops).size).toBe(1)
       }
@@ -351,12 +363,15 @@ test.describe('card footer geometry (#2984)', () => {
         const kids = Array.from(el.children)
         const owner = kids[kids.length - 1]
         const due = el.querySelector('[title^="Due "]')!
-        return { ownerIsUnassigned: owner.matches('[data-testid="card-unassigned"]') || !!owner.querySelector('[data-testid="card-unassigned"]'), ownerMid: (owner.getBoundingClientRect().top + owner.getBoundingClientRect().bottom) / 2, dueTop: due.getBoundingClientRect().top, ownerRight: owner.getBoundingClientRect().right }
+        const hasTid = () => !owner.matches('[data-testid="card-unassigned"]') && !owner.querySelector('[data-testid="card-unassigned"]') && /TU|Test User/.test(`${owner.outerHTML}`)
+        return { ownerIsAvatar: hasTid(), ownerIsUnassigned: owner.matches('[data-testid="card-unassigned"]') || !!owner.querySelector('[data-testid="card-unassigned"]'), ownerMid: (owner.getBoundingClientRect().top + owner.getBoundingClientRect().bottom) / 2, dueTop: due.getBoundingClientRect().top, ownerRight: owner.getBoundingClientRect().right }
       })
-      expect(order.ownerIsUnassigned).toBe(true)
+      expect(order.ownerIsUnassigned).toBe(which.startsWith('unassigned'))
+      expect(order.ownerIsAvatar).toBe(which.startsWith('assigned'))
       // compare the owner's vertical middle: on a shared row the 18px circle's top sits above the text line's top
       expect(order.ownerMid).toBeGreaterThanOrEqual(order.dueTop)
       expect(order.ownerRight).toBeLessThanOrEqual(cardBox.r + 0.5)
     })
+  }
   }
 })

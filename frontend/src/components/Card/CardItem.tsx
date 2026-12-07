@@ -855,7 +855,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       // right-to-left clip — overflow-hidden + the inner span's
                       // min-w-0 (above) just stop its own text bleeding past its
                       // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[10rem] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       {content}
                     </a>
@@ -865,7 +865,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       aria-label={`${externalRef.ref}, ${label}`}
                       title={`${label} ${externalRef.ref}`}
                       // Same shrink-0-is-intentional note as the <a> branch above.
-                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[10rem] min-w-0 overflow-hidden"
+                      className="inline-flex items-center gap-1 text-xs text-fg-tertiary shrink-0 max-w-[min(10rem,100%)] min-w-0 overflow-hidden"
                     >
                       {content}
                     </span>
