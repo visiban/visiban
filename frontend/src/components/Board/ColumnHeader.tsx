@@ -222,7 +222,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
     refocusExpandRef.current = false;
   }, [collapsed]);
-  const collapseColumn = () => { refocusExpandRef.current = true; onToggleCollapseRef.current(); };
+  // The flag expires if the parent never collapses, so a later collapse from elsewhere cannot steal focus.
+  const collapseColumnRef = useRef<() => void>(() => {});
+  const collapseColumn = () => {
+    refocusExpandRef.current = true;
+    onToggleCollapseRef.current();
+    setTimeout(() => { refocusExpandRef.current = false; }, 1000);
+  };
+  collapseColumnRef.current = collapseColumn;
   // Keyed on lane content, not array identity: a board reload hands down fresh lane objects with
   // the same content, and a new `items` identity would yank focus back to the first menu item.
   const lanesKey = JSON.stringify(addCardLanes ?? []);
@@ -270,7 +277,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             if (trigger) setPolicyRect(trigger.getBoundingClientRect());
           },
         }] : []),
-        { id: "collapse", label: "Collapse column", onSelect: () => { refocusExpandRef.current = true; onToggleCollapseRef.current(); } },
+        { id: "collapse", label: "Collapse column", onSelect: () => collapseColumnRef.current() },
       ];
       return [...head, ...(isAdmin ? [{ ...adminItems[0], separatorBefore: true }, ...adminItems.slice(1)] : [])];
     },
