@@ -42,7 +42,8 @@ import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
-import { cardPickupSentence, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
+import type { CellDrag } from "./BoardCell";
+import { cardPickupSentence, moveRefusalsFor, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
 import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -1439,6 +1440,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (Alt). Reorder and delete should not look like the same gesture.
   const [altHeldDuringColumnDrag, setAltHeldDuringColumnDrag] = useState(false);
   const [activeSwimlane, setActiveSwimlane] = useState<Swimlane | null>(null);
+  // Card-drag state the cells read as props instead of dnd-kit's context (#2945): the picked-up
+  // card's height (read once at pickup) and the droppable under the pointer (set only when it changes).
+  const [pickupHeight, setPickupHeight] = useState(40);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   // The droppable under a lane drag (#2885): cleared by resetDragState with the rest of the drag state.
   const [overLaneId, setOverLaneId] = useState<string | null>(null);
   const laneDropOrdinalRef = useRef<number | null>(null);
@@ -3413,6 +3418,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => drawnForecastAxes(board.columns, renderedLanes, cardStepDrawn),
     [board.columns, renderedLanes, cardStepDrawn],
   );
+  const cellDrag = useMemo<CellDrag | null>(
+    () => (activeCard ? { cardId: activeCard.id, height: pickupHeight } : activeColumn || activeSwimlane ? { cardId: null, height: 40 } : null),
+    [activeCard, pickupHeight, activeColumn, activeSwimlane],
+  );
   const dropForecast = useDropForecast(board, activeCard?.id, forecastAxes.columns, forecastAxes.lanes);
   const gridTracks = useMemo<BoardTrack[]>(
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
@@ -3586,6 +3595,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // The card's pickup sentence carries the forecast (#2930), so the effect below says it once
       // the forecast for this card exists.
       setActiveCard(board.cards.find((c) => c.id === Number(id)) ?? null);
+      // Measured in the page: dnd-kit fills active.rect.current.initial in a layout effect that runs
+      // after onDragStart, so it is still null here. 40 when the card is not in the DOM (a test).
+      const cardEl = document.querySelector<HTMLElement>(`[data-card-id="${Number(id)}"]`);
+      setPickupHeight(Math.round(cardEl?.getBoundingClientRect().height ?? 0) || 40);
     }
   };
 
@@ -3617,6 +3630,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setActiveCard(null);
     setActiveColumn(null);
     setActiveSwimlane(null);
+    setDragOverId(null);
     setOverLaneId(null);
     laneDropOrdinalRef.current = null;
     setHoveredSepIndex(null);
@@ -3640,6 +3654,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       return;
     }
+    // Cells learn the over target as a prop (#2945); setState bails out while it is unchanged.
+    setDragOverId(e.over ? String(e.over.id) : null);
     if (!e.over) return;
     const overId = String(e.over.id);
     if (!overId.startsWith("cell:")) return;
@@ -5104,6 +5120,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       showWipAtLimit={board.show_wip_at_limit}
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
                       dropForecast={dropForecast}
+                      drag={cellDrag}
+                      dragOverId={dragOverId}
                       laneDragCue={activeSwimlane?.id === swimlane.id ? laneDragCue : undefined}
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
@@ -5207,6 +5225,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             entries={cardActionEntries(menuCards, cardActionContext)}
             columns={board.columns}
             members={board.members}
+            moveRefusals={menuCards.length === 1 ? moveRefusalsFor(board, menuCards[0]) : undefined}
             reorder={menuCards.length === 1 ? [
               ...reorderChoices(cellOrderOf(board.cards, menuCards[0], filteredCardIds, board.columns.find((c) => c.id === menuCards[0].column))),
               ...subColumnChoices(subColumnNeighbors(menuCards[0], board.columns)),
