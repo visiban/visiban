@@ -386,7 +386,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     setHovered(true);
     setShowTooltip(true);
     // Disabled when: readOnly, overlay prop set. isDragging is checked in the timer callback.
-    if (readOnly || overlay || peekSuppressed) return;
+    // #2951: no peek while this card's menu is open; it would cover the menu.
+    if (readOnly || overlay || peekSuppressed || contextTarget) return;
     peekTimer.current = setTimeout(() => {
       // Bail out if dragging started while we were waiting.
       if (cardRef.current) {
@@ -488,6 +489,14 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       setPeekVisible(false);
     }
   }, [peekSuppressed]);
+
+  // #2951 — opening this card's menu ends the hover: a visible peek would sit
+  // over the menu and a pending 600 ms timer would open one after it. The
+  // direct endHover() calls on the ⋯ button and contextmenu cover the press
+  // itself; this covers the parent flipping contextTarget on (e.g. keyboard).
+  useEffect(() => {
+    if (contextTarget) endHover();
+  }, [contextTarget, endHover]);
 
   // Graduated aging ramp (#1841): agingTint is the single source for the stage,
   // the idle days and the tint classes — never recompute the ratio here.
@@ -1234,6 +1243,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         if (Date.now() - keyboardMenuAt.current < 500) return;
         // A keyboard-generated contextmenu has no pointer position.
         const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+        endHover(); // #2951: the peek must not stay open over the menu
         onOpenMenu?.(card, fromKeyboard ? rectAnchor(e.currentTarget) : { top: e.clientY, bottom: e.clientY, left: e.clientX });
       } : undefined}
       onClick={readOnly || !onClick ? undefined : (e) => onClick(e.shiftKey ? { peek: true } : undefined)}
@@ -1333,7 +1343,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           // The menu is open exactly while this card is the context target (#2906, N3).
           aria-expanded={contextTarget}
           data-testid="card-more-actions"
-          onClick={(e) => { e.stopPropagation(); onOpenMenu?.(card, rectAnchor(e.currentTarget)); }}
+          onClick={(e) => { e.stopPropagation(); endHover(); /* #2951 */ onOpenMenu?.(card, rectAnchor(e.currentTarget)); }}
           onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
