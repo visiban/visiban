@@ -64,8 +64,14 @@ export default function LaneTeamAssignee({
       <div className="flex flex-wrap items-center gap-1">
         {assigned ? (
           <span className={`inline-flex items-center gap-1.5 pl-1 rounded-full border border-line bg-surface ${text} text-fg`}>
-            <Avatar user={assignee} size="sm" />
-            <span className="truncate max-w-40">{name}</span>
+            {/* The person is a labeled image only where a source label shows (#2520, spec "Pre-assigned: NAME"); the Unassign button stays outside it, as an img's children are presentational. */}
+            <span
+              {...(sourceLabel ? { role: "img", "aria-label": `Pre-assigned: ${name}` } : {})}
+              className="inline-flex items-center gap-1.5 min-w-0"
+            >
+              <Avatar user={assignee} size="sm" />
+              <span className="truncate max-w-40">{name}</span>
+            </span>
             <button
               ref={unassignRef}
               type="button"

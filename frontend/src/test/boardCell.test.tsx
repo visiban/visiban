@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardCell from '../components/Board/BoardCell'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
@@ -704,6 +704,8 @@ describe('BoardCell lane default team (#2211)', () => {
     const group = screen.getByRole('group', { name: 'Assignees' })
     expect(group).toHaveTextContent('Mia Reyes')
     expect(group).toHaveTextContent('Pre-assigned from lane team')
+    expect(within(group).getByRole('img', { name: 'Pre-assigned: Mia Reyes' })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Unassign Mia Reyes' })).toBeInTheDocument()
     expect(screen.getByTestId('cell-add-tag')).toHaveTextContent(/^Customer A · /)
     expect(group).toHaveTextContent("From the Customer A default team. Remove anyone this card shouldn't have. Also on the team, not assigned: Dan Kovacs.")
     await user.type(screen.getByPlaceholderText('Card title…'), 'Renewal')

@@ -56,7 +56,7 @@ export default function SwimlaneDefaultTeamSection({ members, value, onChange, i
       </h3>
       {value.length > 0 && (
         // role="group" on a wrapper, never on the <ul>: it would replace the list's semantics.
-        <div role="group" aria-label="Default team members">
+        <div role="group" aria-label="Default team">
           <ul className="flex flex-col mb-2">
             {value.map((id) => {
               const user = byId.get(id);

@@ -130,7 +130,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Actions for swimlane "Acme Corp"' }).click()
       await page.getByRole('menuitem', { name: /Edit swimlane/ }).click()
       const dialog = page.getByRole('dialog', { name: 'Edit Swimlane' })
-      const team = dialog.getByRole('group', { name: 'Default team members' })
+      const team = dialog.getByRole('group', { name: 'Default team' })
       const dan = team.getByRole('listitem').filter({ hasText: 'Dan Kovacs' })
       const kim = team.getByRole('listitem').filter({ hasText: 'Kim Lee' })
       await expect(dan).toContainText('No access to Delivery: skipped on new children')
@@ -190,7 +190,7 @@ for (const theme of ['light', 'dark'] as const) {
         const box = await sheet.getByRole('button', { name, exact: true }).boundingBox()
         expect(box!.height, name).toBeGreaterThanOrEqual(44)
       }
-      const dan = sheet.getByRole('group', { name: 'Default team members' }).getByRole('listitem').filter({ hasText: 'Dan Kovacs' })
+      const dan = sheet.getByRole('group', { name: 'Default team' }).getByRole('listitem').filter({ hasText: 'Dan Kovacs' })
       await expect(dan).toContainText('No access to Delivery: skipped on new children')
       expect(await contrast(dan.locator('.text-warning'))).toBeGreaterThanOrEqual(TEXT)
       expect(await contrast(dan, 'border')).toBeGreaterThanOrEqual(NON_TEXT)

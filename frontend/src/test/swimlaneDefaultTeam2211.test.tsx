@@ -50,7 +50,7 @@ describe('Swimlane default team (#2211)', () => {
 
   it('lists the team as rows with a count, a named Remove, and the help text', () => {
     renderModal(lane({ default_team: [MIA.user.id, DAN.user.id] }))
-    const group = screen.getByRole('group', { name: 'Default team members' })
+    const group = screen.getByRole('group', { name: 'Default team' })
     expect(within(group).getByText('Mia Reyes')).toBeInTheDocument()
     expect(within(group).getByRole('button', { name: 'Remove Dan Kovacs from default team' })).toBeInTheDocument()
     expect(screen.getByText('2 people')).toBeInTheDocument()
@@ -115,7 +115,7 @@ describe('Swimlane default team (#2211)', () => {
 
   it('hides the section when the board members are not passed', () => {
     renderModal(lane({ default_team: [MIA.user.id] }), null)
-    expect(screen.queryByRole('group', { name: 'Default team members' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Default team' })).toBeNull()
   })
 
   it('drops ids of people who left or became viewers', () => {
@@ -181,7 +181,7 @@ describe('Edit swimlane deactivated members and access warning (#2211)', () => {
     mockUpdate.mockResolvedValue(lane())
     const l = lane({ default_team: [10, 11], default_team_members: [{ id: 10, is_active: true }, { id: 11, is_active: false }] })
     renderModal(l)
-    const team = screen.getByRole('group', { name: 'Default team members' })
+    const team = screen.getByRole('group', { name: 'Default team' })
     expect(team).toHaveTextContent('Deactivated: remove to save the team')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Remove Mia Reyes from default team' }))
@@ -223,7 +223,7 @@ describe('Edit swimlane deactivated members and access warning (#2211)', () => {
     vi.mocked(getSwimlaneDefaultTeamAccess).mockResolvedValueOnce({ members: [{ id: 11, boards: [{ id: 5, name: 'Delivery' }], hidden_count: 0 }] })
     renderModal(lane({ default_team: [10, 11] }))
     await screen.findByText('No access to Delivery: skipped on new children')
-    const group = screen.getByRole('group', { name: 'Default team members' })
+    const group = screen.getByRole('group', { name: 'Default team' })
     expect(group.tagName).toBe('DIV')
     expect(within(group).getByRole('list')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove Dan Kovacs from default team' }))
