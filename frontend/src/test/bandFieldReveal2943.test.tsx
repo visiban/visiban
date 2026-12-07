@@ -202,9 +202,39 @@ describe('Band field reveal (#2943)', () => {
     expect(detail.container.querySelector('[title="beta"]')).not.toBeNull()
   })
 
-  it('the wrapping (full) and non-single-line forms keep the plain title and add no reveal', () => {
+  it('the wrapping (full) phone band with names shown keeps the plain title and adds no reveal, clipped or not (#2954)', () => {
     band('x'.repeat(40), { full: true })
     expect(screen.queryByTestId('band-field')).toBeNull()
+    cleanup()
+    band('short', { full: true })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+    cleanup()
+    band('x'.repeat(40), { singleLine: false })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+  })
+
+  it('the phone band with the field name hidden is a tap reveal that names the field, wrapped value in full (#2954)', () => {
+    band('x'.repeat(40), { full: true, hideName: true })
+    const pair = screen.getByTestId('band-field')
+    expect(pair).toHaveAttribute('tabindex', '0')
+    expect(pair).not.toHaveAttribute('title')
+    fireEvent.click(pair)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Owner: ' + 'x'.repeat(40))
+    expect(pair).toHaveTextContent('x'.repeat(40))
+  })
+
+  it('the phone band with a hidden name and a many-entry multi-select does not claim a clip (#2954)', () => {
+    render(<CustomFieldValueDisplay definition={def({ field_type: 'multi_select', choices: ['a', 'b', 'c', 'd'] } as Partial<FieldDefinitionShape>)} value={'a,b,c,d'} variant="band" singleLine hideName full />)
+    fireEvent.click(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('a phone-band checkbox keeps its name visible, so it needs no reveal (#2954)', () => {
+    band('true', { definition: def({ field_type: 'checkbox' }), full: true, hideName: true })
+    expect(screen.queryByTestId('band-field')).toBeNull()
+  })
+
+  it('the non-single-line form keeps the plain title and adds no reveal', () => {
     cleanup()
     band('x'.repeat(40), { singleLine: false })
     expect(screen.queryByTestId('band-field')).toBeNull()
