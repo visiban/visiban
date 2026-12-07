@@ -153,7 +153,7 @@ import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
-import { parseShowChip, showChipCardIds, showChipCounts, type ShowChipKey, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
+import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import { useMinWidth } from "../../hooks/useMinWidth";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -2855,18 +2855,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Show chips (#2272): a quick view in the URL (`?show=`), deliberately not in
   // the persisted or saved filter state. It narrows the Filter panel's result
   // further, so both apply; column and lane counts keep reading the whole board.
-  // `?show=children` is Children mode (#2370), not a chip: parseShowChip reads it as
-  // "all", and the chip setter never clears it, so the two share the param.
-  const showChip = parseShowChip(searchParams.get("show"));
+  // `?show=children` is Children mode (#2370), not a chip: parseShowChips reads it as
+  // no chip, and the chip setter never clears it, so the two share the param.
+  // Several chips can be on (#2934): `?show=overdue,stale`; a single value still reads.
+  const showParamRaw = searchParams.get("show");
+  const showChips = useMemo(() => parseShowChips(showParamRaw), [showParamRaw]);
   // #2926 — the one toolbar row: at BOARD_TOOLBAR_WIDE_PX and wider the chips sit in line; below it they
   // render on a second line, in that DOM position (never CSS `order`, #2861). The lane-order status host
   // is a line under the toolbar that LaneOrderControl portals into only when it has something to say.
   const toolbarWide = useMinWidth(BOARD_TOOLBAR_WIDE_PX);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
-  const setShowChip = useCallback((next: ShowChipKey) => {
+  const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
     setSearchParams((prev) => {
-      if (next === "all") { if (prev.get("show") !== "children") prev.delete("show"); }
-      else prev.set("show", next);
+      const value = serializeShowChips(next);
+      if (value === null) { if (prev.get("show") !== "children") prev.delete("show"); }
+      else prev.set("show", value);
       return prev;
     }, { replace: true });
   }, [setSearchParams]);
@@ -3020,11 +3023,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
-    if (showChip === "all") return panelFilteredCardIds;
-    const chipIds = showChipCardIds(board.cards, board.columns, showChip);
+    if (showChips.length === 0) return panelFilteredCardIds;
+    const chipIds = showChipCardIds(board.cards, board.columns, showChips);
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
-  }, [panelFilteredCardIds, board.cards, board.columns, showChip]);
+  }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
   // Never on an empty board ("No cards yet" owns that) or when the lane rules hide
@@ -3191,7 +3194,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
       `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
     );
-    setShowChip("all");
+    setShowChips([]);
     // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
     // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
     setTimeout(() => {
@@ -3200,7 +3203,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         ?? document.querySelector<HTMLElement>("[data-board-scroll]");
       target?.focus();
     }, 0);
-  }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, setShowChips, filters.laneFilter]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per
@@ -3348,7 +3351,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   const noMatchPanel = noCardMatch ? (
     <BoardNoMatchState
-      line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)}
+      line={noMatchLine(showChips, panelFilteredCardIds?.size ?? null)}
       onShowAll={showAllCards}
       hiddenBarFilterCount={showFilters ? 0 : activeFilterCount}
       onShowFilterBar={showFilterBarFromNoMatch}
@@ -4470,10 +4473,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
-  const toolbarChips = <ToolbarShowChips active={showChip} counts={showChipCountsValue} onChange={setShowChip} />;
+  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <BoardCountStatus active={showChip} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChip("all")} />
+      <BoardCountStatus active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
     </span>
   );
 
@@ -4753,9 +4756,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Phones keep their own Show row (#2909); desktop's chips are in the toolbar row (#2926). */}
       {isPhone && board.columns.length > 0 && !childrenMode && !matrixMode && (
         <ShowChips
-          active={showChip}
+          active={showChips}
           counts={showChipCountsValue}
-          onChange={setShowChip}
+          onChange={setShowChips}
           columnCount={board.columns.length}
           laneCount={board.swimlanes.length}
           cardCount={showChipCountsValue.all}

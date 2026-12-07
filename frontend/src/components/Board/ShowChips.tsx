@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
-import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipKey } from "../../utils/showChips";
+import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, showChipWords, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
 
 /**
  * Swatches reuse the collapsed-lane square colors (#2271): the chips are the
@@ -16,9 +16,11 @@ const SWATCH_STATUS: Record<ShowChipKey, CardBoardStatus | "neutral"> = {
 };
 
 interface Props {
-  active: ShowChipKey;
+  /** The chips that are on (#2934); a single key is still accepted. */
+  active: ShowChipActive;
   counts: Record<ShowChipKey, number>;
-  onChange: (next: ShowChipKey) => void;
+  /** The chips that are on after the click: All cards clears them, any other chip toggles itself. */
+  onChange: (next: ShowChipFilter[]) => void;
   columnCount: number;
   laneCount: number;
   cardCount: number;
@@ -30,8 +32,8 @@ interface Props {
 }
 
 /**
- * The phone "Show" row above the lanes (#2272); desktop uses the toolbar pieces below (#2926). Exactly one chip is active;
- * the active one is marked by weight and a border as well as fill, so the state
+ * The phone "Show" row above the lanes (#2272); desktop uses the toolbar pieces below (#2926). Several chips can be
+ * on at once (#2934); All cards is on when none is, and clicking it turns them all off. An active chip is marked by weight and a border as well as fill, so the state
  * never rests on color alone (`aria-pressed` carries it for assistive tech).
  * Counts are for the whole board; the board totals sit at the right, followed
  * by the Collapse all / Expand all lanes button (#2308). The button drives the
@@ -48,6 +50,8 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
     onToggleLanes?.();
   };
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const on = showChipList(active);
+  const onCount = on.reduce((sum, k) => sum + (counts[k] ?? 0), 0);
   return (
     <div
       role="group"
@@ -57,17 +61,17 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
     >
       <span className="text-xs text-fg-secondary" aria-hidden="true">Show</span>
       {SHOW_CHIP_ORDER.map((key) => {
-        const on = key === active;
+        const pressed = key === "all" ? on.length === 0 : on.includes(key);
         const swatch = SWATCH_STATUS[key];
         return (
           <button
             key={key}
             type="button"
-            aria-pressed={on}
+            aria-pressed={pressed}
             data-show-chip={key}
-            onClick={() => onChange(key)}
+            onClick={() => onChange(key === "all" ? [] : toggleShowChip(on, key))}
             className={`inline-flex items-center gap-1.5 rounded-full border transition-colors px-2.5 py-1 text-xs ${phone ? "min-h-11 shrink-0" : ""} focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              on
+              pressed
                 ? "border-info bg-primary/20 text-fg font-semibold"
                 : "border-line bg-surface-hover text-fg-secondary font-normal hover:text-fg hover:border-line-strong"
             }`}
@@ -84,7 +88,7 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
       })}
       <div className="flex-1" />
       <span className="sr-only" role="status" data-testid="show-chip-status">
-        {active === "all" ? "" : `Showing ${counts[active]} ${SHOW_CHIP_LABEL[active].toLowerCase()} ${counts[active] === 1 ? "card" : "cards"}`}
+        {on.length === 0 ? "" : `Showing ${onCount} ${showChipWords(on)} ${onCount === 1 ? "card" : "cards"}`}
       </span>
       <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{laneAnnouncement}</span>
       <span className={`text-xs text-fg-secondary ${phone ? "hidden" : ""}`} data-testid="board-totals">
@@ -108,14 +112,16 @@ const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emp
 
 /**
  * The desktop toolbar's quick-filter chips (#2926): Overdue, Stale, Due soon in a group named
- * "Show", no "All cards" chip and no visible caption. Single-select: clicking the active chip
- * turns it off (`all`), and focus stays on it. Counts are for the whole board.
+ * "Show", no "All cards" chip and no visible caption. Multi-select (#2934): each chip toggles
+ * itself and leaves the others on, so Overdue and Stale can be on together; focus stays on the
+ * clicked chip. Counts are for the whole board.
  */
-export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChipKey; counts: Record<ShowChipKey, number>; onChange: (next: ShowChipKey) => void }) {
+export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChipActive; counts: Record<ShowChipKey, number>; onChange: (next: ShowChipFilter[]) => void }) {
+  const list = showChipList(active);
   return (
     <div role="group" aria-label="Show" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
       {TOOLBAR_SHOW_CHIP_ORDER.map((key) => {
-        const on = key === active;
+        const on = list.includes(key);
         const swatch = SWATCH_STATUS[key];
         const n = counts[key] ?? 0;
         return (
@@ -124,7 +130,7 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
             type="button"
             aria-pressed={on}
             data-show-chip={key}
-            onClick={() => onChange(on ? "all" : key)}
+            onClick={() => onChange(toggleShowChip(list, key))}
             className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-7 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
               on
                 ? "border-info bg-primary/20 text-fg font-semibold"
@@ -147,12 +153,12 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
 
 /**
  * The toolbar's count text and Clear (#2926), see `boardCountText`. Clear resets the quick
- * filter only, never the Filters panel, and puts focus back on the chip that was on (Clear
- * itself unmounts). The live region is always mounted and speaks only when the active chip
- * changes, never when the data does.
+ * filter only, never the Filters panel, and puts focus back on the first chip that was on (Clear
+ * itself unmounts). The live region is always mounted and speaks only when the set of chips that
+ * are on changes, never when the data does.
  */
 export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
-  active: ShowChipKey;
+  active: ShowChipActive;
   drawn?: number | null;
   total?: number | null;
   laneCount?: number | null;
@@ -160,15 +166,17 @@ export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
 }) {
   const { text, clearable } = boardCountText({ active, drawn, total, lanes: laneCount });
   const [announcement, setAnnouncement] = useState("");
-  const lastActive = useRef(active);
+  // Compare the set as a string: a list prop is a new array on every render (#2934).
+  const activeKey = showChipList(active).join(",");
+  const lastActive = useRef(activeKey);
   useEffect(() => {
-    if (lastActive.current === active) return;
-    lastActive.current = active;
+    if (lastActive.current === activeKey) return;
+    lastActive.current = activeKey;
     setAnnouncement(showChipAnnouncement(active, drawn, total));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce on a chip change only, never on a data change
-  }, [active]);
+  }, [activeKey]);
   const clear = () => {
-    const was = active;
+    const was = showChipList(active)[0];
     onClear();
     setTimeout(() => document.querySelector<HTMLElement>(`[data-show-chip="${was}"]`)?.focus(), 0);
   };
