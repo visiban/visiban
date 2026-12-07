@@ -840,13 +840,14 @@ describe('BoardView', () => {
   it('switches to Analytics view', async () => {
     render(<BoardView {...defaultProps()} />)
     await userEvent.setup().click(screen.getByText('Analytics'))
-    expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+    // The view is a React.lazy chunk (#2829): it arrives after the click.
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
   })
 
   it('leaving Analytics clears every a_* parameter and keeps the new view (#2318)', async () => {
     mockSearchParams = new URLSearchParams('view=analytics&a_days=30&a_tab=swimlanes')
     render(<BoardView {...defaultProps()} />)
-    expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     mockSetSearchParams.mockClear()
     await userEvent.setup().click(screen.getByText('Board'))
     const write = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
@@ -871,7 +872,7 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
     await user.click(screen.getByText('Analytics'))
-    expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     // Simulate analytics view calling onOpenCard with the card's id
     await user.click(screen.getByTestId('open-card-btn'))
     // CardDetail must render inside the analytics view return branch
@@ -890,7 +891,7 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
     await user.click(screen.getByText('Analytics'))
-    expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
     expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
@@ -1325,11 +1326,11 @@ describe('BoardView', () => {
       expect(screen.getByTestId('movement-history-view')).toBeInTheDocument()
     })
 
-    it('A switches to the Analytics view', () => {
+    it('A switches to the Analytics view', async () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
       fireEvent.keyDown(document, { key: 'a' })
-      expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     })
 
     it('Y toggles the Archived tab of the Activity drawer', () => {
@@ -1848,13 +1849,13 @@ describe('BoardView', () => {
     expect(within(nav).getByRole('button', { name: 'Board' })).toBeInTheDocument()
   })
 
-  it('reads view from ?view=analytics param on mount and renders AnalyticsView', () => {
+  it('reads view from ?view=analytics param on mount and renders AnalyticsView', async () => {
     mockSearchParams = new URLSearchParams('view=analytics')
     render(<BoardView {...defaultProps()} />)
-    expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
   })
 
-  it('offers admin-only swimlane fields to Group lanes by for admins only (#2267)', () => {
+  it('offers admin-only swimlane fields to Group lanes by for admins only (#2267)', async () => {
     const def = (id: number, name: string, field_type: string, is_admin_only: boolean) => ({
       id, uid: `sf${id}`, name, field_type, choices: [], position: id, show_on_row: false, is_admin_only, is_required: false,
       help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
@@ -1863,11 +1864,11 @@ describe('BoardView', () => {
     mockSearchParams = new URLSearchParams('view=analytics')
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'member', swimlane_custom_field_definitions: defs }) })
     const { unmount } = render(<BoardView {...defaultProps()} />)
-    expect(screen.getByTestId('analytics-view')).toHaveAttribute('data-swimlane-fields', 'Team')
+    expect(await screen.findByTestId('analytics-view')).toHaveAttribute('data-swimlane-fields', 'Team')
     unmount()
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'admin', swimlane_custom_field_definitions: defs }) })
     render(<BoardView {...defaultProps()} />)
-    expect(screen.getByTestId('analytics-view')).toHaveAttribute('data-swimlane-fields', 'Team|Budget owner')
+    expect(await screen.findByTestId('analytics-view')).toHaveAttribute('data-swimlane-fields', 'Team|Budget owner')
   })
 
   it('invalid ?view= param falls back to board view', () => {
@@ -3022,7 +3023,7 @@ describe('BoardView', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [] }) })
       rerender(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
 
-      expect(screen.getByTestId('analytics-view')).toBeInTheDocument()
+      expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
       expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
       expect(screen.getByTestId('card-not-found-toast')).toHaveTextContent('The card you had open was deleted or archived, so it was closed.')
     })
