@@ -13,7 +13,7 @@ import BoardChromeMenu, {
 function Harness(over: Partial<BoardChromeMenuProps>) {
   const [open, setOpen] = useState(false);
   const props: BoardChromeMenuProps = {
-    view: "board", showLens: false, socketStatus: "connected", canExport: true, isAdmin: true,
+    view: "board", showLens: false, canExport: true, isAdmin: true,
     onView: vi.fn(), onActivity: vi.fn(), onExport: vi.fn(), onSettings: vi.fn(), onShortcuts: vi.fn(), onShowTabs: vi.fn(),
     open, onOpenChange: setOpen, ...over,
   };
@@ -77,11 +77,12 @@ describe("BoardChromeMenu (#2927)", () => {
   });
 
   it("keeps the name stable and puts the live state in the description", () => {
-    render(<Harness socketStatus="connecting" />);
+    render(<Harness />);
     const t = trigger();
     const desc = (t.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
-    expect(desc).toContain("Live: connecting");
-    expect(screen.getByTestId("board-chrome-live-dot").className).toContain("bg-warning-emphasis");
+    expect(desc).toContain("Live: connected");
+    // Only ever drawn while connected and fresh (BoardView forces the row open otherwise): one color, one meaning.
+    expect(screen.getByTestId("board-chrome-live-dot").className).toContain("bg-success-emphasis");
   });
 
   it("shows the first-collapse hint once per session, with a static ring, until the menu opens", () => {

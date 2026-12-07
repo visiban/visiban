@@ -9,13 +9,13 @@ export const CHROME_HINT_TEXT = "Tabs and board actions moved here";
 
 type TabName = "board" | "summary" | "analytics" | "lens";
 
-/** Live dot and line copy per socket state, the same tokens as `ConnectionStatus`. */
-const LIVE: Record<string, { dot: string; text: string }> = {
-  connected: { dot: "bg-success-emphasis", text: "Live: connected" },
-  connecting: { dot: "bg-warning-emphasis", text: "Live: connecting" },
-  reconnecting: { dot: "bg-warning-emphasis", text: "Live: reconnecting" },
-  failed: { dot: "bg-danger-emphasis", text: "Live: offline" },
-};
+/**
+ * The Live dot and line. `● Board ▾` is only ever drawn while the socket is connected and fresh: BoardView forces the
+ * tabs row open for every other state (connecting, reconnecting, offline, stale), so there is no second color to
+ * tell apart and the dot never carries meaning by color alone (WCAG 1.4.1). The words are in the menu footer and
+ * in the trigger's description.
+ */
+const LIVE = { dot: "bg-success-emphasis", text: "Live: connected" };
 
 function readHintSeen(): boolean {
   try {
@@ -36,7 +36,6 @@ function writeHintSeen() {
 export interface BoardChromeMenuProps {
   view: TabName | "history";
   showLens: boolean;
-  socketStatus: string;
   canExport: boolean;
   isAdmin: boolean;
   onView: (v: TabName | "history") => void;
@@ -55,7 +54,7 @@ export interface BoardChromeMenuProps {
  * hidden row held: the tabs, the board-wide actions and a way to bring the row back.
  */
 export default function BoardChromeMenu(props: BoardChromeMenuProps) {
-  const { view, showLens, socketStatus, canExport, isAdmin, onView, open, onOpenChange } = props;
+  const { view, showLens, canExport, isAdmin, onView, open, onOpenChange } = props;
   const hintId = useId();
   const liveId = useId();
   // Read once on mount: this component mounts on each collapse, so the first mount of the session shows it.
@@ -67,7 +66,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
     if (open) setHint(false);
   }, [open]);
 
-  const live = LIVE[socketStatus] ?? LIVE.connecting;
+  const live = LIVE;
   const tab = (id: TabName, label: string, key: string): OverflowItem => ({
     id: `tab-${id}`, label, shortcut: key, checked: view === id, onSelect: () => onView(id),
   });

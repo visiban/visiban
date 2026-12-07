@@ -28,6 +28,7 @@ import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { BoardOfflineBanner, BoardEmptyState, BoardNoMatchState, ViewOnlyNotice } from "./BoardStates";
 import { noMatchLine } from "./boardStateCopy";
 import ConnectionStatus from "../Common/ConnectionStatus";
+import { useIsStale } from "../../hooks/useIsStale";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
 import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
 import {
@@ -2899,11 +2900,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // connection or the Activity drawer keeps the row shown.
   const [chromeEl, setChromeEl] = useState<HTMLDivElement | null>(null);
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [liveRegionHost, setLiveRegionHost] = useState<HTMLDivElement | null>(null);
+  // Board ▾ only ever shows a connected, fresh socket: anything else (or stale) keeps the row, and its status, shown.
+  const isStale = useIsStale(socketStatus, socketLastEventAt);
   const chromeCollapse = useBoardChromeCollapse({
     scrollEl,
     chromeEl,
     frozen: activeCard !== null || activeColumn !== null || activeSwimlane !== null,
-    forceExpanded: isPhone || view !== "board" || movesPaused || drawerOpen,
+    forceExpanded: isPhone || view !== "board" || movesPaused || drawerOpen || socketStatus !== "connected" || isStale,
     resetKey: `${board.id}:${view}`,
   });
   const chromeCollapsed = chromeCollapse.collapsed;
@@ -4129,6 +4133,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         reconnectingLabel="Offline"
         onRefresh={silentReload}
         tourStep="live-indicator"
+        // The live region lives outside the tabs row, which is aria-hidden and inert while collapsed (#2927).
+        liveRegionHost={liveRegionHost}
       />
   );
   const activityDrawer = drawerOpen && (
@@ -4637,6 +4643,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           beside five action buttons it would squeeze the view tabs to nothing. */}
       <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). It collapses on scroll (#2927). */}
+        {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
+        <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
         <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
         <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
           {isPhone && showModeControl}
@@ -4652,7 +4660,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
         {!isPhone && (
           // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
-          // Filters and View, then an empty slot reserved for phase 2 (#2927). DOM order is tab order.
+          // Filters and View, then the end slot: `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
           <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 border-t border-line">
             {showModeControl}
             {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
@@ -4690,7 +4698,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <BoardChromeMenu
                   view={view}
                   showLens={showLensTab}
-                  socketStatus={socketStatus}
                   canExport={canExport}
                   isAdmin={isAdmin}
                   open={boardMenuOpen}

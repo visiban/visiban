@@ -45,8 +45,6 @@ async function wheel(page: Page, dy: number) {
   await page.mouse.wheel(0, dy)
 }
 
-const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-
 test.describe('tabs row collapse (#2927)', () => {
   test('collapses past 120px of wheel scrolling, hides the row from focus, and expands near the top', async ({ page }) => {
     await openBoard(page)
@@ -73,7 +71,6 @@ test.describe('tabs row collapse (#2927)', () => {
 
     // Tabbing onto the column headers scrolled the board back to the top by focus, which by design does not
     // expand the row (the row stays collapsed, as the loop above asserted). A real wheel does.
-    await blur(page) // park focus outside the toolbar
     await wheel(page, 300)
     await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
     await wheel(page, -20_000)
@@ -106,7 +103,6 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
     await expect(page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]')).toBeFocused()
     // Held open: the next wheel does not collapse it again until the board is back near the top.
-    await blur(page)
     await wheel(page, 300)
     await page.waitForTimeout(250)
     await expect(boardMenu(page)).toHaveCount(0)
@@ -122,7 +118,6 @@ test.describe('tabs row collapse (#2927)', () => {
     await openBoard(page)
     await wheel(page, 600)
     await expect(boardMenu(page)).toBeVisible()
-    await blur(page)
     await page.keyboard.press('.')
     await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
     await expect(page.getByRole('menu', { name: 'More board actions' })).toBeVisible()
@@ -137,12 +132,36 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
   })
 
+  test('keyboard focus in the row holds it open while scrolling, a mouse click in it does not', async ({ page }) => {
+    await openBoard(page)
+    // Tab from the top of the page until focus is in the tabs row (keyboard focus, so :focus-visible).
+    for (let i = 0; i < 15; i++) {
+      await page.keyboard.press('Tab')
+      if (await page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-tabs-row"]'))) break
+    }
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-tabs-row"]'))).toBe(true)
+    await wheel(page, 600)
+    await page.waitForTimeout(500)
+    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expect(boardMenu(page)).toHaveCount(0)
+
+    // A mouse click on a tab leaves focus in the row without a focus ring: scrolling collapses it.
+    await page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]').click()
+    await wheel(page, 300)
+    await expect(boardMenu(page)).toBeVisible()
+    await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
+  })
+
   test('phones never collapse', async ({ page }) => {
     await openBoard(page)
     await page.setViewportSize({ width: 390, height: 800 })
     await scroller(page).dispatchEvent('touchmove')
     await scroller(page).evaluate((el) => { el.dispatchEvent(new Event('wheel')); el.scrollTop = 900 })
     await page.waitForTimeout(250)
+    expect(await scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(120)
+    // Tier 2 is not rendered on a phone, so a missing Board menu proves nothing: the row itself must stay reachable.
+    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expect(tabsRow(page)).not.toHaveAttribute('inert', '')
     await expect(boardMenu(page)).toHaveCount(0)
   })
 

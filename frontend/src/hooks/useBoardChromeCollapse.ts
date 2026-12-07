@@ -17,6 +17,19 @@ export const USER_SCROLL_WINDOW_MS = 250;
 export const PENDING_RECHECK_MS = 250;
 export const OPEN_OVERLAY_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"],[aria-modal="true"]';
 
+/**
+ * Focus the user can see (keyboard, or a programmatic move after one) holds the row open; the focus Chromium gives a
+ * clicked tab or button does not, or the row would never collapse after a click. A browser whose selector engine
+ * throws on `:focus-visible` falls back to freezing, the safe side.
+ */
+function isVisibleFocus(el: Element): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 export interface BoardChromeCollapseOptions {
   /** The board's own scroll container (`[data-board-scroll]`); the page never scrolls. */
   scrollEl: HTMLElement | null;
@@ -77,7 +90,7 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
   const isFrozen = () => {
     if (frozenRef.current) return true;
     const active = document.activeElement;
-    if (active && chromeRef.current?.contains(active)) return true;
+    if (active && chromeRef.current?.contains(active) && isVisibleFocus(active)) return true;
     return document.querySelector(OPEN_OVERLAY_SELECTOR) !== null;
   };
 
@@ -165,7 +178,7 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
   useLayoutEffect(() => {
     if (!collapsed) return;
     const active = document.activeElement;
-    if (active && chromeEl?.contains(active)) apply(false);
+    if (active && chromeEl?.contains(active) && isVisibleFocus(active)) apply(false);
   }, [collapsed, chromeEl, apply]);
 
   useEffect(() => {
@@ -196,5 +209,7 @@ export function useBoardChromeCollapse({ scrollEl, chromeEl, frozen, forceExpand
     return () => ro.disconnect();
   }, [scrollEl, chromeEl]);
 
-  return { collapsed, expand };
+  // Derived, not synced in an effect: when the connection degrades the row is shown in the same commit, so nothing
+  // that changes in the same render (a live-region message) is ever committed while the row is still hidden.
+  return { collapsed: collapsed && !forceExpanded, expand };
 }

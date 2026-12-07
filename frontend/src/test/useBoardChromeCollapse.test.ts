@@ -136,6 +136,50 @@ describe("useBoardChromeCollapse (#2927)", () => {
     expect(result.current.collapsed).toBe(true);
   });
 
+  it("focus in the row freezes only when it is keyboard focus (:focus-visible)", () => {
+    const btn = chromeEl.firstChild as HTMLButtonElement;
+    const visible = (v: boolean) => vi.spyOn(btn, "matches").mockImplementation((sel: string) => (sel === ":focus-visible" ? v : false));
+    // A mouse click focuses the button without a focus ring: the row still collapses.
+    const spy = visible(false);
+    const { result, unmount } = setup();
+    act(() => { btn.focus(); });
+    wheelTo(500);
+    expect(result.current.collapsed).toBe(true);
+    unmount();
+    // Keyboard focus holds it open.
+    act(() => { btn.blur(); });
+    spy.mockRestore();
+    visible(true);
+    const second = setup();
+    act(() => { btn.focus(); });
+    wheelTo(500);
+    expect(second.result.current.collapsed).toBe(false);
+  });
+
+  it("falls back to freezing when :focus-visible throws", () => {
+    const btn = chromeEl.firstChild as HTMLButtonElement;
+    vi.spyOn(btn, "matches").mockImplementation(() => { throw new SyntaxError("bad selector"); });
+    const { result } = setup();
+    act(() => { btn.focus(); });
+    wheelTo(500);
+    expect(result.current.collapsed).toBe(false);
+  });
+
+  it("forceExpanded takes effect in the same render, not an effect later", () => {
+    const seen: boolean[] = [];
+    const { rerender } = renderHook((p: BoardChromeCollapseOptions) => {
+      const out = useBoardChromeCollapse(p);
+      seen.push(out.collapsed);
+      return out;
+    }, { initialProps: { scrollEl, chromeEl, frozen: false, forceExpanded: false, resetKey: 1 } as BoardChromeCollapseOptions });
+    wheelTo(500);
+    expect(seen[seen.length - 1]).toBe(true);
+    seen.length = 0;
+    rerender({ scrollEl, chromeEl, frozen: false, forceExpanded: true, resetKey: 1 });
+    // The very first render with forceExpanded already reports expanded.
+    expect(seen[0]).toBe(false);
+  });
+
   it("forceExpanded (degraded connection, phone, drawer) expands and keeps it expanded", () => {
     const { result, rerender } = setup();
     wheelTo(500);
@@ -211,6 +255,7 @@ describe("useBoardChromeCollapse (#2927)", () => {
     const { result } = setup();
     // Focus moved into the row between the decision and the commit: the decision reads focus before, so fake it.
     const btn = chromeEl.firstChild as HTMLButtonElement;
+    vi.spyOn(btn, "matches").mockReturnValue(true); // keyboard focus; the button is not really focused here
     const spy = vi.spyOn(document, "activeElement", "get");
     spy.mockReturnValueOnce(document.body).mockReturnValueOnce(document.body).mockReturnValue(btn);
     wheelTo(500);

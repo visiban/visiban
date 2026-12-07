@@ -56,9 +56,12 @@ vi.mock('react-router-dom', () => ({
   MemoryRouter: ({ children }: { children: React.ReactNode }) => children,
 }))
 
+const env = vi.hoisted(() => ({ status: 'connected', stale: false, phone: false }))
 vi.mock('../hooks/useBoardSocket', () => ({
-  useBoardSocket: () => ({ connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }),
+  useBoardSocket: () => ({ connected: env.status === 'connected', status: env.status, lastEventAt: null, reconnectAttempt: 0 }),
 }))
+vi.mock('../hooks/useIsStale', () => ({ useIsStale: () => env.stale }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => env.phone }))
 
 vi.mock('../hooks/useBoardPan', () => ({
   useBoardPan: () => {},
@@ -271,9 +274,17 @@ function setBoard(swimlanes: BoardFull['swimlanes'], overrides: Partial<BoardFul
   mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes, ...overrides }) })
 }
 
-const chrome = vi.hoisted(() => ({ collapsed: false, expand: vi.fn() }))
+const chrome = vi.hoisted(() => ({
+  collapsed: false,
+  expand: vi.fn(),
+  // The options BoardView passed on its latest render, so the wiring (what freezes, what forces the row open) is asserted.
+  last: null as null | { frozen: boolean; forceExpanded: boolean },
+}))
 vi.mock('../hooks/useBoardChromeCollapse', () => ({
-  useBoardChromeCollapse: () => ({ collapsed: chrome.collapsed, expand: chrome.expand }),
+  useBoardChromeCollapse: (opts: { frozen: boolean; forceExpanded: boolean }) => {
+    chrome.last = opts
+    return { collapsed: chrome.collapsed, expand: chrome.expand }
+  },
 }))
 
 describe('BoardView — collapsed tabs row (#2927)', () => {
@@ -283,6 +294,10 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     localStorage.clear()
     sessionStorage.clear()
     chrome.collapsed = true
+    chrome.last = null
+    env.status = 'connected'
+    env.stale = false
+    env.phone = false
     setBoard([LANES[0]])
   })
   afterEach(() => { chrome.collapsed = false })
@@ -322,7 +337,58 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     await userEvent.click(screen.getByText('Close Shortcuts'))
     menu = await openMenu()
     await userEvent.click(within(menu).getByText('Activity'))
-    expect(await screen.findByRole('complementary', { name: /activity/i }).catch(() => null) ?? true).toBeTruthy()
+    expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
+  })
+
+  describe('what is passed to the hook', () => {
+    it('is not frozen or forced open on a connected, fresh Board tab on a desktop', () => {
+      render(<BoardView />)
+      expect(chrome.last).toMatchObject({ frozen: false, forceExpanded: false })
+    })
+
+    it.each([['reconnecting'], ['failed'], ['connecting']])('forces the row open while the socket is %s', (status) => {
+      env.status = status
+      render(<BoardView />)
+      expect(chrome.last?.forceExpanded).toBe(true)
+    })
+
+    it('forces the row open while connected but stale', () => {
+      env.stale = true
+      render(<BoardView />)
+      expect(chrome.last?.forceExpanded).toBe(true)
+    })
+
+    it('forces the row open on a phone', () => {
+      env.phone = true
+      render(<BoardView />)
+      expect(chrome.last?.forceExpanded).toBe(true)
+    })
+
+    it('forces the row open on a non-Board tab', async () => {
+      render(<BoardView />)
+      const menu = await openMenu()
+      await userEvent.click(within(menu).getByRole('menuitemradio', { name: /Summary/ }).closest('[role]') as HTMLElement)
+      expect(chrome.last?.forceExpanded).toBe(true)
+    })
+
+    it('forces the row open while the Activity drawer is open', async () => {
+      render(<BoardView />)
+      expect(chrome.last?.forceExpanded).toBe(false)
+      const menu = await openMenu()
+      await userEvent.click(within(menu).getByText('Activity'))
+      await screen.findByTestId('activity-drawer')
+      expect(chrome.last?.forceExpanded).toBe(true)
+    })
+  })
+
+  it('announces a connection change from a live region that has no aria-hidden or inert ancestor, with one region', () => {
+    const { rerender } = render(<BoardView />)
+    env.status = 'failed'
+    rerender(<BoardView />)
+    const status = screen.getByText('Offline, real-time updates unavailable')
+    expect(status).toHaveAttribute('role', 'status')
+    expect(screen.getAllByRole('status', { hidden: true }).filter((el) => el.textContent === 'Offline, real-time updates unavailable')).toHaveLength(1)
+    expect(status.closest('[aria-hidden="true"], [inert]')).toBeNull()
   })
 
   it('Show board tabs expands the row', async () => {
