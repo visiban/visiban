@@ -50,7 +50,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
   const show = useCallback(() => {
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    setCoords({ top: r.bottom + 6, left: Math.max(8, r.left) });
+    setCoords({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 8 - 160)) });
   }, []);
   // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,11 +85,20 @@ export default function BandFieldReveal({ content, staticClip, always, className
       }
       show();
     };
+    // A tap does not focus the pair on iOS, so blur never closes it: a touch outside the pair and the
+    // tooltip does (the pair's own tap re-calls show).
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as Node | null;
+      if (t && (ref.current?.contains(t) || (t instanceof Element && t.closest('[data-testid="band-field-tooltip"]')))) return;
+      setCoords(null);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
     };

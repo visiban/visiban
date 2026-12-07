@@ -156,6 +156,18 @@ describe('Band field reveal (#2943)', () => {
     }
   })
 
+  it('a pointerdown outside the pair and tooltip closes a tap reveal; one on the tooltip does not (#2954)', () => {
+    band('x'.repeat(40), { hideName: true, full: true })
+    fireEvent.click(screen.getByTestId('band-field'))
+    const tip = screen.getByRole('tooltip')
+    fireEvent.pointerDown(tip)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
     vi.useFakeTimers()
     try {
