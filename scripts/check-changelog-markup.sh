@@ -11,7 +11,8 @@
 # Flags an HTML open or close tag (<name>, <name attr>, </name>, <name/>)
 # outside a code span or fenced block. Autolinks (<https://...>,
 # <mailto:...>, <a@b.c>) are allowed, and so are a lone < or a < before a
-# digit ("<5 s"), which GitLab leaves as text.
+# digit ("<5 s"), which GitLab leaves as text. An HTML comment opener (<!--)
+# is flagged too: GitLab hides everything up to its -->, or to the end.
 #
 # Scope: changelog.d/*.md (not README.md, which never ships) and CHANGELOG.md.
 #
@@ -42,7 +43,7 @@ find_tags() {
       gsub(/`[^`]*`/, "", s)                                   # code spans
       gsub(/<[A-Za-z][A-Za-z0-9.+-]*:[^ <>]*>/, "", s)         # URI autolinks
       gsub(/<[^ <>@]+@[^ <>]+>/, "", s)                        # email autolinks
-      if (match(s, /<\/?[A-Za-z][A-Za-z0-9-]*([ \t][^<>]*)?\/?>/))
+      if (match(s, /<\/?[A-Za-z][A-Za-z0-9-]*([ \t][^<>]*)?\/?>/) || match(s, /<!--/))
         print FILENAME ":" FNR ": " substr(s, RSTART, RLENGTH)
     }
   ' "$@"
@@ -86,6 +87,7 @@ if [ "$SELF_TEST" -eq 1 ]; then
   expect bare-attr 1 'Has <span class="x">markup</span>.'
   expect bare-selfclose 1 'A break<br/>here.'
   expect after-span 1 'Uses `code` and then <board>.'
+  expect html-comment 1 'Hidden <!-- note --> text.'
   expect backticked 0 'A dialog named "Card summary: `<title>`".'
   expect url-autolink 0 'See <https://docs.visiban.com/latest/>.'
   expect mail-autolink 0 'Write to <security@visiban.com>.'
