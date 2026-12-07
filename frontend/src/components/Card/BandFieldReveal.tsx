@@ -83,7 +83,6 @@ export default function BandFieldReveal({ content, staticClip, always, className
         data-testid="band-field"
         tabIndex={reveal ? 0 : undefined}
         aria-describedby={reveal && coords ? tipId : undefined}
-        aria-label={always ? content : undefined}
         onFocus={reveal ? show : undefined}
         onBlur={reveal ? hide : undefined}
         // A tap also shows it where the browser does not focus a plain tab stop (iOS Safari).

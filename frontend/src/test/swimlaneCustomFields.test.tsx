@@ -1411,7 +1411,7 @@ describe('lane field tiers (#2439)', () => {
     { field_definition: 1, value: 'Diane' }, { field_definition: 3, value: 'Renewal soon' }, { field_definition: 4, value: 'Top' },
   ] })
 
-  it('shows Band fields, "Show N more", then details, Hidden on band and the footer', async () => {
+  it('shows Band fields, the Details toggle, then details, Hidden on band and the footer', async () => {
     const onManageSwimlaneFields = vi.fn()
     renderRow(lane(), tiered(), false, { onManageSwimlaneFields })
     expect(screen.getByText('Diane')).toBeInTheDocument()

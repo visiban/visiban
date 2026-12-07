@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import CustomFieldValueDisplay from '../components/Card/CustomFieldValueDisplay'
 import type { FieldDefinitionShape } from '../types'
@@ -74,6 +74,44 @@ describe('Band field reveal (#2943)', () => {
     expect(pair).toHaveAttribute('tabindex', '0')
     act(() => pair.focus())
     expect(screen.getByRole('tooltip')).toHaveTextContent('Owner: Jo')
+  })
+
+  it('the hidden-name pair carries no aria-label (its sr-only span names it; ARIA 1.2 forbids a label on a generic span)', () => {
+    band('Jo', { hideName: true })
+    const pair = screen.getByTestId('band-field')
+    expect(pair).not.toHaveAttribute('aria-label')
+    expect(pair).not.toHaveAttribute('role')
+    expect(pair).toHaveTextContent('Owner:')
+  })
+
+  it('a tap (click) shows the reveal', () => {
+    band('x'.repeat(40))
+    fireEvent.click(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('a scroll hides it', () => {
+    band('x'.repeat(40))
+    fireEvent.click(screen.getByTestId('band-field'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.scroll(window)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
+    vi.useFakeTimers()
+    try {
+      band('x'.repeat(40))
+      const pair = screen.getByTestId('band-field')
+      fireEvent.mouseEnter(pair)
+      fireEvent.mouseLeave(pair)
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.mouseEnter(screen.getByRole('tooltip'))
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a checkbox keeps its name visible, so it needs no reveal when unclipped', () => {

@@ -43,7 +43,7 @@ interface Props {
   singleLine?: boolean;
   /**
    * `band` only (#2668): show the label and value in full, wrapping, with no character clip and no
-   * `truncate`. The swimlane band passes it while "Show N more" is open and the phone band always;
+   * `truncate`. The swimlane band passes it while the lane Details are open and the phone band always;
    * the closed one-line band keeps its clipped single line.
    */
   full?: boolean;
