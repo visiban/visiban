@@ -3133,7 +3133,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Move to</p>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-fg-muted">Swimlane</label>
+              <label className="text-sm font-medium text-fg-secondary">Swimlane</label>
               <SelectDropdown
                 options={board.swimlanes.map((s) => ({ value: String(s.id), label: s.name }))}
                 value={moveTargetSwimlane !== null ? String(moveTargetSwimlane) : ""}
@@ -3142,7 +3142,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-fg-muted">Column</label>
+              <label className="text-sm font-medium text-fg-secondary">Column</label>
               <SelectDropdown
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
                 options={moveChoices(board.columns).map((c) => ({ value: String(c.value), label: c.label }))}
