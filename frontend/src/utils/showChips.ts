@@ -4,7 +4,7 @@ import { activeDueDate, type CardPlannedFields } from "./plannedFields";
 
 /**
  * Show chips (#2272): a one-click quick view above the grid. `all` is the
- * default and is not written to the URL; the others travel as `?show=<key>`.
+ * default and is not written to the URL; the others travel as `?show=<key>[,<key>…]`.
  * A chip is a quick view, not a saved filter: it is not persisted to storage or
  * to saved filters, and it combines with the Filter panel (both apply).
  */

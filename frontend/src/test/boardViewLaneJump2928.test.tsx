@@ -323,6 +323,28 @@ describe('BoardView J / K lane stepping (#2928)', () => {
     expect(status()).toBeEmptyDOMElement()
   })
 
+  it('steps and lists lanes in the sorted order, not board position, under a lane sort', async () => {
+    // Board positions are Zeta, Alpha, Mid; ?lsort=name draws Alpha, Mid, Zeta.
+    mockSearchParams = new URLSearchParams('lsort=name')
+    mockBoardContextValue = defaultContext({
+      board: makeBoard({ swimlanes: [lane(20, 'Zeta', 0), lane(21, 'Alpha', 1), lane(22, 'Mid', 2)], cards: [makeCard(1, 10, 20)] }),
+    })
+    render(<BoardView currentUser={fakeUser} />)
+    expect(Array.from(document.querySelectorAll('[data-lane-jump-target]')).map((el) => el.getAttribute('data-lane-jump-target'))).toEqual(['21', '22', '20'])
+    target(21).focus()
+    key('j')
+    await waitFor(() => expect(target(22)).toHaveFocus())
+    expect(status()).toHaveTextContent('Lane Mid, 2 of 3')
+    key('j')
+    await waitFor(() => expect(target(20)).toHaveFocus())
+    expect(status()).toHaveTextContent('Lane Zeta, 3 of 3')
+    key('k')
+    await waitFor(() => expect(target(22)).toHaveFocus())
+    fireEvent.click(screen.getByTestId('lane-jump-trigger'))
+    const options = await screen.findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual([expect.stringMatching(/^Alpha/), expect.stringMatching(/^Mid/), expect.stringMatching(/^Zeta/)])
+  })
+
   it('does nothing on a one-lane board', async () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(1, 10, 20)] }) })
     render(<BoardView currentUser={fakeUser} />)
