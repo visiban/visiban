@@ -1041,7 +1041,8 @@ def _movement_rows(selected, *, column_ids=False, held=True):
     # below makes this a backstop for a table that grew meanwhile).
     counter = analytics_admission.row_counter()
     if held:
-        # Why a count first, for every held load and every range (#2880): the
+        # Why a count first, for this movement-history load and every range (#2880;
+        # the other row-holding loops have no count and rely on the per-row check): the
         # budget is on the rows the load holds, which is each loaded card's
         # whole history, so the in-range lower bound of
         # ``refuse_if_range_exceeds_budget`` misses a default-range load on an

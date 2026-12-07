@@ -283,9 +283,11 @@ administrator raises `ANALYTICS_MAX_MOVEMENTS`. A shorter `days` range helps onl
 where the request's held history follows the range (most `metrics/*` charts); it
 does not help the `date` drill-down, which reads every card of the board whatever
 the range (only the few rows that decide where each card rests that day, counted
-against the same fixed ceiling as the settled pass). The rows are
-counted as they are read, so this refusal can take as long as reading up to the
-limit, except for a range longer than 90 days with no `swimlane_id`, `label_id` or
+against the same fixed ceiling as the settled pass). The main
+movement-history load is refused up front, from a bounded count of its rows, before
+that history is read. Some later steps of a request are still counted as their rows
+are read, so they can be refused part-way through, after reading up to the limit.
+A range longer than 90 days gets an earlier check still, except for a range longer than 90 days with no `swimlane_id`, `label_id` or
 `parent_id`, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`,
 `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`,
 `attention` and `overview`; since 1.3, #2782, also the MCP `board_flow_metrics` and
