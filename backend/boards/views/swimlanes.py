@@ -532,7 +532,13 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                     ),
                     fields={
                         "reason": serializers.ChoiceField(choices=["sort", "undo", "restore", "manual"]),
-                        "sort_field": serializers.CharField(required=False, max_length=200, help_text="Required when reason is `sort`."),
+                        "sort_field": serializers.CharField(
+                            required=False, allow_null=True, max_length=200,
+                            help_text=(
+                                "Required when reason is `sort`. Null when the sort used an admin-only "
+                                "lane field (#2886): Activity then reads \"sorted by a field\"."
+                            ),
+                        ),
                         "card_filters": serializers.ListField(
                             child=serializers.CharField(max_length=200), required=False, max_length=20,
                             help_text="Card filters that shaped a card-based sort key, as labels.",

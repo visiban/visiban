@@ -248,7 +248,8 @@ export const reorderSwimlanes = (boardId: number, order: number[]) =>
 
 /** Why a board order changed, recorded on the `swimlane.reordered` event (#2699). */
 export type BoardOrderReason =
-  | { reason: "sort"; sort_field: string; card_filters: string[] }
+  /** `sort_field` is null when the sort used an admin-only lane field (#2886). */
+  | { reason: "sort"; sort_field: string | null; card_filters: string[] }
   | { reason: "undo" }
   | { reason: "restore" }
   /** A lane moved by hand, by drag or keyboard (#2701). */

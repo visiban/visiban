@@ -15,7 +15,8 @@ byte-for-byte unchanged:
 
 ``board_order``
     Why the order changed: a saved sort (``reason: "sort"``, with the field the
-    lanes were sorted by and any card filters that shaped the counts), the
+    lanes were sorted by, or null when the sort used an admin-only lane field
+    (#2886), and any card filters that shaped the counts), the
     Undo of one (``"undo"``), a restore (``"restore"``), or a lane moved by hand
     from its reorder handle (``"manual"``, #2701). It is recorded in
     the ``swimlane.reordered`` event payload together with the order the board
@@ -72,7 +73,12 @@ def parse_board_order(body):
     sort_field = None
     card_filters = []
     if reason == "sort":
-        sort_field = _label(raw.get("sort_field"), "sort_field")
+        # An explicit null records no field name: the client sends it when the sort used an
+        # admin-only lane field, and Activity reads "sorted by a field" (#2886). Leaving the key out
+        # is still a 400, so a client cannot drop it by accident.
+        if "sort_field" not in raw:
+            raise ValidationError({"board_order": "sort_field is required when reason is sort; it may be null."})
+        sort_field = None if raw["sort_field"] is None else _label(raw["sort_field"], "sort_field")
         filters = raw.get("card_filters", [])
         if filters is None:
             filters = []
