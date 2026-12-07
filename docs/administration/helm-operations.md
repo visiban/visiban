@@ -496,7 +496,7 @@ Then run the label check above, which should now read `unconfined`, and run `hel
 Re-checked on 2026-12-07: **containerd v2.3.8 and v2.4.3, both released 2026-12-03, are the first releases with a fix.** No k3s release found contains it yet.
 
 - containerd tracks the problem in [containerd#14485](https://github.com/containerd/containerd/issues/14485). The fix, [containerd#14487](https://github.com/containerd/containerd/pull/14487), merged to the main branch on 2026-11-16. v2.3.8 includes it through [containerd#14590](https://github.com/containerd/containerd/pull/14590), and v2.4.3 through [containerd#14591](https://github.com/containerd/containerd/pull/14591).
-- The 2.0 branch has a merged backport ([containerd#14589](https://github.com/containerd/containerd/pull/14589)) but no release since v2.0.14, and no backport to the 2.2 branch was found. The newest 2.2 and 2.0 releases (v2.2.10, v2.0.14) date from 2026-10-13 and don't contain the fix.
+- The 2.0 branch has a merged backport ([containerd#14589](https://github.com/containerd/containerd/pull/14589)) but no release after v2.0.14, and no backport to the 2.2 branch was found. The newest 2.2 and 2.0 releases (v2.2.10, v2.0.14) date from 2026-10-13 and don't contain the fix.
 - [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but it was closed before a fix existed. The newest stable k3s releases found (`v1.37.3+k3s1` and `v1.36.7+k3s1`, both 2026-12-02) still embed containerd 2.3.7, so they are not fixed. A k3s maintainer wrote there that k3s will update when a newer containerd release, likely v2.3.8, is available.
 - The fix is known from the containerd release notes only. No fixed version has been tested on a node.
 
