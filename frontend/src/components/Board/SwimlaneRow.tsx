@@ -672,15 +672,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
 
         {/* #2926 — the Details panel: a sibling of the band inside the lane wrapper, with the band's tint,
             border and width, continuing it. #2953: it sticks directly beneath the band (top = the band's
-            top + --board-band-h; the -mt-px overlap is already inside the band's -1px), z-[14] just under
-            the open band's z-[15] and above the cells, so it drops down from a stuck band instead of
+            top + --board-band-h; the -mt-px overlap is already inside the band's -1px), z-[21] just under
+            the open band's z-[22] and above a hovered card (z-20) and the cells, so it drops down from a stuck band instead of
             opening off-screen above the viewport. The lane wrapper is its containing block, so it leaves
             with its band and never stacks over the next lane's band. */}
         {detailsOpen && (
           <div
             id={extraFieldsId}
             data-testid="swimlane-details"
-            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[14] mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[21] max-h-[calc(100vh-var(--board-header-h)-var(--board-band-h,38px)-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
             style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
             data-no-pan
           >

@@ -1024,7 +1024,7 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(screen.getAllByText('value 1')).toHaveLength(1)
     // A sibling of the band inside the lane wrapper, stuck directly beneath the band (#2953).
     expect(panel.parentElement).toBe(screen.getByTestId('swimlane-band').parentElement)
-    for (const cls of ['sticky', 'top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))]', 'z-[14]']) expect(panel.className).toContain(cls)
+    for (const cls of ['sticky', 'top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))]', 'z-[21]', 'max-h-[calc(100vh-var(--board-header-h)-var(--board-band-h,38px)-16px)]', 'overflow-y-auto']) expect(panel.className).toContain(cls)
     expect(panel.parentElement!.className).not.toMatch(/overflow-|contain-/)
     expect(screen.getByTestId('swimlane-band').className).toContain('rounded-b-none')
     await user.click(toggle)
