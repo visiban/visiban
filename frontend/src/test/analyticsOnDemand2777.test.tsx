@@ -362,3 +362,64 @@ describe('superseded and waiting on-demand fetches (#2776)', () => {
     expect(screen.getByText(/cards that exited in the last 90 days/)).toBeInTheDocument()
   })
 })
+
+describe('Retry re-sends only the request that failed (#2809)', () => {
+  const lanes = [{ id: 3, name: 'Customer A' }]
+  afterEach(() => { vi.restoreAllMocks() })
+
+  async function openLoadedTable() {
+    render(<Harness swimlanes={lanes} />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+  }
+  const pickThirtyDays = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /30 days/ }))
+  }
+
+  it('after an overview-only failure it does not request analytics/ again', async () => {
+    await openLoadedTable()
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    const overviewCalls = overviewMock.mock.calls.length
+    // The Retry fails too, so the numbers on screen stay the 90-day load and the table's key does not move.
+    overviewMock.mockRejectedValueOnce(new Error('network')).mockRejectedValueOnce(new Error('network'))
+    await pickThirtyDays()
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }, { timeout: 3000 }))
+    await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(overviewCalls + 2))
+    await loaded()
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('after a heatmap-only failure it does not request metrics/overview/ again', async () => {
+    analyticsMock.mockRejectedValueOnce(new Error('boom'))
+    render(<Harness swimlanes={lanes} />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(overviewMock).toHaveBeenCalledTimes(1)
+    await userEvent.click(retry)
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+    expect(overviewMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('after both failed, one Retry re-sends both', async () => {
+    const { rerender } = render(<Harness swimlanes={lanes} timeZone="UTC" />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+    analyticsMock.mockRejectedValue(new Error('boom'))
+    overviewMock.mockRejectedValueOnce(new Error('network'))
+    // A zone change refetches both, with the same filters, and both fail.
+    rerender(<Harness swimlanes={lanes} timeZone="Asia/Tokyo" />)
+    const retry = await screen.findByRole('button', { name: 'Retry' }, { timeout: 3000 })
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+    const overviewBefore = overviewMock.mock.calls.length
+    await userEvent.click(retry)
+    await waitFor(() => expect(overviewMock.mock.calls.length).toBeGreaterThan(overviewBefore))
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(3))
+  })
+})
