@@ -38,7 +38,7 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 
 Changing the commitment point re-measures the board's past, the same way marking a column done does. Every change is recorded in the board's setting change history (who, when, and the old and new column), so a retrospective can tell when past numbers moved.
 
-On the board, a thin blue bar in the gap left of the commitment column marks it on every row (see [Columns](board.md#board-columns)).
+On the board, a thin blue bar in the gap left of the commitment column marks it on every row, and a start-gate glyph after the column's name opens a short explanation with the number of cards in progress past it (see [Columns](board.md#board-columns)). That count is positional: it counts the cards that are now in the commitment column or a later column that is not done. Age also counts a card that reached the point and then moved back to an earlier column, so the two can differ.
 
 Analytics says which rule a board uses: the cycle time and age panels show "Measured from {column}, the commitment point." when one is set, and "Measured from a card's first move out of the column it was created in." when none is (or when the chosen column was deleted or marked done).
 
