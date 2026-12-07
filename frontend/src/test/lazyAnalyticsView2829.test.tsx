@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
+import { CHUNK_RELOAD_KEY } from '../utils/chunkReload'
 
 // #2829: the Analytics view is a React.lazy chunk with a loading state and a chunk-failure state.
 
@@ -37,9 +38,14 @@ describe('LazyAnalyticsView (#2829)', () => {
     state.failLoads = 0
     state.renderThrows = false
     state.loads = 0
+    // #2944: the one automatic reload has already been spent, so a failed chunk reaches the card.
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, '1')
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    sessionStorage.clear()
+  })
 
   it('announces a loading status, then renders the view once the chunk arrives', async () => {
     const LazyView = await freshView()
@@ -84,5 +90,23 @@ describe('LazyAnalyticsView (#2829)', () => {
     expect(await screen.findByText('Analytics failed to load')).toBeInTheDocument()
     expect(screen.getByText('view blew up')).toBeInTheDocument()
     expect(screen.queryByText("Analytics couldn't load")).not.toBeInTheDocument()
+  })
+  it('reloads the page once, without showing the card, on the first chunk failure (#2944)', async () => {
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY)
+    const reload = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload } as Location)
+    state.failLoads = 1
+    const LazyView = await freshView()
+    render(<LazyView {...props} />)
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(sessionStorage.getItem(CHUNK_RELOAD_KEY)).toBe('1')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('clears the reload guard once the chunk loads (#2944)', async () => {
+    const LazyView = await freshView()
+    render(<LazyView {...props} />)
+    expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    expect(sessionStorage.getItem(CHUNK_RELOAD_KEY)).toBeNull()
   })
 })
