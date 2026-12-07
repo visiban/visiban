@@ -29,6 +29,9 @@ import type { HealthStatus } from "../../constants/healthStatus";
 import { laneHealthAuto, laneHealthFields } from "../../utils/healthStatus";
 import { patchSwimlane } from "../../api/boards";
 import { stepOrder } from "../../utils/phoneReorder";
+import CommitmentGlyph from "./CommitmentGlyph";
+import CommitmentBody from "./CommitmentBody";
+import ModalWrapper from "../shared/ModalWrapper";
 
 interface Props {
   columns: Column[];
@@ -108,6 +111,12 @@ interface Props {
   hideRowChipFieldNames?: boolean;
   /** View menu "Show sub-columns" (#2531): off renders a split stage as one list with no switcher, as the grid does. */
   showSubColumns?: boolean;
+  /** The commitment column's id (#2952), `null` when no point is set or it is stale; BoardView resolves it from the FULL columns. */
+  commitmentColumnId?: number | null;
+  /** Cards in progress at or past the commitment column (BoardView's one count; the grid popover and the stats line read the same number). */
+  commitmentInProgress?: number | null;
+  /** Admin only: opens Board settings > Rules & limits with the select highlighted. Omitted for everyone else. */
+  onOpenCommitmentSetting?: () => void;
 }
 
 const NO_FLAGS: LimitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false };
@@ -191,7 +200,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, hideRowChipFieldNames = false,
-  showSubColumns = true,
+  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -215,6 +224,10 @@ export default function PhoneBoard({
   const [policyRect, setPolicyRect] = useState<DOMRect | null>(null);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
+  // #2952: the "Clock starts here" bottom sheet; focus returns to its button on close.
+  const [commitmentSheetOpen, setCommitmentSheetOpen] = useState(false);
+  const commitmentTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeCommitmentSheet = useCallback(() => setCommitmentSheetOpen(false), []);
   const lastRequest = useRef<number | null>(null);
   // Lanes whose field grid is open (#2329), per lane as on the grid band.
   const [openFieldLanes, setOpenFieldLanes] = useState<Set<number>>(() => new Set());
@@ -272,6 +285,8 @@ export default function PhoneBoard({
   const over = limit !== null && count > limit;
   const totalWeight = columnCards.reduce((sum, c) => sum + c.weight, 0);
   const overWeight = column.weight_limit !== null && totalWeight > column.weight_limit;
+  // #2952: "Clock starts here" only on the commitment column, and only while a point is set.
+  const clockHere = commitmentColumnId !== null && column.id === commitmentColumnId && commitmentInProgress !== null;
   const policy = columnPolicy(column);
   // A policy removed over the socket closes the popover (as in ColumnHeader).
   if (!policy && policyRect !== null) setPolicyRect(null);
@@ -347,6 +362,7 @@ export default function PhoneBoard({
           const on = col.id === column.id;
           const n = cards.filter((c) => c.column === col.id).length;
           const colOver = col.wip_limit !== null && col.wip_limit > 0 && n > col.wip_limit;
+          const isCommitment = commitmentColumnId !== null && col.id === commitmentColumnId;
           return (
             <button
               key={col.id}
@@ -357,23 +373,27 @@ export default function PhoneBoard({
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onKeyDown={(e) => onTabKey(e, idx)}
-              aria-label={`${col.name}, ${n} ${n === 1 ? "card" : "cards"}${colOver ? ", over limit" : ""}`}
+              aria-label={`${col.name}, ${n} ${n === 1 ? "card" : "cards"}${colOver ? ", over limit" : ""}${isCommitment ? ", commitment point" : ""}`}
               data-phone-column={col.id}
               onClick={() => selectColumn(col.id)}
-              className={`shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+              className={`relative shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                 on ? "border-info bg-primary/20 text-fg font-semibold" : "border-line bg-surface text-fg-secondary hover:border-line-strong"
               }`}
             >
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full color-dot" style={{ backgroundColor: col.color }} />
               <span className="whitespace-nowrap">{col.name}</span>
+              {isCommitment && <CommitmentGlyph size={12} className="shrink-0 text-primary dark:text-primary-emphasis" />}
               <span className={colOver ? "text-warning-on-tint font-semibold" : ""}>{n}</span>
+              {/* #2952: the grid's edge bar, in the 8px gap before the chip (4px out, 2px wide); it adds no layout. */}
+              {isCommitment && <span aria-hidden="true" data-testid="phone-commitment-bar" className="absolute -left-[5px] top-0 bottom-0 w-0.5 rounded-full bg-primary pointer-events-none" />}
             </button>
           );
         })}
       </div>
 
-      {(limit !== null || overWeight) && (
+      {(limit !== null || overWeight || clockHere) && (
         <div data-testid="phone-column-limit" className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
           <span className="text-xs tabular-nums">
             {limit !== null && (
               <span
@@ -391,6 +411,23 @@ export default function PhoneBoard({
               </span>
             )}
           </span>
+          {clockHere && (
+            // Text-xs, not the canvas's 13px: frontend/CLAUDE.md § Typography sets 12px as the floor and has no 13px step.
+            // The 44px target is negative margins on a text-height button, so the line gains no height.
+            <button
+              ref={commitmentTriggerRef}
+              type="button"
+              data-testid="phone-clock-starts-here"
+              aria-haspopup="dialog"
+              aria-expanded={commitmentSheetOpen}
+              onClick={() => setCommitmentSheetOpen(true)}
+              className="ml-auto inline-flex items-center gap-1 text-xs text-fg-secondary px-3 -mx-3 py-3.5 -my-3.5 min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              <CommitmentGlyph size={12} className="shrink-0 text-primary dark:text-primary-emphasis" />
+              <span>Clock starts here</span>
+            </button>
+          )}
+          </div>
           {limit !== null && (
             <div
               role="meter"
@@ -792,6 +829,26 @@ export default function PhoneBoard({
           onRequestDelete={onRequestDeleteColumn}
           onClose={() => setEditTab(null)}
         />
+      )}
+      {clockHere && commitmentSheetOpen && (
+        // The phone form of the grid popover (#2952): the same body in the shared bottom sheet (focus trap, Escape,
+        // backdrop, safe-area padding, 44px buttons). Closing returns focus to "Clock starts here".
+        <ModalWrapper
+          open
+          onClose={closeCommitmentSheet}
+          placement="bottom"
+          maxWidth="max-w-sm"
+          restoreFocusTo={() => commitmentTriggerRef.current}
+          title={<span className="inline-flex items-center gap-2"><CommitmentGlyph className="shrink-0 text-primary dark:text-primary-emphasis" />Commitment point</span>}
+        >
+          <div className="flex flex-col gap-3">
+            <CommitmentBody
+              columnName={column.name}
+              inProgress={commitmentInProgress ?? 0}
+              onChangeSetting={onOpenCommitmentSetting && (() => { commitmentTriggerRef.current?.focus(); closeCommitmentSheet(); onOpenCommitmentSetting(); })}
+            />
+          </div>
+        </ModalWrapper>
       )}
     </div>
   );

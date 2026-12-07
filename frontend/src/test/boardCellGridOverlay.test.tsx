@@ -19,8 +19,12 @@ const dnd = vi.hoisted(() => ({ isOver: false, active: null as { id: string } | 
 
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: dnd.isOver }),
-  useDndContext: () => ({ active: dnd.active }),
 }))
+
+// The cell takes the drag as a prop (#2945); these tests keep driving it through `dnd.active`.
+const dragOf = (a: { id: string; rect?: { current: { initial: { height: number } } } } | null) =>
+  a ? { cardId: /^(swim|col):/.test(a.id) ? null : Number(a.id), height: a.rect?.current?.initial?.height ?? 40 } : null
+
 
 vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -63,6 +67,7 @@ function overlayFor(count: number) {
 
 function props(overrides: Record<string, unknown> = {}) {
   return {
+    drag: dragOf(dnd.active),
     column,
     swimlane,
     cards: [] as Card[],

@@ -113,9 +113,9 @@ class FlowOverviewTests(AgedBoardMixin, EndpointFixture):
         # Pinned so a section that adds a query of its own is seen: the range
         # load (columns, commitment point, cards, movements, gate index and its
         # waits), the settled-band pass (cards, movements), the block rows, and
-        # the request's auth and board lookups; group_by adds its key query. The
+        # the request auth and board lookups, the bounded count of held rows (#2880); group_by adds its key query. The
         # blocked relations and the block rows' reads are shared, once each (#2784).
-        self.assertEqual(aged, {"plain": 11, "grouped": 12})
+        self.assertEqual(aged, {"plain": 12, "grouped": 13})
         # One range load, its settled-band pass, the block rows and their moves into and out of done (#2775), the gate index
         # and the request's own auth and filter lookups: well under the seven
         # endpoints' combined count, which repeated the load for each chart.

@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import MeasuredFrom from "./MeasuredFrom";
 import type { ReactNode } from "react";
 import type {
   FlowAgeSample, FlowCard, FlowGroupBase, FlowCumulativeFlow, FlowCycleTime, FlowCycleTimeSample, FlowThroughput, FlowThroughputSample, FlowWipAge,
@@ -71,7 +72,7 @@ export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Don
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
 export const CycleTimePanel = memo(function CycleTimePanel({
-  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt,
+  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt, commitmentColumnName,
 }: PanelViewProps & BreakdownProps & {
   data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
   /** ``measure`` is which of the switch's two the sample belongs to (#2756). */
@@ -80,6 +81,8 @@ export const CycleTimePanel = memo(function CycleTimePanel({
   timeZone?: string;
   /** When the data arrived: the date axis ends here (#2786). */
   fetchedAt?: number;
+  /** The resolved commitment column's name (#2931); null or omitted reads as the default rule. */
+  commitmentColumnName?: string | null;
 }) {
   // "Cycle time | Lead time" (#2756): lead time is the same response's sibling,
   // under the same range, filters and rules, so the switch only moves the clock's start.
@@ -126,6 +129,8 @@ export const CycleTimePanel = memo(function CycleTimePanel({
       help="analytics.cycle-time"
       summary={withMeaning(cycleTimeSummary(shown, lead ? "lead time" : "cycle time"), groups.length > 0 ? groupNoun : undefined, "Dots are colored by")}
       definition={`${noun}: ${shown.definition}`}
+      // Lead time runs from creation, so the commitment point does not apply to it.
+      measuredFrom={lead ? undefined : <MeasuredFrom columnName={commitmentColumnName} />}
       notes={compact([
         shown.sample_size > 0 ? `${shown.sample_size} ${shown.sample_size === 1 ? "card" : "cards"}.` : null,
         shown.sample_size > 0 ? sparseNote(shown.percentiles) : null,
@@ -238,8 +243,12 @@ export const CumulativeFlowPanel = memo(function CumulativeFlowPanel({
 });
 
 export const WipAgePanel = memo(function WipAgePanel({
-  data, cards, onSelect, view, onViewChange, noun, isolated,
-}: PanelViewProps & BreakdownProps & { data: FlowWipAge; cards: Map<string, FlowCard>; onSelect: (s: FlowAgeSample) => void }) {
+  data, cards, onSelect, view, onViewChange, noun, isolated, commitmentColumnName,
+}: PanelViewProps & BreakdownProps & {
+  data: FlowWipAge; cards: Map<string, FlowCard>; onSelect: (s: FlowAgeSample) => void;
+  /** The resolved commitment column's name (#2931); null or omitted reads as the default rule. */
+  commitmentColumnName?: string | null;
+}) {
   const groups = data.grouping?.groups ?? [];
   const zones = data.cycle_time_percentiles;
   const names = new Map(data.columns.map((c) => [c.column_uid, c.column_name]));
@@ -278,6 +287,7 @@ export const WipAgePanel = memo(function WipAgePanel({
       help="analytics.wip-age"
       summary={withMeaning(wipAgeSummary(data), groups.length > 0 ? noun : undefined, "Marks are colored by")}
       definition={`Age: ${data.definition}`}
+      measuredFrom={<MeasuredFrom columnName={commitmentColumnName} />}
       notes={compact([
         data.sample_size > 0 ? sparseNote(zones) : null,
         excludedNote(data.excluded_incomplete_history),

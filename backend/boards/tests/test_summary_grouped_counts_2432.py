@@ -22,7 +22,9 @@ from boards.tests.conftest import _make_board, _make_card, _make_column, _make_s
 # The summary's statements on this fixture after #2432: one fewer than before,
 # because the blocked count no longer has its own scan. If this moves, say why
 # in the commit; never raise it to absorb a per-swimlane or per-cell query.
-SUMMARY_QUERIES = 6
+# Now 7: the one bounded count of the rows the movement-history load would hold,
+# run before it streams them (#2880); it is a single query, not per lane or cell.
+SUMMARY_QUERIES = 7
 
 
 def _old_blocked_by_swimlane(board, done_column_ids):

@@ -336,6 +336,8 @@ interface ChartPanelProps {
   notes?: string[];
   /** A definition quoted below the chart. */
   definition?: string;
+  /** A line after the definition naming where the measure starts (#2931). */
+  measuredFrom?: ReactNode;
   table: ReactNode;
   children: (labelledBy: string) => ReactNode;
   testId?: string;
@@ -384,7 +386,7 @@ export function ChartSwitch<T extends string>({ label, options, value, onChange,
 
 /** One chart with its heading, Chart | Table toggle and finding sentence. */
 export function ChartPanel({
-  title, summary, notes = [], definition, table, children, testId, view: controlledView, onViewChange, help, controls,
+  title, summary, notes = [], definition, measuredFrom, table, children, testId, view: controlledView, onViewChange, help, controls,
 }: ChartPanelProps) {
   const [localView, setLocalView] = useState<ChartPanelView>("chart");
   const view = controlledView ?? localView;
@@ -424,6 +426,7 @@ export function ChartPanel({
         <p key={note} className="text-xs text-fg-tertiary">{note}</p>
       ))}
       {definition && <p className="text-xs text-fg-tertiary">{definition}</p>}
+      {measuredFrom}
     </section>
   );
 }

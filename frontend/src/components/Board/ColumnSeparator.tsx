@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
+import CommitmentBar from "./CommitmentBar";
 import { measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   /** Which separator index is currently highlighted — lifted from the parent. */
   hoveredSepIndex: number | null;
   onSepHoverChange: (idx: number | null) => void;
+  /** #2931 — the column to the RIGHT of this separator is the board's commitment point: draw its edge bar. */
+  commitment?: boolean;
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * (#2300), so a drag changes the column's weight (saved width / 220); see
  * `resizedColumnWidth` in boardGrid.ts for how the px drag becomes a saved width.
  */
-export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange }: Props) {
+export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange, commitment = false }: Props) {
   const highlighted = hoveredSepIndex === sepIndex;
   const ref = useRef<HTMLDivElement>(null);
 
@@ -56,8 +59,11 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
       <div className={`flex-1 transition-colors ${highlighted ? "bg-info/5" : "bg-sunken/70"}`} />
       <div className={`w-px self-stretch transition-colors ${highlighted ? "bg-info/50" : "bg-surface-active/70"}`} />
 
+      {commitment && <CommitmentBar />}
+
       {isAdmin && highlighted && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        // z-[2]: above the commitment bar (z-[1]), which sits under the "+" at the track's center (#2931).
+        <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
           <SeparatorPlus className="text-[10px]" />
         </div>
       )}

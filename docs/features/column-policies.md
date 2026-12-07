@@ -43,7 +43,7 @@ Everyone on the board sees a saved policy at once, without reloading. A public [
 
 ## Read a policy
 
-A column with a policy shows a **Policy** button next to its name, at rest, not only on hover. On a narrow screen it is the clipboard icon alone. Click it to see the entry criteria, the definition of done, and the mode (**Advisory** or **Confirm on entry**). Press Escape or click elsewhere to close it.
+A column with a policy shows a **Policy** button next to its name, at rest, not only on hover. On a narrow screen it is the clipboard icon alone. Click it to see the entry criteria, the definition of done, and the mode (**Advisory** or **Confirm on entry**). Press Escape or click elsewhere to close it. On a touch screen the Policy button is in the column's ⋮ menu: choose **Column policy**.
 
 When you open a card, its column's **Definition of done** is listed in the *Details* tab for reference. It never stops you moving the card on.
 

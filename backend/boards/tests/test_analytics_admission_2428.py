@@ -383,6 +383,29 @@ class AnalyticsGateViewTests(FlowFixture):
         with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
             self.assertEqual(self.client.get(self.url("metrics/overview/")).status_code, 200)
 
+    def test_over_budget_is_refused_before_any_movement_row_is_read_2880(self):
+        # The count of the rows the load would hold runs first, so a refused
+        # load reads no row of them (the default 90-day window, unfiltered and filtered).
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=2), mock.patch("django.utils.timezone.now", return_value=self.now), \
+                mock.patch.object(flow_metrics, "_movement_from_row", side_effect=AssertionError("row read")) as read:
+            for suffix in (
+                "metrics/overview/", "metrics/cumulative-flow/", "metrics/overview/?swimlane=%d" % self.lane.pk,
+            ):
+                with self.subTest(suffix=suffix):
+                    response = self.client.get(self.url(suffix))
+                    self.assertEqual(response.status_code, 422)
+                    self.assertEqual(response.json(), AnalyticsTooLarge().body())
+            read.assert_not_called()
+
+    def test_the_held_count_with_no_ticket_uses_the_default_budget_2880(self):
+        # Absent input (no active ticket) is never unlimited: the load counts on its own budget.
+        self.assertIsNone(admission.active_ticket())
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=2), self.assertRaises(AnalyticsTooLarge), \
+                mock.patch.object(flow_metrics, "_movement_from_row", side_effect=AssertionError("row read")):
+            list(flow_metrics._movement_rows(flow_metrics._base_cards(self.board, None, None, None)))
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
+            self.assertGreater(len(list(flow_metrics._movement_rows(flow_metrics._base_cards(self.board, None, None, None)))), 2)
+
     def _age_the_board(self, generations=2):
         # Archived long before the range: only the cumulative-flow settled pass
         # reads these, card by card, so the board is old but its range is small.
