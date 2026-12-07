@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import App from '../App'
 import type { User } from '../types'
 import { useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
@@ -501,15 +501,32 @@ describe('App', () => {
       created_at: '', updated_at: '', current_user_role: 'admin' as const,
     })
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(1), loading: false, error: null })
-    const view = render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    let go: (to: string) => void = () => {}
+    const Nav = () => { go = useNavigate(); return null }
+    const view = render(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     const before = boardViewMounts.count
     // Same board, new data: a re-render, not a remount.
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: { ...boardOf(1), name: 'Renamed' }, loading: false, error: null })
-    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><Nav /><App /></MemoryRouter>)
     expect(boardViewMounts.count).toBe(before)
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(2), loading: false, error: null })
-    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    act(() => go('/boards/2'))
     expect(boardViewMounts.count).toBe(before + 1)
+  })
+
+  it('draws only the board the route names: the previous board (and its open card sheet) goes while the next one loads (#2949)', () => {
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const boardOf = (id: number) => ({
+      id, name: `Board ${id}`, description: '', group: null, group_name: null,
+      columns: [], swimlanes: [], cards: [], labels: [], members: [],
+      created_at: '', updated_at: '', current_user_role: 'admin' as const,
+    })
+    // The hook keeps board 1 while board 2 loads.
+    mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: boardOf(1), loading: true, error: null })
+    const before = boardViewMounts.count
+    render(<MemoryRouter initialEntries={['/boards/2']}><App /></MemoryRouter>)
+    expect(boardViewMounts.count).toBe(before)
+    expect(screen.getByTestId('board-skeleton')).toBeInTheDocument()
   })
 
   it('shows the fallback menu bar on a route that renders no header (#2473)', () => {

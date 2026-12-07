@@ -603,7 +603,10 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             the new one lands, and that stale board must not mask the loading state. */}
         {loading && (!board || board.id !== Number(routeBoardId)) && <BoardSkeleton />}
         {error && <BoardLoadError onRetry={reload} />}
-        {board && (
+        {/* #2949: the hook keeps the previous board until the next one lands. Only the board the route names
+            is drawn, so Open board (or any navigation) closes the previous board's card sheet at once and the
+            loading skeleton is all that shows, whether or not a preview seeded the arrival. */}
+        {board && board.id === Number(routeBoardId) && (
           // Keyed by board id (#1146): the /boards/:id route keeps this page
           // mounted when the id changes, so without the key every per-board
           // piece of BoardView state (the board-scoped localStorage hooks, the
