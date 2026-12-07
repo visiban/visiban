@@ -349,7 +349,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
               } ${MENU_ITEM_FOCUS_RING}`}
             >
               {item.dot && <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />}
-              <span className="truncate">{item.label}</span>
+              <span className="truncate min-w-0">{item.label}</span>
               {(() => {
                 // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.
                 const refused = submenu.id === "move" && typeof item.value !== "undefined" ? moveRefusals?.get(parseMoveChoice(item.value)?.columnId ?? -1) : undefined;
