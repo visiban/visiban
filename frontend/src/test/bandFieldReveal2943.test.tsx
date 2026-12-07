@@ -129,6 +129,33 @@ describe('Band field reveal (#2943)', () => {
     }
   })
 
+  it('a focused reveal closes when its pair scrolls out of the board scroller but stays in the window (#2959)', () => {
+    const scroller = document.createElement('div')
+    scroller.setAttribute('data-board-scroll', '')
+    document.body.appendChild(scroller)
+    const r = (left: number, right: number, top = 100, bottom = 120) => ({ top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    const scrollSpy = vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(r(200, 800, 50, 500))
+    render(<CustomFieldValueDisplay definition={def()} value={'x'.repeat(40)} variant="band" singleLine />, { container: scroller })
+    const pair = screen.getByTestId('band-field')
+    const spy = vi.spyOn(pair, 'getBoundingClientRect').mockReturnValue(r(300, 400))
+    try {
+      act(() => pair.focus())
+      spy.mockReturnValue(r(250, 350))
+      fireEvent.scroll(window)
+      expect(screen.getByRole('tooltip')).toBeInTheDocument()
+      spy.mockReturnValue(r(100, 190)) // left of the scroller, still inside the window
+      fireEvent.scroll(window)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      act(() => { pair.blur(); pair.focus() })
+      spy.mockReturnValue(r(300, 400, 50, 70)) // under the sticky header row (header 56px: bottom 70 > 106 is false)
+      scroller.style.setProperty('--board-header-h', '56px')
+      fireEvent.scroll(window)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+    } finally {
+      spy.mockRestore(); scrollSpy.mockRestore(); scroller.remove()
+    }
+  })
+
   it('is hoverable: moving from the pair onto the tooltip within 150 ms keeps it open (WCAG 1.4.13)', () => {
     vi.useFakeTimers()
     try {

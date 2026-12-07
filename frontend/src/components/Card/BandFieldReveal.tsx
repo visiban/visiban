@@ -73,6 +73,16 @@ export default function BandFieldReveal({ content, staticClip, always, className
       if (!el || el !== document.activeElement) { setCoords(null); return; }
       const r = el.getBoundingClientRect();
       if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) { setCoords(null); return; }
+      // #2959: the board scroller clips too. A pair scrolled out of it (the lane band is sticky, so it
+      // leaves when its lane ends and slides under the sticky column headers) is still inside the
+      // window, so also close when it no longer overlaps the scroller's rect below the header row. A
+      // surface with no [data-board-scroll] (the phone board scrolls with the window) skips this.
+      const scroller = el.closest("[data-board-scroll]");
+      if (scroller) {
+        const sr = scroller.getBoundingClientRect();
+        const headerH = parseFloat(getComputedStyle(scroller).getPropertyValue("--board-header-h")) || 0;
+        if (r.bottom <= sr.top + headerH || r.top >= sr.bottom || r.right <= sr.left || r.left >= sr.right) { setCoords(null); return; }
+      }
       show();
     };
     document.addEventListener("keydown", onKey);
