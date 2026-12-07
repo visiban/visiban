@@ -79,7 +79,10 @@ function dispatch(e: KeyboardEvent): void {
  *   38.5 — Links and files add-link and edit forms, and a row's ⋯ menu (LINKS_FORM_ESCAPE_PRIORITY, #2890); the menu returns false unless open
  *   34.5 / 34.6 — checklist item controls (ChecklistItemControls)
  *   34 — card-detail inline new-label input (CardDetail, #1972)
- *   33 — RichTextEditor color picker
+ *   33 — RichTextEditor color picker; also the inline editors of the summary's field editor popover (CustomFieldValueInput's
+ *        escapePriority there, #2921): the first Escape closes an open menu, or in a text field moves focus to the enclosing
+ *        dialog (with debounceMs={0} every keystroke is already the draft, so its "revert" changes nothing); the second
+ *        Escape closes the popover (32), dropping the draft
  *   32 — card-face custom-field quick-edit popover (CustomFieldQuickEditPopover, #1856)
  *   31 — RichTextEditor edit-mode cancel
  *   30.7 — the Children tab's child board preview well (ChildBoardPreview, #2826): false unless focus is inside it

@@ -19,7 +19,8 @@ import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
 import { STATUS_LABEL, STATUS_SQUARE_CLASS, cardBoardStatus, type CardBoardStatus } from "../../constants/laneStatus";
 import { cellKey } from "../../gridOverlays/types";
 import type { GridOverlayCellState } from "../../gridOverlays/slot";
-import type { LimitFlags, TrippedLimit } from "../../utils/placementLimits";
+import type { LimitFlags } from "../../utils/placementLimits";
+import { forecastKey, type DropForecast } from "../../utils/dropForecast";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
@@ -165,11 +166,14 @@ interface Props {
   /** The board's `show_wip_at_limit` (#973): whether the "at limit" state shows. */
   showWipAtLimit?: boolean;
   /**
-   * The limits a drop of card `cardId` into a cell would trip, strictest
-   * first (#1150), for the drop ring. Forwarded to every cell; BoardCell calls
-   * it only for the cell under an active card drag.
+   * The drop forecast (#2930): the strictest limit each drawn cell would trip
+   * for the card in hand, computed once per drag start in BoardView. Each cell
+   * gets only its own entry, for both the ambient mark and the hover verdict
+   * (#1150), and never computes a verdict itself. Absent or empty: no marks.
    */
-  getDropVerdict?: (cardId: number, column: Column, swimlane: Swimlane) => TrippedLimit[];
+  dropForecast?: DropForecast;
+  /** Lane drag (#2885): set on the dragged lane only; draws its old-slot outline and "Was 3rd" chip. */
+  laneDragCue?: { was: string };
   /** Entry criteria a dragged card would meet in *column* (#1101); empty for none. */
   getEntryCriteria?: (cardId: number, column: Column) => string[];
   /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
@@ -194,7 +198,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, getDropVerdict, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -371,6 +375,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
 
   return (
     <>
+      {laneDragCue && (
+        // Old-slot outline (#2885): the lane is faded in place (rows do not shift), so the dashed
+        // frame and chip are a zero-height sibling, outside the faded wrapper, over the band's slot.
+        <div className="relative h-0 z-[11] pointer-events-none" aria-hidden="true" data-testid="lane-old-slot">
+          <div className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2">
+            <span className="text-xs text-fg-secondary bg-canvas rounded px-1.5">{laneDragCue.was}</span>
+          </div>
+        </div>
+      )}
       <div
         ref={setNodeRef}
         style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : 1 }}
@@ -848,7 +861,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 onCardUpdated={onCardUpdated}
                 overlayCell={overlayCells?.get(cellKey(col.id, swimlane.id))}
                 overlayLabel={overlayLabel}
-                getDropVerdict={getDropVerdict}
+                forecast={dropForecast?.get(forecastKey(col.id, swimlane.id))}
                 getEntryCriteria={getEntryCriteria}
                 entryUnmetByCard={entryUnmetByCard}
               />

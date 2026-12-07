@@ -32,6 +32,8 @@ async function openBoard(page: Page, { density, theme, cards = [PARENT] }: { den
   await page.goto(`/boards/${BOARD_FULL.id}`)
 }
 
+// #2923: the hover peek is a tooltip and carries no live region; the summary (Shift+click) announces count changes.
+const summaryFooter = (page: Page) => page.locator('[data-card-summary]').getByTestId('card-children-rollup')
 const footer = (page: Page) => page.locator('[data-card-peek]').getByTestId('card-children-rollup')
 async function openSummary(page: Page, title = PARENT.title) {
   await page.getByText(title, { exact: true }).first().hover()
@@ -131,14 +133,15 @@ test.describe('child rollup live behavior', () => {
       ws.send(JSON.stringify({ event: 'connected', data: {} }))
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
-    await openSummary(page)
+    await page.getByText(PARENT.title, { exact: true }).first().click({ modifiers: ['Shift'] })
+    await expect(summaryFooter(page)).toBeVisible({ timeout: 3_000 })
     send(JSON.stringify({ event: 'card.children_changed', data: { parent_id: PARENT.id } }))
     await expect.poll(() => reads).toBeGreaterThan(0)
     await expect(page.getByTestId('card-children-count').first()).toHaveText(/^3\/5/)
-    await expect(footer(page).locator('[data-ringed="true"]')).toHaveCount(1)
-    await expect(footer(page).locator('[data-ringed="true"]')).toHaveAttribute('data-segment', 'done')
-    await expect(footer(page).getByTestId('rollup-live')).toHaveText('Children: 3 of 5 done')
-    await expect(footer(page).locator('[data-ringed="true"]')).toHaveCount(0, { timeout: 4000 })
+    await expect(summaryFooter(page).locator('[data-ringed="true"]')).toHaveCount(1)
+    await expect(summaryFooter(page).locator('[data-ringed="true"]')).toHaveAttribute('data-segment', 'done')
+    await expect(summaryFooter(page).getByTestId('rollup-live')).toHaveText('Children: 3 of 5 done')
+    await expect(summaryFooter(page).locator('[data-ringed="true"]')).toHaveCount(0, { timeout: 4000 })
   })
 })
 

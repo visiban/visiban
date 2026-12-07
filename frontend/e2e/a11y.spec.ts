@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, BOARD_LIST_ITEM, CARD, USER } from './fixtures/board'
+import { BOARD_FULL, BOARD_LIST_ITEM, CARD, CARD_BUSY, USER } from './fixtures/board'
 import { BREAKDOWN_GROUPS, answerMetric, comparison, cycleTime, groupKeysOf, openAnalytics } from './fixtures/analytics'
 
 // #1423 — axe-core scans of the states users actually live in, at WCAG 2.1 AA.
@@ -19,6 +19,9 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 type StateName =
   | 'board view'
   | 'board view with a collapsed column'
+  | 'card face'
+  | 'card summary read-only'
+  | 'card summary editable'
   | 'card detail dialog'
   | 'command palette'
   | 'filter bar expanded'
@@ -167,6 +170,47 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await openBoard(page)
     await scan(page, 'board view')
   })
+
+  // #2922: the card face and both summary modes, light and dark. The face carries the aging tint, an overdue border
+  // and a label chip row, so a contrast regression in any of them fails here. The arrival cue's word is NOT scanned:
+  // openFace sends no socket move, so it never renders here (card-face.spec.ts drives the cue).
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`card face, ${theme}`, () => {
+      const FACE_CARDS = [
+        CARD,
+        { ...CARD_BUSY, due_date: '2020-01-01', is_stale: true, last_moved_at: new Date(Date.now() - 40 * 86_400_000).toISOString() },
+      ]
+      async function openFace(page: Page, role?: 'viewer'): Promise<void> {
+        await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+        await routeAuth(page)
+        await routeBoard(page, { ...BOARD_FULL, cards: FACE_CARDS, ...(role ? { current_user_role: role } : {}) } as typeof BOARD_FULL)
+        await mockCardEndpoints(page)
+        await page.goto(`/boards/${BOARD_FULL.id}`)
+        await expect(page.getByText(CARD_BUSY.title).first()).toBeVisible({ timeout: 10_000 })
+      }
+
+      test('card face', async ({ page }) => {
+        await openFace(page)
+        await scan(page, 'card face')
+      })
+
+      test('card summary read-only', async ({ page }) => {
+        // A viewer, so canEdit is false and the scan covers the read-only summary, not the admin one.
+        await openFace(page, 'viewer')
+        await page.locator(`[data-card-id="${CARD_BUSY.id}"]`).click({ modifiers: ['Shift'] })
+        await expect(page.getByTestId('card-summary')).toBeVisible()
+        await scan(page, 'card summary read-only')
+      })
+
+      test('card summary editable', async ({ page }) => {
+        await openFace(page)
+        await page.locator(`[data-card-id="${CARD_BUSY.id}"]`).click({ button: 'right' })
+        await page.getByRole('menuitem', { name: /Summary/ }).click()
+        await expect(page.getByTestId('card-summary')).toBeVisible()
+        await scan(page, 'card summary editable')
+      })
+    })
+  }
 
   // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
   test('board view with a collapsed column', async ({ page }) => {

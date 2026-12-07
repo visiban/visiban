@@ -165,11 +165,13 @@ export default function AnalyticsOverview({
   const bKey = breakdownKey(breakdown);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- bKey is the breakdown's identity; the object is rebuilt only when it changes
   const grouping = useMemo(() => breakdownParams(breakdown), [bKey]);
-  const [attempt, setAttempt] = useState(0);
+  // One retry counter per request (#2809): Retry re-sends only the request that failed.
+  const [overviewAttempt, setOverviewAttempt] = useState(0);
+  const [heatmapAttempt, setHeatmapAttempt] = useState(0);
   // Here, not in the panels, so a panel's Chart | Table choice outlives a refetch.
   const [views, setViews] = useState<Record<string, ChartPanelView>>({});
   const [mode, setModeState] = useState<ViewMode>(() => loadViewMode(boardId));
-  const overview = useAnalyticsOverviewData(boardId, filters, attempt, grouping, timeZone);
+  const overview = useAnalyticsOverviewData(boardId, filters, overviewAttempt, grouping, timeZone);
   const { results, fetchedFilters, loading } = overview;
   // A parent hidden or moved after the page read the list: the server's one 400 (#2754) hands the
   // page to its "isn't on this board" state rather than a failure line. Read from the requested
@@ -183,7 +185,7 @@ export default function AnalyticsOverview({
   const dataFilters = overview.stale && fetchedFilters ? fetchedFilters : filters;
   // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
   const tableOpen = views.flow === "table";
-  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt, timeZone });
+  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt: heatmapAttempt, timeZone });
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters, overview.fetchedAt); }, [fetchedFilters, overview.fetchedAt, onFetchedFilters]);
@@ -435,7 +437,8 @@ export default function AnalyticsOverview({
               onClick={() => {
                 // The button unmounts once the panels load, which would drop focus to <body>.
                 headingRef?.current?.focus();
-                setAttempt((n) => n + 1);
+                if (overview.failed) setOverviewAttempt((n) => n + 1);
+                if (heatmapError !== undefined) setHeatmapAttempt((n) => n + 1);
               }}
               className="px-3 py-1.5 text-sm rounded border border-line-strong bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >

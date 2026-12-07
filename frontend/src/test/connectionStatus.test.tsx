@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConnectionStatus from '../components/Common/ConnectionStatus'
 
@@ -191,6 +191,17 @@ describe('ConnectionStatus on phones (#2348)', () => {
     expect(screen.getByRole('button', { name: /Offline, reconnecting/ })).not.toHaveClass('max-sm:hidden')
     rerender(<ConnectionStatus status="connected" lastEventAt={Date.now()} />)
     expect(screen.getByRole('button', { name: 'Live, real-time updates active' })).not.toHaveClass('max-sm:hidden')
+  })
+
+  it('iconOnlyOnPhone hides the word below 640px but keeps the accessible name (#2907)', () => {
+    const { rerender } = render(<ConnectionStatus status="failed" lastEventAt={null} iconOnlyOnPhone />)
+    const btn = screen.getByRole('button', { name: /^Offline/ })
+    expect(within(btn).getByText('Offline')).toHaveClass('max-sm:hidden')
+    rerender(<ConnectionStatus status="failed" lastEventAt={null} />)
+    expect(within(screen.getByRole('button', { name: /^Offline/ })).getByText('Offline')).not.toHaveClass('max-sm:hidden')
+    // Healthy keeps its own rule: no label class change from this prop.
+    rerender(<ConnectionStatus status="connected" lastEventAt={Date.now()} iconOnlyOnPhone />)
+    expect(screen.getByRole('button', { name: /^Live/ })).not.toHaveTextContent('Offline')
   })
 
   it('lifts the details panel buttons to 44px below 640px (#2350)', () => {
