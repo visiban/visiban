@@ -67,6 +67,8 @@ interface Props {
   onParentRejected?: (parentId: number) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
+  /** #2931: the board's resolved commitment column name, null when unset or stale. */
+  commitmentColumnName?: string | null;
   /** The column drill the URL names now (#2765): the drawer follows it, opening once the page's numbers settle. */
   drillLink?: DrillLink | null;
   /** Reports the open column drill (and its expanded card) so the page can keep it in the URL. */
@@ -143,7 +145,7 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
  */
 export default function AnalyticsOverview({
   boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
-  onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
+  onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone, commitmentColumnName,
   parents = { status: "loading" }, onParentRejected, drillLink = null, onDrillLinkChange, onCopyDrillLink,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
@@ -496,7 +498,7 @@ export default function AnalyticsOverview({
               </RegionSlot>
               <RegionSlot busy={busy}>
                 {cycle
-                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} />
+                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} commitmentColumnName={commitmentColumnName} />
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
@@ -536,7 +538,7 @@ export default function AnalyticsOverview({
               </RegionSlot>
               <RegionSlot busy={busy}>
                 {wipAge
-                  ? <WipAgePanel {...panelView("age")} data={wipAge} cards={cards} onSelect={selectAgeSample} noun={noun} isolated={isolated} />
+                  ? <WipAgePanel {...panelView("age")} data={wipAge} cards={cards} onSelect={selectAgeSample} noun={noun} isolated={isolated} commitmentColumnName={commitmentColumnName} />
                   : <PanelPlaceholder title="WIP age" failed={settled} />}
               </RegionSlot>
             </ChartRow>

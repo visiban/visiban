@@ -2,6 +2,7 @@ import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
+import { inProgressCount, resolveCommitmentColumn } from "../../utils/commitment";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
@@ -1763,12 +1764,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsEntryColumnId(columnId);
     setShowSettings(true);
   }, []);
+  // #2931: the commitment popover's "Change in board settings" opens Rules & limits with the
+  // "Cycle time starts at" select highlighted, the same highlight Find a setting gives.
+  const [settingsInitialSetting, setSettingsInitialSetting] = useState<string | undefined>(undefined);
+  const openCommitmentSetting = useCallback(() => {
+    setSettingsInitialTab("rules");
+    setSettingsInitialSetting("Cycle time starts at");
+    setShowSettings(true);
+  }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
     setSettingsInitialTab(undefined);
     setSettingsEntryColumnId(undefined);
+    setSettingsInitialSetting(undefined);
     setWebhookDeepLink(false);
   }, []);
   // #2388 — the View menu's "On the card: ... Change" opens Board settings on Card fields.
@@ -3516,6 +3526,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
   );
   const gridTemplate = useMemo(() => boardGridTemplate(gridTracks), [gridTracks]);
+  // #2931 — the commitment point's edge bar sits in the separator LEFT of the commitment column,
+  // whose index in the full column list is also that separator's index (0 = the outer gutter, so
+  // the first column needs no special case). Resolved from the FULL `board.columns`, so a stale uid
+  // or a done column draws nothing; a column the viewer hid draws nothing either (its 40px stub is
+  // not the column). A number, so SwimlaneRow's props stay stable.
+  const commitmentColumnId = useMemo(
+    () => resolveCommitmentColumn(board.columns, board.commitment_column_uid)?.id ?? null,
+    [board.columns, board.commitment_column_uid],
+  );
+  const commitmentSepIndex = useMemo(() => {
+    if (commitmentColumnId === null || hiddenColumnIds.has(commitmentColumnId)) return null;
+    return board.columns.findIndex((c) => c.id === commitmentColumnId);
+  }, [board.columns, commitmentColumnId, hiddenColumnIds]);
+  // #2931 / #2952 — cards in progress at or past the commitment point, counted ONCE from the full
+  // columns and the UNFILTERED cards (a filter never changes it), null when no point is set. The header
+  // glyph's popover reads it, and the board stats line (#2952) reads the same number.
+  const commitmentInProgress = useMemo(
+    () => inProgressCount(board.columns, board.cards, board.commitment_column_uid),
+    [board.columns, board.cards, board.commitment_column_uid],
+  );
   const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks), [gridTracks]);
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
@@ -4122,6 +4152,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onClose={closeSettings}
         initialTab={settingsInitialTab}
         initialEntryColumnId={settingsEntryColumnId}
+        initialSetting={settingsInitialSetting}
         focusFirstStoppedWebhook={webhookDeepLink}
         webhookChange={webhookChange}
         webhookReconnectSignal={socketReconnectSeq}
@@ -4311,6 +4342,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             customFields={board.custom_field_definitions}
             boardName={board.name}
             timeZone={board.time_zone}
+            commitmentColumnName={resolveCommitmentColumn(board.columns, board.commitment_column_uid)?.name ?? null}
             // The server 400s on an admin-only grouping field for a non-admin, so offer
             // exactly the fields the lane filter offers (same helper, same rule).
             // The lane filter's built-ins (#2336) are text, never a grouping field.
@@ -4577,7 +4609,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <BoardCountStatus active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
+      <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
     </span>
   );
 
@@ -4976,6 +5008,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filteredCardIds={filteredCardIds}
               collapsedSwimlaneIds={collapsedSwimlaneIds}
               showSubColumns={showSubColumns}
+              commitmentColumnId={commitmentColumnId}
+              commitmentInProgress={commitmentInProgress}
+              onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
@@ -5037,6 +5072,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               sepIndex={0}
               hoveredSepIndex={hoveredSepIndex}
               onSepHoverChange={setHoveredSepIndex}
+              commitment={commitmentSepIndex === 0}
             />
 
             <SortableContext items={board.columns.map((c) => `col:${c.id}`)} strategy={horizontalListSortingStrategy}>
@@ -5056,6 +5092,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isAdmin={isAdmin}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
+                    isCommitmentPoint={col.id === commitmentColumnId}
+                    commitmentInProgress={commitmentInProgress ?? 0}
+                    onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
@@ -5080,6 +5119,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     sepIndex={idx + 1}
                     hoveredSepIndex={hoveredSepIndex}
                     onSepHoverChange={setHoveredSepIndex}
+                    commitment={commitmentSepIndex === idx + 1}
                   />
                 </React.Fragment>
               ))}
@@ -5158,6 +5198,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       }}
                       hoveredSepIndex={hoveredSepIndex}
                       onSepHoverChange={setHoveredSepIndex}
+                      commitmentSepIndex={commitmentSepIndex}
                       minHeight={viewPrefs.swimlaneHeights[swimlane.id]}
                       setSwimlaneHeight={(h) => setSwimlaneHeight(swimlane.id, h)}
                       columns={board.columns}

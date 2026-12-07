@@ -13,6 +13,12 @@ interface Props {
   disabled?: boolean;
 }
 
+/** Hands `node` to a callback or object ref; module-level so the component never mutates a prop. */
+function assignRef(ref: React.Ref<HTMLElement> | undefined, node: HTMLElement | null) {
+  if (typeof ref === "function") ref(node);
+  else if (ref) (ref as React.RefObject<HTMLElement | null>).current = node;
+}
+
 export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false }: Props) {
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
@@ -54,9 +60,14 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     setVisible(false);
   };
 
+  // React 19 keeps a child's `ref` in its props, and cloneElement's `ref` replaces it: forward the
+  // node to the child's own ref too, so a trigger that needs its element (a popover's focus return,
+  // #2931) can sit inside a Tooltip.
+  const childRef = (children.props as { ref?: React.Ref<HTMLElement> }).ref;
   const child = cloneElement(children, {
     ref: (node: HTMLElement | null) => {
       triggerRef.current = node;
+      assignRef(childRef, node);
     },
     onMouseEnter: (e: React.MouseEvent) => {
       show();
