@@ -12,7 +12,6 @@ vi.mock('../api/boards', () => ({ updateSwimlane: vi.fn(), patchSwimlane: vi.fn(
 import { updateSwimlane } from '../api/boards'
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDndContext: () => ({ active: null }),
 }))
 
 vi.mock('@dnd-kit/sortable', () => ({

@@ -54,6 +54,8 @@ describe('KeyboardShortcutsOverlay', () => {
       'Esc | Close the preview and return to the row that opened it',
     ]))
     expect(rows('Lane order and board switcher')).toHaveLength(3)
+    // #2928: next / previous lane, listed with the other single-key board actions.
+    expect(rows('Board')).toEqual(expect.arrayContaining(['J | Go to the next lane', 'K | Go to the previous lane']))
     expect(rows('Cards')).toEqual(expect.arrayContaining([
       'Esc | In an open card, cancel the open edit or prompt, then close the card',
       '⌘Enter | In the override reason box, submit the reason',

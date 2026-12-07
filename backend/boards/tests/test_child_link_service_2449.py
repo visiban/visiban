@@ -655,6 +655,8 @@ class SiblingPingTests(_RollupFixture, TestCase):
             Card.objects.filter(pk=self.todo.pk).update(column=self.col_c)
             return len(moved), len(deleted)
 
+        from boards.tests.query_budget import warm_maintenance_state
+        warm_maintenance_state()  # row + fresh cache entry: the PATCH/POST/DELETE reads maintenance state (#2982)
         cost(2)  # warm the per-process caches the first request fills
         self.assertEqual(cost(2), cost(30))
 
