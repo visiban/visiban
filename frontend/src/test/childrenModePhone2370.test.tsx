@@ -84,6 +84,14 @@ describe('Children mode phone layout (#2370 item 12)', () => {
     expect(childBoardSwitchLabel('Onboarding', [row({ rollup: { visible: true, total: 1, done: 0, doing: 1, todo: 0, blocked: 0, last_moved_at: null } }), row({ rollup: { visible: false, total: 3 } })])).toBe('Onboarding · 1 child')
   })
 
+  it('puts scroll-pt-16 on the scroller on desktop only, since the phone band is not sticky', async () => {
+    const { unmount } = renderPhone(false)
+    expect(await screen.findByTestId('children-mode')).toHaveClass('scroll-pt-16')
+    unmount()
+    renderPhone(true)
+    expect(await screen.findByTestId('children-mode')).not.toHaveClass('scroll-pt-16')
+  })
+
   it('draws a two-line tinted band, one column at a time, and parent headings inside it', async () => {
     renderPhone()
     const band = await screen.findByTestId('children-phone-band')
