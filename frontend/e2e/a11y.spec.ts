@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { routeAuth, routeBoard } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, BOARD_LIST_ITEM, CARD, CARD_BUSY, USER } from './fixtures/board'
 import { BREAKDOWN_GROUPS, answerMetric, comparison, cycleTime, groupKeysOf, openAnalytics } from './fixtures/analytics'
 
@@ -27,6 +27,9 @@ type StateName =
   | 'filter bar expanded'
   | 'settings page'
   | 'member management modal'
+  | 'board settings, search empty'
+  | 'board settings, search with results'
+  | 'board settings, search with no results'
   | 'mobile navigation'
   | 'group tree'
   | 'group detail page'
@@ -278,6 +281,38 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await page.keyboard.press('Control+,')
     await expect(page.getByRole('tab', { name: /^Members/ })).toHaveAttribute('aria-selected', 'true')
     await scan(page, 'member management modal')
+  })
+
+  // #2942: the "Find a setting" box carries aria-controls / aria-activedescendant, which a Vitest case and code reading
+  // were the only cover for. One scan per state of its results list.
+  test.describe('board settings search', () => {
+    async function openSettings(page: Page) {
+      await openBoard(page)
+      await openToolbarAction(page, 'Settings')
+      const dialog = page.getByRole('dialog', { name: 'Board settings' })
+      await expect(dialog).toBeVisible()
+      return dialog.getByRole('searchbox', { name: 'Find a setting' })
+    }
+
+    test('board settings, search empty', async ({ page }) => {
+      const find = await openSettings(page)
+      await expect(find).toHaveValue('')
+      await scan(page, 'board settings, search empty')
+    })
+
+    test('board settings, search with results', async ({ page }) => {
+      const find = await openSettings(page)
+      await find.fill('pull merge request')
+      await expect(page.getByRole('dialog', { name: 'Board settings' }).getByRole('option').first()).toBeVisible()
+      await scan(page, 'board settings, search with results')
+    })
+
+    test('board settings, search with no results', async ({ page }) => {
+      const find = await openSettings(page)
+      await find.fill('zzzqqq')
+      await expect(page.getByRole('dialog', { name: 'Board settings' }).getByText(/No setting matches/)).toBeVisible()
+      await scan(page, 'board settings, search with no results')
+    })
   })
 
   // The Analytics tab (#2787): the Overview, a breakdown's colors and legend, the drawer and the Swimlanes view.
