@@ -185,7 +185,7 @@ Shift+click, Shift+Enter or the card menu's Summary item opens the **editable su
 - pinned fields of every type edit in place (a checkbox as a switch, the others in a popover with **Save**, #2921); the per-column time and history moved to the opened card;
 - actions: Open card (primary), **Move to…** (with the admin override).
 
-The read-only mode (the pointer resting 600 ms; a touch long-press is planned, #2906) shows the same signals in words with no controls and the hint "Shift+Enter to edit · Enter to open".
+The read-only mode (the pointer resting 600 ms, or a touch long-press, #2920) is a non-modal dialog that shows the same signals in words, the hint "Shift+Enter to edit · Enter to open" and one control, **Edit**, which switches it to the editable mode. It was `role="tooltip"` until #2920; a tooltip may not contain a button.
 
 Placement, focus return and Escape follow § Card detail sheet placement. Clicking another card swaps the peek (§ Swapping the open card). **Deviation (#2358):** the canvas opens the peek on a plain click; shipped, a plain click or Enter opens the detail panel and the peek is opt-in, because editing is the more frequent reason to click a card. Focus lands on Open card; a never-moved card reads "Never moved". **Deviation (#2391, owner decision 2026-11-19):** the sheet's field list carries a Labels row after Due date ("None" when the card has none), and the hover peek gains Due date and Labels rows too, because the Dense face draws no labels and the Comfortable face draws no on-track due date (#2399).
 

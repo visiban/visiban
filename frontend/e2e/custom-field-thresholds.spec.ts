@@ -33,7 +33,7 @@ test.describe('Threshold marks on number fields (#1122)', () => {
     await expect(chip).toHaveAttribute('title', /Alert: at or above \$6,000/)
 
     await page.getByText(CARD.title).first().hover()
-    const peek = page.getByRole('tooltip').filter({ hasText: CARD.description })
+    const peek = page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: CARD.description })
     await expect(peek).toBeVisible({ timeout: 3_000 })
     await expect(peek.getByTestId('card-peek-thresholds')).toContainText('Alert: at or above $6,000')
   })

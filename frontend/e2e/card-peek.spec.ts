@@ -8,15 +8,15 @@ test.describe('card peek popover', () => {
     await routeBoard(page)
   })
 
-  test('600ms hover reveals a tooltip-role popover', async ({ page }) => {
+  test('600ms hover reveals the read-only summary (a non-modal dialog, #2920)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const cardText = page.getByText(CARD.title).first()
     await expect(cardText).toBeVisible({ timeout: 10_000 })
 
     await cardText.hover()
-    // The peek popover has role="tooltip" and renders the card description.
+    // The peek is a non-modal role="dialog" (#2920) and renders the card description.
     // A 600ms timer drives the reveal, so give the locator enough slack.
-    const peek = page.getByRole('tooltip').filter({ hasText: CARD.description })
+    const peek = page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: CARD.description })
     await expect(peek).toBeVisible({ timeout: 3_000 })
   })
 
@@ -26,7 +26,7 @@ test.describe('card peek popover', () => {
     await expect(cardText).toBeVisible({ timeout: 10_000 })
 
     await cardText.hover()
-    const peek = page.getByRole('tooltip').filter({ hasText: CARD.description })
+    const peek = page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: CARD.description })
     await expect(peek).toBeVisible({ timeout: 3_000 })
 
     await page.mouse.move(0, 0)
@@ -44,7 +44,7 @@ test.describe('card peek popover', () => {
     await expect(cardText).toBeVisible({ timeout: 10_000 })
 
     await cardText.hover()
-    const peek = page.getByRole('tooltip').filter({ hasText: CARD.description })
+    const peek = page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: CARD.description })
     await expect(peek).toBeVisible({ timeout: 3_000 })
 
     await page.keyboard.press('q')
@@ -62,7 +62,7 @@ test.describe('card peek popover', () => {
     await expect(cardText).toBeVisible({ timeout: 10_000 })
 
     await cardText.hover()
-    const peek = page.getByRole('tooltip').filter({ hasText: CARD.description })
+    const peek = page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: CARD.description })
     await expect(peek).toBeVisible({ timeout: 3_000 })
 
     const box = await peek.boundingBox()

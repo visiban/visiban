@@ -122,7 +122,7 @@ test.describe('board redesign baseline', () => {
       const hovered = REDESIGN_BOARD.cards.find((c) => c.id === hoveredId)!
       await card.hover()
       // The peek tooltip is portaled, so tie it to the hovered card by its title, not just any tooltip.
-      await expect(page.getByRole('tooltip').filter({ hasText: hovered.title })).toBeVisible({ timeout: 3_000 })
+      await expect(page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: hovered.title })).toBeVisible({ timeout: 3_000 })
     })
 
     test('peek panel', async ({ page }) => {

@@ -36,12 +36,14 @@ interface CardPeekPopoverProps {
   stalenessDays?: number;
   /** Every attention signal in words, lead first (#2906): the face shows one lead and glyphs only for the rest. */
   signals?: string[];
+  /** #2920: switches to the editable summary. Unset (read-only boards, the share page): no Edit button. */
+  onEdit?: () => void;
 }
 
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [] }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], onEdit }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
@@ -99,9 +101,15 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
   const lastActivityUser = card.created_by?.display_name ?? null;
 
   return (
+    // #2920 (owner ruling 2026-12-06): a non-modal dialog, not role="tooltip", because it holds the Edit button and a
+    // tooltip may not contain controls. Focus does not move in (it opens on hover or a touch long-press and must not
+    // steal focus from the card); the keyboard path to the editable summary is Shift+Enter on the card. No focus trap,
+    // no Escape registration: any key, scroll, blur or outside press ends it (CardItem's hover guard, #2508).
     <div
       ref={popoverRef}
-      role="tooltip"
+      role="dialog"
+      aria-modal="false"
+      aria-label={`Card summary: ${card.title}`}
       // CardItem's hover guard (#2508) treats a pointer over the peek as still hovering.
       data-card-peek=""
       style={style}
@@ -365,6 +373,16 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
             : "No activity yet"}
         </span>
         <span className="text-fg-tertiary shrink-0">Shift+Enter to edit · Enter to open</span>
+        {onEdit && (
+          <button
+            type="button"
+            data-testid="card-peek-edit"
+            onClick={(e) => { e.stopPropagation(); onEdit(); }}
+            className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis max-sm:min-h-11 max-sm:min-w-11"
+          >
+            Edit
+          </button>
+        )}
       </div>
     </div>
   );

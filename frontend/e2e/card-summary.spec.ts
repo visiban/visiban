@@ -259,17 +259,35 @@ test.describe('card summary — editable mode (#2892)', () => {
 test.describe('card summary — read-only mode (#2892)', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('opens after the pointer rests, carries the hint and no controls, and ends on a key', async ({ page }) => {
+  test('opens after the pointer rests as a non-modal dialog with the hint and only an Edit control, and ends on a key', async ({ page }) => {
     await setup(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const card = page.locator(`[data-card-id="${CARD.id}"]`)
     await expect(card).toBeVisible({ timeout: 10_000 })
     await card.hover()
-    const tip = page.getByRole('tooltip')
+    const tip = page.getByRole('dialog', { name: /^Card summary/ })
     await expect(tip).toBeVisible({ timeout: 3_000 })
+    await expect(tip).toHaveAttribute('aria-modal', 'false')
     await expect(tip).toContainText('Shift+Enter to edit · Enter to open')
-    await expect(tip.getByRole('button')).toHaveCount(0)
+    // #2920: one control, Edit; focus stays on the board (the summary never takes it on hover).
+    await expect(tip.getByRole('button')).toHaveCount(1)
+    await expect(tip.getByRole('button', { name: 'Edit' })).toBeVisible()
     await page.keyboard.press('ArrowDown')
     await expect(tip).toHaveCount(0)
+  })
+
+  test('Edit switches the read-only summary to the editable one (#2920)', async ({ page }) => {
+    await setup(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const card = page.locator(`[data-card-id="${CARD.id}"]`)
+    await expect(card).toBeVisible({ timeout: 10_000 })
+    await card.hover()
+    const tip = page.getByRole('dialog', { name: /^Card summary/ })
+    await expect(tip).toBeVisible({ timeout: 3_000 })
+    await tip.getByRole('button', { name: 'Edit' }).click()
+    await expect(tip).toHaveCount(0)
+    const sheet = page.getByTestId('card-summary')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'Move to…' })).toBeVisible()
   })
 })
