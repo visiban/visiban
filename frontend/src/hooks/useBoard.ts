@@ -1618,7 +1618,11 @@ export function useBoard() {
 
   const reorderColumns = useCallback(async (orderedIds: number[]) => {
     if (!boardRef.current) return;
-    const prev = boardRef.current.columns;
+    // Only the order is kept for the rollback, never the list itself (#2964). boardRef is the last
+    // rendered board, so a column added in the same tick (BoardView's insert-at-position calls
+    // addColumn and then this) is not in it yet, and neither is a column or an edit that lands
+    // while the request is in flight. Restoring a saved list would drop or revert those.
+    const prevOrder = boardRef.current.columns.map((c) => c.id);
     const retract = writeBoard((b) => ({ ...b, columns: orderByIds(b.columns, orderedIds) }));
     try {
       // An HTTP response is not ordered against frames: applied as what it
@@ -1629,7 +1633,8 @@ export function useBoard() {
       // must not be replayed over an in-flight fetch's snapshot (#2130),
       // which holds the order the server kept.
       retract();
-      setBoard((b) => b ? { ...b, columns: prev } : b);
+      // A column the old order does not name (one created since) goes last, where the server's create put it.
+      setBoard((b) => b ? { ...b, columns: orderByIds(b.columns, prevOrder) } : b);
     }
   }, [boardId, writeBoard, writeColumnList]);
 
