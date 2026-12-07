@@ -491,17 +491,35 @@ def _restore_backup(source: str | os.PathLike | None) -> None:
     Both need uncommitted edits to the target, which a CI checkout never has.
 
     Without git (the ``python:3.12-slim`` image of the ``backend-mutation`` job has none) there
-    is no HEAD to compare with, so only an EMPTY ``.bak`` is refused. A non-empty ``.bak`` that
-    was cut short is still restored as it is, and the truncated source it leaves is not
-    detected. Refusing it git-free is tracked as a follow-up to #2929.
+    is no HEAD to compare with, so a git-free rule runs first (#2948): a ``.bak`` that is a
+    strict prefix of the file on disk is a truncation, because ``mutate_file`` writes the
+    mutant to the source only after the ``.bak`` write completes, so a cut-short ``.bak`` means
+    the source still holds the original. The source is kept and the ``.bak`` dropped. The one
+    way that could drop a good ``.bak`` is a mutant that extends the original (original is a
+    strict prefix of the mutant). mutmut replaces text inside existing nodes and never adds
+    anything after the final newline, and every target ends with a newline (checked by
+    ``self-test``), so an extension would need text after that newline, which no mutator
+    produces; the last-line mutants of every target were also checked to yield no such
+    mutant. A mutant that merely differs at the end (``9`` to ``10``) is not an extension.
     """
     if source is None:
         return
     bak = Path(f"{source}.bak")
     if not bak.exists():
         return
-    blob = _head_blob(source)
     data = bak.read_bytes()
+    try:
+        current = Path(source).read_bytes()
+    except OSError:
+        current = b""
+    if data and data != current and current.startswith(data):
+        bak.unlink()
+        print(
+            f"SUPERVISOR: {bak.name} is a truncated prefix of {source}; kept {source}, dropped the {bak.name}",
+            flush=True,
+        )
+        return
+    blob = _head_blob(source)
     # mutate_file opens the .bak with mode "w" before writing it, so a SIGKILL in that
     # window leaves it empty or cut short; replacing the source with it would destroy the
     # only good copy (#2929). A strict prefix of HEAD's blob is a truncation; a .bak that
@@ -668,6 +686,24 @@ def _supervisor_problems() -> list[str]:
         _restore_backup(None)
         if src.read_text() != "original\n":
             problems.append("supervisor: an absent .bak changed the source")
+        # #2948: git-free. A .bak cut short of the source is dropped and the source kept; a .bak
+        # whose mutant merely differs at the end of the file (an end-of-file mutation, 9 -> 10) is
+        # not a prefix of it and is restored; an identical .bak is restored.
+        src.write_text("a = 1\nb = 9\n")
+        bak.write_text("a = 1\nb =")
+        _restore_backup(src)
+        if src.read_text() != "a = 1\nb = 9\n" or bak.exists():
+            problems.append("supervisor: a .bak that is a prefix of the source was not dropped")
+        src.write_text("a = 1\nb = 10\n")
+        bak.write_text("a = 1\nb = 9\n")
+        _restore_backup(src)
+        if src.read_text() != "a = 1\nb = 9\n" or bak.exists():
+            problems.append("supervisor: an end-of-file mutant's .bak was treated as a truncation")
+        src.write_text("a = 1\n")
+        bak.write_text("a = 1\n")
+        _restore_backup(src)
+        if src.read_text() != "a = 1\n" or bak.exists():
+            problems.append("supervisor: an identical .bak was not restored")
         # With a git copy, a truncated non-empty .bak falls back to HEAD's blob.
         # The lint-selftests-python image (python:3.12-slim) has no git: skip this case there
         # with a note rather than crash, and keep the cases above running (#2929).
@@ -847,6 +883,9 @@ def _self_test(ci_file: Path | None) -> int:
             )
         if not (BACKEND / target.path).is_file():
             problems.append(f"{target.name}: {target.path} does not exist")
+        elif not (BACKEND / target.path).read_bytes().endswith(b"\n"):
+            # The truncated-.bak rule (#2948) relies on every target ending in a newline.
+            problems.append(f"{target.name}: {target.path} must end with a newline")
             continue
         problems += [
             f"{target.name}: test file {TESTS_DIR}{t} does not exist"
