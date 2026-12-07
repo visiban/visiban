@@ -4789,6 +4789,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshKey={childrenViewTick}
             currentUserId={currentUser?.id ?? null}
             userTimezone={userTimezone}
+            movesPaused={movesPaused}
           />
           {childrenEditLane && (
             <EditSwimlaneModal
