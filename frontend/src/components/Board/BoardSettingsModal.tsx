@@ -2129,7 +2129,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       ]}
                     />
                   ) : (
-                    <p className="text-sm text-fg-secondary shrink-0" aria-describedby="commitment-column-help">
+                    <p className="text-sm text-fg-secondary shrink-0">
                       <span className="sr-only">Cycle time starts at: </span>
                       {commitmentColumn ? commitmentColumn.name : "First move (default)"}
                     </p>
