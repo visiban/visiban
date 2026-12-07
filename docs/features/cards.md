@@ -24,7 +24,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 **Pinned fields never show a cut-off value.** In a narrow column a pinned field's name shortens first; if the value itself does not fit (a long text, or a value that would read as a wrong number such as `$4` for $4,250), the field moves into the `+N` after the chips. Hover `+N` to read every hidden field in full; a screen reader hears them too. At Dense, a field too wide for its slot is left off the row and is read out by a screen reader.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable and Standard it is the card's one lead line under the title; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. The card face no longer shows a "Just moved" badge.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable and Standard it is the card's one lead line under the title; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. When a card is also 2× or more past the stale threshold but Overdue, Due soon or Blocked leads, the idle days join the same line: *Due in 2 days · Stale 43d* (Dense: *Due soon · 43d*). A stale card never gets a red border, however long it has been idle. The card face no longer shows a "Just moved" badge.
 
 ### Show chips
 
@@ -117,7 +117,9 @@ A line under the value says where it came from (for example "checklist item 4 of
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Hover over a card for 600 ms to open a read-only **peek popover**. It shows the card's description (rendered as markdown) and, under a **Needs attention** list, every attention signal in words (Blocked with its reason, Overdue, Due soon, Needed now, Planned, unmet entry requirements, Stale), because the card face draws only the lead signal as a word and the rest as glyphs. Below that come the due date, the labels, checklist progress (`done / total`), a **Pinned fields** list with every populated pinned field in full as `Name: value` (so a value the face dropped into +N is still readable), the non-pinned custom fields, a metrics line (weight, links and files, the reference link), the child-card progress bar for a parent card, and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, as does opening the card's ⋯ or right-click menu (the popover does not reopen on that card while the menu is open), and it never covers the toolbar or filter row. No interaction is possible inside it; click the card to open its detail panel, or Shift+click it for the editable [summary](#card-peek-sheet). The popover footer carries the hint "Shift+Enter to edit · Enter to open".
+Hover over a card for 600 ms to open a read-only **peek popover**. It shows the card's description (rendered as markdown) and, under a **Needs attention** list, every attention signal in words (Blocked with its reason, Overdue, Due soon, Needed now, Planned, unmet entry requirements, Stale), because the card face draws only the lead signal as a word and the rest as glyphs. Below that come the due date, the labels, checklist progress (`done / total`), a **Pinned fields** list with every populated pinned field in full as `Name: value` (so a value the face dropped into +N is still readable), the non-pinned custom fields, a metrics line (weight, links and files, the reference link), the child-card progress bar for a parent card, and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, as does opening the card's ⋯ or right-click menu (the popover does not reopen on that card while the menu is open), and it never covers the toolbar or filter row. Its one control is **Edit**, which switches it to the editable [summary](#card-peek-sheet); you can also click the card to open its detail panel, or Shift+click it for the editable summary. The popover footer carries the hint "Shift+Enter to edit · Enter to open".
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> **On a tablet**, press and hold a card for about half a second, then lift your finger without moving it, to open the same read-only summary; tap **Edit** in it for the editable summary. A hold you lift without moving never moves the card. Moving your finger while holding drags the card instead. On a phone (below 640 px) a long press opens the card, the same as a tap; use **Summary** in the card's [actions menu](#card-actions-menu) for the summary instead.
 
 - The peek is not shown on any card while the card detail panel is open, so it never covers the fields you are editing. Closing the panel does not bring a peek back; hover a card again to see it.
 - The 600 ms delay means casual scrolling and rapid drag-and-drop do not trigger the popover unintentionally.
@@ -227,13 +229,13 @@ Right-click the empty space in any board cell to open an inline card creation in
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Right-click a card to act on it without opening it: show its read-only summary (**Summary**, the touch path to the editable summary), move it, assign it, set its priority, block it, archive it, and more.
+Right-click a card to act on it without opening it: open its editable summary (**Summary**), move it, assign it, set its priority, block it, archive it, and more.
 
 **How to open it:**
 
 - **Mouse:** right-click a card.
 - **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>.
-- **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. A long press still picks the card up to drag it.
+- **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. Pressing and holding a card picks it up to drag it; lift your finger without moving it and the card's read-only summary opens instead (see [Card peek](#card-peek)).
 
 **Which cards it acts on:** right-click a card that is part of your current selection and the menu acts on every selected card. Right-click any other card and it acts on that one card only, without changing your selection; that card is outlined while the menu is open.
 

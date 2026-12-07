@@ -81,13 +81,13 @@ async function hoverUntilPeek(container: HTMLElement) {
   const cardEl = getCardEl(container)
   fireEvent.mouseEnter(cardEl)
   await act(async () => { vi.advanceTimersByTime(600) })
-  expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
   expect(cardEl.style.boxShadow).toContain(LIFTED)
   return cardEl
 }
 
 function expectHoverEnded(cardEl: HTMLElement) {
-  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(cardEl.style.boxShadow).not.toContain(LIFTED)
 }
 
@@ -117,8 +117,8 @@ describe('Card hover guard (#2508)', () => {
     const { container } = render(<CardItem card={makeCard()} />)
     const cardEl = await hoverUntilPeek(container)
     act(() => { fireEvent.pointerMove(cardEl.firstElementChild ?? cardEl) })
-    act(() => { fireEvent.pointerMove(screen.getByRole('tooltip').firstElementChild!) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    act(() => { fireEvent.pointerMove(screen.getByRole('dialog').firstElementChild!) })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(cardEl.style.boxShadow).toContain(LIFTED)
   })
 
@@ -143,7 +143,7 @@ describe('Card hover guard (#2508)', () => {
     const { container } = render(<CardItem card={makeCard()} />)
     const cardEl = await hoverUntilPeek(container)
     act(() => { fireEvent.keyDown(document.body, { key: 'Shift' }) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(cardEl.style.boxShadow).toContain(LIFTED)
   })
 
@@ -168,10 +168,12 @@ describe('Card hover guard (#2508)', () => {
     expectHoverEnded(cardEl)
   })
 
-  it('a press on the peek dismisses it, so it never blocks the filter row or toolbar under it', async () => {
+  it('a press on the peek keeps it: it holds the Edit button (#2920); a press outside still ends it', async () => {
     const { container } = render(<CardItem card={makeCard()} />)
     const cardEl = await hoverUntilPeek(container)
-    act(() => { fireEvent.pointerDown(screen.getByRole('tooltip')) })
+    act(() => { fireEvent.pointerDown(screen.getByRole('dialog')) })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    act(() => { fireEvent.pointerDown(document.body) })
     expectHoverEnded(cardEl)
   })
 
@@ -179,7 +181,7 @@ describe('Card hover guard (#2508)', () => {
     const { container } = render(<CardItem card={makeCard()} />)
     const cardEl = await hoverUntilPeek(container)
     act(() => { fireEvent.pointerDown(cardEl) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('leaving the peek ends the whole hover, not just the peek', async () => {
@@ -188,9 +190,9 @@ describe('Card hover guard (#2508)', () => {
     // The pointer is on the peek while the card still counts as hovered (no
     // card mouseleave ran): only the peek's own leave can end the hover, so a
     // bare setPeekVisible(false) there would leave the card expanded.
-    act(() => { fireEvent.mouseEnter(screen.getByRole('tooltip')) })
+    act(() => { fireEvent.mouseEnter(screen.getByRole('dialog')) })
     expect(cardEl.style.boxShadow).toContain(LIFTED)
-    act(() => { fireEvent.mouseLeave(screen.getByRole('tooltip')) })
+    act(() => { fireEvent.mouseLeave(screen.getByRole('dialog')) })
     expectHoverEnded(cardEl)
     // A fresh hover still works afterwards.
     await hoverUntilPeek(container)
@@ -215,8 +217,8 @@ describe('Card hover guard (#2508)', () => {
   it('a scroll inside the peek keeps it', async () => {
     const { container } = render(<CardItem card={makeCard()} />)
     await hoverUntilPeek(container)
-    act(() => { fireEvent.scroll(screen.getByRole('tooltip')) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    act(() => { fireEvent.scroll(screen.getByRole('dialog')) })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('never places the peek above the board region, so it cannot cover the filter row or toolbar', async () => {
@@ -237,7 +239,7 @@ describe('Card hover guard (#2508)', () => {
       const { container } = render(<div data-board-scroll><CardItem card={makeCard()} /></div>)
       fireEvent.mouseEnter(getCardEl(container))
       await act(async () => { vi.advanceTimersByTime(600) })
-      const top = parseFloat(screen.getByRole('tooltip').style.top)
+      const top = parseFloat(screen.getByRole('dialog').style.top)
       expect(top).toBeGreaterThanOrEqual(180)
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original)
@@ -264,6 +266,6 @@ describe('Card hover guard (#2508)', () => {
     act(() => { fireEvent.click(screen.getByRole('button', { name: /Stage: Beta/ })) })
     act(() => { fireEvent.keyDown(document.body, { key: 'ArrowDown' }) })
     expect(cardEl.style.boxShadow).toContain(LIFTED)
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

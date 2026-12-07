@@ -115,14 +115,14 @@ test.describe('board redesign baseline', () => {
       await expectShot(page, 'board-collapsed.png', SHOT)
     })
 
-    test('hover peek is a tooltip, not a panel', async ({ page }) => {
+    test('hover peek is a non-modal dialog, not a panel (#2920)', async ({ page }) => {
       await openBoard(page, 'dark')
       const card = page.locator('[data-card-id]').first()
       const hoveredId = Number(await card.getAttribute('data-card-id'))
       const hovered = REDESIGN_BOARD.cards.find((c) => c.id === hoveredId)!
       await card.hover()
-      // The peek tooltip is portaled, so tie it to the hovered card by its title, not just any tooltip.
-      await expect(page.getByRole('tooltip').filter({ hasText: hovered.title })).toBeVisible({ timeout: 3_000 })
+      // The peek (a non-modal dialog since #2920) is portaled, so tie it to the hovered card by its title, not just any tooltip.
+      await expect(page.getByRole('dialog', { name: /^Card summary/ }).filter({ hasText: hovered.title })).toBeVisible({ timeout: 3_000 })
     })
 
     test('peek panel', async ({ page }) => {

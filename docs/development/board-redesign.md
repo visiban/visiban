@@ -165,7 +165,7 @@ Rows, top to bottom, at Comfortable density:
 | Due soon | neutral | flag icon, "Due in 3 days", secondary text |
 | On track | neutral | none |
 
-Overdue is the only state with a colored border. Stale and due-soon thresholds are the existing ones.
+Overdue is the only state with a colored border. Stale and due-soon thresholds are the existing ones. The aging tint draws no ring at any stage (#2911, owner ruling 2026-12-06, reversing the 3x inset ring #2892 had kept): a stale card at 3x read as overdue. When a card 2x or more past its stale threshold leads with Overdue, Due soon or Blocked, its status line ends `· Stale 43d` (`Due in 2 days · Stale 43d`; Dense `· 43d` with sr-only "Stale "), with no extra row and no new glyph.
 
 **Density:** Standard shows the title on up to two lines (#2906), then the status line and pinned fields on one row. Dense is a single row: title, short status ("39d"), first pinned field.
 
@@ -185,7 +185,7 @@ Shift+click, Shift+Enter or the card menu's Summary item opens the **editable su
 - pinned fields of every type edit in place (a checkbox as a switch, the others in a popover with **Save**, #2921); the per-column time and history moved to the opened card;
 - actions: Open card (primary), **Move to…** (with the admin override).
 
-The read-only mode (the pointer resting 600 ms; a touch long-press is planned, #2906) shows the same signals in words with no controls and the hint "Shift+Enter to edit · Enter to open".
+The read-only mode (the pointer resting 600 ms, or a touch long-press, #2920) is a non-modal dialog that shows the same signals in words, the hint "Shift+Enter to edit · Enter to open" and one control, **Edit**, which switches it to the editable mode. It was `role="tooltip"` until #2920; a tooltip may not contain a button.
 
 Placement, focus return and Escape follow § Card detail sheet placement. Clicking another card swaps the peek (§ Swapping the open card). **Deviation (#2358):** the canvas opens the peek on a plain click; shipped, a plain click or Enter opens the detail panel and the peek is opt-in, because editing is the more frequent reason to click a card. Focus lands on Open card; a never-moved card reads "Never moved". **Deviation (#2391, owner decision 2026-11-19):** the sheet's field list carries a Labels row after Due date ("None" when the card has none), and the hover peek gains Due date and Labels rows too, because the Dense face draws no labels and the Comfortable face draws no on-track due date (#2399).
 

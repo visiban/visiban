@@ -68,10 +68,10 @@
      --urgent-on-tint is red-200 on `bg-urgent/20` over surface (slate-800): 9.5:1 (11.3:1 on sunken). */
   --urgent: 185 28 28;             /* red-700 */
   --urgent-on-tint: 254 202 202;   /* red-200 */
-  /* Stale 3x aging stage (#1841): `bg-stale-severe/20` overlay + `ring-2 ring-inset ring-stale-severe`.
-     Reserved for cards idle >= 3x the board threshold; not the urgent priority, not generic danger.
-     Dark uses red-500, not a maroon: a true maroon /20 over slate-800 is ~1.03:1, invisible. The ring is the
-     3x discriminator here: 3.21:1 against its own fill composite, 5.36:1 against canvas. */
+  /* Stale 3x aging stage (#1841): `bg-stale-severe/20` overlay. Reserved for cards idle >= 3x the board
+     threshold; not the urgent priority, not generic danger. Dark uses red-500, not a maroon: a true maroon /20
+     over slate-800 is ~1.03:1, invisible. The 3x inset ring was removed in #2911 (a red outline means overdue
+     only); 3x is told from 2x by this fill, the AgingCue meter and the idle days in text. */
   --stale-severe: 239 68 68;       /* red-500 */
   /* Stale 1-2x aging stage fill (#2029): `bg-stale-tint/15`. Pinned to the pre-#2029 orange so retuning
      the light --warning text token cannot darken the tint; the ramp's ratios (#1841) are measured on it. */
@@ -173,7 +173,8 @@
   /* Urgent (#1594): red-700 fill/border; red-900 text on `bg-urgent/20` over white: 7.1:1 (6.8:1 on sunken). */
   --urgent: 185 28 28;             /* red-700 */
   --urgent-on-tint: 127 29 29;     /* red-900 */
-  /* Stale 3x aging stage (#1841): maroon fill + ring. Ring vs its fill composite 6.91:1, vs canvas 9.15:1. */
+  /* Stale 3x aging stage (#1841): maroon `bg-stale-severe/20` fill only. The 3x inset ring (and its 6.91:1 / 9.15:1
+     pins) was removed in #2911: a red outline means overdue only. */
   --stale-severe: 127 29 29;       /* red-900 */
   /* Stale 1-2x fill (#2029): orange-600, the old light --warning. With orange-700 the stale badge (`warning-on-tint` text at opacity .85) fell to 4.44:1; the title holds 9.71. */
   --stale-tint: 234 88 12;         /* orange-600 */

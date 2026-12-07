@@ -38,10 +38,11 @@ import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from
 import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
-import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
+import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
+import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 
 
 
@@ -281,6 +282,17 @@ function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): b
 // Keys that never end a hover (#2508): they arm a click (Shift+click opens the
 // summary, #2358, #2892) rather than act on their own.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
+// #2920: the touch long-press that opens the read-only summary. 500 ms is the platform long-press convention and sits
+// past dnd-kit's 250 ms touch drag start; the slop (LONG_PRESS_SLOP_PX, shared with BoardView's drop handler) is a
+// little above TOUCH_ACTIVATION's 5 px tolerance, so a press that did not move enough to drag still counts. The guard
+// swallows the click the browser sends after the release.
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_CLICK_GUARD_MS = 700;
+// #2920: the drag a touch long-press starts ends in a re-render that remounts the card (dnd-kit drop; observed in Chromium
+// touch emulation), which would throw away the peek the release just opened. The release records the card here and
+// the remounted instance reopens the peek. Module-level because component state is exactly what is lost.
+const longPressPeekPending = { id: 0, at: 0 };
+const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
 const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
@@ -382,30 +394,51 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     [setNodeRef],
   );
 
+  // Disabled when: readOnly, overlay prop set. isDragging is checked at render.
+  // #2951: no peek while this card's menu is open; it would cover the menu.
+  // Reopen a long-press peek that a remount threw away (see longPressPeekPending).
+  useEffect(() => {
+    if (overlay || longPressPeekPending.id !== card.id || Date.now() - longPressPeekPending.at > LONG_PRESS_REMOUNT_WINDOW_MS) return;
+    if (cardRef.current) {
+      setAnchorRect(cardRef.current.getBoundingClientRect());
+      setPeekMinTop(cardRef.current.closest("[data-board-scroll]")?.getBoundingClientRect().top ?? null);
+      setPeekVisible(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: a remount is the case this handles
+  }, []);
+
+  const peekAllowed = !(readOnly || overlay || peekSuppressed || contextTarget);
+  const openPeekNow = () => {
+    if (!cardRef.current) return;
+    setAnchorRect(cardRef.current.getBoundingClientRect());
+    // The board region's top (#2508): the peek slides up to stay on screen
+    // (#1457) but never above this, so it never covers the toolbar or the
+    // filter row. Read with the anchor, the same snapshot moment.
+    setPeekMinTop(cardRef.current.closest("[data-board-scroll]")?.getBoundingClientRect().top ?? null);
+    setPeekVisible(true);
+  };
   const handleMouseEnter = () => {
     setHovered(true);
     setShowTooltip(true);
-    // Disabled when: readOnly, overlay prop set. isDragging is checked in the timer callback.
-    // #2951: no peek while this card's menu is open; it would cover the menu.
-    if (readOnly || overlay || peekSuppressed || contextTarget) return;
-    peekTimer.current = setTimeout(() => {
-      // Bail out if dragging started while we were waiting.
-      if (cardRef.current) {
-        setAnchorRect(cardRef.current.getBoundingClientRect());
-        // The board region's top (#2508): the peek slides up to stay on screen
-        // (#1457) but never above this, so it never covers the toolbar or the
-        // filter row. Read with the anchor, the same snapshot moment.
-        setPeekMinTop(cardRef.current.closest("[data-board-scroll]")?.getBoundingClientRect().top ?? null);
-        setPeekVisible(true);
-      }
-    }, 600);
+    if (!peekAllowed) return;
+    peekTimer.current = setTimeout(openPeekNow, 600);
   };
+
+  // #2920: a touch long-press opens the read-only summary, the touch twin of the 600 ms pointer rest. A held touch is
+  // also dnd-kit's drag start (TOUCH_ACTIVATION, 250 ms), so the summary opens on release, and only when the finger
+  // stayed within LONG_PRESS_SLOP_PX for LONG_PRESS_MS: a real drag moves and never opens it, and a tap is too short.
+  // The click the browser sends after that release must not also open the card.
+  const longPress = useRef<{ x: number; y: number; t: number } | null>(null);
+  const longPressOpenedAt = useRef(0);
+  const longPressMoved = (lp: { x: number; y: number }, e: React.PointerEvent) =>
+    Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP_PX;
 
   // The one teardown for every way a hover ends (#2508): the card's own
   // mouseleave, the peek's mouseleave, and the window-level guard below. Before
   // it, the peek's mouseleave hid the peek but left the timer and `hovered`
   // alone, so the two ends of a hover disagreed about what was still live.
   const endHover = useCallback(() => {
+    longPressPeekPending.id = 0;
     setHovered(false);
     setShowTooltip(false);
     if (peekTimer.current !== null) {
@@ -429,8 +462,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // the toolbar and filter row included. So, while a hover is live, one set of
   // window listeners re-checks it instead of trusting mouseleave alone: a
   // pointer move or press outside the card ends it (outside the peek too, for a
-  // move, so the peek stays hoverable; a press on the peek ends it because the
-  // peek has no controls), and any scroll outside the card and peek, any
+  // move, so the peek stays hoverable; a press on the peek keeps it, because
+  // it holds the Edit button, #2920), and any scroll outside the card and peek, any
   // non-modifier key or the window losing focus ends it. Escape is the WCAG
   // 1.4.13 dismiss key; the other keys end it too because a key means the
   // user's attention has moved off the pointer (F opening the filter row is
@@ -445,7 +478,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     const inPeek = (t: EventTarget | null) =>
       t instanceof Element ? !!t.closest("[data-card-peek]") : t instanceof Node && !!t.parentElement?.closest("[data-card-peek]");
     const onPointerMove = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
-    const onPointerDown = (e: Event) => { if (!inCard(e.target)) endHover(); };
+    // #2920: a press inside the summary keeps it (its Edit button must receive the click).
+    const onPointerDown = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
     const onScroll = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
     // The card's own quick-edit list (#371) takes arrow keys while the pointer
     // may still rest on the card; collapsing the card under it would be wrong.
@@ -631,6 +665,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     now: urgencyNow,
   });
   const lead = attention.lead;
+  // #2911: a card 2x or more past its stale threshold whose lead is overdue, due soon or blocked says so on that
+  // same line (`Due in 2 days · Stale 43d`); the 3x inset ring that used to stand in for it is gone. Never in the
+  // compact layout, whose AgingCue meter already carries the stale rung (one stale signal per card).
+  const callout = compact ? null : staleCallout(lead, aging, card.is_stale && !inDoneColumn);
   // The footer date is dropped when the lead already carries it.
   const dueAlreadyInUrgency = lead?.kind === "overdue" || lead?.kind === "due-soon";
   const staleBadgeShown = !compact && (lead?.kind === "stale" || attention.secondary.some((x) => x.kind === "stale"));
@@ -783,11 +821,28 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     </span>
   ) : null;
   // The lead, as words (#2892): the one place the status shows at every tier.
+  // Outside the lead's own node: the blocked indicator is role="img", which would swallow the callout's words.
+  const calloutNode = callout ? (
+    <span
+      data-testid="card-stale-callout"
+      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${staleBadgeToneClass(aging.stage)}`}
+      title={agingTooltip ?? callout.text}
+    >
+      <span aria-hidden="true">·</span>
+      {oneRow ? (
+        <span>
+          <span className="sr-only">{callout.srPrefix}</span>
+          {callout.shortText}
+        </span>
+      ) : (
+        <span>{callout.text}</span>
+      )}
+    </span>
+  ) : null;
   const leadNode = (_short: boolean): React.ReactNode => {
     if (!lead) return null;
-    if (lead.kind === "blocked") return blockedNode;
-    if (lead.kind === "entry") return entryNode;
-    return statusNode;
+    const node = lead.kind === "blocked" ? blockedNode : lead.kind === "entry" ? entryNode : statusNode;
+    return calloutNode ? <>{node}{calloutNode}</> : node;
   };
   // Secondary signals mark their home slot by glyph only, with sr-only words (#2892).
   const secondaryGlyph = (kind: "overdue" | "due-soon" | "stale" | "entry", withSr = true) => {
@@ -800,7 +855,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       </span>
     );
   };
-  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).map((k) => secondaryGlyph(k));
+  // With a stale callout on the lead line the one-row faces drop the stale clock that would follow it: the callout
+  // already says it, in words. The full faces keep the footer clock as the secondary marker (#2911).
+  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).filter((k) => !(callout && k === "stale")).map((k) => secondaryGlyph(k));
+  // Secondary signals in words (sr text and the summary), minus a stale one the callout already spoke.
+  const secondaryWords = callout ? attention.secondary.filter((x) => x.kind !== "stale") : attention.secondary;
   const weightNode = showWeight ? (
     <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`} data-testid="card-weight">
       <span className="sr-only">Weight </span>{card.weight}
@@ -1228,7 +1287,22 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         }
         listeners?.onKeyDown?.(e);
       }}
-      onPointerDown={menuEnabled ? (e) => { lastPointerType.current = e.pointerType; } : undefined}
+      onPointerDown={(e) => {
+        if (menuEnabled) lastPointerType.current = e.pointerType;
+        longPress.current = e.pointerType === "touch" && peekAllowed ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+      }}
+      onPointerMove={(e) => { if (longPress.current && longPressMoved(longPress.current, e)) longPress.current = null; }}
+      onPointerUp={(e) => {
+        const lp = longPress.current;
+        longPress.current = null;
+        // peekAllowed again at release: the menu or the card sheet may have opened during the hold.
+        if (!lp || !peekAllowed || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
+        longPressOpenedAt.current = Date.now();
+        // Only while dnd-kit's held drag is still live: that is the drag whose end remounts the card.
+        if (isDragging) { longPressPeekPending.id = card.id; longPressPeekPending.at = Date.now(); }
+        openPeekNow();
+      }}
+      onPointerCancel={() => { longPress.current = null; }}
       // The card owns right-click (#2059): it stops here, so the cell's
       // add-card shortcut fires only from empty cell space (BoardCell also
       // ignores a contextmenu from inside a card face).
@@ -1236,8 +1310,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         e.stopPropagation();
         e.preventDefault();
         if (isDragging) return;
-        // A touch long-press is the drag start (#1287); release-without-movement
-        // is unverified on device (#2104), so the touch path is the ⋯ button only.
+        // A touch long-press is the drag start (#1287) and, released without movement,
+        // opens the read-only summary via onPointerUp (#2920), not through this menu;
+        // the menu's touch path is the ⋯ button only (#2104).
         const native = e.nativeEvent as MouseEvent & { pointerType?: string };
         if (native.pointerType === "touch" || lastPointerType.current === "touch") return;
         if (Date.now() - keyboardMenuAt.current < 500) return;
@@ -1246,7 +1321,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         endHover(); // #2951: the peek must not stay open over the menu
         onOpenMenu?.(card, fromKeyboard ? rectAnchor(e.currentTarget) : { top: e.clientY, bottom: e.clientY, left: e.clientX });
       } : undefined}
-      onClick={readOnly || !onClick ? undefined : (e) => onClick(e.shiftKey ? { peek: true } : undefined)}
+      onClick={readOnly || !onClick ? undefined : (e) => {
+        // #2920: the release that ended a long-press opened the summary; its click must not open the card on top.
+        if (Date.now() - longPressOpenedAt.current < LONG_PRESS_CLICK_GUARD_MS) return;
+        onClick(e.shiftKey ? { peek: true } : undefined);
+      }}
       // The card detail sheet finds the open card's face by this (#1914). The
       // drag-overlay copy has none, so it never matches.
       data-card-id={overlay ? undefined : card.id}
@@ -1477,7 +1556,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
         {/* Slot 3, attention (#2892): the one lead signal, glyph + word + reason; empty when nothing needs attention. Names and reasons wrap. */}
         {fullFace && lead && (
-          <div data-testid="card-status-row" className={`mt-1.5 flex items-start min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+          <div data-testid="card-status-row" className={`mt-1.5 flex items-start min-w-0${callout ? " flex-wrap gap-x-1" : ""}${metaClass ? ` ${metaClass}` : ""}`}>
             {leadNode(false)}
           </div>
         )}
@@ -1520,8 +1599,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             </div>
             {/* Every secondary signal is carried in words whatever its home slot shows (#2892 ux-review): the
                 Due date section may be off, and planned or entry signals have no glyph home on the full faces. */}
-            {attention.secondary.length > 0 && (
-              <span className="sr-only" data-testid="card-secondary-sr">{attention.secondary.map((x) => secondaryLabel(x)).join(". ")}</span>
+            {secondaryWords.length > 0 && (
+              <span className="sr-only" data-testid="card-secondary-sr">{secondaryWords.map((x) => secondaryLabel(x)).join(". ")}</span>
             )}
           </div>
         )}
@@ -1547,9 +1626,12 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         userTimezone={userTimezone}
         laneNotApplicableIds={laneNotApplicableIds}
         stalenessDays={staleness_threshold_days}
+        // #2920: Edit switches the read-only summary to the editable one (the Shift+Enter / Shift+click path).
+        onEdit={!readOnly && onClick ? () => { endHover(); onClick({ peek: true }); } : undefined}
         // Every signal in words: the lead as the face says it; a secondary one through `secondaryLabel` without
         // "Also", plus its own text when that adds a date or count ("Overdue · Jan 15").
-        signals={lead ? [lead.text, ...attention.secondary.map((x) => {
+        // #2911: the lead's stale callout is a signal too ("Due in 2 days · Stale 43d").
+        signals={lead ? [leadLineText(lead, callout), ...secondaryWords.map((x) => {
           const w = secondaryLabel(x).replace(/^Also /, "");
           const words = w.charAt(0).toUpperCase() + w.slice(1);
           return x.text.toLowerCase().startsWith(w.toLowerCase()) ? x.text : words.includes(x.text) ? words : `${words} · ${x.text}`;

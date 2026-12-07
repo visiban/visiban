@@ -435,16 +435,19 @@ async function recordMoves(page: Page): Promise<string[]> {
   return moves
 }
 
-/** A mouse drag of `card` to just above `target` (dnd-kit needs > 5px of travel). */
-async function dragAbove(page: Page, card: Locator, target: Locator) {
+/** A mouse drag of `card` onto the middle of `target` (a cell), far past dnd-kit's 5px start and the 8px no-move slop (#2920). */
+async function dragOnto(page: Page, card: Locator, target: Locator) {
   const from = (await card.boundingBox())!
   const to = (await target.boundingBox())!
   await page.mouse.move(from.x + 20, from.y + from.height / 2)
   await page.mouse.down()
-  await page.mouse.move(from.x + 20, from.y + from.height / 2 - 10, { steps: 4 })
-  await page.mouse.move(to.x + 20, to.y + 4, { steps: 10 })
+  await page.mouse.move(from.x + 30, from.y + from.height / 2, { steps: 4 })
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
   await page.mouse.up()
 }
+
+/** The Done cell of the General lane: a drop there is a real move for a To Do card. */
+const doneCell = (page: Page) => page.locator(`[data-board-cell][data-column-id="${COLUMN_DONE.id}"][data-swimlane-id="${SWIMLANE.id}"]`)
 
 async function routeTwoCardBoard(page: Page) {
   await routeAuth(page)
@@ -517,9 +520,9 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
     await expect(second).toHaveAttribute('aria-current', 'true')
     await expect(first).not.toHaveAttribute('aria-current', 'true')
     // Drag-and-drop is suspended while the sheet is open: dragging the second
-    // card above the first sends no move and leaves the order as it was. (The
+    // card into the Done column sends no move and leaves it where it was. (The
     // same drag with the sheet closed does move it; see the next test.)
-    await dragAbove(page, second, first)
+    await dragOnto(page, second, doneCell(page))
     await page.waitForTimeout(300)
     expect(moveRequests).toHaveLength(0)
     expect((await second.boundingBox())!.y).toBeGreaterThan((await first.boundingBox())!.y)
@@ -535,14 +538,16 @@ test.describe('card detail sheet — anchored (>= 1280px)', () => {
   })
 
   // Control for the drag-suspended check above: with no sheet open the very
-  // same drag sends a move, so that check cannot pass vacuously.
+  // same drag sends a move, so that check cannot pass vacuously. It drops into
+  // another column: a drop into the own cell lands a card last, so a drag of
+  // the card that already is last within its cell is no move at all (#2920).
   test('the same drag moves the card when no sheet is open', async ({ page }) => {
     const moveRequests = await recordMoves(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const first = page.locator(`[data-card-id="${CARD.id}"]`)
     const second = page.locator(`[data-card-id="${CARD_TWO.id}"]`)
     await expect(second).toBeVisible({ timeout: 10_000 })
-    await dragAbove(page, second, first)
+    await dragOnto(page, second, doneCell(page))
     await expect.poll(() => moveRequests.length, { timeout: 5_000 }).toBeGreaterThan(0)
   })
 

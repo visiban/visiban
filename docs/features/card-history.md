@@ -151,11 +151,12 @@ The tint deepens with idle time, in multiples of the board's threshold:
 | Warning point up to 1× | Faint yellow |
 | 1× up to 2× | Orange |
 | 2× up to 3× | Red |
-| 3× and beyond | Deep red with a red inset outline |
+| 3× and beyond | Deep red (no outline: only an overdue card has a red border) |
 
 - **Idle time** counts from the last move, or from creation for a card that never moved (such as a Trello or CSV import).
 - **Edges:** each step starts exactly at its edge. With a 14-day threshold, a card idle exactly 28 days is red.
 - **Fixed multiples:** 1×, 2×, and 3× are not settings.
+- **Stale and something more urgent:** from 2× the threshold, a card whose status line is Overdue, Due soon or Blocked adds the idle days to that same line, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
 - **No green step:** the tint only marks cards that need a look.
 - **Age only:** it doesn't mean a card is stuck. A card waiting on an outside party ages the same way.
 - **Done columns:** cards there get no tint, no "Stale" badge, and no digest entry.

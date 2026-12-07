@@ -247,14 +247,14 @@ describe('CardItem', () => {
   const overlayOf = (container: HTMLElement) =>
     (container.firstChild as HTMLElement).querySelector('[aria-hidden="true"]') as HTMLElement | null
 
-  it('renders distinct overlays at 1.5x, 2.5x and 4x the threshold, with an inset ring only at 3x+', () => {
+  it('renders distinct overlays at 1.5x, 2.5x and 4x the threshold, with no ring at any stage (#2911)', () => {
     const a = overlayOf(renderAged(21).container)
     const b = overlayOf(renderAged(35).container)
     const c = overlayOf(renderAged(56).container)
     expect(a?.className).toContain('bg-stale-tint/15')
     expect(b?.className).toContain('bg-danger/15')
     expect(c?.className).toContain('bg-stale-severe/20')
-    expect(c?.className).toContain('ring-inset')
+    expect(c?.className).not.toContain('ring-')
     expect(b?.className).not.toContain('ring-')
   })
 

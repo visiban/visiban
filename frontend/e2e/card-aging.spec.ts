@@ -30,11 +30,15 @@ test.describe('card aging indicator', () => {
     // Locate the stale card's container and assert the overlay element exists.
     // CARD_STALE last moved 2026-04-01 against a 7-day threshold, so it is far
     // past 3x and sits in the darkest stage of the ramp (#1841): a
-    // `div[aria-hidden="true"]` carrying `bg-stale-severe/20` plus an inset
-    // ring, inside the card root (the card's outer wrapper uses `rounded-md`).
+    // `div[aria-hidden="true"]` carrying `bg-stale-severe/20` (no ring since
+    // #2911), inside the card root (the card's outer wrapper uses `rounded-md`).
     // The ratio only grows with the wall clock, so the stage cannot drift down.
     const staleCard = page.getByText(CARD_STALE.title).first().locator('xpath=ancestor::div[contains(@class, "rounded-md")][1]')
-    await expect(staleCard.locator('div.bg-stale-severe\\/20.ring-inset').first()).toBeVisible()
+    const overlay = staleCard.locator('div.bg-stale-severe\\/20').first()
+    await expect(overlay).toBeVisible()
+    // #2911: no ring at any stage; a red outline means overdue only, and this card is not overdue.
+    await expect(overlay).not.toHaveClass(/\bring-/)
+    expect(await staleCard.evaluate((el) => (el as HTMLElement).style.borderColor)).toBe('')
 
     // The status line states the idle days, not just "Stale" (#2272).
     await expect(staleCard.getByTestId('card-status-line')).toHaveText(/^Stale \d+d$/)

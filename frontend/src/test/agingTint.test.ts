@@ -73,10 +73,8 @@ describe("agingTint", () => {
     expect([at15.stage, at25.stage, at4.stage]).toEqual(["stale", "stale2x", "stale3x"]);
     expect(at25.overlayClass).toContain("bg-danger/15");
     expect(at4.overlayClass).toContain("bg-stale-severe/20");
-    // The darkest stage carries an inset ring (a non-color cue that also keeps
-    // the card distinct from the near-black dark canvas). It is inset so the
-    // card's priority-colored border is untouched.
-    expect(at4.overlayClass).toContain("ring-2 ring-inset ring-stale-severe");
+    // #2911: no stage draws a ring; a red outline on a card means overdue only.
+    for (const a of [at15, at25, at4]) expect(a.overlayClass).not.toMatch(/\bring-/);
     expect(new Set([at15.overlayClass, at25.overlayClass, at4.overlayClass]).size).toBe(3);
   });
 

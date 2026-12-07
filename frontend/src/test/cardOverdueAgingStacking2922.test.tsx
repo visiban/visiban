@@ -3,9 +3,9 @@ import { render } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import type { Card } from '../types'
 
-// #2922 (from #2892/#2906): stacking of the overdue border and the aging inset ring. The border is the card's own
-// inline `borderColor`; the 3x aging ring is an inset ring on an aria-hidden overlay CHILD of the card, inside the
-// padding box, so the two never share pixels: the red border stays outermost and the severe ring sits just inside it.
+// #2922 (from #2892/#2906): stacking of the overdue border and the aging overlay. The border is the card's own
+// inline `borderColor`; the aging tint is an aria-hidden overlay CHILD of the card. #2911 removed the 3x inset ring
+// from that overlay: a red outline means overdue only, so a 3x stale card that is not overdue has no colored edge.
 
 vi.mock('@dnd-kit/core', () => ({
   useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
@@ -35,33 +35,50 @@ const render3x = (overrides: Partial<Card> = {}, props: Record<string, unknown> 
   render(<CardItem card={makeCard(overrides)} density="comfortable" staleness_threshold_days={14} stale_warning_pct={50} {...props} />)
 
 const face = () => document.querySelector<HTMLElement>('[data-card-id="1"]')!
-const ring = (c: HTMLElement) => c.querySelector('.ring-inset.ring-stale-severe')
+const overlayOf = (c: HTMLElement) => c.querySelector<HTMLElement>('.bg-stale-severe\\/20')
+const anyRing = (c: HTMLElement) => c.querySelector('[class*="ring-stale-severe"], .ring-inset[aria-hidden="true"]')
 
-describe('overdue border and aging inset ring stacking (#2922)', () => {
-  it('an overdue 3x card has the danger border on the card and the severe ring inside it on a child', () => {
+describe('overdue border and aging overlay stacking (#2922, #2911)', () => {
+  it('an overdue 3x card has the danger border on the card, the tint on a child, and no ring', () => {
     const { container } = render3x({ due_date: '2020-01-01' })
     expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
-    const overlay = ring(container)
+    const overlay = overlayOf(container)
     expect(overlay).not.toBeNull()
     expect(face().contains(overlay)).toBe(true)
     expect(overlay).not.toBe(face())
-    // inset: the ring is drawn inside the overlay's box, which fills the padding box, so it cannot cover the border.
     expect(overlay!.className).toMatch(/\binset-0\b/)
-    expect(overlay!.className).toMatch(/\bring-2\b/)
+    expect(overlay!.className).not.toMatch(/\bring-/)
     expect(overlay!.getAttribute('aria-hidden')).toBe('true')
     expect(overlay!.className).toMatch(/pointer-events-none/)
+    expect(anyRing(container)).toBeNull()
   })
 
-  it('a 3x card that is not overdue has the ring but no danger border', () => {
+  it('a 3x card that is not overdue has no red edge at all: no danger border and no ring (#2911)', () => {
     const { container } = render3x({ due_date: null })
-    expect(ring(container)).not.toBeNull()
+    expect(overlayOf(container)).not.toBeNull()
+    expect(anyRing(container)).toBeNull()
     expect(face().style.borderColor).toBe('')
+    expect(face().className).toMatch(/\bborder-line\b/)
+  })
+
+  it.each(['comfortable', 'standard', 'dense'] as const)('%s: a stale-only card at every stage keeps the neutral border', (density) => {
+    for (const idle of [8, 15, 30, 45]) {
+      const { unmount } = render(<CardItem card={makeCard({ last_moved_at: daysAgo(idle), due_date: null })} density={density} staleness_threshold_days={14} stale_warning_pct={50} />)
+      expect(face().style.borderColor).toBe('')
+      expect(anyRing(document.body)).toBeNull()
+      unmount()
+    }
+  })
+
+  it.each(['comfortable', 'standard', 'dense'] as const)('%s: an overdue card keeps the danger border', (density) => {
+    render(<CardItem card={makeCard({ due_date: '2020-01-01' })} density={density} staleness_threshold_days={14} stale_warning_pct={50} />)
+    expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
   })
 
   it('an overdue card with no aging has the border and no overlay', () => {
     const { container } = render3x({ due_date: '2020-01-01', is_stale: false, last_moved_at: daysAgo(1), created_at: daysAgo(1) })
     expect(face().style.borderColor).toBe('rgb(var(--danger-emphasis))')
-    expect(ring(container)).toBeNull()
+    expect(overlayOf(container)).toBeNull()
   })
 
   it('an overdue open (current) card keeps the danger border and adds the primary ring outside it', () => {

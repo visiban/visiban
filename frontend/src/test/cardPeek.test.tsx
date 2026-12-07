@@ -88,7 +88,7 @@ describe('Card peek popover', () => {
   it('does not show the popover on initial render', () => {
     const { container } = render(<CardItem card={makeCard()} />)
     expect(getCardEl(container)).toBeTruthy()
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the popover after 600 ms hover', async () => {
@@ -99,10 +99,10 @@ describe('Card peek popover', () => {
     // Advance past the 600 ms delay.
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     // The popover should contain the card's title and description.
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Peek Test Card')
-    expect(screen.getByRole('tooltip')).toHaveTextContent('A description for the card peek popover.')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Peek Test Card')
+    expect(screen.getByRole('dialog')).toHaveTextContent('A description for the card peek popover.')
   })
 
   // #1918 — the card detail sheet suppresses every hover peek.
@@ -110,7 +110,7 @@ describe('Card peek popover', () => {
     const { container } = render(<CardItem card={makeCard()} peekSuppressed />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('unmounts a visible peek when peekSuppressed flips true', async () => {
@@ -118,9 +118,9 @@ describe('Card peek popover', () => {
     const { container, rerender } = render(<CardItem card={card} />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     rerender(<CardItem card={card} peekSuppressed />)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('clears a pending peek timer when peekSuppressed flips true', async () => {
@@ -130,11 +130,11 @@ describe('Card peek popover', () => {
     await act(async () => { vi.advanceTimersByTime(300) })
     rerender(<CardItem card={card} peekSuppressed />)
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     // Flip back: a timer that was merely ignored (not cleared) would fire now.
     rerender(<CardItem card={card} peekSuppressed={false} />)
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('does not start a peek on a suppressed mouseenter even after suppression lifts', async () => {
@@ -144,7 +144,7 @@ describe('Card peek popover', () => {
     await act(async () => { vi.advanceTimersByTime(1000) })
     rerender(<CardItem card={card} peekSuppressed={false} />)
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('does not re-show a peek when peekSuppressed flips back, until the next mouseenter', async () => {
@@ -156,12 +156,12 @@ describe('Card peek popover', () => {
     rerender(<CardItem card={card} peekSuppressed />)
     rerender(<CardItem card={card} peekSuppressed={false} />)
     await act(async () => { vi.advanceTimersByTime(1000) })
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     fireEvent.mouseLeave(cardEl)
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   // Regression guard (#1305): mouseleave/drag-start already clear peekTimer,
@@ -198,7 +198,7 @@ describe('Card peek popover', () => {
     fireEvent.mouseLeave(cardEl)
     await act(async () => { vi.advanceTimersByTime(400) }) // past 600 ms total
 
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('hides the popover when mouse leaves the card after it appeared', async () => {
@@ -207,10 +207,10 @@ describe('Card peek popover', () => {
 
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     fireEvent.mouseLeave(cardEl)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('does not show the popover when readOnly={true}', async () => {
@@ -220,7 +220,7 @@ describe('Card peek popover', () => {
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('does not show the popover when overlay={true}', async () => {
@@ -230,7 +230,7 @@ describe('Card peek popover', () => {
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows checklist progress in the popover when checklist is present', async () => {
@@ -241,7 +241,7 @@ describe('Card peek popover', () => {
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.getByRole('tooltip')).toHaveTextContent('2/4')
+    expect(screen.getByRole('dialog')).toHaveTextContent('2/4')
   })
 
   it('shows the edit and open hint in the footer', async () => {
@@ -251,8 +251,8 @@ describe('Card peek popover', () => {
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
 
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Enter to open')
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Shift+Enter to edit')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Enter to open')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Shift+Enter to edit')
   })
 
   // ---- #961: peek surfaces metrics hidden from card face at lower densities ----
@@ -260,12 +260,12 @@ describe('Card peek popover', () => {
   it('peek shows weight + attachments on a single muted line when present (last-moved is in the footer, not duplicated here)', async () => {
     // last_moved_at must be relative-to-now: a hardcoded ISO drifts past the
     // staleness warning threshold over time and triggers the aging-tint tooltip,
-    // producing two role="tooltip" elements and breaking getByRole('tooltip').
+    // whose role="tooltip" once collided with the peek's (the peek is a dialog since #2920).
     const card = makeCard({ weight: 5, attachment_count: 3, last_moved_at: new Date(Date.now() - 2 * 86_400_000).toISOString() })
     const { container } = render(<CardItem card={card} density="comfortable" />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
-    const tooltip = screen.getByRole('tooltip')
+    const tooltip = screen.getByRole('dialog')
     expect(tooltip).toHaveTextContent('Weight 5')
     expect(tooltip).toHaveTextContent('3 files')
     // Single line — verify "·" separator is used (discipline check)
@@ -280,7 +280,7 @@ describe('Card peek popover', () => {
     const { container } = render(<CardItem card={card} density="comfortable" />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
-    const tooltip = screen.getByRole('tooltip')
+    const tooltip = screen.getByRole('dialog')
     expect(tooltip.textContent).toMatch(/1 link · 1 file(?!s)/)
   })
 
@@ -289,7 +289,7 @@ describe('Card peek popover', () => {
     const { container } = render(<CardItem card={card} />)
     fireEvent.mouseEnter(getCardEl(container))
     await act(async () => { vi.advanceTimersByTime(600) })
-    const tooltip = screen.getByRole('tooltip')
+    const tooltip = screen.getByRole('dialog')
     expect(tooltip).not.toHaveTextContent(/Weight \d|attachment|\d files?\b/)
   })
 })
@@ -310,7 +310,7 @@ async function openPeek(card: Card, defs: CustomFieldDefinition[]) {
   const { container } = render(<CardItem card={card} customFieldDefinitions={defs} />)
   fireEvent.mouseEnter(getCardEl(container))
   await act(async () => { vi.advanceTimersByTime(600) })
-  return screen.getByRole('tooltip')
+  return screen.getByRole('dialog')
 }
 
 describe('Card peek popover — custom fields (#1308)', () => {
@@ -429,13 +429,13 @@ describe('CardPeekPopover viewport fit (#1457)', () => {
   it('aligns with the card top when the measured height fits', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
     mount(100)
-    expect(screen.getByRole('tooltip').style.top).toBe('100px')
+    expect(screen.getByRole('dialog').style.top).toBe('100px')
   })
 
   it('slides up to stay on screen for a card near the bottom of the viewport', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
     mount(window.innerHeight - 80)
-    expect(screen.getByRole('tooltip').style.top).toBe(`${window.innerHeight - 8 - 200}px`)
+    expect(screen.getByRole('dialog').style.top).toBe(`${window.innerHeight - 8 - 200}px`)
   })
 })
 
@@ -510,7 +510,7 @@ describe('CardPeekPopover — a card payload without labels (#2391)', () => {
     const rect = { top: 100, left: 50, bottom: 160, right: 250, width: 200, height: 60, x: 50, y: 100, toJSON: () => {} } as DOMRect
     const { labels: _omit, ...noLabels } = makeCard()
     render(<CardPeekPopover card={noLabels as Card} anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}} />)
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByTestId('card-peek-labels')).toBeNull()
   })
 })

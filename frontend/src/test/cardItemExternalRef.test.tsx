@@ -150,7 +150,7 @@ describe('CardItem — MR/PR badge (#352)', () => {
     const cardEl = container.querySelector('[data-tour-step="card"]') as HTMLElement
     fireEvent.mouseEnter(cardEl)
     await act(async () => { vi.advanceTimersByTime(600) })
-    const tooltip = screen.getByRole('tooltip')
+    const tooltip = screen.getByRole('dialog')
     expect(tooltip).toHaveTextContent('GitHub acme/web#12')
   })
 })
