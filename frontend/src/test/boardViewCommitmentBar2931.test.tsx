@@ -389,3 +389,49 @@ describe('BoardView — commitment glyph button wiring (#2931)', () => {
     expect(within(dialog).queryByRole('button', { name: 'Change in board settings' })).not.toBeInTheDocument()
   })
 })
+
+describe('BoardView — in-progress stats segment (#2952)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+  })
+
+  const segment = () => screen.queryByTestId('board-in-progress')
+
+  it('the stats line and the popover show the SAME number, from one board', async () => {
+    const user = userEvent.setup()
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    expect(segment()).toHaveTextContent('3 in progress')
+    await user.click(screen.getByRole('button', { name: GLYPH }))
+    expect(within(screen.getByRole('dialog', { name: 'Commitment point' })).getByText('3 cards are in progress past it.')).toBeInTheDocument()
+  })
+
+  it('reads "0 in progress" (a real value) when a point is set and nothing is past it', () => {
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: [card(1, 10), card(5, 13)] })
+    expect(segment()).toHaveTextContent('0 in progress')
+  })
+
+  it.each([
+    ['unset', null],
+    ['stale (deleted)', 'coluid999999'],
+    ['a done column', 'coluid000013'],
+  ])('is absent when the point is %s', (_label, uid) => {
+    renderBoard({ commitment_column_uid: uid, cards: CARDS })
+    expect(segment()).not.toBeInTheDocument()
+  })
+
+  it('counts from the full board, not from columns the viewer hid', () => {
+    localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenColumnIds: [12] }))
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    expect(segment()).toHaveTextContent('3 in progress')
+  })
+
+  it('the glyph is aria-hidden and the segment is plain text, not a button', () => {
+    renderBoard({ commitment_column_uid: 'coluid000011', cards: CARDS })
+    const el = segment()!
+    expect(el.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(el.closest('button')).toBeNull()
+    expect(el.querySelector('button')).toBeNull()
+  })
+})

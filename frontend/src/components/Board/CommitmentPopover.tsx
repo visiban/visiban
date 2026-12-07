@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
-import { Button } from "../Page";
-import HelpLink from "../Common/HelpLink";
+import CommitmentBody from "./CommitmentBody";
 import CommitmentGlyph from "./CommitmentGlyph";
-import { inProgressSentence } from "../../utils/commitment";
 
 interface Props {
   columnName: string;
@@ -107,25 +105,13 @@ export default function CommitmentPopover({ columnName, inProgress, anchorRect, 
           </svg>
         </button>
       </div>
-      <div className="flex flex-col gap-1 text-sm text-fg-secondary">
-        <p className="break-words">Cycle time and age start when a card reaches <span className="font-medium text-fg">{columnName}</span> or a later column.</p>
-        <p data-testid="commitment-in-progress">{inProgressSentence(inProgress)}</p>
-        <p>Changing it re-measures past cards.</p>
-      </div>
-      {onChangeSetting && (
-        <Button
-          variant="secondary"
-          className="self-start"
-          // The popover unmounts as Board settings opens, so focus goes to the glyph first: the
-          // modal restores focus to its opener on close, and a removed opener would drop it on the body.
-          onClick={() => { triggerRef.current?.focus(); onDismiss(); onChangeSetting(); }}
-        >
-          Change in board settings
-        </Button>
-      )}
-      <p className="text-sm">
-        <HelpLink topic="analytics.commitment-point" variant="text" />
-      </p>
+      <CommitmentBody
+        columnName={columnName}
+        inProgress={inProgress}
+        // The popover unmounts as Board settings opens, so focus goes to the glyph first: the
+        // modal restores focus to its opener on close, and a removed opener would drop it on the body.
+        onChangeSetting={onChangeSetting && (() => { triggerRef.current?.focus(); onDismiss(); onChangeSetting(); })}
+      />
     </div>
   );
 }

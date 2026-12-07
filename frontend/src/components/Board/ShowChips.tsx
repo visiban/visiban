@@ -1,3 +1,4 @@
+import CommitmentGlyph from "./CommitmentGlyph";
 import { useEffect, useRef, useState } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
@@ -27,6 +28,8 @@ interface Props {
   onToggleLanes?: () => void;
   /** Phone width (#2277): one row that scrolls sideways inside itself, 44px targets. */
   phone?: boolean;
+  /** #2952: cards in progress at or past the commitment point (BoardView's `commitmentInProgress`); `null`/absent: no point set, no segment. */
+  inProgress?: number | null;
 }
 
 /**
@@ -38,7 +41,7 @@ interface Props {
  * same state as the View menu items; its label, not a pressed state, carries
  * what a click will do, so it is never announced as a toggle with a stale name.
  */
-export default function ShowChips({ active, counts, onChange, columnCount, laneCount, cardCount, allLanesCollapsed = false, onToggleLanes, phone = false }: Props) {
+export default function ShowChips({ active, counts, onChange, columnCount, laneCount, cardCount, allLanesCollapsed = false, onToggleLanes, phone = false, inProgress = null }: Props) {
   // Live-region message for the lane toggle (#2321). Set on click from the state the
   // click is leaving, so the announcement names the action just taken; the region is
   // always mounted so screen readers register it before the text changes.
@@ -89,6 +92,7 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
       <span className="sr-only" role="status" aria-live="polite" data-testid="show-chip-lanes-status">{laneAnnouncement}</span>
       <span className={`text-xs text-fg-secondary ${phone ? "hidden" : ""}`} data-testid="board-totals">
         {plural(laneCount, "swimlane", "swimlanes")} · {plural(columnCount, "column", "columns")} · {plural(cardCount, "card", "cards")}
+        {inProgress !== null && <InProgressSegment n={inProgress} />}
       </span>
       {onToggleLanes && laneCount > 0 && (
         <button
@@ -151,11 +155,24 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
  * itself unmounts). The live region is always mounted and speaks only when the active chip
  * changes, never when the data does.
  */
-export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
+/** " · N in progress" with the start-gate glyph before it (#2952). The glyph is aria-hidden, so a screen reader hears "N in progress". Plain text, not a button. */
+export function InProgressSegment({ n }: { n: number }) {
+  return (
+    <span data-testid="board-in-progress" className="whitespace-nowrap">
+      {" · "}
+      <CommitmentGlyph size={12} className="inline-block align-[-1px] mr-1 text-primary dark:text-primary-emphasis" />
+      {n} in progress
+    </span>
+  );
+}
+
+export function BoardCountStatus({ active, drawn, total, laneCount, inProgress = null, onClear }: {
   active: ShowChipKey;
   drawn?: number | null;
   total?: number | null;
   laneCount?: number | null;
+  /** #2952: BoardView's `commitmentInProgress`; shown after the count on the unfiltered line only. */
+  inProgress?: number | null;
   onClear: () => void;
 }) {
   const { text, clearable } = boardCountText({ active, drawn, total, lanes: laneCount });
@@ -176,6 +193,9 @@ export function BoardCountStatus({ active, drawn, total, laneCount, onClear }: {
     <>
       {text && (
         <span data-testid="board-count" title={text} className="text-xs text-fg-secondary tabular-nums truncate max-w-[11rem]">{text}</span>
+      )}
+      {text && !clearable && inProgress !== null && (
+        <span className="text-xs text-fg-secondary tabular-nums shrink-0" data-testid="board-count-in-progress"><InProgressSegment n={inProgress} /></span>
       )}
       {text && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}
       {clearable && (

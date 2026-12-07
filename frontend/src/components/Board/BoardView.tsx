@@ -4505,7 +4505,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarChips = <ToolbarShowChips active={showChip} counts={showChipCountsValue} onChange={setShowChip} />;
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <BoardCountStatus active={showChip} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChip("all")} />
+      <BoardCountStatus inProgress={commitmentInProgress} active={showChip} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChip("all")} />
     </span>
   );
 
@@ -4794,6 +4794,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           allLanesCollapsed={allLanesCollapsed}
           onToggleLanes={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes}
           phone={isPhone}
+          inProgress={commitmentInProgress}
         />
       )}
 
@@ -4898,6 +4899,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filteredCardIds={filteredCardIds}
               collapsedSwimlaneIds={collapsedSwimlaneIds}
               showSubColumns={showSubColumns}
+              commitmentColumnId={commitmentColumnId}
+              commitmentInProgress={commitmentInProgress}
+              onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
