@@ -2676,14 +2676,15 @@ EXIT_PROBE_DETAIL_CHARS = 200
 EXIT_IDLE_PROBE_TIMEOUT = (EXIT_CONNECT_TIMEOUT_SECONDS, 30)
 _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
-# timeout, nor any of them as a measurement. Only ``measured`` can pass a bar, except the overview open's
-# expected refusal (#2622).
+# timeout, nor any of them as a measurement. Only ``measured`` can pass a bar, except the expected refusal of
+# the overview open and the whole-history cumulative flow (#2622, #2961).
 #   measured: the figure was measured (it may still be over its bar).
 #   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap,
 #             ANALYTICS_MAX_MOVEMENTS), or 503 analytics_timeout (the request ran past the server's
 #             ANALYTICS_MAX_SECONDS bound, #2644). Recorded with value null and still FAILS the bar: the bar is
 #             about this board, and the server did not answer for it. The one exception is the
-#             overview open's expected refusal (#2622), a 422 analytics_too_large only, which passes.
+#             expected refusal of the overview open and the cumulative flow (#2622, #2961), a 422
+#             analytics_too_large only, which passes.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
 #   error:    anything else, including a 503 analytics_busy on a single-request check (it runs alone,
 #             after the idle wait, so a busy there is a defect, not the cap working), a measurement
@@ -2857,8 +2858,8 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
     """``(status, detail)`` for a measurement that raised *exc* (#2595): a refusal, a timeout or an error.
 
     Names a documented refusal as itself, and never as a figure. See the STATUS_* constants for
-    what each status means and why a refusal still fails its bar (except the overview open's
-    expected refusal, #2622). *timeout* is the requests
+    what each status means and why a refusal still fails its bar (except the expected refusal of the
+    overview open and the cumulative flow, #2622, #2961). *timeout* is the requests
     timeout the failed call used (a number, or a (connect, read) tuple), so a timeout's detail names
     the limit that actually applied, and a ConnectTimeout is not reported as a read timeout.
     """
@@ -2968,9 +2969,9 @@ def _exit_declared(args):
 
 
 def _overview_refusal_expected(fixture, what="an overview open"):
-    """(expected, reason): is a 422 analytics_too_large on the overview open the cap working (#2622)?
+    """(expected, reason): is a 422 analytics_too_large on the overview open or the cumulative flow the cap working (#2622, #2961)?
 
-    Also asked of the whole-history cumulative flow (#2961), which reads the same over-cap load;
+    Asked of the overview open (#2622) and the whole-history cumulative flow (#2961), which read the same over-cap load;
     ``what`` names the request in the reason.
 
     The 422 body carries no counts, so the evidence is the fixture's own: the board's movement
@@ -2995,7 +2996,8 @@ def _evaluate_exit_run(m):
     measurement could not run (refused, timed out, errored, not run). Such a check is recorded
     as failed with that status and reason; the others are still evaluated, so one failure never
     hides the rest. Every record carries a ``status`` (the STATUS_* constants); only a
-    ``measured`` record can pass, except the overview open's expected refusal (#2622).
+    ``measured`` record can pass, except the expected refusal of the overview open and the cumulative flow
+    (#2622, #2961).
     """
     failures = m.get("failures", {})
     over_ok, over_detail = m.get("over_cap", (False, "not measured"))

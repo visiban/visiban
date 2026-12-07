@@ -205,7 +205,7 @@ A `refused` record still fails its bar, with one exception ([#2622](https://gitl
 | Check | Bar | Source |
 |---|---|---|
 | The fixture: active cards (`boards/{id}/full/`) and generations (archived cards from `cards/archived/`, divided by active cards: each generation copies every active card once) | at least 11,000 active cards and at least 12 generations | [#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2451](https://gitlab.com/visiban/visiban/-/issues/2451) |
-| `metrics/cumulative-flow/` p95 on the aged board | under 3 s | [#2425](https://gitlab.com/visiban/visiban/-/issues/2425), [#2444](https://gitlab.com/visiban/visiban/-/issues/2444) |
+| `metrics/cumulative-flow/` p95 on the aged board | under 3 s for a served response, or an expected refusal: `422 analytics_too_large` on a board over `ANALYTICS_MAX_MOVEMENTS` | [#2425](https://gitlab.com/visiban/visiban/-/issues/2425), [#2444](https://gitlab.com/visiban/visiban/-/issues/2444) |
 | `metrics/cumulative-flow/?date=` drill-down, peak RSS | under 512 MB (the container limit), and the response must list at least one card (#2878) | [#2444](https://gitlab.com/visiban/visiban/-/issues/2444) |
 | One `metrics/overview/` open, peak RSS | under 512 MB, or an expected refusal: `422 analytics_too_large` on a board over `ANALYTICS_MAX_MOVEMENTS` | [#2426](https://gitlab.com/visiban/visiban/-/issues/2426), [#2622](https://gitlab.com/visiban/visiban/-/issues/2622) |
 | `analytics/?days=365`, RSS growth and time | under 150 MB and under 3 s | [#2451](https://gitlab.com/visiban/visiban/-/issues/2451) |
