@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import type AnalyticsView from "./AnalyticsView";
 import { focusSurvivor } from "../../utils/focusSurvivor";
+import { clearChunkReloadFlag, reloadOnceForChunkFailure } from "../../utils/chunkReload";
 
 type Props = ComponentProps<typeof AnalyticsView>;
 
@@ -8,7 +9,12 @@ type Props = ComponentProps<typeof AnalyticsView>;
 const CHUNK_FAILED = Symbol("analyticsChunkFailed");
 
 function load() {
-  return import("./AnalyticsView").catch((err: unknown) => {
+  return import("./AnalyticsView").then((mod) => {
+    clearChunkReloadFlag();
+    return mod;
+  }, (err: unknown): Promise<never> => {
+    // A stale hash after a deploy: one automatic reload (#2944). The page is going away, so stay pending.
+    if (reloadOnceForChunkFailure()) return new Promise<never>(() => {});
     const error = err instanceof Error ? err : new Error(String(err));
     (error as Error & { [CHUNK_FAILED]?: true })[CHUNK_FAILED] = true;
     throw error;
