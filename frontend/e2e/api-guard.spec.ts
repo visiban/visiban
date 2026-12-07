@@ -1,5 +1,5 @@
 import { AUTH_PROVIDERS, BOARD_FULL, SITE_CONFIG } from './fixtures/board'
-import { expect, test } from './fixtures/test'
+import { test, expect } from './fixtures/test'
 import { EMPTY_READS } from './fixtures/emptyReads'
 import { routeAuth, routeBoard } from './helpers'
 
