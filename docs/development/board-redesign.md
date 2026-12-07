@@ -206,6 +206,18 @@ The rule from #1102 and #1920 holds: if the order of the checks matters they are
 - The column structure is identical in every swimlane. A swimlane can only mark a track not applicable.
 - With "Show sub-columns" off, a split stage renders at normal width and each card shows a segmented progress bar, as #1102 specifies.
 
+## Commitment point
+
+Artboard: the canvas's **Commitment point** artboard (#2931 slice 1, #2952 slice 2). The board marks the column where cycle time and age start (`Board.commitment_column_uid`, #2050).
+
+- **Edge bar:** 2px solid `--primary` with 1px rounded ends, centered in the 8px gap left of the commitment column (4px out from its edge). It is drawn on every block the column occupies: the header card (border edge to border edge), each expanded lane cell, each collapsed lane strip and the collapsed column stub. It stops at swimlane bands. In code it lives in the separator track left of the column (`separatorTrackLine(i)`); the first column uses the 16px outer gutter track with the same offset, so it needs no special case.
+- **Gated stage:** the bar marks the stage's outer left edge, never a point between sub-columns; the dashed sub-column divider stays.
+- **Not interactive and not a divider:** `aria-hidden`, no pointer events, never `--line-boundary` / `--line-strong`, never dashed. It differs from the sub-column divider in four ways: solid vs dashed, 2px vs 1px, accent vs neutral, outside vs inside the column.
+- **Nothing drawn** when no column is chosen, when the stored column was deleted or marked done, or when the viewer hid the column. Children mode, the Lens views and the phone (until #2952) draw no bar.
+- **Glyph button and popover:** a start-gate glyph button after the column name opens a short explanation (#2931). The glyph is `text-primary` in light and `text-primary-emphasis` in dark: blue-600 on a dark header card tinted green, amber or cyan is under 3:1, so the build departs from the canvas's `--primary` there on purpose.
+
+Conventions: `frontend/ui-conventions/board-grid.md` § Commitment point.
+
 ## Stage settings
 
 Screenshot: `stages-settings.png` (the panel at the bottom).
