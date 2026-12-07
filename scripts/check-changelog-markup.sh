@@ -16,6 +16,11 @@
 #
 # Scope: changelog.d/*.md (not README.md, which never ships) and CHANGELOG.md.
 #
+# Known limits, both rare in changelog text: a tag split across two lines
+# (`<span` then `class="x">`) is not seen, since the scan is line by line; and
+# a double-backtick code span (``x <t> y``) or an indented code block is not
+# treated as code, so a tag inside one is flagged (use single backticks).
+#
 # Usage: scripts/check-changelog-markup.sh [--root <dir>] [file ...] | --self-test
 # Exit 0 = clean, 1 = violation, nothing to scan, or self-test failure, 2 = usage.
 set -euo pipefail

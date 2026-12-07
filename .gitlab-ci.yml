@@ -4429,6 +4429,10 @@ broadcast-deferral:
 #   - Developer tooling (CLAUDE.md, .gitignore, scripts/, Makefile, *.sh)
 #   - Test files only (frontend/src/test/, backend/*/tests/)
 # To skip manually for a legitimate edge case, add the ~no-changelog label.
+#
+# First, on every MR and before any skip: scripts/check-changelog-markup.sh refuses a bare
+# HTML tag (<title>) in changelog.d/*.md or CHANGELOG.md, which GitLab renders as HTML in
+# the Release body (#2991).
 
 changelog-check:
   extends: .on-mr
