@@ -173,6 +173,8 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       auto_cancel:
         on_new_commit: none
+    # Topology variants experiment: an API-created pipeline on this one branch, with LOAD_TEST_ARMS set.
+    - if: '$CI_PIPELINE_SOURCE == "api" && $CI_COMMIT_BRANCH == "chore/nightly-load-test-variants" && $LOAD_TEST_ARMS'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'   # all feature work
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'        # main, post-merge
       auto_cancel:
@@ -896,6 +898,7 @@ lint-selftests-python:
         - scripts/fuzz_partitions.py
         - scripts/wait-for-main-pipeline.py
         - scripts/nightly_load_test.py
+        - scripts/load_test_topology.py
         - scripts/check_email_login_plan.py
         - backend/nightly-load-test-baseline.json
         # nightly_load_test.py's self-test checks its overview limit against this (#2429).
@@ -7053,6 +7056,12 @@ nightly-load-test:
     # the cap above plus the server's 4 waiters (analytics_admission.MAX_WAITERS), or no refusal is forced.
     LOAD_TEST_EXIT_CONCURRENT_OPENS: "8"
     LOAD_TEST_EXIT_ROUNDS: "3"
+    # Server topology variants for the exit-run load test (temporary experiment; see the comment
+    # at the top of scripts/load_test_topology.py). Empty: the normal exit run. A comma list of
+    # A, B, C, C-pinned runs those arms in this one job instead, restarting the server between
+    # arms; LOAD_TEST_EXIT_CONCURRENT_OPENS is then a list such as 1,2,4,8.
+    LOAD_TEST_ARMS: ""
+    LOAD_TEST_SWITCH_INTERVAL: "0.001"
     # One token per burst user (loadtest_exit_NN, members of the aged board), exit run only.
     VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR: "/tmp/visiban_load_test_exit_burst_tokens"
   before_script:
@@ -7092,7 +7101,7 @@ nightly-load-test:
       from boards.models import Board, BoardMembership
       from boards.management.commands._load_test_fixtures import LOAD_TEST_AGED_BOARD_NAME
       board = Board.objects.get(name=LOAD_TEST_AGED_BOARD_NAME)
-      n = int(os.environ['LOAD_TEST_EXIT_CONCURRENT_OPENS'])
+      n = max(int(x) for x in os.environ['LOAD_TEST_EXIT_CONCURRENT_OPENS'].split(','))
       for i in range(1, n + 1):
           name = 'loadtest_exit_%02d' % i
           user, created = get_user_model().objects.get_or_create(
@@ -7104,7 +7113,7 @@ nightly-load-test:
       print('exit-run burst users on the aged board:', n)
       "
         mkdir -p -m 700 "${VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR}"
-        for i in $(seq 1 "${LOAD_TEST_EXIT_CONCURRENT_OPENS}"); do
+        for i in $(seq 1 "$(echo "${LOAD_TEST_EXIT_CONCURRENT_OPENS}" | tr ',' '\n' | sort -n | tail -n 1)"); do
           u="loadtest_exit_$(printf '%02d' "${i}")"
           python manage.py provision_fuzz_token --username "${u}" --token-file "${VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR}/${u}" --set-random-password
         done
@@ -7189,6 +7198,22 @@ nightly-load-test:
       print(max(60, int(limit - 600 - used)))
       ")
         echo "exit run budget: ${EXIT_BUDGET_S}s before the job timeout"
+        if [ -n "${LOAD_TEST_ARMS}" ]; then
+          timeout "${EXIT_BUDGET_S}" python3 scripts/nightly_load_test.py \
+            --arms "${LOAD_TEST_ARMS}" \
+            --arms-concurrent-opens "${LOAD_TEST_EXIT_CONCURRENT_OPENS}" \
+            --exit-rounds "${LOAD_TEST_EXIT_ROUNDS}" \
+            --exit-max-concurrent "${LOAD_TEST_EXIT_MAX_CONCURRENT}" \
+            --analytics-token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" \
+            --token-file "${VISIBAN_LOAD_TEST_TOKEN_FILE}" \
+            --server-pid-file "${VISIBAN_LOAD_TEST_SERVER_PID_FILE}" \
+            --exit-burst-token-dir "${VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR}" \
+            --fixture-scale "${LOAD_TEST_SCALE}" \
+            --fixture-aged-generations "${LOAD_TEST_AGED_GENERATIONS}" \
+            --exit-server-log "${CI_PROJECT_DIR}/nightly-load-test-server.log" \
+            --exit-output nightly-load-test-exit-run.json
+          exit $?
+        fi
         timeout "${EXIT_BUDGET_S}" python3 scripts/nightly_load_test.py --exit-run \
           --base-url http://localhost:8000 \
           --analytics-token-file "${VISIBAN_LOAD_TEST_ANALYTICS_TOKEN_FILE}" \
@@ -7249,6 +7274,11 @@ nightly-load-test:
       - nightly-load-test-server.log
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $LOAD_TEST_SCHEDULE == "true"'
+    # Topology variants experiment: a pipeline created on this branch with LOAD_TEST_ARMS set
+    # starts at once; without it the job stays manual like on any other ref.
+    - if: '$CI_COMMIT_BRANCH == "chore/nightly-load-test-variants" && $LOAD_TEST_ARMS != null && $LOAD_TEST_ARMS != ""'
+      when: on_success
+      allow_failure: true
     - when: manual
       allow_failure: true
 

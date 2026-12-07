@@ -97,7 +97,9 @@ import math
 import os
 import re
 import statistics
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -105,6 +107,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+import load_test_topology as topo
 from _paths import PathEscapeError, cli_roots, resolve_within
 
 
@@ -845,8 +848,11 @@ def _gated_sample_card(cards):
     return gated[len(gated) // 2]
 
 
-def _overview_urls(base_url, board_id):
-    return [f"{base_url}/api/v1/boards/{board_id}/{path}?{_OVERVIEW_QUERY}" for path in _OVERVIEW_PATHS]
+def _overview_urls(base_url, board_id, analytics_base_url=None):
+    """The overview fan-out's URLs. With *analytics_base_url* they go there (topology arms C and
+    C-pinned: a second server process); every other request keeps using *base_url*."""
+    target = analytics_base_url.rstrip("/") if analytics_base_url else base_url
+    return [f"{target}/api/v1/boards/{board_id}/{path}?{_OVERVIEW_QUERY}" for path in _OVERVIEW_PATHS]
 
 
 # The documented busy refusal of the analytics concurrency limit: 503 with this code.
@@ -925,6 +931,124 @@ def _count_of(body):
     if isinstance(body, dict):
         return body.get("count") if "count" in body else len(body.get("results", []))
     return len(body) if isinstance(body, list) else None
+
+
+def _topology_self_test():
+    """Failures from the arm-selection, sitecustomize, process-spec and base-url routing checks."""
+    failures = []
+    if topo.parse_arms(None) != ["A"] or topo.parse_arms("") != ["A"]:
+        failures.append("topology: an unset LOAD_TEST_ARMS must select only arm A")
+    if topo.parse_arms("A, C ,B,C,C-pinned") != ["A", "C", "B", "C-pinned"]:
+        failures.append("topology: arms must keep their order and drop repeats")
+    for bad in ("D", "A,,B", "c"):
+        try:
+            topo.parse_arms(bad)
+            failures.append(f"topology: arm list {bad!r} must be rejected")
+        except ValueError:
+            pass
+    if topo.parse_opens("1,2,4,8") != [1, 2, 4, 8] or topo.parse_opens("8") != [8]:
+        failures.append("topology: concurrent-opens list parse")
+    for bad in ("0", "a", "1,,2", ""):
+        try:
+            topo.parse_opens(bad)
+            failures.append(f"topology: opens list {bad!r} must be rejected")
+        except ValueError:
+            pass
+    if topo.parse_switch_interval(None) != 0.001 or topo.parse_switch_interval("0.005") != 0.005:
+        failures.append("topology: switch interval default is 0.001 and the variable overrides it")
+
+    # sitecustomize: generated into a temp dir, and a fresh interpreter that has it on PYTHONPATH applies it.
+    with tempfile.TemporaryDirectory(prefix="spike-sitecustomize-selftest-") as d:
+        path, marker = topo.write_sitecustomize(d, 0.002)
+        env = dict(os.environ, PYTHONPATH=d)
+        out = subprocess.run([sys.executable, "-c", "import sys; print(sys.getswitchinterval())"],
+                             capture_output=True, text=True, env=env, timeout=60)
+        if out.stdout.strip() != "0.002" or topo.read_first_line(marker) != "0.002":
+            failures.append(f"topology: sitecustomize did not set the switch interval: {out.stdout!r} {out.stderr!r}")
+        if os.path.dirname(path) != d or "backend" in path:
+            failures.append("topology: sitecustomize must be written only to the temp dir")
+
+    sc = "/tmp/spike-sc"
+    a, b = (topo.server_specs(x, 1, 3, 0.001, sc, True) for x in ("A", "B"))
+    c, cp = (topo.server_specs(x, 1, 3, 0.001, sc, True) for x in ("C", "C-pinned"))
+    if len(a) != 1 or a[0]["port"] != 8000 or a[0]["pinned"] or a[0]["pythonpath_dir"]:
+        failures.append(f"topology: arm A must be today's single unpinned process: {a}")
+    if len(b) != 1 or b[0]["pythonpath_dir"] != sc:
+        failures.append("topology: arm B must be one process with the sitecustomize dir on PYTHONPATH")
+    if [(s["port"], s["max_concurrent"], s["pinned"]) for s in c] != [(8000, 1, False), (8001, 3, False)] \
+            or any(s["pythonpath_dir"] for s in c):
+        failures.append(f"topology: arm C must be 8000 + 8001 with its own cap, unpinned: {c}")
+    if [(s["port"], s["pinned"]) for s in cp] != [(8000, True), (8001, True)] \
+            or topo.daphne_argv(cp[1])[:3] != ["taskset", "-c", "0"] or topo.daphne_argv(c[1])[0] != "daphne":
+        failures.append(f"topology: C-pinned must pin both processes with taskset -c 0: {cp}")
+    try:
+        topo.server_specs("C-pinned", 1, 1, 0.001, sc, False)
+        failures.append("topology: C-pinned without taskset must not run unpinned under its name")
+    except RuntimeError:
+        pass
+    env_b = topo.server_env(b[0], {"PYTHONPATH": "/x"}, "2")
+    env_a = topo.server_env(a[0], {}, None)
+    if env_b["PYTHONPATH"] != sc + os.pathsep + "/x" or "PYTHONPATH" in env_a or env_a["DEBUG"] != "False" \
+            or "MALLOC_ARENA_MAX" in env_a or env_b["MALLOC_ARENA_MAX"] != "2":
+        failures.append("topology: server_env PYTHONPATH/DEBUG/MALLOC_ARENA_MAX")
+
+    # Routing: only _OVERVIEW_PATHS go to the analytics base URL.
+    urls = _overview_urls("http://main", 7, "http://ana/")
+    if len(urls) != len(_OVERVIEW_PATHS) or not all(u.startswith("http://ana/api/v1/boards/7/") for u in urls):
+        failures.append(f"topology: overview URLs must all go to the analytics base URL: {urls}")
+    if _overview_urls("http://main", 7) != _overview_urls("http://main", 7, None) \
+            or not all(u.startswith("http://main/") for u in _overview_urls("http://main", 7)):
+        failures.append("topology: without --analytics-base-url the overview URLs stay on the base URL")
+    for path in _OVERVIEW_PATHS:
+        if topo.route_base_url(path, _OVERVIEW_PATHS, "http://main", "http://ana") != "http://ana":
+            failures.append(f"topology: {path} must route to the analytics base URL")
+    for path in ("notifications/unread-count/", "full/", "metrics/wip-age/"):
+        if topo.route_base_url(path, _OVERVIEW_PATHS, "http://main", "http://ana") != "http://main":
+            failures.append(f"topology: {path} must stay on the main base URL")
+
+    # _concurrent_overview end to end with a recording stand-in: opens -> analytics URL, poller -> main URL.
+    seen = {"overview": [], "poller": []}
+
+    class _Resp:
+        status_code, headers, content = 200, {}, b"x"
+
+        def json(self):
+            return {}
+
+    class _Sess:
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, timeout=None):
+            seen["overview"].append(url)
+            return _Resp()
+
+    real_session, real_poller = requests.Session, _unread_poller
+    try:
+        requests.Session = _Sess
+        globals()["_unread_poller"] = lambda base, headers, stop, samples, errors: seen["poller"].append(base)
+        _concurrent_overview("http://main", [{}, {}], {}, 7, 1, "http://ana")
+    finally:
+        requests.Session = real_session
+        globals()["_unread_poller"] = real_poller
+    if len(seen["overview"]) != 2 or not all(u.startswith("http://ana/") for u in seen["overview"]) \
+            or seen["poller"] != ["http://main"]:
+        failures.append(f"topology: burst opens must hit the analytics URL and unread-count the main one: {seen}")
+
+    table = topo.summary_lines({"A": {"by_opens": {"8": {"unread_p95_ms": 90.0, "unread_samples": 25,
+                                                          "overview_p95_ms": 1000.0}}},
+                                "C": {"by_opens": {"8": {"unread_p95_ms": 40.0, "unread_samples": 10,
+                                                          "overview_p95_ms": 1500.0}}},
+                                "C-pinned": {"skipped": "taskset is not installed"}}, EXIT_MIN_UNREAD_SAMPLES, 8)
+    text = "\n".join(table)
+    if "1.50x" not in text or "NO" not in text or "skipped: taskset" not in text:
+        failures.append(f"topology: summary table must show the ratio to A, the sample check and skips: {text}")
+    return failures
 
 
 def _self_test():
@@ -2365,6 +2489,9 @@ def _self_test():
         if _parse_host_cpu_ticks(_bad) is not None:
             failures.append(f"_parse_host_cpu_ticks({_bad!r}) must be None")
 
+    # Server topology arms (temporary experiment): arm selection, sitecustomize, process specs, routing.
+    failures.extend(_topology_self_test())
+
     if failures:
         print("SELF-TEST FAILED:", file=sys.stderr)
         for f in failures:
@@ -3211,7 +3338,7 @@ def _unread_poller(base_url, headers, stop, samples, errors):
             stop.wait(0.25)
 
 
-def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds):
+def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds, analytics_base_url=None):
     """Open the overview once per entry of *burst_headers*, all at once, *rounds* times, timing unread-count meanwhile.
 
     Each open runs with its own headers, one distinct user each, so the server's per-user limit
@@ -3221,7 +3348,7 @@ def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds
     error. Returns (outcomes, unread_samples, unread_errors, payload_bytes_of_largest_ok); each
     outcome is (classification, elapsed_s or None for a stall, round).
     """
-    url = _overview_urls(base_url, board_id)[0]  # metrics/overview/
+    url = _overview_urls(base_url, board_id, analytics_base_url)[0]  # metrics/overview/
     outcomes, lock = [], threading.Lock()
     largest = [0]
 
@@ -3538,7 +3665,8 @@ def run_exit(args):
 
     ops = _ExitOps(
         session, base_url, board["id"], peak_of,
-        concurrent=lambda: _concurrent_overview(base_url, burst_headers, poll_headers, board["id"], args.exit_rounds),
+        concurrent=lambda: _concurrent_overview(base_url, burst_headers, poll_headers, board["id"], args.exit_rounds,
+                                             args.analytics_base_url),
         alive=lambda: _server_alive(base_url),
         iterations=args.aged_iterations, warmup=args.aged_warmup,
         declared=_exit_declared(args),
@@ -3577,6 +3705,134 @@ def run_exit(args):
         return 1
     print("\nAll exit-run bars met.")
     return 0
+
+
+# ─── Server topology arms (temporary experiment) ──────────────────────────────
+# Variables and arms are described at the top of scripts/load_test_topology.py. One job seeds once;
+# this runs each selected arm in turn, restarting the server process(es) between arms, and records
+# unread-count p95 and the Overview p95 at each concurrent-open count, plus peak RSS per server PID.
+_ARMS_IDLE_UNREAD_SAMPLES = 20
+_ARMS_IDLE_OVERVIEW_SAMPLES = 5
+
+
+def _p95_or_none(samples):
+    return round(_percentile(samples, 95), 1) if samples else None
+
+
+def _arm_stop_all(args):
+    for path in (args.server_pid_file, args.server_pid_file + ".analytics"):
+        pid = topo.read_first_line(path)
+        if pid and pid.isdigit():
+            topo.stop_pid(int(pid))
+            os.remove(path)
+
+
+def _measure_arm(arm, args, ctx):
+    """Start *arm*'s server(s), measure, return its record. The caller stops the servers."""
+    main_max = args.exit_max_concurrent
+    second_max = int(os.environ.get("LOAD_TEST_SECOND_MAX_CONCURRENT") or main_max)
+    specs = topo.server_specs(arm, main_max, second_max, ctx["interval"], ctx["sitecustomize_dir"], topo.have_taskset())
+    pid_files = {"main": args.server_pid_file, "analytics": args.server_pid_file + ".analytics"}
+    for spec in specs:
+        env = topo.server_env(spec, os.environ, os.environ.get("LOAD_TEST_EXIT_MALLOC_ARENA_MAX", "2"))
+        topo.start_server(spec, args.arms_server_cwd, env, ctx["server_log"], pid_files[spec["name"]])
+    urls = {spec["name"]: f"http://localhost:{spec['port']}" for spec in specs}
+    for url in urls.values():
+        _wait_for_url(f"{url}/api/health/liveness/", timeout=args.startup_timeout)
+    base_url = urls["main"]
+    analytics_url = urls.get("analytics")
+    ov_base = analytics_url or base_url
+    mems = {name: _ServerMemory.from_pid_file(pid_files[name]) for name in urls}
+    record = {"servers": {s["name"]: {"port": s["port"], "analytics_max_concurrent": s["max_concurrent"],
+                                       "pinned_to_core_0": s["pinned"], "pid": mems[s["name"]].pid} for s in specs},
+              "by_opens": {}, "peak_rss_mb": {}}
+    if arm == "B":
+        record["switch_interval"] = ctx["interval"]
+        record["switch_interval_applied"] = topo.read_first_line(ctx["marker"])
+    with requests.Session() as finder:
+        finder.headers.update(ctx["owner_headers"])
+        board = _find_board(finder, base_url, args.aged_board_name)["id"]
+    overview_url = _overview_urls(base_url, board, analytics_url)[0]
+    with requests.Session() as plain:
+        plain.headers.update(ctx["poll_headers"])
+        with requests.Session() as owner:
+            owner.headers.update(ctx["owner_headers"])
+            owner.get(overview_url, timeout=EXIT_STALL_SECONDS)  # warm-up, not recorded
+            record["idle_unread_p95_ms"] = _p95_or_none(
+                _time_requests(plain, base_url + _EXIT_UNREAD_URL, _ARMS_IDLE_UNREAD_SAMPLES, 3, timeout=30))
+            record["idle_overview_p95_ms"] = _p95_or_none(
+                _time_requests(owner, overview_url, _ARMS_IDLE_OVERVIEW_SAMPLES, 0, timeout=EXIT_READ_TIMEOUT_SECONDS))
+    for n in ctx["opens"]:
+        burst = [ctx["burst_headers"][i % len(ctx["burst_headers"])] for i in range(n)]
+        for mem in mems.values():
+            if mem.enabled:
+                mem.reset_peak()
+        outcomes, unread, unread_errors, _big = _concurrent_overview(
+            base_url, burst, ctx["poll_headers"], board, args.exit_rounds, analytics_url)
+        ok_ms = [o[1] * 1000 for o in outcomes if o[0] == "ok" and o[1] is not None]
+        record["by_opens"][str(n)] = {
+            "unread_p95_ms": _p95_or_none(unread), "unread_samples": len(unread), "unread_errors": len(unread_errors),
+            "overview_p95_ms": _p95_or_none(ok_ms), "overview_ok_samples": len(ok_ms),
+            "responses": dict(Counter(o[0] for o in outcomes)),
+        }
+        for name, mem in mems.items():
+            if mem.enabled:
+                hwm = mem.read()["hwm_mb"]
+                record["peak_rss_mb"][name] = round(max(record["peak_rss_mb"].get(name, 0), hwm), 1)
+        print(f"  arm {arm}, {n} opens: {record['by_opens'][str(n)]}", flush=True)
+    return record
+
+
+def run_arms(args):
+    """Seed-once, restart-per-arm topology comparison. Returns the process exit code."""
+    arms = topo.parse_arms(args.arms)
+    opens = topo.parse_opens(args.arms_concurrent_opens)
+    for flag, value in (("--analytics-token-file", args.analytics_token_file), ("--server-pid-file", args.server_pid_file),
+                        ("--token-file", args.token_file), ("--exit-burst-token-dir", args.exit_burst_token_dir)):
+        if not value:
+            raise RuntimeError(f"--arms needs {flag}.")
+    owner_headers = {"Authorization": f"Token {_read_token(args.analytics_token_file)}"}
+    poll_headers = {"Authorization": f"Token {_read_token(args.token_file)}"}
+    burst_dir = resolve_within(cli_roots(), args.exit_burst_token_dir)
+    tokens = [_read_token(os.path.join(burst_dir, name)) for name in sorted(os.listdir(burst_dir))]
+    if not tokens:
+        raise RuntimeError(f"--exit-burst-token-dir {args.exit_burst_token_dir} holds no token files.")
+    burst_headers = [{"Authorization": f"Token {t}"} for t in tokens]
+    interval = topo.parse_switch_interval(os.environ.get("LOAD_TEST_SWITCH_INTERVAL"))
+    out_path = resolve_within(cli_roots(), args.exit_output)
+    result = {"selected_arms": arms, "concurrent_opens": opens, "rounds": args.exit_rounds,
+              "switch_interval": interval, "runner": topo.runner_facts(), "arms": {}}
+    body = {"mode": "exit-run", "measured_at": datetime.now(timezone.utc).isoformat(), "complete": False,
+            "fixture_declared": _exit_declared(args), "topology_arms": result}
+    _write_json_atomic(out_path, body)
+    _arm_stop_all(args)  # the job's own server from before_script; every arm starts its own
+    failed = False
+    with tempfile.TemporaryDirectory(prefix="spike-sitecustomize-") as sc_dir:
+        _, marker = topo.write_sitecustomize(sc_dir, interval)
+        ctx = {"interval": interval, "sitecustomize_dir": sc_dir, "marker": marker, "opens": opens,
+               "owner_headers": owner_headers, "poll_headers": poll_headers, "burst_headers": burst_headers,
+               "server_log": args.exit_server_log or "nightly-load-test-server.log"}
+        for arm in arms:
+            print(f"\nARM {arm}", flush=True)
+            try:
+                if arm == "C-pinned" and not topo.have_taskset():
+                    result["arms"][arm] = {"skipped": "taskset is not installed on this runner"}
+                    continue
+                result["arms"][arm] = _measure_arm(arm, args, ctx)
+            except Exception as exc:  # noqa: BLE001 -- recorded in the artifact; the other arms still run
+                failed = True
+                result["arms"][arm] = {"error": f"{type(exc).__name__}: {exc}"}
+            finally:
+                _arm_stop_all(args)
+                _write_json_atomic(out_path, body)
+    body["complete"] = True
+    _write_json_atomic(out_path, body)
+    print("")
+    for n in opens:
+        for line in topo.summary_lines(result["arms"], EXIT_MIN_UNREAD_SAMPLES, n):
+            print(line)
+    print(f"Wrote topology-arm results to {out_path}")
+    return 1 if failed else 0
 
 
 def run(args):
@@ -3960,6 +4216,16 @@ def main():
                         help="The exit-run server's ANALYTICS_MAX_MOVEMENTS (default 150000, the shipped value): "
                              "a 422 analytics_too_large on the overview open passes as an expected refusal only "
                              "when the board's movement count is over it (#2622).")
+    parser.add_argument("--analytics-base-url", default=None,
+                        help="Temporary (topology arms): send ONLY the overview/analytics requests (_OVERVIEW_PATHS) "
+                             "of the concurrent burst here; everything else uses --base-url.")
+    parser.add_argument("--arms", default=None,
+                        help="Temporary: comma list of server-topology arms (A,B,C,C-pinned) to run in one job; "
+                             "see scripts/load_test_topology.py. Unset: the normal exit run.")
+    parser.add_argument("--arms-concurrent-opens", default="1,2,4,8",
+                        help="With --arms: comma list of concurrent overview open counts to measure.")
+    parser.add_argument("--arms-server-cwd", default="backend",
+                        help="With --arms: directory the servers are started from (the Django project).")
     parser.add_argument(
         "--measure-only",
         action="store_true",
@@ -3977,6 +4243,13 @@ def main():
 
     if args.self_test:
         sys.exit(_self_test())
+
+    if args.arms:
+        try:
+            sys.exit(run_arms(args))
+        except (RuntimeError, ValueError, requests.exceptions.RequestException, OSError, PathEscapeError) as exc:
+            print(f"\nFAIL: {exc}", file=sys.stderr)
+            sys.exit(1)
 
     if not args.token_file and not args.exit_run:
         print("FAIL: --token-file is required (unless --self-test or --exit-run).", file=sys.stderr)
