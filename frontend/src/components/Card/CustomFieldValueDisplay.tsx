@@ -4,6 +4,7 @@ import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
+import BandFieldReveal from "./BandFieldReveal";
 
 interface Props {
   definition: FieldDefinitionShape;
@@ -119,15 +120,12 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // (#2271) has room, so a value gets max-w-full and 20 characters rather than 16.
     // overflow-hidden is a backstop, not the truncation mechanism: every child
     // keeps min-w-0 + truncate, and py-0.5 must stay >= the 2px focus ring.
-    return (
-      <span
-        className={`inline-flex items-center gap-1 min-w-0 max-w-full ${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`}
-        title={
-          adminOnly
-            ? `${definition.name}: ${displayText} · Only board admins can see this`
-            : `${definition.name}: ${displayText}`
-        }
-      >
+    const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
+    const fullTitle = adminOnly
+      ? `${definition.name}: ${displayText} · Only board admins can see this`
+      : `${definition.name}: ${displayText}`;
+    const pair = (
+      <>
         {adminOnly && <AdminOnlyFieldGlyph />}
         {dot}
         {hideName && definition.field_type !== "checkbox" ? (
@@ -150,6 +148,21 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
             {bandText(20)}
           </span>
         )}
+      </>
+    );
+    // #2943: the one-line lane band (singleLine, not full) reveals a clipped value, or a hidden field
+    // name, on hover, focus and tap; `title` alone reaches neither keyboard nor touch.
+    if (band && singleLine && !wrapFull) {
+      const staticClip = (!isUrl && !multiEntries && bandText(20) !== displayText) || (!!multiEntries && multiEntries.length > 3);
+      return (
+        <BandFieldReveal content={fullTitle} staticClip={staticClip} always={!!hideName && definition.field_type !== "checkbox"} className={spanClass}>
+          {pair}
+        </BandFieldReveal>
+      );
+    }
+    return (
+      <span className={spanClass} title={fullTitle}>
+        {pair}
       </span>
     );
   }

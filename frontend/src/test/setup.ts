@@ -1,5 +1,13 @@
 import '@testing-library/jest-dom'
+import { afterEach } from 'vitest'
 import { configure } from '@testing-library/react'
+
+// A lane's Details open state is remembered per device (#2936); forget it between tests so one test's
+// open Details never reaches the next.
+afterEach(() => {
+  if (typeof localStorage === 'undefined') return
+  for (const key of Object.keys(localStorage)) if (key.endsWith(':lane-details-open')) localStorage.removeItem(key)
+})
 
 // useConfirmAnnouncement (#1435) keeps one hidden live region on document.body
 // that repeats each open inline-confirm prompt's text. Text queries would see

@@ -244,13 +244,13 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
   })
 
-  it('the name stays on one line and never breaks mid-word; the full name is the accessible name and the title', () => {
+  it('the name stays on one line and never breaks mid-word; the full name is the accessible name, with no native title beside the tooltip (#2939)', () => {
     const long = { ...column, name: 'Prospecting and qualification' }
     renderHeader({ column: long })
     const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
     expect(nameBtn.className).toContain('truncate')
     expect(nameBtn.className).not.toContain('break-words')
-    expect(nameBtn).toHaveAttribute('title', 'Prospecting and qualification (click to rename)')
+    expect(nameBtn).not.toHaveAttribute('title')
   })
 
   it('#2926 — focus shows the full name and stats in a tooltip (replacing the #2646 wrap); the line never wraps', async () => {
@@ -297,11 +297,12 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(chevron.className).not.toContain('before:')
   })
 
-  it('a non-admin name truncates too and carries the full name as its title', () => {
+  it('a non-admin name truncates too; the tooltip, not a native title, carries the full name (#2939)', () => {
     renderHeader({ isAdmin: false })
     const name = screen.getByText('Backlog')
     expect(name.className).toContain('truncate')
-    expect(name).toHaveAttribute('title', 'Backlog')
+    expect(name).not.toHaveAttribute('title')
+    expect(name).toHaveAttribute('tabindex', '0')
   })
 })
 

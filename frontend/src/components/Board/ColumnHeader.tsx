@@ -366,7 +366,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
-                title={`${column.name} (click to rename)`}
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
               >
                 {column.name}
@@ -381,7 +380,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
                 className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-5 rounded truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                title={column.name}
               >
                 {column.name}
               </span>
