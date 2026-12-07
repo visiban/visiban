@@ -3255,6 +3255,37 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     await act(async () => { finish([col(11), col(10), col(12)]); await pending })
   })
 
+  // #2964: BoardView inserts a column at a position by calling addColumn and then reorderColumns in the
+  // same tick. The rollback must not drop the column the add just put on the board.
+  it('a failed reorder right after an insert keeps the new column on the board (#2964)', async () => {
+    mockReorderColumns.mockRejectedValueOnce({ response: { status: 500 } })
+    const { result } = await renderBoard(twoByTwo())
+    let pending!: Promise<void>
+    act(() => {
+      result.current.addColumn(col(12, { name: 'Inserted' }))
+      pending = result.current.reorderColumns([10, 12, 11])
+    })
+    await act(async () => { await pending })
+    expect(colIds(result.current.board)).toContain(12)
+    // The order rolls back; the column the server created stays (at the end, where the create put it).
+    expect(colIds(result.current.board)).toEqual([10, 11, 12])
+  })
+
+  it('a failed reorder keeps a column that arrived and an edit that landed while it was in flight (#2964)', async () => {
+    let fail!: (e: unknown) => void
+    mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))
+    const { result } = await renderBoard(twoByTwo())
+    let pending!: Promise<void>
+    act(() => { pending = result.current.reorderColumns([11, 10]) })
+    act(() => {
+      result.current.addColumn(col(12, { name: 'From a teammate' }))
+      result.current.updateColumn(col(10, { name: 'Renamed meanwhile' }))
+    })
+    await act(async () => { fail({ response: { status: 500 } }); await pending })
+    expect(colIds(result.current.board)).toEqual([10, 11, 12])
+    expect(result.current.board!.columns[0].name).toBe('Renamed meanwhile')
+  })
+
   it('a failed column reorder is not replayed over the snapshot', async () => {
     let fail!: (e: unknown) => void
     mockReorderColumns.mockReturnValueOnce(new Promise<Column[]>((_res, rej) => { fail = rej }))

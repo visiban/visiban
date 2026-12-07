@@ -291,15 +291,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           e.stopPropagation();
           toggleCommitment(e.currentTarget);
         }}
-        // Space must open it too, but the board's Space-to-pan (useBoardPan) cancels a native button's Space
-        // on keydown. So the button owns Space: keydown is swallowed (no native press, no double toggle)
-        // and keyup toggles, like a native button's Space.
-        onKeyDown={(e) => { if (e.key === " ") e.preventDefault(); }}
-        onKeyUp={(e) => {
-          if (e.key !== " ") return;
-          e.preventDefault();
-          toggleCommitment(e.currentTarget);
-        }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={`${compact ? "relative z-[1] -ml-3 justify-end" : "-my-0.5 justify-center"} shrink-0 w-6 h-6 flex items-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
       >
