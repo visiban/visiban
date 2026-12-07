@@ -165,7 +165,7 @@ Rows, top to bottom, at Comfortable density:
 | Due soon | neutral | flag icon, "Due in 3 days", secondary text |
 | On track | neutral | none |
 
-Overdue is the only state with a colored border. Stale and due-soon thresholds are the existing ones.
+Overdue is the only state with a colored border. Stale and due-soon thresholds are the existing ones. The aging tint draws no ring at any stage (#2911, owner ruling 2026-12-06, reversing the 3x inset ring #2892 had kept): a stale card at 3x read as overdue. When a card 2x or more past its stale threshold leads with Overdue, Due soon or Blocked, its status line ends `· Stale 43d` (`Due in 2 days · Stale 43d`; Dense `· 43d` with sr-only "Stale "), with no extra row and no new glyph.
 
 **Density:** Standard shows the title on up to two lines (#2906), then the status line and pinned fields on one row. Dense is a single row: title, short status ("39d"), first pinned field.
 

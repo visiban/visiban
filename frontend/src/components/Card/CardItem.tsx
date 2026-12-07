@@ -38,7 +38,7 @@ import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates } from
 import { isDimensionField, trackStateLabel, type CardTrackState } from "../../utils/stages";
 import { activeDueDate } from "../../utils/plannedFields";
 import { useCardSections, useWeightLimitActive } from "../Board/cardSections";
-import { buildAttention, secondaryLabel } from "../../utils/cardAttention";
+import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../../utils/cardAttention";
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
@@ -631,6 +631,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     now: urgencyNow,
   });
   const lead = attention.lead;
+  // #2911: a card 2x or more past its stale threshold whose lead is overdue, due soon or blocked says so on that
+  // same line (`Due in 2 days · Stale 43d`); the 3x inset ring that used to stand in for it is gone. Never in the
+  // compact layout, whose AgingCue meter already carries the stale rung (one stale signal per card).
+  const callout = compact ? null : staleCallout(lead, aging, card.is_stale && !inDoneColumn);
   // The footer date is dropped when the lead already carries it.
   const dueAlreadyInUrgency = lead?.kind === "overdue" || lead?.kind === "due-soon";
   const staleBadgeShown = !compact && (lead?.kind === "stale" || attention.secondary.some((x) => x.kind === "stale"));
@@ -783,11 +787,28 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     </span>
   ) : null;
   // The lead, as words (#2892): the one place the status shows at every tier.
+  // Outside the lead's own node: the blocked indicator is role="img", which would swallow the callout's words.
+  const calloutNode = callout ? (
+    <span
+      data-testid="card-stale-callout"
+      className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${staleBadgeToneClass(aging.stage)}`}
+      title={agingTooltip ?? callout.text}
+    >
+      <span aria-hidden="true">·</span>
+      {oneRow ? (
+        <span>
+          <span className="sr-only">{callout.srPrefix}</span>
+          {callout.shortText}
+        </span>
+      ) : (
+        <span>{callout.text}</span>
+      )}
+    </span>
+  ) : null;
   const leadNode = (_short: boolean): React.ReactNode => {
     if (!lead) return null;
-    if (lead.kind === "blocked") return blockedNode;
-    if (lead.kind === "entry") return entryNode;
-    return statusNode;
+    const node = lead.kind === "blocked" ? blockedNode : lead.kind === "entry" ? entryNode : statusNode;
+    return calloutNode ? <>{node}{calloutNode}</> : node;
   };
   // Secondary signals mark their home slot by glyph only, with sr-only words (#2892).
   const secondaryGlyph = (kind: "overdue" | "due-soon" | "stale" | "entry", withSr = true) => {
@@ -800,7 +821,11 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       </span>
     );
   };
-  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).map((k) => secondaryGlyph(k));
+  // With a stale callout on the lead line the one-row faces drop the stale clock that would follow it: the callout
+  // already says it, in words. The full faces keep the footer clock as the secondary marker (#2911).
+  const secondaryGlyphs = (["overdue", "due-soon", "stale", "entry"] as const).filter((k) => !(callout && k === "stale")).map((k) => secondaryGlyph(k));
+  // Secondary signals in words (sr text and the summary), minus a stale one the callout already spoke.
+  const secondaryWords = callout ? attention.secondary.filter((x) => x.kind !== "stale") : attention.secondary;
   const weightNode = showWeight ? (
     <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`} data-testid="card-weight">
       <span className="sr-only">Weight </span>{card.weight}
@@ -1477,7 +1502,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
         {/* Slot 3, attention (#2892): the one lead signal, glyph + word + reason; empty when nothing needs attention. Names and reasons wrap. */}
         {fullFace && lead && (
-          <div data-testid="card-status-row" className={`mt-1.5 flex items-start min-w-0${metaClass ? ` ${metaClass}` : ""}`}>
+          <div data-testid="card-status-row" className={`mt-1.5 flex items-start min-w-0${callout ? " flex-wrap gap-x-1" : ""}${metaClass ? ` ${metaClass}` : ""}`}>
             {leadNode(false)}
           </div>
         )}
@@ -1520,8 +1545,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             </div>
             {/* Every secondary signal is carried in words whatever its home slot shows (#2892 ux-review): the
                 Due date section may be off, and planned or entry signals have no glyph home on the full faces. */}
-            {attention.secondary.length > 0 && (
-              <span className="sr-only" data-testid="card-secondary-sr">{attention.secondary.map((x) => secondaryLabel(x)).join(". ")}</span>
+            {secondaryWords.length > 0 && (
+              <span className="sr-only" data-testid="card-secondary-sr">{secondaryWords.map((x) => secondaryLabel(x)).join(". ")}</span>
             )}
           </div>
         )}
@@ -1549,7 +1574,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         stalenessDays={staleness_threshold_days}
         // Every signal in words: the lead as the face says it; a secondary one through `secondaryLabel` without
         // "Also", plus its own text when that adds a date or count ("Overdue · Jan 15").
-        signals={lead ? [lead.text, ...attention.secondary.map((x) => {
+        // #2911: the lead's stale callout is a signal too ("Due in 2 days · Stale 43d").
+        signals={lead ? [leadLineText(lead, callout), ...secondaryWords.map((x) => {
           const w = secondaryLabel(x).replace(/^Also /, "");
           const words = w.charAt(0).toUpperCase() + w.slice(1);
           return x.text.toLowerCase().startsWith(w.toLowerCase()) ? x.text : words.includes(x.text) ? words : `${words} · ${x.text}`;

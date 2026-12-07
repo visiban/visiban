@@ -110,6 +110,42 @@ export function secondaryLabel(signal: AttentionSignal): string {
   }
 }
 
+/** The leads a stale callout may join: the ones that outrank stale and are not about the planned date. */
+const CALLOUT_LEADS: ReadonlySet<AttentionKind> = new Set(["blocked", "overdue", "due-soon"]);
+
+export interface StaleCallout {
+  /** Comfortable and Standard: `Stale 43d`, drawn after the lead as `· Stale 43d`. */
+  text: string;
+  /** Dense and compact: `43d`. */
+  shortText: string;
+  /** Screen-reader word before the short form. */
+  srPrefix: string;
+}
+
+/**
+ * #2911: the trailing `· Stale Nd` on the lead line. A card can be very stale and
+ * still lead with Overdue, Due soon or Blocked; the 3x inset ring used to be the
+ * only face cue for that, and it made a stale card look overdue. The ring is gone,
+ * so the age joins the lead line instead, from 2x the threshold up (below 2x the
+ * tint and the AgingCue meter carry it). `serverStale` (`card.is_stale`) must
+ * agree, as for the Stale badge, because the stage is client-computed.
+ */
+export function staleCallout(
+  lead: AttentionSignal | null,
+  aging: { stage: string; idleDays: number },
+  serverStale: boolean,
+): StaleCallout | null {
+  if (!lead || !CALLOUT_LEADS.has(lead.kind) || !serverStale) return null;
+  if (aging.stage !== "stale2x" && aging.stage !== "stale3x") return null;
+  const d = Math.max(0, aging.idleDays);
+  return { text: `Stale ${d}d`, shortText: `${d}d`, srPrefix: "Stale " };
+}
+
+/** The whole lead line as words, callout included (`Due in 2 days · Stale 43d`). */
+export function leadLineText(lead: AttentionSignal, callout: StaleCallout | null): string {
+  return callout ? `${lead.text} · ${callout.text}` : lead.text;
+}
+
 export interface Attention {
   lead: AttentionSignal | null;
   secondary: AttentionSignal[];

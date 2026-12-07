@@ -8,7 +8,7 @@
  * | `warning`  | warning point ≤ ratio < 1.0      | yellow |
  * | `stale`    | 1.0 ≤ ratio < 2.0                | orange |
  * | `stale2x`  | 2.0 ≤ ratio < 3.0                | red    |
- * | `stale3x`  | ratio ≥ 3.0                      | maroon + ring |
+ * | `stale3x`  | ratio ≥ 3.0                      | deep red |
  *
  * Every lower bound is inclusive: a card exactly at an edge is in the higher
  * stage. The multiples are fixed on purpose (no board setting) until the fixed
@@ -21,7 +21,9 @@
  * Color is not the only signal (WCAG 1.4.1): the card's badge and its
  * hover/keyboard-focus tooltip state the idle days, the `AgingCue` meter marks
  * every tinted stage by shape where the badge is absent (#1843, #1863), and
- * the 3x stage adds an inset ring. The body-opacity step (100 → 90 → 85) is
+ * from 2x a `· Stale Nd` callout joins an overdue, due-soon or blocked lead
+ * line (#2911). No stage draws a ring or border: a red outline means overdue
+ * only (#2911 reversed the 3x inset ring). The body-opacity step (100 → 90 → 85) is
  * a weak supplementary cue only; 1–2x vs 2–3x share opacity-85 and differ by
  * hue and text.
  */
@@ -71,11 +73,8 @@ export const AGING_STAGE_CLASSES: Record<AgingStage, { overlayClass: string | nu
   warning: { overlayClass: "absolute inset-0 rounded-md pointer-events-none bg-warning-emphasis/10", bodyOpacityClass: "opacity-90", metaClass: "card-aging-meta" },
   stale: { overlayClass: "absolute inset-0 rounded-md pointer-events-none bg-stale-tint/15", bodyOpacityClass: "opacity-85", metaClass: "card-aging-meta" },
   stale2x: { overlayClass: "absolute inset-0 rounded-md pointer-events-none bg-danger/15", bodyOpacityClass: "opacity-85", metaClass: "card-aging-meta" },
-  stale3x: {
-    overlayClass: "absolute inset-0 rounded-md pointer-events-none bg-stale-severe/20 ring-2 ring-inset ring-stale-severe",
-    bodyOpacityClass: "opacity-85",
-    metaClass: "card-aging-meta",
-  },
+  // #2911: no inset ring at 3x; the only red outline on a card is the overdue border.
+  stale3x: { overlayClass: "absolute inset-0 rounded-md pointer-events-none bg-stale-severe/20", bodyOpacityClass: "opacity-85", metaClass: "card-aging-meta" },
 };
 
 /**

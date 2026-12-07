@@ -154,14 +154,27 @@ describe('card aging ramp contrast (#1841)', () => {
     expect(ratio(blend(rgbOf(lightBlock, 'warning-on-tint'), tint, opacity), tint)).toBeLessThan(4.5)
   })
 
+  // #2911: the 3x inset ring is gone (a red outline means overdue only), so its ring-vs-fill pin is retired. The
+  // stage's non-color cues are now the AgingCue meter and the `· Stale Nd` callout on the lead line, whose tone is
+  // `staleBadgeToneClass` (danger-on-tint from 2x). Pin that tone on both red stages, inside the card body's opacity.
+  it('no stage draws a ring', () => {
+    for (const stage of ['warning', 'stale', 'stale2x', 'stale3x'] as const) {
+      expect(AGING_STAGE_CLASSES[stage].overlayClass).not.toMatch(/\bring-/)
+    }
+  })
+
   it.each([
-    ['dark', darkBlock, 3.2],
-    ['light', lightBlock, 6.9],
-  ])('%s theme: the 3x inset ring holds >= 3:1 against its own fill', (_n, block, pinned) => {
-    const sev = rgbOf(block, 'stale-severe')
-    const r = ratio(sev, blend(sev, rgbOf(block, 'surface'), parse('stale3x').alpha))
-    expect(r).toBeGreaterThanOrEqual(3)
-    expect(r).toBeGreaterThanOrEqual(pinned)
+    ['stale2x', 4.97, 5.06],
+    ['stale3x', 5.08, 4.55],
+  ] as const)('%s: the stale callout tone holds >= 4.5:1 in both themes', (stage, darkPin, lightPin) => {
+    expect(staleBadgeToneClass(stage)).toBe('text-danger-on-tint')
+    const { hue, alpha, opacity } = parse(stage)
+    const at = (block: typeof darkBlock) => {
+      const tint = blend(rgbOf(block, hue), rgbOf(block, 'surface'), alpha)
+      return ratio(blend(rgbOf(block, 'danger-on-tint'), tint, opacity), tint)
+    }
+    expect(at(darkBlock)).toBeCloseTo(darkPin, 2)
+    expect(at(lightBlock)).toBeCloseTo(lightPin, 2)
   })
 
   // #1863: the warning stage's AgingCue is a hollow bar in text-warning-on-tint inside the

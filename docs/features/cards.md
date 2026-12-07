@@ -24,7 +24,7 @@ A board admin chooses one of three layouts in **Board Settings → Display → C
 
 **Pinned fields never show a cut-off value.** In a narrow column a pinned field's name shortens first; if the value itself does not fit (a long text, or a value that would read as a wrong number such as `$4` for $4,250), the field moves into the `+N` after the chips. Hover `+N` to read every hidden field in full; a screen reader hears them too. At Dense, a field too wide for its slot is left off the row and is read out by a screen reader.
 
-**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable and Standard it is the card's one lead line under the title; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. The card face no longer shows a "Just moved" badge.
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable and Standard it is the card's one lead line under the title; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. When a card is also 2× or more past the stale threshold but Overdue, Due soon or Blocked leads, the idle days join the same line: *Due in 2 days · Stale 43d* (Dense: *Due soon · 43d*). A stale card never gets a red border, however long it has been idle. The card face no longer shows a "Just moved" badge.
 
 ### Show chips
 
