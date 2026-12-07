@@ -91,3 +91,34 @@ def record_swimlane_enforcement_change(*, swimlane, actor, old_value):
         setting=f"swimlane:{swimlane.uid}:limit_enforcement",
         old_value=_as_text(old_value), new_value=_as_text(swimlane.limit_enforcement),
     )
+
+
+def record_commitment_column_lost(*, board_id, column, actor, skip_if_done=False):
+    """Record that the commitment column stopped counting as one (#2968).
+
+    Deleting the commitment column or marking it done leaves the stored uid
+    untouched but makes it read as unset (``committed_column_uids``), so cycle
+    time and age are measured against the ADR default from then on. No board
+    field changes, so ``record_board_setting_changes`` never fires; this writes
+    the effective change, old uid to null. Call under the board lock, in the
+    same transaction as the column write. Returns None when ``column`` is not
+    the board's commitment column.
+
+    ``skip_if_done`` is for the delete paths: a column already done read as
+    unset before the delete, so marking it done recorded the loss and a second
+    row for the delete would count one effective change twice. The mark-done
+    and board-move paths leave it off (the instance is already done when they
+    call, or the loss is on the board it left). Reads ``is_done`` from the
+    database, under the same lock, not from the possibly stale instance.
+    """
+    from ..models import Board, Column
+
+    if skip_if_done and Column.objects.filter(pk=column.pk, is_done=True).exists():
+        return None
+
+    uid = Board.objects.filter(pk=board_id).values_list("commitment_column_uid", flat=True).first()
+    if not uid or uid != column.uid:
+        return None
+    return BoardSettingChange.objects.create(
+        board_id=board_id, actor=actor, setting="commitment_column_uid", old_value=uid, new_value="",
+    )

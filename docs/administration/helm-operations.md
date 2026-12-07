@@ -493,11 +493,12 @@ Then run the label check above, which should now read `unconfined`, and run `hel
 
 ### Upstream fix status
 
-Checked on 2026-11-30 and again on 2026-12-01: **no released containerd or k3s version containing a fix was found.** The newest containerd releases on 2026-12-01 were still the 2026-10-13 ones, and the newest k3s builds were release candidates.
+Re-checked on 2026-12-07: **containerd v2.3.8 and v2.4.3, both released 2026-12-03, are the first releases with a fix.** No k3s release found contains it yet.
 
-- containerd tracks the problem in [containerd#14485](https://github.com/containerd/containerd/issues/14485). The fix, [containerd#14487](https://github.com/containerd/containerd/pull/14487), merged to the main branch on 2026-11-16.
-- It is backported to the 2.3 branch ([containerd#14590](https://github.com/containerd/containerd/pull/14590)), and to the 2.4 and 2.0 branches; no backport to the 2.2 branch was found. The newest releases then (v2.4.2, v2.3.7, v2.2.10, v2.0.14) predate it. Release preparation for v2.3.8, which lists the fix, was [still open](https://github.com/containerd/containerd/pull/14656).
-- [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but it was closed before a fix existed. The newest stable k3s releases found (`v1.37.2+k3s1` and `v1.36.6+k3s1`) embed containerd 2.3.7. A k3s maintainer wrote there that k3s will update when a newer containerd release, likely v2.3.8, is available.
+- containerd tracks the problem in [containerd#14485](https://github.com/containerd/containerd/issues/14485). The fix, [containerd#14487](https://github.com/containerd/containerd/pull/14487), merged to the main branch on 2026-11-16. v2.3.8 includes it through [containerd#14590](https://github.com/containerd/containerd/pull/14590), and v2.4.3 through [containerd#14591](https://github.com/containerd/containerd/pull/14591).
+- The 2.0 branch has a merged backport ([containerd#14589](https://github.com/containerd/containerd/pull/14589)) but no release after v2.0.14, and no backport to the 2.2 branch was found. The newest 2.2 and 2.0 releases (v2.2.10, v2.0.14) date from 2026-10-13 and don't contain the fix.
+- [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but it was closed before a fix existed. The newest stable k3s releases found (`v1.37.3+k3s1` and `v1.36.7+k3s1`, both 2026-12-02) still embed containerd 2.3.7, so they are not fixed. A k3s maintainer wrote there that k3s will update when a newer containerd release, likely v2.3.8, is available.
+- The fix is known from the containerd release notes only. No fixed version has been tested on a node.
 
 Check the release notes of your containerd or k3s version for containerd#14487 or its backport before you rely on an upgrade.
 
