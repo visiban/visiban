@@ -892,11 +892,12 @@ describe('BoardView socket event routing — new event types', () => {
   })
 
   it('board.updated does not throw when mergeBoardState is provided', async () => {
-    mockBoardContextValue = makeContext()
+    const ctx = makeContext()
+    mockBoardContextValue = ctx
     render(<BoardView />)
     await act(async () => {})
-    // Should not throw
-    act(() => { getOnEvent.dispatch({ event: 'board.updated', data: { name: 'New name' } }) })
+    expect(() => act(() => { getOnEvent.dispatch({ event: 'board.updated', data: { name: 'New name' } }) })).not.toThrow()
+    expect(ctx.mergeBoardState).toHaveBeenCalledWith({ name: 'New name' })
   })
 
   it('board.deleted by someone else re-reads the board instead of navigating (#2041)', async () => {
@@ -938,11 +939,13 @@ describe('BoardView socket event routing — new event types', () => {
   })
 
   it('board.deleted is a no-op when onBoardDeleted is not provided', async () => {
-    mockBoardContextValue = makeContext()
+    const ctx = makeContext()
+    mockBoardContextValue = ctx
     render(<BoardView />)
     await act(async () => {})
-    // Should not throw when the optional callback is absent
-    act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })
+    // No callback to call: the frame must not throw, and (as for any delete not made in this session) the board is re-read.
+    expect(() => act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })).not.toThrow()
+    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
   })
 
   it('board.star_changed merges is_starred when user_id matches current user (#814)', async () => {

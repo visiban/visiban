@@ -13,6 +13,8 @@ test('a request that no mock answers fails the spec', async ({ page }) => {
   await page.route('**/api/v1/auth/providers/', (route) => route.fulfill({ json: AUTH_PROVIDERS }))
   await page.route('**/api/v1/version/', (route) => route.fulfill({ json: { version: '1.1.0' } }))
   await page.goto('/login')
+  // Holds before the escape, so the POST below stays the only thing that fails this spec.
+  await expect(page).toHaveURL(/\/login/)
   await page.evaluate(() => fetch('/api/v1/not-mocked-2533/', { method: 'POST' }).catch(() => {}))
 })
 

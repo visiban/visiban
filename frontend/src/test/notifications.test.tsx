@@ -402,7 +402,8 @@ describe('Notification dropdown', () => {
     renderNavbar()
     await user.click(screen.getByTitle(/Notifications/))
 
-    await waitFor(() => screen.getByText('Alice moved card "Setup CI" to Done'))
+    await waitFor(() => expect(screen.getByText('Alice moved card "Setup CI" to Done')).toBeInTheDocument())
+    expect(screen.queryByText('No notifications')).not.toBeInTheDocument()
   })
 
   it('shows the empty state when every row is unavailable (#2081)', async () => {
