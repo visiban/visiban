@@ -943,9 +943,11 @@ describe('BoardView socket event routing — new event types', () => {
     mockBoardContextValue = ctx
     render(<BoardView />)
     await act(async () => {})
-    // No callback to call: the frame must not throw, and (as for any delete not made in this session) the board is re-read.
+    // Arm this session's own delete (as in the #2041 tests) so the `onBoardDeleted?.()` branch runs with no callback.
+    act(() => { window.dispatchEvent(new Event('visiban:open-settings')) })
+    act(() => { settingsDeleteHooks.deleting?.() })
     expect(() => act(() => { getOnEvent.dispatch({ event: 'board.deleted', data: { board_uid: 'abc123', board_id: 1 } }) })).not.toThrow()
-    expect(ctx.silentReload).toHaveBeenCalledTimes(1)
+    expect(ctx.silentReload).not.toHaveBeenCalled()
   })
 
   it('board.star_changed merges is_starred when user_id matches current user (#814)', async () => {
