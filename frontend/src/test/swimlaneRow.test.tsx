@@ -971,7 +971,9 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
   it('the band is one fixed-height sticky line under the column headers; it never wraps', () => {
     render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
     const band = screen.getByTestId('swimlane-band')
-    for (const cls of ['sticky', 'left-4', 'top-[calc(var(--board-header-h)-1px)]', 'z-10', 'h-[var(--board-band-h,38px)]', 'flex-nowrap']) expect(band.className).toContain(cls)
+    for (const cls of ['sticky', 'left-4', 'top-[calc(var(--board-header-h)-1px)]', 'z-[21]', 'focus-within:z-[22]', 'has-[[aria-expanded=true]]:z-[22]', 'h-[var(--board-band-h,38px)]', 'flex-nowrap']) expect(band.className).toContain(cls)
+    // #2950: above a hovered card (hover:z-20), below the header row (z-[25]).
+    expect(band.className).not.toMatch(/(^| )z-10( |$)/)
     expect(band.className).not.toMatch(/\bflex-wrap\b|overflow-/)
     // The lane wrapper is the band's containing block, so the next lane's band pushes it off.
     expect(band.parentElement).toHaveAttribute('data-swimlane-id', String(swimlane.id))

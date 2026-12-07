@@ -393,7 +393,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             the window the cap equals the band's own width and nothing moves. The
             cells below are not part of the band, so column alignment is untouched. */}
         <div
-          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-10 focus-within:z-[15] has-[[aria-expanded=true]]:z-[15] mx-4 h-[var(--board-band-h,38px)] box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
+          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 h-[var(--board-band-h,38px)] box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
           style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
