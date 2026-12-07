@@ -8,25 +8,15 @@
  * The guard is a *context* route, so every `page.route()` a spec or helper registers wins over it,
  * whatever the order. `route.fallback()` from a page route still lands here; `route.continue()`
  * goes to the network and is not caught.
+ *
+ * Between the two sit the empty-read defaults (fixtures/emptyReads.ts, #2882): context routes too,
+ * registered after the guard, so they answer the board and card reads no spec cares about and still
+ * lose to every page route.
  */
 import { test as base, expect } from '@playwright/test'
+import { routeEmptyReads } from './emptyReads'
 
 export * from '@playwright/test'
-
-/**
- * Reads that specs reach but do not care about. Each is answered here exactly as CI always answered
- * it (connection refused, so the app shows that section empty or failed), with the stack up or down.
- *
- * Do not add to this list for a new spec: mock the read with `page.route()` instead, and shorten the
- * list when a shared stub replaces an entry. Only GETs belong here; an unmocked write always fails.
- * Shrinking this list is tracked in #2882.
- */
-const REFUSED_READS = [
-  /^boards\/(flows|samples|templates)?\/?$/,
-  /^boards\/\d+\/(children-view|parent-boards|invite-links|metrics\/parents|movements|columns)\/$/,
-  /^boards\/\d+\/(children-setting-blockers|export-history|delete-impact|webhooks\/status)\/$/,
-  /^boards\/\d+\/cards\/\d+\/((timeline|relations|comments|checklist|blocks|attachments|children)\/)?$/,
-]
 
 export const test = base.extend<{ apiGuard: void }>({
   apiGuard: [
@@ -37,12 +27,13 @@ export const test = base.extend<{ apiGuard: void }>({
         (url) => url.pathname.startsWith('/api/'),
         async (route) => {
           const request = route.request()
-          const path = new URL(request.url()).pathname.replace(/^\/api\/v1\//, '')
-          const refused = request.method() === 'GET' && REFUSED_READS.some((re) => re.test(path))
-          if (!refused) escaped.add(`${request.method()} ${request.url()}`)
+          escaped.add(`${request.method()} ${request.url()}`)
           await route.abort('connectionrefused')
         },
       )
+      // After the guard, so they are tried before it; context routes, so every page.route() a spec or
+      // helper registers wins over them whatever the order (#2882). See fixtures/emptyReads.ts.
+      await routeEmptyReads(context)
       await use()
       expect([...escaped].sort(), 'API requests escaped the page.route() mocks (#2533)').toEqual([])
     },
