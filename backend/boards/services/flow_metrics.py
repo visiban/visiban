@@ -1707,6 +1707,33 @@ def load_cumulative_flow(board, flow_range, *, now, swimlane_id=None, label_id=N
     return flow
 
 
+class _PlacementSubject(NamedTuple):
+    """The three card fields ``_replay_placements`` reads, for a card with no ``CardFlow``."""
+
+    created_at: datetime.datetime
+    archived_at: datetime.datetime | None
+    column_uid: str | None
+
+
+@dataclass(slots=True)
+class _DayCard:
+    """One card of a day drill-down (#2962): only what ``cumulative_flow_cards`` and ``card_directory`` read.
+
+    ``placements`` holds the card's last placement dated on or before the day,
+    or nothing, so ``cumulative_flow_cards`` reads the same band from it that
+    it reads from the card's whole placement list.
+    """
+
+    id: int
+    uid: str
+    title: str
+    swimlane_id: int
+    swimlane_name: str
+    assignee_id: int | None
+    archived_at: datetime.datetime | None
+    placements: tuple
+
+
 def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The snapshot ``cumulative_flow_cards`` reads for one ``day``'s drill-down (#2444).
 
@@ -1717,36 +1744,73 @@ def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, par
     history. ``_replay_placements`` decides the placement on those rows, so
     the answer is the one a full load gives (``CumulativeDayEquivalenceTests``).
 
-    The result is partial on purpose: each card's ``placements`` are right
-    only up to the end of ``day``, and nothing ``_analyze_card`` fills (visits,
-    completions, lanes) is set, nor ``gate_last``. Only
-    ``cumulative_flow_cards`` and ``card_directory`` may read it. Three
-    queries: the columns (unless passed), the cards and their deciding rows,
-    plus ``card_directory``'s assignees. The endpoint as a whole runs five
+    The result is partial on purpose: its cards are only those resting in a
+    band at the end of ``day``, as ``_DayCard``s, not ``CardFlow``s, each
+    holding only that one placement, and
+    nothing ``_analyze_card`` fills (visits, completions, lanes) is set, nor
+    ``gate_last``. Only ``cumulative_flow_cards`` (for this ``day``, in the
+    board's zone) and ``card_directory`` may read it. Three queries: the
+    columns (unless passed), the cards and their deciding rows, plus
+    ``card_directory``'s assignees. The endpoint as a whole runs five
     (``EndpointQueryCountTests.DAY_BUDGET`` pins it).
+
+    Memory (#2962): on a 3-year board this reads every card of the board, so a
+    card is kept as a ``_DayCard``, the fields those two read and its one
+    placement at the end of ``day``, never a full ``CardFlow`` with its whole
+    placement list, and a card in no band that day (created later, or
+    archived off the diagram) is not kept at all. The cards stream (``iterator``) and are merged with the
+    deciding rows, which come in the same card id order, so neither query's
+    whole result is held at once, and a card is placed as it arrives.
     """
     if columns is None:
         columns = list(Column.objects.filter(board=board).order_by("position"))
     done_uids = {c.uid for c in columns if c.is_done}
     selected = _base_cards(board, swimlane_id, label_id, parent_id)
-    cards = _card_flows(selected)
-    by_id = {card.id: card for card in cards}
-    as_of = _midnight(day + datetime.timedelta(days=1), zone_of(board))
-
-    def place(card, history):
+    zone = zone_of(board)
+    as_of = _midnight(day + datetime.timedelta(days=1), zone)
+    rows = selected.order_by("id").values_list(
+        "id", "uid", "title", "swimlane_id", "swimlane__name", "assignee_id", "created_at", "archived_at",
+        "column__uid",
+    ).iterator(chunk_size=2000)
+    # One str per swimlane name, not one per card.
+    lane_names: dict = {}
+    cards = []
+    # The card read runs before the rows read, as it always has: a card added
+    # between the two has rows but no card here and is not in this day's
+    # answer, as for ``load_cumulative_flow``'s race.
+    deciding = None
+    pending = None
+    for card_id, uid, title, swimlane_id_, lane_name, assignee_id, created_at, archived_at, column_uid in rows:
+        if deciding is None:
+            deciding = _deciding_rows(selected, now=now, as_of=as_of)
+            pending = next(deciding, None)
+        while pending is not None and pending[0] < card_id:
+            pending = next(deciding, None)
+        history = []
+        if pending is not None and pending[0] == card_id:
+            history = pending[1]
+            pending = next(deciding, None)
         live, _ = _live_rows(history, now)
-        card.placements = _replay_placements(card, live, _creation_row(live), done_uids, now)
-
-    placed = set()
-    for card_id, history in _deciding_rows(selected, now=now, as_of=as_of):
-        # A card added between the two reads has rows but no CardFlow; it is
-        # not in this day's answer, as for ``load_cumulative_flow``'s race.
-        if (card := by_id.get(card_id)) is not None:
-            place(card, history)
-            placed.add(card_id)
-    for card in cards:
-        if card.id not in placed:
-            place(card, [])
+        subject = _PlacementSubject(created_at, archived_at, column_uid)
+        # ``cumulative_flow_cards``'s own read (the last placement dated on or
+        # before ``day``), kept alone: it is all that function reads.
+        at_day_end = None
+        for moment, placement in _replay_placements(subject, live, _creation_row(live), done_uids, now):
+            if _local_date(moment, zone) <= day:
+                at_day_end = (moment, placement)
+        if at_day_end is None or at_day_end[1] is None or at_day_end[1] is _OFF_DIAGRAM:
+            # In no band that day (not yet placed, or archived off the
+            # diagram), so in neither list nor the directory: not kept.
+            continue
+        cards.append(_DayCard(
+            id=card_id, uid=uid, title=title, swimlane_id=swimlane_id_,
+            swimlane_name=lane_names.setdefault(lane_name, lane_name), assignee_id=assignee_id,
+            archived_at=archived_at, placements=(at_day_end,),
+        ))
+    if deciding is None:
+        # No card: the rows read still runs, so the query count does not depend on the board.
+        for _ in _deciding_rows(selected, now=now, as_of=as_of):
+            pass
     return BoardFlow(
         board=board, now=now, columns=columns, cards=cards,
         done_uids=done_uids, current_uids={c.uid for c in columns},
@@ -1779,6 +1843,10 @@ def card_directory(flow, uids):
     missing = assignee_ids - assignees.keys()
     if missing:
         assignees.update((user.id, BoardUserSerializer(user).data) for user in User.objects.filter(pk__in=missing))
+    # One ``swimlane`` object per lane, shared by its cards, as ``assignee`` is
+    # (#2962): a day drill-down lists every card of a board, and a dict per
+    # card was ~200 bytes each. The JSON is the same; nothing edits an entry.
+    lanes: dict = {}
     return [
         {
             "uid": card.uid,
@@ -1786,7 +1854,9 @@ def card_directory(flow, uids):
             "title": card.title,
             "archived": card.archived_at is not None,
             "assignee": assignees.get(card.assignee_id),
-            "swimlane": {"id": card.swimlane_id, "name": card.swimlane_name},
+            "swimlane": lanes.setdefault(
+                (card.swimlane_id, card.swimlane_name), {"id": card.swimlane_id, "name": card.swimlane_name},
+            ),
         }
         for card in cards
     ]
