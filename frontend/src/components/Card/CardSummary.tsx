@@ -89,7 +89,7 @@ export const PEEK_WIDTH = 400;
  * The editable summary (#2892, was the peek sheet #2273): a 400px side sheet beside the card's column with
  * the card's status, every field, so a
  * card can be read without leaving the board. It floats; it never resizes the
- * grid. Pinned dropdown and checkbox fields edit in place; Move to… moves it; the full card detail sheet does the rest. Per-column time and history live on the opened card.
+ * grid. Pinned fields of every type edit in place (a checkbox as a switch, the others in a draft popover, #2921); Move to… moves it; the full card detail sheet does the rest. Per-column time and history live on the opened card.
  *
  * Placement, the Dock to edge toggle and its persisted preference, the notch
  * and the transitions are the card detail sheet's, not a second rule (#2507,
@@ -183,7 +183,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // Non-modal (#2892): no focus trap. Focus moves in on open (below) and returns to the card's face, else the
   // board region, when the summary closes.
   useEscapeStack(() => {
-    if (quickEdit) { setQuickEdit(null); return; }
+    if (quickEdit) { closeEditor(); return; }
     if (moveOpen) {
       closeMoveForm();
       return;
@@ -201,17 +201,58 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- card.id is fixed for this instance (`key={card.id}`)
   }, []);
-  const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect } | null>(null);
+  // `base` is the card version and field value the editor opened on (#2921): the card PATCH carries no version, so a
+  // change made elsewhere while the editor was open is found by comparing the live value with this one.
+  const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect; base: { version: number; value: string } } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
+  // Closing the editor (Save, Cancel, Escape, a pick) returns focus to the field's trigger button, when it still exists.
+  const returnFocusFieldRef = useRef<number | null>(null);
+  const closeEditor = () => {
+    returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
+    setQuickEdit(null);
+  };
+  useEffect(() => {
+    const id = returnFocusFieldRef.current;
+    if (quickEdit || id === null) return;
+    returnFocusFieldRef.current = null;
+    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus();
+  }, [quickEdit]);
+  const liveValueOf = (fieldId: number) => card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   // Pinned fields edit in place (same write as the card face's chip); a conflict or failure is shown, not swallowed.
-  const commitField = async (fieldId: number, value: string) => {
+  // Resolves true when saved; false on failure (the caller keeps its editor open with the typed value).
+  const commitField = async (fieldId: number, value: string, opts: { inEditor?: boolean } = {}): Promise<boolean> => {
     setEditError(null);
     try {
       const updated = await updateCard(board.id, card.id, { custom_field_values: withCustomFieldValue(card.custom_field_values, fieldId, value) });
       onCardUpdated?.(updated);
+      return true;
     } catch (err) {
-      setEditError(`Could not save: ${failureReason(err)}.`);
+      // From the popover editor the popover's own alert says it ("Could not save. Your entry is kept."): one channel.
+      if (!opts.inEditor) setEditError(`Could not save: ${failureReason(err)}.`);
+      return false;
     }
+  };
+  // The popover editor's save. A card that changed under the open editor is not overwritten silently: the typed value
+  // stays in the editor, the live value is named, and a second Save replaces it knowingly (#2921).
+  const saveEditor = async (def: { id: number; name: string }, value: string) => {
+    const base = quickEdit?.base;
+    const live = liveValueOf(def.id);
+    if (base && card.version !== base.version && live !== base.value) {
+      const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${live}"`}. Your entry is kept. Save again to replace it.`;
+      setEditNotice(msg);
+      setQuickEdit((q) => (q ? { ...q, base: { version: card.version, value: live } } : q));
+      return;
+    }
+    setEditNotice(null);
+    if (await commitField(def.id, value, { inEditor: true })) closeEditor();
+    else setEditNotice("Could not save. Your entry is kept.");
+  };
+
+  const openEditor = (fieldId: number, value: string, rect: DOMRect) => {
+    setEditNotice(null);
+    setEditError(null);
+    setQuickEdit({ fieldId, rect, base: { version: card.version, value } });
   };
 
   const moveBtnRef = useRef<HTMLButtonElement>(null);
@@ -642,7 +683,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               <div key={definition.id} className="flex justify-between gap-3">
                 <dt className="text-fg-secondary">{definition.name}</dt>
                 <dd className={`text-right min-w-0 break-words ${value === null ? "text-fg-tertiary" : "text-fg"}`}>
-                  {canEdit && definition.show_on_card && (definition.field_type === "dropdown" || definition.field_type === "checkbox") ? (
+                  {canEdit && definition.show_on_card ? (
                     <button
                       type="button"
                       data-testid={`summary-edit-${definition.id}`}
@@ -650,7 +691,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
-                        setQuickEdit({ fieldId: definition.id, rect: e.currentTarget.getBoundingClientRect() });
+                        openEditor(definition.id, liveValueOf(definition.id), e.currentTarget.getBoundingClientRect());
                       }}
                       className="max-sm:min-h-11 rounded-md border border-line-strong px-2 py-0.5 text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
@@ -707,16 +748,24 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       </div>
 
       {editError && <p role="alert" className="px-4 pb-2 text-sm text-danger">{editError}</p>}
-      {quickEdit && (() => {
+      {quickEdit && canEdit && (() => {
         const def = (board.custom_field_definitions ?? []).find((d) => d.id === quickEdit.fieldId);
-        if (!def || def.field_type !== "dropdown") return null;
+        // No definition, or a checkbox (a switch that never opens an editor): nothing to show.
+        if (!def || def.field_type === "checkbox") return null;
         return (
           <CustomFieldQuickEditPopover
             anchorRect={quickEdit.rect}
             choices={def.choices}
-            selected={card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? ""}
-            onSelect={(v) => { setQuickEdit(null); void commitField(def.id, v); }}
-            onDismiss={() => setQuickEdit(null)}
+            selected={liveValueOf(def.id)}
+            onSelect={(v) => { closeEditor(); void commitField(def.id, v); }}
+            onDismiss={() => { closeEditor(); setEditNotice(null); }}
+            editor={def.field_type === "dropdown" ? undefined : {
+              definition: def,
+              value: quickEdit.base.value,
+              onSave: (v) => saveEditor(def, v),
+              notice: editNotice,
+              userDateFormat,
+            }}
           />
         );
       })()}
@@ -725,13 +774,13 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
           // announces it again nor opens its phone summary sheet over it.
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
-            <label className="block text-xs text-fg-secondary">
+            <label className="block text-sm font-medium text-fg-secondary">
               Column
               <select ref={moveFirstRef} className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => <option key={stopKey(s)} value={stopKey(s)}>{s.label}</option>)}
               </select>
             </label>
-            <label className="block text-xs text-fg-secondary">
+            <label className="block text-sm font-medium text-fg-secondary">
               Swimlane
               <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

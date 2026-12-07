@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { Card, CustomFieldDefinition } from '../types'
-import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips } from '../utils/cardFaceBudget'
+import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, pinnedNameLegible } from '../utils/cardFaceBudget'
 
 // #2910: a pinned-field chip never shows a fragment of its value. jsdom has no layout, so the row
 // width and the text measurement are stubbed: every character is 7 px wide.
@@ -50,8 +50,35 @@ describe('chipValueFits (#2910)', () => {
   })
 })
 
+describe('pinnedNameLegible (#2923)', () => {
+  it('keeps the name when two letters and an ellipsis fit, hides it below that', () => {
+    expect(pinnedNameLegible(21, 21)).toBe(true)
+    expect(pinnedNameLegible(20, 21)).toBe(false)
+  })
+  it('keeps the name when the width is unknown (no layout)', () => {
+    expect(pinnedNameLegible(0, 21)).toBe(true)
+    expect(pinnedNameLegible(-5, 21)).toBe(true)
+  })
+})
+
 describe('CardItem pinned chip value reservation (#2910)', () => {
   beforeEach(() => { width.px = 0 })
+
+  // #2923: "Customer" ("Cu…" is 21 px) beside a 49 px value in a Dense slot: 0.3 x W - 22 (chrome and gap) - 49 is the name's room.
+  it('hides a Dense field name that would shrink to one letter, and keeps the name for the reader', () => {
+    width.px = 280 // slot 84, room 13: only "C…" would fit
+    render(<CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />)
+    const slot = screen.getByTestId('card-dense-field')
+    expect(slot).toHaveTextContent(SEVEN)
+    expect(slot.querySelector('.truncate')).toBeNull()
+    expect(slot.querySelector('.sr-only')).toHaveTextContent('Customer:')
+  })
+
+  it('keeps the Dense field name when two letters fit', () => {
+    width.px = 380 // slot 114, room 43
+    render(<CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />)
+    expect(screen.getByTestId('card-dense-field').querySelector('.truncate')).toHaveTextContent('Customer:')
+  })
 
   // A 155 px column leaves a 117 px card content box.
   it('keeps a 7-character value whole in a 155 px column, and drops a 40-character one into +N with its full text', () => {

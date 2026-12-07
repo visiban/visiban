@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2891: Board settings → Cards, the per-board card section switches.
@@ -20,7 +20,7 @@ test.describe('Board settings → Cards (#2891)', () => {
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     await dialog.getByRole('tab', { name: 'Cards' }).click()
     await expect(dialog.getByText(/Choose what cards on this board can hold/)).toBeVisible()
@@ -54,7 +54,7 @@ test.describe('Board settings → Cards at 390px (#2891)', () => {
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     const select = dialog.getByRole('combobox', { name: 'Section' })
     await expect(select.locator('optgroup[label="Board"] option[value="cards"]')).toHaveText('Cards')

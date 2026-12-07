@@ -11,6 +11,7 @@ import { limitBlockedMessage } from "./moveBlockedMessages";
 import GridOverlayLayer from "./GridOverlay/GridOverlayLayer";
 import type { GridOverlayCellState } from "../../gridOverlays/slot";
 import { trippedLimitLabel, type TrippedLimit } from "../../utils/placementLimits";
+import { forecastChipLabel } from "../../utils/dropForecast";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
@@ -54,10 +55,12 @@ interface Props {
   /** The active overlay's label, for the cell's screen-reader text. */
   overlayLabel?: string;
   /**
-   * The limits dropping card `cardId` here would trip, strictest first
-   * (#1150). Called only while a card drag is over this cell.
+   * The strictest limit dropping the card in hand here would trip, from the
+   * board's drop forecast (#2930, computed once per drag start), or undefined
+   * when the drop is open or no card is in hand. One source for the ambient
+   * mark and the hover verdict (#1150): the cell never computes a verdict.
    */
-  getDropVerdict?: (cardId: number, column: Column, swimlane: Swimlane) => TrippedLimit[];
+  forecast?: TrippedLimit;
   /** Entry criteria a dragged card would meet in this column (#1101); empty for none. */
   getEntryCriteria?: (cardId: number, column: Column) => string[];
   /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
@@ -74,7 +77,7 @@ interface Props {
   showSubColumns?: boolean;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, getDropVerdict, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -87,10 +90,13 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   const isDraggingCard = active != null && !String(active.id).startsWith("swim:") && !String(active.id).startsWith("col:");
   // Drop verdict (#1150): the strictest limit this drop would trip, if any.
   // The ring and the label below predict the server's answer; the server
-  // still decides, and its refusal still raises MoveBlockedToast.
-  const blockedBy = isOver && isDraggingCard && getDropVerdict
-    ? getDropVerdict(Number(active?.id), column, swimlane)[0] ?? null
-    : null;
+  // still decides, and its refusal still raises MoveBlockedToast. This cell
+  // re-renders on every drag move (useDndContext), so it only reads the
+  // forecast BoardView computed once at drag start (#2930). No forecast is
+  // not a denial: the cell shows nothing and the server decides.
+  const blockedBy = isOver && isDraggingCard ? forecast ?? null : null;
+  // Ambient forecast (#2930): a refusing cell is marked from drag start, before any hover.
+  const forecastAhead = !isOver && isDraggingCard ? forecast ?? null : null;
   // Entry criteria (#1101): the drop message lists them while a card from
   // another column is over this one. A limit block wins: a blocked cell shows
   // only its verdict, since the move will be refused before anyone checks them.
@@ -165,7 +171,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // already owns the cell's background channel (`bg-primary/20`, or `bg-warning/20`
   // for a blocked drop, #2326), and compositing a tint on top weakens it — the same
   // reason the centered "+ Add card" overlay hides during a drag.
-  const overlay = overlayCell && overlayLabel && !(isOver && isDraggingCard) ? overlayCell : null;
+  // The ambient forecast tint (#2930) owns it too, for the same reason.
+  const overlay = overlayCell && overlayLabel && !(isOver && isDraggingCard) && !forecastAhead ? overlayCell : null;
   // An empty addable cell is `role="button"` with an `aria-label`, and an aria-label
   // overrides *all* descendant text — so an sr-only reading inside it is silently
   // discarded. Fold the overlay reading into the cell's own label instead.
@@ -269,6 +276,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
       className={`group/cell relative min-w-0 min-h-14 p-[5px] rounded-lg border transition-colors ${
         blockedBy ? "bg-warning/20 border-dashed border-warning"
           : dropOpen ? "bg-primary/20 border-dashed border-info"
+          // Will refuse (#2930): a quiet static fill, never dimmed (dimming reads as disabled).
+          : forecastAhead ? "bg-warning/10 border-transparent motion-reduce:transition-none"
           : "bg-canvas border-transparent"
       } ${isPopulatedAddable ? "flex flex-col" : ""
       } ${
@@ -297,6 +306,19 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"
         >
           {blockedBy.mode === "hard" ? "⛔ " : "⚠ "}{trippedLimitLabel(blockedBy)}
+        </span>
+      )}
+      {/* Ambient forecast chip (#2930): same slot and pill as the hover label, shorter text and
+          no name (the hover label names it). aria-hidden: the pickup announcement counts the
+          refusing cells and the drag live region reads each verdict on arrival. */}
+      {forecastAhead && (
+        <span
+          aria-hidden="true"
+          data-testid="cell-drop-blocked"
+          data-forecast="ahead"
+          className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"
+        >
+          {forecastChipLabel(forecastAhead)}
         </span>
       )}
       {/* Entry criteria drop message (#1101). aria-hidden for the same reason

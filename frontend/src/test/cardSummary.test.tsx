@@ -826,6 +826,165 @@ describe('CardSummary — editable pinned fields', () => {
   })
 })
 
+// #2921: every field type edits in place, a changed card is not overwritten silently, and Escape stops at the editor.
+describe('CardSummary — popover editor for every field type (#2921)', () => {
+  const fieldBoard = {
+    ...board,
+    custom_field_definitions: [
+      { id: 21, name: 'Notes', field_type: 'text', choices: [], position: 0, show_on_card: true },
+      { id: 22, name: 'Points', field_type: 'number', choices: [], position: 1, show_on_card: true },
+      { id: 23, name: 'Ship date', field_type: 'date', choices: [], position: 2, show_on_card: true },
+      { id: 24, name: 'Spec', field_type: 'url', choices: [], position: 3, show_on_card: true },
+      { id: 25, name: 'Platforms', field_type: 'multi_select', choices: ['web', 'ios', 'android'], position: 4, show_on_card: true },
+    ],
+  } as unknown as BoardFull
+  const fieldCard = { ...card, custom_field_values: [{ field_definition: 21, value: 'old' }, { field_definition: 25, value: '["web"]' }] } as unknown as Card
+  beforeEach(() => { updateCard.mockReset() })
+
+  it('edits a text field through the shared input and saves with Save', async () => {
+    updateCard.mockResolvedValue({ ...fieldCard, version: 4 })
+    const onCardUpdated = vi.fn()
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated })
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    const input = await screen.findByDisplayValue('old')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'new text')
+    expect(updateCard).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'new text' }]) })
+    expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+  })
+
+  it.each([[22, 'spinbutton', '7'], [23, null, '2026-12-31']])('opens an editor for field %i with no value yet', async (id, role, typed) => {
+    updateCard.mockResolvedValue(fieldCard)
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
+    await userEvent.click(screen.getByTestId(`summary-edit-${id}`))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    const input = (role ? within(pop).getByRole(role) : pop.querySelector('input[type="date"]')) as HTMLInputElement
+    fireEvent.change(input, { target: { value: typed } })
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: id, value: typed }]) }))
+  })
+
+  // docs/features/cards.md and the changelog say multi-select fields edit in the summary too: pick values, then Save.
+  it('edits a multi-select field: picks values in its menu, holds them as the draft, and saves with Save', async () => {
+    updateCard.mockResolvedValue({ ...fieldCard, version: 4 })
+    const onCardUpdated = vi.fn()
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated })
+    await userEvent.click(screen.getByTestId('summary-edit-25'))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    fireEvent.click(within(pop).getByRole('button', { name: 'Platforms: web' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'android' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'ios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(within(pop).getByRole('button', { name: 'Platforms: web, ios, android' })).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(onCardUpdated).toHaveBeenCalled())
+    expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 25, value: '["web","ios","android"]' }]) })
+    expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+  })
+
+  it('refuses to save an invalid URL (Save is inert) and keeps the editor open', async () => {
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
+    await userEvent.click(screen.getByTestId('summary-edit-24'))
+    const pop = await screen.findByTestId('custom-field-quick-edit-popover')
+    await userEvent.type(within(pop).getByRole('textbox'), 'not a url{Enter}')
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(screen.getByTestId('custom-field-quick-edit-popover')).toBeInTheDocument()
+  })
+
+  const mounted = () => {
+    const props = { card: fieldCard, board: fieldBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(), onMoveCard: vi.fn(), onCardUpdated: vi.fn() }
+    const view = render(<CardSummary {...props} />)
+    return { props, view }
+  }
+
+  it('keeps the typed value and says so when the field changed under the open editor, then saves on a second Save', async () => {
+    updateCard.mockResolvedValue(fieldCard)
+    const { props, view } = mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    const input = await screen.findByDisplayValue('old')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'mine')
+    const live = { ...fieldCard, version: 5, custom_field_values: [{ field_definition: 21, value: 'theirs' }] } as unknown as Card
+    view.rerender(<CardSummary {...props} card={live} />)
+    expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    expect(updateCard).not.toHaveBeenCalled()
+    expect(screen.getByTestId('quick-edit-notice')).toHaveTextContent('Notes changed while you were editing; it is now "theirs". Your entry is kept.')
+    // One channel: the popover's role="alert" notice speaks it; there is no second live region repeating it.
+    expect(screen.queryByTestId('card-summary-edit-status')).toBeNull()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: expect.arrayContaining([{ field_definition: 21, value: 'mine' }]) }))
+  })
+
+  it('saves normally when only another field changed (version bump, same value)', async () => {
+    updateCard.mockResolvedValue(fieldCard)
+    const { props, view } = mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    await userEvent.type(await screen.findByDisplayValue('old'), '!')
+    view.rerender(<CardSummary {...props} card={{ ...fieldCard, version: 5 } as unknown as Card} />)
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    await waitFor(() => expect(updateCard).toHaveBeenCalled())
+    expect(screen.queryByTestId('quick-edit-notice')).toBeNull()
+  })
+
+  it('keeps the editor and the typed value when the save fails', async () => {
+    updateCard.mockRejectedValue(new Error('boom'))
+    mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    await userEvent.type(await screen.findByDisplayValue('old'), '!')
+    await userEvent.click(screen.getByTestId('quick-edit-save'))
+    expect(await screen.findByTestId('quick-edit-notice')).toHaveTextContent('Your entry is kept')
+    expect(screen.getByDisplayValue('old!')).toBeInTheDocument()
+    // The popover's alert is the only one: the summary's own "Could not save: ..." alert stays silent.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it.each([
+    ['Save', async () => { await userEvent.click(screen.getByTestId('quick-edit-save')) }],
+    ['Escape', async () => { await userEvent.keyboard('{Escape}{Escape}') }],
+  ])('returns focus to the field trigger when the editor closes by %s', async (_name, close) => {
+    updateCard.mockResolvedValue(fieldCard)
+    mounted()
+    const trigger = screen.getByTestId('summary-edit-21')
+    await userEvent.click(trigger)
+    await screen.findByDisplayValue('old')
+    await close()
+    await waitFor(() => expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('summary-edit-21')).toHaveFocus())
+  })
+
+  it('Escape closes only the editor: the summary stays, the next Escape closes the summary', async () => {
+    const { props } = mounted()
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    const input = await screen.findByDisplayValue('old')
+    expect(input).toHaveFocus()
+    // Escape ordering: the first is handled by the focused input (priority 33), which only reverts its edit.
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByTestId('custom-field-quick-edit-popover')).toBeInTheDocument()
+    expect(props.onClose).not.toHaveBeenCalled()
+    // The second reaches the summary's stack entry (32), which closes only the popover.
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(props.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not open an editor for a viewer', () => {
+    setup({ board: fieldBoard, card: fieldCard, canEdit: false })
+    expect(screen.queryByTestId('summary-edit-21')).toBeNull()
+    expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+  })
+})
+
 describe('CardSummary — focus and names (#2892)', () => {
   it('does not take focus back from a control the user focused elsewhere on close', () => {
     const input = document.createElement('input')

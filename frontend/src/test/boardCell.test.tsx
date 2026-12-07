@@ -669,7 +669,7 @@ describe('BoardCell gated stage (#2278)', () => {
 
   it('hides the name pill while the cell shows a block verdict (#2531)', () => {
     const verdict = { scope: 'swimlane', kind: 'wip', mode: 'hard', name: 'Payouts', current: 5, limit: 5, cardWeight: 1 } as const
-    const props = { ...defaultProps(), column: stage, cards: [makeCard({ id: 1, gates_passed: 0 })], getDropVerdict: () => [verdict] }
+    const props = { ...defaultProps(), column: stage, cards: [makeCard({ id: 1, gates_passed: 0 })], forecast: verdict }
     dnd.over = new Set(['cell:10:20', 'cell:10:20:1'])
     dnd.active = { id: '9' }
     render(<BoardCell {...props} />)

@@ -19,6 +19,8 @@ interface Props {
   tourStep?: string;
   /** Phone chrome (#2348): drop the healthy dot below 640px; a degraded state (stale, offline, failed) still shows. */
   hideWhenHealthyOnPhone?: boolean;
+  /** #2907: below 640px a non-healthy status drops its word and keeps the dot, so the Board toolbar's view tab strip keeps its width. The accessible name (aria-label) is unchanged. */
+  iconOnlyOnPhone?: boolean;
 }
 
 type EffectiveState = SocketStatus | "stale";
@@ -41,6 +43,7 @@ export default function ConnectionStatus({
   className = "",
   tourStep,
   hideWhenHealthyOnPhone = false,
+  iconOnlyOnPhone = false,
 }: Props) {
   const isStale = useIsStale(status, lastEventAt);
   const effective: EffectiveState = status === "connected" && isStale ? "stale" : status;
@@ -164,7 +167,7 @@ export default function ConnectionStatus({
         className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />
-        {variant.label && <span className={variant.labelClass}>{variant.label}</span>}
+        {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}`}>{variant.label}</span>}
       </button>
       {/* Outside the button, so hiding the healthy dot on phones never unmounts the live region: a change to reconnecting or offline must still be announced. */}
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">

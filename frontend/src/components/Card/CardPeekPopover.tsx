@@ -353,7 +353,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
 
       {/* #2906: the face shows the child rollup as a `1/3` count; the bar, the movement line and the
           warnings (#2210, #2551) are here in full. */}
-      {card.children_rollup && <CardChildrenRollup rollup={card.children_rollup} density="comfortable" stalenessDays={stalenessDays} />}
+      {card.children_rollup && <CardChildrenRollup rollup={card.children_rollup} density="comfortable" stalenessDays={stalenessDays} live={false} />}
 
       {/* Footer */}
       <div className="mt-3 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-fg-tertiary">
