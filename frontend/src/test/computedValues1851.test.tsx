@@ -10,6 +10,8 @@ import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import type { BoardFull, ComputedValueDefinition } from "../types";
 import { computedValueMeta, defaultComputedValueLabel, formatComputedValue, previewComputedValue } from "../utils/computedValues";
 
+// setup.ts stubs this module for every other test; these tests reach `api/client` through it.
+vi.unmock("../api/computedValues");
 vi.mock("../api/client", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock("../hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: vi.fn(() => false) }));
 

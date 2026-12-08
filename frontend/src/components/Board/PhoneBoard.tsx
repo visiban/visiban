@@ -16,6 +16,7 @@ import type { BoardColor } from "../../utils/boardColors";
 import type { LimitFlags } from "../../utils/placementLimits";
 import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { laneRollup } from "../../utils/laneRollup";
+import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
 import CardItem from "../Card/CardItem";
@@ -108,6 +109,8 @@ interface Props {
   showWipAtLimit?: boolean;
   /** The board's swimlane rollup field (#2275, `resolveRollupField`); null: no rollup on the band. */
   rollupField?: CustomFieldDefinition | null;
+  /** #1851 — the board's swimlane values, on their own line under the lane meta; null or absent: none. */
+  computedValues?: BandComputedValues | null;
   /** board.show_row_chip_field_names is off (#1418): lane fields show values without names. */
   hideRowChipFieldNames?: boolean;
   /** View menu "Show sub-columns" (#2531): off renders a split stage as one list with no switcher, as the grid does. */
@@ -200,7 +203,7 @@ export default function PhoneBoard({
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
-  healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, hideRowChipFieldNames = false,
+  healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
   showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
@@ -633,6 +636,13 @@ export default function PhoneBoard({
                     {fieldsOpen && (
                       <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
                     )}
+                  </div>
+                )}
+                {/* #1851 — swimlane values on their own line under the lane meta (44px +N pill);
+                    they fold away on a collapsed lane, as on the grid band. */}
+                {!collapsed && computedValues && computedValues.definitions.length > 0 && (
+                  <div className={`pl-9 pr-3 pb-2.5 ${hasSecondLine ? "" : "-mt-1"}`}>
+                    <SwimlaneValues boardId={boardId} laneId={lane.id} laneName={lane.name} values={computedValues} phone />
                   </div>
                 )}
                 {hasActions && (

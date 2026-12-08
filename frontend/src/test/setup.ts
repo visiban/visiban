@@ -1,12 +1,21 @@
 import '@testing-library/jest-dom'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { configure } from '@testing-library/react'
+
+// #1851 — BoardView always reads the swimlane values. A test that does not care gets an empty
+// board (no request leaves jsdom). Plain functions, so a file's resetAllMocks cannot unset them; a
+// test that drives the values mocks the module itself (or `vi.unmock`s it to reach `api/client`).
+vi.mock('../api/computedValues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/computedValues')>()),
+  listComputedValues: () => Promise.resolve([]),
+  getComputedValueResults: () => Promise.resolve([]),
+}))
 
 // A lane's Details open state is remembered per device (#2936); forget it between tests so one test's
 // open Details never reaches the next.
 afterEach(() => {
   if (typeof localStorage === 'undefined') return
-  for (const key of Object.keys(localStorage)) if (key.endsWith(':lane-details-open')) localStorage.removeItem(key)
+  for (const key of Object.keys(localStorage)) if (key.endsWith(':lane-details-open') || key.endsWith(':lane-values-open')) localStorage.removeItem(key)
 })
 
 // useConfirmAnnouncement (#1435) keeps one hidden live region on document.body

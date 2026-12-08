@@ -1136,3 +1136,31 @@ describe('SwimlaneRow — Details open state is remembered per lane (#2936)', ()
     expect(open()).toBeNull()
   })
 })
+
+describe('SwimlaneRow — swimlane values (#1851)', () => {
+  const computedValues = {
+    definitions: [1, 2, 3].map((id) => ({
+      id, uid: `cv${id}`, label: `Value ${id}`, aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null,
+      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: id,
+    })) as unknown as import('../types').ComputedValueDefinition[],
+    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, lanes: [{ swimlane_id: 20, value: id, cards: id, without_number: 0 }] }])),
+    filterActive: false,
+    changed: new Set<string>(),
+    fields: [],
+  }
+
+  it('shows the values last in the band stats, after the rollup, with its +N pill', () => {
+    render(<SwimlaneRow {...defaultProps()} computedValues={computedValues} />)
+    const stats = screen.getByTestId('swimlane-band-stats')
+    const group = within(stats).getByRole('group', { name: 'Swimlane values for Customer A' })
+    expect(stats.lastElementChild).toBe(group)
+    expect(group).toHaveTextContent('Value 1 1')
+    expect(within(group).getByRole('button', { name: 'Show 1 more value for Customer A' })).toBeInTheDocument()
+  })
+
+  it('folds the values and their +N away on a collapsed lane', () => {
+    render(<SwimlaneRow {...defaultProps()} collapsed computedValues={computedValues} />)
+    expect(screen.queryByTestId('swimlane-values')).toBeNull()
+    expect(screen.queryByRole('button', { name: /more value/ })).toBeNull()
+  })
+})

@@ -12,7 +12,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **By the numbers:** up to **8** computed values per board, labels up to **24** characters.
 
-**Yes, but:** the swimlane band does not show the values yet. Until it does, read them through the API below.
+**Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. Public share links do not show values yet.
 
 ## Set them up in Board settings
 
@@ -27,6 +27,22 @@ Open **Board settings → Swimlane values** (in the **Fields** group). Everyone 
 On a phone, each row has **Move up** and a menu with the other actions, and the form opens full screen.
 
 Another admin's changes appear in the open section without a reload.
+
+## On the swimlane band
+
+Each swimlane band shows the values after the existing rollup, as words: "Seats total 870", "Average deal $45.9k". The numbers use the field's prefix, suffix and decimals; an average shows one more decimal than the field, at most two.
+
+- **Two values show on every band.** The rest are behind a **+N** button; **Less** hides them again. Each swimlane remembers this on your device.
+- **A collapsed swimlane hides its values.**
+- **No numbers** shows an em dash ("Seats total —"). A count shows `0`.
+- **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown". A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
+- **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards, so they are not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Narrow the filter, or clear it, to see them.
+- **While loading,** each label shows with a gray bar in place of its number.
+- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then.
+- **When a number changes** because someone moved or edited a card, the band updates without a reload and underlines the number for two seconds (not when your system asks for reduced motion).
+- **Everyone who can open the board sees the same values,** including read-only members.
+- On a phone, the values have their own line under each swimlane's details.
+- When the board is wide enough for more lane fields, the values take room first: each value shown uses the space of one lane field.
 
 ## What a computed value counts
 

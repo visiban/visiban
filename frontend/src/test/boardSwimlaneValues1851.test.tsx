@@ -1,0 +1,417 @@
+/**
+ * #1851: BoardView's swimlane values. Card events carry no values, so a socket event re-reads them;
+ * a failed read is one board-level notice with Retry; a filter (search text included) reads the
+ * shown cards and says so once per session; a filter too large to send leaves follow-the-filter
+ * values off. The mock setup below is copied from boardChildrenBulkEvent2500.test.tsx.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, act, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import BoardView from '../components/Board/BoardView'
+import SwimlaneValues, { type BandComputedValues } from '../components/Board/SwimlaneValues'
+import type { ComputedValueDefinition, ComputedValueResult } from '../types'
+import type { BoardEvent } from '../hooks/useBoardSocket'
+import type { BoardFull, Card, User } from '../types'
+
+const { cv, searchState } = vi.hoisted(() => ({
+  cv: { list: vi.fn(), results: vi.fn() },
+  searchState: { ids: null as Set<number> | null },
+}))
+vi.mock('../api/computedValues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/computedValues')>()),
+  listComputedValues: cv.list,
+  getComputedValueResults: cv.results,
+}))
+import type { BoardContextType } from '../contexts/BoardContext'
+
+// ---------------------------------------------------------------------------
+// Capture onEvent from useBoardSocket so tests can dispatch events
+// ---------------------------------------------------------------------------
+
+const { getOnEvent } = vi.hoisted(() => {
+  let _onEvent: ((e: BoardEvent) => void) | null = null
+  let _onReconnected: (() => void) | undefined
+  let _onFirstConnected: (() => void) | undefined
+  return {
+    getOnEvent: {
+      capture: (cb: (e: BoardEvent) => void, onReconnected?: () => void, onFirstConnected?: () => void) => {
+        _onEvent = cb
+        _onReconnected = onReconnected
+        _onFirstConnected = onFirstConnected
+      },
+      dispatch: (e: BoardEvent) => _onEvent?.(e),
+      reconnect: () => _onReconnected?.(),
+      firstConnect: () => _onFirstConnected?.(),
+    },
+  }
+})
+
+let mockSearchParams = new URLSearchParams()
+const socketState = vi.hoisted(() => ({ status: 'connected' }))
+vi.mock('../hooks/useBoardSocket', () => ({
+  useBoardSocket: (_boardId: number, onEvent: (e: BoardEvent) => void, options?: { onReconnected?: () => void; onFirstConnected?: () => void }) => {
+    getOnEvent.capture(onEvent, options?.onReconnected, options?.onFirstConnected)
+    return { connected: true, status: socketState.status, lastEventAt: null, reconnectAttempt: 0 }
+  },
+}))
+
+// ---------------------------------------------------------------------------
+// Standard test infrastructure mocks (same as boardView.test.tsx)
+// ---------------------------------------------------------------------------
+
+vi.mock('@dnd-kit/core', () => ({
+  DndContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DragOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  MouseSensor: class { static activators = [] },
+  TouchSensor: class {},
+  KeyboardSensor: class {},
+  closestCenter: vi.fn(),
+  useSensor: () => ({}),
+  useSensors: () => [],
+  pointerWithin: () => [],
+  useDraggable: () => ({ setNodeRef: () => {}, listeners: undefined, attributes: {}, isDragging: false, transform: null }),
+  useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
+}))
+vi.mock('@dnd-kit/sortable', () => ({
+  SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  horizontalListSortingStrategy: {},
+  verticalListSortingStrategy: {},
+  arrayMove: vi.fn(),
+  useSortable: () => ({ setNodeRef: () => {}, attributes: {}, listeners: {}, transform: null, transition: undefined, isDragging: false }),
+}))
+const { mockLocationState, liveParams } = vi.hoisted(() => ({
+  mockLocationState: { current: null as unknown },
+  // Opt-in (#2370 audit): when `on`, setSearchParams really updates `mockSearchParams` and re-renders, so a test
+  // can walk Cards -> Focus -> Children -> back. Off, the setter is a no-op as every other test here expects.
+  liveParams: { on: false, version: 0, listeners: new Set<() => void>() },
+}))
+vi.mock('react-router-dom', async () => {
+  const React = await import('react')
+  const subscribe = (l: () => void) => { liveParams.listeners.add(l); return () => { liveParams.listeners.delete(l) } }
+  const set = (next: URLSearchParams | ((p: URLSearchParams) => URLSearchParams)) => {
+    mockSearchParams = typeof next === 'function' ? next(new URLSearchParams(mockSearchParams)) : new URLSearchParams(next)
+    liveParams.version += 1
+    liveParams.listeners.forEach((l) => l())
+  }
+  return {
+  // BoardView reads navigation state for the board-invite joined notice (#1444).
+  useLocation: () => ({ pathname: '/', search: '', hash: '', state: mockLocationState.current, key: 'default' }),
+  useSearchParams: () => {
+    React.useSyncExternalStore(subscribe, () => liveParams.version)
+    return [mockSearchParams, liveParams.on ? set : vi.fn()]
+  },
+  useNavigate: () => vi.fn(),
+  useInRouterContext: () => false,
+  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => <a href={to} {...rest}>{children}</a>,
+  }
+})
+vi.mock('../api/boards', () => ({
+  exportBoardCsv: vi.fn(),
+  exportBoardJson: vi.fn(),
+  // The Matrix layout (#1924) reads its own endpoint; it never answers here, so the matrix stays on its skeleton.
+  getDimensionMatrix: vi.fn(() => new Promise(() => {})),
+}))
+vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
+vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
+vi.mock('../components/Board/ColumnHeader', () => ({
+  default: ({ column }: { column: { name: string } }) => <div>{column.name}</div>,
+}))
+vi.mock('../components/Board/SwimlaneRow', () => ({
+  default: ({ swimlane, collapsed, bandSlots, computedValues }: { swimlane: { id: number; name: string }; collapsed?: boolean; bandSlots?: number; computedValues?: BandComputedValues | null }) => (
+    <div data-testid={`lane-${swimlane.id}`} data-collapsed={String(!!collapsed)} data-band-slots={bandSlots}>
+      {swimlane.name}
+      {computedValues && <SwimlaneValues boardId={1} laneId={swimlane.id} laneName={swimlane.name} values={computedValues} />}
+    </div>
+  ),
+}))
+vi.mock('../components/Card/CardItem', () => ({ default: () => <div /> }))
+vi.mock('../components/Card/CardDetail', () => ({
+  default: ({ refreshSignal, childrenRefreshSignal }: { refreshSignal?: number; childrenRefreshSignal?: number }) => (
+    <div data-testid="card-detail" data-refresh-signal={refreshSignal ?? 0} data-children-refresh-signal={childrenRefreshSignal ?? 0} />
+  ),
+}))
+const settingsDeleteHooks: { deleting?: () => void; failed?: () => void } = {}
+vi.mock('../components/Board/AddColumnModal', () => ({ default: () => <div /> }))
+vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({ default: () => <div /> }))
+vi.mock('../components/Board/BoardSettingsModal', () => ({
+  default: ({ inviteReloadSignal, shareLinkIssuedAt, webhookChange, webhookReconnectSignal, onBoardDeleting, onBoardDeleteFailed }: { inviteReloadSignal?: number; shareLinkIssuedAt?: string | null; webhookChange?: { id: number; seq: number } | null; webhookReconnectSignal?: number; onBoardDeleting?: () => void; onBoardDeleteFailed?: () => void }) => (
+    <div
+      data-testid="settings-modal"
+      data-on-deleting={String(!!onBoardDeleting)}
+      ref={() => { settingsDeleteHooks.deleting = onBoardDeleting; settingsDeleteHooks.failed = onBoardDeleteFailed }}
+      data-invite-signal={inviteReloadSignal ?? 0}
+      data-share-issued-at={shareLinkIssuedAt ?? ''}
+      data-webhook-change={webhookChange ? `${webhookChange.id}:${webhookChange.seq}` : ''}
+      data-webhook-reconnect={String(webhookReconnectSignal ?? '')}
+    />
+  ),
+}))
+vi.mock('../components/Board/FilterBar', () => ({
+  default: () => <div />,
+  EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
+  countActiveFilters: () => 0,
+  isCustomFieldFilterActive: () => false,
+}))
+vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({ default: () => <div /> }))
+vi.mock('../components/Board/BulkActionToolbar', () => ({ default: () => <div /> }))
+// Hoisted spies so saved_filter.* socket tests can assert on the hook's
+// refreshFilters / onSavedFilterEvicted callbacks (#1054).
+const { mockRefreshFilters, mockOnSavedFilterEvicted } = vi.hoisted(() => ({
+  mockRefreshFilters: vi.fn(),
+  mockOnSavedFilterEvicted: vi.fn(),
+}))
+vi.mock('../hooks/useSavedFilters', () => ({
+  useSavedFilters: () => ({
+    savedFilters: [],
+    loading: false,
+    saveFilter: vi.fn(),
+    removeFilter: vi.fn(),
+    hydrateFilter: vi.fn(),
+    refreshFilters: mockRefreshFilters,
+    onSavedFilterEvicted: mockOnSavedFilterEvicted,
+  }),
+}))
+vi.mock('../hooks/useCardSearch', () => ({
+  useCardSearch: () => ({ searchMatchIds: searchState.ids, isSearching: false, truncation: null }),
+}))
+
+// Board context mock — lets tests control what useBoardContext returns.
+let mockBoardContextValue: BoardContextType
+vi.mock('../contexts/BoardContext', () => ({
+  useBoardContext: () => mockBoardContextValue,
+}))
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+const fakeUser: User = {
+  id: 1, username: 'alice', email: 'a@example.com', first_name: 'Alice',
+  last_name: 'Smith', avatar_url: '', display_name: 'Alice Smith',
+  is_site_admin: false, must_change_password: false, must_change_username: false,
+  has_completed_tour: true,
+}
+
+function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
+  return {
+    health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
+    swimlane_rollup_field: null,
+    commitment_column_uid: null,
+    time_zone: null,
+    cards_can_have_children: false,
+    default_child_board: null,
+    parent_name_singular: "",
+    parent_name_plural: "",
+    id: 1, uid: 'boarduid0001', name: 'Test Board', description: '', group: null, group_name: null,
+    archived_card_count: 0,
+    columns: [
+      { id: 10, uid: 'col001', name: 'To Do', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null },
+      { id: 11, uid: 'col002', name: 'Done', position: 1, color: '#10B981', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null },
+    ],
+    swimlanes: [
+      { id: 20, uid: 'lane001', name: 'Customer A', contact_email: '', notes: '', position: 0, color: '#6B7280', is_collapsed: false, created_at: '2026-01-01', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null },
+    ],
+    cards: [],
+    labels: [{ id: 100, uid: 'lbl001', name: 'Bug', color: '#EF4444' }],
+    members: [{ id: 1, user: fakeUser, role: 'admin', is_moderator: false, joined_at: '' }],
+    staleness_threshold_days: 7,
+    stale_warning_pct: 50,
+    allowed_priorities: ['low', 'medium', 'high', 'urgent'],
+    enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false, show_wip_at_limit: false, show_row_chip_field_names: true, lane_details_cap: 6, export_min_role: 'viewer', card_density: 'comfortable',
+    is_starred: false,
+    created_at: '', updated_at: '',
+    current_user_role: 'admin',
+    custom_field_definitions: [],
+    swimlane_custom_field_definitions: [],
+    owner: fakeUser,
+    capabilities: { movement_export: false },
+    share_token: null,
+    share_token_expires_at: null,
+    share_link_active: false,
+    ...overrides,
+  }
+}
+
+function makeCard(overrides: Partial<Card> = {}): Card {
+  return {
+    id: 1, uid: 'crd001', column: 10, swimlane: 20, title: 'Test Card', description: '',
+    priority: 'medium', assignee: null, labels: [], due_date: null, weight: 1,
+    position: 0, created_by: fakeUser, created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z', last_moved_at: null,
+    attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null,
+    version: 1, custom_field_values: [], blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    ...overrides,
+  }
+}
+
+function makeContext(overrides: Partial<BoardContextType> = {}): BoardContextType {
+  return {
+    board: makeBoard(),
+    loading: false,
+    error: null,
+    reload: vi.fn(),
+    moveCard: vi.fn(),
+    forceMoveCard: vi.fn(), forceMoveCardTo: vi.fn(),
+    moveError: null,
+    clearMoveError: vi.fn(),
+    addCard: vi.fn(),
+    removeCard: vi.fn(),
+    archiveCard: vi.fn(),
+    archiveCardByUid: vi.fn(),
+    unarchiveCard: vi.fn(),
+    addColumn: vi.fn(),
+    removeColumn: vi.fn(),
+    addSwimlane: vi.fn(),
+    updateCard: vi.fn(),
+    updateColumn: vi.fn(),
+    addLabel: vi.fn(),
+    updateLabel: vi.fn(),
+    removeLabel: vi.fn(),
+    applyCustomFieldDefinitions: vi.fn(),
+    applyFieldSets: vi.fn(),
+    applySwimlaneFieldDefinitions: vi.fn(),
+    addMember: vi.fn(),
+    updateMember: vi.fn(),
+    removeMember: vi.fn(),
+    applyColumnOrder: vi.fn(),
+    applySwimlaneOrder: vi.fn(),
+    reorderColumns: vi.fn(),
+    reorderSwimlanes: vi.fn(),
+    updateSwimlane: vi.fn(),
+    removeSwimlane: vi.fn(),
+    updateBoardSettings: vi.fn(),
+    evictColumn: vi.fn(),
+    evictSwimlane: vi.fn(),
+    evictCardByUid: vi.fn(),
+    mergeBoardState: vi.fn(),
+    applyCardParents: vi.fn(),
+    applyCardChildrenRollups: vi.fn(),
+    silentReload: vi.fn(),
+    ...overrides,
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+const seatsField = { id: 5, uid: 'cf5', name: 'Seats', field_type: 'number', number_prefix: '', number_suffix: '', number_decimals: 0 } as unknown as BoardFull['custom_field_definitions'][number]
+
+function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
+  return {
+    id, uid: `cv${id}`, label: 'Seats total', aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null,
+    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', position: id,
+    ...overrides,
+  } as ComputedValueDefinition
+}
+
+const lanes = (value: number | null): ComputedValueResult[] => [
+  { id: 1, uid: 'cv1', shown_only: false, lanes: [{ swimlane_id: 20, value, cards: 2, without_number: 0 }] },
+]
+
+const twoCards = () => makeBoard({
+  custom_field_definitions: [seatsField],
+  cards: [makeCard({ id: 1 }), makeCard({ id: 2, uid: 'crd002' })],
+})
+
+describe('BoardView — swimlane values (#1851)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    localStorage.clear()
+    searchState.ids = null
+    cv.list.mockResolvedValue([def(1)])
+    cv.results.mockResolvedValue(lanes(870))
+  })
+  afterEach(() => { searchState.ids = null })
+
+  it('reads the values on load, with no settings open, and shows them on the band', async () => {
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
+    expect(cv.list).toHaveBeenCalledWith(1)
+    expect(cv.results).toHaveBeenCalledWith(1, undefined)
+    // Lane fields yield first: one band slot per visible value comes off K (never below two).
+    expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '2')
+  })
+
+  it('re-reads the values when a card event arrives, and underlines the changed number', async () => {
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('870'))
+    const before = cv.results.mock.calls.length
+    cv.results.mockResolvedValue(lanes(900))
+    act(() => { getOnEvent.dispatch({ event: 'card.updated', data: makeCard({ id: 2, uid: 'crd002' }) as unknown as Record<string, unknown> }) })
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 900'))
+    expect(cv.results.mock.calls.length).toBe(before + 1)
+    expect(screen.getByTestId('swimlane-value-number')).toHaveAttribute('data-changed', 'true')
+  })
+
+  it('does not re-read on an event that cannot change a value', async () => {
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('870'))
+    const before = cv.results.mock.calls.length
+    act(() => { getOnEvent.dispatch({ event: 'saved_filter.created', data: { id: 1 } }) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    expect(cv.results.mock.calls.length).toBe(before)
+  })
+
+  it('shows one board-level notice with Retry when the values fail, and no values or dashes on the band', async () => {
+    cv.results.mockRejectedValueOnce(new Error('500'))
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    const notice = await screen.findByTestId('swimlane-values-failed')
+    expect(notice).toHaveTextContent("Swimlane values didn't load. Cards and counts are up to date.")
+    expect(screen.queryByTestId('swimlane-value')).toBeNull()
+    cv.results.mockResolvedValueOnce(lanes(870))
+    fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('870'))
+    expect(screen.queryByTestId('swimlane-values-failed')).toBeNull()
+  })
+
+  it('shows the notice when the definitions fail, and Retry reads them again', async () => {
+    cv.list.mockRejectedValueOnce(new Error('500'))
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    const notice = await screen.findByTestId('swimlane-values-failed')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('870'))
+  })
+
+  it('counts shown cards while search text hides some, marks them of shown, and says so once per session', async () => {
+    searchState.ids = new Set([1])
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    const first = render(<BoardView />)
+    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [1] }))
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 870 of shown'))
+    expect(screen.getAllByTestId('swimlane-values-filter-note')[0]).toHaveTextContent('Swimlane values now count shown cards only, marked “of shown”.')
+    first.unmount()
+    render(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('of shown'))
+    for (const note of screen.getAllByTestId('swimlane-values-filter-note')) expect(note).toHaveTextContent('')
+  })
+
+  it('leaves follow-the-filter values off, in words, when the filtered read is impossible', async () => {
+    cv.list.mockResolvedValue([def(1), def(2, { label: 'Largest', aggregate: 'max', filter_mode: 'whole_lane' })])
+    cv.results.mockResolvedValue([
+      ...lanes(870),
+      { id: 2, uid: 'cv2', shown_only: false, lanes: [{ swimlane_id: 20, value: 40, cards: 2, without_number: 0 }] },
+    ])
+    const cards = Array.from({ length: 2004 }, (_, i) => makeCard({ id: i + 1, uid: `c${i + 1}` }))
+    searchState.ids = new Set(cards.slice(0, 1002).map((c) => c.id))
+    mockBoardContextValue = makeContext({ board: makeBoard({ custom_field_definitions: [seatsField], cards }) })
+    render(<BoardView />)
+    expect(await screen.findByTestId('swimlane-values-unfiltered')).toHaveTextContent('too many cards to count only the shown ones')
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Largest 40 whole lane'))
+    expect(screen.getAllByTestId('swimlane-value')).toHaveLength(1)
+    expect(cv.results).toHaveBeenCalledWith(1, undefined)
+    expect(cv.results).not.toHaveBeenCalledWith(1, expect.objectContaining({ cards: expect.anything() }))
+  })
+
+  it('shows read-only members the same values', async () => {
+    mockBoardContextValue = makeContext({ board: { ...twoCards(), current_user_role: 'viewer' } })
+    render(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
+  })
+})

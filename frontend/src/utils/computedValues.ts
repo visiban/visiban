@@ -138,3 +138,28 @@ export function computedValueMeta(
   const filter = def.filter_mode === "follow" ? "follows the board filter" : "whole swimlane";
   return `${what} · ${scope} · ${filter}`;
 }
+
+/** The visible suffix: only while a filter is on. */
+export function computedValueSuffix(def: ComputedValueDefinition, filterActive: boolean): string | null {
+  if (!filterActive) return null;
+  return def.filter_mode === "whole_lane" ? "whole lane" : "of shown";
+}
+
+/**
+ * The value as one spoken sentence: "Seats total, 450, shown cards only, 2 cards have no number".
+ * Null `lane` is loading. An empty sum, average, minimum or maximum is "no values", never a dash.
+ */
+export function computedValueSentence(
+  def: ComputedValueDefinition,
+  lane: ComputedValueLaneResult | null,
+  field: CustomFieldDefinition | null,
+  filterActive: boolean,
+): string {
+  if (lane === null) return `${def.label}, loading`;
+  const parts = [def.label, lane.value === null ? "no values" : formatComputedValue(lane.value, def.aggregate, field)];
+  if (filterActive) parts.push(def.filter_mode === "whole_lane" ? "whole swimlane" : "shown cards only");
+  if (def.field !== null && lane.without_number > 0) {
+    parts.push(lane.without_number === 1 ? "1 card has no number" : `${lane.without_number} cards have no number`);
+  }
+  return parts.join(", ");
+}
