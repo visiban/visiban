@@ -66,6 +66,8 @@ from urllib3.exceptions import (
     SSLError as Urllib3SSLError,
 )
 
+from visiban.tls_trust import client_context
+
 # ─── Error codes (public: they reach the API as `code` / `last_error_code`) ───
 
 INVALID_URL = "invalid_url"
@@ -533,6 +535,8 @@ def guarded_post(
     counts as success. The response body is never read.
 
     *ca_certs* overrides the CA bundle; it exists for the TLS pinning test.
+    Without it, ``OUTBOUND_TLS_EXTRA_CA_FILE`` (when set) adds the operator's
+    extra roots to certifi (#3001).
     """
     try:
         dest, addresses = resolve_destination(url, allowlist, dns_timeout=connect_timeout)
@@ -547,6 +551,15 @@ def guarded_post(
     send_headers["Host"] = host_header
     timeout = urllib3.Timeout(connect=connect_timeout, total=total_timeout)
     if dest.scheme == "https":
+        trust = {"ca_certs": ca_certs or _ca_certs()}
+        if ca_certs is None:
+            # OUTBOUND_TLS_EXTRA_CA_FILE (#3001): certifi plus the operator's
+            # extra roots. Unset, ``client_context`` is None and the pool is
+            # built exactly as before. Hostname checking, SNI and the IP pin
+            # below are unchanged either way.
+            extra_context = client_context()
+            if extra_context is not None:
+                trust = {"ca_certs": None, "ssl_context": extra_context}
         pool = urllib3.HTTPSConnectionPool(
             ip,
             port=dest.port,
@@ -554,7 +567,7 @@ def guarded_post(
             retries=False,
             maxsize=1,
             cert_reqs=ssl.CERT_REQUIRED,
-            ca_certs=ca_certs or _ca_certs(),
+            **trust,
             # SNI and certificate verification use the NAME, while the socket
             # goes to the address checked above (DNS rebinding defense).
             server_hostname=None if dest.is_ip_literal else dest.host,

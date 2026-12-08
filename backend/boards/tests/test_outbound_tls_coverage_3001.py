@@ -1,0 +1,83 @@
+"""Every outbound TLS client trusts OUTBOUND_TLS_EXTRA_CA_FILE (#3001).
+
+Security invariant "Outbound TLS trust anchors are operator-only"
+(``docs/development/security-invariants.md``). This guard fails on any
+non-test call site of an HTTP or SMTP client outside the files that are wired
+to ``visiban.tls_trust``. A new client means: wire it to ``tls_trust``, add it
+to ``WIRED`` and add a row to the rule's table.
+"""
+
+import pathlib
+import re
+
+from django.test import SimpleTestCase
+
+BACKEND = pathlib.Path(__file__).resolve().parents[2]
+
+CLIENT_CALL = re.compile(
+    r"\brequests\.(?:get|post|put|patch|delete|head|options|request|Session)\("
+    r"|\burllib3\.\w*(?:Pool|request|PoolManager|ProxyManager)\w*\("
+    r"|\bsmtplib\.\w+"
+    r"|\bhttpx\b|\baiohttp\b|\bhttp\.client\b|\burllib\.request\b|\burlopen\("
+    r"|\bssl\.create_default_context\(|\bwrap_socket\("
+)
+
+# File -> the tls_trust function it must call. Each is the only client in its file.
+WIRED = {
+    "visiban/egress.py": "client_context(",  # webhook egress (urllib3, IP-pinned)
+    "git_lens/providers.py": "tls_trust.requests_kwargs(",  # Git Lens provider API
+    "visiban/mail.py": "tls_trust.add_extra_roots(",  # SMTP (smtplib via Django)
+    "visiban/tls_trust.py": "",  # the module itself
+}
+
+# allauth's own clients go through this adapter's session, which carries verify=.
+ALLAUTH_ADAPTER = ("accounts/adapter.py", "tls_trust.requests_kwargs(")
+
+SKIP_PARTS = {"tests", "migrations", ".venv", "node_modules", "__pycache__"}
+
+
+def _source_files():
+    for path in BACKEND.rglob("*.py"):
+        rel = path.relative_to(BACKEND)
+        if SKIP_PARTS.intersection(rel.parts) or rel.name.startswith("test_") or rel.name == "conftest.py":
+            continue
+        yield rel, path
+
+
+class OutboundTlsCoverageTests(SimpleTestCase):
+    def test_no_outbound_client_outside_the_wired_files(self):
+        offenders = []
+        for rel, path in _source_files():
+            if rel.as_posix() in WIRED:
+                continue
+            for lineno, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+                code = line.split("#", 1)[0]
+                if CLIENT_CALL.search(code):
+                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "An outbound TLS client must trust OUTBOUND_TLS_EXTRA_CA_FILE through visiban.tls_trust "
+            "(#3001); wire it, then add it to WIRED and to the security-invariants rule table.",
+        )
+
+    def test_wired_files_still_call_tls_trust(self):
+        for rel, needle in [*WIRED.items(), ALLAUTH_ADAPTER]:
+            source = (BACKEND / rel).read_text()
+            self.assertIn(needle, source, rel)
+
+    def test_the_scan_is_not_vacuous(self):
+        scanned = {rel.as_posix() for rel, _ in _source_files()}
+        self.assertGreater(len(scanned), 100)
+        self.assertTrue({"visiban/settings.py", "accounts/adapter.py", "webhooks/dispatch.py"} <= scanned)
+
+    def test_the_scan_sees_a_client_call(self):
+        # The pattern itself must match the shapes it is meant to catch.
+        for sample in (
+            "resp = requests.post(url, json=body)",
+            "pool = urllib3.PoolManager()",
+            "server = smtplib.SMTP(host)",
+            "client = httpx.Client()",
+            "ctx = ssl.create_default_context()",
+        ):
+            self.assertRegex(sample, CLIENT_CALL)

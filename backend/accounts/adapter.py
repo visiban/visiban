@@ -1,5 +1,6 @@
 import contextlib
 import contextvars
+import functools
 import logging
 
 from allauth.account.adapter import DefaultAccountAdapter
@@ -9,6 +10,8 @@ from django.db import transaction
 from django.conf import settings as django_settings
 from django.http import HttpResponseRedirect
 from rest_framework.exceptions import PermissionDenied
+
+from visiban import tls_trust
 
 from visiban.authorization import (
     account_state_denial,
@@ -452,6 +455,21 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
     - CLOSED: no new signups via OAuth; existing users can still log in
       (allauth only calls is_open_for_signup for new social accounts)
     """
+
+    def get_requests_session(self):
+        """allauth's session (token exchange, userinfo, JWKS), plus the extra roots.
+
+        With ``OUTBOUND_TLS_EXTRA_CA_FILE`` set (#3001), every request carries
+        ``verify=<certifi + extra roots>``, wrapped the same way allauth wraps
+        ``timeout``. Not ``session.verify``: ``REQUESTS_CA_BUNDLE`` overrides
+        that, while an explicit per-request ``verify`` path wins. Unset, this is
+        allauth's session unchanged.
+        """
+        session = super().get_requests_session()
+        kwargs = tls_trust.requests_kwargs()
+        if kwargs:
+            session.request = functools.partial(session.request, **kwargs)
+        return session
 
     def is_open_for_signup(self, request, sociallogin):
         mode = get_registration_mode()
