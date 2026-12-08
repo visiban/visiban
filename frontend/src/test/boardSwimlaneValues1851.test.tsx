@@ -401,7 +401,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     const notes = screen.getAllByTestId('swimlane-values-filter-note')
     expect(notes).toHaveLength(1)
     expect(notes[0]).toHaveAttribute('role', 'status')
-    expect(notes[0]).toHaveTextContent('Swimlane values now count shown cards only, marked “of shown”.')
+    await waitFor(() => expect(notes[0]).toHaveTextContent('Swimlane values now count shown cards only, marked “of shown”.'))
     first.unmount()
     searchState.ids = new Set()
     render(<BoardView />)
