@@ -175,6 +175,9 @@ class SettingsStartupTests(SimpleTestCase):
         env = {
             "DJANGO_SECRET_KEY": "test-secret-key-not-change-me-in-production",
             "DATABASE_URL": "sqlite:///dev.db",
+            # CI leaves DEBUG unset, and settings refuse the default localhost CORS
+            # origin when DEBUG is False; this test is about the CA setting, not CORS.
+            "DEBUG": "true",
             "PATH": os.environ.get("PATH", ""),
             "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[2]),
         }
