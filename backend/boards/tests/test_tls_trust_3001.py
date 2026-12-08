@@ -117,6 +117,14 @@ class CombinedBundleTests(SimpleTestCase):
         self.assertEqual(os.stat(first).st_mode & 0o077, 0)
 
 
+    def test_only_the_writing_process_removes_the_bundle(self):
+        path = _write(b"bundle")
+        tls_trust._remove(path, os.getpid() + 1)  # a forked worker exiting
+        self.assertTrue(os.path.exists(path))
+        tls_trust._remove(path, os.getpid())
+        self.assertFalse(os.path.exists(path))
+
+
 class RequestsHandshakeTests(SimpleTestCase):
     """A real ``requests`` handshake against a local TLS server."""
 

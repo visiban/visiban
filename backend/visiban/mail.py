@@ -412,10 +412,12 @@ class _VettedAddressSMTPSSL(smtplib.SMTP_SSL, _VettedAddressSMTP):
 class ExtraCATrustSMTPBackend(SMTPEmailBackend):
     """Django's SMTP backend, also trusting ``OUTBOUND_TLS_EXTRA_CA_FILE`` (#3001).
 
-    The roots are added to Django's own ``ssl_context`` (the OpenSSL system
-    store, or the ``EMAIL_SSL_CERTFILE`` client-certificate context), never put
-    in its place. SMTP keeps the system store as its base while the HTTP
-    clients use certifi: that asymmetry predates the setting and is documented.
+    The roots are added to Django's own ``ssl_context``, never put in its
+    place. Normally that context holds the OpenSSL system store, so SMTP trusts
+    the system store plus the extra roots while the HTTP clients use certifi:
+    that asymmetry predates the setting and is documented. With
+    ``EMAIL_SSL_CERTFILE`` set, Django's context holds no roots at all (a Django
+    behavior this does not change), so it then trusts the extra roots only.
     """
 
     @cached_property

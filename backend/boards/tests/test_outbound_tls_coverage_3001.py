@@ -33,6 +33,17 @@ WIRED = {
 # allauth's own clients go through this adapter's session, which carries verify=.
 ALLAUTH_ADAPTER = ("accounts/adapter.py", "tls_trust.requests_kwargs(")
 
+# Any import of a network client module, however it is spelled later
+# (`from requests import post`, `import smtplib as s`). File -> why it may.
+CLIENT_IMPORT = re.compile(
+    r"^\s*(?:from|import)\s+(?:requests|httpx|aiohttp|urllib3|smtplib|imaplib|poplib|ftplib|"
+    r"http\.client|urllib\.request)\b"
+)
+IMPORT_ALLOWED = {
+    **{rel: "wired" for rel in WIRED},
+    "git_lens/views.py": "requests exception classes only, no calls",
+}
+
 SKIP_PARTS = {"tests", "migrations", ".venv", "node_modules", "__pycache__"}
 
 
@@ -61,6 +72,25 @@ class OutboundTlsCoverageTests(SimpleTestCase):
             "(#3001); wire it, then add it to WIRED and to the security-invariants rule table.",
         )
 
+    def test_no_client_module_imported_outside_the_allowlist(self):
+        offenders = []
+        for rel, path in _source_files():
+            if rel.as_posix() in IMPORT_ALLOWED:
+                continue
+            for lineno, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+                if CLIENT_IMPORT.search(line):
+                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "A new network client import must be wired to visiban.tls_trust (#3001) and added to WIRED.",
+        )
+
+    def test_views_import_is_exception_classes_only(self):
+        source = (BACKEND / "git_lens/views.py").read_text()
+        uses = set(re.findall(r"\brequests\.(\w+)", source))
+        self.assertTrue(uses <= {"RequestException", "ConnectionError", "Timeout", "HTTPError"}, uses)
+
     def test_wired_files_still_call_tls_trust(self):
         for rel, needle in [*WIRED.items(), ALLAUTH_ADAPTER]:
             source = (BACKEND / rel).read_text()
@@ -81,3 +111,5 @@ class OutboundTlsCoverageTests(SimpleTestCase):
             "ctx = ssl.create_default_context()",
         ):
             self.assertRegex(sample, CLIENT_CALL)
+        for sample in ("from requests import post", "import smtplib as s", "from urllib3 import PoolManager"):
+            self.assertRegex(sample, CLIENT_IMPORT)

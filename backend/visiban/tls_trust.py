@@ -32,6 +32,7 @@ import os
 import re
 import ssl
 import tempfile
+import threading
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
@@ -112,8 +113,17 @@ def _certifi_where() -> str | None:
     return certifi.where()
 
 
-@functools.lru_cache(maxsize=4)
+_BUILD_LOCK = threading.Lock()
+
+
 def _combined_bundle(path: str, certifi_path: str | None) -> str:
+    # Locked so two threads racing on first use build (and log) one bundle.
+    with _BUILD_LOCK:
+        return _build_combined_bundle(path, certifi_path)
+
+
+@functools.lru_cache(maxsize=4)
+def _build_combined_bundle(path: str, certifi_path: str | None) -> str:
     """Write certifi plus the extra roots to one private temp file, once per process.
 
     Keyed by both paths so a test that patches ``certifi.where`` gets its own
@@ -128,7 +138,7 @@ def _combined_bundle(path: str, certifi_path: str | None) -> str:
     fd, combined = tempfile.mkstemp(prefix="visiban-outbound-ca-", suffix=".pem")
     with os.fdopen(fd, "wb") as fh:
         fh.write(public.rstrip(b"\n") + b"\n" + b"\n".join(blocks) + b"\n")
-    atexit.register(_remove, combined)
+    atexit.register(_remove, combined, os.getpid())
     logger.info(
         "Outbound TLS trusts %d extra CA certificate(s) from %s in addition to the public roots; "
         "SHA-256 fingerprints: %s",
@@ -139,7 +149,11 @@ def _combined_bundle(path: str, certifi_path: str | None) -> str:
     return combined
 
 
-def _remove(path: str) -> None:
+def _remove(path: str, owner_pid: int) -> None:
+    # A forked worker inherits the atexit hook; only the process that wrote the
+    # file removes it, so a worker exiting never deletes its parent's bundle.
+    if os.getpid() != owner_pid:
+        return
     with contextlib.suppress(OSError):
         os.unlink(path)
 
