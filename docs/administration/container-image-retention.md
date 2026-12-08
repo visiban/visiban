@@ -179,7 +179,7 @@ docker buildx imagetools inspect ghcr.io/visiban/visiban/backend:v1.1.0 --format
 
 ### Pinning `docker-compose.prod.yml` by digest
 
-Compose cannot combine `${APP_VERSION}` with a fixed digest, so edit your copy of `docker-compose.prod.yml`: all three backend-image lines (`backend-init`, `backend`, `scheduler`) and the frontend line. Replace, for example:
+Compose cannot combine `${APP_VERSION}` with a fixed digest, so edit your copy of `docker-compose.prod.yml`: all four backend-image lines (`backend-init`, `backend`, `backend-analytics`, `scheduler`) and the frontend line. Replace, for example:
 
 ```yaml
 image: ghcr.io/visiban/visiban/backend:${APP_VERSION:?...}

@@ -27,7 +27,7 @@ backendAutoscaling:
   targetCPUUtilizationPercentage: 70
 
 backend:
-  # Graceful shutdown (#1466). Daphne is one process per pod, and the chart does
+  # Graceful shutdown (#1466). Daphne is one process per container, and the chart does
   # not configure it to hold connections open on SIGTERM, so a rollout can still
   # cut in-flight requests and WebSockets (clients reconnect). Both knobs are
   # null by default and then render nothing (Kubernetes' own 30s grace period,

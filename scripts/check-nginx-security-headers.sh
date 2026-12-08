@@ -318,8 +318,10 @@ run_config() {
       openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
         -keyout "$w/certs/privkey.pem" -out "$w/certs/fullchain.pem" >/dev/null 2>&1
     fi
-    # Only ${DOMAIN} is a template variable; every nginx $var must survive.
-    DOMAIN=localhost envsubst '${DOMAIN}' < "$w/tpl.conf" > "$rendered"
+    # Only ${DOMAIN} and ${ANALYTICS_UPSTREAM} are template variables; every
+    # nginx $var must survive. ANALYTICS_UPSTREAM=backend so the analytics
+    # location is rewritten to the stub upstream below like every other one.
+    DOMAIN=localhost ANALYTICS_UPSTREAM=backend envsubst '${DOMAIN} ${ANALYTICS_UPSTREAM}' < "$w/tpl.conf" > "$rendered"
   fi
   # Point the config at the work dir and the stub upstream.
   sed -i \
