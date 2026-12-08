@@ -521,8 +521,17 @@ notes file it kept, and for a stable tag `scripts/close-milestone-issues.sh`. Se
 The same wait applies before the merge: `Error: MR !<n> pipeline did not reach success within
 2700s` means the release MR's own pipeline outran it. Nothing is merged or tagged then. Merge
 the MR once its pipeline is green, and finish as above once `main`'s pipeline at the merge
-commit is green: the tag, the push and `glab release create`, with notes extracted from the
-dated `CHANGELOG.md` section on `main` (`scripts/extract-release-notes.sh`).
+commit is green:
+
+```bash
+git pull origin main
+SHA=$(glab api "projects/:id/merge_requests/<n>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["merge_commit_sha"])')
+git tag v<version> "$SHA" && git push origin v<version>
+scripts/extract-release-notes.sh <version> > /tmp/notes.md
+glab release create v<version> --name v<version> --notes-file /tmp/notes.md
+```
+
+For a stable tag, also run `scripts/close-milestone-issues.sh "<major.minor>"`.
 
 ## Superseded pipelines end `canceled`
 
