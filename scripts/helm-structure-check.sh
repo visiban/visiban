@@ -2894,6 +2894,7 @@ selftest_define_fixtures() {
     "outbound_ca|23 outbound CA mount made writable|templates/_helpers.tpl|/mountPath: \/etc\/visiban\/outbound-ca/{n;s/readOnly: true/readOnly: false/;}"
     "outbound_ca|23 outbound CA env rendered by default|templates/_backend-env.tpl|s/{{- if include \"visiban.outboundCA.enabled\" \$ctx }}/{{- if true }}/"
     "outbound_ca|23 both-sources guard removed|templates/_validate.tpl|s/{{- if and \$cm \$sec -}}/{{- if false -}}/"
+    "outbound_ca|23 demo seed pod loses the outbound CA mount|templates/_helpers.tpl|/- name: DEMO_ADMIN_PASSWORD/,/mountPath: \/app\/media/{/visiban.outboundCA.volumeMount/,+2d;}"
   )
 }
 
