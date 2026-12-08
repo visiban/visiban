@@ -220,10 +220,25 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const refocusExpandRef = useRef(false);
   const refocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current); }, []);
+  // #2986, the mirror: expanding unmounts the strip's Expand button, so focus returns to the expanded
+  // header's control: the collapse chevron (fine pointer) or the column name (coarse, which has no chevron).
+  const collapseButtonRef = useRef<HTMLButtonElement>(null);
+  const nameSpanRef = useRef<HTMLSpanElement>(null);
+  const refocusExpandedRef = useRef(false);
   useEffect(() => {
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
     refocusExpandRef.current = false;
+    if (!collapsed && refocusExpandedRef.current) {
+      (collapseButtonRef.current ?? renameTriggerRef.current ?? nameSpanRef.current)?.focus();
+    }
+    refocusExpandedRef.current = false;
   }, [collapsed]);
+  const expandColumn = () => {
+    refocusExpandedRef.current = true;
+    onToggleCollapseRef.current();
+    // Expires like the collapse flag, so a vetoed toggle cannot make a later expand elsewhere steal focus.
+    setTimeout(() => { refocusExpandedRef.current = false; }, 1000);
+  };
   // The flag expires if the parent never collapses, so a later collapse from elsewhere cannot steal focus.
   const collapseColumnRef = useRef<() => void>(() => {});
   const collapseColumn = () => {
@@ -369,7 +384,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           ref={expandButtonRef}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
-          onClick={onToggleCollapse}
+          onClick={expandColumn}
           title={`${
             overWip
               ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
@@ -478,6 +493,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           ) : (
           <button type="button"
+            ref={collapseButtonRef}
             onClick={(e) => { e.stopPropagation(); collapseColumn(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
@@ -539,6 +555,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               // the only keyboard path to the full text for a non-admin.
               <span
                 tabIndex={0}
+                ref={nameSpanRef}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
