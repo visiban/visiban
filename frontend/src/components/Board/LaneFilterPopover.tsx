@@ -8,7 +8,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { segmentPadding } from "../Common/segmentPadding";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
+import { useAnchoredPlacementFit, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import {
   isRuleComplete,
@@ -107,7 +107,7 @@ function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: st
 
 /**
  * Lane filter rule builder (#2205). Non-modal, untrapped `role="dialog"`
- * following ColumnPolicyPopover: placement from useAnchoredPlacement, Escape
+ * following ColumnPolicyPopover: placement from useAnchoredPlacementFit (`keepSide`, #3005), Escape
  * at the dropdown tier (25, inner menus 26), outside click closes without
  * refocus, and focus leaving the panel closes it.
  *
@@ -148,13 +148,50 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   // the menu's row sits low in a long list. Capped by the list's max-height in
   // CSS; the scroll effect below then brings the menu into view.
   const [menuReserve, setMenuReserve] = useState<number | null>(null);
+  const readsAsId = `${id}-reads-as`;
+  const headingId = `${id}-heading`;
+  const items = filter?.items ?? [];
+  const ruleCount = laneRuleCount(filter);
+  const fieldsById = new Map<LaneFieldKey, SwimlaneCustomFieldDefinition | LaneBuiltinFieldDef>(fields.map((f) => [f.id, f]));
+  const typeOf = (r: LaneRule): RuleFieldType | null =>
+    r.field === null ? null : ((fieldsById.get(r.field)?.field_type as RuleFieldType | undefined) ?? null);
+
+  const summary = summarizeLaneFilter(filter, fields, fmt, ignoredCount);
+
+  const lastWidthRef = useRef(typeof window === "undefined" ? 0 : window.innerWidth);
+  // #3005 — a rule builder grows as rules are added. `keepSide` keeps it on the side it
+  // opened on (its anchored edge never moves) and returns the room there as
+  // `panelMaxHeight`; the panel is capped with it and the rule list scrolls inside,
+  // instead of the panel jumping above the trigger and then pinning to the bottom.
+  // Reads-as is in the deps because its text wraps as rule values change.
+  const { top, maxHeight: panelMaxHeight } = useAnchoredPlacementFit(panelRef, {
+    anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
+    keepSide: true,
+    deps: [ruleCount, items.length, menuReserve, summary.readsAs],
+    // A soft keyboard resizes the viewport (height only) when a value input takes focus; closing on that would shut
+    // the popover as the user starts typing. Ignore a height-only resize while focus is inside it, like the Filter
+    // panel does (#2697).
+    onResize: () => {
+      const widthChanged = window.innerWidth !== lastWidthRef.current;
+      lastWidthRef.current = window.innerWidth;
+      if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
+      onClose(false);
+    },
+    onOutsideScroll: () => onClose(false),
+  });
   useLayoutEffect(() => {
     const list = listRef.current;
+    const panel = panelRef.current;
     const menu = openMenus.size > 0 ? list?.querySelector<HTMLElement>('[role="menu"]') : null;
-    if (!list || !menu) { setMenuReserve(null); return; }
+    if (!list || !panel || !menu) { setMenuReserve(null); return; }
     const top = menu.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-    setMenuReserve(Math.ceil(top + menu.offsetHeight) + 8);
-  }, [openMenus]);
+    const reserve = Math.ceil(top + menu.offsetHeight) + 8;
+    // #3005 — the reserve stays inside the panel's cap: a list min-height past the
+    // room left by the chrome would push the footer out of the panel. The menu then
+    // scrolls into view inside the list (below), as it does in a long list.
+    const listRoom = panelMaxHeight === undefined ? reserve : panelMaxHeight - (panel.offsetHeight - list.offsetHeight);
+    setMenuReserve(Math.max(0, Math.min(reserve, listRoom)));
+  }, [openMenus, panelMaxHeight]);
   useLayoutEffect(() => {
     const list = listRef.current;
     const menu = menuReserve !== null ? list?.querySelector<HTMLElement>('[role="menu"]') : null;
@@ -167,29 +204,6 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
       list.scrollTop = Math.max(list.scrollTop, Math.min(menuBottom + 8 - list.clientHeight, menuTop - 40));
     }
   }, [menuReserve]);
-  const readsAsId = `${id}-reads-as`;
-  const headingId = `${id}-heading`;
-  const items = filter?.items ?? [];
-  const ruleCount = laneRuleCount(filter);
-  const fieldsById = new Map<LaneFieldKey, SwimlaneCustomFieldDefinition | LaneBuiltinFieldDef>(fields.map((f) => [f.id, f]));
-  const typeOf = (r: LaneRule): RuleFieldType | null =>
-    r.field === null ? null : ((fieldsById.get(r.field)?.field_type as RuleFieldType | undefined) ?? null);
-
-  const lastWidthRef = useRef(typeof window === "undefined" ? 0 : window.innerWidth);
-  const top = useAnchoredPlacement(panelRef, {
-    anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
-    deps: [ruleCount, items.length, menuReserve],
-    // A soft keyboard resizes the viewport (height only) when a value input takes focus; closing on that would shut
-    // the popover as the user starts typing. Ignore a height-only resize while focus is inside it, like the Filter
-    // panel does (#2697).
-    onResize: () => {
-      const widthChanged = window.innerWidth !== lastWidthRef.current;
-      lastWidthRef.current = window.innerWidth;
-      if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
-      onClose(false);
-    },
-    onOutsideScroll: () => onClose(false),
-  });
 
   useDropdownEscape(true, () => onClose(true), triggerRef);
 
@@ -205,7 +219,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
     };
   }, [onClose, triggerRef]);
 
-  const { moreBelow, onScroll } = useOverflowFade(listRef, [ruleCount, items.length]);
+  const { moreBelow, onScroll } = useOverflowFade(listRef, [ruleCount, items.length, panelMaxHeight]);
 
   // Focus moves are requested by an action and applied after the commit that
   // renders the target, so a newly added row's trigger exists when focused.
@@ -309,7 +323,6 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   const setItemJoin = (iid: number, join: FieldRuleJoin) =>
     commit(items.map((it) => (it.id === iid ? { ...it, join } : it)));
 
-  const summary = summarizeLaneFilter(filter, fields, fmt, ignoredCount);
   const hideUnmatched = filter?.hideUnmatched === true;
   const hideHelpId = `${id}-hide-unmatched-help`;
 
@@ -537,7 +550,8 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
       data-lane-filter-popover
       aria-labelledby={headingId}
       aria-describedby={readsAsId}
-      className="fixed z-[60] bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
+      // flex-col + maxHeight (#3005): only the rule list (min-h-0) shrinks when the panel is capped.
+      className="fixed z-[60] flex flex-col bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
       // Single-key board shortcuts (`f`, `e`, …) listen on the document and only
       // skip text fields, so a printable key on a button in here would reach
       // them. Escape and modified keys still propagate (the Escape stack).
@@ -548,6 +562,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
         top: top ?? 0,
         left: clampLeftToVisible(anchorRect.left, PANEL_WIDTH),
         width: `min(${PANEL_WIDTH}px, calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px))`,
+        maxHeight: panelMaxHeight,
         visibility: top === null ? "hidden" : undefined,
       }}
     >
@@ -563,11 +578,11 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
           </button>
         )}
       </div>
-      <div className="relative">
+      <div className="relative flex flex-col min-h-0">
         <div
           ref={listRef}
           onScroll={onScroll}
-          className="overflow-y-auto px-3 py-2 flex flex-col gap-1.5 scroll-pb-10"
+          className="min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5 scroll-pb-10"
           // Viewport minus margins and the header, Reads-as and footer chrome
           // chrome.
           style={{

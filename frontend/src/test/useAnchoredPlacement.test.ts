@@ -4,7 +4,7 @@ import { stubVisualViewport, clearVisualViewport } from "./visualViewportStub";
 import {
   computeAnchoredPlacement, computeAnchoredTop, placeFixedElement,
   getVisibleViewport, subscribeVisualViewport, useAnchoredPlacement,
-  visibleMaxHeight, clampLeftToVisible, useInputAnchoredPlacement,
+  visibleMaxHeight, clampLeftToVisible, useInputAnchoredPlacement, useAnchoredPlacementFit,
 } from "../hooks/useAnchoredPlacement";
 
 /**
@@ -306,5 +306,172 @@ describe("input-anchored lists never pin over their input (#2163)", () => {
     vi.spyOn(panel, "offsetHeight", "get").mockReturnValue(100);
     const { result } = renderHook(() => useInputAnchoredPlacement({ current: panel }, { anchor: { top: 380, bottom: 410 } }));
     expect(result.current).toEqual({ top: 414, maxHeight: undefined });
+  });
+});
+
+/**
+ * #3005 — a growing editor (the lane filter rule builder) keeps the side it
+ * opened on and is capped there, instead of jumping below → above → pinned as
+ * rules are added. Opt-in: callers without `keepSide` re-choose as before.
+ */
+describe("keepSide: a growing panel keeps its side and is capped (#3005)", () => {
+  afterEach(() => { clearVisualViewport(); vi.restoreAllMocks(); });
+
+  it("keeps a grown panel below with a cap; without the opt-in it pins", () => {
+    const first = computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 200, viewportHeight: VH, keepSide: true });
+    // The first choice is unchanged (below fits), and reports the room below: 768 - 8 - 334.
+    expect(first).toEqual({ top: 334, side: "below", maxHeight: 426 });
+    const grown = { anchorTop: 300, anchorBottom: 330, height: 600, viewportHeight: VH, lockedSide: first.side };
+    expect(computeAnchoredPlacement({ ...grown, keepSide: true, minRoom: 200 })).toEqual({ top: 334, side: "below", maxHeight: 426 });
+    // Existing callers keep re-choosing: it fits neither side, so it pins (no cap).
+    expect(computeAnchoredPlacement(grown)).toEqual({ top: 160, side: "pinned" });
+  });
+
+  it("keeps a grown panel above with its bottom edge at the trigger", () => {
+    const first = computeAnchoredPlacement({ anchorTop: 680, anchorBottom: 710, height: 100, viewportHeight: VH, keepSide: true });
+    expect(first).toEqual({ top: 576, side: "above", maxHeight: 668 });
+    for (const height of [100, 400, 668, 900]) {
+      const p = computeAnchoredPlacement({ anchorTop: 680, anchorBottom: 710, height, viewportHeight: VH, keepSide: true, lockedSide: "above", minRoom: 100 });
+      expect(p.side).toBe("above");
+      expect(p.maxHeight).toBe(668);
+      // The rendered height is min(natural, cap), so the bottom edge stays at 680 - 4.
+      expect(p.top + Math.min(height, p.maxHeight ?? height)).toBe(676);
+    }
+    // A shrinking panel stays above too.
+    expect(computeAnchoredPlacement({ anchorTop: 680, anchorBottom: 710, height: 40, viewportHeight: VH, keepSide: true, lockedSide: "above" }).top).toBe(636);
+  });
+
+  it("keeps a pinned panel pinned and capped to the visible height", () => {
+    const first = computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 700, viewportHeight: VH, keepSide: true });
+    expect(first).toEqual({ top: 60, side: "pinned", maxHeight: 752 });
+    expect(computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 900, viewportHeight: VH, keepSide: true, lockedSide: "pinned" }))
+      .toEqual({ top: 8, side: "pinned", maxHeight: 752 });
+  });
+
+  it("re-chooses only when the viewport shrinks the locked side below minRoom", () => {
+    const locked = { anchorTop: 300, anchorBottom: 330, height: 600, keepSide: true, lockedSide: "below" as const, minRoom: 200 };
+    // A keyboard leaving 258px below (>= the 200 it opened at): stays below, capped.
+    expect(computeAnchoredPlacement({ ...locked, viewportHeight: 600 })).toEqual({ top: 334, side: "below", maxHeight: 258 });
+    // 108px below: too little, so it is placed again, pinned to the visible box.
+    expect(computeAnchoredPlacement({ ...locked, viewportHeight: 450 })).toEqual({ top: 8, side: "pinned", maxHeight: 434 });
+  });
+
+  it("returns to homeSide once it has homeRoom again, whatever the panel's height", () => {
+    const pinned = { anchorTop: 300, anchorBottom: 330, keepSide: true, lockedSide: "pinned" as const, minRoom: 200, homeSide: "below" as const, homeRoom: 200 };
+    // 199px below: one short of the 200 it opened at, so it stays pinned.
+    expect(computeAnchoredPlacement({ ...pinned, height: 600, viewportHeight: 541 })).toEqual({ top: 8, side: "pinned", maxHeight: 525 });
+    // 200px below: home again, capped there, for a grown panel too.
+    expect(computeAnchoredPlacement({ ...pinned, height: 600, viewportHeight: 542 })).toEqual({ top: 334, side: "below", maxHeight: 200 });
+    // Locked on its home side, homeSide changes nothing.
+    expect(computeAnchoredPlacement({ ...pinned, lockedSide: "below", height: 900, viewportHeight: VH }))
+      .toEqual({ top: 334, side: "below", maxHeight: 426 });
+    // Without keepSide, homeSide is ignored: a panel that fits neither side pins as before.
+    expect(computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 600, viewportHeight: 542, lockedSide: "pinned", homeSide: "below", homeRoom: 200 }))
+      .toEqual({ top: 8, side: "pinned" });
+  });
+
+  it("measures each side inside the visible box", () => {
+    // The trigger is under the keyboard (visible box 500 tall): the bottom edge stops at 492.
+    expect(computeAnchoredPlacement({ anchorTop: 700, anchorBottom: 730, height: 100, viewportHeight: 500, keepSide: true, lockedSide: "above" }))
+      .toEqual({ top: 392, side: "above", maxHeight: 484 });
+    // A panned visual viewport shifts the result back to layout coordinates.
+    expect(computeAnchoredPlacement({ anchorTop: 400, anchorBottom: 430, height: 100, viewportHeight: 500, viewportTop: 100, keepSide: true }))
+      .toEqual({ top: 434, side: "below", maxHeight: 158 });
+  });
+
+  it("with inputAnchored, takes the larger side instead of pinning; ignored in side mode", () => {
+    expect(computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 700, viewportHeight: VH, keepSide: true, inputAnchored: true }))
+      .toEqual({ top: 334, side: "below", maxHeight: 426 });
+    expect(computeAnchoredPlacement({ anchorTop: 500, anchorBottom: 530, height: 700, viewportHeight: VH, keepSide: true, inputAnchored: true }))
+      .toEqual({ top: 8, side: "above", maxHeight: 488 });
+    expect(computeAnchoredPlacement({ anchorTop: 300, anchorBottom: 330, height: 100, viewportHeight: VH, mode: "side", keepSide: true }))
+      .toEqual({ top: 300, side: "below" });
+  });
+
+  it("useAnchoredPlacementFit keeps the side as the panel grows, and re-places when the keyboard takes the room", () => {
+    const { vv } = stubVisualViewport({ height: 768 });
+    const panel = document.createElement("div");
+    let natural = 200;
+    // A capped panel reports its capped height; the hook must lift the cap to see the natural one.
+    vi.spyOn(panel, "offsetHeight", "get").mockImplementation(() =>
+      (panel.style.maxHeight && panel.style.maxHeight !== "none" ? Math.min(natural, parseFloat(panel.style.maxHeight)) : natural));
+    const ref = { current: panel };
+    const { result, rerender } = renderHook(({ n }) =>
+      useAnchoredPlacementFit(ref, { anchor: { top: 300, bottom: 330 }, keepSide: true, deps: [n] }), { initialProps: { n: 200 } });
+    expect(result.current).toEqual({ top: 334, maxHeight: 426 });
+    panel.style.maxHeight = "426px";
+    natural = 900;
+    rerender({ n: 900 });
+    expect(result.current).toEqual({ top: 334, maxHeight: 426 });
+    expect(panel.style.maxHeight).toBe("426px");
+    // Keyboard leaves 92px below (< the 200 it opened at): re-placed, pinned in the visible box.
+    act(() => { vv.height = 434; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current).toEqual({ top: 8, maxHeight: 418 });
+    // Keyboard closing gives the room below back: it returns to the side it opened on.
+    act(() => { vv.height = 768; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current).toEqual({ top: 334, maxHeight: 426 });
+  });
+
+  it("useAnchoredPlacementFit returns an opened-below panel below, at the same top, when the keyboard closes", () => {
+    // The trigger at 188-218 in a 560px visible box; the 330px panel just fits below at 222.
+    const { vv } = stubVisualViewport({ height: 560 });
+    const panel = document.createElement("div");
+    let natural = 330;
+    vi.spyOn(panel, "offsetHeight", "get").mockImplementation(() =>
+      (panel.style.maxHeight && panel.style.maxHeight !== "none" ? Math.min(natural, parseFloat(panel.style.maxHeight)) : natural));
+    const { result, rerender } = renderHook(({ n }) =>
+      useAnchoredPlacementFit({ current: panel }, { anchor: { top: 188, bottom: 218 }, keepSide: true, deps: [n] }), { initialProps: { n: 330 } });
+    expect(result.current).toEqual({ top: 222, maxHeight: 330 });
+    // The keyboard leaves 150px below: re-placed, pinned in the visible box.
+    act(() => { vv.height = 380; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current).toEqual({ top: 42, maxHeight: 364 });
+    // It grows a little while the keyboard is up: still pinned (growth never changes side).
+    natural = 354;
+    rerender({ n: 354 });
+    expect(result.current).toEqual({ top: 18, maxHeight: 364 });
+    // Partly restored: 270px below is less than the 330 it opened at, so it stays pinned.
+    act(() => { vv.height = 500; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current).toEqual({ top: 138, maxHeight: 484 });
+    // Fully restored: back below at the same top and cap, not pinned over the trigger.
+    act(() => { vv.height = 560; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current).toEqual({ top: 222, maxHeight: 330 });
+    // And it stays there as it grows.
+    natural = 900;
+    rerender({ n: 900 });
+    expect(result.current).toEqual({ top: 222, maxHeight: 330 });
+  });
+
+  it("useAnchoredPlacementFit gives a new anchor its own opening side, not the previous anchor's", () => {
+    const { vv } = stubVisualViewport({ height: 760 });
+    const panel = document.createElement("div");
+    vi.spyOn(panel, "offsetHeight", "get").mockImplementation(() =>
+      (panel.style.maxHeight && panel.style.maxHeight !== "none" ? Math.min(330, parseFloat(panel.style.maxHeight)) : 330));
+    const { result, rerender } = renderHook(({ a }) =>
+      useAnchoredPlacementFit({ current: panel }, { anchor: a, keepSide: true }), { initialProps: { a: { top: 188, bottom: 218 } } });
+    // Opens below the first trigger (home = below).
+    expect(result.current?.top).toBe(222);
+    // The keyboard takes the room: the panel is pinned off that side.
+    act(() => { vv.height = 500; vv.dispatchEvent(new Event("resize")); });
+    // A new anchor with little room below: it opens above (its own home = above).
+    rerender({ a: { top: 350, bottom: 380 } });
+    const above = result.current;
+    expect(above?.top).toBeLessThan(350);
+    // The keyboard closes with 376px free below the new anchor, more than the 330 the
+    // first anchor opened at: the panel must stay above, not return to the old home.
+    act(() => { vv.height = 760; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current?.top).toBeLessThan(350);
+  });
+
+  it("useAnchoredPlacementFit keeps a panel that opened pinned pinned as it shrinks", () => {
+    const panel = document.createElement("div");
+    let natural = 900;
+    vi.spyOn(panel, "offsetHeight", "get").mockImplementation(() => natural);
+    const { result, rerender } = renderHook(({ n }) =>
+      useAnchoredPlacementFit({ current: panel }, { anchor: { top: 300, bottom: 330 }, keepSide: true, deps: [n] }), { initialProps: { n: 900 } });
+    expect(result.current).toEqual({ top: 8, maxHeight: 752 });
+    natural = 100;
+    rerender({ n: 100 });
+    // Still pinned (bottom edge at 760), not moved below the trigger at 334.
+    expect(result.current).toEqual({ top: 660, maxHeight: 752 });
   });
 });
