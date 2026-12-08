@@ -249,7 +249,7 @@ export default function NavDrawer({ user }: { user: User }) {
                       className={`group ${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
-                      <span className="min-w-0 break-words">{d.name}</span>
+                      <span className="min-w-[8ch] break-words">{d.name}</span>
                       {/* "Added now" takes the home group's place for 10s; the name keeps the group (#2853). */}
                       {isNew && (
                         <>

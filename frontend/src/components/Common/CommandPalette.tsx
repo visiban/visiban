@@ -527,7 +527,7 @@ export default function CommandPalette({
                       <span id={`palette-reason-${item.key}`} className="text-xs text-fg-tertiary">{entry?.reason}</span>
                     </span>
                   ) : (
-                    <span className={`min-w-0 text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
+                    <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
                       {label}
                     </span>
                   )}

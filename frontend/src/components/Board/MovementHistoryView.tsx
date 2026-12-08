@@ -490,7 +490,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                             {formatDateTimeUser(m.moved_at, currentUser)}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top break-all max-w-[7rem]">
+                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top break-words max-w-[7rem]">
                           {m.moved_by
                             ? userDisplayName(m.moved_by)
                             : <span className="text-fg-muted italic">Unknown</span>}
