@@ -7,6 +7,7 @@ import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import { trackStateLabel } from "../../utils/stages";
 import { trackToneClass } from "../../utils/dimensionChips";
+import { isStaleCard } from "../../utils/cardVersion";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
@@ -55,6 +56,8 @@ interface SaveError {
   base: string | number | null;
   /** The owner the failed change picked. Text and date retry the field's current draft instead. */
   choice?: number | null;
+  /** Order of the failed send, so an earlier save that lands afterwards updates this error instead of clearing it. */
+  sentAt?: number;
 }
 
 type Plan = NonNullable<Card["dimension_plans"]>[number] | null | undefined;
@@ -185,18 +188,28 @@ function DimensionBlockView({
     statusTimer.current = setTimeout(() => setStatus(""), 3000);
   };
 
+  // The last value this sheet saved per field, with when it landed: an overlapping earlier save of our own
+  // moves the field on the server, and that must not read as someone else's change and hide a later failure.
+  const saveClock = useRef(0);
+  const lastSaved = useRef<Partial<Record<SaveError["kind"], { value: string | number | null; at: number }>>>({});
+
   const send = async (next: { owner_id: number | null; next_action: string; target_date: string | null }, onOk: () => void, fail: SaveError) => {
     inFlight.current.add(next);
+    const sentAt = ++saveClock.current;
+    const sent = fail.kind === "owner" ? next.owner_id : fail.kind === "text" ? next.next_action : next.target_date ?? "";
     try {
       const updated = await putDimensionPlan(board.id, card.id, def.id, next);
       const stamp = updated.dimension_plans?.find((p) => p.field_id === def.id)?.updated_at;
       if (stamp) ownStamps.current.add(stamp);
-      // Only this field's error: a failed owner change must not vanish because the date saved.
-      setError((e) => (e?.kind === fail.kind ? null : e));
+      lastSaved.current[fail.kind] = { value: sent, at: ++saveClock.current };
+      // Only this field's error: a failed owner change must not vanish because the date saved. Nor does an
+      // earlier save clear the failure of a later one; it only moves what that failure compares against.
+      setError((e) => (e?.kind !== fail.kind ? e : (e.sentAt ?? 0) > sentAt ? { ...e, base: sent } : null));
       onOk();
       onCardUpdated(updated);
     } catch {
-      setError(fail);
+      const own = lastSaved.current[fail.kind];
+      setError({ ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base });
     } finally {
       inFlight.current.delete(next);
     }
@@ -267,6 +280,8 @@ function DimensionBlockView({
   // A retry never replays what was captured when the save failed. The PUT replaces the whole plan, and a
   // reconnect can fire before the live update arrives, so the card is read again first: the other two parts
   // come from that read, and a newer value in this field is left for Keep mine / Use theirs.
+  const cardRef = useRef(card);
+  cardRef.current = card;
   const retrying = useRef(false);
   const [retryBusy, setRetryBusy] = useState(false);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
@@ -280,7 +295,11 @@ function DimensionBlockView({
     setRetryBusy(true);
     if (kind === "owner") ownerBusy.current = true;
     try {
-      const fresh = await getCard(board.id, card.id);
+      let fresh = await getCard(board.id, card.id);
+      // Another save can land while the read is in flight: an older read would send that part back. Read once
+      // more, and if it is still behind, leave the error and its Retry.
+      if (isStaleCard(fresh, cardRef.current)) fresh = await getCard(board.id, card.id);
+      if (isStaleCard(fresh, cardRef.current)) return;
       const theirs = fresh.dimension_plans?.find((p) => p.field_id === def.id);
       const onRetryButton = document.activeElement === retryButtonRef.current;
       (onPlansRead ?? onCardUpdated)(fresh);
@@ -325,9 +344,19 @@ function DimensionBlockView({
     return () => window.removeEventListener("online", onOnline);
   }, [error]);
 
+  // Someone saved the very value that failed: nothing is left to save. Dropping it (and the matching draft)
+  // keeps a later change of theirs from reviving the Retry line, or a reconnect or blur from writing over it.
+  useEffect(() => {
+    if (!error) return;
+    const mine = error.kind === "owner" ? error.choice : error.kind === "text" ? drafts.current.next : drafts.current.date;
+    if (planPart(plan, error.kind) !== mine) return;
+    setError(null);
+    if (error.kind === "text") { setNextDraft(null); setNextBase(null); }
+    if (error.kind === "date") { setDateDraft(null); setDateBase(null); }
+  }, [plan, error]);
+
   const ownerConflict = error?.kind === "owner" && ownerId !== error.base && ownerId !== error.choice;
-  // Once the field moved on the server, the Retry line is stale: either a Keep mine / Use theirs notice
-  // replaces it, or someone saved the very value that failed.
+  // Once the field moved on the server, the Retry line is stale: a Keep mine / Use theirs notice replaces it.
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
   const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
   const ownerRef = useRef<HTMLSelectElement>(null);

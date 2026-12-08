@@ -816,7 +816,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       return;
     }
     if (ownVersionsRef.current.delete(card.version) || (ownSavesInFlightRef.current > 0 && sameLocation)) {
-      setLocalCard((c) => (c.version === card.version ? c : { ...c, version: card.version }));
+      // The plan parts still follow a newer copy (#2617): plan saves are not counted here, so a bump that
+      // lands during another own save can be a teammate's plan change, and it is not offered again.
+      setLocalCard((c) => {
+        if (c.version === card.version) return c;
+        if (card.version < c.version) return { ...c, version: card.version };
+        return { ...c, version: card.version, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states };
+      });
       return;
     }
     // Custom field values and weight follow it as well (#1840): the custom field

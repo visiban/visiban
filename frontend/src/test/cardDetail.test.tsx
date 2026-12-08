@@ -5122,4 +5122,23 @@ describe("CardDetail dimension plans (#2617)", () => {
     rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
     expect(box()).toHaveValue('Theirs')
   })
+
+  it("takes a teammate's plan change that lands while an own card save is in flight", async () => {
+    const def = {
+      id: 1, name: 'Legal review', field_type: 'dropdown', choices: ['Pending'], position: 1,
+      is_dimension: true, show_on_card: false, choice_resolutions: {},
+    }
+    const board = makeBoard({ custom_field_definitions: [def] } as unknown as Partial<BoardFull>)
+    const planCard = (version: number, next_action: string) => makeCard({
+      version,
+      dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: null, updated_at: `2026-11-21T10:0${version}:00Z` }],
+    } as unknown as Partial<Card>)
+    vi.mocked(updateCard).mockReturnValueOnce(new Promise<Card>(() => {}))
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={planCard(1, 'Draft MSA')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Increase weight' }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalled(), { timeout: 2000 })
+    rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
+    expect(within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')).toHaveValue('Theirs')
+  })
 })

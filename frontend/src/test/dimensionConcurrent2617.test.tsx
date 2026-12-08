@@ -393,6 +393,101 @@ describe("retry after a teammate's newer change", () => {
   });
 });
 
+describe("overlapping saves, superseded failures and stale re-reads", () => {
+  let push: (c: Card) => void;
+  function Sheet() {
+    const [current, setCurrent] = useState(() => card(plan({ target_date: "2026-12-01" })));
+    useEffect(() => { push = setCurrent; }, []);
+    return <CardDimensionsSection {...props} card={current} onCardUpdated={setCurrent} />;
+  }
+  const at = (version: number, extra: Record<string, unknown>) =>
+    ({ ...card(plan({ target_date: "2026-12-01", updated_at: `2026-11-21T10:0${version}:00Z`, ...extra })), version }) as Card;
+  const deferred = () => {
+    let resolve!: (c: Card) => void;
+    let reject!: (e: Error) => void;
+    const promise = new Promise<Card>((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+  const reconnect = () => act(async () => { window.dispatchEvent(new Event("online")); });
+
+  it.each([
+    ["Next action", "next_action", "X", "X more", false],
+    ["Next action", "next_action", "X", "X more", true],
+    ["Target date (optional)", "target_date", "2026-12-10", "2026-12-11", false],
+    ["Target date (optional)", "target_date", "2026-12-10", "2026-12-11", true],
+  ])("keeps the failure of the later of two %s saves (%s; second fails first: %#)", async (label, key, first, second, secondFailsFirst) => {
+    const one = deferred();
+    const two = deferred();
+    putPlan.mockReturnValueOnce(one.promise).mockReturnValueOnce(two.promise);
+    render(<Sheet />);
+    const control = screen.getByLabelText(label);
+    for (const value of [first, second]) {
+      fireEvent.change(control, { target: { value } });
+      fireEvent.blur(control);
+    }
+    const succeed = () => act(async () => { one.resolve(at(2, { [key]: first })); });
+    const fail = () => act(async () => { two.reject(new Error("offline")); });
+    if (secondFailsFirst) { await fail(); await succeed(); } else { await succeed(); await fail(); }
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save.");
+    expect(control).toHaveValue(second);
+    fetchCard.mockResolvedValue(at(2, { [key]: first }));
+    putPlan.mockResolvedValue(at(3, { [key]: second }));
+    await reconnect();
+    expect(putPlan).toHaveBeenLastCalledWith(3, 7, 1, expect.objectContaining({ [key]: second }));
+  });
+
+  it.each([
+    ["Owner", "2", { owner: priya }, { owner: marcus }, "1"],
+    ["Next action", "Mine", { next_action: "Mine" }, { next_action: "Draft MSA" }, "Draft MSA"],
+    ["Target date (optional)", "2026-12-10", { target_date: "2026-12-10" }, { target_date: "2026-12-01" }, "2026-12-01"],
+  ])("drops a failed %s save once someone saves that value, for good", async (label, value, same, back, shown) => {
+    putPlan.mockRejectedValueOnce(new Error("offline"));
+    render(<Sheet />);
+    const control = screen.getByLabelText(label);
+    fireEvent.change(control, { target: { value } });
+    if (label !== "Owner") fireEvent.blur(control);
+    await screen.findByRole("alert");
+    act(() => push(at(2, same)));
+    act(() => push(at(3, back)));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(control).toHaveValue(shown);
+    await reconnect();
+    fireEvent.blur(control);
+    expect(fetchCard).not.toHaveBeenCalled();
+    expect(putPlan).toHaveBeenCalledTimes(1);
+  });
+
+  const failedText = async () => {
+    putPlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(at(4, { next_action: "Mine" }));
+    render(<Sheet />);
+    const box = screen.getByLabelText("Next action");
+    fireEvent.change(box, { target: { value: "Mine" } });
+    fireEvent.blur(box);
+    await screen.findByRole("alert");
+  };
+
+  it("reads again when the retry's read is older than the card", async () => {
+    await failedText();
+    const slow = deferred();
+    fetchCard.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(at(3, { target_date: "2026-12-24" }));
+    await reconnect();
+    act(() => push(at(3, { target_date: "2026-12-24" })));
+    await act(async () => { slow.resolve(at(1, {})); });
+    expect(fetchCard).toHaveBeenCalledTimes(2);
+    expect(putPlan).toHaveBeenLastCalledWith(3, 7, 1, { owner_id: 1, next_action: "Mine", target_date: "2026-12-24" });
+  });
+
+  it("sends nothing and keeps Retry when the card still reads older", async () => {
+    await failedText();
+    act(() => push(at(3, { target_date: "2026-12-24" })));
+    fetchCard.mockResolvedValue(at(1, {}));
+    await reconnect();
+    expect(fetchCard).toHaveBeenCalledTimes(2);
+    expect(putPlan).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});
+
 describe("history read states", () => {
   it("announces Loading dimensions on the first read only", async () => {
     const view = render(<CardDimensionsSection {...props} card={card(plan())} />);

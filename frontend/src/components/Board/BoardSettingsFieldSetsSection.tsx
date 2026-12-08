@@ -397,7 +397,7 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
                     onChange={(field_ids) => setDraft({ ...draft, field_ids })}
                   />
                   {confirmSave && openSet ? (
-                    <InlineConfirm message={[`Save ${draft.name.trim() || openSet.name}?`, ...widened].join(" ")} actionLabel="Save set" busy={busy}
+                    <InlineConfirm message={[`Save ${draft.name.trim() || openSet.name}?`, ...widened].join(" ")} actionLabel="Save set" tone="warning" busy={busy}
                       onCancel={() => setConfirmSave(false)} onConfirm={() => { setConfirmSave(false); void save(); }} />
                   ) : confirmDelete && openSet ? (
                     <InlineConfirm message={deleteSetPrompt(openSet, widened)} actionLabel="Delete set" busy={busy}
