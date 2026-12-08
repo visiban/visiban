@@ -24,57 +24,55 @@ Some entries say more:
 
 **Yes, but:**
 
-- " · Assigned by" appears only on assignee overrides, and names whoever had assigned the card at that moment. It is left out on admin overrides, older and imported entries, and once that account is deleted.
-- When a stage's settings change removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
-- A move that enters a stage past its first sub-column says so on the column move entry ("entered at sub-column 3").
+- " · Assigned by" appears only on assignee overrides and names whoever had assigned the card then. It is left out on admin overrides, older and imported entries, and once that account is deleted.
+- When a stage edit removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
+- A move entering a stage past its first sub-column says so ("entered at sub-column 3").
 - The opened card lists the same sub-column moves.
 
 ### Tabs, counts and the last-activity line
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the card's history (moves, field changes, checklist, attachments and system events; comments are not listed twice), with the comment box pinned at the bottom. It shows its entry count, such as "Comments and history 23", once loaded, never a placeholder 0.
-- The panel reopens on your last tab until you reload the page, so you can step through cards on **Comments and history**.
-- A link that names a tab, such as `?card=42&tab=comments`, opens that tab. Tab links are new in 1.3. The values are `card`, `comments` and `children`; the earlier 1.3 spellings `details` and `history` still open **Card** and **Comments and history**.
-- **Card** ends with a **Last activity** line, such as "Last activity: Jordan moved to Review · 2h ago". Click it to open **Comments and history** at the newest entry.
-- **Previous** and **Next** in the panel's header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, open the card above or below: the visible cards of a column top to bottom, then the next column. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
-- With a tab focused, Left and Right move between tabs, and Home and End go to the first and last.
+- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the history (moves, field changes, checklist, attachments, system events; comments are not listed twice), with the comment box pinned at the bottom. Its entry count ("Comments and history 23") shows once loaded, never a placeholder 0.
+- The panel reopens on your last tab until you reload.
+- A link such as `?card=42&tab=comments` opens that tab (new in 1.3). Values: `card`, `comments`, `children`; the earlier 1.3 spellings `details` and `history` still work.
+- **Card** ends with a **Last activity** line ("Last activity: Jordan moved to Review · 2h ago"). Click it to open **Comments and history** at the newest entry.
+- **Previous** and **Next** in the header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, step through the visible cards: a column top to bottom, then the next. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
+- With a tab focused, Left and Right switch tabs; Home and End jump to the first and last.
 
 ### Filter by event type
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Seven toggle buttons above the timeline choose what it shows: **Column moves**, **Sub-column moves**, **Comments**, **Field changes**, **Checklist**, **Attachments**, and **System events**. Each shows the card's count for that type. All start on, and at least one stays on.
+Seven toggles above the timeline choose what it shows: **Column moves**, **Sub-column moves**, **Comments**, **Field changes**, **Checklist**, **Attachments**, and **System events**. Each shows the card's count for that type. All start on, and at least one stays on.
 
 > **Changed in 1.3**
 
-These buttons are the only timeline filter, and a saved **Show full history** choice is ignored.
+These toggles are the only timeline filter; a saved **Show full history** choice is ignored.
 
 ### Duration between entries
 
-Each movement entry shows how long the card stayed in that column before its next move ("Spent 3h here"), in minutes, hours, or days. The last entry has none, because the card is still there.
+Each movement shows how long the card stayed in that column ("Spent 3h here"), in minutes, hours, or days. The last entry has none.
 
 ### Checklist assignees and due dates
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each checklist row has an assignee button and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "Checklist item "Write tests" due: old → new".
+Each checklist row has an assignee button and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
 
-- The entry keeps the item's wording from that time, even after a rename or removal. Names over 40 characters are shortened with "…"; hover for the full text.
-- Older entries read "Checklist item assignee: old → new", with no item name.
-- The card face adds one suffix to its `✓ 3/7` count: `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours.
-- Overdue items don't change the card's status line or border.
+- The entry keeps the item's wording from that time, even after a rename or removal. Names over 40 characters end in "…"; hover for the full text. Older entries read "Checklist item assignee: old → new", with no name.
+- The card face adds one suffix to its `✓ 3/7` count: `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
 - **Hide completed** hides checked items until you close the sheet.
 
 ### Checklist event grouping
 
-Sequential checklist events of the same type collapse into one entry, such as "Added checklist items: "item a", "item b", "item c"".
+Sequential checklist events of one type collapse into one entry: "Added checklist items: "item a", "item b", "item c"".
 
 ## Movement history
 
-Every column or swimlane change writes a `CardMovement` record; a reorder within one cell doesn't. It keeps the from and to column and swimlane, their names at that moment, who moved it (`moved_by`), when (`moved_at`), optional notes, and `movement_type`: `move`, `archived`, or `unarchived` (restored from the Activity drawer's Archived tab).
+Every column or swimlane change writes a `CardMovement`; a reorder within one cell doesn't. It keeps the from and to column and swimlane (with their names then), `moved_by`, `moved_at`, optional notes, and `movement_type`: `move`, `archived`, or `unarchived` (restored from the Activity drawer's Archived tab).
 
-The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Use these [stable UIDs](stable-uids.md), not names or IDs, to correlate history in another system.
+The `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` fields are permanent. Correlate history in another system with these [stable UIDs](stable-uids.md), not names or IDs.
 
 ## Activity log
 
@@ -100,7 +98,7 @@ The activity log tracks field changes:
 Deleting a card, or the column or swimlane it is in, keeps its movements. Records are never edited. They are removed only with their board or by a superuser's [`purge_card_history`](../administration/card-history-retention.md) run.
 
 - **Board History view:** a deleted card's movements stay listed, but not under the **Swimlane** filter, which uses a card's current swimlane.
-- **Titles:** a live card's history shows its current title. After deletion, each movement shows the title the card had at that move, so a renamed card appears under its earlier titles too.
+- **Titles:** a live card's history shows its current title. After deletion, each movement shows the title at that move, so a renamed card appears under earlier titles too.
 - **Imported and pre-1.2 movements** carry the title as of the import or upgrade.
 - **Metrics:** Summary, Analytics, and the stale check count only existing cards.
 - **Comments:** deleted with the card, like its description and checklist.
@@ -156,24 +154,16 @@ The tint deepens with idle time, in multiples of the board's threshold:
 - **Idle time** counts from the last move, or from creation for a card that never moved (such as a Trello or CSV import).
 - **Edges:** each step starts exactly at its edge. With a 14-day threshold, a card idle exactly 28 days is red.
 - **Fixed multiples:** 1×, 2×, and 3× are not settings.
-- **Stale and something more urgent:** from 2× the threshold, a card whose status line is Overdue, Due soon or Blocked adds the idle days to that same line, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
+- **Stale and something more urgent:** from 2× the threshold, a card whose status line is Overdue, Due soon or Blocked adds the idle days to that line, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).
 - **No green step:** the tint only marks cards that need a look.
 - **Age only:** it doesn't mean a card is stuck. A card waiting on an outside party ages the same way.
-- **Done columns:** cards there get no tint, no "Stale" badge, and no digest entry.
+- **Done columns:** no tint, no "Stale" badge, no digest entry.
 
 Color is never the only signal:
 
-- Card text fades slightly as the card ages.
-- The darkest step adds an outline inside the border, so the border color stays visible (red on an overdue card, neutral otherwise).
-- A stale card's status line reads `Stale 41d` (`41d` at Dense density; screen readers hear "Stale 41d").
-- Hovering a tinted card shows the idle days and threshold. A stale card adds the multiple and blockers: `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
-
-Where no stale status shows (Compact layout, or a status line showing an overdue or due-soon date), a small bar meter starts the card title:
-
-- One, two, or three solid bars mean 1×, 2×, or 3× and beyond. The meter is hidden whenever the status line says Stale.
-- The yellow step shows a short outlined bar, in every layout and density.
-- Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold".
-- The meter never makes a card taller; a long title is shortened a little sooner.
+- Card text fades slightly as the card ages. The darkest step adds an outline inside the border, so the border color stays visible (red on an overdue card, neutral otherwise).
+- A stale card's status line reads `Stale 41d` (`41d` at Dense; screen readers hear "Stale 41d"). Hovering a tinted card shows the idle days and threshold; a stale card adds the multiple and blockers: `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
+- Where no stale status shows (Compact layout, or a status line showing an overdue or due-soon date), a bar meter starts the card title. One, two, or three solid bars mean 1×, 2×, or 3× and beyond, and it is hidden whenever the status line says Stale. The yellow step shows a short outlined bar, in every layout and density. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold". The meter never makes a card taller; a long title is shortened a little sooner.
 
 The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set both in **Board Settings → Rules & limits → Card aging settings**. The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
 

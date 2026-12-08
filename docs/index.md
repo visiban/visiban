@@ -14,7 +14,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 
 **The big picture:**
 
-- **Rows are entities.** Each swimlane is a customer, account, or project, with card aging.
+- **A swimlane for every customer, account or project.** Each row shows its own cards and how long they have sat.
 - **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/swimlanes.md#swimlane-limits).
 - **Typed row fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Keep what you know about each customer or project on its swimlane.
 - **Every move is on the record.** Visiban keeps a permanent audit trail of every card movement.
