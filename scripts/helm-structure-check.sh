@@ -2007,7 +2007,9 @@ check_allowed_hosts_not_widened() {
     [ "$got" = "$allowed" ] || { fail "allowedHosts='$allowed' renders ALLOWED_HOSTS='$got', want it verbatim"; bad=1; }
     probe_hosts="$(yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$")))
                | .spec.template.spec.containers[].readinessProbe.httpGet.httpHeaders[]?
-               | select(.name == "Host") | .value' "$out")"
+               | select(.name == "Host") | .value' "$out" | sort -u)"
+    # sort -u: the backend and analytics containers each carry the probe; they
+    # must agree, and two different Hosts still print two lines and fail.
     [ "$probe_hosts" = "$want_probe" ] || { fail "allowedHosts='$allowed': probe Host is '$probe_hosts', want '$want_probe'"; bad=1; }
     ok=0
     [ "$allowed" = "*" ] && ok=1
@@ -2535,6 +2537,7 @@ run_all_checks() {
   check_share_cache_and_rollout
   check_backup_job
   check_outbound_ca
+  check_analytics_process
 }
 
 # ---------------------------------------------------------------------------
@@ -2709,10 +2712,72 @@ check_share_cache_and_rollout() {
       || { fail "terminationGracePeriodSeconds=60 does not render in the backend Deployment"; bad=1; }
     [ "$(yq '.spec.template.spec.containers[] | select(.name == "backend") | .lifecycle.preStop.exec.command | join(" ")' <<< "$dep")" = "sleep 7" ] \
       || { fail "preStopSleepSeconds=7 does not render a preStop sleep 7 in the backend container"; bad=1; }
-    [ "$(yq '[.spec.template.spec.containers[] | select(.startupProbe != null)] | length' <<< "$dep")" = "1" ] \
-      || { fail "startupProbe.enabled=true does not render a startupProbe on the backend container"; bad=1; }
+    # Every app container (backend, and analytics when enabled) gets one.
+    [ "$(yq '[.spec.template.spec.containers[] | select(.startupProbe == null)] | length' <<< "$dep")" = "0" ] \
+      || { fail "startupProbe.enabled=true does not render a startupProbe on every backend pod container"; bad=1; }
   fi
   [ "$bad" -eq 0 ] && pass "share-cache TTL keeps 0 and negatives and is absent by default; autoscaling drops replicas and renders HPA + PDB; grace period, preStop and startupProbe render"
+}
+
+# ---------------------------------------------------------------------------
+# 23. The analytics process renders as a pair, and not at all when disabled.
+# ---------------------------------------------------------------------------
+# The chart's nginx sends the board analytics routes to a second container in
+# the backend pod (port 8001), so a CPU-heavy replay cannot slow the
+# interactive requests port 8000 serves. The four pieces only work together: a
+# location without the container is a 502 on every analytics page, a container
+# the NetworkPolicy does not admit is the same 502 with NetworkPolicies on, and
+# a policy that admits more than the frontend widens who can reach the pod.
+# With backend.analyticsProcess.enabled=false none of them may render, so the
+# opt-out really is the single-process pod of 1.2. The regex itself is pinned
+# against the views by backend/boards/tests/test_analytics_process_routing_2881.py.
+analytics_process_pieces() {
+  # Prints one line per piece present in the render passed as $1. Multi-document
+  # yq prints a blank line per non-matching document; sed drops those.
+  local render="$1" svc conf
+  if [ "$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[] | select(.name == "analytics") | (.command | join(" "))' <<< "$render" | sed '/^$/d')" = "daphne -b 0.0.0.0 -p 8001 visiban.asgi:application" ]; then
+    echo container
+  fi
+  if [ -n "$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .spec.ports[] | select(.port == 8001 and .targetPort == "analytics") | .name' <<< "$render")" ]; then
+    echo service-port
+  fi
+  svc="$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .metadata.name' <<< "$render" | first_line)"
+  conf="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' <<< "$render")"
+  if grep -qE "^[[:space:]]*location ~ \^/api/v1/boards/" <<< "$conf" \
+    && grep -qE "proxy_pass[[:space:]]+http://${svc}:8001;" <<< "$conf"; then
+    echo nginx-location
+  fi
+  # Port 8001 must be admitted from the frontend component and nothing else.
+  if [ "$(yq -N 'select(.kind == "NetworkPolicy" and (.metadata.name | test("allow-frontend-backend$"))) | .spec.ingress[] | select(.ports | any_c(.port == 8001)) | [.from[].podSelector.matchLabels."app.kubernetes.io/component"] | join(",")' <<< "$render" | sed '/^$/d')" = "frontend" ]; then
+    echo netpol-port
+  fi
+  # Any trace of port 8001 at all, for the disabled render.
+  if grep -qE '(port|containerPort): 8001|:8001;' <<< "$render"; then
+    echo any-8001
+  fi
+}
+
+check_analytics_process() {
+  section "23. Analytics process: container, Service port, nginx location and NetworkPolicy render together, and none when disabled"
+  local bad=0 on off piece
+  on="$(analytics_process_pieces "$(cat "$RENDERED")")"
+  for piece in container service-port nginx-location netpol-port; do
+    if ! grep -qx "$piece" <<< "$on"; then
+      fail "default render is missing the analytics $piece (container: daphne on 8001; Service port 8001 -> analytics; nginx regex location -> <backend>:8001; NetworkPolicy 8001 from the frontend only)"
+      bad=1
+    fi
+  done
+  local out
+  out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.analyticsProcess.enabled=false 2>&1)" || {
+    fail "backend.analyticsProcess.enabled=false does not render: $out"; out=""; bad=1; }
+  if [ -n "$out" ]; then
+    off="$(analytics_process_pieces "$out")"
+    if [ -n "$off" ]; then
+      fail "backend.analyticsProcess.enabled=false still renders: $(tr '\n' ' ' <<< "$off")"
+      bad=1
+    fi
+  fi
+  [ "$bad" -eq 0 ] && pass "analytics container, Service port 8001, nginx location and frontend-only NetworkPolicy port render by default; none with enabled=false"
 }
 
 # ---------------------------------------------------------------------------
@@ -2895,6 +2960,14 @@ selftest_define_fixtures() {
     "outbound_ca|23 outbound CA env rendered by default|templates/_backend-env.tpl|s/{{- if include \"visiban.outboundCA.enabled\" \$ctx }}/{{- if true }}/"
     "outbound_ca|23 both-sources guard removed|templates/_validate.tpl|s/{{- if and \$cm \$sec -}}/{{- if false -}}/"
     "outbound_ca|23 demo seed pod loses the outbound CA mount|templates/_helpers.tpl|/- name: DEMO_ADMIN_PASSWORD/,/mountPath: \/app\/media/{/visiban.outboundCA.volumeMount/,+2d;}"
+    # 23: the analytics container is gone but nginx still routes to it.
+    "analytics_process|23 analytics container removed|templates/backend-deployment.yaml|s/- name: analytics$/- name: analytics-renamed/"
+    # 23: nginx sends analytics to the main process port again.
+    "analytics_process|23 nginx analytics location targets 8000|templates/frontend-configmap.yaml|s/-backend:8001;/-backend:8000;/"
+    # 23: the NetworkPolicy no longer admits the analytics port.
+    "analytics_process|23 NetworkPolicy drops port 8001|templates/networkpolicy.yaml|s/- port: 8001/- port: 8002/"
+    # 23: the opt-out stops removing the Service port.
+    "analytics_process|23 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
   )
 }
 

@@ -70,7 +70,8 @@ spec:
         - port: 8080
           protocol: TCP
 ---
-# Allow frontend (and the `helm test` probe) → backend (port 8000)
+# Allow frontend (and the `helm test` probe) → backend (port 8000), and the
+# frontend alone → the analytics container (port 8001) when it is enabled
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -95,6 +96,20 @@ spec:
       ports:
         - port: 8000
           protocol: TCP
+    {{- if .Values.backend.analyticsProcess.enabled }}
+    # The analytics container (port 8001): only the chart's nginx (the
+    # frontend pods) proxies to it, so only the frontend may reach it. The
+    # `helm test` probe and every other client stay on port 8000.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "visiban.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: frontend
+      ports:
+        - port: 8001
+          protocol: TCP
+    {{- end }}
 {{- if .Values.postgresql.enabled }}
 ---
 # Allow the backend pod (app container and its migrate init container) → PostgreSQL

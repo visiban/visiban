@@ -100,6 +100,38 @@ RETRY_AFTER_SECONDS = 10
 # gets its whole-history pass.
 STREAMED_ROWS_MULTIPLE = 4
 
+# Routing to the analytics process. The shipped proxies (both Compose nginx
+# templates and the Helm frontend ConfigMap) send the REST actions below to a
+# second daphne process, so a CPU-heavy replay holding one process's
+# interpreter cannot slow the interactive requests the other one serves. Both
+# processes serve the full URLconf, so this routing only changes latency: a
+# proxy without the route (a custom ingress) serves analytics from the main
+# process exactly as before. The set is the actions that take
+# ``_analytics_slot`` (the gated replays), keyed by URL suffix; metrics/parents
+# is cheap and ungated, so it stays on the main process. MCP analytics tools
+# are served by the main process (the /mcp location is not split).
+#
+# The proxies carry a copy of ANALYTICS_PROCESS_PATH_REGEX, not a reference:
+# boards/tests/test_analytics_process_routing_2881.py pins every copy, and the
+# action set against the views, so the three cannot drift apart.
+ANALYTICS_PROCESS_ACTIONS = {
+    "summary": "summary",
+    "analytics": "analytics",
+    "metrics_cycle_time": "metrics/cycle-time",
+    "metrics_swimlanes": "metrics/swimlanes",
+    "metrics_throughput": "metrics/throughput",
+    "metrics_cumulative_flow": "metrics/cumulative-flow",
+    "metrics_wip_age": "metrics/wip-age",
+    "metrics_dwell": "metrics/dwell",
+    "metrics_blocked": "metrics/blocked",
+    "metrics_attention": "metrics/attention",
+    "metrics_overview": "metrics/overview",
+}
+ANALYTICS_PROCESS_PATH_REGEX = (
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$"
+)
+
 ANALYTICS_BUSY_CODE = "analytics_busy"
 ANALYTICS_BUSY_DETAIL = "Analytics is busy on this server right now. Try again in a moment."
 # How many rows ``Ticket.count_rows`` lets pass between two reads of the clock.

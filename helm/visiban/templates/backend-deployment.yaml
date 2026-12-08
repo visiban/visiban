@@ -253,3 +253,73 @@ spec:
             failureThreshold: 3
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+        {{- if .Values.backend.analyticsProcess.enabled }}
+        # The analytics process: the same image and settings on port 8001,
+        # serving the board analytics routes the chart's nginx sends it, so a
+        # CPU-heavy replay cannot slow the interactive requests the backend
+        # container serves. It runs the full app (a request that reaches it is
+        # answered as port 8000 would answer it) but no migrate, collectstatic
+        # or ensure_site_admin: the init containers above run those once per pod.
+        - name: analytics
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["daphne", "-b", "0.0.0.0", "-p", "8001", "visiban.asgi:application"]
+          ports:
+            - name: analytics
+              containerPort: 8001
+              protocol: TCP
+          env:
+            {{- include "visiban.backendEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+            - name: tmp
+              mountPath: /tmp
+            - name: static
+              mountPath: /app/staticfiles
+              readOnly: true
+          {{- if not (kindIs "invalid" .Values.backend.preStopSleepSeconds) }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", {{ .Values.backend.preStopSleepSeconds | int | quote }}]
+          {{- end }}
+          {{- if $startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            periodSeconds: {{ $startup.periodSeconds | default 5 | int }}
+            failureThreshold: {{ $startup.failureThreshold | default 30 | int }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          # Readiness on the liveness path (no database round trip): the pod
+          # joins the Service once this process listens too, so a rollout
+          # never sends an analytics request to a port nothing answers yet.
+          # Database readiness is already gated by the backend container.
+          readinessProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
+        {{- end }}

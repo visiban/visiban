@@ -99,6 +99,24 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # Board analytics (the gated replays) go to the analytics process, so a
+    # CPU-heavy replay cannot slow the interactive requests /api/ serves. A
+    # regex location wins over the /api/ prefix whatever its position. The
+    # directives copy /api/ exactly (backend/boards/tests/
+    # test_analytics_process_routing_2881.py pins that), and the regex is
+    # ANALYTICS_PROCESS_PATH_REGEX in boards/services/analytics_admission.py.
+    # The upstream (set by the nginx service command) is backend-analytics,
+    # or backend when ANALYTICS_PROCESS_ENABLED=false; nginx resolves it at
+    # startup.
+    location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
+        proxy_pass         http://${ANALYTICS_UPSTREAM}:8000;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;
+    }
+
     # REST API
     location /api/ {
         proxy_pass         http://backend:8000;

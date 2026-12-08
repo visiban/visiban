@@ -52,6 +52,15 @@
           "type": ["integer", "null"],
           "minimum": 0
         },
+        "analyticsProcess": {
+          "description": "Second container in the backend pod (port 8001) that serves the board analytics routes the chart's nginx sends it. On by default.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "resources": { "type": "object" }
+          }
+        },
         "startupProbe": {
           "description": "Optional startupProbe on /api/health/liveness/ (#1466). Off by default.",
           "type": "object",

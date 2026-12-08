@@ -12,5 +12,13 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- if .Values.backend.analyticsProcess.enabled }}
+    # The analytics container (backend-deployment.yaml). Only the chart's
+    # nginx targets it; the NetworkPolicy admits it from the frontend only.
+    - port: 8001
+      targetPort: analytics
+      protocol: TCP
+      name: analytics
+    {{- end }}
   selector:
     {{- include "visiban.backend.selectorLabels" . | nindent 4 }}
