@@ -546,7 +546,7 @@ const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focus
       >
         <p className="text-sm font-medium text-fg break-words">{row.title}</p>
         <p className="text-xs text-fg-secondary flex items-center gap-2 flex-wrap">
-          <span>{columnName(row.column)}</span>
+          <span className="min-w-0 break-words">{columnName(row.column)}</span>
           {row.assignee != null && ownerInitials(row.assignee) && <span aria-label={`Assignee ${ownerName(row.assignee)}`}>{ownerInitials(row.assignee)}</span>}
           {row.child_count != null && row.child_count > 0 && <span>{row.child_count} {row.child_count === 1 ? "child" : "children"}</span>}
           {health.tone === "warning" ? (

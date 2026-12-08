@@ -102,7 +102,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
     >
       {/* Header */}
       <div className="flex items-start justify-between px-4 py-3 border-b border-line">
-        <h2 className="text-sm font-medium text-fg pr-2 leading-snug break-words">
+        <h2 className="min-w-[8ch] text-sm font-medium text-fg pr-2 leading-snug break-words">
           {movement.card_title}
         </h2>
         <button type="button"

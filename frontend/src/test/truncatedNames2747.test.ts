@@ -178,12 +178,20 @@ describe('truncated names are not title-only (#2747)', () => {
 // the fragment must appear in exactly `n` DOM elements' direct children, each with the class it needs
 // (a width floor beside a content-sized sibling, #2747), and none of them clips.
 const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> = [
-  ['components/Board/FilterPanel.tsx', 'row.label', 1, 'break-words'],
+  ['components/Board/FilterPanel.tsx', 'row.label', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'chipText(row)', 1, 'min-w-[8ch]'],
-  ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'break-words'],
+  ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'hl(h.name, nameNeedle)', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'cur ?? "Any"', 1, 'min-w-[8ch]'],
-  ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'break-words'],
+  ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/MovementHistoryView.tsx', '{movement.card_title}', 1, 'min-w-[8ch]'],
   ['components/Board/DimensionMatrixView.tsx', 'cellStateName(cell)', 2, 'break-words'],
+  // In a flex-wrap row a long name takes its own line, so `min-w-0` cannot stack it one character per line.
+  ['components/Board/DimensionMatrixView.tsx', 'columnName(row.column)', 1, 'min-w-0 break-words'],
+  ['pages/Dashboard.tsx', 'entry.groupAncestors?.[0]', 1, 'break-words'],
+  ['pages/SettingsPage.tsx', '{user.username}', 1, 'break-words'],
   ['components/Layout/BoardSwitcher.tsx', 'o.meta', 1, 'max-w-[10rem]'],
   ['components/Layout/NavDrawer.tsx', '{home}', 2, 'min-w-[6ch]'],
   ['components/Layout/NavDrawer.tsx', '{d.name}', 1, 'min-w-[8ch]'],
@@ -222,5 +230,22 @@ describe('wrapped names from the #2883 audit', () => {
     expect(sources['../components/Common/CommandPalette.tsx']).toMatch(/<span className="min-w-0 break-words">\s+Acting on/)
     expect(sources['../components/Board/MovementHistoryView.tsx']).toContain('align-top break-words max-w-[7rem]')
     expect(sources['../components/Board/MovementHistoryView.tsx']).toContain('className="block break-all text-fg-muted"')
+  })
+
+  // The matrix's row meta line and cell line were one clipped row; they now wrap their parts.
+  it('wraps the dimension matrix meta line and cell line', () => {
+    const source = sources['../components/Board/DimensionMatrixView.tsx']
+    expect(source).toContain('<p className="text-xs text-fg-secondary flex items-center gap-2 flex-wrap">')
+    expect(source).toContain('<p className={`flex items-center gap-1.5 text-sm flex-wrap ${')
+  })
+
+  // A floor replaces `min-w-0`; with both, whichever Tailwind emits last wins and the rule is a coin toss.
+  it('never gives one element both min-w-0 and a width floor', () => {
+    for (const [path, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(/className=(\{`[^`]*`\}|"[^"]*")/g)) {
+        // Unprefixed only: `min-w-[240px] sm:min-w-0` sets each at a different width, on purpose.
+        expect(/(^|[\s"`])min-w-0\b/.test(m[1]) && /(^|[\s"`])min-w-\[/.test(m[1]), `${path}: ${m[1]}`).toBe(false)
+      }
+    }
   })
 })
