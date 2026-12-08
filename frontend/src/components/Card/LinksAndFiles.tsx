@@ -108,6 +108,8 @@ interface Props {
   /** The demo's read-only line; the list shows no add or edit controls. */
   demoReason?: string;
   refreshSignal?: number;
+  /** The item count once loaded, null while loading or after a failed read (#2905 section chip). */
+  onCountChange?: (count: number | null) => void;
   formatDate: (iso: string) => string;
 }
 
@@ -115,7 +117,7 @@ export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
-    demoReason, refreshSignal = 0, formatDate,
+    demoReason, refreshSignal = 0, formatDate, onCountChange,
   } = props;
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -255,6 +257,8 @@ export default function LinksAndFiles(props: Props) {
   const pasteHint = `Paste (${formatShortcut({ mod: true, key: "V" })}) anywhere on the open card adds what is on your clipboard`;
   // Until both halves have loaded once, the count is unknown, not zero (#1916).
   const loading = !!attachmentsLoading || !referencesLoaded;
+  const knownCount = loading || loadFailed ? null : items.length;
+  useEffect(() => { onCountChange?.(knownCount); }, [onCountChange, knownCount]);
 
   const message = status || removal.error || uploadError
     || (loadFailed ? "Could not load links. Reopen the card to try again." : null);

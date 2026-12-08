@@ -46,6 +46,8 @@ interface Props {
    * same refetch nudge.
    */
   refreshSignal?: number;
+  /** The relation count once loaded, null before (#2905 section chip). */
+  onCountChange?: (count: number | null) => void;
 }
 
 /** Rendered top to bottom: what blocks me, what I block, loose associations. */
@@ -87,6 +89,7 @@ export default function CardRelationsSection({
   onBlockerCountChange,
   demoMode = false,
   refreshSignal = 0,
+  onCountChange,
 }: Props) {
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -128,6 +131,7 @@ export default function CardRelationsSection({
   // A refetch that fails after a success leaves the (possibly stale) list in
   // place, so the count stays known; only "never loaded" is unknown.
   const count = loaded ? relations.length : null;
+  useEffect(() => { onCountChange?.(count); }, [onCountChange, count]);
 
   // Refetch when another session adds/removes a relation on this card while
   // the panel is open (#1310). Keyed on whether the signal CHANGED rather than
