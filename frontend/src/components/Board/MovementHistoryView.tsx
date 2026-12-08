@@ -102,7 +102,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
     >
       {/* Header */}
       <div className="flex items-start justify-between px-4 py-3 border-b border-line">
-        <h2 className="text-sm font-medium text-fg pr-2 leading-snug line-clamp-2">
+        <h2 className="min-w-[8ch] text-sm font-medium text-fg pr-2 leading-snug break-words">
           {movement.card_title}
         </h2>
         <button type="button"
@@ -490,11 +490,11 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                             {formatDateTimeUser(m.moved_at, currentUser)}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top truncate max-w-[7rem]">
+                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top break-words max-w-[7rem]">
                           {m.moved_by
                             ? userDisplayName(m.moved_by)
                             : <span className="text-fg-muted italic">Unknown</span>}
-                          <ImportedNoteText importedFrom={m.imported_from_username} className="block truncate text-fg-muted" />
+                          <ImportedNoteText importedFrom={m.imported_from_username} className="block break-all text-fg-muted" />
                         </td>
                         <td className="px-4 py-2 text-xs text-fg align-top">
                           {m.card_title}

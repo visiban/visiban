@@ -286,8 +286,8 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
         <div className="flex items-center gap-3" data-testid="profile-identity">
           <Avatar user={user} size="lg" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-fg truncate">{user.display_name || fullName || user.username}</p>
-            <p className="text-sm text-fg-secondary truncate">@{user.username}</p>
+            <p className="text-sm font-semibold text-fg break-words">{user.display_name || fullName || user.username}</p>
+            <p className="text-sm text-fg-secondary break-words">@{user.username}</p>
           </div>
         </div>
       </SettingsCard>
@@ -444,7 +444,7 @@ function ConnectedAccountRow({
         <ProviderIcon id={provider} className="w-5 h-5 shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm text-fg truncate">{label}</span>
+            <span className="text-sm text-fg break-words">{label}</span>
             {connected ? (
               <span className="h-6 inline-flex items-center px-2.5 text-xs font-medium rounded-full bg-success/15 text-success-on-tint">Connected</span>
             ) : (
@@ -452,7 +452,7 @@ function ConnectedAccountRow({
             )}
           </div>
           {connected && account?.email && (
-            <p className="text-xs text-fg-muted mt-0.5 truncate">{account.email}</p>
+            <p className="text-xs text-fg-muted mt-0.5 break-all">{account.email}</p>
           )}
           <p className="text-xs min-h-4 mt-0.5" role="status" aria-live="polite" aria-atomic="true">
             {rowError && <span className="text-danger">{rowError}</span>}
@@ -1069,7 +1069,7 @@ function AccessTokensTab({ user, isSiteAdmin = false, onUnsavedChange }: { user?
                   data-testid={`token-row-${token.id}`}
                 >
                   <td role="cell" className="px-3 py-2 align-top min-w-0 max-sm:p-0 max-sm:block">
-                    <span className="block text-sm text-fg truncate">{token.name}</span>
+                    <span className="block text-sm text-fg break-words">{token.name}</span>
                     <span className="block font-mono text-xs text-fg-tertiary">{token.prefix}…</span>
                   </td>
                   <td role="cell" className="px-3 py-2 align-top max-sm:p-0 max-sm:block">

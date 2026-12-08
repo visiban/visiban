@@ -433,7 +433,7 @@ export default function CommandPalette({
         {target && (
           <div id={targetHeaderId} className="px-3 py-1.5 border-b border-line text-xs text-fg-tertiary flex items-center gap-2 shrink-0" data-testid="palette-card-target">
             {(drill || sub) && <span aria-hidden="true">←</span>}
-            <span className="truncate">
+            <span className="min-w-0 break-words">
               Acting on <span className="text-fg-secondary">{target.summary}</span>
               {sub && <> · {sub === "move" ? "Move card to" : sub === "assign" ? "Assign card to" : "Set priority"}</>}
             </span>
@@ -523,16 +523,16 @@ export default function CommandPalette({
                   )}
                   {disabled ? (
                     <span className="flex flex-col min-w-0">
-                      <span className="text-sm truncate text-fg-tertiary">{label}</span>
+                      <span className="text-sm break-words text-fg-tertiary">{label}</span>
                       <span id={`palette-reason-${item.key}`} className="text-xs text-fg-tertiary">{entry?.reason}</span>
                     </span>
                   ) : (
-                    <span className={`text-sm truncate ${isActive ? "text-fg" : "text-fg-secondary"}`}>
+                    <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
                       {label}
                     </span>
                   )}
                   {sublabel && (
-                    <span className="text-xs text-fg-muted ml-auto shrink-0 truncate max-w-[140px]">
+                    <span className="text-xs text-fg-muted ml-auto shrink-0 break-words max-w-[140px]">
                       {sublabel}
                     </span>
                   )}

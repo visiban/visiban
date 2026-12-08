@@ -268,6 +268,22 @@ describe('MovementHistoryView — slide-in panel', () => {
     expect(screen.getByRole('heading', { name: 'Fix login bug' })).toBeInTheDocument()
   })
 
+  // jsdom has no layout, so this pins the classes: `break-words` alone cannot shrink a flex item
+  // below an unbroken word, so without the width floor a title that is one long URL pushes the
+  // shrink-0 Close button out of the w-80 panel, where `overflow-hidden` clips it (#2883).
+  it('wraps a long unbroken card title inside the panel, beside the Close button', async () => {
+    const url = `https://example.com/${'x'.repeat(80)}`
+    mockGetMovements.mockResolvedValue({ results: [makeMovement({ card_title: url })], count: 1 })
+    renderView()
+    fireEvent.click(await waitFor(() => screen.getByTestId('history-row')))
+    const panel = await waitFor(() => screen.getByRole('complementary', { name: 'Movement detail' }))
+    const heading = within(panel).getByRole('heading', { name: url })
+    expect(heading.className).toMatch(/\bmin-w-\[8ch\]/)
+    expect(heading.className).toMatch(/\bbreak-words\b/)
+    expect(heading.className).not.toMatch(/\btruncate\b|line-clamp-/)
+    expect(within(panel).getByRole('button', { name: /close/i }).className).toContain('shrink-0')
+  })
+
   it('marks the selected row with a check as well as the tint (#2185)', async () => {
     renderView()
     const row = await waitFor(() => screen.getByTestId('history-row'))

@@ -826,10 +826,10 @@ export default function FilterPanel({
         <span className="flex items-center gap-1.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
           {search && <ScopeTag scope={rowScope(row)} />}
-          <span className={search ? "truncate" : "shrink-0"}>{search ? hl(row.label, nameNeedle) : row.label}</span>
+          <span className="min-w-[8ch] break-words">{search ? hl(row.label, nameNeedle) : row.label}</span>
           {search && row.id.startsWith("cf:") && <span className="shrink-0 text-xs font-normal text-fg-secondary">{customDefs.find((d) => `cf:${d.id}` === row.id)?.field_type ? fieldTypeLabel(customDefs.find((d) => `cf:${d.id}` === row.id)!.field_type) : null}</span>}
         </span>
-        <span className={`truncate text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
+        <span className={`min-w-[8ch] break-words text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
       </button>
     );
     // #2748 — beside the Lanes row, Edit rules opens the Lane filters popover over the panel; the row itself still
@@ -1039,7 +1039,7 @@ export default function FilterPanel({
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
                     <ScopeTag scope={h.scope} />
-                    <span className="truncate">{h.fieldName} is <span className="font-semibold">{hl(h.label, valueNeedle)}</span></span>
+                    <span className="min-w-[8ch] break-words">{h.fieldName} is <span className="font-semibold">{hl(h.label, valueNeedle)}</span></span>
                     {h.hiddenOnBand && <span className="shrink-0 text-xs text-fg-secondary">(hidden on band)</span>}
                   </span>
                   <span className="shrink-0 text-xs text-fg-secondary">{h.count} {h.scope === "lane" ? (h.count === 1 ? "lane" : "lanes") : (h.count === 1 ? "card" : "cards")}</span>
@@ -1068,11 +1068,11 @@ export default function FilterPanel({
                   <span className="flex items-center gap-1.5 min-w-0">
                     <ActiveMark active={!!cur} testId="filter-row-mark" />
                     <ScopeTag scope="lane" />
-                    <span className="truncate">{hl(h.name, nameNeedle)}</span>
+                    <span className="min-w-[8ch] break-words">{hl(h.name, nameNeedle)}</span>
                     <span className="shrink-0 text-xs font-normal text-fg-secondary">{fieldTypeLabel(h.fieldType)}</span>
                     {h.hiddenOnBand && <span className="shrink-0 text-xs font-normal text-fg-secondary">(hidden on band)</span>}
                   </span>
-                  <span className={`truncate text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
+                  <span className={`min-w-[8ch] break-words text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
                 </button>
               </li>
             );
@@ -1107,8 +1107,8 @@ export default function FilterPanel({
                       onClick={() => onChange(applyRecent(filters, e))}
                       className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
                     >
-                      <span className="shrink-0">{t.field}:</span>
-                      <span className="truncate font-semibold">{t.value}</span>
+                      <span className="min-w-0 break-words">{t.field}:</span>
+                      <span className="min-w-[8ch] break-words font-semibold">{t.value}</span>
                     </button>
                   </li>
                 ))}
@@ -1172,7 +1172,7 @@ export default function FilterPanel({
                   className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <ScopeTag scope="card" />
-                  <span className="truncate">Title contains &ldquo;{result.titleQuery}&rdquo;</span>
+                  <span className="min-w-[8ch] break-words">Title contains &ldquo;{result.titleQuery}&rdquo;</span>
                   <span className="shrink-0 ml-auto text-xs text-fg-secondary">{titleCount} {titleCount === 1 ? "card" : "cards"}</span>
                 </button>
               </li>

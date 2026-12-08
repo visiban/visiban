@@ -14,7 +14,7 @@ import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLi
 import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
 
 
-const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const ROW = `${ROW_BASE} min-h-9`;
 const ROW_IDLE = "text-fg-secondary hover:bg-surface-hover hover:text-fg";
 const ROW_ACTIVE = "bg-surface-active text-fg font-medium";
@@ -182,7 +182,7 @@ export default function NavDrawer({ user }: { user: User }) {
       <li key={b.id} data-flow-row={flowRow ? b.id : undefined}>
         <Link to={href} data-flow-link={flowRow ? b.id : undefined} aria-current={current ? "page" : undefined} className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}>
           <StatusDot tone={boardTone(b)} />
-          <span className="flex-1 truncate">{b.name}</span>
+          <span className="min-w-0 flex-1 break-words">{b.name}</span>
         </Link>
       </li>
     );
@@ -213,7 +213,7 @@ export default function NavDrawer({ user }: { user: User }) {
             style={depth > 0 ? { paddingLeft: `${indent}rem` } : undefined}
           >
             <StatusDot tone={boardTone(b)} />
-            <span className="flex-1 truncate">{b.name}</span>
+            <span className="min-w-0 flex-1 break-words">{b.name}</span>
           </Link>
           <button
             type="button"
@@ -249,7 +249,7 @@ export default function NavDrawer({ user }: { user: User }) {
                       className={`group ${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
-                      <span className="min-w-0 truncate">{d.name}</span>
+                      <span className="min-w-[8ch] break-words">{d.name}</span>
                       {/* "Added now" takes the home group's place for 10s; the name keeps the group (#2853). */}
                       {isNew && (
                         <>
@@ -261,7 +261,7 @@ export default function NavDrawer({ user }: { user: User }) {
                       {!isNew && home !== ownHome && (
                         <>
                           <span className="sr-only">, in </span>
-                          <span className={`ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs ${pathname === dHref ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>{home}</span>
+                          <span className={`ml-auto min-w-[6ch] max-w-[84px] shrink-[999] break-words text-xs ${pathname === dHref ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>{home}</span>
                         </>
                       )}
                       {/* After the visible text, not an aria-label (WCAG 2.5.3, axe label-content-name-mismatch). */}
@@ -311,7 +311,7 @@ export default function NavDrawer({ user }: { user: User }) {
             style={depth > 0 ? { paddingLeft: `${0.75 + stepIndentRem(depth)}rem` } : undefined}
           >
             <FolderIcon className="w-4 h-4 text-fg-tertiary" />
-            <span className="flex-1 truncate">{node.group.name}</span>
+            <span className="min-w-0 flex-1 break-words">{node.group.name}</span>
             <span className="sr-only">, group, </span>
             <span className={`text-xs tabular-nums ${current ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>
               {countBoards(node)}<span className="sr-only">{countBoards(node) === 1 ? " board" : " boards"}</span>

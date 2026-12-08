@@ -171,14 +171,14 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(o.id); }
                         }}
                         onMouseEnter={() => setActive(i)}
-                        className={`flex items-center gap-2.5 min-h-9 max-sm:min-h-11 px-3 mx-1 rounded-md text-sm cursor-pointer ${
+                        className={`flex items-center gap-2.5 min-h-9 max-sm:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
                           i === active ? "bg-surface-hover text-fg" : "text-fg-secondary"
                         }`}
                       >
                         <StatusDot tone={o.tone} />
-                        <span className={`flex-1 truncate${current ? " font-medium text-fg" : ""}`}>{o.name}</span>
+                        <span className={`min-w-0 flex-1 break-words${current ? " font-medium text-fg" : ""}`}>{o.name}</span>
                         {o.meta && o.metaIsGroup && <span className="sr-only">, in </span>}
-                        {o.meta && <span className={`shrink-0 max-w-[10rem] truncate text-xs ${metaTone}`}>{o.meta}</span>}
+                        {o.meta && <span className={`shrink-0 max-w-[10rem] break-words text-xs ${metaTone}`}>{o.meta}</span>}
                         {!o.meta && current && <span className={`text-xs ${metaTone}`}>Current</span>}
                         {!o.meta && !current && o.ago && <span className={`text-xs ${metaTone}`}>{o.ago}</span>}
                         {/* Context for screen readers goes after the visible text, not in an aria-label, so the

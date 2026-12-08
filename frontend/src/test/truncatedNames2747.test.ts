@@ -117,6 +117,15 @@ const WRAPPED: Record<string, string[]> = {
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}'],
+  // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
+  'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
+  'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}'],
+  'pages/Dashboard.tsx': ['{b.name}', '{g.name}', '{a.name}', '{group}', '{b.description}'],
+  'components/Board/FilterPanel.tsx': ['{hl(h.name, nameNeedle)}', '{t.value}'],
+  'components/Board/DimensionMatrixView.tsx': ['{def.name}', '{entry}', '{row.title}'],
+  'components/Board/MovementHistoryView.tsx': ['{movement.card_title}'],
+  'components/Common/CommandPalette.tsx': ['{label}', '{sublabel}'],
+  'pages/SettingsPage.tsx': ['{token.name}', '{account.email}', '{label}', '{user.display_name || fullName || user.username}'],
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */
@@ -163,4 +172,80 @@ describe('truncated names are not title-only (#2747)', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
   // Parses most of the component tree, which outruns the default timeout on a loaded CI runner.
   }, 120_000)
+})
+
+// Each wrapped element in the #2883 audit that the table above cannot reach by its exact expression:
+// the fragment must appear in exactly `n` DOM elements' direct children, each with the class it needs
+// (a width floor beside a content-sized sibling, #2747), and none of them clips.
+const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> = [
+  ['components/Board/FilterPanel.tsx', 'row.label', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'chipText(row)', 1, 'min-w-[8ch]'],
+  ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'hl(h.name, nameNeedle)', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'cur ?? "Any"', 1, 'min-w-[8ch]'],
+  ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-0 break-words'],
+  ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/MovementHistoryView.tsx', '{movement.card_title}', 1, 'min-w-[8ch]'],
+  ['components/Board/DimensionMatrixView.tsx', 'cellStateName(cell)', 2, 'break-words'],
+  // In a flex-wrap row a long name takes its own line, so `min-w-0` cannot stack it one character per line.
+  ['components/Board/DimensionMatrixView.tsx', 'columnName(row.column)', 1, 'min-w-0 break-words'],
+  ['pages/Dashboard.tsx', 'entry.groupAncestors?.[0]', 1, 'break-words'],
+  ['pages/SettingsPage.tsx', '{user.username}', 1, 'break-words'],
+  ['components/Layout/BoardSwitcher.tsx', 'o.meta', 1, 'max-w-[10rem]'],
+  ['components/Layout/NavDrawer.tsx', '{home}', 2, 'min-w-[6ch]'],
+  ['components/Layout/NavDrawer.tsx', '{d.name}', 1, 'min-w-[8ch]'],
+  ['components/Common/CommandPalette.tsx', '{label}', 2, 'break-words'],
+  ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
+]
+
+function classesContaining(path: string, fragment: string): string[] {
+  const file = ts.createSourceFile(path, sources[`../${path}`], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+  const visit = (node: ts.Node) => {
+    // Only the innermost element: an ancestor whose child expression merely contains a nested one is not it.
+    if (ts.isJsxElement(node) && /^[a-z]/.test(node.openingElement.tagName.getText())
+      && node.children.some((c) => ts.isJsxExpression(c) && c.getText().includes(fragment) && !/<[a-z]/.test(c.getText()))) {
+      const cls = node.openingElement.attributes.properties.find(
+        (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'className',
+      )
+      found.push(cls?.getText() ?? '')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
+describe('wrapped names from the #2883 audit', () => {
+  it.each(PINNED)('%s: %s', (path, fragment, n, needs) => {
+    const classes = classesContaining(path, fragment)
+    expect(classes).toHaveLength(n)
+    // One of the matches may be a screen-reader-only copy; the visible one carries the class.
+    expect(classes.some((c) => c.includes(needs))).toBe(true)
+    for (const c of classes) expect(CLIPS.test(c)).toBe(false)
+  }, 60_000)
+
+  it('wraps the command palette target summary and the history note', () => {
+    expect(sources['../components/Common/CommandPalette.tsx']).toMatch(/<span className="min-w-0 break-words">\s+Acting on/)
+    expect(sources['../components/Board/MovementHistoryView.tsx']).toContain('align-top break-words max-w-[7rem]')
+    expect(sources['../components/Board/MovementHistoryView.tsx']).toContain('className="block break-all text-fg-muted"')
+  })
+
+  // The matrix's row meta line and cell line were one clipped row; they now wrap their parts.
+  it('wraps the dimension matrix meta line and cell line', () => {
+    const source = sources['../components/Board/DimensionMatrixView.tsx']
+    expect(source).toContain('<p className="text-xs text-fg-secondary flex items-center gap-2 flex-wrap">')
+    expect(source).toContain('<p className={`flex items-center gap-1.5 text-sm flex-wrap ${')
+  })
+
+  // A floor replaces `min-w-0`; with both, whichever Tailwind emits last wins and the rule is a coin toss.
+  it('never gives one element both min-w-0 and a width floor', () => {
+    for (const [path, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(/className=(\{`[^`]*`\}|"[^"]*")/g)) {
+        // Unprefixed only: `min-w-[240px] sm:min-w-0` sets each at a different width, on purpose.
+        expect(/(^|[\s"`])min-w-0\b/.test(m[1]) && /(^|[\s"`])min-w-\[/.test(m[1]), `${path}: ${m[1]}`).toBe(false)
+      }
+    }
+  })
 })
