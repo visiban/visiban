@@ -52,6 +52,12 @@ describe('CardTimePerStage (#2905)', () => {
     expect(await screen.findByRole('img', { name: 'Time per stage: Doing 10 days' })).toBeInTheDocument()
   })
 
+  it('says "1 day", not "1 days"', async () => {
+    mockGet.mockResolvedValue([move({ moved_at: new Date(t0 + 9 * DAY).toISOString() })])
+    render(<CardTimePerStage boardId={1} card={card()} columns={columns} />)
+    expect(await screen.findByRole('img', { name: 'Time per stage: Todo 9 days, Doing 1 day' })).toBeInTheDocument()
+  })
+
   it('says so when there is nothing to show', async () => {
     mockGet.mockResolvedValue([])
     render(<CardTimePerStage boardId={1} card={card({ column: 99 })} columns={columns} />)
@@ -68,6 +74,8 @@ describe('CardTimePerStage (#2905)', () => {
     expect(await screen.findByRole('img', { name: /Todo 3 days/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(mockGet).toHaveBeenCalledTimes(2)
+    // Focus moved to the heading before Retry unmounted.
+    expect(screen.getByRole('heading', { name: 'Time per stage' })).toHaveFocus()
   })
 
   it('reads again when the card moves or changes', async () => {

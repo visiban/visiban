@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chartTint } from "../../utils/chartScale";
 import { getCardMovements } from "../../api/cards";
 import type { Card, CardMovement, Column } from "../../types";
 import { computeTimeInColumns, type ColumnDwell } from "../../utils/cardPeek";
@@ -38,7 +39,10 @@ export default function CardTimePerStage({ boardId, card, columns }: Props) {
     return () => { live = false; };
   }, [boardId, card.id, card.version, card.column, attempt]);
 
-  const retry = useCallback(() => { setMovements(null); setAttempt((n) => n + 1); }, []);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Retry unmounts itself, so focus moves to the heading first rather than being dropped.
+  const retry = useCallback(() => { headingRef.current?.focus(); setMovements(null); setAttempt((n) => n + 1); }, []);
+  const fill = (current: boolean) => ({ backgroundColor: chartTint(current ? 1 : 0.4) });
 
   const dwell = useMemo(
     () => (movements ? computeTimeInColumns(card, movements, columns) : []),
@@ -49,14 +53,15 @@ export default function CardTimePerStage({ boardId, card, columns }: Props) {
 
   return (
     <div data-testid="card-time-per-stage" aria-busy={loading}>
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-2">Time per stage</h4>
+      <h4 ref={headingRef} tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-2 focus:outline-none">Time per stage</h4>
       {failed ? (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
-          Failed to load time per stage. Please try again.
+        // Same shape as the Next action panel's failed read: the alert is the message only.
+        <p className="flex flex-wrap items-center gap-2 text-xs">
+          <span role="alert" className="text-danger">Failed to load time per stage. Please try again.</span>
           <button
             type="button"
             onClick={retry}
-            className="max-sm:min-h-11 rounded px-2 py-0.5 text-xs font-medium text-fg-secondary border border-line hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center rounded border border-line-strong px-2 py-0.5 text-xs font-medium text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
           >
             Retry
           </button>
@@ -70,15 +75,15 @@ export default function CardTimePerStage({ boardId, card, columns }: Props) {
           <div
             className="flex h-2.5 w-full overflow-hidden rounded-full bg-sunken"
             role="img"
-            aria-label={`Time per stage: ${dwell.map((d) => `${d.name} ${d.days} days`).join(", ")}`}
+            aria-label={`Time per stage: ${dwell.map((d) => `${d.name} ${d.days} ${d.days === 1 ? "day" : "days"}`).join(", ")}`}
           >
             {dwell.map((d) => (
               <span
                 key={dwellKey(d)}
                 data-testid="time-per-stage-segment"
                 data-current={d.current ? "true" : "false"}
-                style={{ width: `${totalMs > 0 ? Math.max((d.ms / totalMs) * 100, 2) : 100 / dwell.length}%` }}
-                className="h-full border-r border-surface last:border-r-0 bg-primary-emphasis"
+                style={{ ...fill(d.current), width: `${totalMs > 0 ? Math.max((d.ms / totalMs) * 100, 2) : 100 / dwell.length}%` }}
+                className="h-full border-r border-surface last:border-r-0"
               />
             ))}
           </div>
@@ -86,7 +91,7 @@ export default function CardTimePerStage({ boardId, card, columns }: Props) {
             {dwell.map((d) => (
               <li key={dwellKey(d)} className={`flex justify-between gap-3 ${d.current ? "font-semibold text-fg" : "text-fg-secondary"}`}>
                 <span className="flex items-center gap-2 min-w-0">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm bg-primary-emphasis" />
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm" style={fill(d.current)} />
                   <span className="break-words">{d.name}</span>
                   {d.current && <span className="sr-only">(current stage)</span>}
                 </span>

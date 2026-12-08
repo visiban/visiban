@@ -2391,7 +2391,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 ref={(el) => { sectionRefs.current.about = el; }}
                 data-card-section="about"
                 aria-labelledby={`card-section-about-${card.id}`}
-                className="flex flex-col gap-6 border-t border-line pt-6"
+                className="flex flex-col gap-6 pt-3"
               >
                 <h3 id={`card-section-about-${card.id}`} className="text-sm font-semibold text-fg">About</h3>
               {/* Description */}

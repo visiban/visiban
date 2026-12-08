@@ -28,6 +28,8 @@ export default function CardSectionChips({ chips, active, onJump }: Props) {
   const current = chips.some((c) => c.key === active) ? active : chips[0]?.key;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    // A modified arrow (Alt+← is browser Back) is not ours.
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const last = chips.length - 1;
     const next =
       e.key === "ArrowRight" ? (i === last ? 0 : i + 1)
@@ -63,14 +65,14 @@ export default function CardSectionChips({ chips, active, onJump }: Props) {
             tabIndex={on ? 0 : -1}
             onClick={() => onJump(c.key)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              on ? "border-info bg-info/20 text-info-on-tint" : "border-line text-fg-secondary hover:bg-surface-hover hover:text-fg"
+            className={`max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+              on ? "border-info bg-primary-emphasis/20 font-semibold text-info-on-tint" : "border-line font-medium text-fg-secondary hover:bg-surface-hover hover:text-fg"
             }`}
           >
             {c.label}
             {/* A real space, so the name reads "Progress 2/5". */}
             {c.count !== undefined && " "}
-            {c.count !== undefined && <span className="font-normal text-fg-tertiary">{c.count}</span>}
+            {c.count !== undefined && <span className={`font-normal ${on ? "text-info-on-tint" : "text-fg-tertiary"}`}>{c.count}</span>}
           </button>
         );
       })}

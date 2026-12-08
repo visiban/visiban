@@ -5032,9 +5032,12 @@ describe('CardDetail — section chips (#2905)', () => {
     fireEvent.keyDown(chip('connected'), { key: 'Home' })
     expect(chip('about')).toHaveFocus()
     expect(chip('about')).toHaveAttribute('aria-current', 'true')
-    // Any other key is left alone.
+    // Any other key, and a modified arrow (Alt+← is browser Back), is left alone.
     fireEvent.keyDown(chip('about'), { key: 'ArrowDown' })
     expect(chip('about')).toHaveFocus()
+    fireEvent.keyDown(chip('about'), { key: 'ArrowRight', altKey: true })
+    expect(chip('about')).toHaveFocus()
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
   })
 
   it('follows the scroll: the last section under the chip bar, the last chip at the end', async () => {
