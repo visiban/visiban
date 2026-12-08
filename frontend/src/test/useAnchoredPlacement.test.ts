@@ -441,6 +441,27 @@ describe("keepSide: a growing panel keeps its side and is capped (#3005)", () =>
     expect(result.current).toEqual({ top: 222, maxHeight: 330 });
   });
 
+  it("useAnchoredPlacementFit gives a new anchor its own opening side, not the previous anchor's", () => {
+    const { vv } = stubVisualViewport({ height: 760 });
+    const panel = document.createElement("div");
+    vi.spyOn(panel, "offsetHeight", "get").mockImplementation(() =>
+      (panel.style.maxHeight && panel.style.maxHeight !== "none" ? Math.min(330, parseFloat(panel.style.maxHeight)) : 330));
+    const { result, rerender } = renderHook(({ a }) =>
+      useAnchoredPlacementFit({ current: panel }, { anchor: a, keepSide: true }), { initialProps: { a: { top: 188, bottom: 218 } } });
+    // Opens below the first trigger (home = below).
+    expect(result.current?.top).toBe(222);
+    // The keyboard takes the room: the panel is pinned off that side.
+    act(() => { vv.height = 500; vv.dispatchEvent(new Event("resize")); });
+    // A new anchor with little room below: it opens above (its own home = above).
+    rerender({ a: { top: 350, bottom: 380 } });
+    const above = result.current;
+    expect(above?.top).toBeLessThan(350);
+    // The keyboard closes with 376px free below the new anchor, more than the 330 the
+    // first anchor opened at: the panel must stay above, not return to the old home.
+    act(() => { vv.height = 760; vv.dispatchEvent(new Event("resize")); });
+    expect(result.current?.top).toBeLessThan(350);
+  });
+
   it("useAnchoredPlacementFit keeps a panel that opened pinned pinned as it shrinks", () => {
     const panel = document.createElement("div");
     let natural = 900;
