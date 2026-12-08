@@ -7062,6 +7062,7 @@ nightly-load-test:
     # arms; LOAD_TEST_EXIT_CONCURRENT_OPENS is then a list such as 1,2,4,8.
     LOAD_TEST_ARMS: ""
     LOAD_TEST_SWITCH_INTERVAL: "0.001"
+    LOAD_TEST_CPUSET: ""
     # One token per burst user (loadtest_exit_NN, members of the aged board), exit run only.
     VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR: "/tmp/visiban_load_test_exit_burst_tokens"
   before_script:
@@ -7199,7 +7200,8 @@ nightly-load-test:
       ")
         echo "exit run budget: ${EXIT_BUDGET_S}s before the job timeout"
         if [ -n "${LOAD_TEST_ARMS}" ]; then
-          timeout "${EXIT_BUDGET_S}" python3 scripts/nightly_load_test.py \
+          # LOAD_TEST_CPUSET (for example 0,1) limits the whole run, servers and load generator, to those CPUs.
+          timeout "${EXIT_BUDGET_S}" ${LOAD_TEST_CPUSET:+taskset -c "${LOAD_TEST_CPUSET}"} python3 scripts/nightly_load_test.py \
             --arms "${LOAD_TEST_ARMS}" \
             --arms-concurrent-opens "${LOAD_TEST_EXIT_CONCURRENT_OPENS}" \
             --exit-rounds "${LOAD_TEST_EXIT_ROUNDS}" \

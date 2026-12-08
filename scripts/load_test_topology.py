@@ -198,6 +198,8 @@ def microbench_ms():
 def runner_facts(read_text=read_first_line, run=subprocess.run):
     """What explains the runner's speed: cores, cgroup CPU limit, CPU model, load and a fixed benchmark."""
     facts = {"nproc": os.cpu_count(), "cgroup_cpu_max": None, "lscpu_model": None, "loadavg": None}
+    if hasattr(os, "sched_getaffinity"):
+        facts["usable_cpus"] = len(os.sched_getaffinity(0))
     for path in ("/sys/fs/cgroup/cpu.max", "/sys/fs/cgroup/cpu/cpu.cfs_quota_us"):
         value = read_text(path)
         if value:
