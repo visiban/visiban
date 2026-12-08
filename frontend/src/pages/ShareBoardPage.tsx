@@ -64,7 +64,7 @@ function StaticCardItem({ card, labels, sections }: StaticCardItemProps) {
                   card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"
                 }`}
               >
-                <CheckIcon size={12} />{card.checklist_done}/{card.checklist_total}
+                <span className="sr-only">Checklist </span><CheckIcon size={12} />{card.checklist_done}/{card.checklist_total}
               </span>
             )}
             {showDue && (
