@@ -439,8 +439,8 @@ analytics_routed_to() {
   local id="$1" path="$2"
   "${CURL[@]}" -o /dev/null "${BASE_URL}/api/v1/boards/${id}/${path}/" || true
   sleep 1  # let the access-log line reach `compose logs`
-  if compose logs backend-analytics 2>&1 | grep -q "/api/v1/boards/${id}/"; then echo backend-analytics
-  elif compose logs backend 2>&1 | grep -q "/api/v1/boards/${id}/"; then echo backend
+  if compose logs backend-analytics 2>&1 | grep >/dev/null "/api/v1/boards/${id}/"; then echo backend-analytics
+  elif compose logs backend 2>&1 | grep >/dev/null "/api/v1/boards/${id}/"; then echo backend
   else echo none; fi
 }
 run_id="$(( $(date +%s) % 100000 + 900000 ))"
