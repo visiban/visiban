@@ -422,6 +422,9 @@ securityContext:
 volumes:
   - name: tmp
     emptyDir: {}
+  {{- with include "visiban.outboundCA.volume" . }}
+  {{- . | nindent 2 }}
+  {{- end }}
   # The base demo board seeds one small attachment, and the root filesystem is
   # read-only. The file lands in this pod's own scratch volume, NOT in the
   # backend pod's media (demo mode has no shared media volume by design: the
@@ -448,6 +451,9 @@ initContainers:
     volumeMounts:
       - name: tmp
         mountPath: /tmp
+      {{- with include "visiban.outboundCA.volumeMount" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
     resources:
       {{- toYaml .Values.demo.resources | nindent 6 }}
 containers:
@@ -477,6 +483,9 @@ containers:
     volumeMounts:
       - name: tmp
         mountPath: /tmp
+      {{- with include "visiban.outboundCA.volumeMount" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
       - name: media
         mountPath: /app/media
     resources:
@@ -636,4 +645,48 @@ values predate these keys carries an externalRedis map without them.
 
 {{- define "visiban.externalRedisAuthSecretKey" -}}
 {{- (dig "existingSecretPasswordKey" "" (.Values.externalRedis | default dict)) | default "redis-password" -}}
+{{- end }}
+
+{{/*
+Extra trust anchors for outbound TLS (#3001): backend.outboundTls.extraCA.
+`visiban.outboundCA.enabled` is "true" when one source is named. The volume and
+the mount travel with OUTBOUND_TLS_EXTRA_CA_FILE (rendered by
+visiban.backendEnv): settings.py validates the file at import, so a container
+that carries the variable without the mount would crash-loop. Every pod that
+includes visiban.backendEnv therefore includes both helpers below; backup.yaml
+(a different image, no Django settings) does not. _validate.tpl refuses both
+sources at once and an empty key. Read-only: a writable trust file would let
+anything in the pod add itself as a root.
+*/}}
+{{- define "visiban.outboundCA.enabled" -}}
+{{- $ca := dig "outboundTls" "extraCA" dict (.Values.backend | default dict) -}}
+{{- if or (dig "existingConfigMap" "" $ca) (dig "existingSecret" "" $ca) -}}true{{- end -}}
+{{- end }}
+
+{{- define "visiban.outboundCA.path" -}}/etc/visiban/outbound-ca/ca-bundle.pem{{- end }}
+
+{{- define "visiban.outboundCA.volume" -}}
+{{- if include "visiban.outboundCA.enabled" . -}}
+{{- $ca := .Values.backend.outboundTls.extraCA -}}
+- name: outbound-tls-extra-ca
+  {{- if $ca.existingConfigMap }}
+  configMap:
+    name: {{ $ca.existingConfigMap | quote }}
+  {{- else }}
+  secret:
+    secretName: {{ $ca.existingSecret | quote }}
+  {{- end }}
+    defaultMode: 0444
+    items:
+      - key: {{ $ca.key | quote }}
+        path: ca-bundle.pem
+{{- end -}}
+{{- end }}
+
+{{- define "visiban.outboundCA.volumeMount" -}}
+{{- if include "visiban.outboundCA.enabled" . -}}
+- name: outbound-tls-extra-ca
+  mountPath: /etc/visiban/outbound-ca
+  readOnly: true
+{{- end -}}
 {{- end }}

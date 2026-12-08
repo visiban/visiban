@@ -89,6 +89,9 @@ spec:
           volumes:
             - name: tmp
               emptyDir: {}
+            {{- with include "visiban.outboundCA.volume" $ }}
+            {{- . | nindent 12 }}
+            {{- end }}
           containers:
             - name: {{ $job.suffix }}
               image: "{{ $.Values.backend.image.repository }}:{{ $.Values.backend.image.tag }}"
@@ -104,6 +107,9 @@ spec:
               volumeMounts:
                 - name: tmp
                   mountPath: /tmp
+                {{- with include "visiban.outboundCA.volumeMount" $ }}
+                {{- . | nindent 16 }}
+                {{- end }}
               resources:
                 {{- toYaml $sj.resources | nindent 16 }}
 {{- end }}

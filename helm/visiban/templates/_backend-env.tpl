@@ -329,6 +329,15 @@ test for a missing key with kindIs "invalid", never truthiness.
 - name: SHARE_BOARD_CACHE_TTL_SECONDS
   value: {{ $ctx.Values.backend.settings.shareBoardCacheTtlSeconds | int | toString | quote }}
 {{- end }}
+{{- /*
+Extra outbound-TLS roots (#3001). Only with the mount (visiban.outboundCA.volume
+and .volumeMount, in every pod that includes this block): settings.py refuses
+to start when the named file is missing.
+*/}}
+{{- if include "visiban.outboundCA.enabled" $ctx }}
+- name: OUTBOUND_TLS_EXTRA_CA_FILE
+  value: {{ include "visiban.outboundCA.path" $ctx | quote }}
+{{- end }}
 {{- include "visiban.demoEnv" $ctx }}
 {{- end }}
 

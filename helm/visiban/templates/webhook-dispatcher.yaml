@@ -63,6 +63,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- with include "visiban.outboundCA.volume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       containers:
         - name: webhook-dispatcher
           image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
@@ -78,6 +81,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           resources:
             {{- toYaml ($dispatcher.resources | default dict) | nindent 12 }}
 {{- end }}
