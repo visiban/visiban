@@ -165,7 +165,7 @@ dump_diagnostics() {
   compose ps -a 2>&1 | sed 's/^/  /' >&2 || true
   # backend-init runs migrate/collectstatic/ensure_site_admin and backend waits
   # on it, so its log is where a failed bootstrap shows up.
-  for svc in backend-init backend nginx frontend-build db valkey; do
+  for svc in backend-init backend backend-analytics nginx frontend-build db valkey; do
     echo "---- logs: ${svc} ----" >&2
     compose logs --tail=120 "${svc}" 2>&1 | sed 's/^/  /' >&2 || true
   done
@@ -425,6 +425,50 @@ readyz="$("${CURL[@]}" "${BASE_URL}/api/health/readiness/")"
 grep -q '"status"[[:space:]]*:[[:space:]]*"ok"' <<<"${readyz}" || \
   fail "readiness 200 but status is not ok: ${readyz}"
 log "readiness reports ok through nginx — the real ingress path, not a container-internal probe"
+
+# ---- 5b. board analytics are served by backend-analytics -------------------
+# nginx routes the gated analytics actions to the backend-analytics service,
+# so a CPU-heavy replay cannot slow the interactive requests backend serves.
+# One analytics request and one ordinary API request go through nginx, each
+# with a board id unique to the request; daphne's access log (stdout) shows
+# which service answered. The answer is a 401/403 either way: only where it
+# was served matters. Then the opt-out: ANALYTICS_PROCESS_ENABLED=false must
+# send analytics back to backend, and the default is restored for the steps
+# below.
+analytics_routed_to() {
+  local id="$1" path="$2"
+  "${CURL[@]}" -o /dev/null "${BASE_URL}/api/v1/boards/${id}/${path}/" || true
+  sleep 1  # let the access-log line reach `compose logs`
+  if compose logs backend-analytics 2>&1 | grep -q "/api/v1/boards/${id}/"; then echo backend-analytics
+  elif compose logs backend 2>&1 | grep -q "/api/v1/boards/${id}/"; then echo backend
+  else echo none; fi
+}
+run_id="$(( $(date +%s) % 100000 + 900000 ))"
+log "board analytics route to backend-analytics; other API calls stay on backend"
+[ "$(analytics_routed_to "${run_id}" metrics/overview)" = backend-analytics ] \
+  || fail "metrics/overview/ through nginx was not served by backend-analytics — the nginx analytics location or the ANALYTICS_UPSTREAM render is broken"
+[ "$(analytics_routed_to "$(( run_id + 1 ))" metrics/parents)" = backend ] \
+  || fail "metrics/parents/ (not an analytics route) was not served by backend"
+log "ANALYTICS_PROCESS_ENABLED=false routes analytics to backend"
+set_env ANALYTICS_PROCESS_ENABLED false
+compose up -d --no-deps --force-recreate backend-analytics nginx >/dev/null
+deadline=$(( $(date +%s) + READY_TIMEOUT ))
+until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep >/dev/null '"status"[[:space:]]*:[[:space:]]*"ok"'; do
+  [ "$(date +%s)" -lt "${deadline}" ] || fail "readiness did not recover after recreating nginx with ANALYTICS_PROCESS_ENABLED=false"
+  sleep 3
+done
+[ "$(analytics_routed_to "$(( run_id + 2 ))" metrics/overview)" = backend ] \
+  || fail "with ANALYTICS_PROCESS_ENABLED=false, metrics/overview/ was not served by backend"
+set_env ANALYTICS_PROCESS_ENABLED true
+compose up -d --no-deps --force-recreate backend-analytics >/dev/null
+compose up -d --no-deps --force-recreate nginx >/dev/null
+deadline=$(( $(date +%s) + READY_TIMEOUT ))
+until [ "$(analytics_routed_to "$(( run_id + 3 ))" metrics/overview)" = backend-analytics ]; do
+  [ "$(date +%s)" -lt "${deadline}" ] || fail "re-enabling the analytics process did not route metrics/overview/ back to backend-analytics"
+  sleep 3
+  run_id=$(( run_id + 10 ))
+done
+log "analytics routing and its opt-out work through nginx"
 
 # ---- 6. NEGATIVE: the placeholder DJANGO_SECRET_KEY guard fails closed -----
 # db/valkey are already up and healthy from the run above, so this is a

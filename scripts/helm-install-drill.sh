@@ -453,6 +453,52 @@ STATIC_STATUS="$(printf '%s\n' "$STATIC_CHECK_OUT" | grep '^STATIC_STATUS=' | cu
 ok "Django admin static assets resolve: /admin/login/ 200, $STATIC_HREF 200"
 
 # ---------------------------------------------------------------------------
+step "3c. Board analytics reach the analytics container; other API calls do not"
+# ---------------------------------------------------------------------------
+# The chart's nginx routes the gated analytics actions to the `analytics`
+# container (port 8001) of the backend pod, so a CPU-heavy replay cannot slow
+# the interactive requests port 8000 serves. Prove the route end to end: one
+# unauthenticated analytics request and one ordinary API request through the
+# frontend's nginx, each with a board id unique to this run, then find each in
+# exactly the container that should have served it (daphne's access log is on
+# stdout). The answer is a 401/403 either way; only where it was served
+# matters. Also prove the analytics container serves admin static assets, the
+# same failure 3b guards for the backend container.
+FRONTEND_POD="$(kubectl -n "$NAMESPACE" get pod \
+  -l app.kubernetes.io/component=frontend -o jsonpath='{.items[0].metadata.name}')"
+ANALYTICS_ID="$(( $(date +%s) % 100000 + 900000 ))"
+PLAIN_ID="$(( ANALYTICS_ID + 1 ))"
+for path in "/api/v1/boards/$ANALYTICS_ID/metrics/overview/" "/api/v1/boards/$PLAIN_ID/metrics/parents/"; do
+  kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
+    wget -q -O /dev/null --header "Host: drill.visiban.local" "http://127.0.0.1:8080$path" 2>/dev/null || true
+done
+ANALYTICS_LOG="$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 || true)"
+BACKEND_LOG="$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 || true)"
+grep -q "/api/v1/boards/$ANALYTICS_ID/metrics/overview/" <<< "$ANALYTICS_LOG" \
+  || die "metrics/overview/ through nginx did not reach the analytics container — the nginx location, the Service port 8001 or the NetworkPolicy is not wired"
+if grep -q "/api/v1/boards/$ANALYTICS_ID/" <<< "$BACKEND_LOG"; then
+  die "metrics/overview/ was served by the backend container, not the analytics container"
+fi
+grep -q "/api/v1/boards/$PLAIN_ID/metrics/parents/" <<< "$BACKEND_LOG" \
+  || die "metrics/parents/ (not an analytics route) did not reach the backend container"
+if grep -q "/api/v1/boards/$PLAIN_ID/" <<< "$ANALYTICS_LOG"; then
+  die "metrics/parents/ was routed to the analytics container; only the gated analytics actions belong there"
+fi
+ANALYTICS_ADMIN_STATUS="$(kubectl -n "$NAMESPACE" exec "$BACKEND_POD" -c analytics -- python3 -c '
+import urllib.error, urllib.request
+req = urllib.request.Request("http://localhost:8001/admin/login/", headers={"Host": "drill.visiban.local"})
+try:
+    print(urllib.request.urlopen(req, timeout=10).status)
+except urllib.error.HTTPError as e:
+    print(e.code)
+except urllib.error.URLError:
+    print(0)
+' || true)"
+[ "$ANALYTICS_ADMIN_STATUS" = "200" ] \
+  || die "the analytics container answered /admin/login/ with $ANALYTICS_ADMIN_STATUS, not 200 — its static volume or settings differ from the backend container's"
+ok "metrics/overview/ served by the analytics container, metrics/parents/ by the backend container; analytics container serves /admin/login/"
+
+# ---------------------------------------------------------------------------
 step "4. NEGATIVE: the placeholder SECRET_KEY guard fails closed"
 # ---------------------------------------------------------------------------
 # Two guards claim to reject it: templates/_validate.tpl at render time and
