@@ -276,7 +276,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const tab: CardDetailTab = visibleTabs.includes(rawTab) ? rawTab : "details";
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
   const selectTab = (t: CardDetailTab) => {
-    if (t !== tab && bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
+    if (t !== tab && bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+      // Scroll tracking ignores this reset on another tab, so the current chip follows it here.
+      setActiveSection("about");
+    }
     setTab(t);
     rememberCardDetailTab(t);
   };
@@ -1766,7 +1770,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const cardSections = useResolvedCardSections(board.card_sections);
   // Section chips (#2905). Counts are left out while unknown, never shown as 0.
   // Connected has no heading or chip for a reader with nothing to read there
-  // (an empty section never renders a heading); the relations panel stays
+  // (only Connected drops its heading when empty); the relations panel stays
   // mounted so its count can arrive.
   const showConnectedHeading = canEdit || (connectedCount ?? 0) > 0;
   const sectionChips: SectionChip[] = [
@@ -2666,7 +2670,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </div>
               )}
 
-              {/* Extension sections (#2212, experimental): after Weight, before Relations. Each section
+              {/* Extension sections (#2212, experimental): after Weight, last in About. Each section
                   renders its own trailing divider; with none registered nothing renders at all. */}
               <CardExtensionSections boardId={board.id} cardId={localCard.id} userDateFormat={userDateFormat} />
 
@@ -2898,8 +2902,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 data-card-section="links"
                 className="flex flex-col gap-6 border-t border-line pt-6"
               >
-              {/* MR/PR link (#352) — right after relations: both are "what this
-                  card connects to". Renders its own trailing divider, and
+              {/* MR/PR link (#352) — first in Links and files, above the list that
+                  repeats its reference. Renders its own trailing divider, and
                   nothing at all for a read-only reader when no link is set.
                   `save` rolls back and rethrows, so the section can show the
                   server's validation error inline. */}
@@ -2943,12 +2947,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
               >
                 {showConnectedHeading && <h3 id={`card-section-connected-${card.id}`} className="text-sm font-semibold text-fg">Connected</h3>}
-              {/* Relations (#449) — the last thing that is *about* the card
-                  rather than *inside* it, so it closes the classification arc
-                  (priority/labels/custom fields/weight) before the contents arc
-                  (checklist/attachments) opens. The section renders its own
-                  trailing divider, and renders nothing at all for a reader with
-                  no relations to read. */}
+              {/* Relations (#449) — the whole of the Connected section, last on the
+                  Card tab (#2905). The panel renders its own trailing divider,
+                  and renders nothing at all for a reader with no relations to
+                  read. */}
               {cardSections.relations && <CardRelationsSection
                 board={board}
                 card={localCard}

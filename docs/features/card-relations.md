@@ -34,7 +34,7 @@ A card with at least one unfinished blocker shows a red ⊖ glyph at the start o
 
 ## Viewing and editing relations
 
-Open a card and find **Relations** in the *Details* tab, between Weight and Checklist. It groups links under **Blocked by**, **Blocks**, and **Relates to**, in that order: what you are waiting on first.
+Open a card and find **Relations** in the **Connected** section, at the end of the *Card* tab. It groups links under **Blocked by**, **Blocks**, and **Relates to**, in that order: what you are waiting on first.
 
 Each row shows the linked card's title and the column it is in, which usually answers "is my blocker done yet?" without another click. Click a title to open that card; the panel switches to it.
 

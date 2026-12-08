@@ -5059,4 +5059,38 @@ describe('CardDetail — section chips (#2905)', () => {
     fireEvent.scroll(body)
     expect(chip('connected')).toHaveAttribute('aria-current', 'true')
   })
+
+  it('marks About current again after a tab round trip resets the scroll (#2905)', async () => {
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(chip('connected')).toBeInTheDocument())
+    fireEvent.click(chip('links'))
+    expect(chip('links')).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+    expect(screen.getByRole('tabpanel').scrollTop).toBe(0)
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
+    expect(chip('links')).not.toHaveAttribute('aria-current')
+  })
+
+  it('has no Connected chip or section when the board turns Relations off (#2891)', async () => {
+    const props = defaultProps()
+    props.board = makeBoard({ card_sections: { relations: false } as BoardFull['card_sections'] })
+    render(<CardDetail {...props} />)
+    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 0'))
+    expect(screen.queryByTestId('card-section-chip-connected')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-card-section="connected"]')).toBeNull()
+  })
+
+  it('puts no count on the Progress chip when the board turns Checklist off (#2891)', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 1, text: 'One', is_checked: true, position: 0 },
+    ])
+    const props = defaultProps()
+    props.board = makeBoard({ card_sections: { checklist: false } as BoardFull['card_sections'] })
+    render(<CardDetail {...props} />)
+    // Wait for every read, so a missing count is the switch and not a load in flight.
+    await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false'))
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
+    expect(chip('progress')).toHaveTextContent(/^Progress$/)
+  })
 })
