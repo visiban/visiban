@@ -14,7 +14,7 @@ import type { BoardFull, Card, User } from '../types'
 
 const { cv, searchState } = vi.hoisted(() => ({
   cv: { list: vi.fn(), results: vi.fn() },
-  searchState: { ids: null as Set<number> | null },
+  searchState: { ids: null as Set<number> | null, settled: '', pending: false },
 }))
 vi.mock('../api/computedValues', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/computedValues')>()),
@@ -173,7 +173,7 @@ vi.mock('../hooks/useSavedFilters', () => ({
   }),
 }))
 vi.mock('../hooks/useCardSearch', () => ({
-  useCardSearch: () => ({ searchMatchIds: searchState.ids, isSearching: false, truncation: null }),
+  useCardSearch: () => ({ searchMatchIds: searchState.ids, isSearching: false, truncation: null, settledQuery: searchState.settled, pending: searchState.pending }),
 }))
 
 // Board context mock — lets tests control what useBoardContext returns.
@@ -322,11 +322,13 @@ describe('BoardView — swimlane values (#1851)', () => {
     sessionStorage.clear()
     localStorage.clear()
     searchState.ids = null
+    searchState.settled = ''
+    searchState.pending = false
     phone.on = false
     cv.list.mockResolvedValue([def(1)])
     cv.results.mockResolvedValue(lanes(870))
   })
-  afterEach(() => { searchState.ids = null })
+  afterEach(() => { searchState.ids = null; searchState.settled = ''; searchState.pending = false })
 
   it('reads the values on load, with no settings open, and shows them on the band', async () => {
     mockBoardContextValue = makeContext({ board: twoCards() })
@@ -430,6 +432,34 @@ describe('BoardView — swimlane values (#1851)', () => {
     render(<BoardView />)
     await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('of shown'))
     for (const note of screen.getAllByTestId('swimlane-values-filter-note')) expect(note).toHaveTextContent('')
+  })
+
+  it('shows no number while a new search is in flight, then reads once with its matches and does not underline them', async () => {
+    searchState.ids = new Set([1])
+    searchState.settled = 'acme'
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    const view = render(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 870 of shown'))
+    // A new query is typed: its matches are not back, so the ids on hand are the previous query's.
+    cv.results.mockClear()
+    cv.results.mockResolvedValue(lanes(12))
+    searchState.pending = true
+    view.rerender(<BoardView />)
+    expect(screen.queryByTestId('swimlane-value-number')).toBeNull()
+    expect(screen.getByTestId('swimlane-value-placeholder')).toBeInTheDocument()
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    expect(cv.results).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('swimlane-value-number')).toBeNull()
+    // The matches land: one read with them, and a filter change is not a card change.
+    searchState.pending = false
+    searchState.settled = 'acme corp'
+    searchState.ids = new Set([2])
+    view.rerender(<BoardView />)
+    await waitFor(() => expect(screen.getByTestId('swimlane-value-number')).toHaveTextContent('12'))
+    expect(cv.results).toHaveBeenCalledTimes(1)
+    expect(cv.results).toHaveBeenCalledWith(1, { cards: [2] })
+    expect(screen.getByTestId('swimlane-value-number')).not.toHaveAttribute('data-changed')
+    expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 12 of shown')
   })
 
   it('leaves follow-the-filter values off, in words, when the filtered read is impossible', async () => {

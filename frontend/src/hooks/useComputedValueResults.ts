@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getComputedValueResults, type ComputedValueFilterParams } from "../api/computedValues";
-import type { ComputedValueResult } from "../types";
+import type { ComputedValueDefinition, ComputedValueResult } from "../types";
 
 /** Re-reads triggered within this window are coalesced into one request. */
 export const COMPUTED_VALUE_REFRESH_MS = 250;
@@ -17,8 +17,22 @@ const NO_CHANGES: ReadonlySet<string> = new Set();
 /** The key of one lane's value in `changed`. */
 export const computedValueKey = (definitionId: number, laneId: number) => `${definitionId}:${laneId}`;
 
+/**
+ * What a definition's number depends on: everything but its label, position and placement.
+ * A result carries only the definition id, so the hook stamps each read with these and shows
+ * a number only under the content it was read for (a rename keeps the number on screen).
+ */
+export function computedValueContentKey(def: ComputedValueDefinition): string {
+  return [def.aggregate, def.field, def.card_scope, def.scope_label, def.scope_column_ids.join(","), def.filter_mode].join("|");
+}
+
+type Stamped = { key: string; byId: Map<number, ComputedValueResult>; content: Map<number, string> };
+
 export interface ComputedValueResultsState {
-  /** By definition id. Null while the first read for the current filter is in flight. */
+  /**
+   * By definition id. Null while the first read for the current filter is in flight. A definition
+   * whose content changed since its last read is left out (its lanes show placeholders).
+   */
   results: ReadonlyMap<number, ComputedValueResult> | null;
   failed: boolean;
   retry: () => void;
@@ -27,13 +41,19 @@ export interface ComputedValueResultsState {
    * board's own handling of the frame is not split across an extra render.
    */
   refresh: () => void;
-  /** `computedValueKey`s whose number changed on the last re-read with the same filter. */
+  /**
+   * `computedValueKey`s whose number changed on the last re-read with the same filter and the
+   * same definition content: a filter change or a definition edit is not a card change.
+   */
   changed: ReadonlySet<string>;
 }
 
 /**
  * The band's computed values (#1851), always from the server's `results` read
  * (never the browser-side preview Board settings uses).
+ *
+ * `definitions`: the board's values; null while they load (or while the caller holds the read,
+ * e.g. a search still in flight), which reads nothing and shows nothing. An empty list reads nothing.
  *
  * `filter`: undefined when no board filter is on; the shown or hidden card ids
  * while one is; null when the filtered read is impossible (too many cards on both
@@ -55,20 +75,28 @@ export interface ComputedValueResultsState {
  */
 export function useComputedValueResults(
   boardId: number,
-  enabled: boolean,
+  definitions: readonly ComputedValueDefinition[] | null,
   filter: ComputedValueFilterParams | null | undefined,
   filterCriteria: string,
   trigger: unknown,
 ): ComputedValueResultsState {
+  const enabled = definitions !== null && definitions.length > 0;
+  // One string, so the memo below and the stamp compare by value, not by array identity.
+  const contentSig = useMemo(
+    () => JSON.stringify((definitions ?? []).map((d) => [d.id, computedValueContentKey(d)])),
+    [definitions],
+  );
+  const contentRef = useRef(contentSig);
+  contentRef.current = contentSig;
   const filterKey = `${boardId}|${filter === undefined ? "none" : filter === null ? "unavailable" : `filter:${filterCriteria}`}`;
   // The ids are not part of the key, but a new list under the same filter must still re-read.
   const filterIds = filter ? ("cards" in filter ? `c${filter.cards.join(",")}` : `h${filter.hidden.join(",")}`) : "";
-  const [state, setState] = useState<{ key: string; byId: Map<number, ComputedValueResult> } | null>(null);
+  const [state, setState] = useState<Stamped | null>(null);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState<ReadonlySet<string>>(NO_CHANGES);
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
-  const last = useRef<{ key: string; byId: Map<number, ComputedValueResult> } | null>(null);
+  const last = useRef<Stamped | null>(null);
   const filterRef = useRef(filter);
   filterRef.current = filter;
   // The key the hook is showing now: a request made under another key is superseded.
@@ -91,6 +119,8 @@ export function useComputedValueResults(
       const seq = ++latest.current;
       const key = filterKey;
       const current = () => seq === latest.current && key === keyRef.current;
+      // The content each definition had when the read was made: the server answers for that, or newer.
+      const content = new Map(JSON.parse(contentRef.current) as [number, string][]);
       getComputedValueResults(boardId, filterRef.current ?? undefined)
         .then((list) => {
           if (!current()) return;
@@ -98,9 +128,12 @@ export function useComputedValueResults(
           const prev = last.current;
           if (prev && prev.key === key) {
             const diff = new Set<string>();
+            const edited = new Set<number>();
             for (const r of list) {
               const old = prev.byId.get(r.id);
               if (!old) continue;
+              // An edited definition (Sum to Maximum, follow to whole lane) is a new number, not a change.
+              if (prev.content.get(r.id) !== content.get(r.id)) { edited.add(r.id); continue; }
               for (const lane of r.lanes) {
                 const before = old.lanes.find((l) => l.swimlane_id === lane.swimlane_id);
                 if (before && before.value !== lane.value) diff.add(computedValueKey(r.id, lane.swimlane_id));
@@ -110,10 +143,19 @@ export function useComputedValueResults(
               setChanged(diff);
               if (changedTimer.current) clearTimeout(changedTimer.current);
               changedTimer.current = setTimeout(() => setChanged(NO_CHANGES), COMPUTED_VALUE_CHANGED_MS);
+            } else if (edited.size > 0) {
+              // An underline still running from an earlier read must not land on the edited value's new number.
+              setChanged((was) => {
+                const kept = new Set([...was].filter((k) => !edited.has(Number(k.split(":")[0]))));
+                return kept.size === was.size ? was : kept;
+              });
             }
+          } else {
+            // A filter (or board) change: an underline from the previous filter's numbers is not about these.
+            setChanged(NO_CHANGES);
           }
-          last.current = { key, byId };
-          setState({ key, byId });
+          last.current = { key, byId, content };
+          setState({ key, byId, content });
           setFailed(false);
         })
         .catch(() => {
@@ -146,9 +188,19 @@ export function useComputedValueResults(
     setAttempt((n) => n + 1);
   }, []);
 
+  // A result read under another filter (or board) is never shown under this one, and a definition's
+  // number is shown only under the content it was read for.
+  const results = useMemo(() => {
+    if (!state || state.key !== filterKey) return null;
+    const now = new Map(JSON.parse(contentSig) as [number, string][]);
+    let stale = false;
+    for (const id of state.byId.keys()) if (state.content.get(id) !== now.get(id)) stale = true;
+    if (!stale) return state.byId;
+    return new Map([...state.byId].filter(([id]) => state.content.get(id) === now.get(id)));
+  }, [state, filterKey, contentSig]);
+
   return {
-    // A result read under another filter (or board) is never shown under this one.
-    results: state && state.key === filterKey ? state.byId : null,
+    results,
     failed,
     retry,
     refresh,

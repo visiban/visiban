@@ -6,6 +6,16 @@ interface UseCardSearchResult {
   isSearching: boolean;
   /** Non-null only when the page ceiling was hit and some matches are not applied (#1763). */
   truncation: { shown: number; total: number } | null;
+  /**
+   * The query whose search last settled (matches applied, or the error fallback); "" for an
+   * empty query. `searchMatchIds` answers this query, which can lag the one typed.
+   */
+  settledQuery: string;
+  /**
+   * True from the render the query changes until its search settles, including the debounce
+   * (unlike `isSearching`): `searchMatchIds` still holds the previous query's matches, or null.
+   */
+  pending: boolean;
 }
 
 /**
@@ -29,6 +39,7 @@ export function useCardSearch(
   const [searchMatchIds, setSearchMatchIds] = useState<Set<number> | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [truncation, setTruncation] = useState<{ shown: number; total: number } | null>(null);
+  const [settledQuery, setSettledQuery] = useState("");
 
   useEffect(() => {
     // Empty query — clear any previous results immediately, no request needed.
@@ -36,6 +47,7 @@ export function useCardSearch(
       setSearchMatchIds(null);
       setTruncation(null);
       setIsSearching(false);
+      setSettledQuery("");
       return;
     }
 
@@ -48,6 +60,7 @@ export function useCardSearch(
         .then(({ cards, truncated, total }) => {
           setSearchMatchIds(new Set(cards.map((c) => c.id)));
           setTruncation(truncated ? { shown: cards.length, total } : null);
+          setSettledQuery(query);
           setIsSearching(false);
         })
         .catch((err) => {
@@ -58,6 +71,7 @@ export function useCardSearch(
           // Silent fallback: treat any other error as no filter (show all cards).
           setSearchMatchIds(null);
           setTruncation(null);
+          setSettledQuery(query);
           setIsSearching(false);
         });
     }, debounceMs);
@@ -68,5 +82,5 @@ export function useCardSearch(
     };
   }, [boardId, query, debounceMs]);
 
-  return { searchMatchIds, isSearching, truncation };
+  return { searchMatchIds, isSearching, truncation, settledQuery, pending: settledQuery !== (query.trim() ? query : "") };
 }

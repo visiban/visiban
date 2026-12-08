@@ -2816,7 +2816,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // Server-side text search — debounced 300ms, aborts stale requests.
   // searchMatchIds is null when query is empty or on error (silent fallback → show all cards).
-  const { searchMatchIds, isSearching, truncation: searchTruncation } = useCardSearch(board.id, filters.search);
+  const { searchMatchIds, isSearching, truncation: searchTruncation, settledQuery: searchSettledQuery, pending: searchPending } = useCardSearch(board.id, filters.search);
 
   // Search is handled server-side (useCardSearch → GET /api/boards/{id}/cards/?search=)
   // because it uses trigram indexes (migration 0030) for efficient title+description matching.
@@ -3152,9 +3152,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [board.cards, board.swimlanes, board.columns, board.labels, board.custom_field_definitions, computedValues.definitions, socketReconnectSeq],
   );
   // The filter itself (not the cards it matches) keys the results, so a card change under the same
-  // filter keeps the numbers on screen while it re-reads.
-  const valuesFilterCriteria = useMemo(() => JSON.stringify([effectiveFilters, showChips]), [effectiveFilters, showChips]);
-  const valueResults = useComputedValueResults(board.id, (computedValues.definitions?.length ?? 0) > 0, valuesFilter, valuesFilterCriteria, valuesTrigger);
+  // filter keeps the numbers on screen while it re-reads. The search's matches arrive after its text,
+  // so the key names the query they answer (`searchSettledQuery`), and while a search is pending
+  // (typed, matches not back) the read is held: its ids are the previous query's, or none, so any
+  // number read from them would sit beside an "of shown" (or no suffix) it does not match.
+  const valuesFilterCriteria = useMemo(
+    () => JSON.stringify([effectiveFilters, showChips, searchSettledQuery]),
+    [effectiveFilters, showChips, searchSettledQuery],
+  );
+  const valueResults = useComputedValueResults(board.id, searchPending ? null : computedValues.definitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
   refreshValuesRef.current = valueResults.refresh;
   const valuesFailed = computedValues.failed || valueResults.failed;
   const bandValueDefinitions = useMemo(() => {
