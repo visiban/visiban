@@ -49,8 +49,11 @@ A third limit bounds how long one admitted request may run:
 
 The limits are per process: the counters are module globals, so an instance
 runs up to ``ANALYTICS_MAX_CONCURRENT`` replays in each server process of
-each replica. The pod sizing in docs/administration/limits.md assumes one
-server process per pod, which is what the image runs.
+each replica. Since 1.3 a default install runs two per pod: the main process
+and the analytics process the proxies route ANALYTICS_PROCESS_PATH_REGEX to
+(below). The pod sizing in docs/administration/limits.md ("Two server
+processes by default") applies the formula to the analytics process; the
+main process keeps its own counters for the MCP analytics tools.
 
 A caller with no active ticket (a direct service caller, enterprise code, a
 test) gets a fresh per-load counter at ``settings.ANALYTICS_MAX_MOVEMENTS``
