@@ -28,7 +28,7 @@ Since 1.3 a second `daphne` process serves the board analytics routes, so a CPU-
 **By the numbers:**
 
 - **Helm:** the `analytics` container has its own `backend.analyticsProcess.resources`: `requests: 50m / 192Mi`, `limits: 500m / 1Gi`. The backend container keeps `backend.resources` (`100m / 256Mi`, `500m / 1Gi`). The pod therefore requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`.
-- **Compose:** the `backend-analytics` service has no limit of its own, like `backend`. Plan host memory for two idle baselines (about 115 MB each, above) plus the Analytics peaks below, which now land in `backend-analytics`.
+- **Compose:** the `backend-analytics` service has no limit of its own, like `backend`. Plan host memory for two idle baselines (about 115 MB each, above) plus the Analytics peaks below, which now land in `backend-analytics`. Measured on a board with a year of history under 1 to 8 concurrent Overview opens, the two processes peaked at about 120 MB (main) and 163-166 MB (analytics), against 165-168 MB for a single process ([Analytics process](configuration.md#analytics-process)).
 - **Which limit to raise:** the Analytics peaks in this section now land in the analytics process. On Helm, size `backend.analyticsProcess.resources.limits.memory` with the tiers below; the backend container's limit can stay at `1Gi` unless your instance uses the MCP analytics tools heavily, which the main process still serves.
 - **Turned off:** with the analytics process off, the pod is the single container of earlier releases and everything in this section applies to `backend.resources`, as before.
 

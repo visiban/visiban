@@ -155,6 +155,17 @@ location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlan
 }
 ```
 
+**Measured:** on a test runner (16 cores), on a board with about a year of history, the p95 of a small interactive request (the notifications count) while Analytics Overviews opened was:
+
+| Overviews open at once | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| One process | 280-297 ms | 229-251 ms | 201-280 ms | 198-299 ms |
+| Two processes (the default) | 26-27 ms | 27-28 ms | 28-33 ms | 28 ms |
+
+- **Overviews:** no slower with two processes.
+- **Memory:** two processes peaked at about 120 MB (main) plus 163-166 MB (analytics), against 165-168 MB for one, across all four counts.
+- **Not yet measured:** one CPU, a container CPU quota, small memory limits, and a board with three years of history. The method and the per-run figures are in the [load test notes](../development/nightly-load-test.md#exit-run-two-server-processes).
+
 Keep the same `NUM_PROXIES` depth for both routes: both processes read the same setting. Sizing for the second process is in [Backend memory and CPU sizing](sizing.md#the-analytics-process), and the per-process analytics limits in [Analytics limits](limits.md#sizing-analytics-for-your-pod).
 
 ## Reverse proxies and the client IP
