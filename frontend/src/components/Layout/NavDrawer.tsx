@@ -14,7 +14,7 @@ import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLi
 import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
 
 
-const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const ROW = `${ROW_BASE} min-h-9`;
 const ROW_IDLE = "text-fg-secondary hover:bg-surface-hover hover:text-fg";
 const ROW_ACTIVE = "bg-surface-active text-fg font-medium";
