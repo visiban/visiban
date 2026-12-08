@@ -328,6 +328,68 @@ describe("retry after a teammate's newer change", () => {
   });
 
   it.each([
+    ["Next action", "Mine", { next_action: "Theirs" }],
+    ["Target date (optional)", "2026-12-10", { target_date: "2026-12-20" }],
+    ["Owner", "", { owner: priya }],
+  ])("moves focus from Retry to %s when a live update replaces the Retry line", async (label, value, change) => {
+    const control = await failedSave(label, value);
+    screen.getByRole("button", { name: "Retry" }).focus();
+    act(() => push(theirs(change)));
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(document.activeElement).toBe(control);
+  });
+
+  it("leaves focus where it is when Retry did not have it", async () => {
+    await failedSave("Next action", "Mine");
+    const owner = screen.getByLabelText("Owner");
+    owner.focus();
+    act(() => push(theirs({ next_action: "Theirs" })));
+    expect(screen.getByTestId("dimension-conflict-1")).toBeInTheDocument();
+    expect(document.activeElement).toBe(owner);
+  });
+
+  // Every save sends the plan's other two parts at their server values. A pending save of another part must
+  // not read as the echo of this part's own save: that hid the notice, and leaving the field wrote over theirs.
+  it.each([
+    { field: "Next action", mine: "Mine", edited: "Mine, edited", change: { next_action: "Theirs" }, notice: "dimension-conflict-1", other: "Owner", otherValue: "2" },
+    { field: "Next action", mine: "Mine", edited: "Mine, edited", change: { next_action: "Theirs" }, notice: "dimension-conflict-1", other: "Target date (optional)", otherValue: "2026-12-05" },
+    { field: "Target date (optional)", mine: "2026-12-10", edited: "2026-12-11", change: { target_date: "2026-12-20" }, notice: "dimension-conflict-date-1", other: "Owner", otherValue: "2" },
+    { field: "Target date (optional)", mine: "2026-12-10", edited: "2026-12-11", change: { target_date: "2026-12-20" }, notice: "dimension-conflict-date-1", other: "Next action", otherValue: "Other" },
+  ])("keeps the $field notice and saves nothing on blur while a $other save is pending", ({ field, mine, edited, change, notice, other, otherValue }) => {
+    putPlan.mockReturnValue(new Promise(() => {}));
+    render(<Sheet />);
+    const control = screen.getByLabelText(field);
+    fireEvent.change(control, { target: { value: mine } });
+    act(() => push(theirs(change)));
+    expect(screen.getByTestId(notice)).toBeInTheDocument();
+    const otherControl = screen.getByLabelText(other);
+    fireEvent.change(otherControl, { target: { value: otherValue } });
+    if (other !== "Owner") fireEvent.blur(otherControl);
+    expect(putPlan).toHaveBeenCalledTimes(1);
+    fireEvent.change(control, { target: { value: edited } });
+    expect(screen.getByTestId(notice)).toBeInTheDocument();
+    fireEvent.blur(control);
+    expect(screen.getByTestId(notice)).toBeInTheDocument();
+    expect(putPlan).toHaveBeenCalledTimes(1);
+    expect(control).toHaveValue(edited);
+  });
+
+  // A pending save of the same part only hides a value equal to one this sheet sent: a teammate's different
+  // value still raises the notice, and leaving the field does not write over it.
+  it("raises the notice for their different text while its own text save is pending", () => {
+    putPlan.mockReturnValue(new Promise(() => {}));
+    render(<Sheet />);
+    const box = screen.getByLabelText("Next action");
+    fireEvent.change(box, { target: { value: "Sent" } });
+    fireEvent.blur(box);
+    fireEvent.change(box, { target: { value: "Sent, and more" } });
+    act(() => push(theirs({ next_action: "Theirs" })));
+    expect(screen.getByTestId("dimension-conflict-1")).toBeInTheDocument();
+    fireEvent.blur(box);
+    expect(putPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
     ["Owner", "2", { owner: priya }],
     ["Next action", "Mine", { next_action: "Mine" }],
   ])("drops the %s failure line once someone saves that very value", async (label, value, change) => {

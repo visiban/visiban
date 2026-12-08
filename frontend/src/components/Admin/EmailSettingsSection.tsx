@@ -906,6 +906,8 @@ export default function EmailSettingsSection({ currentUser }: Props) {
             <InlineConfirm
               message="Switch to database configuration? All outbound email will use these settings as soon as you save."
               actionLabel="Switch to database"
+              // Reversible and removes nothing: the environment settings stay and switching back restores them.
+              tone="warning"
               onConfirm={commitSave}
               onCancel={() => setConfirmingSourceSwitch(false)}
             />

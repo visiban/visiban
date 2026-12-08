@@ -130,8 +130,9 @@ function DimensionBlockView({
   const remoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Plan versions this sheet saved itself, so its own saves never read as someone else's change.
   const ownStamps = useRef(new Set<string>());
-  // Plans being sent right now. The socket echo of a save can land before its response, with a stamp not known yet.
-  const inFlight = useRef(new Set<{ owner_id: number | null; next_action: string; target_date: string | null }>());
+  // Plans being sent right now, with the part each save is for. The socket echo of a save can land before its
+  // response, with a stamp not known yet.
+  const inFlight = useRef(new Set<{ plan: { owner_id: number | null; next_action: string; target_date: string | null }; kind: SaveError["kind"] }>());
   useEffect(() => () => {
     if (statusTimer.current) clearTimeout(statusTimer.current);
     if (remoteTimer.current) clearTimeout(remoteTimer.current);
@@ -142,12 +143,15 @@ function DimensionBlockView({
   const targetDate = dateDraft ?? plan?.target_date ?? "";
   const nextActionRef = useRef<HTMLTextAreaElement>(null);
   const serverNext = plan?.next_action ?? "";
+  // A pending save of this same part explains a server value equal to what it sent. Only that kind counts: every
+  // save sends the other two parts at their server values, so an Owner or date save in flight always "matches"
+  // the text, and counting it would hide the notice and let a blur write over theirs.
   const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext
-    && ![...inFlight.current].some((s) => s.next_action === serverNext);
+    && ![...inFlight.current].some((s) => s.kind === "text" && s.plan.next_action === serverNext);
   const dateRef = useRef<HTMLInputElement>(null);
   const serverDate = plan?.target_date ?? "";
   const dateConflict = dateDraft !== null && dateBase !== null && serverDate !== dateBase && dateDraft !== serverDate
-    && ![...inFlight.current].some((s) => (s.target_date ?? "") === serverDate);
+    && ![...inFlight.current].some((s) => s.kind === "date" && (s.plan.target_date ?? "") === serverDate);
   const drafts = useRef({ next: nextDraft, date: dateDraft });
   drafts.current = { next: nextDraft, date: dateDraft };
 
@@ -158,7 +162,7 @@ function DimensionBlockView({
     const before = prevPlan.current;
     prevPlan.current = plan;
     if (!plan || plan.updated_at === before?.updated_at || ownStamps.current.has(plan.updated_at)) return;
-    const echo = [...inFlight.current].some((s) => s.owner_id === (plan.owner?.id ?? null)
+    const echo = [...inFlight.current].some(({ plan: s }) => s.owner_id === (plan.owner?.id ?? null)
       && s.next_action === plan.next_action && s.target_date === plan.target_date);
     if (echo) return;
     const changed = new Set<RemoteField>();
@@ -194,7 +198,8 @@ function DimensionBlockView({
   const lastSaved = useRef<Partial<Record<SaveError["kind"], { value: string | number | null; at: number }>>>({});
 
   const send = async (next: { owner_id: number | null; next_action: string; target_date: string | null }, onOk: () => void, fail: SaveError) => {
-    inFlight.current.add(next);
+    const entry = { plan: next, kind: fail.kind };
+    inFlight.current.add(entry);
     const sentAt = ++saveClock.current;
     const sent = fail.kind === "owner" ? next.owner_id : fail.kind === "text" ? next.next_action : next.target_date ?? "";
     try {
@@ -211,7 +216,7 @@ function DimensionBlockView({
       const own = lastSaved.current[fail.kind];
       setError({ ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base });
     } finally {
-      inFlight.current.delete(next);
+      inFlight.current.delete(entry);
     }
   };
 
@@ -360,6 +365,15 @@ function DimensionBlockView({
   const errorSuperseded = error !== null && planPart(plan, error.kind) !== error.base;
   const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
   const ownerRef = useRef<HTMLSelectElement>(null);
+  // A live update that supersedes the failure unmounts the Retry line. If Retry had focus, focus moves to the
+  // failed part's field rather than falling to <body>. Read during render, while the DOM still holds the line: a
+  // focus/blur flag would depend on whether the browser fires blur on removal, which differs between browsers.
+  const retryLosesFocus = errorSuperseded && retryButtonRef.current !== null && document.activeElement === retryButtonRef.current;
+  const failedKind = error?.kind ?? null;
+  useLayoutEffect(() => {
+    if (!retryLosesFocus || failedKind === null) return;
+    (failedKind === "owner" ? ownerRef : failedKind === "text" ? nextActionRef : dateRef).current?.focus();
+  }, [retryLosesFocus, failedKind]);
   const keepMyOwner = () => {
     const choice = error?.choice ?? null;
     dropError("owner");
