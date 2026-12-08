@@ -41,6 +41,7 @@ No other guard reads `docs/`.
 - `migration-numbering` runs `scripts/check-migration-numbering.sh --no-fetch`. CI's call fetches `origin main --depth=100`, which would make a full local clone shallow, so run `git fetch origin` first; the comparison is the same. It compares **committed** migrations only, so commit a new migration before you rely on it.
 - Rows that run a `scripts/tests/*.test.sh` through `scripts/ci-hermetic-run.sh` also trigger on the wrapper, `scripts/ci-poison-env.sh` and `scripts/ci-api-canary.py`. CI's `script-tests` runs on any `scripts/` change, so a wrapper change re-runs those tests there too.
 - `gate-selftest-parity`, `pipefail-grep-q` and `skill-positionals` are members of the folded `lint-selftests-alpine` job; each row triggers on that member's read-set.
+- `changelog-markup` is the markup step of `changelog-check`, which runs on every MR. Its row triggers only on `CHANGELOG.md`, `changelog.d/` and the script itself, the files it reads.
 - macOS: with `TMPDIR` unset, `mktemp` creates files under `/var/folders/...` while Python's `tempfile.gettempdir()` returns `/tmp`, and `scripts/_paths.py` rejects paths outside both. The guard tests export `TMPDIR` to their own temp dir, so they pass whether or not it is set. Do the same in a new test that hands `mktemp` paths to a guard that uses `_paths.py`.
 
 ## The guard table

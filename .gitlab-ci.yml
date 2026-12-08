@@ -4429,14 +4429,23 @@ broadcast-deferral:
 #   - Developer tooling (CLAUDE.md, .gitignore, scripts/, Makefile, *.sh)
 #   - Test files only (frontend/src/test/, backend/*/tests/)
 # To skip manually for a legitimate edge case, add the ~no-changelog label.
+#
+# First, on every MR and before any skip: scripts/check-changelog-markup.sh refuses a bare
+# HTML tag (<title>) in changelog.d/*.md or CHANGELOG.md, which GitLab renders as HTML in
+# the Release body (#2991).
 
 changelog-check:
   extends: .on-mr
   stage: lint
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
   before_script:
-    - apk add --no-cache git
+    - apk add --no-cache git bash
   script:
+    # Release-note text ships verbatim as the GitLab Release body; a bare <title> there is
+    # read as HTML and breaks the page (#2991). Runs before the skips below, so a
+    # no-changelog label or a docs-only MR cannot carry a bad fragment or CHANGELOG.md edit.
+    - bash scripts/check-changelog-markup.sh --self-test
+    - bash scripts/check-changelog-markup.sh
     - git fetch origin $CI_MERGE_REQUEST_TARGET_BRANCH_NAME --depth=100
     # Deepen the MR head too: with more branch commits than GIT_DEPTH the shallow head never reaches the fetched base ("no merge base")
     - git fetch origin "$CI_COMMIT_SHA" --depth=100

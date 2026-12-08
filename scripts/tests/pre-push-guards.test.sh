@@ -39,7 +39,8 @@ for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachabilit
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/scripts/tests/$t.test.sh"
 done
 for s in check-script-tests-wired.sh check-migration-numbering.sh check-docs-version-accuracy.sh \
-         check-gate-selftest-parity.sh check-pipefail-grep-q.sh check-skill-positionals.sh; do
+         check-gate-selftest-parity.sh check-pipefail-grep-q.sh check-skill-positionals.sh \
+         check-changelog-markup.sh; do
   # shellcheck disable=SC2016 # the stub body is literal; STUB_FAIL expands when the stub runs
   printf '#!/usr/bin/env bash\n[ "${STUB_FAIL:-}" = "%s" ] && exit 1\nexit 0\n' "$s" >"$FX/scripts/$s"
   chmod +x "$FX/scripts/$s"
@@ -91,6 +92,12 @@ expect_ran "a SKILL.md change runs skill-positionals" "docs-version-accuracy ski
 files .claude/hooks/x.sh
 run --files-from "$TMP/files"
 expect_ran "a hook script change runs pipefail-grep-q" "docs-version-accuracy pipefail-grep-q"
+files changelog.d/2991.fixed.md
+run --files-from "$TMP/files"
+expect_ran "a changelog fragment runs changelog-markup (#2991)" "changelog-markup docs-version-accuracy"
+files CHANGELOG.md
+run --files-from "$TMP/files"
+expect_ran "a CHANGELOG.md edit runs changelog-markup (#2991)" "changelog-markup docs-version-accuracy"
 
 echo "wrapper files re-run every wrapped test (script-tests runs on scripts/**/*)"
 for w in scripts/ci-hermetic-run.sh scripts/ci-poison-env.sh scripts/ci-api-canary.py; do
