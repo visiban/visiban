@@ -365,8 +365,9 @@ export function SaveBar({ thing, saveLabel, dirty, saving = false, onDiscard, on
 // ---------------------------------------------------------------------------
 
 /**
- * Danger-tinted box: one full sentence that names the target and the consequence, then Cancel
- * (Quiet) and the action (Danger), both 36px. Only for the change that removes access.
+ * Tinted box: one full sentence that names the target and the consequence, then Cancel (Quiet) and
+ * the action, both 36px. Danger by default, for a change that removes something; `tone="warning"`
+ * for a consequential one that removes nothing.
  */
 export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger" }: {
   message: ReactNode;

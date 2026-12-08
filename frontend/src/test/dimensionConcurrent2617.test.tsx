@@ -301,6 +301,78 @@ describe("retry after a teammate's newer change", () => {
     expect(putPlan).toHaveBeenCalledTimes(1);
   });
 
+  it("hands a re-read to onPlansRead, not onCardUpdated, so the rest of the card is left alone", async () => {
+    putPlan.mockRejectedValueOnce(new Error("offline"));
+    const onPlansRead = vi.fn();
+    const onCardUpdated = vi.fn();
+    render(<CardDimensionsSection {...props} onPlansRead={onPlansRead} onCardUpdated={onCardUpdated} card={card(plan())} />);
+    const box = screen.getByLabelText("Next action");
+    fireEvent.change(box, { target: { value: "Mine" } });
+    fireEvent.blur(box);
+    await screen.findByRole("alert");
+    const fresh = theirs({ next_action: "Theirs" });
+    fetchCard.mockResolvedValue(fresh);
+    retry();
+    await waitFor(() => expect(onPlansRead).toHaveBeenCalledWith(fresh));
+    expect(onCardUpdated).not.toHaveBeenCalled();
+    expect(putPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus to the field when a manual Retry raises the notice", async () => {
+    const box = await failedSave("Next action", "Mine");
+    fetchCard.mockResolvedValue(theirs({ next_action: "Theirs" }));
+    screen.getByRole("button", { name: "Retry" }).focus();
+    retry();
+    await screen.findByTestId("dimension-conflict-1");
+    expect(document.activeElement).toBe(box);
+  });
+
+  it.each([
+    ["Owner", "2", { owner: priya }],
+    ["Next action", "Mine", { next_action: "Mine" }],
+  ])("drops the %s failure line once someone saves that very value", async (label, value, change) => {
+    await failedSave(label, value);
+    act(() => push(theirs(change)));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not read the echo of its own save, ahead of the response, as someone else's", async () => {
+    let respond: (c: Card) => void = () => {};
+    putPlan.mockReturnValue(new Promise<Card>((resolve) => { respond = resolve; }));
+    render(<Sheet />);
+    const box = screen.getByLabelText("Next action");
+    fireEvent.change(box, { target: { value: "Sent" } });
+    fireEvent.blur(box);
+    fireEvent.change(box, { target: { value: "Sent, and more" } });
+    const echo = theirs({ next_action: "Sent" });
+    act(() => push(echo));
+    expect(screen.queryByTestId("dimension-conflict-1")).toBeNull();
+    await act(async () => { respond(echo); });
+    expect(screen.queryByTestId("dimension-conflict-1")).toBeNull();
+    expect(box).toHaveValue("Sent, and more");
+  });
+
+  it("does not note its own owner change when the echo beats the response", () => {
+    putPlan.mockReturnValue(new Promise(() => {}));
+    render(<Sheet />);
+    fireEvent.change(screen.getByLabelText("Owner"), { target: { value: "2" } });
+    act(() => push(theirs({ owner: priya })));
+    expect(screen.queryByTestId("dimension-remote-owner-1")).toBeNull();
+  });
+
+  it("does not raise a notice for typing on during a date save", async () => {
+    let respond: (c: Card) => void = () => {};
+    putPlan.mockReturnValue(new Promise<Card>((resolve) => { respond = resolve; }));
+    render(<Sheet />);
+    const input = screen.getByLabelText("Target date (optional)");
+    fireEvent.change(input, { target: { value: "2026-12-10" } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: "2026-12-11" } });
+    await act(async () => { respond(theirs({ target_date: "2026-12-10" })); });
+    expect(screen.queryByTestId("dimension-conflict-date-1")).toBeNull();
+    expect(input).toHaveValue("2026-12-11");
+  });
+
   it("retries the latest draft, not the text captured at failure", async () => {
     const box = await failedSave("Next action", "Mine");
     fireEvent.change(box, { target: { value: "Mine, longer" } });
@@ -314,7 +386,8 @@ describe("retry after a teammate's newer change", () => {
     await failedSave("Next action", "Mine");
     fetchCard.mockRejectedValue(new Error("still offline"));
     retry();
-    await waitFor(() => expect(fetchCard).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).not.toHaveAttribute("aria-disabled"));
+    expect(fetchCard).toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
     expect(putPlan).toHaveBeenCalledTimes(1);
   });

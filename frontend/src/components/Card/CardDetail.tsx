@@ -2629,6 +2629,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
                     onOpenHistory={() => selectTab("comments")}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
+                    // Plans only: a re-read must not replace a title or description being typed.
+                    onPlansRead={(read) => setLocalCard((c) => ({ ...c, dimension_plans: read.dimension_plans, dimension_states: read.dimension_states }))}
                   />
                 </>
               )}
