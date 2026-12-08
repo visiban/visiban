@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
@@ -228,7 +228,7 @@ describe("retry after a teammate's newer change", () => {
   let push: (c: Card) => void;
   function Sheet() {
     const [current, setCurrent] = useState(() => card(plan({ target_date: "2026-12-01" })));
-    push = setCurrent;
+    useEffect(() => { push = setCurrent; }, []);
     return <CardDimensionsSection {...props} card={current} onCardUpdated={setCurrent} />;
   }
   const theirs = (extra: Record<string, unknown>) => card(plan({ target_date: "2026-12-01", updated_at: T1, ...extra }));
