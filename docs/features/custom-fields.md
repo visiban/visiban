@@ -123,7 +123,7 @@ A collapsible **Custom fields** section (below Labels, above Weight) lists every
 - **URL:** web address input; saves when you leave the field or press Enter (see [URL fields](#url-fields)).
 - **Multi-select:** a multi-select list of choices; saves when you close it (see [Multi-select fields](#multi-select-fields)).
 
-Each field autosaves on change, like other card detail fields. The section starts open if any field already has a value on the card, otherwise collapsed. A board with no custom fields has no section. A board with [field sets](swimlane-fields.md#field-sets) groups the fields into blocks instead.
+Each field autosaves on change. The section starts open if any field already has a value on the card, otherwise collapsed. A board with no custom fields has no section. A board with [field sets](swimlane-fields.md#field-sets) groups the fields into blocks instead.
 
 ### Number formatting
 
@@ -229,7 +229,7 @@ A choice named **Blocked**, in any color, is only a chip. Cards have a built-in 
 
 Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). Beside weight, links and files, and last-moved information, it lists every **non-pinned** custom field value that has data, so a value is never hidden for want of a pin.
 
-- **Own line:** custom fields get a separate line. This line lists non-pinned fields only; pinned fields are listed in full as `Name: value` in the peek's **Pinned fields** list, since the card face may drop a pinned value that does not fit into +N.
+- **Own line:** non-pinned fields only. Pinned fields are listed in full as `Name: value` in the peek's **Pinned fields** list, since the card face may drop a pinned value that does not fit into +N.
 - **"Other fields —" prefix:** when the board pins at least one field, the line starts with **Other fields —**. A card showing `SA: Glenda` on its face peeks as `Other fields — AE: Bob`.
 - **Hover an entry** to see the full value plus the field's help text, if set. Help text on a short-named field (for example `SA` → "Solutions Architect") tells everyone what the abbreviation means.
 - **Cap:** 6 entries; a `+N more` marker summarizes the rest, and hovering it lists the hidden fields' names.
@@ -299,10 +299,10 @@ This page covers the UI. For the wire format:
 
 **Yes, but:**
 
-- **`is_required`:** not yet enforced in the UI or API, on card fields or on swimlane fields (including the Edit Swimlane modal).
+- **`is_required`:** not enforced in the UI or API, on card fields or swimlane fields (including the Edit Swimlane modal).
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
-- **Totals:** the [swimlane rollup](swimlanes.md#swimlane-rollup) shows the total of one card number field in each lane band. For totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.
+- **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.
 
 **Extension points:** `CUSTOM_FIELD_VALIDATORS` lets an extension register additional per-type validators for card values, and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` does the same for swimlane values. See the [open-core boundary](../architecture/open-core-boundary.md).
 
