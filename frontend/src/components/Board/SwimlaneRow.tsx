@@ -438,7 +438,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       >
         {/* Swimlane band (#2271): a full-width header tinted with the lane color,
             aligned to the grid (the 16px margins are the first and last gutters).
-            #2926: one line of fixed height (--board-band-h, never wraps), sticky under the column
+            #2926: one line of fixed height (--board-band-h, never wraps; #1851: a band showing swimlane values
+            grows when they wrap, see hasBandValues), sticky under the column
             headers (top = --board-header-h - 1px) until the next lane's band pushes it off: the lane
             wrapper is its containing block, so bands never stack (the open Details panel sticks right
             under it, #2953), with no scroll listener. Nothing
