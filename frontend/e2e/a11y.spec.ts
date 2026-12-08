@@ -23,6 +23,7 @@ type StateName =
   | 'card summary read-only'
   | 'card summary editable'
   | 'card detail dialog'
+  | 'card detail sections'
   | 'command palette'
   | 'filter bar expanded'
   | 'settings page'
@@ -211,6 +212,16 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         await page.getByRole('menuitem', { name: /Summary/ }).click()
         await expect(page.getByTestId('card-summary')).toBeVisible()
         await scan(page, 'card summary editable')
+      })
+
+      // #2905: the Card tab's section chips and Time per stage, in both themes.
+      test('card detail sections', async ({ page }) => {
+        await openFace(page)
+        await page.getByText(CARD.title).first().click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByRole('toolbar', { name: 'Jump to section' })).toBeVisible({ timeout: 5_000 })
+        await expect(dialog.getByTestId('card-time-per-stage').getByRole('img')).toBeVisible()
+        await scan(page, 'card detail sections')
       })
     })
   }

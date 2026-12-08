@@ -673,3 +673,42 @@ test.describe('card detail sheet — full-screen (<= 640px)', () => {
     await expect(first).toBeFocused()
   })
 })
+
+// #2905: jsdom cannot see layout, so the sticky chip bar and the jump offset are checked here.
+test.describe('card detail sheet — section chips (#2905)', () => {
+  // Anchored, and short enough that the Card tab scrolls.
+  test.use({ viewport: { width: 1600, height: 640 } })
+  test.beforeEach(async ({ page }) => { await routeTwoCardBoard(page) })
+
+  test('section chips stay at the top of the body and jump to Time per stage', async ({ page }) => {
+    const here = CARD.column === COLUMN_TODO.id ? COLUMN_TODO : COLUMN_DONE
+    const other = here === COLUMN_TODO ? COLUMN_DONE : COLUMN_TODO
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/movements/`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{
+        id: 1, movement_type: 'move', from_column: other.id, from_column_name: other.name, to_column: here.id, to_column_name: here.name,
+        from_swimlane: SWIMLANE.id, to_swimlane: SWIMLANE.id, to_swimlane_name: SWIMLANE.name, moved_by: null,
+        moved_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      }]) }),
+    )
+    // Instant scrolling, so the boxes read below are final.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.getByText(CARD.title).first().click()
+    const dialog = page.getByRole('dialog')
+    const chips = dialog.getByRole('toolbar', { name: 'Jump to section' })
+    await expect(chips).toBeVisible({ timeout: 5_000 })
+    await expect(dialog.getByTestId('card-time-per-stage').getByRole('img', { name: /^Time per stage: / })).toBeVisible()
+    const progress = chips.getByRole('button', { name: /^Progress/ })
+    await progress.click()
+    await expect(progress).toHaveAttribute('aria-current', 'true')
+    const body = dialog.getByRole('tabpanel')
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    const bodyBox = (await body.boundingBox())!
+    const chipBox = (await chips.boundingBox())!
+    // Flush with the body's top while it scrolls (the bar cancels the body's top padding)...
+    expect(Math.abs(chipBox.y - bodyBox.y)).toBeLessThanOrEqual(1)
+    // ...and the jumped-to section starts below the bar, never under it.
+    const sectionBox = (await dialog.locator('[data-card-section="progress"]').boundingBox())!
+    expect(sectionBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height - 1)
+  })
+})
