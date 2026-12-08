@@ -58,7 +58,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), i
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each checklist row has an assignee and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
+Each checklist row has an assignee button and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
 
 - The entry keeps the item's wording from that time, even after a rename or removal. Names over 40 characters end in "…"; hover for the full text. Older entries read "Checklist item assignee: old → new", with no name.
 - The card face adds one suffix to its `✓ 3/7` count: `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
@@ -98,7 +98,7 @@ The activity log tracks field changes:
 Deleting a card, or the column or swimlane it is in, keeps its movements. Records are never edited. They are removed only with their board or by a superuser's [`purge_card_history`](../administration/card-history-retention.md) run.
 
 - **Board History view:** a deleted card's movements stay listed, but not under the **Swimlane** filter, which uses a card's current swimlane.
-- **Titles:** a live card shows its current title. After deletion, each movement shows the title at that move, so a renamed card appears under earlier titles too.
+- **Titles:** a live card's history shows its current title. After deletion, each movement shows the title at that move, so a renamed card appears under earlier titles too.
 - **Imported and pre-1.2 movements** carry the title as of the import or upgrade.
 - **Metrics:** Summary, Analytics, and the stale check count only existing cards.
 - **Comments:** deleted with the card, like its description and checklist.
@@ -162,7 +162,7 @@ The tint deepens with idle time, in multiples of the board's threshold:
 Color is never the only signal:
 
 - Card text fades slightly as the card ages. The darkest step adds an outline inside the border, so the border color stays visible (red on an overdue card, neutral otherwise).
-- A stale card's status line reads `Stale 41d` (`41d` at Dense; screen readers hear "Stale 41d"). Hovering shows the idle days and threshold; a stale card adds the multiple and blockers: `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
+- A stale card's status line reads `Stale 41d` (`41d` at Dense; screen readers hear "Stale 41d"). Hovering a tinted card shows the idle days and threshold; a stale card adds the multiple and blockers: `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
 - Where no stale status shows (Compact layout, or a status line showing an overdue or due-soon date), a bar meter starts the card title. One, two, or three solid bars mean 1×, 2×, or 3× and beyond, and it is hidden whenever the status line says Stale. The yellow step shows a short outlined bar, in every layout and density. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold". The meter never makes a card taller; a long title is shortened a little sooner.
 
 The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set both in **Board Settings → Rules & limits → Card aging settings**. The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
