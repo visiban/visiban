@@ -4,6 +4,8 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, User } from '../types'
 
 vi.mock('../api/cards', () => ({
+  // Time per stage (#2905): the Progress section reads the card's movements on mount.
+  getCardMovements: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.

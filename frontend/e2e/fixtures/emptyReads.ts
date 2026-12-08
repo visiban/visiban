@@ -62,7 +62,7 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
     },
   ],
   // The card sheet's sub-reads. Lists are bare arrays, except the timeline and the children read.
-  [api('boards/\\d+/cards/\\d+/(relations|blocks|comments|checklist|attachments)/'), []],
+  [api('boards/\\d+/cards/\\d+/(relations|blocks|comments|checklist|attachments|movements)/'), []],
   [api('boards/\\d+/cards/\\d+/timeline/'), EMPTY_PAGE],
   [api('boards/\\d+/cards/\\d+/children/'), { count: 0, visible: true, offset: 0, limit: 20, results: [] }],
   // A card this spec never described. routeBoard() answers the board's own cards from `board.cards`

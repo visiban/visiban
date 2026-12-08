@@ -90,7 +90,7 @@ export const PEEK_WIDTH = 400;
  * The editable summary (#2892, was the peek sheet #2273): a 400px side sheet beside the card's column with
  * the card's status, every field, so a
  * card can be read without leaving the board. It floats; it never resizes the
- * grid. Pinned fields of every type edit in place (a checkbox as a switch, the others in a draft popover, #2921); Move to… moves it; the full card detail sheet does the rest. Per-column time and history live on the opened card.
+ * grid. Pinned fields of every type edit in place (a checkbox as a switch, the others in a draft popover, #2921); Move to… moves it; the full card detail sheet does the rest. Per-column time lives on the opened card (`CardTimePerStage`, in its Progress section) and history on its Comments and history tab.
  *
  * Placement, the Dock to edge toggle and its persisted preference, the notch
  * and the transitions are the card detail sheet's, not a second rule (#2507,

@@ -11,6 +11,8 @@ import { DEMO_CARD_DETAIL_NOTE, DEMO_CARD_FOOTER_NOTE, DEMO_EXTERNAL_REF_REASON 
 // #1914 — the card detail sheet anchored to the selected card's column.
 
 vi.mock('../api/cards', () => ({
+  // Time per stage (#2905): the Progress section reads the card's movements on mount.
+  getCardMovements: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
@@ -994,8 +996,9 @@ describe('CardDetail sheet — shared demo and long content (#1914, frames 5 and
     fireEvent.scroll(body)
     expect(screen.queryByTestId('card-body-shadow-top')).not.toBeInTheDocument()
     expect(screen.getByTestId('card-body-shadow-bottom')).toBeInTheDocument()
-    // The fades cover h-6 (top) and h-10 (bottom), so a focused control scrolls clear of both (#2180).
-    expect(body).toHaveClass('scroll-pt-6', 'scroll-pb-10')
+    // The fades cover h-6 (top) and h-10 (bottom), so a focused control scrolls clear of both (#2180);
+    // on the Card tab the top padding also clears the sticky section chips (#2905).
+    expect(body).toHaveClass('scroll-pt-16', 'scroll-pb-10')
     body.scrollTop = 400
     fireEvent.scroll(body)
     expect(screen.getByTestId('card-body-shadow-top')).toBeInTheDocument()

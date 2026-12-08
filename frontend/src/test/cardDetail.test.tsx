@@ -10,6 +10,8 @@ import CardDetail from '../components/Card/CardDetail'
 import type { Card, BoardFull, User } from '../types'
 
 vi.mock('../api/cards', () => ({
+  // Time per stage (#2905): the Progress section reads the card's movements on mount.
+  getCardMovements: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
@@ -886,17 +888,19 @@ describe('CardDetail', () => {
     expect(screen.getByDisplayValue('Card B')).toBeInTheDocument()
   })
 
-  it('renders the relations section between Weight and Checklist (#449)', async () => {
+  it('renders the relations in the Connected section, after Progress (#449, #2905)', async () => {
     render(<CardDetail {...defaultProps()} />)
     const relations = await screen.findByRole('button', { name: /Relations/ })
     expect(relations).toBeInTheDocument()
 
-    // Order matters: Relations closes the classification arc (priority,
-    // labels, custom fields, weight) before the contents arc (checklist,
-    // attachments) opens. Compare DOM position rather than trusting the JSX.
+    // Since #2905 the Card tab reads About, Progress, Links and files,
+    // Connected: relations moved out of the classification run into Connected.
+    // Compare DOM position rather than trusting the JSX.
+    const connected = screen.getByRole('region', { name: 'Connected' })
+    expect(connected).toContainElement(relations)
     const checklist = screen.getByText('Checklist')
     expect(
-      relations.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING,
+      checklist.compareDocumentPosition(relations) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -1492,7 +1496,9 @@ describe('CardDetail', () => {
     await waitFor(() => {
       expect(screen.getByText('Item 1')).toBeInTheDocument()
       expect(screen.getByText('Item 2')).toBeInTheDocument()
-      expect(screen.getByText('1/2')).toBeInTheDocument()
+      // The checklist heading and the Progress chip (#2905) both carry it.
+      expect(screen.getAllByText('1/2')).toHaveLength(2)
+      expect(screen.getByTestId('card-section-chip-progress')).toHaveTextContent('Progress 1/2')
     })
   })
 
@@ -4708,7 +4714,7 @@ describe('CardDetail — Links and files (#2890)', () => {
 
   it('shows a skeleton until the list loads, then the empty state with Add link and Upload file', async () => {
     render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
-    expect(screen.getByText('Links and files')).toBeInTheDocument()
+    expect(within(screen.getByTestId('links-and-files')).getByText('Links and files')).toBeInTheDocument()
     expect(screen.getByTestId('links-skeleton')).toBeInTheDocument()
     expect(await screen.findByText('Paste a link, drop a file, or choose one')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument()
@@ -4928,5 +4934,163 @@ describe('CardDetail reads the card section switches (#2891 "Off means")', () =>
     expect(facts).toHaveTextContent('Overdue')
     expect(facts.textContent).not.toMatch(/2020|Jan/)
     expect(within(facts).getByRole('group', { name: 'Overdue' })).toBeInTheDocument()
+  })
+})
+
+describe('CardDetail — section chips (#2905)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([])
+  })
+
+  const chipBar = () => screen.getByRole('toolbar', { name: 'Jump to section' })
+  const chip = (key: string) => screen.getByTestId(`card-section-chip-${key}`)
+
+  it('lists the sections in order, About current, counts only once known', async () => {
+    let resolveChecklist: (v: unknown) => void = () => {}
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockReturnValue(new Promise((r) => { resolveChecklist = r }))
+    render(<CardDetail {...defaultProps()} />)
+    const names = within(chipBar()).getAllByRole('button').map((b) => b.textContent)
+    expect(names[0]).toBe('About')
+    // No number while loading, never 0.
+    expect(chip('progress')).toHaveTextContent(/^Progress$/)
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
+    expect(chip('progress')).not.toHaveAttribute('aria-current')
+    await act(async () => { resolveChecklist([
+      { id: 1, text: 'One', is_checked: true, position: 0 },
+      { id: 2, text: 'Two', is_checked: false, position: 1 },
+      { id: 3, text: 'Three', is_checked: false, position: 2 },
+    ]) })
+    await waitFor(() => expect(chip('progress')).toHaveTextContent('Progress 1/3'))
+    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 0'))
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
+    expect(within(chipBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(
+      ['About', 'Progress 1/3', 'Links and files 0', 'Connected 0'],
+    )
+    // One tab stop: only the current chip is in the tab order.
+    expect(chip('about')).toHaveAttribute('tabindex', '0')
+    expect(chip('links')).toHaveAttribute('tabindex', '-1')
+    // Every chip names a section that exists in the Card tab.
+    for (const key of ['about', 'progress', 'links', 'connected']) {
+      expect(document.querySelector(`[data-card-section="${key}"]`)).not.toBeNull()
+    }
+    expect(screen.getByRole('region', { name: 'About' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Progress' })).toContainElement(screen.getByTestId('card-time-per-stage'))
+  })
+
+  it('counts relations on the Connected chip', async () => {
+    mockGetCardRelations.mockResolvedValue([
+      { id: 5, relation_type: 'blocks', direction: 'blocks', card: { id: 9, uid: 'u9', title: 'Other', column: 10, archived: false }, created_at: '2026-01-01T00:00:00Z' },
+    ])
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 1'))
+  })
+
+  it('gives a viewer with nothing connected no Connected chip or heading', async () => {
+    const props = defaultProps()
+    props.board = makeBoard({ current_user_role: 'viewer' })
+    render(<CardDetail {...props} />)
+    await waitFor(() => expect(mockGetCardRelations).toHaveBeenCalled())
+    expect(screen.queryByTestId('card-section-chip-connected')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Connected' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Connected' })).not.toBeInTheDocument()
+  })
+
+  it('jumps to a section on click and marks its chip current', () => {
+    const scrollIntoView = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      render(<CardDetail {...defaultProps()} />)
+      fireEvent.click(chip('progress'))
+      expect(chip('progress')).toHaveAttribute('aria-current', 'true')
+      expect(chip('about')).not.toHaveAttribute('aria-current')
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('[data-card-section="progress"]'))
+      expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ block: 'start' })
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('moves between chips with Left, Right, Home and End, wrapping', async () => {
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(chip('connected')).toBeInTheDocument())
+    chip('about').focus()
+    fireEvent.keyDown(chip('about'), { key: 'ArrowRight' })
+    expect(chip('progress')).toHaveFocus()
+    expect(chip('progress')).toHaveAttribute('aria-current', 'true')
+    fireEvent.keyDown(chip('progress'), { key: 'End' })
+    expect(chip('connected')).toHaveFocus()
+    fireEvent.keyDown(chip('connected'), { key: 'ArrowRight' })
+    expect(chip('about')).toHaveFocus()
+    fireEvent.keyDown(chip('about'), { key: 'ArrowLeft' })
+    expect(chip('connected')).toHaveFocus()
+    fireEvent.keyDown(chip('connected'), { key: 'Home' })
+    expect(chip('about')).toHaveFocus()
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
+    // Any other key, and a modified arrow (Alt+← is browser Back), is left alone.
+    fireEvent.keyDown(chip('about'), { key: 'ArrowDown' })
+    expect(chip('about')).toHaveFocus()
+    fireEvent.keyDown(chip('about'), { key: 'ArrowRight', altKey: true })
+    expect(chip('about')).toHaveFocus()
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('follows the scroll: the last section under the chip bar, the last chip at the end', async () => {
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(chip('connected')).toBeInTheDocument())
+    const body = screen.getByRole('tabpanel')
+    const top = (el: Element, y: number) => { (el as HTMLElement).getBoundingClientRect = () => ({ top: y } as DOMRect) }
+    top(body, 100)
+    top(document.querySelector('[data-card-section="about"]')!, 40)
+    top(document.querySelector('[data-card-section="progress"]')!, 150)
+    top(document.querySelector('[data-card-section="links"]')!, 600)
+    top(document.querySelector('[data-card-section="connected"]')!, 900)
+    Object.defineProperty(body, 'clientHeight', { configurable: true, value: 300 })
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 1200 })
+    body.scrollTop = 200
+    fireEvent.scroll(body)
+    expect(chip('progress')).toHaveAttribute('aria-current', 'true')
+    body.scrollTop = 900
+    fireEvent.scroll(body)
+    expect(chip('connected')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('marks About current again after a tab round trip resets the scroll (#2905)', async () => {
+    render(<CardDetail {...defaultProps()} />)
+    await waitFor(() => expect(chip('connected')).toBeInTheDocument())
+    fireEvent.click(chip('links'))
+    expect(chip('links')).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+    expect(screen.getByRole('tabpanel').scrollTop).toBe(0)
+    expect(chip('about')).toHaveAttribute('aria-current', 'true')
+    expect(chip('links')).not.toHaveAttribute('aria-current')
+  })
+
+  it('has no Connected chip or section when the board turns Relations off (#2891)', async () => {
+    const props = defaultProps()
+    props.board = makeBoard({ card_sections: { relations: false } as BoardFull['card_sections'] })
+    render(<CardDetail {...props} />)
+    await waitFor(() => expect(chip('links')).toHaveTextContent('Links and files 0'))
+    expect(screen.queryByTestId('card-section-chip-connected')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-card-section="connected"]')).toBeNull()
+  })
+
+  it('puts no count on the Progress chip when the board turns Checklist off (#2891)', async () => {
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 1, text: 'One', is_checked: true, position: 0 },
+    ])
+    const props = defaultProps()
+    props.board = makeBoard({ card_sections: { checklist: false } as BoardFull['card_sections'] })
+    render(<CardDetail {...props} />)
+    // Wait for every read, so a missing count is the switch and not a load in flight.
+    await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false'))
+    await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
+    expect(chip('progress')).toHaveTextContent(/^Progress$/)
   })
 })

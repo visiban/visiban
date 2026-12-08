@@ -11,6 +11,8 @@ import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
 vi.mock('../api/cards', () => ({
+  // Time per stage (#2905): the Progress section reads the card's movements on mount.
+  getCardMovements: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   blockCard: vi.fn(),

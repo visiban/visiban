@@ -58,6 +58,10 @@ import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
 import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
+import SectionSkeleton from "./SectionSkeleton";
+import CardSectionChips, { type SectionChip } from "./CardSectionChips";
+import CardTimePerStage from "./CardTimePerStage";
+import type { CardTabSectionKey } from "./cardTabSections";
 import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
 import CardExternalRefSection from "./CardExternalRefSection";
@@ -226,21 +230,10 @@ function refusalDetail(err: unknown): string | null {
 /** Controls whose click still works when it also dismisses the card detail sheet (#1914). */
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
-/**
- * Loading placeholder rows for one of the fetched card-detail sections
- * (#1914, frame 6), sized like that section's rows. Decorative: the body's
- * aria-busy and the one-time status line announce the load. The pulse stops
- * under reduced motion.
- */
-function SectionSkeleton({ rows, testId }: { rows: number; testId: string }) {
-  return (
-    <div aria-hidden="true" data-testid={testId} className="flex flex-col gap-1.5 mb-3">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-7 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" style={{ width: `${90 - i * 20}%` }} />
-      ))}
-    </div>
-  );
-}
+/** How long scroll tracking pauses after a chip jump starts its smooth scroll. */
+const CHIP_JUMP_SETTLE_MS = 1000;
+/** A section is "in view" once its top is this far below the scroll body's top (under the chip bar). */
+const SECTION_ACTIVE_OFFSET_PX = 72;
 
 const TAB_LABELS = CARD_DETAIL_TAB_LABELS;
 /** The timeline groups the Comments and history tab leaves to the comment thread (stable reference). */
@@ -283,7 +276,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const tab: CardDetailTab = visibleTabs.includes(rawTab) ? rawTab : "details";
   const childrenState = useCardChildren(board.id, card.id, canHaveChildren, refreshSignal + childrenRefreshSignal);
   const selectTab = (t: CardDetailTab) => {
-    if (t !== tab && bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
+    if (t !== tab && bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+      // Scroll tracking ignores this reset on another tab, so the current chip follows it here.
+      setActiveSection("about");
+    }
     setTab(t);
     rememberCardDetailTab(t);
   };
@@ -343,6 +340,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [showBulkAdd, setShowBulkAdd] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [checklistOpen, setChecklistOpen] = useState(true);
+  // Section chips (#2905): the section in view, and the two counts the
+  // sections' own panels load (null while unknown).
+  const [activeSection, setActiveSection] = useState<CardTabSectionKey>("about");
+  const [linksCount, setLinksCount] = useState<number | null>(null);
+  const [connectedCount, setConnectedCount] = useState<number | null>(null);
+  const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
+  const chipJumpUntil = useRef(0);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
@@ -1764,6 +1768,52 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   // #2891: the board's card section switches (display only; a missing map is all on).
   const cardSections = useResolvedCardSections(board.card_sections);
+  // Section chips (#2905). Counts are left out while unknown, never shown as 0.
+  // Connected has no heading or chip for a reader with nothing to read there
+  // (only Connected drops its heading when empty); the relations panel stays
+  // mounted so its count can arrive.
+  const showConnectedHeading = canEdit || (connectedCount ?? 0) > 0;
+  const sectionChips: SectionChip[] = [
+    { key: "about", label: "About" },
+    {
+      key: "progress",
+      label: "Progress",
+      count: cardSections.checklist && !pendingSections.checklist && checklist.length > 0 ? `${checklistDoneCount}/${checklist.length}` : undefined,
+    },
+    { key: "links", label: "Links and files", count: linksCount === null ? undefined : String(linksCount) },
+    ...(cardSections.relations && showConnectedHeading
+      ? [{ key: "connected" as const, label: "Connected", count: connectedCount === null ? undefined : String(connectedCount) }]
+      : []),
+  ];
+  const jumpToSection = (key: CardTabSectionKey) => {
+    setActiveSection(key);
+    // The scroll this starts must not hand aria-current back to the section
+    // it passes on the way (or to the last one, for a section that cannot
+    // reach the top), so scroll tracking pauses briefly.
+    chipJumpUntil.current = Date.now() + CHIP_JUMP_SETTLE_MS;
+    const el = sectionRefs.current[key];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+  };
+  // The chip for the last section whose top has passed under the chip bar;
+  // the last chip once the body is scrolled to the end.
+  const updateActiveSection = () => {
+    const scroller = bodyScrollRef.current;
+    if (tab !== "details" || !scroller || Date.now() < chipJumpUntil.current) return;
+    const keys = sectionChips.map((c) => c.key);
+    let next: CardTabSectionKey = keys[0];
+    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1 && scroller.scrollTop > 0) {
+      next = keys[keys.length - 1];
+    } else {
+      const top = scroller.getBoundingClientRect().top + SECTION_ACTIVE_OFFSET_PX;
+      for (const k of keys) {
+        const el = sectionRefs.current[k];
+        if (el && el.getBoundingClientRect().top <= top) next = k;
+      }
+    }
+    setActiveSection((cur) => (cur === next ? cur : next));
+  };
   const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat });
 
   const anchored = placement.mode === "anchored";
@@ -2142,7 +2192,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={updateBodyShadows} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className="h-full overflow-y-auto px-5 py-4 scroll-pb-10 scroll-pt-6">
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"}`}>
           {tab === "details" ? (
             <div className="flex flex-col gap-6">
 
@@ -2196,52 +2246,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   if (item) void handleToggleChecklistItem(item);
                 } : undefined}
               />
-
-              {/* Description */}
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
-                <RichTextEditor
-                  value={localCard.description ?? ""}
-                  onSave={(md) => {
-                    setLocalCard((c) => ({ ...c, description: md }));
-                    // void: runSave awaits the passed promise in its own
-                    // try/catch and drives descStatus/AutosaveIndicator to
-                    // "error" on failure — it never rejects itself.
-                    void descRunSave(save({ description: md }));
-                  }}
-                  readOnly={!canEdit}
-                  showActions={canEdit}
-                  placeholder="Add a description…"
-                  minHeight="min-h-32"
-                  members={board.members}
-                />
-                <AutosaveIndicator status={descStatus} fadingOut={descFadingOut} />
-              </div>
-
-              {/* Definition of done (#1101): the current column's policy, shown
-                  for reference to every reader. Display-only — it never blocks
-                  moving the card out — so bullets, not boxes that read as
-                  checkboxes. Omitted when the column has no done criteria
-                  (board-config-gated). An h3, unlike the sibling <p> labels,
-                  so the section is named for screen readers. */}
-              {column?.policy && column.policy.done.length > 0 && (
-                <section aria-labelledby="card-dod-heading">
-                  <h3 id="card-dod-heading" className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">
-                    Definition of done · <span className="normal-case tracking-normal">{column.name}</span>
-                  </h3>
-                  <ul className="flex flex-col gap-1.5">
-                    {column.policy.done.map((text, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm text-fg-secondary">
-                        <span aria-hidden="true" className="mt-2 w-1 h-1 rounded-full bg-fg-tertiary shrink-0" />
-                        <span className="min-w-0 break-words">{text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-fg-tertiary mt-1.5">For reference. It never blocks moving the card on.</p>
-                </section>
-              )}
-
-              <div className="border-t border-line" />
 
               {/* Assignee + Due date */}
               <div className="grid grid-cols-2 gap-4">
@@ -2382,6 +2386,37 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                       .catch(() => {});
                   }}
                 />
+              </div>
+
+              {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them. */}
+              <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} />
+
+              <section
+                ref={(el) => { sectionRefs.current.about = el; }}
+                data-card-section="about"
+                aria-labelledby={`card-section-about-${card.id}`}
+                className="flex flex-col gap-6 pt-3"
+              >
+                <h3 id={`card-section-about-${card.id}`} className="text-sm font-semibold text-fg">About</h3>
+              {/* Description */}
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Description</p>
+                <RichTextEditor
+                  value={localCard.description ?? ""}
+                  onSave={(md) => {
+                    setLocalCard((c) => ({ ...c, description: md }));
+                    // void: runSave awaits the passed promise in its own
+                    // try/catch and drives descStatus/AutosaveIndicator to
+                    // "error" on failure — it never rejects itself.
+                    void descRunSave(save({ description: md }));
+                  }}
+                  readOnly={!canEdit}
+                  showActions={canEdit}
+                  placeholder="Add a description…"
+                  minHeight="min-h-32"
+                  members={board.members}
+                />
+                <AutosaveIndicator status={descStatus} fadingOut={descFadingOut} />
               </div>
 
               {/* Priority */}
@@ -2635,56 +2670,41 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </div>
               )}
 
-              <div className="border-t border-line" />
-
-              {/* Extension sections (#2212, experimental): after Weight, before Relations. Each section
+              {/* Extension sections (#2212, experimental): after Weight, last in About. Each section
                   renders its own trailing divider; with none registered nothing renders at all. */}
               <CardExtensionSections boardId={board.id} cardId={localCard.id} userDateFormat={userDateFormat} />
 
-              {/* Relations (#449) — the last thing that is *about* the card
-                  rather than *inside* it, so it closes the classification arc
-                  (priority/labels/custom fields/weight) before the contents arc
-                  (checklist/attachments) opens. The section renders its own
-                  trailing divider, and renders nothing at all for a reader with
-                  no relations to read. */}
-              {cardSections.relations && <CardRelationsSection
-                board={board}
-                card={localCard}
-                canEdit={canEdit}
-                demoMode={demoMode}
-                // Panel-local only — deliberately does NOT push up to
-                // `onUpdated`. The board store is updated by the authoritative
-                // `card.updated` frame the server broadcasts for both ends of
-                // the relation. Pushing `localCard` instead would write a stale
-                // card: only its version and location are re-synced after
-                // mount (#1773), so any other field changed by someone else
-                // while the panel was open (a retitle, say) would be silently
-                // reverted by adding a relation. The count is taken from the updater's argument
-                // rather than the render closure so two rapid clicks cannot
-                // both read the same pre-click value.
-                onBlockerCountChange={(delta) =>
-                  setLocalCard((c) => ({
-                    ...c,
-                    blocker_count: Math.max(0, c.blocker_count + delta),
-                  }))
-                }
-                refreshSignal={refreshSignal}
-              />}
+              </section>
 
-              {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
-              {/* Add child moved to the Children tab (#2209). */}
-
-              {/* MR/PR link (#352) — right after relations: both are "what this
-                  card connects to". Renders its own trailing divider, and
-                  nothing at all for a read-only reader when no link is set.
-                  `save` rolls back and rethrows, so the section can show the
-                  server's validation error inline. */}
-              {cardSections.pull_requests && <CardExternalRefSection
-                externalRef={localCard.external_ref}
-                canEdit={canEdit}
-                demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
-                onSave={(next) => save({ external_ref: next })}
-              />}
+              <section
+                ref={(el) => { sectionRefs.current.progress = el; }}
+                data-card-section="progress"
+                aria-labelledby={`card-section-progress-${card.id}`}
+                className="flex flex-col gap-6 border-t border-line pt-6"
+              >
+                <h3 id={`card-section-progress-${card.id}`} className="text-sm font-semibold text-fg">Progress</h3>
+              {/* Definition of done (#1101): the current column's policy, shown
+                  for reference to every reader. Display-only — it never blocks
+                  moving the card out — so bullets, not boxes that read as
+                  checkboxes. Omitted when the column has no done criteria
+                  (board-config-gated). An h3, unlike the sibling <p> labels,
+                  so the section is named for screen readers. */}
+              {column?.policy && column.policy.done.length > 0 && (
+                <section aria-labelledby="card-dod-heading">
+                  <h3 id="card-dod-heading" className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">
+                    Definition of done · <span className="normal-case tracking-normal">{column.name}</span>
+                  </h3>
+                  <ul className="flex flex-col gap-1.5">
+                    {column.policy.done.map((text, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm text-fg-secondary">
+                        <span aria-hidden="true" className="mt-2 w-1 h-1 rounded-full bg-fg-tertiary shrink-0" />
+                        <span className="min-w-0 break-words">{text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-fg-tertiary mt-1.5">For reference. It never blocks moving the card on.</p>
+                </section>
+              )}
 
               {/* Checklist */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
@@ -2872,7 +2892,27 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </div>
               )}
 
-              <div className="border-t border-line" />
+              {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
+              <CardTimePerStage boardId={board.id} card={card} columns={board.columns} />
+              </section>
+
+              {/* Links and files is a region of its own (LinksAndFiles), so this wrapper is a plain div. */}
+              <div
+                ref={(el) => { sectionRefs.current.links = el; }}
+                data-card-section="links"
+                className="flex flex-col gap-6 border-t border-line pt-6"
+              >
+              {/* MR/PR link (#352) — first in Links and files, above the list that
+                  repeats its reference. Renders its own trailing divider, and
+                  nothing at all for a read-only reader when no link is set.
+                  `save` rolls back and rethrows, so the section can show the
+                  server's validation error inline. */}
+              {cardSections.pull_requests && <CardExternalRefSection
+                externalRef={localCard.external_ref}
+                canEdit={canEdit}
+                demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
+                onSave={(next) => save({ external_ref: next })}
+              />}
 
               {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}
               <LinksAndFiles
@@ -2893,9 +2933,55 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 currentUserId={currentUser?.id ?? null}
                 demoReason={demoMode ? DEMO_LINK_REASON : undefined}
                 refreshSignal={refreshSignal}
+                onCountChange={setLinksCount}
                 formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
               />
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
+              </div>
+
+              {cardSections.relations && (
+              <section
+                ref={(el) => { sectionRefs.current.connected = el; }}
+                data-card-section="connected"
+                aria-labelledby={showConnectedHeading ? `card-section-connected-${card.id}` : undefined}
+                className={showConnectedHeading ? "flex flex-col gap-6 border-t border-line pt-6" : "flex flex-col gap-6"}
+              >
+                {showConnectedHeading && <h3 id={`card-section-connected-${card.id}`} className="text-sm font-semibold text-fg">Connected</h3>}
+              {/* Relations (#449) — the whole of the Connected section, last on the
+                  Card tab (#2905). The panel renders its own trailing divider,
+                  and renders nothing at all for a reader with no relations to
+                  read. */}
+              {cardSections.relations && <CardRelationsSection
+                board={board}
+                card={localCard}
+                canEdit={canEdit}
+                demoMode={demoMode}
+                // Panel-local only — deliberately does NOT push up to
+                // `onUpdated`. The board store is updated by the authoritative
+                // `card.updated` frame the server broadcasts for both ends of
+                // the relation. Pushing `localCard` instead would write a stale
+                // card: only its version and location are re-synced after
+                // mount (#1773), so any other field changed by someone else
+                // while the panel was open (a retitle, say) would be silently
+                // reverted by adding a relation. The count is taken from the updater's argument
+                // rather than the render closure so two rapid clicks cannot
+                // both read the same pre-click value.
+                onBlockerCountChange={(delta) =>
+                  setLocalCard((c) => ({
+                    ...c,
+                    blocker_count: Math.max(0, c.blocker_count + delta),
+                  }))
+                }
+                refreshSignal={refreshSignal}
+                onCountChange={setConnectedCount}
+              />}
+
+              {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
+              {/* Add child moved to the Children tab (#2209). */}
+
+              </section>
+              )}
+
 
               {/* Last activity (#967): one line, newest entry of any type. */}
               {lastHistoryEntry && (
