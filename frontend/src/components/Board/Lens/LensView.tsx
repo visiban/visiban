@@ -411,7 +411,7 @@ function LensErrorState({
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-4">
-      <span className="text-fg-faint" aria-hidden="true"><WarningIcon className="w-6 h-6" /></span>
+      <span className="text-fg-faint" aria-hidden="true"><span className="inline-flex scale-150 origin-center"><WarningIcon /></span></span>
       <h3 className="text-fg-tertiary text-sm font-medium">{heading}</h3>
       <div className="flex flex-col items-center gap-1">{body}</div>
       <button
