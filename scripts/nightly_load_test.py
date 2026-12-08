@@ -100,6 +100,7 @@ import statistics
 import sys
 import threading
 import time
+import urllib.parse
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
@@ -847,6 +848,46 @@ def _gated_sample_card(cards):
 
 def _overview_urls(base_url, board_id):
     return [f"{base_url}/api/v1/boards/{board_id}/{path}?{_OVERVIEW_QUERY}" for path in _OVERVIEW_PATHS]
+
+
+# The analytics process (#2881). A default install's proxy sends the paths below to a second
+# server process; the exit run reproduces that topology with --analytics-base-url, so its bars
+# (unread-count p95 during concurrent Overview opens, the RSS peaks) are measured the way a
+# default install serves them. A copy of ANALYTICS_PROCESS_PATH_REGEX in
+# backend/boards/services/analytics_admission.py, not an import (this script runs outside the
+# Django project); boards/tests/test_analytics_process_routing_2881.py pins the two equal.
+_ANALYTICS_PROCESS_PATH_REGEX = (
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$"
+)
+_ANALYTICS_PROCESS_PATH_RE = re.compile(_ANALYTICS_PROCESS_PATH_REGEX)
+
+
+def _route_analytics(url, analytics_base_url):
+    """*url* with its origin swapped for *analytics_base_url* when its path is an analytics route.
+
+    Matches on the path alone (the query string is not part of an nginx location match), so
+    ``metrics/overview/?days=90`` routes and ``metrics/parents/`` or ``full/`` do not. Without
+    *analytics_base_url* the URL is returned unchanged: the single-process topology.
+    """
+    if not analytics_base_url:
+        return url
+    parts = urllib.parse.urlsplit(url)
+    if not _ANALYTICS_PROCESS_PATH_RE.match(parts.path):
+        return url
+    target = urllib.parse.urlsplit(analytics_base_url.rstrip("/"))
+    return urllib.parse.urlunsplit((target.scheme, target.netloc, parts.path, parts.query, parts.fragment))
+
+
+class _RoutingSession(requests.Session):
+    """A Session that sends analytics routes to the analytics process, as the shipped proxy does."""
+
+    def __init__(self, analytics_base_url=None):
+        super().__init__()
+        self.analytics_base_url = analytics_base_url
+
+    def request(self, method, url, *args, **kwargs):
+        return super().request(method, _route_analytics(url, self.analytics_base_url), *args, **kwargs)
 
 
 # The documented busy refusal of the analytics concurrency limit: 503 with this code.
@@ -2388,6 +2429,46 @@ def _self_test():
         if _parse_host_cpu_ticks(_bad) is not None:
             failures.append(f"_parse_host_cpu_ticks({_bad!r}) must be None")
 
+    # #2881: the analytics process route. Only the gated analytics paths move, query kept; the
+    # unread-count the bar times, full/, movements/ and metrics/parents/ stay on the main process.
+    _routed = {
+        "http://main/api/v1/boards/7/metrics/overview/?days=90&limit=300":
+            "http://ana:8001/api/v1/boards/7/metrics/overview/?days=90&limit=300",
+        "http://main/api/v1/boards/7/summary/": "http://ana:8001/api/v1/boards/7/summary/",
+        "http://main/api/v1/boards/7/analytics/?days=365": "http://ana:8001/api/v1/boards/7/analytics/?days=365",
+        "http://main/api/v1/boards/7/metrics/cumulative-flow/?date=2025-01-02":
+            "http://ana:8001/api/v1/boards/7/metrics/cumulative-flow/?date=2025-01-02",
+        "http://main/api/v1/boards/7/metrics/wip-age/": "http://ana:8001/api/v1/boards/7/metrics/wip-age/",
+    }
+    for _src, _want in _routed.items():
+        if _route_analytics(_src, "http://ana:8001/") != _want:
+            failures.append(f"_route_analytics must send {_src} to the analytics process: {_route_analytics(_src, 'http://ana:8001/')}")
+        if _route_analytics(_src, None) != _src:
+            failures.append(f"_route_analytics without an analytics URL must leave {_src} unchanged")
+    for _stay in ("http://main/api/v1/notifications/unread-count/", "http://main/api/v1/boards/7/full/",
+                  "http://main/api/v1/boards/7/movements/?offset=3", "http://main/api/v1/boards/7/metrics/parents/",
+                  "http://main/api/v1/boards/7/metrics/overview", "http://main/api/v1/boards/x/summary/",
+                  "http://main/api/v1/auth/user/", "http://main/api/health/liveness/"):
+        if _route_analytics(_stay, "http://ana:8001") != _stay:
+            failures.append(f"_route_analytics must keep {_stay} on the main process")
+    _all_overview = [_route_analytics(u, "http://ana:8001") for u in _overview_urls("http://main", 7)]
+    if not all(u.startswith("http://ana:8001/") for u in _all_overview):
+        failures.append(f"every overview fan-out URL is an analytics route: {_all_overview}")
+    _rs = _RoutingSession("http://ana:8001")
+    _prepared = []
+    _rs.send = lambda req, **kw: _prepared.append(req.url)
+    _rs.get("http://main/api/v1/boards/7/summary/")
+    _rs.get("http://main/api/v1/notifications/unread-count/")
+    if _prepared != ["http://ana:8001/api/v1/boards/7/summary/", "http://main/api/v1/notifications/unread-count/"]:
+        failures.append(f"_RoutingSession must route analytics paths only: {_prepared}")
+    _rs.close()
+    _decl_split = _exit_declared(argparse.Namespace(fixture_scale=1, fixture_aged_generations=1, exit_max_movements=1,
+                                                    analytics_base_url="http://ana:8001"))
+    if _decl_split.get("analytics_process") is not True or \
+            _exit_declared(argparse.Namespace(fixture_scale=1, fixture_aged_generations=1,
+                                              exit_max_movements=1)).get("analytics_process") is not False:
+        failures.append("_exit_declared must record whether a second analytics process served the run")
+
     if failures:
         print("SELF-TEST FAILED:", file=sys.stderr)
         for f in failures:
@@ -2965,7 +3046,9 @@ def _wait_for_analytics_slot(probe, budget_s=EXIT_IDLE_WAIT_SECONDS, poll_s=EXIT
 def _exit_declared(args):
     """The fixture facts the operator declared on the command line, recorded beside what was read."""
     return {"declared_scale": args.fixture_scale, "declared_aged_generations": args.fixture_aged_generations,
-            "declared_max_movements": args.exit_max_movements}
+            "declared_max_movements": args.exit_max_movements,
+            # #2881: whether the analytics routes went to a second process (a default install's topology).
+            "analytics_process": bool(getattr(args, "analytics_base_url", None))}
 
 
 def _overview_refusal_expected(fixture, what="an overview open"):
@@ -3242,7 +3325,7 @@ def _unread_poller(base_url, headers, stop, samples, errors):
             stop.wait(0.25)
 
 
-def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds):
+def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds, analytics_base_url=None):
     """Open the overview once per entry of *burst_headers*, all at once, *rounds* times, timing unread-count meanwhile.
 
     Each open runs with its own headers, one distinct user each, so the server's per-user limit
@@ -3251,8 +3334,11 @@ def _concurrent_overview(base_url, burst_headers, poll_headers, board_id, rounds
     refusing the opens beyond ANALYTICS_MAX_CONCURRENT and its waiting room), recorded, never an
     error. Returns (outcomes, unread_samples, unread_errors, payload_bytes_of_largest_ok); each
     outcome is (classification, elapsed_s or None for a stall, round).
+
+    With *analytics_base_url* the opens go to the analytics process and unread-count stays on
+    *base_url*, as a default install's proxy splits them (#2881).
     """
-    url = _overview_urls(base_url, board_id)[0]  # metrics/overview/
+    url = _route_analytics(_overview_urls(base_url, board_id)[0], analytics_base_url)  # metrics/overview/
     outcomes, lock = [], threading.Lock()
     largest = [0]
 
@@ -3514,7 +3600,15 @@ def run_exit(args):
     if not args.exit_burst_token_dir:
         raise RuntimeError("--exit-run needs --exit-burst-token-dir: one token file per distinct member of "
                            "the aged board, one per concurrent overview open.")
-    session = requests.Session()
+    if args.analytics_base_url and not args.analytics_server_pid_file:
+        raise RuntimeError("--analytics-base-url needs --analytics-server-pid-file: the RSS bars are measured on "
+                           "the process that serves the analytics requests (#2881).")
+    if args.analytics_server_pid_file and not args.analytics_base_url:
+        raise RuntimeError("--analytics-server-pid-file needs --analytics-base-url: without it every request "
+                           "goes to --base-url, so that process's RSS would measure nothing.")
+    # Analytics routes go to the analytics process when one is given, as the shipped proxy sends them;
+    # everything else (unread-count, full/, movements/, auth) stays on --base-url (#2881).
+    session = _RoutingSession(args.analytics_base_url)
     session.headers["Authorization"] = f"Token {_read_token(args.analytics_token_file)}"
     poll_headers = {"Authorization": f"Token {_read_token(args.token_file)}"}
     burst_dir = resolve_within(cli_roots(), args.exit_burst_token_dir)
@@ -3526,8 +3620,13 @@ def run_exit(args):
     # on the user count, recorded, rather than the run stopping here.
     burst_headers = [{"Authorization": f"Token {burst_tokens[i % len(burst_tokens)]}"} for i in range(concurrency)]
     base_url = args.base_url.rstrip("/")
-    _wait_for_url(f"{base_url}/api/health/liveness/", timeout=args.startup_timeout)
-    mem = _ServerMemory.from_pid_file(args.server_pid_file)
+    analytics_base_url = args.analytics_base_url.rstrip("/") if args.analytics_base_url else None
+    server_urls = [base_url] + ([analytics_base_url] if analytics_base_url else [])
+    for url in server_urls:
+        _wait_for_url(f"{url}/api/health/liveness/", timeout=args.startup_timeout)
+    # The RSS bars and the idle CPU check read the process that runs the analytics replays: the
+    # analytics process when there is one, else the single server.
+    mem = _ServerMemory.from_pid_file(args.analytics_server_pid_file or args.server_pid_file)
     if not mem.enabled:
         raise RuntimeError("--exit-run cannot read the server's RSS (needs Linux /proc, same host).")
     board = _find_board(session, base_url, args.aged_board_name)
@@ -3542,7 +3641,9 @@ def run_exit(args):
         users, users_error = 0, (STATUS_ERROR, "could not confirm the burst tokens' users from auth/user/: "
                                  + _failure(exc)[1])
     print(f"Exit run on board {board['id']} ({args.aged_board_name}); container limit {CONTAINER_MEMORY_LIMIT_MB} MB; "
-          f"burst of {concurrency} opens as {users} distinct users.")
+          f"burst of {concurrency} opens as {users} distinct users; "
+          + (f"analytics served by a second process at {analytics_base_url}." if analytics_base_url
+             else "one server process."))
 
     def peak_of(fn):
         """Run fn(); return (its result, peak RSS MB during it, RSS growth MB)."""
@@ -3569,8 +3670,9 @@ def run_exit(args):
 
     ops = _ExitOps(
         session, base_url, board["id"], peak_of,
-        concurrent=lambda: _concurrent_overview(base_url, burst_headers, poll_headers, board["id"], args.exit_rounds),
-        alive=lambda: _server_alive(base_url),
+        concurrent=lambda: _concurrent_overview(base_url, burst_headers, poll_headers, board["id"], args.exit_rounds,
+                                                analytics_base_url),
+        alive=lambda: all(_server_alive(url) for url in server_urls),
         iterations=args.aged_iterations, warmup=args.aged_warmup,
         declared=_exit_declared(args),
         wait_idle=wait_idle, log=lambda msg: print(msg, flush=True),
@@ -3957,6 +4059,13 @@ def main():
         "--server-pid-file", default=None,
         help="File holding the server's PID. Enables peak-RSS measurement (Linux, same host) (#2430).",
     )
+    parser.add_argument("--analytics-base-url", default=None,
+                        help="Exit run: send the analytics routes (_ANALYTICS_PROCESS_PATH_REGEX) here, as a default "
+                             "install's proxy sends them to its analytics process; everything else uses --base-url "
+                             "(#2881). Needs --analytics-server-pid-file.")
+    parser.add_argument("--analytics-server-pid-file", default=None,
+                        help="Exit run, with --analytics-base-url: the analytics process's PID file. The RSS bars "
+                             "and the idle CPU check read that process, which runs the analytics replays.")
     parser.add_argument("--board-name", default="Visiban Load Test Board")
     parser.add_argument("--budget-file", default="backend/nightly-load-test-baseline.json")
     parser.add_argument("--output", default="nightly-load-test-results.json")

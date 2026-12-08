@@ -28,6 +28,7 @@ from boards.views import BoardViewSet
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "nginx" / "app-http.conf.template")
 HELM_CONFIGMAP = REPO_ROOT / "helm" / "visiban" / "templates" / "frontend-configmap.yaml"
+LOAD_TEST_HARNESS = REPO_ROOT / "scripts" / "nightly_load_test.py"
 DOC_PAGES = (
     REPO_ROOT / "docs" / "administration" / "configuration.md",
     REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md",
@@ -160,6 +161,19 @@ class ProxyConfigParityTests(SimpleTestCase):
         for path, conf in _configs():
             with self.subTest(config=path.name):
                 self.assertEqual(_REGEX_LOCATION.findall(conf), [ANALYTICS_PROCESS_PATH_REGEX])
+
+    def test_exit_run_harness_carries_the_same_regex(self):
+        # The exit run (scripts/nightly_load_test.py --analytics-base-url) routes
+        # its requests as the proxies do; a drifted copy would measure a
+        # topology no install has.
+        tree = ast.parse(LOAD_TEST_HARNESS.read_text())
+        copies = [
+            ast.literal_eval(node.value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "_ANALYTICS_PROCESS_PATH_REGEX" for t in node.targets)
+        ]
+        self.assertEqual(copies, [ANALYTICS_PROCESS_PATH_REGEX])
 
     def test_user_facing_docs_carry_the_same_regex(self):
         # The docs hand the regex to operators with a custom proxy; a path
