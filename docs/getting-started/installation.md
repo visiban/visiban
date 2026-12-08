@@ -56,6 +56,7 @@ Run `init-prod.sh` once and it obtains a certificate, starts the stack, and tell
 | Component | Role |
 |---|---|
 | **Nginx** | Serves the compiled React app; proxies `/api/`, `/accounts/`, `/ws/`, `/admin/`, `/static/`, `/media/` to the backend |
+| **Backend analytics** <span class="vb-version" title="Added in 1.3">1.3+</span> | `backend-analytics`: a second backend process on the same image and settings that serves the board analytics routes nginx sends it, so a CPU-heavy Analytics request cannot slow everything else. `ANALYTICS_PROCESS_ENABLED=false` sends analytics to the backend and leaves it idle; see [Analytics process](../administration/configuration.md#analytics-process) |
 | **Frontend build** | Copies the release image's pre-built SPA (compiled at image-build time) into a shared volume at startup |
 | **Certbot** | (`TLS_MODE=letsencrypt` only) Obtains the Let's Encrypt certificate on first boot and renews it automatically every 12 hours |
 

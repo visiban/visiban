@@ -162,7 +162,7 @@ location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlan
 | One process | 280-297 ms | 229-251 ms | 201-280 ms | 198-299 ms |
 | Two processes (the default) | 26-27 ms | 27-28 ms | 28-33 ms | 28 ms |
 
-- **Overviews:** no slower with two processes.
+- **Overviews:** about as fast with two processes: an Overview p95 of 5.8-5.9 s against 5.5-5.9 s with one, at 8 opens.
 - **Memory:** two processes peaked at about 120 MB (main) plus 163-166 MB (analytics), against 165-168 MB for one, across all four counts.
 - **Not yet measured:** one CPU, a container CPU quota, small memory limits, and a board with three years of history. The method and the per-run figures are in the [load test notes](../development/nightly-load-test.md#exit-run-two-server-processes).
 

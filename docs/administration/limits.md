@@ -147,7 +147,7 @@ baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_M
 
 ### The analytics log line
 
-Each Analytics computation (REST or MCP), served or refused by these limits, writes one line to the server's console from the `boards.services.analytics_admission` logger:
+Each Analytics computation (REST or MCP), served or refused by these limits, writes one line to the console of the process that ran it, from the `boards.services.analytics_admission` logger. With the [analytics process](configuration.md#analytics-process) on (the default), REST lines come from that process: `docker compose -f docker-compose.prod.yml logs backend-analytics` on Compose, `kubectl logs <backend pod> -c analytics` on Helm. MCP lines stay in the main process (`backend`, or `-c backend` on Helm), as do REST lines when the analytics process is off or a custom proxy sends all of `/api/` to the main process:
 
 ```
 analytics.replay user_id=7 board_id=3 endpoint=metrics_overview movements=1200 streamed=0 duration_ms=840 outcome=ok
