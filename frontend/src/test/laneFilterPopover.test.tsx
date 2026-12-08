@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, within, act, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -691,5 +691,87 @@ describe('Hide lanes with no matching cards (#2214) and ignored rules (#2337)', 
     render(<Harness2 />)
     const dialog = await openPopover(user)
     expect(within(dialog).queryByTestId('lane-filter-ignored')).not.toBeInTheDocument()
+  })
+})
+
+// #3005 — the popover opened, then jumped above its trigger, then pinned to the viewport
+// bottom as rules were added. It now keeps the side it opened on, capped to the room
+// there, and the rule list scrolls inside: the anchored edge never moves.
+describe('LaneFilterPopover keeps its side as rules are added (#3005)', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+  const CHROME = 150
+  const ROW = 50
+  const isList = (el: HTMLElement) =>
+    el.classList.contains('overflow-y-auto') && el.parentElement?.parentElement?.matches('[data-lane-filter-popover]') === true
+  // jsdom has no layout: the panel's natural height is its chrome plus ROW per rule row,
+  // and an open inner menu is 200px tall. (jsdom viewport: 768px, no visualViewport.)
+  const mockLayout = () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      const panel = this.closest('[data-lane-filter-popover]')
+      const rows = panel ? panel.querySelectorAll('[data-lane-row]').length * ROW : 0
+      if (this.getAttribute('role') === 'menu') return 200
+      if (this.matches('[data-lane-filter-popover]')) return CHROME + rows
+      if (isList(this)) return rows
+      return 0
+    })
+  }
+  const openAt = async (user: ReturnType<typeof userEvent.setup>, triggerTop: number) => {
+    const trigger = screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+      top: triggerTop, bottom: triggerTop + 30, left: 10, right: 110, width: 100, height: 30, x: 10, y: triggerTop, toJSON: () => ({}),
+    } as DOMRect)
+    return openPopover(user)
+  }
+  // The rendered panel is min(natural, cap) tall.
+  const edges = (dialog: HTMLElement) => {
+    const top = parseFloat(dialog.style.top)
+    const cap = parseFloat(dialog.style.maxHeight)
+    return { top, cap, bottom: top + Math.min(dialog.offsetHeight, cap) }
+  }
+
+  it('opened below a trigger near the top: the top edge stays put and the panel caps', async () => {
+    mockLayout()
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openAt(user, 40)
+    // Below the trigger (40 + 30 + 4), capped to the room there: 768 - 8 - 74.
+    expect(edges(dialog)).toMatchObject({ top: 74, cap: 686 })
+    for (let i = 0; i < 15; i++) {
+      fireEvent.click(within(dialog).getByRole('button', { name: '+ Add filter' }))
+      expect(edges(dialog)).toMatchObject({ top: 74, cap: 686 })
+    }
+    // 15 rows outgrow the room: the panel is capped and the list (min-h-0) scrolls inside it.
+    expect(dialog.offsetHeight).toBeGreaterThan(686)
+    expect(dialog.querySelector('.overflow-y-auto')).toHaveClass('min-h-0')
+    expect(within(dialog).getByRole('button', { name: 'Done' })).toBeInTheDocument()
+  })
+
+  it('opened above a trigger near the bottom: the bottom edge stays at the trigger', async () => {
+    mockLayout()
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openAt(user, 680)
+    // 150px does not fit below (714 + 150 > 760), so it opens above: bottom at 680 - 4.
+    expect(edges(dialog)).toEqual({ top: 526, cap: 668, bottom: 676 })
+    for (let i = 0; i < 15; i++) {
+      fireEvent.click(within(dialog).getByRole('button', { name: '+ Add filter' }))
+      const e = edges(dialog)
+      expect(e.bottom).toBe(676)
+      expect(e.cap).toBe(668)
+    }
+    expect(parseFloat(dialog.style.top)).toBe(8)
+  })
+
+  it('keeps the open-menu reserve inside the cap', async () => {
+    mockLayout()
+    const user = userEvent.setup()
+    render(<Harness initial={{ items: [rule(1, null, 'is')] }} />)
+    const dialog = await openAt(user, 500)
+    // Below at 534 with 226px of room; the chrome takes 150, leaving the list 76px.
+    expect(edges(dialog)).toMatchObject({ top: 534, cap: 226 })
+    await user.click(within(dialog).getByRole('button', { name: /^Filter 1 field/ }))
+    // The menu wants 208px (its 200 plus 8); the list gets the 76 it has and scrolls.
+    expect((dialog.querySelector('.overflow-y-auto') as HTMLElement).style.minHeight).toMatch(/^min\(76px, /)
+    expect(edges(dialog)).toMatchObject({ top: 534, cap: 226 })
   })
 })

@@ -90,7 +90,8 @@ interface PlacementInput {
    * that only shrinks therefore never changes side. When it has *grown* past
    * the edge on its locked side, the side is chosen again from scratch (below,
    * else above, else pinned) rather than sliding the panel over the trigger,
-   * which would cover the field being typed in.
+   * which would cover the field being typed in. A `keepSide` panel keeps its
+   * locked side even when it has grown (#3005).
    */
   lockedSide?: AnchoredSide;
   /**
@@ -102,12 +103,39 @@ interface PlacementInput {
    * mode, which has no input anchor.
    */
   inputAnchored?: boolean;
+  /**
+   * The panel is an editor that grows while it is open, such as the lane filter
+   * rule builder (#3005). Re-choosing the side as it grows makes it jump: below
+   * the trigger, then above it, then pinned to the viewport bottom, one added
+   * rule at a time. With `keepSide`, a `lockedSide` is kept however tall the
+   * panel gets, and every placement reports the room on the side taken as
+   * `maxHeight`; the caller caps the panel with it and scrolls its list inside.
+   * The anchored edge never moves: a panel below keeps its top at the trigger,
+   * one above keeps its bottom there, a pinned one stays pinned.
+   *
+   * The first placement is unchanged (below if it fits, else above, else
+   * pinned). The side is chosen again only when the room on it has fallen below
+   * `minRoom` (the viewport shrank under it: a soft keyboard, #2697), never
+   * because the panel grew. `height` must be the natural (uncapped) height.
+   * Ignored in `side` mode.
+   */
+  keepSide?: boolean;
+  /**
+   * With `keepSide`: the least room the locked side must keep for the panel to
+   * stay there (or the panel's height, if that is smaller). `usePlacement` passes
+   * the height the panel had when the side was chosen, so a panel is never
+   * capped shorter than it opened. Default 0: keep the side unconditionally.
+   */
+  minRoom?: number;
 }
 
 interface Placement {
   top: number;
   side: AnchoredSide;
-  /** Set only for an `inputAnchored` list that did not fit on either side: the height that fits the side taken. */
+  /**
+   * The height that fits the side taken. Set for an `inputAnchored` list that did
+   * not fit on either side (#2163), and on every `keepSide` placement (#3005).
+   */
   maxHeight?: number;
 }
 
@@ -134,6 +162,7 @@ export function computeAnchoredPlacement(input: PlacementInput): Placement {
 function computeInVisibleBox({
   anchorTop, anchorBottom, height, viewportHeight, mode = "below",
   margin = POPOVER_VIEWPORT_MARGIN, gap = 4, lockedSide, inputAnchored = false,
+  keepSide = false, minRoom = 0,
 }: PlacementInput): Placement {
   const pinned = Math.max(margin, viewportHeight - margin - height);
   if (mode === "side") {
@@ -145,6 +174,11 @@ function computeInVisibleBox({
   const above = anchorTop - gap - height;
   const fitsBelow = below + height <= viewportHeight - margin;
   const fitsAbove = above >= margin;
+  if (keepSide) {
+    return keepSidePlacement({
+      anchorTop, below, height, viewportHeight, margin, gap, lockedSide, inputAnchored, minRoom, fitsBelow, fitsAbove,
+    });
+  }
   if (lockedSide === "below" && fitsBelow) return { top: below, side: "below" };
   if (lockedSide === "above" && fitsAbove) return { top: above, side: "above" };
   if (lockedSide === "pinned" && !inputAnchored) return { top: pinned, side: "pinned" };
@@ -161,6 +195,41 @@ function computeInVisibleBox({
       : { top: anchorTop - gap - roomAbove, side: "above", maxHeight: roomAbove };
   }
   return { top: pinned, side: "pinned" };
+}
+
+/**
+ * The `keepSide` branch of `computeInVisibleBox` (#3005). Each side's room is
+ * measured inside the visible box, so a trigger the keyboard or a pan has moved
+ * partly out of view never yields a panel edge off screen.
+ */
+function keepSidePlacement({
+  anchorTop, below, height, viewportHeight, margin, gap, lockedSide, inputAnchored, minRoom, fitsBelow, fitsAbove,
+}: {
+  anchorTop: number; below: number; height: number; viewportHeight: number; margin: number; gap: number;
+  lockedSide: AnchoredSide | undefined; inputAnchored: boolean; minRoom: number; fitsBelow: boolean; fitsAbove: boolean;
+}): Placement {
+  const visibleBottom = viewportHeight - margin;
+  const belowTop = Math.max(margin, below);
+  const aboveBottom = Math.min(anchorTop - gap, visibleBottom);
+  const room: Record<AnchoredSide, number> = {
+    below: Math.max(0, visibleBottom - belowTop),
+    above: Math.max(0, aboveBottom - margin),
+    pinned: Math.max(0, viewportHeight - 2 * margin),
+  };
+  const at = (side: AnchoredSide): Placement => {
+    const maxHeight = room[side];
+    if (side === "below") return { top: belowTop, side, maxHeight };
+    // Above: the bottom edge stays at the trigger and the panel, capped, grows upward.
+    if (side === "above") return { top: aboveBottom - Math.min(height, maxHeight), side, maxHeight };
+    return { top: Math.max(margin, visibleBottom - height), side, maxHeight };
+  };
+  // Growth never moves a locked panel; only a viewport that shrank under it can.
+  if (lockedSide && room[lockedSide] >= Math.min(height, minRoom)) return at(lockedSide);
+  if (fitsBelow) return at("below");
+  if (fitsAbove) return at("above");
+  // Never pinned over a text input (#2163): the larger side, capped.
+  if (inputAnchored) return at(room.below >= room.above ? "below" : "above");
+  return at("pinned");
 }
 
 /** `computeAnchoredPlacement`'s `top` alone. */
@@ -232,6 +301,12 @@ interface Options {
   ignoreScrollFrom?: (target: Element) => boolean;
   /** The anchor is a text input (#2163): see `PlacementInput.inputAnchored`. Use `useInputAnchoredPlacement`, which returns the cap. */
   inputAnchored?: boolean;
+  /**
+   * A panel that grows while open keeps the side it opened on and is capped
+   * instead (#3005): see `PlacementInput.keepSide`. Use `useAnchoredPlacementFit`,
+   * apply the returned `maxHeight` to the panel and let its list scroll.
+   */
+  keepSide?: boolean;
 }
 
 /**
@@ -245,7 +320,9 @@ interface Options {
  * given anchor and kept on later re-measures while the panel still fits there
  * (#1457), so a list that shrinks as the user types stays adjacent to its
  * trigger instead of jumping across it; a list that grows past that edge has
- * its side chosen again rather than sliding over the trigger.
+ * its side chosen again rather than sliding over the trigger. An editor that
+ * grows as the user works in it opts into `keepSide` instead (#3005), through
+ * `useAnchoredPlacementFit`.
  */
 export function useAnchoredPlacement(
   panelRef: RefObject<HTMLElement | null>,
@@ -283,15 +360,16 @@ export function useAnchoredPlacementFit(
 
 function usePlacement(
   panelRef: RefObject<HTMLElement | null>,
-  { anchor, mode = "below", deps = [], onResize, onOutsideScroll, ignoreScrollFrom, inputAnchored = false }: Options,
+  { anchor, mode = "below", deps = [], onResize, onOutsideScroll, ignoreScrollFrom, inputAnchored = false, keepSide = false }: Options,
 ): { top: number | null; maxHeight: number | undefined } {
   const [placed, setPlaced] = useState<{ top: number; maxHeight: number | undefined } | null>(null);
   // Bumped on a visualViewport resize/scroll (#2138) so the layout effect below re-places the panel.
   const [viewportTick, setViewportTick] = useState(0);
   const anchorTop = anchor?.top;
   const anchorBottom = anchor?.bottom;
-  // The side picked for the current anchor; cleared when the anchor changes.
-  const lockRef = useRef<{ anchorTop: number; anchorBottom: number; side: AnchoredSide } | null>(null);
+  // The side picked for the current anchor, and the panel's height when it was
+  // picked (the `keepSide` minRoom, #3005); cleared when the anchor changes.
+  const lockRef = useRef<{ anchorTop: number; anchorBottom: number; side: AnchoredSide; height: number } | null>(null);
 
   useLayoutEffect(() => {
     if (anchorTop === undefined || anchorBottom === undefined) {
@@ -299,27 +377,33 @@ function usePlacement(
       setPlaced(null);
       return;
     }
-    const lock = lockRef.current;
-    const lockedSide = lock && lock.anchorTop === anchorTop && lock.anchorBottom === anchorBottom
-      ? lock.side
-      : undefined;
+    const prior = lockRef.current;
+    const lock = prior && prior.anchorTop === anchorTop && prior.anchorBottom === anchorBottom ? prior : null;
     const vv = getVisibleViewport();
     const panel = panelRef.current;
-    // Natural height: lift a cap from an earlier placement while measuring (#2163).
+    // Natural height: lift a cap from an earlier placement while measuring (#2163),
+    // or a capped panel looks like it fits and is placed for the wrong height.
+    const liftCap = inputAnchored || keepSide;
     const priorMaxHeight = panel?.style.maxHeight ?? "";
-    if (inputAnchored && panel) panel.style.maxHeight = "none";
+    if (liftCap && panel) panel.style.maxHeight = "none";
     const height = panel?.offsetHeight ?? 0;
-    if (inputAnchored && panel) panel.style.maxHeight = priorMaxHeight;
+    if (liftCap && panel) panel.style.maxHeight = priorMaxHeight;
     const placement = computeAnchoredPlacement({
-      anchorTop, anchorBottom, mode, lockedSide, height, inputAnchored,
+      anchorTop, anchorBottom, mode, lockedSide: lock?.side, height, inputAnchored, keepSide,
+      minRoom: lock?.height ?? 0,
       viewportHeight: vv.height, viewportTop: vv.top,
     });
-    lockRef.current = { anchorTop, anchorBottom, side: placement.side };
+    lockRef.current = {
+      anchorTop, anchorBottom, side: placement.side,
+      // The height shown when the side was chosen: capped, for a panel that opened
+      // taller than its side, or a pinned panel would be re-placed on every measure.
+      height: lock && lock.side === placement.side ? lock.height : Math.min(height, placement.maxHeight ?? height),
+    };
     setPlaced((prev) => (prev && prev.top === placement.top && prev.maxHeight === placement.maxHeight
       ? prev
       : { top: placement.top, maxHeight: placement.maxHeight }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `deps` is the caller's list of height-affecting inputs
-  }, [anchorTop, anchorBottom, mode, inputAnchored, panelRef, viewportTick, ...deps]);
+  }, [anchorTop, anchorBottom, mode, inputAnchored, keepSide, panelRef, viewportTick, ...deps]);
 
   // The keyboard opening or closing changes the visible area without moving the
   // anchor or firing a window event the panel hears; re-place, never dismiss (#2138).
