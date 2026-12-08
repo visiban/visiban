@@ -18,6 +18,7 @@ import {
 } from "./cardSections";
 import ActiveMark from "../Common/ActiveMark";
 import { Toggle } from "../Common/Toggle";
+import { CheckIcon } from "../Common/StatusIcons";
 
 /** The save's error text, or null: a string result, or an axios-shaped error from the board PATCH. */
 function saveErrorMessage(result: unknown): string | null {
@@ -317,7 +318,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-tertiary">
             {sections.pull_requests && <span>!128</span>}
-            {sections.checklist && <span>✓2/5</span>}
+            {sections.checklist && <span><span className="sr-only">Checklist </span><CheckIcon size={12} />2/5</span>}
             {sections.due_date && <span>Due Jan 15</span>}
             {sections.weight && <span className="font-medium text-fg-secondary" title="Weight: 3">3</span>}
           </div>

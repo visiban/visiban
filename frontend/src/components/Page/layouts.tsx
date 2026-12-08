@@ -7,6 +7,7 @@
 import { useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { useSearchParams } from "react-router-dom";
 import { filterSettingsSections, type SettingsSection } from "./model";
+import { CheckIcon } from "../Common/StatusIcons";
 
 // ---------------------------------------------------------------------------
 // Workspace
@@ -207,7 +208,7 @@ export function StatusCard({ title, tone = "neutral", children, actions, heading
   testId?: string;
 }) {
   const mark = tone === "danger" ? "bg-danger/15 text-danger-on-tint" : tone === "success" ? "bg-success/15 text-success-on-tint" : "bg-surface-hover text-fg-secondary";
-  const glyph = tone === "danger" ? "!" : tone === "success" ? "✓" : "i";
+  const glyph = tone === "danger" ? "!" : tone === "success" ? <CheckIcon /> : "i";
   return (
     <div data-testid={testId} data-tone={tone} className="flex flex-col items-center gap-3 text-center">
       <BrandTile />

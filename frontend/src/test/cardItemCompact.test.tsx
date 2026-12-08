@@ -146,7 +146,7 @@ describe('CardItem — compact vs expanded rendering', () => {
   it('checklist indicator is shown in expanded mode', () => {
     const card = makeCard({ checklist_total: 3, checklist_done: 1 })
     render(<CardItem density="standard" card={card} compact={false} />)
-    expect(screen.getByText('✓1/3')).toBeInTheDocument()
+    expect(screen.getByText('1/3')).toBeInTheDocument()
   })
 
   it('attachment count is hidden in compact mode', () => {

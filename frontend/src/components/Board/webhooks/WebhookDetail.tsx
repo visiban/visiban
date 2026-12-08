@@ -22,6 +22,7 @@ import {
 } from "../../../constants/webhooks";
 import WebhookStatusPill from "./WebhookStatusPill";
 import { axiosResponse, outcomeUnknown, urlInputClass } from "./webhookFormUtils";
+import { CheckIcon } from "../../Common/StatusIcons";
 
 export type WebhookConfirm = "delete" | "disable" | "reenable" | "rotate";
 type InFlightKind = WebhookConfirm | "test" | "address";
@@ -521,7 +522,7 @@ export default function WebhookDetail(props: Props) {
           {testResult && (
             <>
               <p className={`text-xs font-medium ${testResult.tone === "ok" ? "text-success-on-tint" : testResult.tone === "warn" ? "text-warning-on-tint" : "text-danger"}`}>
-                <span aria-hidden="true">{testResult.tone === "ok" ? "✓ " : testResult.tone === "err" ? "✕ " : ""}</span>
+                <span aria-hidden="true">{testResult.tone === "ok" ? <CheckIcon size={12} className="mr-1" /> : testResult.tone === "err" ? "✕ " : ""}</span>
                 {testResult.headline}
               </p>
               <p className="text-xs text-fg-tertiary">{testResult.remedy}</p>

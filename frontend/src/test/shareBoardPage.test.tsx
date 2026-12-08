@@ -145,7 +145,10 @@ describe('ShareBoardPage — card section switches (#2891)', () => {
     expect(card.className).toContain('border-l-4')
     expect(card.textContent).toContain('Priority: high')
     expect(card.textContent).toContain('2026-12-24')
-    expect(card.textContent).toContain('✓1/4')
+    expect(card.textContent).toContain('1/4')
+    // The check mark is aria-hidden, so the count needs its own words (#2932).
+    expect(card.textContent).toContain('Checklist 1/4')
+    expect([...card.querySelectorAll('.sr-only')].map((e) => e.textContent)).toContain('Checklist ')
     expect(screen.getByTitle('Weight: 5')).toBeInTheDocument()
   })
 
@@ -160,7 +163,7 @@ describe('ShareBoardPage — card section switches (#2891)', () => {
     expect(card.getAttribute('style') ?? '').not.toContain('border-left-color')
     expect(card.textContent).not.toContain('Priority: high')
     expect(card.textContent).not.toContain('2026-12-24')
-    expect(card.textContent).not.toContain('✓1/4')
+    expect(card.textContent).not.toContain('1/4')
     expect(screen.queryByTitle('Weight: 5')).not.toBeInTheDocument()
     // Labels and the assignee are not sections and still show.
     expect(card.textContent).toContain('Bug')

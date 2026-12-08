@@ -61,7 +61,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), i
 Each checklist row has an assignee button and a due-date button. Changes appear under the **Checklist** filter, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new".
 
 - The entry keeps the item's wording from that time, even after a rename or removal. Names over 40 characters end in "…"; hover for the full text. Older entries read "Checklist item assignee: old → new", with no name.
-- The card face adds one suffix to its `✓ 3/7` count: `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
+- The card face adds one suffix to its checklist count (a check mark and "3/7"): `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
 - **Hide completed** hides checked items until you close the sheet.
 
 ### Checklist event grouping

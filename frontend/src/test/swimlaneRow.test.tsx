@@ -645,7 +645,8 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
     expect(stat()).toHaveAttribute('title', "Over the swimlane's WIP limit")
     expect(container.querySelector('.bg-danger-emphasis.h-0\\.5')).toBeNull()
     rerender(<SwimlaneRow {...defaultProps()} swimlane={limited({ wip_limit: 4, limit_enforcement: 'hard' })} cards={cardsIn(5)} />)
-    expect(stat()).toHaveTextContent('⛔ WIP 5 / 4 over')
+    expect(stat()).toHaveTextContent('WIP 5 / 4 over')
+    expect(stat()!.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(stat()).toHaveAttribute('title', "Over the swimlane's hard WIP limit — no override possible")
   })
 
@@ -656,7 +657,8 @@ describe('SwimlaneRow — row limit state (#1150)', () => {
         limitFlags={{ enforce_wip_limits: false, enforce_wip_hard: true, enforce_weight_limits: false }}
       />,
     )
-    expect(stat()).toHaveTextContent('⛔ WIP 2 / 1 over')
+    expect(stat()).toHaveTextContent('WIP 2 / 1 over')
+    expect(stat()!.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
   })
 
   it('over weight: warning text naming the weight (#2275)', () => {

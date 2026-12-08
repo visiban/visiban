@@ -13,6 +13,7 @@ import {
 import DimensionMatrixPeek, { PEEK_WIDTH_PX, WarningIcon } from "./DimensionMatrixPeek";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
+import { CheckIcon } from "../Common/StatusIcons";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -752,11 +753,11 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
   );
 }
 
-const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "✓", open: "○", not_applicable: "–", not_set: "◎" };
+const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "", open: "○", not_applicable: "–", not_set: "◎" };
 
 /**
  * The phone matrix (#1924 "Phone"): dimension chips pick the one in focus; each card shows that dimension's cell in
- * full and the others as text marks (✓ done, ○ open, – n/a, ◎ not set). Tapping a card opens its card detail.
+ * full and the others as text marks (a check done, ○ open, – n/a, ◎ not set). Tapping a card opens its card detail.
  */
 function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, hasMore, moreStatus, onMore }: {
   dims: CustomFieldDefinition[];
@@ -836,8 +837,13 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
                     <span className="block text-xs text-fg-muted">
                       {others.map((d) => {
                         const c = r.dimensions[String(d.id)];
-                        return c ? `${TEXT_MARK[c.resolution]} ${d.name}` : null;
-                      }).filter(Boolean).join("  ")}
+                        if (!c) return null;
+                        return (
+                          <span key={d.id} className="mr-3 whitespace-nowrap">
+                            {c.resolution === "done" ? <><CheckIcon size={12} className="mr-1" /><span className="sr-only">Done: </span></> : `${TEXT_MARK[c.resolution]} `}{d.name}
+                          </span>
+                        );
+                      })}
                     </span>
                   )}
                 </button>

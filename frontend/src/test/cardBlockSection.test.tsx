@@ -217,7 +217,7 @@ describe('CardBlockSection (#1149)', () => {
     const toast = screen.getByTestId('unblock-toast')
     expect(toast).toHaveAttribute('data-variant', 'success')
     expect(toast).toHaveTextContent('Unblocked "Payment flow" after 3d 5h')
-    expect(toast).toHaveTextContent('✓')
+    expect(toast.querySelector('[data-status-icon="check"]')).not.toBeNull()
     // The sheet is aria-modal: its own live region announces, the toast is the visible mirror.
     expect(screen.getByTestId('card-block-status')).toHaveTextContent('Unblocked "Payment flow" after 3d 5h')
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })

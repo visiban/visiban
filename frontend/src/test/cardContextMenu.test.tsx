@@ -369,7 +369,8 @@ describe('Move submenu marks refused destinations (#2946)', () => {
   it('shows the drag chip text on a refusing destination and keeps it selectable', () => {
     const { sub, onAction } = open(new Map([[11, wip]]))
     const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
-    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('⚠ WIP 5/5')
+    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('WIP 5/5')
+    expect(within(doing).getByTestId('move-refusal').querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(within(doing).getByTestId('move-refusal').className).toContain('text-warning-on-tint')
     expect(within(doing).getByTestId('move-refusal').className).not.toContain('danger')
     // Screen readers hear the reason with the destination's name.
@@ -382,7 +383,7 @@ describe('Move submenu marks refused destinations (#2946)', () => {
   it('says a hard refusal cannot be overridden', () => {
     const { sub } = open(new Map([[11, { ...wip, mode: 'hard' as const }]]))
     const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
-    expect(within(doing).getByTestId('move-refusal')).toHaveTextContent('⛔')
+    expect(within(doing).getByTestId('move-refusal').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(doing).toHaveAccessibleName(/Doing\s*Will be refused: /)
   })
 

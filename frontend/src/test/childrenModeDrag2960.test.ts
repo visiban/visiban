@@ -70,8 +70,8 @@ describe('resolveChildDrop (#2960)', () => {
 
 describe('childDropForecast (#2960, #2930)', () => {
   it('marks only the columns the picker would disable, never the card column', () => {
-    expect([...childDropForecast(src, board(), me)]).toEqual([[31, '⚠ WIP 5/5']])
-    expect([...childDropForecast(src, board({ enforce_wip_hard: true, role: 'admin' }), me)]).toEqual([[31, '⛔ WIP 5/5']])
+    expect([...childDropForecast(src, board(), me)]).toEqual([[31, 'WIP 5/5']])
+    expect([...childDropForecast(src, board({ enforce_wip_hard: true, role: 'admin' }), me)]).toEqual([[31, 'WIP 5/5']])
     expect(childDropForecast(src, board({ role: 'admin' }), me).size).toBe(0)
     expect(childDropForecast(src, board({ role: 'viewer' }), me).size).toBe(0)
     expect(childDropForecast(null, board(), me).size).toBe(0)

@@ -482,7 +482,7 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     const list = screen.getByTestId('stage-reapplied-requirements')
     expect(list.id).not.toBe('')
     expect(save).toHaveAttribute('aria-describedby', list.id)
-    expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
+    expect(list.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(list).not.toHaveAttribute('role')
   })
 

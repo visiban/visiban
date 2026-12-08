@@ -22,7 +22,7 @@ describe('DemoModeBar', () => {
     expect(bar.className).toContain('bg-primary/15')
     expect(bar).toHaveTextContent('Shared demo')
     expect(bar).toHaveTextContent(`Resets at ${formatClockTime(RESET)} (in 30 min) · your changes and session will be cleared`)
-    expect(bar).not.toHaveTextContent('⚠')
+    expect(bar.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('refreshes the minute label as time passes', () => {
@@ -42,7 +42,8 @@ describe('DemoModeBar', () => {
     const bar = screen.getByTestId('demo-mode-bar')
     expect(bar).toHaveAttribute('data-state', 'warning')
     expect(bar.className).toContain('bg-warning/10')
-    expect(bar).toHaveTextContent("⚠Demo resets in 5 minutes — you'll be signed out")
+    expect(bar).toHaveTextContent("Demo resets in 5 minutes — you'll be signed out")
+    expect(bar.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(bar).not.toHaveTextContent('min)')
     act(() => { vi.advanceTimersByTime(4 * 60_000) })
     expect(screen.getByTestId('demo-mode-bar')).toHaveAttribute('data-state', 'warning')

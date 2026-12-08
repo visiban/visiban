@@ -229,6 +229,11 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('Connected: Relations, Child cards')
   })
 
+  it('the preview checklist count keeps its words now the check mark is hidden (#2932)', () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
+    expect(screen.getByTestId('preview-card-face')).toHaveTextContent('Checklist 2/5')
+  })
+
   it('the preview drops what is off', () => {
     render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, due_date: false, dimensions: false, weight: false } as CardSections })} isAdmin onUpdate={vi.fn()} />)
     const face = screen.getByTestId('preview-card-face')
@@ -242,7 +247,7 @@ describe('CardSectionsSettings (#2891)', () => {
     render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, priority: false, checklist: false } as CardSections })} isAdmin onUpdate={vi.fn()} />)
     const face = screen.getByTestId('preview-card-face')
     expect(face).not.toHaveTextContent('High')
-    expect(face).not.toHaveTextContent('✓2/5')
+    expect(face).not.toHaveTextContent('2/5')
     // The Standard face as CardItem draws it: bare weight, a dimension chip, never a priority chip.
     expect(screen.getByTitle('Weight: 3')).toHaveTextContent('3')
     expect(face).toHaveTextContent('Sign-off')

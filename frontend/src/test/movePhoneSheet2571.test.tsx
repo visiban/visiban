@@ -58,7 +58,8 @@ describe('phone move summary sheet (#2571)', () => {
     const sheet = screen.getByRole('dialog')
     expect(sheet).toHaveAttribute('data-placement', 'bottom')
     // The glyph is aria-hidden: the name is the title alone.
-    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("⚠Can't move to Proposal")
+    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("Can't move to Proposal")
+    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" }).querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(within(sheet).getByText(/^Needs: /)).toBeInTheDocument()
     expect(within(sheet).getByText('Also: Proposal is at its WIP limit (4/4).')).toBeInTheDocument()
     expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
@@ -129,7 +130,8 @@ describe('phone move summary sheet (#2571)', () => {
   it('Hard: ⛔, the no-override hint, no override button', () => {
     setup({ error: entryError('hard') })
     const sheet = screen.getByRole('dialog')
-    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("⛔Can't move to Proposal")
+    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("Can't move to Proposal")
+    expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" }).querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(within(sheet).getByText("No one can override this column's requirements.")).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
   })

@@ -157,6 +157,32 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(screen.getByRole('button', { name: /^Expand Review/ })).toHaveFocus()
   })
 
+  it('expanding from the collapsed strip returns focus to the collapse chevron (#2986)', async () => {
+    stubCoarse(false)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn(), collapsed: true })
+    await user.click(screen.getByRole('button', { name: /^Expand Review/ }))
+    expect(props.onToggleCollapse).toHaveBeenCalled()
+    rerender(<ColumnHeader {...props} collapsed={false} />)
+    expect(screen.getByRole('button', { name: 'Collapse column Review' })).toHaveFocus()
+  })
+
+  it('expanding on touch returns focus to the column name (#2986)', async () => {
+    stubCoarse(true)
+    const user = userEvent.setup()
+    const { props, rerender } = renderHeader({ isAdmin: true, column: makeColumn(), collapsed: true })
+    await user.click(screen.getByRole('button', { name: /^Expand Review/ }))
+    rerender(<ColumnHeader {...props} collapsed={false} />)
+    expect(screen.getByTestId('column-name')).toHaveFocus()
+  })
+
+  it('a column expanded some other way does not steal focus (#2986)', () => {
+    stubCoarse(false)
+    const { props, rerender } = renderHeader({ isAdmin: false, column: makeColumn(), collapsed: true })
+    rerender(<ColumnHeader {...props} collapsed={false} />)
+    expect(screen.getByRole('button', { name: 'Collapse column Review' })).not.toHaveFocus()
+  })
+
   it('the refocus flag expires after 1s: a later collapse from elsewhere does not steal focus (#2957)', async () => {
     stubCoarse(false)
     vi.useFakeTimers({ shouldAdvanceTime: true })

@@ -32,6 +32,7 @@ import { stepOrder } from "../../utils/phoneReorder";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
+import { BlockedIcon } from "../Common/StatusIcons";
 
 interface Props {
   columns: Column[];
@@ -400,7 +401,7 @@ export default function PhoneBoard({
                 className={over ? "text-warning-on-tint font-semibold" : "text-fg-secondary"}
                 title={over && hardWipEnforced ? "WIP hard limit — no override possible" : undefined}
               >
-                {over && hardWipEnforced && <span aria-hidden="true" data-testid="phone-hard-limit">⛔ </span>}
+                {over && hardWipEnforced && <span aria-hidden="true" data-testid="phone-hard-limit"><BlockedIcon size={12} className="mr-1" /></span>}
                 {count} of {limit} limit{over ? " (over)" : ""}
                 {over && hardWipEnforced && <span className="sr-only">, hard limit</span>}
               </span>

@@ -1,5 +1,6 @@
 import { useDemoCountdown } from "../../hooks/useDemoCountdown";
 import { formatClockTime } from "../../utils/date";
+import { WarningIcon } from "./StatusIcons";
 
 interface DemoModeBarProps {
   /** Next reset instant, ISO 8601 UTC, from the server (`SiteConfig.demo_next_reset_at`). */
@@ -12,7 +13,7 @@ interface DemoModeBarProps {
  * Normal state uses the mode-indicator tone (`bg-primary/15`), NOT
  * MaintenanceBanner's amber: the visitor opted into the demo, so it is a mode
  * they chose, not an operator-imposed degraded state. From 5 minutes before the
- * reset it flips to the amber degraded-state tone with `⚠` and one fixed
+ * reset it flips to the amber degraded-state tone with a warning icon and one fixed
  * sentence, because at that point it IS about to be imposed on them. See
  * "Hosted demo surfaces" in frontend/CLAUDE.md.
  *
@@ -50,7 +51,7 @@ export function DemoModeBar({ nextResetAt }: DemoModeBarProps) {
           data-state="warning"
           className="bg-warning/10 border-b border-warning/30 px-4 py-2 flex items-center gap-3 text-sm text-warning-on-tint shrink-0"
         >
-          <span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>
+          <WarningIcon />
           <span className="font-medium shrink-0">Demo resets in 5 minutes — you'll be signed out</span>
         </div>
       ) : (

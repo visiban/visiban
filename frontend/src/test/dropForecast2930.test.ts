@@ -226,10 +226,10 @@ describe('summarizeForecast and the pickup clause', () => {
 
 describe('forecastChipLabel', () => {
   it('is short, numbers only, with the hard glyph for hard', () => {
-    expect(forecastChipLabel(t('block'))).toBe('⚠ WIP 5/5')
-    expect(forecastChipLabel(t('hard'))).toBe('⛔ WIP 5/5')
-    expect(forecastChipLabel(t('block', 'weight', { current: 7, limit: 8, cardWeight: 2 }))).toBe('⚠ Weight 9/8')
-    expect(forecastChipLabel(t('block', 'entry', { current: 2, limit: 3 }))).toBe('⚠ 2 unmet')
+    expect(forecastChipLabel(t('block'))).toBe('WIP 5/5')
+    expect(forecastChipLabel(t('hard'))).toBe('WIP 5/5')
+    expect(forecastChipLabel(t('block', 'weight', { current: 7, limit: 8, cardWeight: 2 }))).toBe('Weight 9/8')
+    expect(forecastChipLabel(t('block', 'entry', { current: 2, limit: 3 }))).toBe('2 unmet')
   })
 })
 
@@ -269,7 +269,7 @@ describe('moveRefusalsFor (#2946)', () => {
     const refusals = moveRefusalsFor(full([moving, card(2, 10)]), moving)
     expect(refusals.get(2)?.kind).toBe('wip')
     expect(refusals.get(3)?.kind).toBe('entry')
-    expect(forecastChipLabel(refusals.get(2)!)).toBe('⚠ WIP 1/1')
+    expect(forecastChipLabel(refusals.get(2)!)).toBe('WIP 1/1')
     expect(refusals.has(4)).toBe(false)
     expect(refusals.has(5)).toBe(false)
     expect(refusals.has(1)).toBe(false)

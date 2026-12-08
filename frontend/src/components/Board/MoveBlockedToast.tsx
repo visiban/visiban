@@ -8,6 +8,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import OverrideReasonForm from "./OverrideReasonForm";
 import { entryRequirementCount, hardLimitContainer, isHardLimit, toastBody, toastTitle, type UnmetFields } from "./moveBlockedMessages";
+import { LimitMark } from "../Common/StatusIcons";
 
 interface Props {
   error: MoveBlockedError;
@@ -42,9 +43,9 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   const entryHard = error.code === "entry_requirements_unmet" && error.mode === "hard";
   const hardBlocked = isHardLimit(error.code) || error.code === "permission_denied" || entryHard;
   // maintenance_mode has no override for anyone — a site admin never sees this
-  // toast at all, since their own writes succeed — but it keeps the ⚠ glyph
-  // (matching MaintenanceBanner's amber tone, not permission_denied's ⛔):
-  // per frontend/CLAUDE.md, ⛔ marks the hard WIP blocks (column and, since
+  // toast at all, since their own writes succeed — but it keeps the warning icon
+  // (matching MaintenanceBanner's amber tone, not permission_denied's blocked icon):
+  // per frontend/CLAUDE.md, the blocked icon marks the hard WIP blocks (column and, since
   // #1150, swimlane) and a Hard entry-requirements column (#1923), so the
   // no-override condition and the severity glyph are tracked separately.
   const noOverride = hardBlocked || error.code === "maintenance_mode" || error.code === "move_failed";
@@ -262,7 +263,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       <ModalWrapper
         open={sheetFor === error && reasonFor === null}
         onClose={closeSheet}
-        title={<><span aria-hidden="true" className={`mr-2 ${sheet.hardGlyph ? "text-danger" : "text-warning"}`}>{sheet.hardGlyph ? "⛔" : "⚠"}</span>{sheet.title}</>}
+        title={<><span aria-hidden="true" className={`mr-2 ${sheet.hardGlyph ? "text-danger" : "text-warning"}`}><LimitMark hard={!!sheet.hardGlyph} /></span>{sheet.title}</>}
         maxWidth="max-w-md"
         placement="bottom"
         restoreFocusTo={cardNode}

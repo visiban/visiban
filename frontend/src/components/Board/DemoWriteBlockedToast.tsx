@@ -23,7 +23,7 @@ export const DEMO_TOAST_KEY = "demo-write-blocked";
  * api/client.ts dispatches on a 403 carrying `code: "demo_read_only"`.
  *
  * A `warning` toast in the shared region (frontend/CLAUDE.md § Toasts): fixed
- * title, server `detail` as the body, amber `⚠` like the move refusal, polite
+ * title, server `detail` as the body, amber warning icon like the move refusal, polite
  * (the visitor needs to know, but it must not interrupt). Renders nothing.
  */
 export default function DemoWriteBlockedToast() {

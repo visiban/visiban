@@ -32,7 +32,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
   const ref = useRef<HTMLSpanElement>(null);
   const tipId = useId();
   const [measured, setMeasured] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number; pairTop: number } | null>(null);
 
   const measure = useCallback(() => {
     if (ref.current) setMeasured(measureClipped(ref.current));
@@ -51,7 +51,7 @@ export default function BandFieldReveal({ content, staticClip, always, className
     if (!ref.current) return;
     const r = ref.current.getBoundingClientRect();
     // The pair's left edge; the layout effect below clamps it once the tooltip's real width is known.
-    setCoords({ top: r.bottom + 6, left: r.left });
+    setCoords({ top: r.bottom + 6, left: r.left, pairTop: r.top });
   }, []);
   // The tooltip is `w-max`, so a short one is far narrower than the 320px cap: clamp with its measured
   // width, not the cap, or a short tooltip is pushed away from its pair near the right edge (#2954).
@@ -61,6 +61,12 @@ export default function BandFieldReveal({ content, staticClip, always, className
     if (!tip || !coords) return;
     const w = Math.min(tip.offsetWidth, window.innerWidth - 16);
     tip.style.left = `${Math.max(8, Math.min(coords.left, window.innerWidth - 8 - w))}px`;
+    // #2987: a pair near the viewport bottom (the phone board) flips the tooltip above it, then clamps
+    // so a tall tooltip never leaves the viewport.
+    const h = tip.offsetHeight;
+    let top = coords.top;
+    if (top + h > window.innerHeight - 8) top = coords.pairTop - 6 - h;
+    tip.style.top = `${Math.max(8, Math.min(top, window.innerHeight - 8 - h))}px`;
   }, [coords]);
   // WCAG 1.4.13 hoverable: leaving the trigger closes after a beat, so the pointer can reach the tooltip.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

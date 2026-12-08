@@ -21,6 +21,7 @@ import {
   serializeLensLabels,
   type LensClosedLimit,
 } from "./lensDims";
+import { WarningIcon } from "../../Common/StatusIcons";
 
 interface Props {
   boardId: number;
@@ -410,7 +411,7 @@ function LensErrorState({
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-4">
-      <span className="text-2xl text-fg-faint" aria-hidden="true">⚠</span>
+      <span className="text-fg-faint" aria-hidden="true"><span className="inline-flex scale-150 origin-center"><WarningIcon /></span></span>
       <h3 className="text-fg-tertiary text-sm font-medium">{heading}</h3>
       <div className="flex flex-col items-center gap-1">{body}</div>
       <button

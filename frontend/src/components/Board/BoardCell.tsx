@@ -16,6 +16,7 @@ import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import { getTrackStates, splitCellBySubColumn, stageSubColumns, cardSubColumnIndex, type CardTrackState } from "../../utils/stages";
+import { LimitMark } from "../Common/StatusIcons";
 
 /**
  * The drag in progress, as BoardView sees it (#2945). The cell takes this as a prop instead of
@@ -324,7 +325,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           // drop target, so it needs its own surface to stay legible.
           className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"
         >
-          {blockedBy.mode === "hard" ? "⛔ " : "⚠ "}{trippedLimitLabel(blockedBy)}
+          <LimitMark hard={blockedBy.mode === "hard"} size={12} className="mr-1" />{trippedLimitLabel(blockedBy)}
         </span>
       )}
       {/* Ambient forecast chip (#2930, edge placement #2947): the hover label's pill, shorter text and
@@ -339,7 +340,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           // it never covers a card's corner. 16px tall (12px text, the informational floor) so only the padding and a sliver of the gap are crossed.
           className="absolute left-2 -bottom-2 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0 shadow text-xs leading-4 font-medium text-warning-on-tint pointer-events-none"
         >
-          {forecastChipLabel(forecastAhead)}
+          <LimitMark hard={forecastAhead.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(forecastAhead)}
         </span>
       )}
       {/* Entry criteria drop message (#1101). aria-hidden for the same reason

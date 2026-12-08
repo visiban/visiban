@@ -19,6 +19,7 @@ import { columnStatSentence, columnTooltipLines } from "../../utils/columnToolti
 import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
+import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
 const COMMITMENT_SR_SUFFIX = ", commitment point. Cycle time and age start here.";
@@ -220,10 +221,26 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const refocusExpandRef = useRef(false);
   const refocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current); }, []);
+  // #2986, the mirror: expanding unmounts the strip's Expand button, so focus returns to the expanded
+  // header's control: the collapse chevron (fine pointer) or the column name (coarse, which has no chevron).
+  const collapseButtonRef = useRef<HTMLButtonElement>(null);
+  const nameSpanRef = useRef<HTMLSpanElement>(null);
+  const refocusExpandedRef = useRef(false);
   useEffect(() => {
     if (collapsed && refocusExpandRef.current) expandButtonRef.current?.focus();
     refocusExpandRef.current = false;
+    if (!collapsed && refocusExpandedRef.current) {
+      (collapseButtonRef.current ?? renameTriggerRef.current ?? nameSpanRef.current)?.focus();
+    }
+    refocusExpandedRef.current = false;
   }, [collapsed]);
+  const expandColumn = () => {
+    refocusExpandedRef.current = true;
+    onToggleCollapseRef.current();
+    // Expires like the collapse flag, so a vetoed toggle cannot make a later expand elsewhere steal focus.
+    if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current);
+    refocusTimerRef.current = setTimeout(() => { refocusExpandedRef.current = false; }, 1000);
+  };
   // The flag expires if the parent never collapses, so a later collapse from elsewhere cannot steal focus.
   const collapseColumnRef = useRef<() => void>(() => {});
   const collapseColumn = () => {
@@ -357,7 +374,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         style={style}
         // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
         // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
-        // inside the w-10 strip: the dot, the count and at most one status glyph (over ⚠, else the entry
+        // inside the w-10 strip: the dot, the count and at most one status glyph (the warning icon when over, else the entry
         // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
         // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
         className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
@@ -369,7 +386,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           ref={expandButtonRef}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
-          onClick={onToggleCollapse}
+          onClick={expandColumn}
           title={`${
             overWip
               ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
@@ -408,9 +425,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {isCommitmentPoint ? (
           commitmentButton(true)
         ) : overWip || overWeight ? (
-          <span aria-hidden="true" className="text-xs leading-4 text-warning-on-tint pointer-events-none">⚠</span>
+          <span aria-hidden="true" className="text-warning-on-tint pointer-events-none"><WarningIcon size={12} /></span>
         ) : entryLine ? (
-          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}><EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} /></span>
         ) : atWipLimit ? (
           <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
         ) : null}
@@ -478,6 +495,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           ) : (
           <button type="button"
+            ref={collapseButtonRef}
             onClick={(e) => { e.stopPropagation(); collapseColumn(); }}
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
@@ -539,6 +557,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               // the only keyboard path to the full text for a non-admin.
               <span
                 tabIndex={0}
+                ref={nameSpanRef}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
@@ -562,7 +581,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
-          {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
+          {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 [@media(pointer:coarse)]:shrink [@media(pointer:coarse)]:min-w-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
             <span className="sr-only" data-testid="column-stat-sentence">{statSentence}</span>
@@ -571,12 +590,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-count"
               className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate ${overWip ? "font-semibold text-warning-on-tint" : ""}`}
             >
-              {overWip && (hardWipEnforced ? "⛔ " : "⚠ ")}
+              {overWip && <LimitMark hard={!!hardWipEnforced} size={12} className="mr-1" />}
               {hasLimit ? `${cardCount}/${column.wip_limit}` : cardCount}
             </span>
             {column.weight_limit !== null && (
               <span aria-hidden="true" data-testid="column-weight" className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate [@media(pointer:coarse)]:[flex-shrink:100] ${overWeight ? "font-semibold text-warning-on-tint" : ""}`}>
-                <span className="text-fg-tertiary">·</span> {overWeight && "⚠ "}W {totalWeight}/{column.weight_limit}
+                <span className="text-fg-tertiary">·</span> {overWeight && <WarningIcon size={12} className="mr-1" />}W {totalWeight}/{column.weight_limit}
               </span>
             )}
             {entryLine && (
@@ -591,7 +610,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 data-entry-mode={entryLine.mode}
                 className={`relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`}
               >
-                {MARKER[entryLine.mode].glyph}
+                <EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} />
                 {entryUnmet > 0 && (
                   <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-[9px] font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
                 )}

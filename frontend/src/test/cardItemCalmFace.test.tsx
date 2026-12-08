@@ -178,7 +178,7 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
     // The visible face stays one row with none of these drawn.
     expect(container.querySelectorAll('[data-testid="card-dense-row"]')).toHaveLength(1)
     expect(screen.queryByText('backend')).toBeNull()
-    expect(screen.queryByText(/✓/)).toBeNull()
+    expect(document.querySelector('[data-status-icon="check"]')).toBeNull()
   })
 
   it('Dense keeps the due date in words on a stale card: only an overdue or due-soon status carries it', () => {
@@ -243,7 +243,7 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
   it('Standard gives the checklist and attachment emoji chips words, and hides the emoji from assistive tech', () => {
     const { container } = render(<CardItem card={makeCard()} density="standard" />)
     const checklist = container.querySelector('[title="2/5 checklist items"]') as HTMLElement
-    expect(checklist.querySelector('[aria-hidden="true"]')?.textContent).toBe('✓2/5')
+    expect(checklist.querySelector('[aria-hidden="true"]')?.textContent).toBe('2/5')
     expect(checklist.querySelector('.sr-only')?.textContent).toBe('Checklist 2 of 5')
     const attachments = container.querySelector('[title="3 files"]') as HTMLElement
     expect(attachments.querySelector('[aria-hidden="true"]')?.textContent).toBe('📎3')

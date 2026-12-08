@@ -4273,7 +4273,7 @@ describe('BoardView', () => {
       // The action it warns about points at the list (#2836).
       const list = screen.getByTestId('delete-column-reapplied-requirements')
       expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('aria-describedby', list.id)
-      expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
+      expect(list.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     })
 
     it('does not warn when the field set scopes the requirement away from the marked lane (#2836)', () => {

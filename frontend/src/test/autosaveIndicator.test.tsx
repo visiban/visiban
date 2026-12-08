@@ -24,7 +24,7 @@ describe('AutosaveIndicator', () => {
   it('shows check and Saved text in saved state', () => {
     render(<AutosaveIndicator status="saved" />)
     expect(screen.getByText('Saved')).toBeInTheDocument()
-    expect(screen.getByText('✓')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="check"]')).not.toBeNull()
   })
 
   it('shows error glyph and Couldn\'t save in error state', () => {

@@ -1,3 +1,5 @@
+import { WarningIcon } from "./StatusIcons";
+
 interface MaintenanceBannerProps {
   /** The operator's notice. The server guarantees this is non-empty whenever
    *  maintenance mode is active, substituting its own default for a blank
@@ -32,7 +34,7 @@ export function MaintenanceBanner({ message, isSiteAdmin }: MaintenanceBannerPro
       {/* The canonical amber-severity glyph, same as ColumnHeader,
           MoveBlockedToast and LensProvenanceBanner. A bespoke SVG triangle
           here would give the app two different renderings of one meaning. */}
-      <span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>
+      <WarningIcon />
       <span className="font-medium shrink-0">Maintenance mode is active.</span>
       {/* #2747: the notice wraps, so touch and phone users can read all of it. */}
       <span className="break-words min-w-0 flex-1" title={message}>

@@ -176,6 +176,7 @@ import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
 import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
+import { WarningIcon } from "../Common/StatusIcons";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -5720,7 +5721,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             {reapplied.length > 0 && (
               <ul id="delete-column-reapplied-list" data-testid="delete-column-reapplied-requirements" className="mb-1 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
                 {reapplied.map((w) => (
-                  <li key={w.fieldId} className="flex gap-2"><span aria-hidden="true" className="shrink-0">⚠</span><span>{reappliedRequirementLine(w)}</span></li>
+                  <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span>{reappliedRequirementLine(w)}</span></li>
                 ))}
               </ul>
             )}

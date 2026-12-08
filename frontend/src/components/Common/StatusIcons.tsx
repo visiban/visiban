@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+
+/**
+ * The status marks of the UI chrome as inline SVG (#2932): blocked, warning, check. One component per
+ * meaning, never a `⛔` / `⚠` / `✓` text glyph: the character's weight, baseline, size and even its
+ * color (emoji presentation) change with the OS and font, which the one-platform visual baselines
+ * cannot see. Hand-drawn stroke paths on `currentColor` in a 16 unit box, drawn at 16px or 12px.
+ *
+ * Decorative by default (`aria-hidden`): the status is always also in the adjacent text or the
+ * control's accessible name (frontend/ui-conventions § Decorative glyphs). Pass `label` only for a
+ * glyph that stands alone and carries the meaning; it becomes `role="img"` with that name.
+ */
+export type StatusIconSize = 12 | 16;
+
+interface IconProps {
+  size?: StatusIconSize;
+  className?: string;
+  label?: string;
+}
+
+function Svg({ size = 16, className = "", label, name, children }: IconProps & { name: string; children: ReactNode }) {
+  const a11y = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`${size === 12 ? "w-3 h-3" : "w-4 h-4"} inline-block align-[-0.125em] shrink-0 ${className}`.trim()}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+      data-status-icon={name}
+      {...a11y}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A hard block: a circle barred through (the "no entry" shape, replacing `⛔`). Distinct from the toast's octagon-with-an-x. */
+export function BlockedIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="blocked">
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M4.5 8h7" />
+    </Svg>
+  );
+}
+
+/** A warning: a triangle with an exclamation mark (replacing `⚠`). */
+export function WarningIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="warning">
+      <path d="M8 1.75 14.5 13.25H1.5z" />
+      <path d="M8 6.25v3.25M8 11.4v.1" />
+    </Svg>
+  );
+}
+
+/** A check mark (replacing `✓`). */
+export function CheckIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="check">
+      <path d="m3 8.5 3.25 3.25L13 4.75" />
+    </Svg>
+  );
+}
+
+/** The mark for a limit refusal: hard is the barred circle, anything else the warning triangle. */
+export function LimitMark({ hard, ...rest }: IconProps & { hard: boolean }) {
+  return hard ? <BlockedIcon {...rest} /> : <WarningIcon {...rest} />;
+}
+
+/** The entry-requirement enforcement marker: warn and hard are SVG; `block` keeps its padlock text glyph (out of #2932's scope). */
+export function EntryModeGlyph({ mode, glyph, ...rest }: IconProps & { mode: string; glyph?: string }) {
+  if (mode === "warn") return <WarningIcon {...rest} />;
+  if (mode === "hard") return <BlockedIcon {...rest} />;
+  return <>{glyph}</>;
+}

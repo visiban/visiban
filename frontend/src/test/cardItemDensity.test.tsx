@@ -148,7 +148,7 @@ describe('CardItem — card_density (#961)', () => {
     it('keeps the assignee avatar and checklist on the face', () => {
       render(<CardItem card={makeCard()} density="comfortable" />)
       expect(screen.getByTestId('avatar')).toBeInTheDocument()
-      expect(screen.getByText('✓2/5')).toBeInTheDocument()
+      expect(screen.getByText('2/5')).toBeInTheDocument()
     })
   })
 

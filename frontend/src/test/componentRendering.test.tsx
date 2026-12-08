@@ -313,14 +313,14 @@ describe('CardItem', () => {
   // #1844: the metadata row rescopes its text tokens to on-tint values on every tinted stage.
   it.each([8, 21, 35, 56])('a card idle %i days scopes its metadata row to on-tint text', (days) => {
     renderAged(days, { checklist_total: 2, checklist_done: 1 })
-    expect(screen.getByText('✓1/2').closest('.card-aging-meta')).not.toBeNull()
+    expect(screen.getByText('1/2').closest('.card-aging-meta')).not.toBeNull()
   })
 
   it('an untinted card and a done-column card keep the plain metadata tokens', () => {
     renderAged(1, { checklist_total: 2, checklist_done: 1 })
-    expect(screen.getByText('✓1/2').closest('.card-aging-meta')).toBeNull()
+    expect(screen.getByText('1/2').closest('.card-aging-meta')).toBeNull()
     renderAged(56, { checklist_total: 3, checklist_done: 1 }, 'comfortable', true)
-    expect(screen.getByText('✓1/3').closest('.card-aging-meta')).toBeNull()
+    expect(screen.getByText('1/3').closest('.card-aging-meta')).toBeNull()
   })
 
   it('a compact tinted card scopes its metadata row too', () => {
@@ -627,7 +627,7 @@ describe('ColumnHeader', () => {
     renderHeader({ wip_limit: 6 }, cardsOf(8))
     const count = screen.getByTestId('column-count')
     // #2926: the marker and the warning tone on the line; "over" in the sentence and the tooltip.
-    expect(count.textContent).toBe('⚠ 8/6')
+    expect(count.textContent).toBe('8/6')
     expect(count).toHaveClass('text-warning-on-tint')
     expect(screen.getByTestId('column-stat-sentence').textContent).toBe('8 of 6 cards, over WIP limit')
     const fill = screen.getByTestId('column-meter-fill')
@@ -638,7 +638,7 @@ describe('ColumnHeader', () => {
 
   it('over limit with a hard limit keeps the no-override reason and the glyph', () => {
     renderHeader({ wip_limit: 2 }, cardsOf(3), { hardWipEnforced: true })
-    expect(screen.getByTestId('column-count').textContent).toBe('⛔ 3/2')
+    expect(screen.getByTestId('column-count').textContent).toBe('3/2')
     expect(screen.getByTestId('column-stat-sentence').textContent).toBe('3 of 2 cards, over hard WIP limit')
   })
 
@@ -651,7 +651,7 @@ describe('ColumnHeader', () => {
   it('shows the weight budget in warning text when over weight, alongside the count', () => {
     renderHeader({ weight_limit: 10, wip_limit: 5 }, cardsOf(2, 7))
     const w = screen.getByTestId('column-weight')
-    expect(w.textContent).toBe('· ⚠ W 14/10')
+    expect(w.textContent).toBe('· W 14/10')
     expect(w).toHaveClass('text-warning-on-tint')
     expect(screen.getByTestId('column-count').textContent).toBe('2/5')
     expect(screen.getByTestId('column-stat-sentence').textContent).toBe('2 of 5 cards, weight 14 of 10, over weight budget')
@@ -994,7 +994,7 @@ describe('ColumnHeader', () => {
       />,
     )
     expect(screen.getByTitle('Expand "Review" · Over WIP limit (3/2)')).toBeInTheDocument()
-    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
   })
 
   it('collapsed at WIP limit: no warning glyph when cardCount === wip_limit', () => {
@@ -1012,7 +1012,7 @@ describe('ColumnHeader', () => {
       />,
     )
     expect(screen.getByTitle('Expand "Review"')).toBeInTheDocument()
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('collapsed no WIP limit: no warning glyph when wip_limit is null', () => {
@@ -1029,7 +1029,7 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('collapsed over-weight (not over WIP): shows amber glyph and weight title', () => {
@@ -1046,7 +1046,7 @@ describe('ColumnHeader', () => {
       />,
     )
     expect(screen.getByTitle('Expand "Review" · Over weight limit (8/5)')).toBeInTheDocument()
-    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
   })
 
   it('collapsed wip_limit=0: no warning glyph (0 treated as no limit)', () => {
@@ -1063,7 +1063,7 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   // #1240 — the collapse button's only content is the glyph "◀"; it must carry

@@ -23,6 +23,7 @@ import {
   type LaneSort,
   type LaneSortOption,
 } from "../../utils/laneSort";
+import { CheckIcon } from "../Common/StatusIcons";
 
 /** Up to this many fields show as a plain list; more collapse to a searchable picker. */
 export const LANE_SORT_PLAIN_LIST_MAX = 8;
@@ -638,7 +639,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(o.key); } }}
                   className={`flex items-center gap-2 px-2 min-h-8 max-sm:min-h-11 rounded cursor-pointer hover:bg-surface-hover ${o.key === activeKey ? "bg-surface-hover ring-1 ring-primary-emphasis" : ""} ${current === o.key ? "font-medium text-fg" : "text-fg-secondary"}`}
                 >
-                  <span aria-hidden="true" className="w-3">{current === o.key ? "✓" : ""}</span>
+                  <span aria-hidden="true" className="w-3">{current === o.key ? <CheckIcon size={12} /> : null}</span>
                   <span>{o.label}</span>
                   {current === o.key && <span className="sr-only">, selected</span>}
                   {o.hint && <span className="text-xs text-fg-tertiary">{o.hint}</span>}

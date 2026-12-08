@@ -178,14 +178,13 @@ export function cardPickupSentence(title: string, clause: string): string {
 
 /**
  * The ambient chip: short, numbers only and no name (the hover label names
- * the column or lane), so it fits a narrow cell: `⚠ WIP 5/5`, `⚠ Weight 9/8`,
- * `⚠ 2 unmet`, `⛔` for a hard limit.
+ * the column or lane), so it fits a narrow cell: `WIP 5/5`, `Weight 9/8`, `2 unmet`.
+ * The mode mark (blocked for hard, warning otherwise) is drawn by the caller as a `LimitMark` SVG (#2932).
  */
 export function forecastChipLabel(t: TrippedLimit): string {
-  const glyph = t.mode === "hard" ? "⛔" : "⚠";
-  if (t.kind === "entry") return `${glyph} ${t.current} unmet`;
-  if (t.kind === "wip") return `${glyph} WIP ${t.current}/${t.limit}`;
-  return `${glyph} Weight ${t.current + t.cardWeight}/${t.limit}`;
+  if (t.kind === "entry") return `${t.current} unmet`;
+  if (t.kind === "wip") return `WIP ${t.current}/${t.limit}`;
+  return `Weight ${t.current + t.cardWeight}/${t.limit}`;
 }
 
 /** The columns and lanes the grid draws with cells (#2905's drawn rule): not hidden, not collapsed. */

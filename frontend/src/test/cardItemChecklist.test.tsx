@@ -68,7 +68,7 @@ describe('CardItem checklist suffix (#445)', () => {
     expect(suffix).toHaveAttribute('title', '1 overdue checklist item')
     // The glyph is decorative; assistive tech reads the sr-only sentence.
     expect(within(suffix).getByText('1 overdue checklist item')).toHaveClass('sr-only')
-    expect(screen.getByText('✓3/7')).toBeInTheDocument()
+    expect(screen.getByText('3/7')).toBeInTheDocument()
   })
 
   it('renders the mine suffix when nothing is overdue', () => {

@@ -291,8 +291,8 @@ describe('MoveBlockedToast — hard-block variant', () => {
     const { container } = renderToast(
       <MoveBlockedToast error={hardBlockError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
     )
-    expect(container.textContent).toContain('⛔')
-    expect(container.textContent).not.toContain('⚠')
+    expect(container.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
+    expect(container.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('renders hard-block title "Column at capacity — no exceptions"', () => {
@@ -384,8 +384,8 @@ describe('MoveBlockedToast — permission_denied variant', () => {
     const { container } = renderToast(
       <MoveBlockedToast error={permissionDeniedError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
     )
-    expect(container.textContent).toContain('⛔')
-    expect(container.textContent).not.toContain('⚠')
+    expect(container.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
+    expect(container.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('toast retains amber border (permission_denied uses same styling as other blocks)', () => {
@@ -480,8 +480,8 @@ describe('MoveBlockedToast — maintenance mode (#783)', () => {
         onDismiss={vi.fn()}
       />
     )
-    expect(container.textContent).toContain('⚠')
-    expect(container.textContent).not.toContain('⛔')
+    expect(container.querySelector('[data-status-icon="warning"]')).not.toBeNull()
+    expect(container.querySelector('[data-status-icon="blocked"]')).toBeNull()
   })
 
   it('is still dismissible', () => {
@@ -570,14 +570,14 @@ describe('MoveBlockedToast — swimlane limits (#1150)', () => {
     renderToast(<MoveBlockedToast error={laneSoft} eligibility={ADMIN_OVERRIDE} onForce={onForce} onDismiss={vi.fn()} />)
     expect(toast().getByText(/WIP limit reached/)).toBeInTheDocument()
     expect(toast().getByText(/Swimlane "Payouts" is at its limit of 5 cards \(5 active\)\./)).toBeInTheDocument()
-    expect(toast().getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     await userEvent.click(toast().getByRole('button', { name: /Move anyway/ }))
     expect(onForce).toHaveBeenCalledOnce()
   })
 
   it('treats a hard row block like a hard column block: ⛔, no override, a row hint', () => {
     renderToast(<MoveBlockedToast error={laneHard} eligibility={ADMIN_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />)
-    expect(toast().getByText('⛔')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(toast().getByText(/Swimlane at capacity — no exceptions/)).toBeInTheDocument()
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
     expect(toast().getByText('To unblock, move a card out of Identity, or ask an admin to raise the WIP limit.')).toBeInTheDocument()

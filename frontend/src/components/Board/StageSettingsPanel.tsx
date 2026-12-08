@@ -5,6 +5,7 @@ import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updat
 import { cardSubColumnIndex, stageSubColumns } from "../../utils/stages";
 import HelpLink from "../Common/HelpLink";
 import { NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, reappliedRequirementLine, requirementsReappliedByTrackRemoval, stageErrorMessage } from "../../utils/stageSettings";
+import { WarningIcon } from "../Common/StatusIcons";
 
 /**
  * Stage settings (#2278, spec § Stage settings): sub-columns in order, tracks
@@ -485,7 +486,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           {reapplied.length > 0 && (
             <ul id={reappliedId} data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
               {reapplied.map((w) => (
-                <li key={w.fieldId} className="flex gap-2"><span aria-hidden="true" className="shrink-0">⚠</span><span>{reappliedRequirementLine(w)}</span></li>
+                <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span>{reappliedRequirementLine(w)}</span></li>
               ))}
             </ul>
           )}

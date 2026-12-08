@@ -100,7 +100,7 @@ Each header is a panel tinted with the column color: color dot, name (one line, 
 | No limit | "2 cards" | none |
 | Under limit | "2 / 4" | column color, proportional |
 | At limit | "4 / 4" | column color, full |
-| Over limit | "8 / 6 over" in warning text (since #2926: `8/6` with a ⚠ marker; "over" is in the tooltip) | warning color, full |
+| Over limit | "8 / 6 over" in warning text (since #2926: `8/6` with a a warning icon marker; "over" is in the tooltip) | warning color, full |
 | Split stage | "8 / 8", then one row of sub-columns aligned to the lane's sub-column dividers (dashed, `border-line-boundary`). Each shows its name (bold, wraps to two lines) above its count. Working sub-columns show the bare count, and the last shows "N waiting" | as above |
 
 Headers stay visible when the board scrolls vertically.

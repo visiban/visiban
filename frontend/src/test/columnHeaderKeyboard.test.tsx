@@ -436,7 +436,7 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
     expect(screen.getByTestId('collapsed-at-limit-glyph')).toHaveTextContent('=')
     expect(screen.getByTestId('collapsed-column-count')).toHaveClass('text-fg')
     expect(screen.getByRole('button', { name: 'Expand Backlog, at WIP limit (2/2)' })).toHaveAttribute('title', 'Expand "Backlog" · At WIP limit (2/2)')
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
   it('shows nothing extra when the setting is off, under the limit, or without a limit', () => {
     const { unmount } = render(<ColumnHeader column={limited} cards={cardsOf(2)} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
@@ -448,7 +448,7 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
   it('keeps the warning treatment, not the calm cue, when over the limit', () => {
     renderHeader({ collapsed: true, column: limited, cards: cardsOf(3), showWipAtLimit: true })
     expect(screen.queryByTestId('collapsed-at-limit-glyph')).not.toBeInTheDocument()
-    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
   })
   it('puts the state in the accessible name: at, over WIP, over weight, and plain when off or absent', () => {
     const name = (over: Parameters<typeof renderHeader>[0]) => {
