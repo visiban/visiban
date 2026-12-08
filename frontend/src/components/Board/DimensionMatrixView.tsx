@@ -471,8 +471,8 @@ function DimensionHeader({ def, entry, counts, busy, active, sortBy, onSort, onS
     <div role="columnheader" aria-label={`${def.name}. ${entry}${counts ? `. ${countsLine(counts)}` : ""}`} className="px-3 py-2 border-r border-line-subtle text-sm" data-testid={`matrix-header-${def.id}`}>
       <div className="flex items-start gap-1">
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-fg truncate">{def.name}</p>
-          <p className="text-xs text-fg-secondary truncate">{entry}</p>
+          <p className="font-semibold text-fg break-words">{def.name}</p>
+          <p className="text-xs text-fg-secondary break-words">{entry}</p>
         </div>
         <button
           type="button"
@@ -544,8 +544,8 @@ const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focus
         onClick={() => onOpen(rowIndex, 0)}
         className="sticky left-0 z-10 bg-surface px-3 py-2 border-r border-line cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
-        <p className="text-sm font-medium text-fg truncate">{row.title}</p>
-        <p className="text-xs text-fg-secondary flex items-center gap-2 truncate">
+        <p className="text-sm font-medium text-fg break-words">{row.title}</p>
+        <p className="text-xs text-fg-secondary flex items-center gap-2 flex-wrap">
           <span>{columnName(row.column)}</span>
           {row.assignee != null && ownerInitials(row.assignee) && <span aria-label={`Assignee ${ownerName(row.assignee)}`}>{ownerInitials(row.assignee)}</span>}
           {row.child_count != null && row.child_count > 0 && <span>{row.child_count} {row.child_count === 1 ? "child" : "children"}</span>}
@@ -628,9 +628,9 @@ const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, thresho
       className={`m-0.5 rounded px-2.5 py-1.5 ${CELL_LOOK[cell.resolution]} ${focusCls}`}
       style={cell.resolution === "not_applicable" ? NA_STRIPES : undefined}
     >
-      <p className={`flex items-center gap-1.5 text-sm truncate ${cell.resolution === "open" ? "font-semibold text-fg" : muted ? "text-fg-muted" : "text-fg-secondary"}`}>
+      <p className={`flex items-center gap-1.5 text-sm flex-wrap ${cell.resolution === "open" ? "font-semibold text-fg" : muted ? "text-fg-muted" : "text-fg-secondary"}`}>
         <ResolutionMark res={cell.resolution} />
-        <span className="truncate">{cellStateName(cell)}</span>
+        <span className="min-w-0 break-words">{cellStateName(cell)}</span>
         {lock && <LockIcon />}
       </p>
       <p className="text-xs flex items-center gap-2 mt-0.5">

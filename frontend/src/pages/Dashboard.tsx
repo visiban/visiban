@@ -322,9 +322,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             onClick={() => navigate(`/boards/${b.id}`)}
             className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            <span className="block truncate text-sm font-medium text-fg">{b.name}</span>
-            {group && <span className="block truncate text-xs text-fg-tertiary">{group}</span>}
-            {b.description && <span className="block truncate text-xs text-fg-tertiary max-sm:hidden">{b.description}</span>}
+            <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
+            {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
+            {b.description && <span className="block break-words text-xs text-fg-tertiary max-sm:hidden">{b.description}</span>}
             {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
           </button>
           <SignalsText board={b} className="max-sm:hidden shrink-0 text-xs" />
@@ -410,7 +410,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                   onClick={() => navigate(`/groups/${g.id}`)}
                   className="w-full text-left rounded-lg border border-line bg-canvas px-3 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  <span className="block truncate text-sm font-medium text-fg">{g.name}</span>
+                  <span className="block break-words text-sm font-medium text-fg">{g.name}</span>
                   <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-fg-secondary">
                     <span>
                       {g.board_count} {g.board_count === 1 ? "board" : "boards"} · {g.member_count} {g.member_count === 1 ? "member" : "members"}
@@ -448,7 +448,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                   {/* Severity, not health status: decorative, the meta line carries the words. */}
                   <span aria-hidden="true" data-severity={a.severity} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "danger" ? "bg-danger" : "bg-warning"}`} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-fg">{a.name}</span>
+                    <span className="block break-words text-sm font-medium text-fg">{a.name}</span>
                     <span className="block text-xs text-fg-secondary">{a.meta}</span>
                   </span>
                 </button>
@@ -524,8 +524,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                     >
                       <span className="flex items-start justify-between gap-2">
                         <span className="min-w-0">
-                          <span className="block truncate text-xs text-fg-tertiary">{b.group_name ?? entry.groupAncestors?.[0] ?? "Personal"}</span>
-                          <span className="block truncate text-sm font-medium text-fg">{b.name}</span>
+                          <span className="block break-words text-xs text-fg-tertiary">{b.group_name ?? entry.groupAncestors?.[0] ?? "Personal"}</span>
+                          <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
                         </span>
                         <BoardStatusPill board={b} />
                       </span>
