@@ -13,7 +13,7 @@ interface DemoModeBarProps {
  * Normal state uses the mode-indicator tone (`bg-primary/15`), NOT
  * MaintenanceBanner's amber: the visitor opted into the demo, so it is a mode
  * they chose, not an operator-imposed degraded state. From 5 minutes before the
- * reset it flips to the amber degraded-state tone with `⚠` and one fixed
+ * reset it flips to the amber degraded-state tone with a warning icon and one fixed
  * sentence, because at that point it IS about to be imposed on them. See
  * "Hosted demo surfaces" in frontend/CLAUDE.md.
  *

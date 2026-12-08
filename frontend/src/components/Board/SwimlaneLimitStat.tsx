@@ -27,7 +27,7 @@ export default function SwimlaneLimitStat({ swimlane, usage, reading, hard, show
   let tone: string;
   let title: string;
   if (state === "overWip") {
-    // ⛔ only for a hard lane, as on the column header: no override possible.
+    // The blocked icon only for a hard lane, as on the column header: no override possible.
     text = <>{hard && <BlockedIcon size={12} className="mr-1" />}{numbers} over</>;
     tone = "text-warning-on-tint";
     title = hard ? "Over the swimlane's hard WIP limit — no override possible" : "Over the swimlane's WIP limit";

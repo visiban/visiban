@@ -134,7 +134,7 @@ By default, WIP limit enforcement is "soft": board admins can bypass a full colu
 - Moving a card into a column at or over its WIP limit, creating a card in it, and restoring an archived card into it are blocked for **all roles**, including board admins and site admins.
 - The `?force=true` query parameter is ignored. There is no bypass.
 - The API returns a `409` error with `code: "wip_hard_blocked"`.
-- The toast indicator uses a `⛔` icon instead of `⚠` to distinguish hard blocks from soft blocks.
+- The toast indicator uses a blocked icon instead of a warning icon to distinguish hard blocks from soft blocks.
 
 Hard enforcement is **off by default**. Enable it in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**. Toggling it on requires an inline confirmation step because the change takes effect immediately and applies board-wide.
 

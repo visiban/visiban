@@ -125,7 +125,7 @@ Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
 |---|---|
 | Under the limit | `WIP 4 / 6` |
 | At the limit | `WIP 5 / 5 · at limit`, only when the board's **Show at-limit WIP indicator** setting is on; otherwise the line reads `WIP 5 / 5` |
-| Over the WIP limit | `WIP 5 / 4 over` in warning (orange) text, like an over-limit column header (`⛔ WIP 5 / 4 over` when the row is in hard mode) |
+| Over the WIP limit | `WIP 5 / 4 over` in warning (orange) text, like an over-limit column header (a blocked icon before `WIP 5 / 4 over` when the row is in hard mode) |
 | Over the weight limit | `Weight 18 / 12 over` in warning text |
 
 The words carry the state. A collapsed row hides the calm states but keeps the two over-limit ones.
@@ -158,7 +158,7 @@ To choose the field, a board admin opens **Board settings → Rules & limits →
 
 The lane's own WIP limit is set in **Edit Swimlane** (see [Swimlane limits](#swimlane-limits) above); the rollup does not affect limits or moves.
 
-**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a column of this row that does not count, or by being created or restored there. Moving a card between two counted columns of the same row never trips the row's limit. While you drag a card over a cell whose column or row is full, the cell turns amber with a dashed edge and names the limit (for example `⚠ WIP limit 5/5 · Payouts`). With the keyboard, the screen reader announcement for each cell includes the same verdict. If you drop anyway, the move is refused with the same toast as a column limit, naming the row; when a column limit and a row limit both trip, the toast names both. Board admins get **Move anyway (admin override)** for a soft limit (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves), never for a hard one.
+**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a column of this row that does not count, or by being created or restored there. Moving a card between two counted columns of the same row never trips the row's limit. While you drag a card over a cell whose column or row is full, the cell turns amber with a dashed edge and names the limit (for example a warning icon and "WIP limit 5/5 · Payouts"). With the keyboard, the screen reader announcement for each cell includes the same verdict. If you drop anyway, the move is refused with the same toast as a column limit, naming the row; when a column limit and a row limit both trip, the toast names both. Board admins get **Move anyway (admin override)** for a soft limit (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves), never for a hard one.
 
 Board import restores row limits as exported and does not check them, as with column limits.
 

@@ -45,7 +45,7 @@ const GLYPH_TONE: Record<ToastVariant, string> = {
 };
 
 /**
- * The `danger` glyph: an octagon with an ×. Not `⛔` (reserved for hard WIP
+ * The `danger` glyph: an octagon with an ×. Not the blocked icon (reserved for hard WIP
  * blocks) and not `⊘` (the card blocked signal).
  */
 function DangerGlyph() {
@@ -63,7 +63,7 @@ export function ToastGlyph({ variant, hard = false }: { variant: ToastVariant; h
     case "success": glyph = <CheckIcon />; break;
     case "info": glyph = "ℹ"; break;
     case "danger": glyph = <DangerGlyph />; break;
-    // ⛔ only for a hard limit on `blocked`, as § Move-blocked toast reserves it.
+    // The blocked icon only for a hard limit on `blocked`, as § Move-blocked toast reserves it.
     case "blocked": glyph = <LimitMark hard={hard} />; break;
     default: glyph = <WarningIcon />;
   }

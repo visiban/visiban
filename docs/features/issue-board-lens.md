@@ -234,7 +234,7 @@ GitLab public repositories are read anonymously and need no linked account.
 
 By default the lens loads at most **300 issues** per refresh (three pages of 100). When a repository has more, the provenance banner shows a warning:
 
-> ⚠ Showing first 300 open issues
+> (warning icon) Showing first 300 open issues
 
 The cap then counts open issues only, because closed issues are loaded separately (see the **Closed** filter above). With **Closed: All**, open and closed issues share the cap and the warning reads "Showing first 300 issues". With a filter active it reads "Showing first N matching open issues — more match beyond the fetch limit" instead ("matching issues" with **Closed: All**, or when a **State** filter is set).
 

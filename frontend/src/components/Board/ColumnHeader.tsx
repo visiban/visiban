@@ -374,7 +374,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         style={style}
         // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
         // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
-        // inside the w-10 strip: the dot, the count and at most one status glyph (over ⚠, else the entry
+        // inside the w-10 strip: the dot, the count and at most one status glyph (the warning icon when over, else the entry
         // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
         // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
         className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
@@ -581,7 +581,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
-          {/* Stats (#2926): `12`, `13/23`, `⚠ 8/6`, `⛔ 8/6`, then ` · W 45/81`, then an entry marker. They never
+          {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 [@media(pointer:coarse)]:shrink [@media(pointer:coarse)]:min-w-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
             <span className="sr-only" data-testid="column-stat-sentence">{statSentence}</span>
