@@ -44,6 +44,21 @@ data:
         default upgrade;
         ''      close;
     }
+    {{- if .Values.backend.analyticsProcess.enabled }}
+
+    # The board analytics location's upstream (#2881). The analytics container
+    # (port 8001) is the primary; the main process is a backup that serves
+    # analytics only while 8001 refuses connections. That covers the windows
+    # when no backend pod has the analytics port yet: a 1.2 -> 1.3 upgrade
+    # restarts these frontend pods (the checksum annotation) before the new
+    # backend pods are up, as does turning analyticsProcess back on, and an
+    # analytics container restart. A refused connection is an `error` under
+    # nginx's default proxy_next_upstream, so nginx retries it on the backup.
+    upstream visiban_analytics {
+        server {{ include "visiban.fullname" . }}-backend:8001;
+        server {{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }} backup;
+    }
+    {{- end }}
 
     server {
         # Non-privileged port — the frontend container runs as a non-root
@@ -96,14 +111,15 @@ data:
 
         {{- if .Values.backend.analyticsProcess.enabled }}
         # Board analytics (the gated replays) go to the analytics container
-        # (port 8001 of the backend pod), so a CPU-heavy replay cannot slow the
+        # (port 8001 of the backend pod, falling back to the main process while
+        # it is not up: the visiban_analytics upstream above), so a CPU-heavy replay cannot slow the
         # interactive requests /api/ serves. A regex location wins over the
         # /api/ prefix whatever its position. The directives copy /api/ exactly
         # (backend/boards/tests/test_analytics_process_routing_2881.py pins
         # that), and the regex is ANALYTICS_PROCESS_PATH_REGEX in
         # boards/services/analytics_admission.py.
         location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
-            proxy_pass http://{{ include "visiban.fullname" . }}-backend:8001;
+            proxy_pass http://visiban_analytics;
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

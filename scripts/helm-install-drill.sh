@@ -502,6 +502,60 @@ except urllib.error.URLError:
 ok "metrics/overview/ served by the analytics container, metrics/parents/ by the backend container; analytics container serves /admin/login/"
 
 # ---------------------------------------------------------------------------
+step "3d. Board analytics fall back to the backend container while the analytics container is down"
+# ---------------------------------------------------------------------------
+# On a 1.2 -> 1.3 upgrade the frontend pods restart (the nginx checksum) before
+# any backend pod has the analytics port, and the analytics container can
+# restart on its own. nginx's visiban_analytics upstream keeps the main
+# process as a backup for exactly those windows, so analytics is served
+# instead of a 502. Stop the analytics container (SIGTERM to its daphne;
+# the kubelet restarts it), probe metrics/overview/ while it is down, and
+# expect the backend container to have served it. Same unauthenticated,
+# console-log detection as 3c. Then wait for the restart and expect the
+# analytics container to take the route back.
+kubectl -n "$NAMESPACE" exec "$BACKEND_POD" -c analytics -- \
+  python3 -c 'import os, signal; os.kill(1, signal.SIGTERM)' >/dev/null 2>&1 || true
+FALLBACK_SERVED=""
+FALLBACK_502=""
+for attempt in $(seq 1 20); do
+  probe_id="$(( ANALYTICS_ID + 10 + attempt ))"
+  out="$(kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
+    wget -q -O /dev/null --header "Host: drill.visiban.local" \
+    "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" 2>&1 || true)"
+  grep -q " 502 " <<< "$out" && FALLBACK_502="$probe_id"
+  if kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 \
+      | grep -q "/api/v1/boards/$probe_id/metrics/overview/"; then
+    FALLBACK_SERVED="$probe_id"
+    break
+  fi
+  sleep 0.5
+done
+[ -z "$FALLBACK_502" ] \
+  || die "metrics/overview/ (board $FALLBACK_502) answered 502 while the analytics container was down — the nginx visiban_analytics upstream has no main-process backup"
+[ -n "$FALLBACK_SERVED" ] \
+  || die "no metrics/overview/ probe reached the backend container while the analytics container was down — the main-process fallback is not wired"
+kubectl -n "$NAMESPACE" wait --for=condition=Ready "pod/$BACKEND_POD" --timeout=180s >/dev/null \
+  || die "the backend pod did not become Ready again after the analytics container restart"
+BACK_ON_ANALYTICS=""
+# nginx marks the primary down for fail_timeout (10s) after the refused
+# connection, so retry for a while before calling the route lost.
+for attempt in $(seq 1 15); do
+  probe_id="$(( ANALYTICS_ID + 40 + attempt ))"
+  kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
+    wget -q -O /dev/null --header "Host: drill.visiban.local" \
+    "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" >/dev/null 2>&1 || true
+  if kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 \
+      | grep -q "/api/v1/boards/$probe_id/metrics/overview/"; then
+    BACK_ON_ANALYTICS="$probe_id"
+    break
+  fi
+  sleep 2
+done
+[ -n "$BACK_ON_ANALYTICS" ] \
+  || die "after the analytics container restarted, metrics/overview/ never reached it again — the backup took the route for good"
+ok "while the analytics container was down metrics/overview/ was served by the backend container (no 502); after its restart the analytics container serves it again"
+
+# ---------------------------------------------------------------------------
 step "4. NEGATIVE: the placeholder SECRET_KEY guard fails closed"
 # ---------------------------------------------------------------------------
 # Two guards claim to reject it: templates/_validate.tpl at render time and

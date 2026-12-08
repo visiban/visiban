@@ -138,7 +138,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 **Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
 
-**Turning it off on a running Helm release** is briefly visible: applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep sending analytics requests to port 8001 (502/504) until the checksum-triggered frontend rollout replaces them.
+**Turning it off on a running Helm release** is briefly visible: applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them. The chart's nginx keeps the main process as a backup for the analytics route, so those requests fall back to it, but where the cluster drops rather than refuses connections to the removed port, some of them first wait out nginx's 60-second connect timeout. The same backup serves analytics while no backend pod has the analytics container yet (a 1.2 to 1.3 upgrade) and while the `analytics` container restarts.
 
 **Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled` and `backend.analyticsProcess.resources` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period.
 

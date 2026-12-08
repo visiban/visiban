@@ -446,8 +446,14 @@ check_nginx_upstream() {
     return
   fi
 
-  local hosts bad=0 count=0
-  hosts="$(grep -oE 'proxy_pass[[:space:]]+http://[^:;]+' <<< "$conf" | awk '{print $2}' | sed 's|http://||' | sort -u)"
+  # A proxy_pass naming an `upstream` block defined in this config (the
+  # analytics location's visiban_analytics, #2881) is not a host: the
+  # block's own `server <host>:<port>` lines are, and are checked instead.
+  local hosts upstreams bad=0 count=0
+  upstreams="$(grep -oE '^[[:space:]]*upstream[[:space:]]+[A-Za-z0-9_]+' <<< "$conf" | awk '{print $2}' | sort -u)"
+  hosts="$( { grep -oE 'proxy_pass[[:space:]]+http://[^:;]+' <<< "$conf" | awk '{print $2}' | sed 's|http://||'
+              grep -oE '^[[:space:]]*server[[:space:]]+[^[:space:]:;{]+:' <<< "$conf" | awk '{print $2}' | sed 's|:$||'
+            } | grep -vxF -f <(sed '/^$/d' <<< "$upstreams") | sort -u)"
   if [ -z "$hosts" ]; then
     fail "nginx config has no proxy_pass at all — /api/ would be served by the SPA catch-all"
     return
@@ -2734,7 +2740,7 @@ check_share_cache_and_rollout() {
 analytics_process_pieces() {
   # Prints one line per piece present in the render passed as $1. Multi-document
   # yq prints a blank line per non-matching document; sed drops those.
-  local render="$1" svc conf
+  local render="$1" svc conf main_port
   if [ "$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[] | select(.name == "analytics") | (.command | join(" "))' <<< "$render" | sed '/^$/d')" = "daphne -b 0.0.0.0 -p 8001 visiban.asgi:application" ]; then
     echo container
   fi
@@ -2743,8 +2749,18 @@ analytics_process_pieces() {
   fi
   svc="$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .metadata.name' <<< "$render" | first_line)"
   conf="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' <<< "$render")"
+  # The location proxies to the visiban_analytics upstream: the analytics
+  # container first, the main process (the Service's http port) only as a
+  # backup. Without the backup, every analytics page 502s from the moment the
+  # frontend pods restart on an upgrade until the new backend pods are up;
+  # without the `backup` keyword, nginx round-robins analytics onto the main
+  # process and the isolation is gone.
+  main_port="$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .spec.ports[] | select(.name == "http") | .port' <<< "$render" | first_line)"
   if grep -qE "^[[:space:]]*location ~ \^/api/v1/boards/" <<< "$conf" \
-    && grep -qE "proxy_pass[[:space:]]+http://${svc}:8001;" <<< "$conf"; then
+    && grep -qE "proxy_pass[[:space:]]+http://visiban_analytics;" <<< "$conf" \
+    && grep -qE "^[[:space:]]*upstream visiban_analytics \{" <<< "$conf" \
+    && grep -qE "^[[:space:]]*server ${svc}:8001;" <<< "$conf" \
+    && grep -qE "^[[:space:]]*server ${svc}:${main_port} backup;" <<< "$conf"; then
     echo nginx-location
   fi
   # Port 8001 must be admitted from the frontend component and nothing else.
@@ -2763,7 +2779,7 @@ check_analytics_process() {
   on="$(analytics_process_pieces "$(cat "$RENDERED")")"
   for piece in container service-port nginx-location netpol-port; do
     if ! grep -qx "$piece" <<< "$on"; then
-      fail "default render is missing the analytics $piece (container: daphne on 8001; Service port 8001 -> analytics; nginx regex location -> <backend>:8001; NetworkPolicy 8001 from the frontend only)"
+      fail "default render is missing the analytics $piece (container: daphne on 8001; Service port 8001 -> analytics; nginx regex location -> visiban_analytics upstream (<backend>:8001, main port as backup); NetworkPolicy 8001 from the frontend only)"
       bad=1
     fi
   done
@@ -2844,6 +2860,8 @@ selftest_define_fixtures() {
     "env_contract|3 env var name drift (#1038 blocker 1)|templates/_backend-env.tpl|s/- name: OIDC_CLIENT_SECRET/- name: OIDC_SECRET/"
     "env_contract demo_mode email_password_wiring|3 required env removed (#1038 blocker 3)|templates/_backend-env.tpl|/- name: EMAIL_BACKEND/,+1d"
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
+    # 4 (#2881): an `upstream` block's server lines name a compose-only host.
+    "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "spa_cache_policy|SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"
     # 4e (#1633): behavior-changing mutations that keep the words in place.
@@ -3003,6 +3021,11 @@ selftest_define_fixtures() {
     "analytics_process|23 analytics container removed|templates/backend-deployment.yaml|s/- name: analytics$/- name: analytics-renamed/"
     # 23: nginx sends analytics to the main process port again.
     "analytics_process|23 nginx analytics location targets 8000|templates/frontend-configmap.yaml|s/-backend:8001;/-backend:8000;/"
+    # 23: the main-process fallback is dropped, so analytics 502s while no
+    # backend pod has the analytics port (the upgrade window).
+    "analytics_process|23 nginx analytics upstream loses the main-process backup|templates/frontend-configmap.yaml|/-backend:{{ .Values.backend.service.port }} backup;$/d"
+    # 23: the fallback is no longer a backup, so nginx round-robins analytics onto the main process.
+    "analytics_process|23 nginx analytics upstream main process not marked backup|templates/frontend-configmap.yaml|s/ backup;$/;/"
     # 23: the NetworkPolicy no longer admits the analytics port.
     "analytics_process|23 NetworkPolicy drops port 8001|templates/networkpolicy.yaml|s/- port: 8001/- port: 8002/"
     # 23: the opt-out stops removing the Service port.

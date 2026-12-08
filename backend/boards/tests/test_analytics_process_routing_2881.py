@@ -198,12 +198,31 @@ class ProxyConfigParityTests(SimpleTestCase):
         expected = {
             "app.conf.template": "proxy_pass http://${ANALYTICS_UPSTREAM}:8000;",
             "app-http.conf.template": "proxy_pass http://${ANALYTICS_UPSTREAM}:8000;",
-            "frontend-configmap.yaml": 'proxy_pass http://{{ include "visiban.fullname" . }}-backend:8001;',
+            "frontend-configmap.yaml": "proxy_pass http://visiban_analytics;",
         }
         for path, conf in _configs():
             with self.subTest(config=path.name):
                 analytics = _location_block(conf, f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
                 self.assertIn(expected[path.name], analytics)
+
+    def test_helm_upstream_falls_back_to_the_main_process(self):
+        # The chart's frontend pods restart before the new backend pods on an
+        # upgrade, so for that window no pod has the analytics port. The main
+        # process is the upstream's backup (never a round-robin peer, or the
+        # isolation is gone), so analytics is served rather than a 502.
+        upstream = _location_block(HELM_CONFIGMAP.read_text(), "upstream visiban_analytics {")
+        svc = '{{ include "visiban.fullname" . }}-backend'
+        self.assertEqual(
+            upstream,
+            [f"server {svc}:8001;", f"server {svc}:{{{{ .Values.backend.service.port }}}} backup;"],
+        )
+
+    def test_helm_upstream_renders_only_when_enabled(self):
+        conf = HELM_CONFIGMAP.read_text()
+        opener = conf.index("upstream visiban_analytics {")
+        guard = conf.rfind("{{- if", 0, opener)
+        self.assertIn(".Values.backend.analyticsProcess.enabled", conf[guard:opener])
+        self.assertLess(opener, conf.index("server {"), "an upstream block must sit at http level, outside server {}")
 
     def test_helm_location_renders_only_when_enabled(self):
         conf = HELM_CONFIGMAP.read_text()
