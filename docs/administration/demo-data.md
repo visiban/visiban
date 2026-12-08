@@ -109,7 +109,7 @@ The seed command creates five user accounts with unusable passwords (they cannot
 python manage.py seed_demo_data --force --wipe --demo-site
 ```
 
-`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
+`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. A board is deleted only if its name matches one of these and the demo `admin` account owns it, so another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it. Any board with one of these names that `admin` owns is deleted, whoever created its content. The command also wipes the main demo board by name, as it does without `--demo-site`. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
 
 ### Boards
 
@@ -128,8 +128,10 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Platform Program** | parent board of Software Team |
 | **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
 | **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
+| **Legal & Compliance** | practice area; also the gallery's Legal & Compliance sample |
+| **Team Board** | team or workstream; also the gallery's Simple Kanban sample (not the one-lane Simple Kanban above) |
 
-- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13 and Software Development id 14. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
+- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13, Software Development id 14, Legal & Compliance id 15 and Team Board id 16. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
@@ -139,8 +141,8 @@ python manage.py seed_demo_data --force --wipe --demo-site
 
 The [import gallery's samples](../getting-started/sample-boards.md) are moving from `boards/seed_data/generate_seed_data.py` to the demo boards (#2774). A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables).
 
-- **Exported from a demo board:** `software_development`, defined in `boards/management/commands/_demo_site_gallery.py` and seeded on the demo site as Software Development. Its archived Analytics history comes from the demo seed's history path, like every other demo board.
-- **Still generated:** the other 11 samples. The generator still builds `software_development` (so the random stream the later templates draw from does not change) but no longer writes its files or its manifest entry; the list is `PORTED` in `generate_seed_data.py`.
+- **Exported from a demo board:** `software_development`, `legal_compliance` and `simple_kanban`, defined in `boards/management/commands/_demo_site_gallery.py`. The first two are seeded on the demo site under those names; `simple_kanban` is seeded as **Team Board** and exported under its gallery title, Simple Kanban. Their archived Analytics history comes from the demo seed's history path, like every other demo board.
+- **Still generated:** the other 9 samples. The generator still builds the exported ones (so the random stream the later templates draw from does not change) but no longer writes their files or manifest entries; the list is `PORTED` in `generate_seed_data.py`.
 
 ```bash
 cd backend
@@ -150,14 +152,16 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
 ```
 
 - **Development and CI only.** Like `seed_demo_data`, the command (`--check` included) refuses to run when `DEBUG` is `False` unless `--force` is passed. The export seeds the demo boards and accounts into the database it runs against, and the seeder re-applies the passwords of any existing `admin`, `maya`, `jordan` and `visitor` accounts before the rollback undoes it, so never point it at a live database.
-- An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
+- An exported sample ships placeholder users from `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
 - No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
 - `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). It catches a change to a demo board that carries a `gallery` entry, to the exporter or to the seed history helpers that is committed without re-exporting.
 - **Remaining work** (#2774):
     - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
-    - Ports still to come: the Sales Territory (Overlay) board (id `sales_overlay`, today imported from its generated sample), then `simple_kanban` (as a new board; the one-lane Simple Kanban stays), `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success` and the remaining five. Each is converted into a `_demo_site_gallery.py` spec, added to `PORTED`, and re-exported.
-    - The spec seeder does not yet write an open block (`blocked_reason`), checklist item assignees or due dates, dimension plans, or the custom-field-change, override-used and block activity rows the generator writes. `software_development` uses none of them on its board cards; the boards that do (Simple Kanban's open block, Product Roadmap's dimension plan) need them before they are ported.
+    - Ports still to come (9): `sales_overlay` (today the Sales Territory (Overlay) board is imported from its generated sample), `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success`, `project_delivery`, `content_production`, `hiring_recruiting` and `infra_devops`. Each is converted into a `_demo_site_gallery.py` spec, added to `PORTED`, and re-exported.
+    - The spec seeder writes open and closed blocks, limit overrides, next actions and checklist item assignees and due dates (the optional `blocks`, `overrides`, `next_actions` and `checklist_plans` keys). It does not yet write dimension plans or the custom-field-change activity row; `product_roadmap` needs both before it is ported.
+    - `customer_success` would seed more cards than Sales Territory (Overlay), which the demo tests require to be the largest board. Whether gallery boards are exempt from that rule has to be decided before it is ported.
+    - After the last port, `boards/seed_data/` is deleted. Until then there are two history paths: the demo seed's for exported boards and the generator's for the rest.
 
 ### Accounts
 

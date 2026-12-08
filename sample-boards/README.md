@@ -83,6 +83,6 @@ python3 backend/boards/seed_data/generate_seed_data.py
 Template sources live in `backend/boards/seed_data/`: `generate_seed_data.py` (templates
 1-5 and the generator), `generate_seed_data_part2.py` (templates 6-10),
 `sample_features.py` (custom fields, limits and links) and `sales_overlay.py`.
-`software_development` is exported from its demo board instead
+`software_development`, `legal_compliance` and `simple_kanban` are exported from their demo boards instead
 (`backend/boards/management/commands/_demo_site_gallery.py`, then
-`python manage.py export_sample_boards` from `backend/`, #2774); the generator skips it.
+`python manage.py export_sample_boards` from `backend/`, #2774); the generator skips them.

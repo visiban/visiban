@@ -63,7 +63,13 @@ class DemoSiteAnchorTests(TestCase):
             sorted(CardDimensionPlan.objects.values_list("next_action", "target_date")),
             sorted((action, day(days)) for _name, _column, _value, action, days in DIMENSION_PLANS),
         )
-        entry = CardActivity.objects.get(event_type=CardActivity.EventType.CHECKLIST_ITEM_DUE_CHANGED)
-        self.assertEqual(entry.to_value, day(5).isoformat())
-        item = CardChecklist.objects.get(card=entry.card, text=entry.item_text)
-        self.assertEqual(item.due_date, day(5))
+        # One connected-layer item (+5 days) and the Team Board's planned one (-2).
+        due_changes = CardActivity.objects.filter(event_type=CardActivity.EventType.CHECKLIST_ITEM_DUE_CHANGED)
+        for entries, offset in (
+            (due_changes.exclude(card__board__name="Team Board"), 5),
+            (due_changes.filter(card__board__name="Team Board"), -2),
+        ):
+            entry = entries.get()
+            self.assertEqual(entry.to_value, day(offset).isoformat())
+            item = CardChecklist.objects.get(card=entry.card, text=entry.item_text)
+            self.assertEqual(item.due_date, day(offset))

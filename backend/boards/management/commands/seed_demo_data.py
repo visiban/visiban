@@ -101,6 +101,7 @@ import datetime
 import json
 import os
 import random
+import re
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
@@ -560,6 +561,10 @@ CHECKLIST_SETS = [
 ]
 
 
+#: Outcome columns that mean the work did not succeed, by name (#2774).
+_LOST_OUTCOME_RE = re.compile(r"lost|rejected|denied|churned", re.IGNORECASE)
+
+
 class Command(BaseCommand):
     help = "Seed the Visiban Demo Board with realistic demo/test data."
 
@@ -990,11 +995,15 @@ class Command(BaseCommand):
         fully deterministic and cannot perturb the default dataset. The
         production guard already ran in ``_seed``.
         """
+        # Every showcase board is created or imported as the demo admin, so a
+        # board is the seed's only if that account owns it. Names like "Team
+        # Board" are ordinary enough for anyone else to use (#2774).
+        demo_boards = Board.objects.filter(owner__username=DEMO_SITE_USERS["admin"][0])
         if options["wipe"]:
             # delete_seed_boards, not a bare delete (#1889, #1636): the feed
             # records board.deleted for each board, so a re-seed without
             # --reset-database leaves no board's change feed without an end.
-            delete_seed_boards(Board.objects.filter(
+            delete_seed_boards(demo_boards.filter(
                 name__in=[b["name"] for b in DEMO_SITE_BOARDS] + list(RETIRED_DEMO_SITE_BOARD_NAMES)
             ))
 
@@ -1014,7 +1023,7 @@ class Command(BaseCommand):
         anchor = self._demo_site_anchor()
         seeded = {}
         for spec in DEMO_SITE_BOARDS:
-            if Board.objects.filter(name=spec["name"]).exists():
+            if demo_boards.filter(name=spec["name"]).exists():
                 self.stdout.write(
                     self.style.WARNING(f"'{spec['name']}' already exists — skipping. Use --wipe to recreate.")
                 )
@@ -1184,6 +1193,8 @@ class Command(BaseCommand):
                                      earlier_assigned_by=assigned[title])
             else:
                 write_activity_trail(card, actors=people)
+        # After the trail, so its generic rows do not describe these states twice.
+        connected.add_card_states(spec, cards, users, anchor)
         self._add_demo_site_analytics_history(board, users, anchor)
         return board, cards
 
@@ -1547,7 +1558,14 @@ class Command(BaseCommand):
         mover = people[idx % len(people)]
         lane = card.swimlane
         dwell = 3 + idx % 4
-        steps = col_i
+        # A card does not pass through a lost-type outcome, or through another
+        # outcome on its way to one (#2774): a Denied card was never Approved.
+        ends_lost = columns[col_i].is_done and _LOST_OUTCOME_RE.search(columns[col_i].name)
+        path = [
+            column for i, column in enumerate(columns[: col_i + 1])
+            if i in (0, col_i) or not (column.is_done and (ends_lost or _LOST_OUTCOME_RE.search(column.name)))
+        ]
+        steps = len(path) - 1
         created_age = last_moved + dwell * steps
         # Created by its creator (the admin, who owns every seeded card), then
         # moved along by the card's mover.
@@ -1555,7 +1573,7 @@ class Command(BaseCommand):
                         at=anchor - datetime.timedelta(days=created_age))
         for step in range(steps):
             record_move(
-                card, src=columns[step], dst=columns[step + 1], swimlane=lane, actor=mover,
+                card, src=path[step], dst=path[step + 1], swimlane=lane, actor=mover,
                 at=anchor - datetime.timedelta(days=last_moved + dwell * (steps - 1 - step)),
             )
         return created_age

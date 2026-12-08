@@ -868,7 +868,7 @@ class SeedDemoSiteTests(TestCase):
     #: that are also gallery samples (#2774).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
-        "Software Development",
+        "Software Development", "Legal & Compliance", "Team Board",
     }
 
     @staticmethod
@@ -1057,6 +1057,23 @@ class SeedDemoSiteTests(TestCase):
             set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True)), set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES
         )
 
+    @pytest.mark.slow
+    def test_wipe_spares_same_named_boards_owned_by_someone_else(self):
+        """#2774: --wipe matches name and owner, and a stranger's board does
+        not stop the demo board of that name from being seeded."""
+        admin = User.objects.create_user(username="admin", email="a@example.com", password="x-pw-1234")
+        other = User.objects.create_user(username="someone", email="s@example.com", password="x-pw-1234")
+        stale = Board.objects.create(name="Team Board", owner=admin)
+        theirs = Board.objects.create(name="Team Board", owner=other)
+
+        _seed(demo_site=True, wipe=True)
+
+        self.assertFalse(Board.objects.filter(pk=stale.pk).exists())
+        self.assertTrue(Board.objects.filter(pk=theirs.pk, owner=other).exists())
+        self.assertFalse(theirs.cards.exists())
+        self.assertFalse(theirs.memberships.exclude(user=other).exists())
+        self.assertTrue(Board.objects.get(name="Team Board", owner=admin).cards.exists())
+
     def test_without_flag_no_demo_site_content(self):
         _seed()
         self.assertFalse(Board.objects.filter(name__in=self.BOARD_NAMES).exists())
@@ -1169,7 +1186,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
         # The demo board + the twelve demo-site boards (Rollout Waves, #1406) + the gallery boards (#2774).
-        self.assertEqual(boards.count(), 14)
+        self.assertEqual(boards.count(), 16)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -2046,7 +2063,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 14)
+        self.assertEqual(boards.count(), 16)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
@@ -2311,6 +2328,8 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (12, "Platform Program"),
         (13, "Rollout Waves"),  # #1406, appended: no earlier id moves
         (14, "Software Development"),  # the gallery boards (#2774), appended last: no earlier id moves
+        (15, "Legal & Compliance"),
+        (16, "Team Board"),
     ]
 
     @pytest.mark.slow
@@ -2490,7 +2509,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 14)
+        self.assertEqual(len(gone), 16)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,
