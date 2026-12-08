@@ -278,4 +278,46 @@ describe('Band field reveal (#2943)', () => {
     band('x'.repeat(40), { singleLine: false })
     expect(screen.queryByTestId('band-field')).toBeNull()
   })
+
+  // #2987: jsdom has no layout, so the pair's rect and the tooltip's height are faked.
+  function mockGeometry(pair: { top: number; bottom: number }, tipHeight: number) {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const isPair = this.getAttribute('data-testid') === 'band-field'
+      return { top: isPair ? pair.top : 0, bottom: isPair ? pair.bottom : 0, left: 20, right: 120, width: 100, height: 20, x: 20, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => tipHeight })
+    return () => {
+      rect.mockRestore()
+      if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight
+    }
+  }
+
+  it('places the tooltip below the pair when it fits (#2987)', () => {
+    const restore = mockGeometry({ top: 100, bottom: 120 }, 30)
+    try {
+      band('x'.repeat(40))
+      act(() => screen.getByTestId('band-field').focus())
+      expect(screen.getByRole('tooltip').style.top).toBe('126px')
+    } finally { restore() }
+  })
+
+  it('flips the tooltip above the pair when it would overflow the viewport bottom (#2987)', () => {
+    const restore = mockGeometry({ top: window.innerHeight - 30, bottom: window.innerHeight - 10 }, 40)
+    try {
+      band('x'.repeat(40))
+      act(() => screen.getByTestId('band-field').focus())
+      expect(screen.getByRole('tooltip').style.top).toBe(`${window.innerHeight - 30 - 6 - 40}px`)
+    } finally { restore() }
+  })
+
+  it('clamps a flipped tooltip that would leave the top of the viewport (#2987)', () => {
+    const restore = mockGeometry({ top: 10, bottom: window.innerHeight - 5 }, 60)
+    try {
+      band('x'.repeat(40))
+      act(() => screen.getByTestId('band-field').focus())
+      expect(screen.getByRole('tooltip').style.top).toBe('8px')
+    } finally { restore() }
+  })
 })
