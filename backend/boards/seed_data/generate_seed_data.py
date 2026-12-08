@@ -2392,7 +2392,7 @@ MANIFEST_NAME = "manifest.json"
 #: builds them, so the shared ``Random(42)`` stream every later template draws
 #: from is undisturbed, but writes neither their files nor their manifest
 #: entry: the committed entry is kept as it is.
-PORTED = frozenset({"software_development"})
+PORTED = frozenset({"software_development", "legal_compliance"})
 DOCS_PAGE = os.path.normpath(
     os.path.join(SEED_DATA_DIR, "..", "..", "..", "docs", "getting-started", "sample-boards.md")
 )

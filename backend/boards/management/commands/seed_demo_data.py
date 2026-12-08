@@ -101,6 +101,7 @@ import datetime
 import json
 import os
 import random
+import re
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.management import call_command
@@ -558,6 +559,10 @@ CHECKLIST_SETS = [
     ["Scope defined", "Dependencies checked", "Implementation started", "Code review done"],
     ["Create feature branch", "Implement", "Write tests", "Open MR"],
 ]
+
+
+#: Outcome columns that mean the work did not succeed, by name (#2774).
+_LOST_OUTCOME_RE = re.compile(r"lost|rejected|denied|churned", re.IGNORECASE)
 
 
 class Command(BaseCommand):
@@ -1547,7 +1552,14 @@ class Command(BaseCommand):
         mover = people[idx % len(people)]
         lane = card.swimlane
         dwell = 3 + idx % 4
-        steps = col_i
+        # A card does not pass through a lost-type outcome, or through another
+        # outcome on its way to one (#2774): a Denied card was never Approved.
+        ends_lost = columns[col_i].is_done and _LOST_OUTCOME_RE.search(columns[col_i].name)
+        path = [
+            column for i, column in enumerate(columns[: col_i + 1])
+            if i in (0, col_i) or not (column.is_done and (ends_lost or _LOST_OUTCOME_RE.search(column.name)))
+        ]
+        steps = len(path) - 1
         created_age = last_moved + dwell * steps
         # Created by its creator (the admin, who owns every seeded card), then
         # moved along by the card's mover.
@@ -1555,7 +1567,7 @@ class Command(BaseCommand):
                         at=anchor - datetime.timedelta(days=created_age))
         for step in range(steps):
             record_move(
-                card, src=columns[step], dst=columns[step + 1], swimlane=lane, actor=mover,
+                card, src=path[step], dst=path[step + 1], swimlane=lane, actor=mover,
                 at=anchor - datetime.timedelta(days=last_moved + dwell * (steps - 1 - step)),
             )
         return created_age

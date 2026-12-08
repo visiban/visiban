@@ -868,7 +868,7 @@ class SeedDemoSiteTests(TestCase):
     #: that are also gallery samples (#2774).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
-        "Software Development",
+        "Software Development", "Legal & Compliance",
     }
 
     @staticmethod
@@ -1169,7 +1169,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
         # The demo board + the twelve demo-site boards (Rollout Waves, #1406) + the gallery boards (#2774).
-        self.assertEqual(boards.count(), 14)
+        self.assertEqual(boards.count(), 15)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -2046,7 +2046,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 14)
+        self.assertEqual(boards.count(), 15)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
@@ -2311,6 +2311,7 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (12, "Platform Program"),
         (13, "Rollout Waves"),  # #1406, appended: no earlier id moves
         (14, "Software Development"),  # the gallery boards (#2774), appended last: no earlier id moves
+        (15, "Legal & Compliance"),
     ]
 
     @pytest.mark.slow
@@ -2490,7 +2491,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 14)
+        self.assertEqual(len(gone), 15)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,
