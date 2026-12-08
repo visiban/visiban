@@ -2281,6 +2281,14 @@ describe('CardDetail', () => {
       })
     }
 
+    it('caps the popover at the visible viewport and scrolls inside it (#2571)', () => {
+      render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
+      expect(popover).toHaveClass('overflow-y-auto')
+      expect(popover.style.maxHeight).toBe(`${window.innerHeight - parseFloat(popover.style.top) - 8}px`)
+    })
+
     it('does not show move button when onMoveCard is not provided', () => {
       render(<CardDetail {...defaultProps()} />)
       expect(screen.queryByRole('button', { name: /Move card to different column or swimlane/ })).not.toBeInTheDocument()

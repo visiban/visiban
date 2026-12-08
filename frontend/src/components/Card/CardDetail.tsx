@@ -18,6 +18,7 @@ import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
+import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
@@ -3217,8 +3218,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             // Owns the inline role="alert" for a refused move, so the shared
             // toast mirrors it silently (MoveBlockedToast, frontend/CLAUDE.md § Toasts).
             data-move-popover=""
-            className="fixed w-64 bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
-            style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left }}
+            className="fixed w-64 overflow-y-auto bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
+            style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left, maxHeight: visibleMaxHeight(movePopoverAnchor.top + POPOVER_VIEWPORT_MARGIN) }}
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Move to</p>
             <div className="flex flex-col gap-1.5">

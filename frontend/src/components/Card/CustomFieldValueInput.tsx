@@ -74,11 +74,13 @@ interface Props {
    * EntryResolveDialog), set as the editor's `aria-describedby`. A URL error is described first.
    */
   ariaDescribedBy?: string;
+  /** Number type only: fill the row below `sm`, where a sheet stacks its fields full width (#2571). */
+  fullWidthOnPhone?: boolean;
 }
 
 const DEBOUNCE_MS = 600;
 
-export default function CustomFieldValueInput({ definition, value, onCommit, disabled, size = "md", autoFocus, debounceMs = DEBOUNCE_MS, escapePriority, serverError, onInvalidChange, userDateFormat = "MM/DD/YYYY", dashedWhenEmpty = false, ariaDescribedBy }: Props) {
+export default function CustomFieldValueInput({ definition, value, onCommit, disabled, size = "md", autoFocus, debounceMs = DEBOUNCE_MS, escapePriority, serverError, onInvalidChange, userDateFormat = "MM/DD/YYYY", dashedWhenEmpty = false, ariaDescribedBy, fullWidthOnPhone = false }: Props) {
   const [local, setLocal] = useState(value ?? "");
   // URL type (#1390): client-side validation error, and the last value handed
   // to onCommit — so a blur right after an Enter does not save twice, and a
@@ -308,13 +310,13 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           // Not fixed-width: the wrapper grows with the adornments (up to 10
           // characters each) so they never squeeze the number itself, which
           // keeps the plain input's width with a 4rem floor.
-          <div className={`${dashed} inline-flex w-auto min-w-28 max-w-full items-center bg-surface border border-line rounded focus-within:ring-2 focus-within:ring-primary-emphasis focus-within:border-transparent`}>
+          <div className={`${dashed} inline-flex w-auto min-w-28 max-w-full ${fullWidthOnPhone ? "max-sm:flex max-sm:w-full" : ""} items-center bg-surface border border-line rounded focus-within:ring-2 focus-within:ring-primary-emphasis focus-within:border-transparent`}>
             {prefix !== "" && <span className={`${adornment} ${size === "sm" ? "pl-1.5" : "pl-2"}`} aria-hidden="true">{prefix}</span>}
             <input
               type="number"
               aria-label={unit ? `${definition.name} (${unit})` : definition.name}
               aria-describedby={ariaDescribedBy}
-              className={`bg-transparent text-fg-secondary focus:outline-none min-w-[4rem] flex-1 ${size === "sm" ? "w-20" : "w-32"} ${
+              className={`bg-transparent text-fg-secondary focus:outline-none min-w-[4rem] flex-1 ${size === "sm" ? "w-20" : "w-32"} ${fullWidthOnPhone ? "max-sm:w-full" : ""} ${
                 size === "sm" ? "py-1 text-xs" : "py-1.5 text-sm"
               } ${prefix !== "" ? "pl-1" : size === "sm" ? "pl-2" : "pl-3"} ${suffix !== "" ? "pr-1" : size === "sm" ? "pr-2" : "pr-3"}`}
               value={local}
@@ -329,7 +331,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       return (
         <input
           type="number"
-          className={`${inputClasses} ${size === "sm" ? "w-20" : "w-32"}`}
+          className={`${inputClasses} ${size === "sm" ? "w-20" : "w-32"}${fullWidthOnPhone ? " max-sm:w-full" : ""}`}
           aria-label={definition.name}
           aria-describedby={ariaDescribedBy}
           value={local}

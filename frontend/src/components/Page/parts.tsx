@@ -368,7 +368,7 @@ export function SaveBar({ thing, saveLabel, dirty, saving = false, onDiscard, on
  * Danger-tinted box: one full sentence that names the target and the consequence, then Cancel
  * (Quiet) and the action (Danger), both 36px. Only for the change that removes access.
  */
-export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy = false, busyLabel, actionTestId }: {
+export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger" }: {
   message: ReactNode;
   actionLabel: string;
   /** Shown on the action while `busy` (for example "Revoking…"). */
@@ -377,6 +377,8 @@ export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy 
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
+  /** "warning": the action is consequential but reversible and removes nothing (#2571). */
+  tone?: "danger" | "warning";
 }) {
   // Non-modal, so no focus trap and no alertdialog role: a labeled group that takes focus on its
   // safe escape (Cancel) when it opens. The caller returns focus to its trigger on cancel.
@@ -385,12 +387,12 @@ export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy 
   // The sentence describes the group (#2649), so focus landing on Cancel reads the consequence too.
   const messageId = useId();
   return (
-    <div role="group" aria-label={actionLabel} aria-describedby={messageId} className="rounded-[10px] border border-danger/40 bg-danger/10 p-3">
+    <div role="group" aria-label={actionLabel} aria-describedby={messageId} className={`rounded-[10px] border p-3 ${tone === "warning" ? "border-warning/40 bg-warning/10" : "border-danger/40 bg-danger/10"}`}>
       <p id={messageId} className="text-sm text-fg">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}
         <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">Cancel</Button>
-        <Button variant="danger" onClick={() => { if (!busy) onConfirm(); }} aria-disabled={busy || undefined} aria-busy={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" data-testid={actionTestId}>{busy && busyLabel ? busyLabel : actionLabel}</Button>
+        <Button variant={tone} onClick={() => { if (!busy) onConfirm(); }} aria-disabled={busy || undefined} aria-busy={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" data-testid={actionTestId}>{busy && busyLabel ? busyLabel : actionLabel}</Button>
       </div>
     </div>
   );
