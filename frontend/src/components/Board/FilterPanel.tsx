@@ -829,7 +829,7 @@ export default function FilterPanel({
           <span className={search ? "min-w-0 break-words" : "shrink-0"}>{search ? hl(row.label, nameNeedle) : row.label}</span>
           {search && row.id.startsWith("cf:") && <span className="shrink-0 text-xs font-normal text-fg-secondary">{customDefs.find((d) => `cf:${d.id}` === row.id)?.field_type ? fieldTypeLabel(customDefs.find((d) => `cf:${d.id}` === row.id)!.field_type) : null}</span>}
         </span>
-        <span className={`min-w-0 break-words text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
+        <span className={`min-w-0 min-w-[8ch] break-words text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
       </button>
     );
     // #2748 — beside the Lanes row, Edit rules opens the Lane filters popover over the panel; the row itself still
@@ -1072,7 +1072,7 @@ export default function FilterPanel({
                     <span className="shrink-0 text-xs font-normal text-fg-secondary">{fieldTypeLabel(h.fieldType)}</span>
                     {h.hiddenOnBand && <span className="shrink-0 text-xs font-normal text-fg-secondary">(hidden on band)</span>}
                   </span>
-                  <span className={`min-w-0 break-words text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
+                  <span className={`min-w-0 min-w-[8ch] break-words text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
                 </button>
               </li>
             );

@@ -261,7 +261,7 @@ export default function NavDrawer({ user }: { user: User }) {
                       {!isNew && home !== ownHome && (
                         <>
                           <span className="sr-only">, in </span>
-                          <span className={`ml-auto min-w-0 max-w-[84px] shrink-[999] break-words text-xs ${pathname === dHref ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>{home}</span>
+                          <span className={`ml-auto min-w-[6ch] max-w-[84px] shrink-[999] break-words text-xs ${pathname === dHref ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>{home}</span>
                         </>
                       )}
                       {/* After the visible text, not an aria-label (WCAG 2.5.3, axe label-content-name-mismatch). */}
