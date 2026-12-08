@@ -116,7 +116,7 @@ A **WIP limit** is the most active cards a column (or a swimlane) should hold at
 A **checklist item** is a to-do inside one card, either done or not done. It can have an assignee and a due date, but no columns or history of its own.
 
 - **Belongs to:** the card.
-- **Where do I find it?** Open the card; the **Checklist** section is on the **Card** tab. The card face shows a `✓ 3/7` count.
+- **Where do I find it?** Open the card; the **Checklist** section is on the **Card** tab. The card face shows a check mark and a "3/7" count.
 - **Full section:** [Card detail panel](cards.md#checklist).
 
 ### Child card

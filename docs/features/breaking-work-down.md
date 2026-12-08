@@ -12,7 +12,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 
 | Tool | Use when | Belongs to | What it shows on the board |
 |---|---|---|---|
-| [Checklist](cards.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a `✓ 3/7` count on the card face |
+| [Checklist](cards.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a check mark and a "3/7" count on the card face |
 | [Child card](child-cards.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
 | [Sub-columns](sub-columns.md#sub-columns-and-tracks) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
 | [Tracks](sub-columns.md#sub-columns-and-tracks) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |

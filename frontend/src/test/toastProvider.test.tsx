@@ -59,7 +59,8 @@ describe('ToastProvider — region and announcements (#2060)', () => {
     const octagon = screen.getByTestId('danger').querySelector('svg[data-glyph="danger"]')
     expect(octagon).not.toBeNull()
     expect(octagon).toHaveAttribute('aria-hidden', 'true')
-    // Never the reserved hard-block or card-blocked glyphs.
+    // Never the reserved hard-block or card-blocked marks, in SVG or as the old text glyphs.
+    expect(screen.getByTestId('danger').textContent).not.toMatch(/[⛔⊘]/)
     expect(screen.getByTestId('danger').querySelector('[data-status-icon="blocked"]')).toBeNull()
     act(() => {
       api.notify({ key: 'w', variant: 'warning', title: 'w', testId: 'warning' })

@@ -59,13 +59,15 @@ test.describe('card aging indicator', () => {
         { ...CARD, checklist_total: 3, checklist_done: 1 },
         { ...CARD_STALE, checklist_total: 2, checklist_done: 1 },
       ])
-      await expect(page.getByText('1/2').first()).toBeVisible({ timeout: 10_000 })
+      // The face count is an aria-hidden span (check icon + digits); match it whole so '11/2' cannot match.
+      const count = (text: string) => page.locator('span[aria-hidden="true"]').filter({ hasText: new RegExp(`^${text}$`) }).first()
+      await expect(count('1/2')).toBeVisible({ timeout: 10_000 })
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       const rootVar = (name: string) =>
         page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
       const asRgb = (v: string) => `rgb(${v.split(/\s+/).join(', ')})`
-      await expect(page.getByText('1/2').first()).toHaveCSS('color', asRgb(await rootVar('--muted-on-tint')))
-      await expect(page.getByText('1/3').first()).toHaveCSS('color', asRgb(await rootVar('--fg-tertiary')))
+      await expect(count('1/2')).toHaveCSS('color', asRgb(await rootVar('--muted-on-tint')))
+      await expect(count('1/3')).toHaveCSS('color', asRgb(await rootVar('--fg-tertiary')))
     })
   }
 })

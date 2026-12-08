@@ -1,7 +1,7 @@
 import type { Card } from "../types";
 import { todayInTimezone } from "./date";
 
-/** The optional suffix after the card face's `✓ 3/7` checklist count (#445).
+/** The optional suffix after the card face's checklist count (`CheckIcon` then `3/7`) (#445).
  *
  * At most one is shown, overdue first: an unchecked checklist item past due
  * (`· ⚑ 1`, danger tone), otherwise unchecked items assigned to the viewer

@@ -1510,8 +1510,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
                 Inline SVG rather than an emoji: ⛔/🚫 render in their own fixed
                 color and would ignore `text-danger`, so the badge would stop
-                tracking the theme. The neutral 📎/✓ badges get away with it; a
-                danger signal cannot.
+                tracking the theme. The neutral 📎 badge gets away with it (the check
+                mark is `CheckIcon` now); a danger signal cannot.
 
                 Icon always, numeral only above 1 — at 1 the numeral repeats
                 what the icon already says, and the exact count is always in the
