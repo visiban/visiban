@@ -4,7 +4,9 @@ Both processes serve the full URLconf, so a wrong route only costs latency,
 never correctness. What these tests pin is that the route set, the views and
 the three proxy configs cannot drift apart:
 
-- the set of actions routed equals the set that takes ``_analytics_slot``;
+- the set of actions routed equals the set of functions, in any non-test,
+  non-MCP module under backend/, that call ``_analytics_slot`` or
+  ``analytics_slot``;
 - every routed URL resolves to the action it names, and the regex matches
   exactly those URLs (metrics/parents and the other board actions stay on the
   main process);
@@ -13,7 +15,7 @@ the three proxy configs cannot drift apart:
   does, so a request sees the same proxy behavior whichever process serves it.
 """
 
-import inspect
+import ast
 import re
 from pathlib import Path
 
@@ -22,7 +24,6 @@ from django.urls import resolve
 
 from boards.services.analytics_admission import ANALYTICS_PROCESS_ACTIONS, ANALYTICS_PROCESS_PATH_REGEX
 from boards.views import BoardViewSet
-from boards.views.analytics import BoardAnalyticsMixin
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "nginx" / "app-http.conf.template")
@@ -32,7 +33,11 @@ DOC_PAGES = (
     REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md",
 )
 
-_SLOT_CALL = re.compile(r'_analytics_slot\(request, board, "([a-z_]+)"\)')
+BACKEND_ROOT = REPO_ROOT / "backend"
+_SLOT_NAMES = {"_analytics_slot", "analytics_slot"}
+# The MCP tools take the slot with wait=False and are not REST actions, so the
+# proxies never route them; tests and migrations never serve requests.
+_SCAN_SKIP_PARTS = {"tests", "mcp_server", "migrations", ".venv", "node_modules", "site-packages"}
 _REGEX_LOCATION = re.compile(r"^\s*location ~ (\S+) \{\s*$", re.MULTILINE)
 
 
@@ -52,6 +57,37 @@ def _location_block(conf, opener):
     raise AssertionError(f"no location opened by {opener!r}")
 
 
+def _gated_functions(source):
+    """Names of the functions in ``source`` that call a slot helper.
+
+    The helper that wraps ``analytics_slot`` (``_analytics_slot``) is not an
+    action itself, so a call inside it is skipped.
+    """
+    found = set()
+
+    def visit(node, enclosing):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            enclosing = node.name
+        if isinstance(node, ast.Call):
+            func = node.func
+            called = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+            if called in _SLOT_NAMES and enclosing not in _SLOT_NAMES:
+                found.add(enclosing)
+        for child in ast.iter_child_nodes(node):
+            visit(child, enclosing)
+
+    visit(ast.parse(source), None)
+    return found
+
+
+def _scanned_modules():
+    for path in BACKEND_ROOT.rglob("*.py"):
+        parts = set(path.relative_to(BACKEND_ROOT).parts)
+        if parts & _SCAN_SKIP_PARTS or path.name.startswith("test_"):
+            continue
+        yield path
+
+
 def _configs():
     return [(path, path.read_text()) for path in (*COMPOSE_TEMPLATES, HELM_CONFIGMAP)]
 
@@ -59,10 +95,32 @@ def _configs():
 class RouteSetTests(SimpleTestCase):
     def test_routed_actions_are_exactly_the_gated_ones(self):
         gated = set()
-        for name, member in vars(BoardAnalyticsMixin).items():
-            if callable(member):
-                gated.update(_SLOT_CALL.findall(inspect.getsource(member)))
+        for path in _scanned_modules():
+            gated.update(_gated_functions(path.read_text()))
         self.assertEqual(gated, set(ANALYTICS_PROCESS_ACTIONS), "a gated analytics action must join the analytics route")
+
+    def test_scan_sees_a_gated_call_written_any_way(self):
+        # Mutation check: a gated call in another module, another call shape, or
+        # a non-REST helper must change the scanned set, so the test above
+        # cannot pass while a new gated action goes unrouted.
+        self.assertEqual(
+            _gated_functions("def extra(self, request):\n    with _analytics_slot(request, board, 'extra'):\n        pass\n"),
+            {"extra"},
+        )
+        self.assertEqual(
+            _gated_functions("def other(user):\n    with analytics_slot(user, board_id=1, endpoint='x', wait=True):\n        pass\n"),
+            {"other"},
+        )
+        self.assertEqual(
+            _gated_functions("def m(self):\n    with svc.analytics_slot(u, board_id=1, endpoint='x'):\n        pass\n"),
+            {"m"},
+        )
+        self.assertEqual(_gated_functions("def _analytics_slot(r, b, e):\n    return analytics_slot(r.user, board_id=1)\n"), set())
+        self.assertEqual(_gated_functions("def plain(self):\n    return 1\n"), set())
+
+    def test_scan_covers_the_real_call_sites(self):
+        scanned = {p.name for p in _scanned_modules()}
+        self.assertIn("analytics.py", scanned)
 
     def test_url_suffixes_match_the_actions(self):
         for name, suffix in ANALYTICS_PROCESS_ACTIONS.items():

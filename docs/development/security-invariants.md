@@ -1111,7 +1111,8 @@ process), while MCP tools stay on the main one. A pod can therefore compute up t
 process has its own memory and CPU, and each limit still holds inside it. A
 proxy without the route keeps everything in one process, as before. A new
 gated REST action must join `ANALYTICS_PROCESS_ACTIONS` and every proxy copy of
-its regex (`boards/tests/test_analytics_process_routing_2881.py` fails until it
+its regex (`boards/tests/test_analytics_process_routing_2881.py` scans every non-test,
+non-`mcp_server` module under `backend/` for `analytics_slot` calls and fails until it
 does).
 
 Tests: `boards/tests/test_analytics_admission_2428.py` (`CoveragePinTests`

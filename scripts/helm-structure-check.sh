@@ -2799,6 +2799,23 @@ check_analytics_process() {
     fail "backend.service.port=8001 must still render with backend.analyticsProcess.enabled=false"
     bad=1
   fi
+  # The production overlay caps the backend container at its own CPU limit; the
+  # analytics container must match it, or it falls back to the 500m chart default
+  # and CPU throttling slows the replays it exists to serve.
+  local prod prod_be prod_an
+  if [ -f "$CHART_UNDER_TEST/values-prod.yaml" ]; then
+    if prod="$(helm template "$RELEASE" "$CHART_UNDER_TEST" -f "$CHART_UNDER_TEST/values-prod.yaml" "${RENDER_ARGS[@]}" 2>&1)"; then
+      prod_be="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[] | select(.name == "backend") | .resources.limits.cpu' <<< "$prod" | sed '/^$/d')"
+      prod_an="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[] | select(.name == "analytics") | .resources.limits.cpu' <<< "$prod" | sed '/^$/d')"
+      if [ -z "$prod_be" ] || [ -z "$prod_an" ] || [ "$prod_be" != "$prod_an" ]; then
+        fail "the values-prod render must give the analytics container the backend container's cpu limit (backend='${prod_be}' analytics='${prod_an}'); set backend.analyticsProcess.resources in values-prod.yaml"
+        bad=1
+      fi
+    else
+      fail "the values-prod.yaml overlay does not render: $prod"
+      bad=1
+    fi
+  fi
   [ "$bad" -eq 0 ] && pass "analytics container, Service port 8001, nginx location and frontend-only NetworkPolicy port render by default; none with enabled=false; the nginx checksum follows the opt-out; port 8001 is refused"
 }
 
@@ -2994,6 +3011,8 @@ selftest_define_fixtures() {
     # 23: a backend.service.port of 8001 is no longer refused.
     "analytics_process|23 duplicate 8001 Service port guard removed|templates/_validate.tpl|s/{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}/{{- if false }}/"
     "analytics_process|23 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
+    # 23: values-prod.yaml loses its analytics resources override, so the container is throttled to the chart default.
+    "analytics_process|23 values-prod analytics resources override removed|values-prod.yaml|s/^  analyticsProcess:$/  analyticsProcessRemoved:/"
   )
 }
 

@@ -430,9 +430,13 @@ log "readiness reports ok through nginx — the real ingress path, not a contain
 # nginx routes the gated analytics actions to the backend-analytics service,
 # so a CPU-heavy replay cannot slow the interactive requests backend serves.
 # One analytics request and one ordinary API request go through nginx, each
-# with a board id unique to the request; daphne's access log (stdout) shows
+# with a board id unique to the request; the container log shows
 # which service answered. The answer is a 401/403 either way: only where it
-# was served matters. Then the opt-out: ANALYTICS_PROCESS_ENABLED=false must
+# was served matters. Detection relies on the unauthenticated 401/403:
+# django.request logs "Unauthorized: <path>" to the console handler (stderr,
+# flushed), whereas daphne's access log goes to block-buffered stdout (the
+# image does not set PYTHONUNBUFFERED) and does not show up. Keep these probes
+# UNAUTHENTICATED. Then the opt-out: ANALYTICS_PROCESS_ENABLED=false must
 # send analytics back to backend, and the default is restored for the steps
 # below.
 analytics_routed_to() {

@@ -43,6 +43,16 @@ backend:
     limits:
       cpu: 500m
       memory: 512Mi
+  # Keep the analytics container inside the same small footprint as the
+  # backend container; the chart default would let it use 1Gi.
+  analyticsProcess:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 192Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
 
 frontend:
   resources:

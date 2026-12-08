@@ -460,9 +460,12 @@ step "3c. Board analytics reach the analytics container; other API calls do not"
 # the interactive requests port 8000 serves. Prove the route end to end: one
 # unauthenticated analytics request and one ordinary API request through the
 # frontend's nginx, each with a board id unique to this run, then find each in
-# exactly the container that should have served it (daphne's access log is on
-# stdout). The answer is a 401/403 either way; only where it was served
-# matters. Also prove the analytics container serves admin static assets, the
+# exactly the container that should have served it (the container's console log). The
+# answer is a 401/403 either way; only where it was served matters. Detection
+# relies on the unauthenticated 401/403: django.request logs
+# "Unauthorized: <path>" to the console handler (stderr, flushed), whereas
+# daphne's access log goes to block-buffered stdout (the image does not set
+# PYTHONUNBUFFERED) and does not show up. Keep these probes UNAUTHENTICATED. Also prove the analytics container serves admin static assets, the
 # same failure 3b guards for the backend container.
 FRONTEND_POD="$(kubectl -n "$NAMESPACE" get pod \
   -l app.kubernetes.io/component=frontend -o jsonpath='{.items[0].metadata.name}')"
