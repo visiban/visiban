@@ -1,0 +1,398 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  createComputedValue, deleteComputedValue, reorderComputedValues, updateComputedValue,
+  type ComputedValueInput,
+} from "../../api/computedValues";
+import { removeComputedValue, upsertComputedValue, type ComputedValueDefinitionsState } from "../../hooks/useComputedValueDefinitions";
+import { useDragSensors } from "../../hooks/useDragSensors";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
+import type { BoardFull, ComputedValueDefinition } from "../../types";
+import {
+  COMPUTED_VALUE_BAND_VISIBLE, COMPUTED_VALUE_MAX_PER_BOARD, computedValueMeta,
+  formatComputedValue, previewComputedValue,
+} from "../../utils/computedValues";
+import { laneRollup, resolveRollupField } from "../../utils/laneRollup";
+import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import ModalWrapper from "../shared/ModalWrapper";
+import ComputedValueForm from "./ComputedValueForm";
+
+const INTRO = "Totals, averages and counts of a number field, shown on every swimlane band. Everyone who can see the board sees them. Bands show the first two; the rest sit behind +N.";
+
+const ACTION = "min-h-9 min-w-9 max-sm:min-h-11 max-sm:min-w-11 px-2 text-xs rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
+
+/** The server's `detail` or first field error, else the fallback. */
+function errorText(err: unknown, fallback: string): string {
+  const data = (err as { response?: { data?: unknown } })?.response?.data;
+  if (data && typeof data === "object") {
+    const first = Object.values(data as Record<string, unknown>)[0];
+    const text = Array.isArray(first) ? first[0] : first;
+    if (typeof text === "string" && text) return text;
+  }
+  return fallback;
+}
+
+interface Props {
+  board: BoardFull;
+  isAdmin: boolean;
+  values: ComputedValueDefinitionsState;
+  /** Opens Rules & limits at the Swimlane rollup setting. */
+  onOpenRollupSetting: () => void;
+}
+
+/** Board settings → Swimlane values (#1851): an ordered definition list with a limit. */
+export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, values, onOpenRollupSetting }: Props) {
+  const { definitions, failed, reload, apply } = values;
+  const isPhone = useIsPhoneViewport();
+  const sensors = useDragSensors();
+  const limitId = useId();
+  // null: no form. "new": adding. A number: editing that definition.
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ def: ComputedValueDefinition; index: number } | null>(null);
+  const busy = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // A selector to focus after the next render (a row, its Edit button, or Add).
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusTarget) return;
+    rootRef.current?.querySelector<HTMLElement>(focusTarget)?.focus();
+    setFocusTarget(null);
+  }, [focusTarget, definitions]);
+
+  const list = definitions ?? [];
+  const fields = board.custom_field_definitions ?? [];
+  const drag = useSortableFieldDrag(list.map((d) => ({ id: d.id, name: d.label })), "value");
+  const atLimit = list.length >= COMPUTED_VALUE_MAX_PER_BOARD;
+  const editingDef = typeof editing === "number" ? list.find((d) => d.id === editing) : undefined;
+  // Another admin removed the value being edited: there is nothing left to save to.
+  const formOpen = isAdmin && (editing === "new" || editingDef !== undefined);
+
+  const closeForm = () => {
+    setFocusTarget(typeof editing === "number" ? `[data-edit="${editing}"]` : "[data-add]");
+    setEditing(null);
+    setFormError(null);
+  };
+  // Escape closes the form before it can close the modal (ModalWrapper is 40).
+  useEscapeStack(() => {
+    if (!formOpen || isPhone) return false;
+    closeForm();
+  }, 40.5);
+
+  const save = async (data: ComputedValueInput) => {
+    setSaving(true);
+    setFormError(null);
+    try {
+      const saved = editingDef
+        ? await updateComputedValue(board.id, editingDef.id, data)
+        : await createComputedValue(board.id, data);
+      apply(upsertComputedValue(saved));
+      closeForm();
+    } catch (err) {
+      setFormError(errorText(err, "Couldn't save this value."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** One list write at a time: a second one would be built on a stale order. */
+  const write = async (run: () => Promise<void>, fallback: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    setListError(null);
+    try {
+      await run();
+    } catch (err) {
+      setListError(errorText(err, fallback));
+      reload();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= list.length || from === to) return;
+    void write(async () => {
+      // Optimistic: renumber so the band-order sort keeps the new arrangement.
+      const next = arrayMove(list, from, to).map((d, position) => ({ ...d, position }));
+      apply(() => next);
+      const saved = await reorderComputedValues(board.id, next.map((d) => d.id));
+      apply(() => saved);
+    }, "Couldn't reorder the values.");
+  };
+
+  const remove = (def: ComputedValueDefinition, index: number) => {
+    void write(async () => {
+      await deleteComputedValue(board.id, def.id);
+      const neighbor = list[index + 1] ?? list[index - 1];
+      apply(removeComputedValue(def.id));
+      setRemoved({ def, index });
+      setFocusTarget(neighbor ? `[data-row="${neighbor.id}"]` : "[data-add]");
+    }, `Couldn't remove ${def.label}.`);
+  };
+
+  const undo = () => {
+    if (!removed) return;
+    const { def, index } = removed;
+    void write(async () => {
+      const created = await createComputedValue(board.id, {
+        label: def.label,
+        aggregate: def.aggregate,
+        field: def.field,
+        card_scope: def.card_scope,
+        scope_label: def.scope_label,
+        // A column deleted since would be refused by the server.
+        scope_column_ids: def.scope_column_ids.filter((id) => board.columns.some((c) => c.id === id)),
+        filter_mode: def.filter_mode,
+      });
+      apply(upsertComputedValue(created));
+      setRemoved(null);
+      const order = list.filter((d) => d.id !== created.id && d.id !== def.id).map((d) => d.id);
+      order.splice(index, 0, created.id);
+      const saved = await reorderComputedValues(board.id, order);
+      apply(() => saved);
+      setFocusTarget(`[data-row="${created.id}"]`);
+    }, `Couldn't restore ${def.label}.`);
+  };
+
+  const rollupField = resolveRollupField(board.swimlane_rollup_field, fields);
+  const lane = board.swimlanes[0];
+  const rollup = lane ? laneRollup(lane.id, rollupField, board.columns, board.cards) : null;
+
+  const form = formOpen && (
+    <ComputedValueForm
+      key={editing}
+      board={board}
+      initial={editingDef}
+      saving={saving}
+      error={formError}
+      onSave={save}
+      onCancel={closeForm}
+    />
+  );
+
+  return (
+    <div ref={rootRef} className="flex flex-col gap-3">
+      <div>
+        <h3 className="text-sm font-semibold text-fg">Swimlane values</h3>
+        <p className="text-xs text-fg-muted mt-1 max-w-prose">{INTRO}</p>
+      </div>
+
+      {!isAdmin && (
+        <p role="note" className="rounded border border-line bg-sunken px-3 py-2 text-sm text-fg-secondary">
+          Only board admins can change swimlane values. You can see what each one counts.
+        </p>
+      )}
+
+      <div data-testid="open-total-row" className="bg-sunken border border-line rounded-lg px-3 py-2">
+        <p className="text-sm text-fg">Open total, existing setting</p>
+        <p className="text-xs text-fg-muted mt-0.5">
+          {rollupField
+            ? `Sum of ${rollupField.name} over cards not in a done column.${rollup ? ` Shown on bands as “${rollup.text} open”, before the values below.` : ""} Unchanged for current boards.`
+            : "Not set, so bands show no open total."}
+        </p>
+        {isAdmin && (
+          <button type="button" onClick={onOpenRollupSetting} className="min-h-9 text-xs text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+            Change in Rules &amp; limits
+          </button>
+        )}
+      </div>
+
+      {definitions === null ? (
+        failed ? (
+          <div role="alert" className="flex items-center gap-2 text-sm text-danger">
+            Couldn&apos;t load swimlane values.
+            <button type="button" onClick={reload} className={ACTION}>Retry</button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-fg-muted">Loading swimlane values…</p>
+        )
+      ) : (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Values, in band order</h4>
+            <span data-testid="computed-value-count" className={`text-xs ${atLimit ? "text-warning-on-tint" : "text-fg-secondary"}`}>
+              {list.length} of {COMPUTED_VALUE_MAX_PER_BOARD}{atLimit ? ", at the limit" : ""}
+            </span>
+          </div>
+
+          {list.length === 0 ? (
+            <p className="text-sm text-fg-muted">No swimlane values yet.</p>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              accessibility={drag.accessibility}
+              onDragStart={drag.onDragStart}
+              onDragCancel={drag.onDragCancel}
+              onDragEnd={drag.wrapDragEnd(({ active, over }: DragEndEvent) => {
+                if (over) move(list.findIndex((d) => d.id === active.id), list.findIndex((d) => d.id === over.id));
+              })}
+            >
+              <SortableContext items={list.map((d) => d.id)} strategy={verticalListSortingStrategy}>
+                <ol className="bg-sunken border border-line rounded-lg divide-y divide-line">
+                  {list.map((def, index) => (
+                    <ValueRow
+                      key={def.id}
+                      def={def}
+                      index={index}
+                      count={list.length}
+                      isAdmin={isAdmin}
+                      isPhone={isPhone}
+                      meta={computedValueMeta(def, fields, board.labels, board.columns)}
+                      sample={lane
+                        ? formatComputedValue(
+                          previewComputedValue(def, lane.id, board.cards, board.columns, fields).value,
+                          def.aggregate,
+                          fields.find((f) => f.id === def.field),
+                        )
+                        : null}
+                      sampleLane={lane?.name ?? ""}
+                      onMove={(to) => move(index, to)}
+                      onEdit={() => { setFormError(null); setEditing(def.id); }}
+                      onRemove={() => remove(def, index)}
+                    />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
+          )}
+
+          {/* Always mounted so the text is announced when it arrives. */}
+          <div className="flex items-center gap-2">
+            <p role="status" className="text-sm text-fg-secondary">
+              {removed ? `Removed ${removed.def.label} from every band.` : ""}
+            </p>
+            {removed && isAdmin && <button type="button" onClick={undo} className={ACTION}>Undo</button>}
+          </div>
+          {listError && <p role="alert" className="text-xs text-danger">{listError}</p>}
+
+          {isAdmin && (
+            <>
+              {list.length > 1 && (
+                <p className="text-xs text-fg-muted">Reorder with the arrow buttons or drag a row. The first two show on every band.</p>
+              )}
+              <div>
+                <button
+                  type="button"
+                  data-add
+                  disabled={atLimit}
+                  aria-describedby={atLimit ? limitId : undefined}
+                  onClick={() => { setFormError(null); setEditing("new"); }}
+                  className="min-h-9 px-3 py-1.5 text-sm rounded border border-line text-fg-secondary hover:text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                >
+                  Add value
+                </button>
+                {atLimit && (
+                  <p id={limitId} className="text-xs text-fg-muted mt-1">
+                    This board has {COMPUTED_VALUE_MAX_PER_BOARD} of {COMPUTED_VALUE_MAX_PER_BOARD} swimlane values, the most allowed. Remove one to add another.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {isPhone && formOpen ? (
+        <ModalWrapper open onClose={closeForm} title="Swimlane value" panelClassName="max-sm:!h-dvh max-sm:!max-h-dvh overflow-y-auto">
+          {form}
+        </ModalWrapper>
+      ) : form}
+    </div>
+  );
+}
+
+interface RowProps {
+  def: ComputedValueDefinition;
+  index: number;
+  count: number;
+  isAdmin: boolean;
+  isPhone: boolean;
+  meta: string;
+  sample: string | null;
+  sampleLane: string;
+  onMove: (to: number) => void;
+  onEdit: () => void;
+  onRemove: () => void;
+}
+
+function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLane, onMove, onEdit, onRemove }: RowProps) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: def.id, disabled: !isAdmin || isPhone });
+  const first = index === 0;
+  const last = index === count - 1;
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-row={def.id}
+      tabIndex={-1}
+      className="flex flex-wrap items-center gap-2 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+    >
+      {isAdmin && !isPhone && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Drag to reorder ${def.label}`}
+          className="min-h-9 w-5 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        >
+          <span aria-hidden="true">⠿</span>
+        </button>
+      )}
+      <span aria-hidden="true" className="w-4 text-xs text-fg-muted tabular-nums">{index + 1}</span>
+      <span className="flex-1 min-w-[10rem]">
+        <span className="block text-sm text-fg break-words">{def.label}</span>
+        <span className="block text-xs text-fg-muted break-words">{meta}</span>
+      </span>
+      {sample !== null && (
+        <span className="text-xs text-fg-secondary tabular-nums" title={`Value on ${sampleLane}`}>
+          <span className="sr-only">Value on {sampleLane}: </span>{sample}
+        </span>
+      )}
+      {index >= COMPUTED_VALUE_BAND_VISIBLE && <span className="text-xs text-fg-tertiary whitespace-nowrap">behind +N</span>}
+      {isAdmin && (
+        <span className="flex items-center gap-1">
+          {/* aria-disabled, not disabled: focus stays put when a move reaches an end. */}
+          <button type="button" aria-disabled={first} aria-label={first ? `Move ${def.label} up (already first)` : `Move ${def.label} up`} onClick={() => onMove(index - 1)} className={ACTION}>
+            <span aria-hidden="true">↑</span>
+          </button>
+          {isPhone ? (
+            <span data-edit={def.id} tabIndex={-1}>
+              <SingleSelectDropdown<"down" | "edit" | "remove">
+                label="⋯"
+                ariaLabel={`More for ${def.label}: move down, edit, remove`}
+                portalMenu
+                selected={null}
+                onChange={(action) => {
+                  if (action === "down") onMove(index + 1);
+                  else if (action === "edit") onEdit();
+                  else if (action === "remove") onRemove();
+                }}
+                options={[
+                  ...(last ? [] : [{ value: "down" as const, label: "Move down" }]),
+                  { value: "edit" as const, label: "Edit" },
+                  { value: "remove" as const, label: "Remove" },
+                ]}
+              />
+            </span>
+          ) : (
+            <>
+              <button type="button" aria-disabled={last} aria-label={last ? `Move ${def.label} down (already last)` : `Move ${def.label} down`} onClick={() => onMove(index + 1)} className={ACTION}>
+                <span aria-hidden="true">↓</span>
+              </button>
+              <button type="button" data-edit={def.id} aria-label={`Edit ${def.label}`} onClick={onEdit} className={ACTION}>Edit</button>
+              <button type="button" aria-label={`Remove ${def.label}`} onClick={onRemove} className={ACTION}>Remove</button>
+            </>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}

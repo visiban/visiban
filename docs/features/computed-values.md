@@ -12,7 +12,21 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **By the numbers:** up to **8** computed values per board, labels up to **24** characters.
 
-**Yes, but:** this release ships the API. The swimlane band and the **Board settings → Swimlane values** section arrive with the web app half of [#1851](https://gitlab.com/visiban/visiban/-/issues/1851). Until then, define values through the API below.
+**Yes, but:** the swimlane band does not show the values yet. Until it does, read them through the API below.
+
+## Set them up in Board settings
+
+Open **Board settings → Swimlane values** (in the **Fields** group). Everyone who can open the board can see the section; only board admins can change it.
+
+- **Open total, existing setting** shows the [swimlane rollup](board.md), which stays a separate setting. **Change in Rules & limits** takes an admin to it.
+- **Values, in band order** lists the values with what each counts and its value on the board's first swimlane. The count shows how many of the 8 are used. The first two show on every band; the rest are marked **behind +N**.
+- **Add value** and **Edit** open a form: **Calculation**, **Number field**, **Label on the band**, **Cards included** and **When someone filters the board**, with a preview on the first swimlane. A count can also count cards, with no number field.
+- Reorder with the arrow buttons or drag a row.
+- **Remove** takes effect at once. **Undo** adds the value back in its old position. The restored value has a new id, so an API client that stored the old id must read the list again.
+
+On a phone, each row has **Move up** and a menu with the other actions, and the form opens full screen.
+
+Another admin's changes appear in the open section without a reload.
 
 ## What a computed value counts
 

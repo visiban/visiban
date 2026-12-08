@@ -139,6 +139,7 @@ import { useBoardPan } from "../../hooks/useBoardPan";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
+import { computedValueEventUpdater, useComputedValueDefinitions } from "../../hooks/useComputedValueDefinitions";
 import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
@@ -627,6 +628,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // its list: webhook.changed is broadcast-only, and frames sent while the
   // socket was down are not in the /full/ resync.
   const [socketReconnectSeq, setSocketReconnectSeq] = useState(0);
+  // #1851: computed value definitions, not on /full/. Read while Board settings is open.
+  const [computedValuesWanted, setComputedValuesWanted] = useState(false);
+  const computedValues = useComputedValueDefinitions(board.id, computedValuesWanted, socketReconnectSeq);
+  const applyComputedValues = computedValues.apply;
 
   // #1444 — arriving from a board invite (JoinPage / the OAuth return in
   // App.tsx) carries what happened in navigation state.
@@ -1277,6 +1282,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       onSwimlaneFieldDefinitionsApplied(
         (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields
       );
+    } else if (event.event.startsWith("computed_value.")) {
+      // #1851: definitions only; the numbers are re-read from `results`.
+      // The prefix match is not counted by check-ws-event-reachability, so the four
+      // computed_value exemptions in backend/boards/broadcast.py still need removing.
+      const updater = computedValueEventUpdater(event.event, d);
+      if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {
       onMemberAdded(d as unknown as BoardMembership);
       if (!("is_site_admin" in d) || allContentUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
@@ -1366,7 +1377,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [bumpMatrix, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [applyComputedValues, bumpMatrix, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
@@ -1757,6 +1768,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  useEffect(() => setComputedValuesWanted(showSettings), [showSettings]);
   // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the lane menu's
   // "Change field order…" (#1458) and the lane details' manage link (#2439; the "N fields" grid's link went in #2658); every other opener
   // leaves it undefined so Board settings opens on Members as before.
@@ -4230,6 +4242,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
+        computedValues={computedValues}
         bandSlots={bandSlots}
         onFieldSetsUpdated={onFieldSetsApplied}
         onClose={closeSettings}

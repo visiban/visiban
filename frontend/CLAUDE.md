@@ -325,6 +325,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
 - **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; Group settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 
 ### Analytics, charts and history — `frontend/ui-conventions/analytics-and-history.md`
 

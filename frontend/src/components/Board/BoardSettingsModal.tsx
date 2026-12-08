@@ -34,6 +34,8 @@ import BoardSettingsFieldsTab from "./BoardSettingsFieldsTab";
 import { ExportIcon } from "./toolbarIcons";
 import BoardSettingsFieldSetsSection, { type FieldSetCloseGuard } from "./BoardSettingsFieldSetsSection";
 import BoardSettingsSwimlaneFieldsTab from "./BoardSettingsSwimlaneFieldsTab";
+import BoardSettingsSwimlaneValuesSection from "./BoardSettingsSwimlaneValuesSection";
+import type { ComputedValueDefinitionsState } from "../../hooks/useComputedValueDefinitions";
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSettingsWebhooksTab";
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
@@ -83,6 +85,8 @@ const ROLE_OPTIONS = ROLES.map((r) => ({
 interface Props {
   board: BoardFull;
   isAdmin: boolean;
+  /** #1851 — the board's computed value definitions. Omitted: no Swimlane values section. */
+  computedValues?: ComputedValueDefinitionsState;
   /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
   bandSlots?: number;
   onClose: () => void;
@@ -264,7 +268,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId, computedValues }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -286,6 +290,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const settingsInert = demoMode && isAdmin;
   const isPhone = useIsPhoneViewport();
   const availableSections = new Set<Tab>(["members", "display", "cards", "rules", "fields", "field-sets", "swimlane-fields", "export"]);
+  if (computedValues) availableSections.add("swimlane-values");
   if (isAdmin) availableSections.add("sharing");
   if (isAdmin && !demoMode) availableSections.add("webhooks");
   if (isAdmin && gitLensEnabled) availableSections.add("lens");
@@ -1441,6 +1446,21 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
               onUpdateBoardSettings={onUpdateBoardSettings}
               bandSlots={bandSlots}
+            />
+            </DemoInert>
+          )}
+
+          {/* ── Swimlane values (#1851) ── */}
+          {tab === "swimlane-values" && computedValues && (
+            <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
+            <BoardSettingsSwimlaneValuesSection
+              board={board}
+              isAdmin={isAdmin}
+              values={computedValues}
+              onOpenRollupSetting={() => {
+                const entry = SETTINGS_INDEX.find((e) => e.target === "Swimlane rollup");
+                if (entry) jumpToSetting(entry);
+              }}
             />
             </DemoInert>
           )}

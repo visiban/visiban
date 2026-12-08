@@ -16,7 +16,7 @@ export const FIELD_DRAG_ESCAPE_PRIORITY = 40.7;
  * only while a drag is in progress. Field ids are stable, so unlike the choice
  * rows no focus-follow is needed.
  */
-export function useSortableFieldDrag(fields: { id: UniqueIdentifier; name: string }[], noun: "field" | "set" = "field") {
+export function useSortableFieldDrag(fields: { id: UniqueIdentifier; name: string }[], noun: "field" | "set" | "value" = "field") {
   const dragging = useRef(false);
   useEscapeStack(() => (dragging.current ? undefined : false), FIELD_DRAG_ESCAPE_PRIORITY);
 

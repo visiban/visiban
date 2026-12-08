@@ -4573,6 +4573,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
     render(
       <BoardSettingsModal
         currentUserId={null}
+        computedValues={{ definitions: [], failed: false, reload: vi.fn(), apply: vi.fn() }}
         board={{ ...fakeBoard, health_auto_enabled: true, cards_can_have_children: true, columns: [{ id: 1, uid: 'coluid000001', name: 'To Do', position: 0, wip_limit: null } as never], swimlanes: [{ id: 1, name: 'Lane', position: 0 } as never] }}
         viewPrefs={{ hiddenColumnIds: [], hiddenSwimlaneIds: [] } as never}
         onToggleHiddenColumn={vi.fn()}
