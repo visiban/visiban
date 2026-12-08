@@ -1057,6 +1057,23 @@ class SeedDemoSiteTests(TestCase):
             set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True)), set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES
         )
 
+    @pytest.mark.slow
+    def test_wipe_spares_same_named_boards_owned_by_someone_else(self):
+        """#2774: --wipe matches name and owner, and a stranger's board does
+        not stop the demo board of that name from being seeded."""
+        admin = User.objects.create_user(username="admin", email="a@example.com", password="x-pw-1234")
+        other = User.objects.create_user(username="someone", email="s@example.com", password="x-pw-1234")
+        stale = Board.objects.create(name="Team Board", owner=admin)
+        theirs = Board.objects.create(name="Team Board", owner=other)
+
+        _seed(demo_site=True, wipe=True)
+
+        self.assertFalse(Board.objects.filter(pk=stale.pk).exists())
+        self.assertTrue(Board.objects.filter(pk=theirs.pk, owner=other).exists())
+        self.assertFalse(theirs.cards.exists())
+        self.assertFalse(theirs.memberships.exclude(user=other).exists())
+        self.assertTrue(Board.objects.get(name="Team Board", owner=admin).cards.exists())
+
     def test_without_flag_no_demo_site_content(self):
         _seed()
         self.assertFalse(Board.objects.filter(name__in=self.BOARD_NAMES).exists())

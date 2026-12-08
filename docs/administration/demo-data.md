@@ -109,7 +109,7 @@ The seed command creates five user accounts with unusable passwords (they cannot
 python manage.py seed_demo_data --force --wipe --demo-site
 ```
 
-`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
+`--wipe` deletes the showcase boards before recreating them, including the Marketing Campaigns and Hiring Pipeline boards that older releases seeded. A board is deleted only if its name matches one of these and the demo `admin` account owns it, so another user's board with the same name (for example, Team Board) is kept, and the demo board is seeded alongside it. Any board with one of these names that `admin` owns is deleted, whoever created its content. The command also wipes the main demo board by name, as it does without `--demo-site`. Each deleted board gets a `board.deleted` entry in the [change feed](../api/events.md), as an API delete does.
 
 ### Boards
 

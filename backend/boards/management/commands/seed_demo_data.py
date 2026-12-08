@@ -995,11 +995,15 @@ class Command(BaseCommand):
         fully deterministic and cannot perturb the default dataset. The
         production guard already ran in ``_seed``.
         """
+        # Every showcase board is created or imported as the demo admin, so a
+        # board is the seed's only if that account owns it. Names like "Team
+        # Board" are ordinary enough for anyone else to use (#2774).
+        demo_boards = Board.objects.filter(owner__username=DEMO_SITE_USERS["admin"][0])
         if options["wipe"]:
             # delete_seed_boards, not a bare delete (#1889, #1636): the feed
             # records board.deleted for each board, so a re-seed without
             # --reset-database leaves no board's change feed without an end.
-            delete_seed_boards(Board.objects.filter(
+            delete_seed_boards(demo_boards.filter(
                 name__in=[b["name"] for b in DEMO_SITE_BOARDS] + list(RETIRED_DEMO_SITE_BOARD_NAMES)
             ))
 
@@ -1019,7 +1023,7 @@ class Command(BaseCommand):
         anchor = self._demo_site_anchor()
         seeded = {}
         for spec in DEMO_SITE_BOARDS:
-            if Board.objects.filter(name=spec["name"]).exists():
+            if demo_boards.filter(name=spec["name"]).exists():
                 self.stdout.write(
                     self.style.WARNING(f"'{spec['name']}' already exists — skipping. Use --wipe to recreate.")
                 )
