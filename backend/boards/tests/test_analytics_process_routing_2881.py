@@ -10,7 +10,8 @@ the three proxy configs cannot drift apart:
 - every routed URL resolves to the action it names, and the regex matches
   exactly those URLs (metrics/parents and the other board actions stay on the
   main process);
-- each shipped proxy config carries the same regex, and its analytics
+- each shipped proxy config, and the exit-run load test, carries the same
+  regex; each proxy's analytics
   location forwards exactly the headers and timeouts its ``/api/`` location
   does, so a request sees the same proxy behavior whichever process serves it.
 """

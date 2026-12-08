@@ -111,9 +111,10 @@ STREAMED_ROWS_MULTIPLE = 4
 # is cheap and ungated, so it stays on the main process. MCP analytics tools
 # are served by the main process (the /mcp location is not split).
 #
-# The proxies carry a copy of ANALYTICS_PROCESS_PATH_REGEX, not a reference:
-# boards/tests/test_analytics_process_routing_2881.py pins every copy, and the
-# action set against the views, so the three cannot drift apart.
+# The proxies, and the exit-run load test (scripts/nightly_load_test.py, which
+# routes its requests the same way), carry a copy of ANALYTICS_PROCESS_PATH_REGEX,
+# not a reference: boards/tests/test_analytics_process_routing_2881.py pins every
+# copy, and the action set against the views, so they cannot drift apart.
 ANALYTICS_PROCESS_ACTIONS = {
     "summary": "summary",
     "analytics": "analytics",
