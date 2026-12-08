@@ -52,19 +52,8 @@ function walk(dir: string, out: string[] = []): string[] {
 
 // U+26A0 (9888), U+26D4 (9940) and U+2713 (10003), written as the character itself or as a JS escape
 // (`\u26A0`, `\u{26D4}`), an HTML entity (`&#x26A0;`, `&#9940;`, `&check;`) or a `fromCharCode`/`fromCodePoint` call.
-const CODES = '(?:26a0|26d4|2713)'
-const DECIMAL = '(?:9888|9940|10003)'
-const GLYPH_RE = new RegExp(
-  [
-    '[⛔⚠✓]',
-    `\\\\u\\{?0*${CODES}\\}?`,
-    `&#x0*${CODES};?`,
-    `&#0*${DECIMAL};?`,
-    '&check(?:mark)?;',
-    `from(?:Char|Code)(?:Code|Point)\\(\\s*(?:0x0*${CODES}|${DECIMAL})\\b`,
-  ].join('|'),
-  'i',
-)
+const GLYPH_RE =
+  /[⛔⚠✓]|\\u\{?0*(?:26a0|26d4|2713)\}?|&#x0*(?:26a0|26d4|2713);?|&#0*(?:9888|9940|10003);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713)|9888|9940|10003)\b/i
 
 describe('the glyph matcher', () => {
   it.each([
