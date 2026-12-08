@@ -299,7 +299,7 @@ This page covers the UI. For the wire format:
 
 **Yes, but:**
 
-- **`is_required`:** not enforced in the UI or API, on card fields or swimlane fields (including the Edit Swimlane modal).
+- **`is_required`:** not yet enforced in the UI or API, on card fields or swimlane fields (including the Edit Swimlane modal).
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
 - **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.

@@ -27,15 +27,16 @@ Some entries say more:
 - " · Assigned by" appears only on assignee overrides and names whoever had assigned the card then. It is left out on admin overrides, older and imported entries, and once that account is deleted.
 - When a stage edit removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
 - A move entering a stage past its first sub-column says so ("entered at sub-column 3").
+- The opened card lists the same sub-column moves.
 
 ### Tabs, counts and the last-activity line
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the history (moves, field changes, checklist, attachments, system events), with the comment box pinned at the bottom. Its entry count ("Comments and history 23") shows once loaded, never a placeholder 0.
+- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists the comments, then the history (moves, field changes, checklist, attachments, system events; comments are not listed twice), with the comment box pinned at the bottom. Its entry count ("Comments and history 23") shows once loaded, never a placeholder 0.
 - The panel reopens on your last tab until you reload.
 - A link such as `?card=42&tab=comments` opens that tab (new in 1.3). Values: `card`, `comments`, `children`; the earlier 1.3 spellings `details` and `history` still work.
-- **Card** ends with a **Last activity** line ("Last activity: Jordan moved to Review · 2h ago"). Click it to open the newest entry.
+- **Card** ends with a **Last activity** line ("Last activity: Jordan moved to Review · 2h ago"). Click it to open **Comments and history** at the newest entry.
 - **Previous** and **Next** in the header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, step through the visible cards: a column top to bottom, then the next. See [Keyboard shortcuts](keyboard-shortcuts.md#card-sheet).
 - With a tab focused, Left and Right switch tabs; Home and End jump to the first and last.
 
@@ -121,7 +122,7 @@ The **activity trail** (field changes with old and new values, checklist and blo
 
 A [JSON import](export-import.md#import) with **Card history** included brings the file's movements and activity entries, with their original timestamps. Each is recorded under the person who ran the import (`moved_by` / `actor`). The file's username is kept as plain text in `imported_from_username`, never matched to an account.
 
-- The card tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
+- The card's **Comments and history** tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
 - Later entries, and history imported before 1.2, have `imported_from_username: null`.
 - Comments from a JSON or [Trello import](trello-import.md#comment-authors) work the same way.
 - A JSON re-import keeps the first source name. CSV export notes it in **Movement History**: `…|Kelly (imported, originally alice)`.
