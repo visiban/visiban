@@ -30,6 +30,16 @@ WIRED = {
     "visiban/tls_trust.py": "",  # the module itself
 }
 
+# Wired file -> the exact number of CLIENT_CALL lines it may hold (counted the same way as the
+# scan below). Wiring a file must not exempt it: a second client added next to the wired one
+# would otherwise pass. Raise a count only after wiring the new call site to tls_trust.
+WIRED_CALL_COUNTS = {
+    "visiban/egress.py": 3,  # two pool constructors + the pinned urlopen
+    "git_lens/providers.py": 1,  # the one requests.get in _provider_get
+    "visiban/mail.py": 7,  # SMTP subclasses + exception-class references
+    "visiban/tls_trust.py": 1,  # the ssl.create_default_context() validity probe
+}
+
 # allauth's own clients go through this adapter's session, which carries verify=.
 ALLAUTH_ADAPTER = ("accounts/adapter.py", "tls_trust.requests_kwargs(")
 
@@ -47,6 +57,15 @@ IMPORT_ALLOWED = {
 SKIP_PARTS = {"tests", "migrations", ".venv", "node_modules", "__pycache__"}
 
 
+def _client_call_lines(text):
+    """Lines of ``text`` that hold an outbound client call (comments stripped)."""
+    return [
+        (lineno, line)
+        for lineno, line in enumerate(text.splitlines(), 1)
+        if CLIENT_CALL.search(line.split("#", 1)[0])
+    ]
+
+
 def _source_files():
     for path in BACKEND.rglob("*.py"):
         rel = path.relative_to(BACKEND)
@@ -59,12 +78,14 @@ class OutboundTlsCoverageTests(SimpleTestCase):
     def test_no_outbound_client_outside_the_wired_files(self):
         offenders = []
         for rel, path in _source_files():
-            if rel.as_posix() in WIRED:
+            hits = _client_call_lines(path.read_text(errors="replace"))
+            allowed = WIRED_CALL_COUNTS.get(rel.as_posix(), 0)
+            if rel.as_posix() in WIRED_CALL_COUNTS and len(hits) == allowed:
                 continue
-            for lineno, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-                code = line.split("#", 1)[0]
-                if CLIENT_CALL.search(code):
-                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+            if rel.as_posix() in WIRED_CALL_COUNTS:
+                offenders.append(f"{rel}: {len(hits)} client call lines, pinned at {allowed}")
+            for lineno, line in hits if rel.as_posix() not in WIRED_CALL_COUNTS else []:
+                offenders.append(f"{rel}:{lineno}: {line.strip()}")
         self.assertEqual(
             offenders,
             [],
@@ -113,3 +134,13 @@ class OutboundTlsCoverageTests(SimpleTestCase):
             self.assertRegex(sample, CLIENT_CALL)
         for sample in ("from requests import post", "import smtplib as s", "from urllib3 import PoolManager"):
             self.assertRegex(sample, CLIENT_IMPORT)
+
+    def test_a_second_call_in_a_wired_file_is_counted(self):
+        one = "resp = requests.get(url)\n"
+        two = one + "other = requests.post(url)\n"
+        self.assertEqual(len(_client_call_lines(one)), 1)
+        self.assertEqual(len(_client_call_lines(two)), 2)
+        self.assertEqual(len(_client_call_lines("# requests.get(url)\n")), 0)
+
+    def test_wired_call_counts_cover_every_wired_file(self):
+        self.assertEqual(set(WIRED_CALL_COUNTS), set(WIRED))

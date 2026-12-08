@@ -2599,11 +2599,15 @@ check_backup_job() {
 # EVERY backend-image container (anything carrying DJANGO_SECRET_KEY, i.e.
 # visiban.backendEnv), and each such pod must declare the volume. Off, nothing
 # renders. Both sources at once, or an empty key, must refuse to render.
+OUTBOUND_CA_BASE_ARGS=()
 outbound_ca_rows() {
   # One "<kind>/<container> var=<b> mount=<b> vol=<b>" line per container that
   # imports Django settings. Extra args are helm flags; RENDER-ERROR on failure.
   local rendered
-  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "$@" 2>&1)" \
+  # OUTBOUND_CA_BASE_ARGS, when set, replaces RENDER_ARGS (the demo render, below).
+  local base=("${RENDER_ARGS[@]}")
+  [ "${#OUTBOUND_CA_BASE_ARGS[@]}" -gt 0 ] && base=("${OUTBOUND_CA_BASE_ARGS[@]}")
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${base[@]}" "$@" 2>&1)" \
     || { echo "RENDER-ERROR"; return 0; }
   yq '.kind as $k | (.spec.template.spec // .spec.jobTemplate.spec.template.spec // .spec) as $p
     | (($p.containers // []) + ($p.initContainers // []))[]
@@ -2633,6 +2637,21 @@ check_outbound_ca() {
       fail "with extraCA.$src set, the backend or webhook-dispatcher container is missing from the scan: $(tr '\n' ';' <<< "$got")"; bad=1
     fi
   done
+  # The demo seed Job and demo reset CronJob also include visiban.backendEnv and
+  # run settings.py (the reset CronJob's container is also named demo-seed), so they need the same env var, read-only mount and volume.
+  local demo_base=() a
+  while IFS= read -r a; do demo_base+=("$a"); done < <(demo_args "$CHART_UNDER_TEST")
+  OUTBOUND_CA_BASE_ARGS=("${demo_base[@]}")
+  got="$(outbound_ca_rows --set backend.outboundTls.extraCA.existingConfigMap=corp-ca)"
+  OUTBOUND_CA_BASE_ARGS=()
+  if [ "$got" = "RENDER-ERROR" ] || [ -z "$got" ]; then
+    fail "the demo render with extraCA set does not render any backend-image container"; bad=1
+  else
+    grep -q '=false' <<< "$got" && { fail "demo render with extraCA set: a backend-image container lacks the env var, the read-only mount or its pod volume: $(grep '=false' <<< "$got" | tr '\n' ';')"; bad=1; }
+    if ! grep -q '^Job/demo-seed ' <<< "$got" || ! grep -q '^CronJob/demo-seed ' <<< "$got"; then
+      fail "demo render with extraCA set: the demo seed Job or demo reset CronJob is missing from the scan: $(tr '\n' ';' <<< "$got")"; bad=1
+    fi
+  fi
   rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.outboundTls.extraCA.existingConfigMap=corp-ca 2>&1)" || true
   got="$(yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.volumes[] | select(.name == "outbound-tls-extra-ca") | .configMap.name + ":" + .configMap.items[0].key + ":" + .configMap.items[0].path' <<< "$rendered")"
   [ "$got" = "corp-ca:ca-bundle.pem:ca-bundle.pem" ] || { fail "the ConfigMap source does not project key ca-bundle.pem to ca-bundle.pem from corp-ca (got '$got')"; bad=1; }
