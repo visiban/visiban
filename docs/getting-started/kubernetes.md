@@ -113,7 +113,7 @@ helm install visiban helm/visiban \
 
 That single command is all a fresh install needs, including the bundled PostgreSQL. The chart creates it and waits for it as part of the same release.
 
-**How it works:** three init containers run in order inside each backend pod, before the application container starts:
+**How it works:** three init containers run in order inside each backend pod, before the application containers start. The pod then runs the `backend` container and, by default since 1.3, a second `analytics` container on port 8001 that serves the board analytics routes (set `backend.analyticsProcess.enabled: false` for a single-container pod; see [Analytics process](../administration/configuration.md#analytics-process)):
 
 1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas migrate one at a time. A replica that loses the race waits for the winner instead of starting against a half-migrated schema. Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
 2. **collectstatic** bundles Django static assets (`python manage.py collectstatic --noinput`, for WhiteNoise).
@@ -191,6 +191,8 @@ kubectl exec -n visiban deploy/visiban-backend -- \
 | `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For`, so per-client rate limits and the `/admin/` allowlist see the real client address. An explicit value always wins |
 | `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached. `0` or a negative value turns the cache off (added in 1.3) |
 | `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) and omits `replicas` from the Deployment. Tune with `minReplicas` (`2`), `maxReplicas` (`5`) and `targetCPUUtilizationPercentage` (`70`). Needs a metrics server and the media and datastore prerequisites in [Scaling](../architecture/scaling.md) (added in 1.3) |
+| `backend.analyticsProcess.enabled` | `true` | Runs the second `analytics` container (port 8001) that serves the board analytics routes; `false` restores the single-container pod (added in 1.3; see [Analytics process](../administration/configuration.md#analytics-process)) |
+| `backend.analyticsProcess.resources` | requests `50m` / `192Mi`, limits `500m` / `1Gi` | CPU and memory for the `analytics` container; the pod's totals are the sum of both containers (added in 1.3; see [Sizing](../administration/sizing.md#the-analytics-process)) |
 | `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
 | `backend.preStopSleepSeconds` | unset (no hook) | Sleeps in a preStop hook so the pod leaves the Service endpoints before daphne gets SIGTERM; counts against the grace period (added in 1.3) |
 | `backend.startupProbe.enabled` | `false` | Adds a startupProbe on `/api/health/liveness/` so a slow start is not killed by the liveness probe; `periodSeconds` (`5`) times `failureThreshold` (`30`) is the allowed start time (added in 1.3) |

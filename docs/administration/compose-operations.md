@@ -49,10 +49,10 @@ CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the 
 ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
 ```
 
-Then restart the backend:
+Then restart the backend and the analytics process:
 
 ```bash
-docker compose restart backend
+docker compose restart backend backend-analytics
 ```
 
 <a id="compose-project-names"></a>

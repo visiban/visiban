@@ -137,3 +137,71 @@ class ProxyConfigParityTests(SimpleTestCase):
         opener = conf.index(f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
         guard = conf.rfind("{{- if", 0, opener)
         self.assertIn(".Values.backend.analyticsProcess.enabled", conf[guard:opener])
+
+
+# --- docs must not describe the pre-analytics-process pod (#2881) ----------------
+
+# Exact phrases the 1.3 docs used while the backend pod was a single container.
+# Each is false once the analytics container is on by default.
+_STALE_PHRASES = {
+    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md": (
+        "`requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged",
+        "The backend pod may now use up to 1 GiB.",
+    ),
+    REPO_ROOT / "docs" / "administration" / "sizing.md": (
+        "means the pod may use up to 1 GiB before it is OOM-killed",
+        "Requests and scheduling do not depend on the limit.",
+    ),
+    REPO_ROOT / "helm" / "visiban" / "README.md": (
+        "(requests and scheduling are unchanged)",
+        "so a pod may now use up to 1 GiB",
+    ),
+}
+
+# A compose restart that names only `backend` leaves `backend-analytics` on the old
+# settings. These pages are the exceptions, each for a stated reason.
+_COMPOSE_BACKEND_ONLY_ALLOWLIST = {
+    "docs/features/mcp-server.md": "/mcp is served by the main process only; the analytics process is not split for it",
+    "docs/features/mcp-demo-walkthrough.md": "/mcp is served by the main process only",
+    "docs/administration/zero-downtime-upgrade.md": "scales the backend service for a rolling swap, not a settings change",
+}
+# The command itself: up to the end of the line or the closing backtick of inline code.
+_COMPOSE_COMMAND = re.compile(r"docker compose\b[^`\n]*")
+_COMPOSE_BACKEND_ONLY = re.compile(r"\b(up -d|restart)\b.*(?<![-\w])backend(?![-\w])")
+
+
+def stale_phrases_in(texts):
+    """Return (name, phrase) for every stale phrase still present in ``texts``."""
+    return [(name, phrase) for name, text in texts.items() for phrase in _STALE_PHRASES[name] if phrase in text]
+
+
+def backend_only_restart_lines(rel, text):
+    """Lines of ``text`` that recreate ``backend`` without ``backend-analytics``."""
+    if rel in _COMPOSE_BACKEND_ONLY_ALLOWLIST:
+        return []
+    commands = _COMPOSE_COMMAND.findall(text)
+    return [c.strip() for c in commands if _COMPOSE_BACKEND_ONLY.search(c) and "backend-analytics" not in c]
+
+
+class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
+    def test_stale_single_container_phrases_are_gone(self):
+        texts = {path: path.read_text() for path in _STALE_PHRASES}
+        self.assertEqual(stale_phrases_in(texts), [])
+
+    def test_stale_phrase_check_fails_on_a_mutated_copy(self):
+        path = next(iter(_STALE_PHRASES))
+        mutated = {path: path.read_text() + "\n" + _STALE_PHRASES[path][0]}
+        self.assertEqual(stale_phrases_in(mutated), [(path, _STALE_PHRASES[path][0])])
+
+    def test_compose_restarts_also_recreate_the_analytics_service(self):
+        offenders = []
+        for path in sorted((REPO_ROOT / "docs").rglob("*.md")):
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            offenders += [f"{rel}: {line}" for line in backend_only_restart_lines(rel, path.read_text())]
+        self.assertEqual(offenders, [])
+
+    def test_backend_only_restart_check_fails_on_a_mutated_line(self):
+        self.assertTrue(backend_only_restart_lines("docs/x.md", "docker compose -f docker-compose.prod.yml up -d backend"))
+        self.assertTrue(backend_only_restart_lines("docs/x.md", "docker compose restart backend scheduler"))
+        self.assertFalse(backend_only_restart_lines("docs/x.md", "docker compose up -d backend backend-analytics"))
+        self.assertFalse(backend_only_restart_lines("docs/features/mcp-server.md", "docker compose up -d backend"))
