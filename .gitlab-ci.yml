@@ -7061,7 +7061,7 @@ nightly-load-test:
     # process serving everything: an install with ANALYTICS_PROCESS_ENABLED=false, or a custom
     # proxy without the analytics route.
     LOAD_TEST_EXIT_ANALYTICS_PROCESS: "true"
-    # The analytics process's PID: the exit run's RSS bars and idle CPU check read it (#2881).
+    # The analytics process's PID: the exit run's RSS bars and idle CPU check read it as well as the main one (#2881).
     VISIBAN_LOAD_TEST_ANALYTICS_SERVER_PID_FILE: "/tmp/visiban_load_test_analytics_server.pid"
     # MALLOC_ARENA_MAX the exit-run server starts with: the value the backend images set
     # (#2879). This job runs on a python image, not ours, so it must pass it itself. "0"
@@ -7230,7 +7230,7 @@ nightly-load-test:
       print(max(60, int(limit - 600 - used)))
       ")
         echo "exit run budget: ${EXIT_BUDGET_S}s before the job timeout"
-        # Two processes (#2881): analytics routes to :8001, its RSS and its replay log; else one.
+        # Two processes (#2881): analytics routes to :8001, its replay log, and its RSS beside the main one; else one.
         set --
         EXIT_SERVER_LOG="${CI_PROJECT_DIR}/nightly-load-test-server.log"
         if [ "${LOAD_TEST_EXIT_ANALYTICS_PROCESS}" = "true" ]; then

@@ -1133,6 +1133,31 @@ def _self_test():
                 failures.append("_ServerMemory.reset_peak must write 5 to clear_refs")
         if not math.isclose(_sm.read()["hwm_mb"], 512.0) or _ServerMemory(None).enabled:
             failures.append("_ServerMemory misreads the status, or a None pid is not disabled")
+        # #2881: with two server processes the RSS bars and the idle CPU check read BOTH PIDs, so
+        # a main-process regression can fail them. 7 is the main process, 8 the analytics one.
+        def _fake_pid(pid, hwm_kb, ticks):
+            os.makedirs(os.path.join(fake_proc, str(pid)), exist_ok=True)
+            with open(os.path.join(fake_proc, str(pid), "status"), "w", encoding="utf-8") as fh:
+                fh.write(f"Name:\tdaphne\nVmHWM:\t  {hwm_kb} kB\nVmRSS:\t  102400 kB\n")
+            with open(os.path.join(fake_proc, str(pid), "stat"), "w", encoding="utf-8") as fh:
+                fh.write(f"{pid} (daphne) S 1 2 3 4 5 6 7 8 9 10 {ticks} 0 0 0")
+        _main, _an = _ServerMemory(7, proc_root=fake_proc), _ServerMemory(8, proc_root=fake_proc)
+        _fake_pid(7, 409600, 0)
+        _fake_pid(8, 204800, 0)
+        _res, _hwm, _growth = _peak_over([_main, _an], lambda: "ran")
+        if _res != "ran" or not math.isclose(_hwm, 400.0) or not math.isclose(_growth, 300.0):
+            failures.append("_peak_over must report the main process's peak when it is the higher one (#2881)")
+        for _pid in (7, 8):
+            if not os.path.exists(os.path.join(fake_proc, str(_pid), "clear_refs")):
+                failures.append(f"_peak_over must reset the peak of every process (pid {_pid} not reset)")
+        _ticks = os.sysconf("SC_CLK_TCK")
+        if not _all_quiet([_main, _an], wait=lambda _s: None):
+            failures.append("_all_quiet must be quiet when no process used CPU over the window")
+        _busy = EXIT_IDLE_CPU_WINDOW_SECONDS * _ticks  # one full CPU over the window
+        for _pid, _who in ((7, "main"), (8, "analytics")):
+            _fake_pid(_pid, 102400, 0)
+            if _all_quiet([_main, _an], wait=lambda _s, _p=_pid: _fake_pid(_p, 102400, int(_busy))):
+                failures.append(f"_all_quiet must not be quiet while the {_who} process is busy (#2881)")
     # from_pid_file (#2430): non-Linux and an unwritable clear_refs disable measurement with
     # a NOTE; a wrong PID on Linux still fails now, not after the seeding.
     import ast
@@ -3004,6 +3029,29 @@ def _cpu_quiet(cpu_before, cpu_after):
     return cpu_after - cpu_before < EXIT_IDLE_CPU_QUIET_FRACTION * EXIT_IDLE_CPU_WINDOW_SECONDS
 
 
+def _peak_over(mems, fn):
+    """Run fn(); return (its result, peak RSS MB, RSS growth MB) of the process that peaked highest.
+
+    With two server processes (#2881) the exit run reads both: the analytics process runs the
+    replays, the main process everything else, and each runs under its own container limit, so a
+    regression in either must be able to fail an RSS bar.
+    """
+    for m in mems:
+        m.reset_peak()
+    before = [m.read()["rss_mb"] for m in mems]
+    result = fn()
+    hwms = [m.read()["hwm_mb"] for m in mems]
+    top = max(range(len(mems)), key=hwms.__getitem__)
+    return result, hwms[top], hwms[top] - before[top]
+
+
+def _all_quiet(mems, wait=time.sleep):
+    """_cpu_quiet over one window for every server process: a busy main process is not idle (#2881)."""
+    before = [m.cpu_seconds() for m in mems]
+    wait(EXIT_IDLE_CPU_WINDOW_SECONDS)
+    return all(_cpu_quiet(b, m.cpu_seconds()) for b, m in zip(before, mems))
+
+
 def _wait_for_analytics_slot(probe, budget_s=EXIT_IDLE_WAIT_SECONDS, poll_s=EXIT_IDLE_POLL_SECONDS,
                              clock=time.monotonic, sleep=time.sleep, cap=1, quiet=None):
     """Block until the server admits an analytics request; return the seconds waited (#2595).
@@ -3624,10 +3672,13 @@ def run_exit(args):
     server_urls = [base_url] + ([analytics_base_url] if analytics_base_url else [])
     for url in server_urls:
         _wait_for_url(f"{url}/api/health/liveness/", timeout=args.startup_timeout)
-    # The RSS bars and the idle CPU check read the process that runs the analytics replays: the
-    # analytics process when there is one, else the single server.
-    mem = _ServerMemory.from_pid_file(args.analytics_server_pid_file or args.server_pid_file)
-    if not mem.enabled:
+    # The RSS bars and the idle CPU check read every server process: the single server, or with a
+    # second process both the analytics process (it runs the replays) and the main one, so a
+    # regression in either can fail them (#2881).
+    mems = [_ServerMemory.from_pid_file(args.server_pid_file)]
+    if args.analytics_server_pid_file:
+        mems.append(_ServerMemory.from_pid_file(args.analytics_server_pid_file))
+    if not all(m.enabled for m in mems):
         raise RuntimeError("--exit-run cannot read the server's RSS (needs Linux /proc, same host).")
     board = _find_board(session, base_url, args.aged_board_name)
     # The idle probe's board: the small linked child board (500 cards), also loadtest_analytics's, so
@@ -3646,21 +3697,15 @@ def run_exit(args):
              else "one server process."))
 
     def peak_of(fn):
-        """Run fn(); return (its result, peak RSS MB during it, RSS growth MB)."""
-        mem.reset_peak()
-        before = mem.read()["rss_mb"]
-        result = fn()
-        hwm = mem.read()["hwm_mb"]
-        return result, hwm, hwm - before
+        """Run fn(); return (its result, peak RSS MB during it, RSS growth MB), over every process."""
+        return _peak_over(mems, fn)
 
     def probe():
         return _probe_result(session.get(probe_url, timeout=EXIT_IDLE_PROBE_TIMEOUT))
 
     def quiet():
-        # Above cap 1 only (see EXIT_IDLE_CPU_WINDOW_SECONDS): the server process's CPU over a short window.
-        before = mem.cpu_seconds()
-        time.sleep(EXIT_IDLE_CPU_WINDOW_SECONDS)
-        return _cpu_quiet(before, mem.cpu_seconds())
+        # Above cap 1 only (see EXIT_IDLE_CPU_WINDOW_SECONDS): every server process's CPU over a short window.
+        return _all_quiet(mems)
 
     def wait_idle():
         waited = _wait_for_analytics_slot(probe, cap=args.exit_max_concurrent, quiet=quiet)
@@ -4065,7 +4110,8 @@ def main():
                              "(#2881). Needs --analytics-server-pid-file.")
     parser.add_argument("--analytics-server-pid-file", default=None,
                         help="Exit run, with --analytics-base-url: the analytics process's PID file. The RSS bars "
-                             "and the idle CPU check read that process, which runs the analytics replays.")
+                             "and the idle CPU check read it as well as --server-pid-file's process, so "
+                             "either can fail them.")
     parser.add_argument("--board-name", default="Visiban Load Test Board")
     parser.add_argument("--budget-file", default="backend/nightly-load-test-baseline.json")
     parser.add_argument("--output", default="nightly-load-test-results.json")
