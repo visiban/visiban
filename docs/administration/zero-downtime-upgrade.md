@@ -157,9 +157,11 @@ you're satisfied:
 # Immediately after step 1, before the new pods finish starting:
 kubectl rollout pause deployment/visiban-backend -n visiban
 
-# Give the controller a moment to bring up the pods it had already started, then check them
+# Give the controller a moment to bring up the pods it had already started, then check them.
+# [*] lists every container: the backend pod also runs an "analytics" container
+# (see the 1.3 upgrade notes), and the output shows one value per container, in pod order
 kubectl get pods -n visiban -l app.kubernetes.io/component=backend \
-  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,READY:.status.containerStatuses[0].ready
+  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[*].image,READY:.status.containerStatuses[*].ready
 
 # Check readiness directly against a new pod
 kubectl exec -n visiban <new-pod-name> -- \

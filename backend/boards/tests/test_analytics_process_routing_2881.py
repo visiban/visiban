@@ -27,6 +27,10 @@ from boards.views.analytics import BoardAnalyticsMixin
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "nginx" / "app-http.conf.template")
 HELM_CONFIGMAP = REPO_ROOT / "helm" / "visiban" / "templates" / "frontend-configmap.yaml"
+DOC_PAGES = (
+    REPO_ROOT / "docs" / "administration" / "configuration.md",
+    REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md",
+)
 
 _SLOT_CALL = re.compile(r'_analytics_slot\(request, board, "([a-z_]+)"\)')
 _REGEX_LOCATION = re.compile(r"^\s*location ~ (\S+) \{\s*$", re.MULTILINE)
@@ -98,6 +102,13 @@ class ProxyConfigParityTests(SimpleTestCase):
         for path, conf in _configs():
             with self.subTest(config=path.name):
                 self.assertEqual(_REGEX_LOCATION.findall(conf), [ANALYTICS_PROCESS_PATH_REGEX])
+
+    def test_user_facing_docs_carry_the_same_regex(self):
+        # The docs hand the regex to operators with a custom proxy; a path
+        # dropped from either page would silently leave them unrouted.
+        for path in DOC_PAGES:
+            with self.subTest(page=path.name):
+                self.assertIn(ANALYTICS_PROCESS_PATH_REGEX, path.read_text())
 
     def test_analytics_location_forwards_like_api(self):
         for path, conf in _configs():

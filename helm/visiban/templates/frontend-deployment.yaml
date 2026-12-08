@@ -12,6 +12,11 @@ spec:
       {{- include "visiban.frontend.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        # The nginx ConfigMap is mounted with subPath, which never refreshes in
+        # a running pod, so a change to it (such as the analytics route that
+        # backend.analyticsProcess.enabled adds or removes) needs a pod restart.
+        checksum/nginx-config: {{ include (print $.Template.BasePath "/frontend-configmap.yaml") . | sha256sum }}
       labels:
         {{- include "visiban.frontend.selectorLabels" . | nindent 8 }}
     spec:

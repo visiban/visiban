@@ -2777,7 +2777,29 @@ check_analytics_process() {
       bad=1
     fi
   fi
-  [ "$bad" -eq 0 ] && pass "analytics container, Service port 8001, nginx location and frontend-only NetworkPolicy port render by default; none with enabled=false"
+  # The nginx ConfigMap is mounted with subPath, which a running pod never
+  # re-reads, so the frontend pod template must carry a checksum of it that
+  # changes with the opt-out; otherwise the proxy keeps routing to a removed port.
+  local sum_on sum_off
+  sum_on="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("frontend$"))) | .spec.template.metadata.annotations."checksum/nginx-config"' "$RENDERED" | sed '/^$/d')"
+  if [ -n "$out" ]; then
+    sum_off="$(yq -N 'select(.kind == "Deployment" and (.metadata.name | test("frontend$"))) | .spec.template.metadata.annotations."checksum/nginx-config"' <<< "$out" | sed '/^$/d')"
+    if [ -z "$sum_on" ] || [ "$sum_on" = "null" ] || [ "$sum_on" = "$sum_off" ]; then
+      fail "the frontend pod's checksum/nginx-config annotation must exist and differ between analyticsProcess.enabled=true and false (on='${sum_on}' off='${sum_off}'), or a helm upgrade leaves nginx proxying to a removed port"
+      bad=1
+    fi
+  fi
+  # The Service lists port 8001 for the analytics process, so a backend.service.port
+  # of 8001 would render it twice: it must fail unless the process is off.
+  if helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.service.port=8001 >/dev/null 2>&1; then
+    fail "backend.service.port=8001 with the analytics process enabled must fail to render (duplicate Service port)"
+    bad=1
+  fi
+  if ! helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.service.port=8001 --set backend.analyticsProcess.enabled=false >/dev/null 2>&1; then
+    fail "backend.service.port=8001 must still render with backend.analyticsProcess.enabled=false"
+    bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "analytics container, Service port 8001, nginx location and frontend-only NetworkPolicy port render by default; none with enabled=false; the nginx checksum follows the opt-out; port 8001 is refused"
 }
 
 # ---------------------------------------------------------------------------
@@ -2967,6 +2989,10 @@ selftest_define_fixtures() {
     # 23: the NetworkPolicy no longer admits the analytics port.
     "analytics_process|23 NetworkPolicy drops port 8001|templates/networkpolicy.yaml|s/- port: 8001/- port: 8002/"
     # 23: the opt-out stops removing the Service port.
+    # 23: the frontend pods no longer restart when the nginx ConfigMap changes.
+    "analytics_process|23 frontend nginx checksum annotation removed|templates/frontend-deployment.yaml|/checksum\/nginx-config:/d"
+    # 23: a backend.service.port of 8001 is no longer refused.
+    "analytics_process|23 duplicate 8001 Service port guard removed|templates/_validate.tpl|s/{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}/{{- if false }}/"
     "analytics_process|23 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
   )
 }
