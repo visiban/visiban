@@ -116,8 +116,9 @@ interface PlacementInput {
    * The first placement is unchanged (below if it fits, else above, else
    * pinned). The side is chosen again only when the room on it has fallen below
    * `minRoom` (the viewport shrank under it: a soft keyboard, #2697), never
-   * because the panel grew. `height` must be the natural (uncapped) height.
-   * Ignored in `side` mode.
+   * because the panel grew; once the room on `homeSide` is back to `homeRoom`
+   * (the keyboard closed), the panel returns there. `height` must be the
+   * natural (uncapped) height. Ignored in `side` mode.
    */
   keepSide?: boolean;
   /**
@@ -127,6 +128,16 @@ interface PlacementInput {
    * capped shorter than it opened. Default 0: keep the side unconditionally.
    */
   minRoom?: number;
+  /**
+   * With `keepSide`: the side the panel opened on for this anchor, and the
+   * height it was shown at there. A panel the viewport pushed off `homeSide`
+   * (a soft keyboard, #2697) returns to it once that side has `homeRoom` again,
+   * so closing the keyboard restores the original placement (#3005). The room
+   * needed is the opening height, not the current one, so growth alone never
+   * moves the panel.
+   */
+  homeSide?: AnchoredSide;
+  homeRoom?: number;
 }
 
 interface Placement {
@@ -162,7 +173,7 @@ export function computeAnchoredPlacement(input: PlacementInput): Placement {
 function computeInVisibleBox({
   anchorTop, anchorBottom, height, viewportHeight, mode = "below",
   margin = POPOVER_VIEWPORT_MARGIN, gap = 4, lockedSide, inputAnchored = false,
-  keepSide = false, minRoom = 0,
+  keepSide = false, minRoom = 0, homeSide, homeRoom = 0,
 }: PlacementInput): Placement {
   const pinned = Math.max(margin, viewportHeight - margin - height);
   if (mode === "side") {
@@ -177,6 +188,7 @@ function computeInVisibleBox({
   if (keepSide) {
     return keepSidePlacement({
       anchorTop, below, height, viewportHeight, margin, gap, lockedSide, inputAnchored, minRoom, fitsBelow, fitsAbove,
+      homeSide, homeRoom,
     });
   }
   if (lockedSide === "below" && fitsBelow) return { top: below, side: "below" };
@@ -204,9 +216,11 @@ function computeInVisibleBox({
  */
 function keepSidePlacement({
   anchorTop, below, height, viewportHeight, margin, gap, lockedSide, inputAnchored, minRoom, fitsBelow, fitsAbove,
+  homeSide, homeRoom,
 }: {
   anchorTop: number; below: number; height: number; viewportHeight: number; margin: number; gap: number;
   lockedSide: AnchoredSide | undefined; inputAnchored: boolean; minRoom: number; fitsBelow: boolean; fitsAbove: boolean;
+  homeSide: AnchoredSide | undefined; homeRoom: number;
 }): Placement {
   const visibleBottom = viewportHeight - margin;
   const belowTop = Math.max(margin, below);
@@ -223,6 +237,9 @@ function keepSidePlacement({
     if (side === "above") return { top: aboveBottom - Math.min(height, maxHeight), side, maxHeight };
     return { top: Math.max(margin, visibleBottom - height), side, maxHeight };
   };
+  // Back on the opening side once the viewport has given its room back (the
+  // keyboard closed): pinned over the trigger is only for while it is short.
+  if (homeSide && homeSide !== lockedSide && room[homeSide] >= homeRoom) return at(homeSide);
   // Growth never moves a locked panel; only a viewport that shrank under it can.
   if (lockedSide && room[lockedSide] >= Math.min(height, minRoom)) return at(lockedSide);
   if (fitsBelow) return at("below");
@@ -369,7 +386,12 @@ function usePlacement(
   const anchorBottom = anchor?.bottom;
   // The side picked for the current anchor, and the panel's height when it was
   // picked (the `keepSide` minRoom, #3005); cleared when the anchor changes.
-  const lockRef = useRef<{ anchorTop: number; anchorBottom: number; side: AnchoredSide; height: number } | null>(null);
+  // `home` is the side it opened on and the height shown there, kept while a
+  // viewport shrink moves it, so it can return when the viewport recovers.
+  const lockRef = useRef<{
+    anchorTop: number; anchorBottom: number; side: AnchoredSide; height: number;
+    home: { side: AnchoredSide; height: number };
+  } | null>(null);
 
   useLayoutEffect(() => {
     if (anchorTop === undefined || anchorBottom === undefined) {
@@ -390,14 +412,16 @@ function usePlacement(
     if (liftCap && panel) panel.style.maxHeight = priorMaxHeight;
     const placement = computeAnchoredPlacement({
       anchorTop, anchorBottom, mode, lockedSide: lock?.side, height, inputAnchored, keepSide,
-      minRoom: lock?.height ?? 0,
+      minRoom: lock?.height ?? 0, homeSide: lock?.home.side, homeRoom: lock?.home.height,
       viewportHeight: vv.height, viewportTop: vv.top,
     });
+    // The height shown when the side was chosen: capped, for a panel that opened
+    // taller than its side, or a pinned panel would be re-placed on every measure.
+    const shown = Math.min(height, placement.maxHeight ?? height);
+    const home = lock?.home ?? { side: placement.side, height: shown };
     lockRef.current = {
-      anchorTop, anchorBottom, side: placement.side,
-      // The height shown when the side was chosen: capped, for a panel that opened
-      // taller than its side, or a pinned panel would be re-placed on every measure.
-      height: lock && lock.side === placement.side ? lock.height : Math.min(height, placement.maxHeight ?? height),
+      anchorTop, anchorBottom, side: placement.side, home,
+      height: placement.side === home.side ? home.height : lock && lock.side === placement.side ? lock.height : shown,
     };
     setPlaced((prev) => (prev && prev.top === placement.top && prev.maxHeight === placement.maxHeight
       ? prev

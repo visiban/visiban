@@ -705,12 +705,16 @@ describe('LaneFilterPopover keeps its side as rules are added (#3005)', () => {
     el.classList.contains('overflow-y-auto') && el.parentElement?.parentElement?.matches('[data-lane-filter-popover]') === true
   // jsdom has no layout: the panel's natural height is its chrome plus ROW per rule row,
   // and an open inner menu is 200px tall. (jsdom viewport: 768px, no visualViewport.)
-  const mockLayout = () => {
+  // With `wrapAt`, Reads-as also wraps every `wrapAt` characters, adding LINE per extra line.
+  const LINE = 20
+  const mockLayout = (wrapAt?: number) => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       const panel = this.closest('[data-lane-filter-popover]')
       const rows = panel ? panel.querySelectorAll('[data-lane-row]').length * ROW : 0
+      const readsAs = panel?.querySelector('[id$="-reads-as"]')?.textContent ?? ''
+      const wrapped = wrapAt ? (Math.max(1, Math.ceil(readsAs.length / wrapAt)) - 1) * LINE : 0
       if (this.getAttribute('role') === 'menu') return 200
-      if (this.matches('[data-lane-filter-popover]')) return CHROME + rows
+      if (this.matches('[data-lane-filter-popover]')) return CHROME + rows + wrapped
       if (isList(this)) return rows
       return 0
     })
@@ -760,6 +764,25 @@ describe('LaneFilterPopover keeps its side as rules are added (#3005)', () => {
       expect(e.cap).toBe(668)
     }
     expect(parseFloat(dialog.style.top)).toBe(8)
+  })
+
+  // A typed value (number, date, text) changes no rule or item count, so Reads-as is the
+  // only re-measure: without it the panel above grows downward over its trigger.
+  it('opened above: Reads-as wrapping as a typed value completes keeps the bottom edge at the trigger', async () => {
+    mockLayout(34)
+    const user = userEvent.setup()
+    render(<Harness initial={{ items: [rule(1, 2, 'between', { min: '5' })] }} />)
+    const dialog = await openAt(user, 680)
+    const opened = edges(dialog)
+    expect(opened.bottom).toBe(676)
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Filter 1 Deal value to' }), '123456789')
+    const readsAs = dialog.querySelector('[id$="-reads-as"]') as HTMLElement
+    expect(readsAs.textContent).toMatch(/^Reads as: Deal value .*5.*123,?456,?789$/)
+    // Reads-as now wraps to more lines than it opened with: the panel is taller, its top
+    // moved up, and its bottom edge has not moved.
+    expect(dialog.offsetHeight).toBeGreaterThan(opened.bottom - opened.top)
+    expect(parseFloat(dialog.style.top)).toBeLessThan(opened.top)
+    expect(edges(dialog).bottom).toBe(676)
   })
 
   it('keeps the open-menu reserve inside the cap', async () => {
