@@ -502,6 +502,37 @@ add it to `EXEMPT_JOBS` with its reason on a branch, so the change is reviewed.
 check runs on the maintainer's machine and reads the aggregate status. The guard runs in CI, so
 it also covers tags pushed by hand.
 
+## `release.sh` stops with "did not reach success within Ns"
+
+**Signature:** `scripts/release.sh` prints `Error: main's pipeline at <sha> did not reach success
+within 2700s` after the release MR merged. No tag exists, and no GitLab Release.
+
+**Cause:** the script waits for `main`'s own pipeline at the merge commit before it tags, and
+that pipeline took longer than the wait. The default is 45 minutes, the same as the tag
+pipeline's guard; it was 15 until #2992, which a ~30-minute `main` pipeline outran on
+`v1.3.0-alpha.2`.
+
+**Fix:** wait for that `main` pipeline to finish green. A `pages` job that failed with exit 3
+is expected on a release merge commit and does not count. Then run the steps the error
+printed: `git tag` on the merge SHA, `git push origin <tag>`, `glab release create` with the
+notes file it kept, and for a stable tag `scripts/close-milestone-issues.sh`. Set
+`RELEASE_PIPELINE_TIMEOUT` (seconds) on the next cut if `main` pipelines run longer still.
+
+The same wait applies before the merge: `Error: MR !<n> pipeline did not reach success within
+2700s` means the release MR's own pipeline outran it. Nothing is merged or tagged then. Merge
+the MR once its pipeline is green, and finish as above once `main`'s pipeline at the merge
+commit is green:
+
+```bash
+git pull origin main
+SHA=$(glab api "projects/:id/merge_requests/<n>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["merge_commit_sha"])')
+git tag v<version> "$SHA" && git push origin v<version>
+scripts/extract-release-notes.sh <version> > /tmp/notes.md
+glab release create v<version> --name v<version> --notes-file /tmp/notes.md
+```
+
+For a stable tag, also run `scripts/close-milestone-issues.sh "<major.minor>"`.
+
 ## Superseded pipelines end `canceled`
 
 **Signature:** an MR or `main` pipeline shows `canceled`, with most lint/test/security jobs

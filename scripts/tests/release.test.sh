@@ -232,6 +232,8 @@ E2E_BRANCH="chore/release-${E2E_VERSION}"
 #   merged        MR already merged; another commit landed on main after it
 #   merge-fails   `glab mr merge` fails and the MR stays open
 #   bad-sha       MR reports a real, green commit that is not in main's history
+#   main-running  merged like `merged`, but main's pipeline at the merge commit never finishes (#2992)
+#   mr-running    the release MR's own pipeline never finishes; the MR stays open (#2992)
 make_e2e() {
   E2E="$(mktemp -d)"
   mkdir -p "$E2E/bin" "$E2E/home" "$E2E/state"
@@ -265,11 +267,13 @@ case "$1 ${2:-}" in
     ;;
   "api projects/:id/merge_requests/4242")
     case "$scenario" in
-      merged)      state=merged; sha="\"$(cat "$st/merge_sha")\"" ;;
+      merged|main-running) state=merged; sha="\"$(cat "$st/merge_sha")\"" ;;
       bad-sha)     state=merged; sha="\"$(cat "$st/side_sha")\"" ;;
-      merge-fails) state=opened; sha=null ;;
+      merge-fails|mr-running) state=opened; sha=null ;;
     esac
-    printf '{"state":"%s","merge_commit_sha":%s,"head_pipeline":{"status":"success"}}\n' "$state" "$sha"
+    hp=success
+    [[ "$scenario" == "mr-running" ]] && hp=running
+    printf '{"state":"%s","merge_commit_sha":%s,"head_pipeline":{"status":"%s"}}\n' "$state" "$sha" "$hp"
     ;;
   "api projects/:id/pipelines?sha="*)
     # Only the commit the MR reports has a green pipeline; any other commit fails. In
@@ -277,7 +281,8 @@ case "$1 ${2:-}" in
     green=merge_sha
     [[ "$scenario" == "bad-sha" ]] && green=side_sha
     if [[ "$2" == "projects/:id/pipelines?sha=$(cat "$st/$green" 2>/dev/null)&per_page=1" ]]; then
-      echo '[{"status":"success"}]'
+      echo "main-pipeline-poll" >> "$st/polls"
+      if [[ "$scenario" == "main-running" ]]; then echo '[{"status":"running"}]'; else echo '[{"status":"success"}]'; fi
     else
       echo '[{"status":"failed"}]'
     fi
@@ -345,7 +350,8 @@ STUB
 }
 
 # run_e2e [extra args]  — runs release.sh <version> [extra args] in $E2E; sets E2E_RC and E2E_OUT. Refuses to start unless
-# every networked tool resolves to a stub and origin is the local bare repo.
+# every networked tool resolves to a stub and origin is the local bare repo. E2E_ENV (an array of
+# NAME=value) adds variables to the otherwise empty environment.
 run_e2e() {
   local path="$E2E/bin:$PATH" tool
   for tool in glab gh curl wget docker crane helm kubectl ssh cosign sleep; do
@@ -362,6 +368,7 @@ run_e2e() {
     GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 \
     E2E_STATE="$E2E/state" E2E_ORIGIN="$E2E/origin.git" E2E_BRANCH="$E2E_BRANCH" \
     RELEASE_ASSUME_YES=1 RELEASE_SKIP_LATEST_CHECK=1 RELEASE_SKIP_CHART_VERSION_CHECK=1 \
+    ${E2E_ENV[@]+"${E2E_ENV[@]}"} \
     bash scripts/release.sh "$E2E_VERSION" "$@" 2>&1)"
   E2E_RC=$?
   set -e
@@ -421,6 +428,75 @@ else
   e2e_fail "an off-main merge commit should stop the release with no tag"
 fi
 rm -rf "$E2E"
+
+# main's pipeline at the merge commit never goes green (#2992): stop before the tag, say how many
+# polls the wait took, and print the steps to finish by hand with the approved notes kept on disk.
+# The poll count proves the wait's length, since `sleep` is a no-op stub here.
+_polls() { wc -l < "$E2E/state/polls" 2>/dev/null | tr -d ' ' || echo 0; }
+_main_running_case() { # <label> <expected polls> [NAME=value ...]
+  local label="$1" want="$2"; shift 2
+  make_e2e main-running "$SCRIPT"
+  E2E_ENV=("$@")
+  run_e2e
+  E2E_ENV=()
+  local notes merge
+  merge="$(cat "$E2E/state/merge_sha" 2>/dev/null || true)"
+  notes="$(sed -n 's/^  glab release create .* --notes-file //p' <<<"$E2E_OUT")"
+  if [ "$E2E_RC" -ne 0 ] && [ "$(_polls)" = "$want" ] \
+     && grep -q "did not reach success within" <<<"$E2E_OUT" \
+     && grep -qF "git tag ${E2E_TAG} ${merge} && git push origin ${E2E_TAG}" <<<"$E2E_OUT" \
+     && [ -n "$notes" ] && [ "$(cat "$notes")" = "$(printf '%s\n' '### Fixed' '- Release end-to-end fixture entry.')" ] \
+     && ! grep -q close-milestone-issues <<<"$E2E_OUT" \
+     && [ -z "$(origin_tag)" ] && ! grep -q "^glab release" "$E2E/state/calls" \
+     && [ ! -e "$E2E/state/unexpected" ]; then
+    pass=$((pass + 1))
+  else
+    e2e_fail "$label (polls=$(_polls), want $want)"
+  fi
+  [ -n "$notes" ] && rm -f "$notes"
+  rm -rf "$E2E"
+}
+E2E_ENV=()
+_main_running_case "a main pipeline still running after the default wait should stop before the tag" 270
+_main_running_case "RELEASE_PIPELINE_TIMEOUT should set the wait" 3 RELEASE_PIPELINE_TIMEOUT=25
+
+# The release MR's own pipeline never goes green: the same wait applies, nothing is merged or tagged.
+for want_env in "270:" "3:RELEASE_PIPELINE_TIMEOUT=25"; do
+  want="${want_env%%:*}"; env_kv="${want_env#*:}"
+  make_e2e mr-running "$SCRIPT"
+  E2E_ENV=()
+  [ -n "$env_kv" ] && E2E_ENV=("$env_kv")
+  run_e2e
+  E2E_ENV=()
+  mr_polls="$(grep -c '^glab api projects/:id/merge_requests/4242$' "$E2E/state/calls" 2>/dev/null || true)"
+  if [ "$E2E_RC" -ne 0 ] && [ "$mr_polls" = "$want" ] \
+     && grep -q "MR !4242 pipeline did not reach success within" <<<"$E2E_OUT" \
+     && grep -q "Nothing is merged or tagged" <<<"$E2E_OUT" \
+     && ! grep -q "^glab mr merge" "$E2E/state/calls" \
+     && [ -z "$(origin_tag)" ] && ! grep -q "^glab release" "$E2E/state/calls" \
+     && [ ! -e "$E2E/state/unexpected" ]; then
+    pass=$((pass + 1))
+  else
+    e2e_fail "an MR pipeline still running should stop before the merge (polls=$mr_polls, want $want)"
+  fi
+  rm -rf "$E2E"
+done
+
+# A bad RELEASE_PIPELINE_TIMEOUT is refused before anything runs: no branch, no glab call.
+for bad in 0 30m -1 9223372036854775807; do
+  make_e2e merged "$SCRIPT"
+  E2E_ENV=("RELEASE_PIPELINE_TIMEOUT=$bad")
+  run_e2e
+  E2E_ENV=()
+  if [ "$E2E_RC" -ne 0 ] && grep -q "RELEASE_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400" <<<"$E2E_OUT" \
+     && [ ! -e "$E2E/state/calls" ] && [ -z "$(origin_tag)" ] \
+     && [ -z "$(git -C "$E2E/repo" branch --list "$E2E_BRANCH")" ]; then
+    pass=$((pass + 1))
+  else
+    e2e_fail "RELEASE_PIPELINE_TIMEOUT='$bad' should be refused before the release branch"
+  fi
+  rm -rf "$E2E"
+done
 
 # An argument after the version is refused before anything runs (#2824): it used to be
 # dropped, so `release.sh 1.3.0 --dry-run` started a real release. Sealed like the cases
