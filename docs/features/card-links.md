@@ -4,7 +4,7 @@
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-In a card's *Details* tab, open **Pull / merge request** → **+ Link a pull or merge request**, paste the URL, and click **Save link**.
+In a card's *Card* tab, under **Links and files**, find **Pull / merge request** → **+ Link a pull or merge request**, paste the URL, and click **Save link**.
 
 **Why it matters:** Anyone looking at the board can jump from the work item straight to the code.
 
@@ -23,7 +23,7 @@ In a card's *Details* tab, open **Pull / merge request** → **+ Link a pull or 
 
 ## Adding and editing a link
 
-Open a card and find **Pull / merge request** in the *Details* tab, directly after **Relations**.
+Open a card and find **Pull / merge request** first in the **Links and files** section of the *Card* tab. [Relations](card-relations.md) come later, in **Connected**.
 
 1. Click **+ Link a pull or merge request**.
 2. Paste the URL. Visiban fills in the provider and reference.

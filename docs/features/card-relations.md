@@ -4,7 +4,7 @@
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-In a card's *Details* tab, open **Relations** → **+ Add relation** to say what blocks it. A blocked card shows a red ⊖ on the board.
+In a card's *Card* tab, under **Connected**, open **Relations** → **+ Add relation** to say what blocks it. A blocked card shows a red ⊖ on the board.
 
 **Why it matters:** You can see what is stuck while scanning a column, without opening anything.
 
