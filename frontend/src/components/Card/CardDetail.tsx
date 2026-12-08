@@ -18,6 +18,7 @@ import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
+import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
@@ -810,17 +811,25 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       setLocalCard((c) => (
         c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
           ? c
-          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
       ));
       return;
     }
     if (ownVersionsRef.current.delete(card.version) || (ownSavesInFlightRef.current > 0 && sameLocation)) {
-      setLocalCard((c) => (c.version === card.version ? c : { ...c, version: card.version }));
+      // The plan parts still follow a newer copy (#2617): plan saves are not counted here, so a bump that
+      // lands during another own save can be a teammate's plan change, and it is not offered again.
+      setLocalCard((c) => {
+        if (c.version === card.version) return c;
+        if (card.version < c.version) return { ...c, version: card.version };
+        return { ...c, version: card.version, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states };
+      });
       return;
     }
     // Custom field values and weight follow it as well (#1840): the custom field
     // save PATCHes the FULL values array and the weight buttons step from
     // localCard.weight, so a stale copy writes another session's edit back.
+    // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
+    // Keep mine / Use theirs notice only shows when their change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
     // their label_ids from localCard.labels, and the label buttons render their
     // active state from it, so a label another session added or removed must
@@ -828,7 +837,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setLocalCard((c) => (
       c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
         ? c
-        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
     ));
     // An open popover closes with the user's selection or error in it. Say so
     // in the panel, unless the card landed exactly where the popover was
@@ -2626,6 +2635,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
                     onOpenHistory={() => selectTab("comments")}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
+                    // Plans only: a re-read must not replace a title or description being typed.
+                    onPlansRead={(read) => setLocalCard((c) => ({ ...c, dimension_plans: read.dimension_plans, dimension_states: read.dimension_states }))}
                   />
                 </>
               )}
@@ -3215,8 +3226,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             // Owns the inline role="alert" for a refused move, so the shared
             // toast mirrors it silently (MoveBlockedToast, frontend/CLAUDE.md § Toasts).
             data-move-popover=""
-            className="fixed w-64 bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
-            style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left }}
+            className="fixed w-64 overflow-y-auto bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
+            style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left, maxHeight: visibleMaxHeight(movePopoverAnchor.top + POPOVER_VIEWPORT_MARGIN) }}
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Move to</p>
             <div className="flex flex-col gap-1.5">

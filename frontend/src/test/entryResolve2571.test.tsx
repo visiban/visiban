@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import MoveBlockedToast from '../components/Board/MoveBlockedToast'
@@ -219,6 +219,15 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(screen.getByRole('spinbutton', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
     expect(screen.getByRole('textbox', { name: 'Owner' })).toHaveAccessibleDescription(hintOf(2))
     expect(screen.getByRole('button', { name: /^Stage: / })).toHaveAccessibleDescription(hintOf(5))
+  })
+
+  it('lets the number editor fill the phone sheet, with or without a unit (#2571)', () => {
+    setup()
+    expect(screen.getByRole('spinbutton')).toHaveClass('w-32', 'max-sm:w-full')
+    cleanup()
+    setup({ definitions: [{ ...amount, number_prefix: '$' }] })
+    expect(screen.getByRole('spinbutton')).toHaveClass('max-sm:w-full')
+    expect(screen.getByRole('spinbutton').parentElement).toHaveClass('max-sm:flex', 'max-sm:w-full')
   })
 
   it('shows one editor per unmet field with its rule', () => {

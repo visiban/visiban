@@ -135,6 +135,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
                     escapePriority={ENTRY_RESOLVE_EDITOR_ESCAPE}
                     disabled={busy}
                     size="md"
+                    fullWidthOnPhone
                     // The editor's name is the field's; the hint says what this column needs of it.
                     ariaDescribedBy={`entry-resolve-${field.id}-hint`}
                   />

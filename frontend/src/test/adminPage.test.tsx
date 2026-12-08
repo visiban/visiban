@@ -1848,6 +1848,8 @@ describe('AdminPage — Email (SMTP) settings', () => {
     await waitFor(() => screen.getByText(/Switch to database configuration\?/))
     expect(mockPatchAdminEmailSettings).not.toHaveBeenCalled()
     expect(announced()).toMatch(/^Switch to database configuration\?/)
+    // Reversible and removes nothing, so the confirm is warning-toned, not danger (#2571).
+    expect(screen.getByRole('group', { name: 'Switch to database' })).toHaveClass('border-warning/40', 'bg-warning/10')
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch to database' }))
     await waitFor(() => {

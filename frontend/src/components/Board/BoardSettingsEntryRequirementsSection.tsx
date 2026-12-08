@@ -530,6 +530,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
             <InlineConfirm
               message={`Save and block entry? ${cardCount(confirming.result.cards)} in ${confirming.result.source_column.name} ${confirming.result.cards === 1 ? "doesn't" : "don't"} meet these requirements, so ${confirming.result.cards === 1 ? "it won't" : "they won't"} be able to move into ${selected.name}.`}
               actionLabel="Save and block entry"
+              tone="warning"
               onCancel={() => { setConfirming(null); saveRef.current?.focus(); }}
               onConfirm={() => { void save(true); }}
             />

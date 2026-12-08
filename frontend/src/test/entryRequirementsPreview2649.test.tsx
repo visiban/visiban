@@ -91,6 +91,9 @@ describe('entry-requirements preview (#2649)', () => {
     await save()
     const group = await screen.findByRole('group', { name: 'Save and block entry' })
     expect(group).toHaveAccessibleDescription(/^Save and block entry\? 3 cards in Discovery/)
+    // Consequential but removes nothing: the warning tone, never danger (#2571).
+    expect(group).toHaveClass('bg-warning/10')
+    expect(screen.getByRole('button', { name: 'Save and block entry' })).toHaveClass('bg-warning-bg')
   })
 
   it('reads singular for one card', async () => {

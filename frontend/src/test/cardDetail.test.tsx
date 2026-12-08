@@ -12,6 +12,7 @@ import type { Card, BoardFull, User } from '../types'
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's movements on mount.
   getCardMovements: vi.fn().mockResolvedValue([]),
+  getCardActivities: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
@@ -2279,6 +2280,14 @@ describe('CardDetail', () => {
         ],
       })
     }
+
+    it('caps the popover at the visible viewport and scrolls inside it (#2571)', () => {
+      render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+      const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
+      expect(popover).toHaveClass('overflow-y-auto')
+      expect(popover.style.maxHeight).toBe(`${window.innerHeight - parseFloat(popover.style.top) - 8}px`)
+    })
 
     it('does not show move button when onMoveCard is not provided', () => {
       render(<CardDetail {...defaultProps()} />)
@@ -5092,5 +5101,44 @@ describe('CardDetail — section chips (#2905)', () => {
     await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false'))
     await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
     expect(chip('progress')).toHaveTextContent(/^Progress$/)
+  })
+})
+
+describe("CardDetail dimension plans (#2617)", () => {
+  it("takes a teammate's plan change from the live card", () => {
+    const def = {
+      id: 1, name: 'Legal review', field_type: 'dropdown', choices: ['Pending'], position: 1,
+      is_dimension: true, show_on_card: false, choice_resolutions: {},
+    }
+    const board = makeBoard({ custom_field_definitions: [def] } as unknown as Partial<BoardFull>)
+    const planCard = (version: number, next_action: string) => makeCard({
+      version,
+      dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: null, updated_at: `2026-11-21T10:0${version}:00Z` }],
+    } as unknown as Partial<Card>)
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={planCard(1, 'Draft MSA')} />)
+    const box = () => within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')
+    expect(box()).toHaveValue('Draft MSA')
+    rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
+    expect(box()).toHaveValue('Theirs')
+  })
+
+  it("takes a teammate's plan change that lands while an own card save is in flight", async () => {
+    const def = {
+      id: 1, name: 'Legal review', field_type: 'dropdown', choices: ['Pending'], position: 1,
+      is_dimension: true, show_on_card: false, choice_resolutions: {},
+    }
+    const board = makeBoard({ custom_field_definitions: [def] } as unknown as Partial<BoardFull>)
+    const planCard = (version: number, next_action: string) => makeCard({
+      version,
+      dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: null, updated_at: `2026-11-21T10:0${version}:00Z` }],
+    } as unknown as Partial<Card>)
+    vi.mocked(updateCard).mockReturnValueOnce(new Promise<Card>(() => {}))
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={planCard(1, 'Draft MSA')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Increase weight' }))
+    await waitFor(() => expect(updateCard).toHaveBeenCalled(), { timeout: 2000 })
+    rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
+    expect(within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')).toHaveValue('Theirs')
   })
 })

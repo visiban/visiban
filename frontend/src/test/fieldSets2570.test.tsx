@@ -732,6 +732,10 @@ describe("Field sets: entry requirements a change widens (#1923, owner Q3)", () 
     fireEvent.click(screen.getByRole("button", { name: "Save field set" }));
     expect(await screen.findByText(/Save MEDDIC 2\? 1 entry requirement will then apply in every swimlane/)).toBeInTheDocument();
     expect(api.updateFieldSet).not.toHaveBeenCalled();
+    // A save removes nothing, so the confirm takes the warning tone, not danger.
+    const confirm = screen.getByRole("group", { name: "Save set" });
+    expect(confirm).toHaveClass("bg-warning/10");
+    expect(confirm).not.toHaveClass("bg-danger/10");
     fireEvent.click(screen.getByRole("button", { name: "Save set" }));
     await waitFor(() => expect(api.updateFieldSet).toHaveBeenCalled());
   });
