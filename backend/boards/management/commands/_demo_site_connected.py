@@ -612,6 +612,46 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     acts.add(standalone, ET.PARENT_REMOVED_BOARD_DELETED, _at(standalone, 0.5), admin)
 
 
+def add_card_states(spec, cards, users, anchor):
+    """The card states a gallery spec lists beyond fields and checklists (#2774).
+
+    Every key is optional, and each writes the row the API would write together
+    with its activity, so the card and its history agree. A card, field, item
+    or user the spec names wrongly raises at seed time.
+
+        blocks           [(card, actor, reason, resolution)]; an open block when
+                         resolution is None, else a closed one
+        overrides        [(card, actor, (kind, ...), reason)]
+        next_actions     {card: (text, actor)}
+        checklist_plans  {card: (item_text, assignee, due_days_from_anchor)}
+    """
+    ET = CardActivity.EventType
+    acts = _Activities()
+    for title, actor, reason, resolution in spec.get("blocks", ()):
+        if resolution is None:
+            _block(acts, cards[title], users[actor], reason, 0.9)
+        else:
+            _block(acts, cards[title], users[actor], reason, 0.45, resolution, 0.6)
+    for title, actor, kinds, reason in spec.get("overrides", ()):
+        _override(acts, cards[title], users[actor], kinds, reason)
+    for title, (text, actor) in spec.get("next_actions", {}).items():
+        card = cards[title]
+        card.next_action = text
+        card.save(update_fields=["next_action"])
+        acts.add(card, ET.NEXT_ACTION_CHANGE, _at(card, 0.4), users[actor], "", text)
+    for title, (item_text, assignee, due_days) in spec.get("checklist_plans", {}).items():
+        card = cards[title]
+        item = CardChecklist.objects.get(card=card, text=item_text)
+        item.assignee = users[assignee]
+        item.due_date = anchor.date() + datetime.timedelta(days=due_days)
+        item.save(update_fields=["assignee", "due_date"])
+        at = _at(card, 0.5)
+        acts.add(card, ET.CHECKLIST_ITEM_ASSIGNED, at, users["admin"], "", users[assignee].username, item_text=item_text)
+        acts.add(card, ET.CHECKLIST_ITEM_DUE_CHANGED, at, users["admin"], "", item.due_date.isoformat(),
+                 item_text=item_text)
+    acts.flush()
+
+
 def seed_connected(cmd, seeded, users, anchor):
     """Build out the overlay, connect the boards and complete the activity vocabulary.
 

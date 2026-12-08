@@ -132,12 +132,12 @@ All people, companies, and links in the samples are fictional.
 
 **Watch out:** the templates are generated. Don't edit the JSON or CSV by hand. The backend test suite regenerates them and fails if the committed files differ from the generator output.
 
-The samples are moving to the hosted demo's board definitions, one at a time (#2774). `software_development` and `legal_compliance` are already exported from their demo boards; edit `backend/boards/management/commands/_demo_site_gallery.py` and run `python manage.py export_sample_boards` (from `backend/`) to change it. The rest are still generated as below.
+The samples are moving to the hosted demo's board definitions, one at a time (#2774). `software_development`, `legal_compliance` and `simple_kanban` are already exported from their demo boards; edit `backend/boards/management/commands/_demo_site_gallery.py` and run `python manage.py export_sample_boards` (from `backend/`) to change one. The rest are still generated as below.
 
 | File | Contains |
 |------|----------|
 | `backend/boards/seed_data/generate_seed_data.py` | Templates 1-5, history and audit-trail generation, CSV writer, entry point (it still builds the exported samples but no longer writes them) |
-| `backend/boards/management/commands/_demo_site_gallery.py` | The samples defined as demo boards (Software Development, Legal & Compliance), exported by `export_sample_boards` |
+| `backend/boards/management/commands/_demo_site_gallery.py` | The samples defined as demo boards (Software Development, Legal & Compliance, Simple Kanban), exported by `export_sample_boards` |
 | `backend/boards/seed_data/analytics_history.py` | The finished-card history planner shared with the demo seed (#2759): lane profiles, finish dates, blocks and gate passes |
 | `backend/boards/seed_data/generate_seed_data_part2.py` | Templates 6-10 |
 | `backend/boards/seed_data/sample_features.py` | Custom fields, swimlane fields, column limits, and links for every template |

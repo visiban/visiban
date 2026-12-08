@@ -1189,6 +1189,8 @@ class Command(BaseCommand):
                                      earlier_assigned_by=assigned[title])
             else:
                 write_activity_trail(card, actors=people)
+        # After the trail, so its generic rows do not describe these states twice.
+        connected.add_card_states(spec, cards, users, anchor)
         self._add_demo_site_analytics_history(board, users, anchor)
         return board, cards
 
