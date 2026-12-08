@@ -61,6 +61,8 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
   const [formError, setFormError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ def: ComputedValueDefinition; index: number } | null>(null);
+  // Said in the status line when the value being edited was removed elsewhere.
+  const [lostEdit, setLostEdit] = useState<string | null>(null);
   const busy = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   // A selector to focus after the next render (a row, its Edit button, or Add).
@@ -78,6 +80,20 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
   const editingDef = typeof editing === "number" ? list.find((d) => d.id === editing) : undefined;
   // Another admin removed the value being edited: there is nothing left to save to.
   const formOpen = isAdmin && (editing === "new" || editingDef !== undefined);
+  // The label of the value being edited, kept so its removal elsewhere can be named.
+  const editingLabel = useRef<string | null>(null);
+  if (editingDef) editingLabel.current = editingDef.label;
+  const editingGone = typeof editing === "number" && definitions !== null && editingDef === undefined;
+  useEffect(() => {
+    if (!editingGone) return;
+    // The form has already unmounted with the draft. Say why, and put focus on a named control
+    // instead of letting it fall to <body>.
+    setLostEdit(`Someone else removed ${editingLabel.current ?? "this value"} while you were editing it. Your changes were not saved.`);
+    setRemoved(null);
+    setEditing(null);
+    setFormError(null);
+    setFocusTarget("[data-add]");
+  }, [editingGone]);
 
   const closeForm = () => {
     // On a phone, Edit lives in the row menu: focus returns to its trigger.
@@ -263,7 +279,7 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
                         : null}
                       sampleLane={lane?.name ?? ""}
                       onMove={(to) => move(index, to)}
-                      onEdit={() => { setFormError(null); setEditing(def.id); }}
+                      onEdit={() => { setFormError(null); setLostEdit(null); setEditing(def.id); }}
                       onRemove={() => remove(def, index)}
                     />
                   ))}
@@ -275,7 +291,7 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
           {/* Always mounted so the text is announced when it arrives. */}
           <div className="flex items-center gap-2">
             <p role="status" className="text-sm text-fg-secondary">
-              {removed ? `Removed ${removed.def.label} from every band.` : ""}
+              {removed ? `Removed ${removed.def.label} from every band.` : lostEdit ?? ""}
             </p>
             {removed && isAdmin && <button type="button" onClick={undo} className={ACTION}>Undo</button>}
           </div>
@@ -292,7 +308,7 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
                   data-add
                   disabled={atLimit}
                   aria-describedby={atLimit ? limitId : undefined}
-                  onClick={() => { setFormError(null); setEditing("new"); }}
+                  onClick={() => { setFormError(null); setLostEdit(null); setEditing("new"); }}
                   className="min-h-9 px-3 py-1.5 text-sm rounded border border-line text-fg-secondary hover:text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
                   Add value

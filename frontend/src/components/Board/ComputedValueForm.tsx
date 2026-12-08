@@ -14,6 +14,8 @@ const FILTER_MODES: { value: ComputedValueFilterMode; label: string; description
   { value: "whole_lane", label: "Whole swimlane", description: "Always count every card in the lane. Bands add “whole lane” while a filter is on." },
 ];
 
+const FIELD_GONE = "The field this value counted is no longer a number field. Choose a number field, or None to count every card.";
+
 const CAPTION = "block text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5";
 
 interface Props {
@@ -48,6 +50,10 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   });
 
   const selectedField = numberFields.find((f) => f.id === field) ?? null;
+  // The saved field was deleted or is no longer a number field. A Count over it would otherwise save
+  // as "count every card" without anyone choosing that, even for a label rename: until the admin
+  // picks a field or None, the form says so and refuses to save.
+  const fieldGone = field !== null && selectedField === null;
   const defaultLabel = defaultComputedValueLabel(aggregate, selectedField?.name ?? null);
   const label = typedLabel ?? defaultLabel;
   const data: ComputedValueInput = {
@@ -60,7 +66,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
     filter_mode: filterMode,
   };
   const missing =
-    aggregate !== "count" && !selectedField ? "Choose a number field."
+    aggregate === "count" && fieldGone ? FIELD_GONE
+    : aggregate !== "count" && !selectedField ? "Choose a number field."
     : scope === "label" && scopeLabel === null ? "Choose a label."
     : scope === "columns" && columnIds.length === 0 ? "Choose at least one column."
     : null;
@@ -97,8 +104,9 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
       </fieldset>
 
       <div>
-        {numberFields.length === 0 ? <p className={CAPTION}>Number field</p> : <label htmlFor={`${id}-field`} className={CAPTION}>Number field</label>}
-        {numberFields.length === 0 ? (
+        {/* A Count over a gone field keeps the dropdown, even with no number fields left, so None can be chosen. */}
+        {numberFields.length === 0 && !(fieldGone && aggregate === "count") ? <p className={CAPTION}>Number field</p> : <label htmlFor={`${id}-field`} className={CAPTION}>Number field</label>}
+        {numberFields.length === 0 && !(fieldGone && aggregate === "count") ? (
           // No empty dropdown: say why there is nothing to pick, and what still works.
           <p data-testid="computed-value-no-number-fields" className="text-sm text-fg-secondary">
             This board has no number fields, so only Count works. Add a number field in Card fields to total,
@@ -110,7 +118,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
               id={`${id}-field`}
               size="sm"
               ariaDescribedBy={`${id}-field-hint`}
-              value={selectedField ? String(selectedField.id) : ""}
+              // A gone field matches no option, so the placeholder shows rather than a None nobody chose.
+              value={selectedField ? String(selectedField.id) : fieldGone ? "gone" : ""}
               placeholder="Choose a number field"
               onChange={(v) => setField(v === "" ? null : Number(v))}
               options={[

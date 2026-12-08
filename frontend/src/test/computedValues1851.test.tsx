@@ -331,4 +331,57 @@ describe("Swimlane values section", () => {
     expect(within(form).getAllByText("Choose a number field.")).toHaveLength(1);
     expect(within(form).getByRole("button", { name: "Save value" })).toHaveAccessibleDescription("Choose a number field.");
   });
+
+  it("refuses to save a Count over a field that is no longer a number field until None or a field is chosen", async () => {
+    const gone = "The field this value counted is no longer a number field. Choose a number field, or None to count every card.";
+    render(<Harness initial={[def(1, "Deals counted", { aggregate: "count", field: 99 })]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edit Deals counted" }));
+    const form = screen.getByRole("form", { name: "Edit Deals counted" });
+    const save = within(form).getByRole("button", { name: "Save value" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(gone);
+    // The dropdown does not pretend None was chosen.
+    expect(within(form).getByRole("combobox", { name: /Number field/ })).toHaveTextContent("Choose a number field");
+    // A label rename alone is still refused: it would silently count every card.
+    const label = within(form).getByRole("textbox", { name: "Label on the band" });
+    await userEvent.clear(label);
+    await userEvent.type(label, "Deals");
+    expect(save).toBeDisabled();
+    expect(patch).not.toHaveBeenCalled();
+    await userEvent.click(within(form).getByRole("combobox", { name: /Number field/ }));
+    await userEvent.click(screen.getByRole("option", { name: "None (count cards)" }));
+    expect(save).toBeEnabled();
+    patch.mockResolvedValueOnce({ data: def(1, "Deals", { aggregate: "count", field: null }) });
+    await userEvent.click(save);
+    expect(patch).toHaveBeenCalledWith("/api/v1/boards/7/computed-values/1/", expect.objectContaining({ label: "Deals", aggregate: "count", field: null }));
+  });
+
+  it("offers None for a Count over a gone field even when the board has no number fields left", async () => {
+    const noNumbers = { ...board, custom_field_definitions: [] } as unknown as BoardFull;
+    render(
+      <BoardSettingsSwimlaneValuesSection board={noNumbers} isAdmin onOpenRollupSetting={openRollup}
+        values={{ definitions: [def(1, "Counted", { aggregate: "count", field: 5 })], failed: false, reload, apply: () => {} }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Edit Counted" }));
+    const form = screen.getByRole("form", { name: "Edit Counted" });
+    expect(within(form).getByRole("button", { name: "Save value" })).toBeDisabled();
+    await userEvent.click(within(form).getByRole("combobox", { name: /Number field/ }));
+    await userEvent.click(screen.getByRole("option", { name: "None (count cards)" }));
+    expect(within(form).getByRole("button", { name: "Save value" })).toBeEnabled();
+  });
+
+  it("says so and moves focus to Add when someone else removes the value being edited", async () => {
+    const props = { board, isAdmin: true, onOpenRollupSetting: openRollup };
+    const both = [def(1, "My seats"), def(2, "Other")];
+    const { rerender } = render(<BoardSettingsSwimlaneValuesSection {...props} values={{ definitions: both, failed: false, reload, apply: () => {} }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edit My seats" }));
+    await userEvent.type(within(screen.getByRole("form", { name: "Edit My seats" })).getByRole("textbox", { name: "Label on the band" }), "!");
+    rerender(<BoardSettingsSwimlaneValuesSection {...props} values={{ definitions: [def(2, "Other")], failed: false, reload, apply: () => {} }} />);
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add value" })).toHaveFocus());
+    expect(screen.getByText("Someone else removed My seats while you were editing it. Your changes were not saved.")).toHaveAttribute("role", "status");
+    // Opening another editor clears the message.
+    await userEvent.click(screen.getByRole("button", { name: "Edit Other" }));
+    expect(screen.queryByText(/Someone else removed/)).not.toBeInTheDocument();
+  });
 });
