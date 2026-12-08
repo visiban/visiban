@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
-import { getCardActivities, putDimensionPlan } from "../../api/cards";
+import { getCard, getCardActivities, putDimensionPlan } from "../../api/cards";
 import { todayInTimezone, formatDateStr } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
@@ -49,18 +49,28 @@ const REMOTE_NOTE_MS = 10_000;
 interface SaveError {
   kind: "text" | "owner" | "date";
   message: string;
-  retry: () => void;
+  /** The server's value of this field when the failed save was sent: a different one now is someone else's change. */
+  base: string | number | null;
+  /** The owner the failed change picked. Text and date retry the field's current draft instead. */
+  choice?: number | null;
 }
+
+type Plan = NonNullable<Card["dimension_plans"]>[number] | null | undefined;
+
+const planPart = (p: Plan, kind: SaveError["kind"]) =>
+  kind === "owner" ? p?.owner?.id ?? null : kind === "text" ? p?.next_action ?? "" : p?.target_date ?? "";
 
 /** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
 const NEXT_ACTION_ESCAPE_PRIORITY = 44;
 
 /** The concurrent-edit notice under a field whose draft someone else's save has overtaken. */
-function ConflictNotice({ testId, who, when, theirs, onKeepMine, onTakeTheirs }: {
+function ConflictNotice({ testId, who, when, theirs, kept = "Your draft is kept.", onKeepMine, onTakeTheirs }: {
   testId: string;
   who: string;
   when: string;
   theirs: string;
+  /** What happened to the person's own edit. A picker reverts, so it has no draft to keep. */
+  kept?: string;
   onKeepMine: () => void;
   onTakeTheirs: () => void;
 }) {
@@ -68,7 +78,7 @@ function ConflictNotice({ testId, who, when, theirs, onKeepMine, onTakeTheirs }:
     <div data-testid={testId} className="flex flex-col gap-1 rounded border border-info/40 bg-info/10 p-2 text-xs">
       <p className="text-info-on-tint">
         <span className="font-medium">{`${who} changed this ${when}.`}</span>
-        {" Your draft is kept."}
+        {` ${kept}`}
       </p>
       <p className="break-words text-fg-secondary">{`Theirs: ${theirs}`}</p>
       <div className="flex flex-wrap gap-2">
@@ -170,7 +180,8 @@ function DimensionBlockView({
       const updated = await putDimensionPlan(board.id, card.id, def.id, next);
       const stamp = updated.dimension_plans?.find((p) => p.field_id === def.id)?.updated_at;
       if (stamp) ownStamps.current.add(stamp);
-      setError(null);
+      // Only this field's error: a failed owner change must not vanish because the date saved.
+      setError((e) => (e?.kind === fail.kind ? null : e));
       onOk();
       onCardUpdated(updated);
     } catch {
@@ -178,24 +189,49 @@ function DimensionBlockView({
     }
   };
 
+  const textSaved = (sent: string) => {
+    // A retry can run while the person is typing on: only a draft that was sent is dropped.
+    if (drafts.current.next === null || drafts.current.next === sent) { setNextDraft(null); setNextBase(null); }
+    flash("Saved");
+  };
+  const dateSaved = (sent: string) => {
+    if (drafts.current.date === null || drafts.current.date === sent) { setDateDraft(null); setDateBase(null); }
+    flash("Target date saved");
+  };
+  const textFailure = (base: string): SaveError => ({ kind: "text", message: "Couldn't save. Your text is kept here.", base });
+  const dateFailure = (base: string): SaveError => ({ kind: "date", message: "Couldn't save. Your date is kept here.", base });
+
   const saveText = (text: string) => {
-    if (text === (plan?.next_action ?? "")) { setNextDraft(null); setNextBase(null); return; }
-    const attempt = () => void send(
+    if (text === serverNext) { setNextDraft(null); setNextBase(null); return; }
+    void send(
       { owner_id: ownerId, next_action: text, target_date: plan?.target_date ?? null },
-      () => { setNextDraft(null); setNextBase(null); flash("Saved"); },
-      { kind: "text", message: "Couldn't save. Your text is kept here.", retry: attempt },
+      () => textSaved(text),
+      textFailure(serverNext),
     );
-    attempt();
   };
 
   const saveDate = (value: string) => {
-    if (value === (plan?.target_date ?? "")) { setDateDraft(null); setDateBase(null); return; }
-    const attempt = () => void send(
-      { owner_id: ownerId, next_action: plan?.next_action ?? "", target_date: value || null },
-      () => { setDateDraft(null); setDateBase(null); flash("Target date saved"); },
-      { kind: "date", message: "Couldn't save. Your date is kept here.", retry: attempt },
+    if (value === serverDate) { setDateDraft(null); setDateBase(null); return; }
+    void send(
+      { owner_id: ownerId, next_action: serverNext, target_date: value || null },
+      () => dateSaved(value),
+      dateFailure(serverDate),
     );
-    attempt();
+  };
+
+  const ownerName = (id: number | null) => {
+    const found = members.find((u) => u.id === id);
+    return found ? userDisplayName(found) : "Unassigned";
+  };
+  const ownerFailure = (choice: number | null, base: number | null): SaveError => ({
+    kind: "owner", message: `Couldn't change owner to ${ownerName(choice)}, so it is back to ${ownerName(base)}.`, base, choice,
+  });
+  const releaseOwner = () => {
+    ownerBusy.current = false;
+    const queued = ownerQueued.current;
+    ownerQueued.current = null;
+    // Next tick: the success render has to land first, so the queued save reads the updated plan.
+    if (queued) setTimeout(() => saveOwnerRef.current(queued.id), 0);
   };
 
   // One owner save at a time: a second change while a PUT is in flight waits for it and then saves the latest
@@ -203,52 +239,105 @@ function DimensionBlockView({
   const saveOwner = (id: number | null) => {
     if (ownerBusy.current) { ownerQueued.current = { id }; return; }
     if (id === ownerId) return;
-    const wanted = id === null ? "Unassigned" : userDisplayName(members.find((u) => u.id === id)!);
-    const was = plan?.owner ? userDisplayName(plan.owner) : "Unassigned";
-    const attempt = () => {
-      ownerBusy.current = true;
-      void send(
-        { owner_id: id, next_action: plan?.next_action ?? "", target_date: plan?.target_date ?? null },
-        () => flash("Owner saved"),
-        { kind: "owner", message: `Couldn't change owner to ${wanted}, so it is back to ${was}.`, retry: attempt },
-      ).finally(() => {
-        ownerBusy.current = false;
-        const queued = ownerQueued.current;
-        ownerQueued.current = null;
-        // Next tick: the success render has to land first, so the queued save reads the updated plan.
-        if (queued) setTimeout(() => saveOwnerRef.current(queued.id), 0);
-      });
-    };
-    attempt();
+    ownerBusy.current = true;
+    void send(
+      { owner_id: id, next_action: serverNext, target_date: plan?.target_date ?? null },
+      () => flash("Owner saved"),
+      ownerFailure(id, ownerId),
+    ).finally(releaseOwner);
   };
   const saveOwnerRef = useRef(saveOwner);
   saveOwnerRef.current = saveOwner;
 
+  // A retry never replays what was captured when the save failed. The PUT replaces the whole plan, and a
+  // reconnect can fire before the live update arrives, so the card is read again first: the other two parts
+  // come from that read, and a newer value in this field is left for Keep mine / Use theirs.
+  const retrying = useRef(false);
+  const retry = async () => {
+    if (!error || retrying.current) return;
+    const { kind, base, choice = null } = error;
+    if (kind === "owner" && ownerBusy.current) return;
+    const mine = () => (kind === "owner" ? choice : kind === "text" ? drafts.current.next : drafts.current.date);
+    if (kind !== "owner" && mine() === null) { setError(null); return; }
+    retrying.current = true;
+    if (kind === "owner") ownerBusy.current = true;
+    try {
+      const fresh = await getCard(board.id, card.id);
+      const theirs = fresh.dimension_plans?.find((p) => p.field_id === def.id);
+      onCardUpdated(fresh);
+      const value = mine();
+      if (kind !== "owner" && value === null) { setError(null); return; }
+      const now = planPart(theirs, kind);
+      if (now !== base && now !== value) return;
+      const latest = {
+        owner_id: theirs?.owner?.id ?? null,
+        next_action: theirs?.next_action ?? "",
+        target_date: theirs?.target_date ?? null,
+      };
+      if (kind === "owner") {
+        await send({ ...latest, owner_id: choice }, () => flash("Owner saved"), ownerFailure(choice, now as number | null));
+      } else if (kind === "text") {
+        const text = value as string;
+        await send({ ...latest, next_action: text }, () => textSaved(text), textFailure(now as string));
+      } else {
+        const date = value as string;
+        await send({ ...latest, target_date: date || null }, () => dateSaved(date), dateFailure(now as string));
+      }
+    } catch {
+      // The card could not be read: the error and its Retry stay as they are.
+    } finally {
+      retrying.current = false;
+      if (kind === "owner") releaseOwner();
+    }
+  };
+  const retryRef = useRef(retry);
+  retryRef.current = retry;
+
   // A failed save retries by itself when the connection comes back.
   useEffect(() => {
     if (!error) return;
-    const onOnline = () => error.retry();
+    const onOnline = () => void retryRef.current();
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [error]);
 
+  const ownerConflict = error?.kind === "owner" && ownerId !== error.base && ownerId !== error.choice;
+  // While a Keep mine / Use theirs notice is up it replaces that field's Retry line.
+  const errorSuperseded = (error?.kind === "text" && conflict) || (error?.kind === "date" && dateConflict) || ownerConflict;
+  const dropError = (kind: SaveError["kind"]) => setError((e) => (e?.kind === kind ? null : e));
+  const ownerRef = useRef<HTMLSelectElement>(null);
+  const keepMyOwner = () => {
+    const choice = error?.choice ?? null;
+    dropError("owner");
+    saveOwner(choice);
+    ownerRef.current?.focus();
+  };
+  const takeTheirOwner = () => {
+    dropError("owner");
+    ownerRef.current?.focus();
+  };
+
   const keepMine = () => {
+    dropError("text");
     setNextBase(serverNext);
     saveText(nextDraft ?? "");
     nextActionRef.current?.focus();
   };
   const takeTheirs = () => {
+    dropError("text");
     setNextDraft(null);
     setNextBase(null);
     nextActionRef.current?.focus();
   };
 
   const keepMyDate = () => {
+    dropError("date");
     setDateBase(serverDate);
     saveDate(dateDraft ?? "");
     dateRef.current?.focus();
   };
   const takeTheirDate = () => {
+    dropError("date");
     setDateDraft(null);
     setDateBase(null);
     dateRef.current?.focus();
@@ -336,6 +425,7 @@ function DimensionBlockView({
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Owner
                   <select
+                    ref={ownerRef}
                     className={FIELD}
                     value={ownerId === null ? "" : String(ownerId)}
                     onChange={(e) => saveOwner(e.target.value === "" ? null : Number(e.target.value))}
@@ -345,6 +435,17 @@ function DimensionBlockView({
                   </select>
                 </label>
                 {remoteNote("owner")}
+                {ownerConflict && (
+                  <ConflictNotice
+                    testId={`dimension-conflict-owner-${def.id}`}
+                    who={changerName ?? "Someone"}
+                    when={changedAgo(plan?.updated_at ?? "")}
+                    theirs={plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}
+                    kept={`Your choice, ${ownerName(error?.choice ?? null)}, was not saved.`}
+                    onKeepMine={keepMyOwner}
+                    onTakeTheirs={takeTheirOwner}
+                  />
+                )}
                 </div>
                 <div className="flex flex-col gap-1">
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
@@ -412,10 +513,10 @@ function DimensionBlockView({
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
-              {error && (
+              {error && !errorSuperseded && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
                   <span>{error.message}</span>
-                  <button type="button" onClick={error.retry} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+                  <button type="button" onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
                 </p>
               )}
             </>

@@ -9,9 +9,11 @@ import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../ty
 
 const getActivities = vi.fn();
 const putPlan = vi.fn();
+const fetchCard = vi.fn();
 vi.mock("../api/cards", () => ({
   getCardActivities: (...a: unknown[]) => getActivities(...a),
   putDimensionPlan: (...a: unknown[]) => putPlan(...a),
+  getCard: (...a: unknown[]) => fetchCard(...a),
 }));
 
 const def = (id: number, name: string, extra: Partial<CustomFieldDefinition> = {}) => ({
@@ -224,6 +226,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
     expect(box.value).toBe("Draft text");
     putPlan.mockResolvedValueOnce(makeCard({}, [plan(1, { next_action: "Draft text" })]));
+    fetchCard.mockResolvedValueOnce(makeCard({}));
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());

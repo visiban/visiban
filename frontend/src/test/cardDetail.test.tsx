@@ -12,6 +12,7 @@ import type { Card, BoardFull, User } from '../types'
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's movements on mount.
   getCardMovements: vi.fn().mockResolvedValue([]),
+  getCardActivities: vi.fn().mockResolvedValue([]),
   // Extension sections (#2212): CardExtensionSections fetches on mount; none registered.
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
   // Manual block (#1149): CardBlockSection fetches the block history on mount.
@@ -5092,5 +5093,25 @@ describe('CardDetail — section chips (#2905)', () => {
     await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false'))
     await waitFor(() => expect(chip('connected')).toHaveTextContent('Connected 0'))
     expect(chip('progress')).toHaveTextContent(/^Progress$/)
+  })
+})
+
+describe("CardDetail dimension plans (#2617)", () => {
+  it("takes a teammate's plan change from the live card", () => {
+    const def = {
+      id: 1, name: 'Legal review', field_type: 'dropdown', choices: ['Pending'], position: 1,
+      is_dimension: true, show_on_card: false, choice_resolutions: {},
+    }
+    const board = makeBoard({ custom_field_definitions: [def] } as unknown as Partial<BoardFull>)
+    const planCard = (version: number, next_action: string) => makeCard({
+      version,
+      dimension_plans: [{ field_id: 1, owner: null, next_action, target_date: null, updated_at: `2026-11-21T10:0${version}:00Z` }],
+    } as unknown as Partial<Card>)
+    const props = defaultProps()
+    const { rerender } = render(<CardDetail {...props} board={board} card={planCard(1, 'Draft MSA')} />)
+    const box = () => within(screen.getByTestId('card-dimensions')).getByLabelText('Next action')
+    expect(box()).toHaveValue('Draft MSA')
+    rerender(<CardDetail {...props} board={board} card={planCard(2, 'Theirs')} />)
+    expect(box()).toHaveValue('Theirs')
   })
 })

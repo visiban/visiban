@@ -810,7 +810,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       setLocalCard((c) => (
         c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
           ? c
-          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+          : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
       ));
       return;
     }
@@ -821,6 +821,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // Custom field values and weight follow it as well (#1840): the custom field
     // save PATCHes the FULL values array and the weight buttons step from
     // localCard.weight, so a stale copy writes another session's edit back.
+    // Dimension plans too (#2617): the plan PUT replaces all three parts, and its
+    // Keep mine / Use theirs notice only shows when their change lands here.
     // Labels follow the live card here too (#1840): label toggle/create build
     // their label_ids from localCard.labels, and the label buttons render their
     // active state from it, so a label another session added or removed must
@@ -828,7 +830,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setLocalCard((c) => (
       c.version === card.version && c.column === card.column && c.swimlane === card.swimlane
         ? c
-        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
+        : { ...c, version: card.version, column: card.column, swimlane: card.swimlane, labels: card.labels, custom_field_values: card.custom_field_values, dimension_plans: card.dimension_plans ?? c.dimension_plans, dimension_states: card.dimension_states ?? c.dimension_states, weight: weightSaveTimer.current ? c.weight : card.weight, blocked_at: card.blocked_at, blocked_reason: card.blocked_reason }
     ));
     // An open popover closes with the user's selection or error in it. Say so
     // in the panel, unless the card landed exactly where the popover was
