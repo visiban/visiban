@@ -59,6 +59,8 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey. A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out. See [Analytics process](../administration/configuration.md#analytics-process).
+
 **What limits it:** the synchronous REST views. Under high concurrent HTTP load, requests queue behind each other. Symptom: rising p95 latency on the card list and board endpoints before the database shows any stress.
 
 **How to tune before scaling out:**
@@ -243,7 +245,7 @@ Disable WhiteNoise once the CDN is serving static files.
 
 ### Nginx (reverse proxy / load balancer)
 
-Nginx is the entry point in both the Docker Compose and Kubernetes stacks. On one server it terminates TLS and proxies to daphne; for horizontal scaling it also load-balances across replicas.
+Nginx is the entry point in both the Docker Compose and Kubernetes stacks. On one server it terminates TLS and proxies to daphne; for horizontal scaling it also load-balances across replicas. It also chooses the process by path: the board analytics routes go to the analytics process, everything else to the main one.
 
 **WebSocket handling (critical):** Nginx must forward `Upgrade` and `Connection` headers for WebSockets to work:
 

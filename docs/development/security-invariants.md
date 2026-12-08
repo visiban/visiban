@@ -1102,6 +1102,18 @@ constant: no counts, limits or queue positions.
 | MCP | `mcp_server/tools.py` `board_flow_metrics`, `aging_cards`, `needs_attention` | `analytics_slot(..., wait=False)` after `_resolve_board` and argument validation, inside the tool body; refusals through `_error_payload` |
 | Direct service callers (enterprise, management commands) | `boards/services/flow_metrics.py` `_movement_rows`, `analytics_admission.row_counter` | with no active slot, each read (`_movement_rows`, `_deciding_rows`, `_attach_wait`, the block-row reads) gets its own fresh counter at `settings.ANALYTICS_MAX_MOVEMENTS` (and its streamed ceiling) and a deadline of `settings.ANALYTICS_MAX_SECONDS`, and raises `AnalyticsTooLarge` or `AnalyticsTimedOut`, never unlimited, so a call with no slot can hold about twice the budget across its reads; a direct caller should take `analytics_slot` so the reads share one ticket; every loop over movement or gate-transition rows (`_movement_rows`, `_deciding_rows`, `_attach_wait`) calls `row_counter().count_rows(n, held=...)`, and so must any new loop over card history rows |
 
+**Counted per process.** The counters are module globals, so they bound one
+process. Since 1.3 the shipped proxies send the REST actions above to a second
+process (`ANALYTICS_PROCESS_ACTIONS` in `analytics_admission.py`, the analytics
+process), while MCP tools stay on the main one. A pod can therefore compute up to
+`2 × ANALYTICS_MAX_CONCURRENT` replays at once, and one user can hold
+`PER_USER_MAX_IN_FLIGHT` in each process. That is the intended bound: each
+process has its own memory and CPU, and each limit still holds inside it. A
+proxy without the route keeps everything in one process, as before. A new
+gated REST action must join `ANALYTICS_PROCESS_ACTIONS` and every proxy copy of
+its regex (`boards/tests/test_analytics_process_routing_2881.py` fails until it
+does).
+
 Tests: `boards/tests/test_analytics_admission_2428.py` (`CoveragePinTests`
 fails when a REST analytics action that calls `flow_metrics.load_*` is not
 gated, plus the busy, too-large, order, release and absent-input tests) and

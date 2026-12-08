@@ -265,6 +265,7 @@ helm install visiban helm/visiban \
 
 - Ingress controller → frontend (port 8080, the frontend container's own listen port, #1224; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
+- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration.md#analytics-process))
 - Backend → PostgreSQL (port 5432)
 - Backend → Valkey (port 6379)
 
@@ -313,6 +314,8 @@ To use an `emptyDir` instead (data lost on pod restart):
 **Off by default.** Set `backup.enabled=true` before your team starts using the board. Schedule, retention, off-cluster copies, and restore steps are in [Back up and restore](backup-and-restore.md#kubernetes-helm).
 
 ## Scaling
+
+Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration.md#analytics-process)); replicas multiply both.
 
 The chart defaults to one replica of each workload. Before you raise `backendReplicaCount`, work through [Scaling](../architecture/scaling.md#application-server-daphne-asgi): media storage, rollouts, and disruption budgets all need attention.
 

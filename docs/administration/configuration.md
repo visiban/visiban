@@ -126,6 +126,35 @@ helm upgrade --install visiban ./helm/visiban \
 
 ---
 
+## Analytics process
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+The bundled proxies send the board analytics routes to a second `daphne` process, so a CPU-heavy Analytics request cannot slow the interactive requests (opening cards, moving them, notifications) that the main process serves. Both processes run the same image and settings and serve the whole API: routing changes only which process answers, never the answer.
+
+| Variable | Default | Description |
+|---|---|---|
+| `ANALYTICS_PROCESS_ENABLED` | `true` | Compose only. `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle. Helm: `backend.analyticsProcess.enabled` |
+
+**Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
+
+**Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled` and `backend.analyticsProcess.resources` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period.
+
+**Behind your own reverse proxy or ingress:** a proxy that sends all of `/api/` to the main process keeps working, without the separation. To get it, route the paths above to the analytics process with the same headers and timeouts as `/api/`. For nginx, before your `/api/` location (a regex location wins over a prefix location either way):
+
+```nginx
+location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
+    proxy_pass         http://backend-analytics:8000;   # Helm: http://<release>-visiban-backend:8001
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Real-IP         $remote_addr;
+    proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header   X-Forwarded-Proto $scheme;
+    proxy_read_timeout 90s;
+}
+```
+
+Keep the same `NUM_PROXIES` depth for both routes: both processes read the same setting. Sizing for the second process is in [Backend memory and CPU sizing](sizing.md#the-analytics-process), and the per-process analytics limits in [Analytics limits](limits.md#sizing-analytics-for-your-pod).
+
 ## Reverse proxies and the client IP
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
