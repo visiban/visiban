@@ -61,7 +61,7 @@ import CardExtensionSections from "./CardExtensionSections";
 import SectionSkeleton from "./SectionSkeleton";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
 import CardTimePerStage from "./CardTimePerStage";
-import type { CardSectionKey } from "./cardSectionKeys";
+import type { CardTabSectionKey } from "./cardTabSections";
 import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
 import CardExternalRefSection from "./CardExternalRefSection";
@@ -338,10 +338,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [checklistOpen, setChecklistOpen] = useState(true);
   // Section chips (#2905): the section in view, and the two counts the
   // sections' own panels load (null while unknown).
-  const [activeSection, setActiveSection] = useState<CardSectionKey>("about");
+  const [activeSection, setActiveSection] = useState<CardTabSectionKey>("about");
   const [linksCount, setLinksCount] = useState<number | null>(null);
   const [connectedCount, setConnectedCount] = useState<number | null>(null);
-  const sectionRefs = useRef<Partial<Record<CardSectionKey, HTMLElement | null>>>({});
+  const sectionRefs = useRef<Partial<Record<CardTabSectionKey, HTMLElement | null>>>({});
   const chipJumpUntil = useRef(0);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
@@ -1781,7 +1781,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       ? [{ key: "connected" as const, label: "Connected", count: connectedCount === null ? undefined : String(connectedCount) }]
       : []),
   ];
-  const jumpToSection = (key: CardSectionKey) => {
+  const jumpToSection = (key: CardTabSectionKey) => {
     setActiveSection(key);
     // The scroll this starts must not hand aria-current back to the section
     // it passes on the way (or to the last one, for a section that cannot
@@ -1798,7 +1798,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     const scroller = bodyScrollRef.current;
     if (tab !== "details" || !scroller || Date.now() < chipJumpUntil.current) return;
     const keys = sectionChips.map((c) => c.key);
-    let next: CardSectionKey = keys[0];
+    let next: CardTabSectionKey = keys[0];
     if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1 && scroller.scrollTop > 0) {
       next = keys[keys.length - 1];
     } else {

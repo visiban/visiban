@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import type { CardSectionKey } from "./cardSectionKeys";
+import type { CardTabSectionKey } from "./cardTabSections";
 
 export interface SectionChip {
-  key: CardSectionKey;
+  key: CardTabSectionKey;
   label: string;
   /** "2/5" or "3"; omitted while unknown, never shown as 0 for a count still loading. */
   count?: string;
@@ -10,8 +10,8 @@ export interface SectionChip {
 
 interface Props {
   chips: SectionChip[];
-  active: CardSectionKey;
-  onJump: (key: CardSectionKey) => void;
+  active: CardTabSectionKey;
+  onJump: (key: CardTabSectionKey) => void;
 }
 
 /**
@@ -24,7 +24,7 @@ interface Props {
  * sits flush with the tabs instead of letting content show above it.
  */
 export default function CardSectionChips({ chips, active, onJump }: Props) {
-  const refs = useRef<Partial<Record<CardSectionKey, HTMLButtonElement | null>>>({});
+  const refs = useRef<Partial<Record<CardTabSectionKey, HTMLButtonElement | null>>>({});
   const current = chips.some((c) => c.key === active) ? active : chips[0]?.key;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
