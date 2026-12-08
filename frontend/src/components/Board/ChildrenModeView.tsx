@@ -20,6 +20,7 @@ import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
+import { LimitMark } from "../Common/StatusIcons";
 
 /**
  * Children mode on the Board tab (#2370, planned sections #2550; canvas 6a/6b/7/8 §3): one row per parent, grouped
@@ -924,7 +925,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     {(dropRef) => (
                     <div role="gridcell" ref={dropRef} data-cell={`${row.id}:${col.id}`} {...(hovered ? { "data-drop-over": refusing ? "refuse" : "accept" } : {})} aria-label={cellName(row.title, col.name, count)} className={`relative flex flex-col gap-1.5 min-w-0 ${phone ? "" : `rounded-lg p-1.5 ${dropTone} transition-colors motion-reduce:transition-none`} ${doneFolded ? "items-center justify-center" : ""}`}>
                       {chip && (
-                        <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none">{chip}</span>
+                        <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"><LimitMark hard={chip === OTHER_ROW_CHIP || !!board.enforce_wip_hard} size={12} className="mr-1" />{chip}</span>
                       )}
                       {col.is_done && !options.showDone ? (
                         row.rollup.visible && row.rollup.done > 0 ? (

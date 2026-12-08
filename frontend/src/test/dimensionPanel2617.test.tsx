@@ -124,12 +124,12 @@ describe("readiness key fact (#2617)", () => {
   const input = (card: Card, b: BoardFull = board) => ({ card, board: b, userTimezone: "UTC", userDateFormat: "MM/DD/YYYY", now: new Date("2026-11-25T12:00:00Z") });
   it("is a warning fact with icon and words when something needs attention, and links to the section", () => {
     const f = buildKeyFacts(input(makeCard({ 2: "Approved" }, [plan(1, { target_date: "2026-11-20" })]))).find((x) => x.key === "readiness")!;
-    expect(f).toMatchObject({ target: "dimensions", tone: "warning", glyph: "⚠", text: "Readiness: 1 of 4 done · 1 needs attention" });
+    expect(f).toMatchObject({ target: "dimensions", tone: "warning", icon: "warning", text: "Readiness: 1 of 4 done · 1 needs attention" });
     expect(f.staticLabel).toBe("Readiness: 1 of 4 dimensions done, 1 needs attention");
   });
   it("is success with a check when all are done, and absent on a board without dimensions", () => {
     const all = buildKeyFacts(input(makeCard({ 1: "Approved", 2: "Approved", 3: "Approved", 4: "Approved" }))).find((x) => x.key === "readiness")!;
-    expect(all).toMatchObject({ tone: "success", glyph: "✓" });
+    expect(all).toMatchObject({ tone: "success", icon: "check" });
     const none = { ...board, custom_field_definitions: [def(1, "Plain", { is_dimension: false })] } as BoardFull;
     expect(buildKeyFacts(input(makeCard({}), none)).some((x) => x.key === "readiness")).toBe(false);
   });

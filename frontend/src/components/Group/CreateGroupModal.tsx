@@ -3,6 +3,7 @@ import { createGroup } from "../../api/groups";
 import type { Group } from "../../types";
 import ModalWrapper from "../shared/ModalWrapper";
 import { isImeComposing } from "../../utils/imeComposition";
+import { CheckIcon } from "../Common/StatusIcons";
 
 const DESCRIPTION_MAX = 500;
 const DESCRIPTION_WARN = 450;
@@ -104,7 +105,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Pr
       <ModalWrapper
         open={true}
         onClose={onClose}
-        title={`\u2713 ${createdGroup.name} created`}
+        title={`${createdGroup.name} created`}
         maxWidth="max-w-sm"
       >
         <div className="flex flex-col gap-3">
@@ -160,7 +161,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Pr
                   key={sg.id}
                   className={`flex items-center gap-2 py-2 px-3 text-sm text-fg-secondary${i < createdSubgroups.length - 1 ? " border-b border-line" : ""}`}
                 >
-                  <span className="text-success text-xs">{"\u2713"}</span>
+                  <span className="text-success"><CheckIcon size={12} /></span>
                   {sg.name}
                 </div>
               ))}

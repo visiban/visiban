@@ -1,5 +1,6 @@
 import { useDemoCountdown } from "../../hooks/useDemoCountdown";
 import { formatClockTime } from "../../utils/date";
+import { WarningIcon } from "./StatusIcons";
 
 interface DemoModeBarProps {
   /** Next reset instant, ISO 8601 UTC, from the server (`SiteConfig.demo_next_reset_at`). */
@@ -50,7 +51,7 @@ export function DemoModeBar({ nextResetAt }: DemoModeBarProps) {
           data-state="warning"
           className="bg-warning/10 border-b border-warning/30 px-4 py-2 flex items-center gap-3 text-sm text-warning-on-tint shrink-0"
         >
-          <span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>
+          <WarningIcon />
           <span className="font-medium shrink-0">Demo resets in 5 minutes — you'll be signed out</span>
         </div>
       ) : (

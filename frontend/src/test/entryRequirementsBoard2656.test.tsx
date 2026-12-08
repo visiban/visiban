@@ -152,9 +152,11 @@ describe('column header', () => {
     expect(screen.getByTestId('column-entry-line')).toBeInTheDocument()
   })
 
-  it.each([['warn', '⚠'], ['block', '🔒'], ['hard', '⛔']] as const)('collapsed strip shows the %s glyph %s (ux-review)', (mode, glyph) => {
+  it.each([['warn', 'warning'], ['block', '🔒'], ['hard', 'blocked']] as const)('collapsed strip shows the %s glyph %s (ux-review)', (mode, glyph) => {
     renderHeader({ collapsed: true, column: proposal({ entry_enforcement: mode }) })
-    expect(screen.getByTestId('collapsed-entry-glyph')).toHaveTextContent(glyph)
+    const mark = screen.getByTestId('collapsed-entry-glyph')
+    if (mode === 'block') expect(mark).toHaveTextContent(glyph)
+    else expect(mark.querySelector(`[data-status-icon="${glyph}"]`)).not.toBeNull()
   })
 
   it('#2926 — the stats never truncate or wrap: the name gives way in a narrow column', () => {
@@ -180,7 +182,7 @@ describe('column header', () => {
     renderHeader({ collapsed: true, column: proposal({ entry_enforcement: 'hard', wip_limit: 1 }) })
     const expand = screen.getByRole('button', { name: /Expand Proposal, over WIP limit .*entry requirements: Hard, 2 unmet/ })
     expect(expand.getAttribute('title')).toMatch(/Over WIP limit .* · Entry requirements: Hard, 2 unmet$/)
-    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(screen.queryByTestId('collapsed-entry-glyph')).not.toBeInTheDocument()
   })
 })

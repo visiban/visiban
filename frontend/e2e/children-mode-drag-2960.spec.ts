@@ -102,7 +102,7 @@ test('a drop on another row is refused and said, with nothing sent', async ({ pa
   await page.route(/\/api\/v1\/boards\/7\/cards\/\d+\/move\/?(\?.*)?$/, (route) => { sent += 1; return route.fulfill({ status: 200, body: '{}' }) })
   await drag(page, mode.getByRole('link', { name: /^Usage export spec/ }), cell(mode, 901, 102), false)
   await expect(cell(mode, 901, 102)).toHaveAttribute('data-drop-over', 'refuse')
-  await expect(cell(mode, 901, 102).getByTestId('cell-drop-blocked')).toHaveText('⛔ Same row only')
+  await expect(cell(mode, 901, 102).getByTestId('cell-drop-blocked')).toHaveText('Same row only')
   await page.mouse.up()
   await expect(page.getByTestId('move-blocked-toast')).toContainText('Usage export spec stays in its row')
   await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toBeVisible()
@@ -114,7 +114,7 @@ test("a column at its enforced limit is forecast from pickup and refused with Mo
   let sent = 0
   await page.route(/\/api\/v1\/boards\/7\/cards\/\d+\/move\/?(\?.*)?$/, (route) => { sent += 1; return route.fulfill({ status: 200, body: '{}' }) })
   await drag(page, mode.getByRole('link', { name: /^Usage export spec/ }), cell(mode, PARENT.id, 101), false)
-  await expect(cell(mode, PARENT.id, 101).getByTestId('cell-drop-blocked')).toHaveText('⚠ WIP 5/5')
+  await expect(cell(mode, PARENT.id, 101).getByTestId('cell-drop-blocked')).toHaveText('WIP 5/5')
   await page.mouse.up()
   await expect(page.getByTestId('move-blocked-toast')).toBeVisible()
   await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toBeVisible()

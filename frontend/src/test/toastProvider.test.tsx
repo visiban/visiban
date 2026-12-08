@@ -54,7 +54,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
       api.notify({ variant: 'info', title: 'i', testId: 'info' })
       api.notify({ variant: 'danger', title: 'd', testId: 'danger' })
     })
-    expect(screen.getByTestId('success')).toHaveTextContent('✓')
+    expect(screen.getByTestId('success').querySelector('[data-status-icon="check"]')).not.toBeNull()
     expect(screen.getByTestId('info')).toHaveTextContent('ℹ')
     const octagon = screen.getByTestId('danger').querySelector('svg[data-glyph="danger"]')
     expect(octagon).not.toBeNull()
@@ -65,7 +65,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
       api.notify({ key: 'w', variant: 'warning', title: 'w', testId: 'warning' })
       api.notify({ key: 'b', variant: 'blocked', title: 'b', testId: 'hard', hardGlyph: true })
     })
-    expect(screen.getByTestId('hard')).toHaveTextContent('⛔')
+    expect(screen.getByTestId('hard').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
   })
 
   it('keeps both live regions mounted, fills them one tick later, never makes the toast itself live', () => {

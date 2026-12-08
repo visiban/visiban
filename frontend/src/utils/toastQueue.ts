@@ -52,7 +52,7 @@ export interface ToastInput {
    * freezes the timer: it opens a dialog and returns.
    */
   leadAction?: Omit<ToastAction, "undo" | "pendingLabel">;
-  /** Only `blocked` uses it: `⛔` for a hard limit, which stays reserved there. */
+  /** Only `blocked` uses it: the blocked-circle mark (not the warning triangle) for a hard limit, which stays reserved there. */
   hardGlyph?: boolean;
   /** Overrides the variant duration; `null` persists until dismissed. */
   durationMs?: number | null;

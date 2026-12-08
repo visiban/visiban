@@ -8,6 +8,7 @@ import Avatar from "../Common/Avatar";
 import SelectDropdown from "../Common/SelectDropdown";
 import { childCandidateReason, linkErrorCopy } from "./cardParent";
 import { CHILD_PICKER_ESCAPE_PRIORITY } from "./cardChildren";
+import { CheckIcon } from "../Common/StatusIcons";
 
 interface Props {
   /** The parent card and the board it is on. */
@@ -268,7 +269,7 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, ca
                     reason ? "cursor-not-allowed" : "cursor-pointer hover:bg-surface-hover"
                   }`}
                 >
-                  <span aria-hidden="true" className="w-4 shrink-0 text-primary-emphasis text-sm">{isSelected ? "✓" : ""}</span>
+                  <span aria-hidden="true" className="w-4 shrink-0 text-primary-emphasis text-sm">{isSelected ? <CheckIcon /> : null}</span>
                   <span className="flex-1 min-w-0">
                     <span className={`block text-sm break-words ${reason ? "text-fg-muted" : "text-fg"}`}>{c.title}</span>
                     <span className="block text-xs text-fg-muted break-words">

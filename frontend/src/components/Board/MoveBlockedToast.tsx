@@ -8,6 +8,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import OverrideReasonForm from "./OverrideReasonForm";
 import { entryRequirementCount, hardLimitContainer, isHardLimit, toastBody, toastTitle, type UnmetFields } from "./moveBlockedMessages";
+import { LimitMark } from "../Common/StatusIcons";
 
 interface Props {
   error: MoveBlockedError;
@@ -262,7 +263,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       <ModalWrapper
         open={sheetFor === error && reasonFor === null}
         onClose={closeSheet}
-        title={<><span aria-hidden="true" className={`mr-2 ${sheet.hardGlyph ? "text-danger" : "text-warning"}`}>{sheet.hardGlyph ? "⛔" : "⚠"}</span>{sheet.title}</>}
+        title={<><span aria-hidden="true" className={`mr-2 ${sheet.hardGlyph ? "text-danger" : "text-warning"}`}><LimitMark hard={!!sheet.hardGlyph} /></span>{sheet.title}</>}
         maxWidth="max-w-md"
         placement="bottom"
         restoreFocusTo={cardNode}

@@ -388,7 +388,7 @@ describe("layouts", () => {
     expect(screen.getByTestId("s")).toHaveAttribute("data-tone", "danger");
     expect(screen.getByRole("heading", { level: 1, name: "Link expired" })).not.toHaveAttribute("tabindex");
     rerender(<StatusCard title="Done" tone="success" />);
-    expect(screen.getByText("✓")).toBeInTheDocument();
+    expect(document.querySelector('[data-status-icon="check"]')).not.toBeNull();
     rerender(<StatusCard title="Info" />);
     expect(screen.getByText("i")).toBeInTheDocument();
   });

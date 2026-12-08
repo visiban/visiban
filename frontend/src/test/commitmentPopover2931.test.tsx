@@ -279,7 +279,7 @@ describe('ColumnHeader — collapsed commitment column (#2931)', () => {
   it('a collapsed non-commitment column keeps its status glyph', () => {
     renderHeader({ collapsed: true, isCommitmentPoint: false, column: makeColumn({ wip_limit: 1 }), cards: [{ id: 1 }, { id: 2 }] as never })
     const strip = screen.getByTestId('collapsed-column-header')
-    expect(within(strip).getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(within(strip).queryByRole('button', { name: GLYPH_NAME })).not.toBeInTheDocument()
   })
 })

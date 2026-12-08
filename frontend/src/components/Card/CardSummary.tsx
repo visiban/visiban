@@ -35,6 +35,7 @@ import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
 import { markCardSheetKey } from "../../utils/keyboard";
+import { CheckIcon } from "../Common/StatusIcons";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
@@ -655,7 +656,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
                   <span>{t.name}</span>
                   <span className="font-semibold">
-                    {t.state === "done" ? <><span aria-hidden="true">✓ </span>Done</> : t.state === "open" ? "Open" : "Not applicable"}
+                    {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? "Open" : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>
                 </li>

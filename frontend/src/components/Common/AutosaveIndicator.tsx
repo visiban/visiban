@@ -1,4 +1,5 @@
 import type { AutosaveStatus } from "../../hooks/useAutosaveStatus";
+import { CheckIcon } from "./StatusIcons";
 
 interface Props {
   status: AutosaveStatus;
@@ -23,7 +24,7 @@ export default function AutosaveIndicator({ status, fadingOut = false }: Props) 
             className={`text-success transition-opacity duration-300 ${fadingOut ? "opacity-0" : "opacity-100"}`}
             aria-hidden="true"
           >
-            ✓
+            <CheckIcon size={12} />
           </span>
           <span className={`text-success transition-opacity duration-300 ${fadingOut ? "opacity-0" : "opacity-100"}`}>
             Saved

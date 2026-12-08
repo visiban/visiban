@@ -8,6 +8,7 @@ import Avatar from "../Common/Avatar";
 import SelectDropdown from "../Common/SelectDropdown";
 import { candidateDisabledReason, linkErrorCopy } from "./cardParent";
 import { customParentPlural } from "../../utils/parentItemNames";
+import { CheckIcon } from "../Common/StatusIcons";
 
 interface Props {
   boardId: number;
@@ -315,7 +316,7 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
                     reason ? "cursor-not-allowed" : "cursor-pointer hover:bg-surface-hover"
                   }`}
                 >
-                  <span aria-hidden="true" className="w-4 shrink-0 text-primary-emphasis text-sm">{isSelected ? "✓" : ""}</span>
+                  <span aria-hidden="true" className="w-4 shrink-0 text-primary-emphasis text-sm">{isSelected ? <CheckIcon /> : null}</span>
                   <span className="flex-1 min-w-0">
                     <span className={`block text-sm break-words ${reason ? "text-fg-muted" : "text-fg"}`}>{c.title}</span>
                     <span className="block text-xs text-fg-muted break-words">

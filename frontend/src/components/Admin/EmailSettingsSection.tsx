@@ -15,6 +15,7 @@ import type {
   SiteEmailSettingsPatch,
   User,
 } from "../../types";
+import { WarningIcon } from "../Common/StatusIcons";
 
 /**
  * Site admin → Email (SMTP). Issue #306.
@@ -558,9 +559,7 @@ export default function EmailSettingsSection({ currentUser }: Props) {
         >
           <div className="flex items-center gap-2">
             {tone === "warning" && (
-              <span aria-hidden="true" className="text-base leading-none shrink-0 text-warning-on-tint">
-                ⚠
-              </span>
+              <WarningIcon className="text-warning-on-tint" />
             )}
             <p id="smtp-effective-heading" className="sr-only">Currently sending mail</p>
             <StatusPill tone={tone === "warning" ? "at_risk" : "on_track"} label="Currently sending with these settings" />

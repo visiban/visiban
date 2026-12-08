@@ -673,7 +673,8 @@ describe('PhoneBoard lane band second line (#2329)', () => {
       swimlanes: [fielded(1, 'North', [], { wip_limit: 1, limit_enforcement: 'hard' } as Partial<Swimlane>), fielded(2, 'APAC', [], { wip_limit: 5 } as Partial<Swimlane>)],
     })
     const over = within(band('North')).getByTestId('swimlane-limit-stat')
-    expect(over).toHaveTextContent('⛔ WIP 2 / 1 over')
+    expect(over).toHaveTextContent('WIP 2 / 1 over')
+    expect(over.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(over.className).toContain('text-warning-on-tint')
     const calm = within(band('APAC')).getByTestId('swimlane-limit-stat')
     expect(calm).toHaveTextContent(/^WIP 2 \/ 5$/)

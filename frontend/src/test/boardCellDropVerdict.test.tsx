@@ -56,7 +56,8 @@ describe('BoardCell drop verdict (#1150)', () => {
 
   it('gives a blocked target the warning treatment and names the limit (#2326)', () => {
     const { container } = renderCell(tripped('block'))
-    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⚠ WIP limit 5/5 · Payouts')
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('WIP limit 5/5 · Payouts')
+    expect(screen.getByTestId('cell-drop-blocked').querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(screen.getByTestId('cell-drop-blocked')).toHaveAttribute('aria-hidden', 'true')
     // An opaque pill, legible over the card beneath it; warning text, never danger.
     expect(screen.getByTestId('cell-drop-blocked').className).toContain('bg-canvas')
@@ -88,7 +89,8 @@ describe('BoardCell drop verdict (#1150)', () => {
 
   it('uses the hard glyph for a hard limit', () => {
     renderCell(tripped('hard'))
-    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⛔ WIP limit 5/5 · Payouts')
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('WIP limit 5/5 · Payouts')
+    expect(screen.getByTestId('cell-drop-blocked').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
   })
 
   it('gives an open target the selection treatment and a placeholder (#2326)', () => {
@@ -131,7 +133,8 @@ describe('BoardCell ambient drop forecast (#2930)', () => {
     const { container } = ambient(tripped('block'))
     const chip = screen.getByTestId('cell-drop-blocked')
     expect(chip).toHaveAttribute('data-forecast', 'ahead')
-    expect(chip).toHaveTextContent('⚠ WIP 5/5')
+    expect(chip).toHaveTextContent('WIP 5/5')
+    expect(chip.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(chip).not.toHaveTextContent('Payouts')
     expect(chip).toHaveAttribute('aria-hidden', 'true')
     expect(chip.className).toContain('bg-canvas')
@@ -149,14 +152,16 @@ describe('BoardCell ambient drop forecast (#2930)', () => {
 
   it('uses the hard glyph for a hard refusal', () => {
     ambient(tripped('hard'))
-    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('⛔ WIP 5/5')
+    expect(screen.getByTestId('cell-drop-blocked')).toHaveTextContent('WIP 5/5')
+    expect(screen.getByTestId('cell-drop-blocked').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
   })
 
   it('hover replaces the ambient chip with the full label in the same slot', () => {
     renderCell(tripped('block'))
     const chip = screen.getByTestId('cell-drop-blocked')
     expect(chip).not.toHaveAttribute('data-forecast')
-    expect(chip).toHaveTextContent('⚠ WIP limit 5/5 · Payouts')
+    expect(chip).toHaveTextContent('WIP limit 5/5 · Payouts')
+    expect(chip.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(screen.getAllByTestId('cell-drop-blocked')).toHaveLength(1)
   })
 

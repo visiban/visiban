@@ -1,4 +1,5 @@
 import HelpLink from "../../Common/HelpLink";
+import { WarningIcon } from "../../Common/StatusIcons";
 
 /** Feature off: no button that implies a board admin can turn it on (spec Part 8). */
 export function WebhooksOffNotice() {
@@ -39,7 +40,7 @@ export function DispatcherStaleNotice({ lastRunLabel }: { lastRunLabel: string |
       aria-labelledby="webhooks-dispatcher-stale"
       className="rounded-lg border border-warning/60 bg-warning/15 px-3 py-2.5 flex gap-2 text-sm text-warning-on-tint"
     >
-      <span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>
+      <WarningIcon />
       <p id="webhooks-dispatcher-stale">
         {lastRunLabel === null
           ? "The webhook dispatcher has never run on this server, so no events are being delivered. Ask whoever runs this server to start it."

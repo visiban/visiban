@@ -199,10 +199,10 @@ describe('CreateGroupModal', () => {
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Ops')
     await user.keyboard('{Enter}')
 
-    // Modal transitions to post-creation phase: title shows "✓ Ops created" and
+    // Modal transitions to post-creation phase: title shows "Ops created" and
     // the original name input is replaced by the subgroup input
     await waitFor(() =>
-      expect(screen.getByText(/✓ Ops created/)).toBeInTheDocument()
+      expect(screen.getByText(/Ops created/)).toBeInTheDocument()
     )
     expect(screen.getByPlaceholderText('Subgroup name')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('e.g. Engineering')).not.toBeInTheDocument()

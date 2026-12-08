@@ -4,6 +4,7 @@ import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { FieldDefinitionShape } from "../../types";
 import CustomFieldValueInput from "./CustomFieldValueInput";
+import { CheckIcon } from "../Common/StatusIcons";
 
 interface Props {
   anchorRect: DOMRect;
@@ -167,7 +168,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
       >
         <span className="truncate">— No value —</span>
         {/* Non-color selection cue (#2171), the same check the choice rows carry. */}
-        {selected === "" && <span data-testid="quick-edit-no-value-mark" className="text-info shrink-0">✓</span>}
+        {selected === "" && <span data-testid="quick-edit-no-value-mark" className="text-info shrink-0"><CheckIcon size={12} /></span>}
       </button>
       {choices.map((choice) => (
         <button
@@ -178,7 +179,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
           className={`w-full text-left px-2.5 py-1 text-xs rounded transition flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected === choice ? "bg-surface-hover text-fg" : "text-fg-secondary hover:bg-surface-hover"}`}
         >
           <span className="truncate">{choice}</span>
-          {selected === choice && <span className="text-info shrink-0">✓</span>}
+          {selected === choice && <span className="text-info shrink-0"><CheckIcon size={12} /></span>}
         </button>
       ))}
       </div>

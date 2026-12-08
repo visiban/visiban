@@ -43,6 +43,7 @@ import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
+import { CheckIcon } from "../Common/StatusIcons";
 
 
 
@@ -1207,7 +1208,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             className={`text-xs font-medium ${card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"}`}
             title={`${card.checklist_done}/${card.checklist_total} checklist items`}
           >
-            <span aria-hidden="true">✓{card.checklist_done}/{card.checklist_total}</span>
+            <span aria-hidden="true"><CheckIcon size={12} />{card.checklist_done}/{card.checklist_total}</span>
             <span className="sr-only">Checklist {card.checklist_done} of {card.checklist_total}</span>
           </span>
           {checklistSuffix && (checklistSuffix.kind === "overdue" ? (

@@ -10,6 +10,7 @@ import { colorChipStyle } from "../utils/colorContrast";
 import { focusSurvivor } from "../utils/focusSurvivor";
 import { cardSubColumnIndex, splitCellBySubColumn, stageSubColumns } from "../utils/stages";
 import { resolveCardSections } from "../components/Board/cardSections";
+import { CheckIcon } from "../components/Common/StatusIcons";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -63,7 +64,7 @@ function StaticCardItem({ card, labels, sections }: StaticCardItemProps) {
                   card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"
                 }`}
               >
-                ✓{card.checklist_done}/{card.checklist_total}
+                <CheckIcon size={12} />{card.checklist_done}/{card.checklist_total}
               </span>
             )}
             {showDue && (

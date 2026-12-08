@@ -19,6 +19,7 @@ import { columnStatSentence, columnTooltipLines } from "../../utils/columnToolti
 import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
+import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
 const COMMITMENT_SR_SUFFIX = ", commitment point. Cycle time and age start here.";
@@ -237,7 +238,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     refocusExpandedRef.current = true;
     onToggleCollapseRef.current();
     // Expires like the collapse flag, so a vetoed toggle cannot make a later expand elsewhere steal focus.
-    setTimeout(() => { refocusExpandedRef.current = false; }, 1000);
+    if (refocusTimerRef.current) clearTimeout(refocusTimerRef.current);
+    refocusTimerRef.current = setTimeout(() => { refocusExpandedRef.current = false; }, 1000);
   };
   // The flag expires if the parent never collapses, so a later collapse from elsewhere cannot steal focus.
   const collapseColumnRef = useRef<() => void>(() => {});
@@ -423,9 +425,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {isCommitmentPoint ? (
           commitmentButton(true)
         ) : overWip || overWeight ? (
-          <span aria-hidden="true" className="text-xs leading-4 text-warning-on-tint pointer-events-none">⚠</span>
+          <span aria-hidden="true" className="text-warning-on-tint pointer-events-none"><WarningIcon size={12} /></span>
         ) : entryLine ? (
-          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}><EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} /></span>
         ) : atWipLimit ? (
           <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
         ) : null}
@@ -588,12 +590,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-count"
               className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate ${overWip ? "font-semibold text-warning-on-tint" : ""}`}
             >
-              {overWip && (hardWipEnforced ? "⛔ " : "⚠ ")}
+              {overWip && <LimitMark hard={!!hardWipEnforced} size={12} className="mr-1" />}
               {hasLimit ? `${cardCount}/${column.wip_limit}` : cardCount}
             </span>
             {column.weight_limit !== null && (
               <span aria-hidden="true" data-testid="column-weight" className={`[@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate [@media(pointer:coarse)]:[flex-shrink:100] ${overWeight ? "font-semibold text-warning-on-tint" : ""}`}>
-                <span className="text-fg-tertiary">·</span> {overWeight && "⚠ "}W {totalWeight}/{column.weight_limit}
+                <span className="text-fg-tertiary">·</span> {overWeight && <WarningIcon size={12} className="mr-1" />}W {totalWeight}/{column.weight_limit}
               </span>
             )}
             {entryLine && (
@@ -608,7 +610,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 data-entry-mode={entryLine.mode}
                 className={`relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`}
               >
-                {MARKER[entryLine.mode].glyph}
+                <EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} />
                 {entryUnmet > 0 && (
                   <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-[9px] font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
                 )}

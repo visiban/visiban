@@ -3,6 +3,7 @@ import type { LensProvider } from "../../../types";
 import ExternalRefGlyph from "../../Card/ExternalRefGlyph";
 import LensFreshness from "./LensFreshness";
 import { isSafeHttpUrl } from "../../../utils/safeUrl";
+import { WarningIcon } from "../../Common/StatusIcons";
 
 interface Props {
   provider: LensProvider;
@@ -73,7 +74,7 @@ export default function LensProvenanceBanner({ provider, repo, url, truncated, s
       </span>
       {truncated && (
         <span className="text-warning flex items-center gap-1 ml-2 min-w-0">
-          <span aria-hidden="true">⚠</span>
+          <WarningIcon />
           {filtersActive
             ? `Showing first ${shownCount} matching ${noun} — more match beyond the fetch limit`
             : `Showing first ${shownCount} ${noun}`}

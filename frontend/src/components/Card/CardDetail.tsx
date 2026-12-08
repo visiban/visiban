@@ -82,6 +82,7 @@ import ChecklistItemControls from "./ChecklistItemControls";
 import { checklistToday } from "../../utils/checklistFaceSuffix";
 import { parentSingular } from "../../utils/parentItemNames";
 import { activeDueDate } from "../../utils/plannedFields";
+import { CheckIcon } from "../Common/StatusIcons";
 
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
@@ -2429,7 +2430,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         style={colorChipStyle(label.color)}
                       >
                         {/* Fixed width, not the glyph's own, so the idle padding can match it in any font. */}
-                        {active && <span aria-hidden="true" className="w-3 shrink-0 text-center">✓</span>}
+                        {active && <span aria-hidden="true" className="w-3 shrink-0 text-center"><CheckIcon size={12} /></span>}
                         {label.name}
                       </button>
                     );

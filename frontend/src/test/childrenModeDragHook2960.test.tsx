@@ -128,7 +128,7 @@ describe('useChildrenDrag drop (#2960)', () => {
     const { hook } = setup()
     act(() => hook.result.current.onDragStart({ active: { id: 'child:5', data: { current: src } } } as unknown as DragStartEvent))
     expect(hook.result.current.active).toEqual(src)
-    expect([...hook.result.current.forecast]).toEqual([[31, '⚠ WIP 5/5']])
+    expect([...hook.result.current.forecast]).toEqual([[31, 'WIP 5/5']])
     act(() => hook.result.current.onDragOver({ over: { data: { current: { rowId: 40, boardId: 7, columnId: 32 } } } } as never))
     expect(hook.result.current.over).toEqual({ rowId: 40, boardId: 7, columnId: 32 })
     act(() => hook.result.current.onDragCancel())

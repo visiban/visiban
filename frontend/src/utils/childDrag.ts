@@ -74,17 +74,17 @@ export function childDropForecast(source: ChildDragSource | null, board: Childre
   for (const column of board.columns) {
     if (column.id === source.child.column_id) continue;
     const state = moveTargetState(column, board, { userId: mover.userId, child: source.child });
-    if (state.disabled) out.set(column.id, forecastChip(column, board));
+    if (state.disabled) out.set(column.id, forecastChip(column));
   }
   return out;
 }
 
-/** The #2930 chip on a refusing column: the regular grid's glyphs (⛔ hard, ⚠ otherwise) and its WIP count. */
-export const forecastChip = (column: Pick<CardChildrenColumn, "card_count" | "wip_limit">, board: Pick<ChildrenViewBoard, "enforce_wip_hard">) =>
-  `${board.enforce_wip_hard ? "⛔" : "⚠"} WIP ${column.card_count}/${column.wip_limit ?? 0}`;
+/** The #2930 chip on a refusing column: its WIP count; the caller draws the mark (blocked when `enforce_wip_hard`, else warning). */
+export const forecastChip = (column: Pick<CardChildrenColumn, "card_count" | "wip_limit">) =>
+  `WIP ${column.card_count}/${column.wip_limit ?? 0}`;
 
 /** The hover chip on a cell in another row. */
-export const OTHER_ROW_CHIP = "⛔ Same row only";
+export const OTHER_ROW_CHIP = "Same row only";
 
 /** Said (polite) when a card is dropped in another row or lane. */
 export const otherRowMessage = (title: string) => `${title} stays in its row. A drag changes the column only; open the card to change its parent or lane.`;

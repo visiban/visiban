@@ -448,7 +448,7 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
   it('keeps the warning treatment, not the calm cue, when over the limit', () => {
     renderHeader({ collapsed: true, column: limited, cards: cardsOf(3), showWipAtLimit: true })
     expect(screen.queryByTestId('collapsed-at-limit-glyph')).not.toBeInTheDocument()
-    expect(screen.getByText('⚠')).toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).not.toBeNull()
   })
   it('puts the state in the accessible name: at, over WIP, over weight, and plain when off or absent', () => {
     const name = (over: Parameters<typeof renderHeader>[0]) => {

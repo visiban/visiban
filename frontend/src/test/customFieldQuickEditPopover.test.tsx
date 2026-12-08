@@ -43,13 +43,13 @@ describe("CustomFieldQuickEditPopover", () => {
     );
     const noValue = screen.getByRole("option", { name: /No value/ });
     expect(noValue).toHaveAttribute("aria-selected", "true");
-    expect(noValue).toHaveTextContent("✓");
-    expect(screen.getByRole("option", { name: "Low" })).not.toHaveTextContent("✓");
+    expect(noValue.querySelector('[data-status-icon="check"]')).not.toBeNull();
+    expect(screen.getByRole("option", { name: "Low" }).querySelector('[data-status-icon="check"]')).toBeNull();
     rerender(
       <CustomFieldQuickEditPopover anchorRect={makeRect()} choices={CHOICES} selected="Low" onSelect={() => {}} onDismiss={() => {}} />
     );
-    expect(screen.getByRole("option", { name: /No value/ })).not.toHaveTextContent("✓");
-    expect(screen.getByRole("option", { name: /Low/ })).toHaveTextContent("✓");
+    expect(screen.getByRole("option", { name: /No value/ }).querySelector('[data-status-icon="check"]')).toBeNull();
+    expect(screen.getByRole("option", { name: /Low/ }).querySelector('[data-status-icon="check"]')).not.toBeNull();
   });
 
   it("calls onDismiss when Escape is pressed", () => {

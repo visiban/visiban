@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyFact, KeyFactTarget } from "../../utils/cardKeyFacts";
 import Avatar from "../Common/Avatar";
 import ThresholdMark from "./ThresholdMark";
+import { CheckIcon, WarningIcon } from "../Common/StatusIcons";
 
 interface Props {
   facts: KeyFact[];
@@ -111,6 +112,8 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
           <>
             {fact.avatarUser && <Avatar user={fact.avatarUser} size="xs" />}
             {fact.glyph && <span aria-hidden="true">{fact.glyph}</span>}
+            {fact.icon === "warning" && <WarningIcon size={12} />}
+            {fact.icon === "check" && <CheckIcon size={12} />}
             {fact.threshold && <ThresholdMark level={fact.threshold.level} direction={fact.threshold.direction} />}
             <span className={`truncate ${fact.threshold ? "font-semibold text-fg" : ""}`}>{fact.text}</span>
           </>

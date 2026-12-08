@@ -32,6 +32,8 @@ export interface KeyFact {
   target: KeyFactTarget;
   /** Leading decorative glyph, `aria-hidden`; never the only carrier of meaning. */
   glyph?: string;
+  /** A status mark drawn as SVG (#2932) instead of a text glyph: warning or check. */
+  icon?: "warning" | "check";
   /** Visible value text. */
   text: string;
   /** Accessible name: starts with the visible text (label-in-name), ends "Go to <field>". */
@@ -146,7 +148,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
     facts.push({
       key: "readiness",
       target: "dimensions",
-      glyph: fact.tone === "warning" ? "\u26A0" : fact.tone === "success" ? "\u2713" : undefined,
+      icon: fact.tone === "warning" ? "warning" : fact.tone === "success" ? "check" : undefined,
       text: fact.text,
       label: fact.label,
       staticLabel: fact.label.replace(/\. Jump to Dimensions$/, ""),

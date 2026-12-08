@@ -9,6 +9,7 @@ import {
   visibleWarnings,
 } from "./trelloImportCopy";
 import { colorChipStyle } from "../../../utils/colorContrast";
+import { WarningIcon } from "../../Common/StatusIcons";
 
 interface Props {
   preview: TrelloImportPreview;
@@ -99,7 +100,7 @@ export default function TrelloReviewStep({
           aria-labelledby="trello-warnings-title"
           className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 flex gap-2.5"
         >
-          <span aria-hidden="true" className="text-base leading-none shrink-0 text-warning-on-tint">⚠</span>
+          <WarningIcon className="text-warning-on-tint" />
           <div className="min-w-0">
             <p id="trello-warnings-title" className="text-sm font-medium text-warning-on-tint">
               Some Trello data can't be imported

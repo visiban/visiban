@@ -77,6 +77,12 @@ Any chip built as an `inline-flex` container around one or more `truncate` text 
 
 `overflow-hidden` on a chip is a backstop, not the truncation mechanism: every flex child that can hold long text still needs `min-w-0` plus `truncate`. Anything inside a clipped chip with a focus ring needs at least ring-width (2px) of padding on each clipped edge, so do not reduce the chip's `py-0.5`.
 
+## Status icons: one SVG set, no text glyphs (#2932)
+
+- **`⛔`, `⚠` and `✓` are never typed as text in a `.tsx`.** Their weight, baseline, size and even color (emoji presentation) differ between macOS, Windows and Linux, and the one-platform visual baselines cannot see it. Use `BlockedIcon`, `WarningIcon` and `CheckIcon` from `components/Common/StatusIcons.tsx`: hand-drawn 1.5px stroke SVGs on `currentColor`, drawn at `size={16}` (default) or `size={12}` (inline with `text-xs` copy, card face, count lines). `LimitMark hard` picks the barred circle for a hard limit and the triangle otherwise; `EntryModeGlyph` does the same for an entry-requirements mode.
+- **Decorative unless alone.** The icon is `aria-hidden` by default and the status is always in the adjacent words or the control's accessible name (§ Threshold and status encoding). Pass `label` only for an icon that stands alone and carries the meaning; it becomes `role="img"` with that name. Space it from text with `mr-1`, not a typed space.
+- **A new status mark is a new component in that module**, not a second hand-rolled copy at a call site. `statusIcons2932.test.tsx` fails on a `⛔`, `⚠` or `✓` (or its `\u` escape) in a non-test `src/` file outside comments and its allowlist; add to the allowlist only for copy that quotes the character on purpose. The kebab, arrows and other typographic characters are out of scope.
+
 ## Decorative glyphs (#2012)
 
 - **A decorative glyph rendered in its own `<span>`/element is `aria-hidden="true"`.** This covers separators and hover affordances that sit beside the real content: the hover "+" (`SeparatorPlus`, used by `RowSeparator`, `ColumnSeparator` and `SwimlaneRow`), breadcrumb dividers (`/`, `›`), the `·` between notices, and the sidebar's split "+" spans next to "New board" / "New group". Otherwise a screen reader announces a stray "+" or "slash".
@@ -157,7 +163,7 @@ Not every persistent banner is a "mode" the current user opted into. When a bann
 - **Non-dismissible** for the duration of the state — no exit or dismiss control. The banner disappears on its own once the operator clears the condition. A banner the user can dismiss is one they will dismiss and then forget, which defeats the point of telling them
 - `role="status" aria-live="polite" aria-atomic="true"` — informational, **not** `role="alert"`. The user did not cause this and has nothing to act on, so it must not interrupt them
 - The message text is operator-supplied: render it as a text node, never via `dangerouslySetInnerHTML`. Use `break-words min-w-0 flex-1` plus a `title`: a long notice wraps so touch and phone users can read all of it, with no horizontal scroll (#2747)
-- **Icon: use the app's canonical `⚠` / `⛔` glyph, never a bespoke SVG** — `<span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>`. These are the same Unicode characters `ColumnHeader`, `MoveBlockedToast` and `LensProvenanceBanner` already use for identical amber/red severity semantics; drawing a new SVG triangle per banner gives the app two different renderings of one meaning
+- **Icon: use the shared `WarningIcon` / `BlockedIcon` (`components/Common/StatusIcons.tsx`, #2932), never a `⚠` / `⛔` text glyph and never a bespoke SVG** — `<WarningIcon />` (16px, decorative `aria-hidden`). `ColumnHeader`, `MoveBlockedToast` and `LensProvenanceBanner` use the same components for identical amber/red severity semantics; one component per meaning keeps one rendering of it, on every OS
 - Reference implementation: `MaintenanceBanner` (`src/components/Common/MaintenanceBanner.tsx`, issue #783)
 
 ## Inline summary panels (embedded, not chrome)
