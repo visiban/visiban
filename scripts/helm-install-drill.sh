@@ -523,8 +523,8 @@ for attempt in $(seq 1 20); do
     wget -q -O /dev/null --header "Host: drill.visiban.local" \
     "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" 2>&1 || true)"
   grep -q " 502 " <<< "$out" && FALLBACK_502="$probe_id"
-  if kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 \
-      | grep -q "/api/v1/boards/$probe_id/metrics/overview/"; then
+  if grep -q "/api/v1/boards/$probe_id/metrics/overview/" \
+      <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 || true)"; then
     FALLBACK_SERVED="$probe_id"
     break
   fi
@@ -544,8 +544,8 @@ for attempt in $(seq 1 15); do
   kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
     wget -q -O /dev/null --header "Host: drill.visiban.local" \
     "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" >/dev/null 2>&1 || true
-  if kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 \
-      | grep -q "/api/v1/boards/$probe_id/metrics/overview/"; then
+  if grep -q "/api/v1/boards/$probe_id/metrics/overview/" \
+      <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 || true)"; then
     BACK_ON_ANALYTICS="$probe_id"
     break
   fi
