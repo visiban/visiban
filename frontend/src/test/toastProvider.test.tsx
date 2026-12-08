@@ -60,7 +60,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
     expect(octagon).not.toBeNull()
     expect(octagon).toHaveAttribute('aria-hidden', 'true')
     // Never the reserved hard-block or card-blocked glyphs.
-    expect(screen.getByTestId('danger').textContent).not.toMatch(/[⛔⊘]/)
+    expect(screen.getByTestId('danger').querySelector('[data-status-icon="blocked"]')).toBeNull()
     act(() => {
       api.notify({ key: 'w', variant: 'warning', title: 'w', testId: 'warning' })
       api.notify({ key: 'b', variant: 'blocked', title: 'b', testId: 'hard', hardGlyph: true })

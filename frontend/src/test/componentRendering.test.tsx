@@ -1012,7 +1012,7 @@ describe('ColumnHeader', () => {
       />,
     )
     expect(screen.getByTitle('Expand "Review"')).toBeInTheDocument()
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('collapsed no WIP limit: no warning glyph when wip_limit is null', () => {
@@ -1029,7 +1029,7 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('collapsed over-weight (not over WIP): shows amber glyph and weight title', () => {
@@ -1063,7 +1063,7 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   // #1240 — the collapse button's only content is the glyph "◀"; it must carry

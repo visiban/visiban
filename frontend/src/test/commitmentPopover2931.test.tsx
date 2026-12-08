@@ -259,7 +259,7 @@ describe('ColumnHeader — collapsed commitment column (#2931)', () => {
     expect(btn.className).toContain('-ml-3 justify-end')
     expect(btn.querySelector('svg')).toHaveAttribute('width', '12')
     // The over-limit glyph it displaces stays in the Expand name.
-    expect(within(strip).queryByText('⚠')).not.toBeInTheDocument()
+    expect(strip.querySelector('[data-status-icon="warning"]')).toBeNull()
     const expand = within(strip).getByRole('button', { name: /^Expand Discovery, over WIP limit \(2\/1\).*, commitment point$/ })
     await user.click(btn)
     expect(screen.getByRole('dialog', { name: 'Commitment point' })).toBeInTheDocument()

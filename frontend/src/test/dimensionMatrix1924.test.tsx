@@ -497,6 +497,8 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(card).toHaveTextContent('stale')
     expect(card).toHaveTextContent('Technical fit')
     expect(card.querySelector('[data-status-icon="check"]')).not.toBeNull()
+    // The done state must survive in text for screen readers, not only as an aria-hidden icon.
+    expect(card).toHaveAccessibleName(/Done: Technical fit/)
     expect(within(list).getByText('Build')).toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: 'Technical fit' }))
     expect(within(list).getByRole('button', { name: 'Technical fit' })).toHaveAttribute('aria-pressed', 'true')

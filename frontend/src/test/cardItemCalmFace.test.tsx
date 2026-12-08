@@ -178,7 +178,7 @@ describe('CardItem — omitted metadata stays in the accessible name (#2279)', (
     // The visible face stays one row with none of these drawn.
     expect(container.querySelectorAll('[data-testid="card-dense-row"]')).toHaveLength(1)
     expect(screen.queryByText('backend')).toBeNull()
-    expect(screen.queryByText(/✓/)).toBeNull()
+    expect(document.querySelector('[data-status-icon="check"]')).toBeNull()
   })
 
   it('Dense keeps the due date in words on a stale card: only an overdue or due-soon status carries it', () => {

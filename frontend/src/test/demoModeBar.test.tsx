@@ -22,7 +22,7 @@ describe('DemoModeBar', () => {
     expect(bar.className).toContain('bg-primary/15')
     expect(bar).toHaveTextContent('Shared demo')
     expect(bar).toHaveTextContent(`Resets at ${formatClockTime(RESET)} (in 30 min) · your changes and session will be cleared`)
-    expect(bar).not.toHaveTextContent('⚠')
+    expect(bar.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('refreshes the minute label as time passes', () => {

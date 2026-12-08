@@ -292,7 +292,7 @@ describe('MoveBlockedToast — hard-block variant', () => {
       <MoveBlockedToast error={hardBlockError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
     )
     expect(container.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(container.textContent).not.toContain('⚠')
+    expect(container.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('renders hard-block title "Column at capacity — no exceptions"', () => {
@@ -385,7 +385,7 @@ describe('MoveBlockedToast — permission_denied variant', () => {
       <MoveBlockedToast error={permissionDeniedError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
     )
     expect(container.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(container.textContent).not.toContain('⚠')
+    expect(container.querySelector('[data-status-icon="warning"]')).toBeNull()
   })
 
   it('toast retains amber border (permission_denied uses same styling as other blocks)', () => {
@@ -481,7 +481,7 @@ describe('MoveBlockedToast — maintenance mode (#783)', () => {
       />
     )
     expect(container.querySelector('[data-status-icon="warning"]')).not.toBeNull()
-    expect(container.textContent).not.toContain('⛔')
+    expect(container.querySelector('[data-status-icon="blocked"]')).toBeNull()
   })
 
   it('is still dismissible', () => {

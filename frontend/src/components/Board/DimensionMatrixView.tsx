@@ -840,7 +840,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
                         if (!c) return null;
                         return (
                           <span key={d.id} className="mr-3 whitespace-nowrap">
-                            {c.resolution === "done" ? <CheckIcon size={12} className="mr-1" /> : `${TEXT_MARK[c.resolution]} `}{d.name}
+                            {c.resolution === "done" ? <><CheckIcon size={12} className="mr-1" /><span className="sr-only">Done: </span></> : `${TEXT_MARK[c.resolution]} `}{d.name}
                           </span>
                         );
                       })}
