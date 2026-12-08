@@ -174,6 +174,10 @@ WEBHOOK_ALLOWED_PRIVATE_TARGETS=n8n.lan,192.168.10.0/24
 
 A board admin who tries to save a destination that is not allowed sees one message, which says to ask the operator. It does not name this setting, and it is the same whatever the reason, so it reveals nothing about the network.
 
+### Behind a TLS-inspecting proxy
+
+If outbound HTTPS goes through a proxy that re-signs it with a corporate root CA (Zscaler, Netskope and similar), every delivery fails with `tls_error` until the server trusts that root. Set `OUTBOUND_TLS_EXTRA_CA_FILE` (Helm: `backend.outboundTls.extraCA`); the root is added to the public ones, and the address checks, pinning and hostname verification above are unchanged. See [Running behind a TLS-inspecting proxy](../administration/tls-inspecting-proxy.md).
+
 ### Dispatcher egress policy (Kubernetes)
 
 Added in 1.3. The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed. It is off by default and needs a CNI that enforces NetworkPolicy (Calico, Cilium). It does nothing on kind's default networking.
