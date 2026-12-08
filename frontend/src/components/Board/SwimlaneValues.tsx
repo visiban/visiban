@@ -21,7 +21,8 @@ export interface BandComputedValues {
  * a +N / Less pill (per lane, remembered on this device). Text only, one step quieter
  * than the rollup: label in Text 3, number in Text 2 at regular weight with tabular
  * figures. The caller leaves it out on a collapsed lane. A recalculated number is
- * underlined for 2 seconds (not under reduced motion) and never announced.
+ * underlined for 2 seconds (also under reduced motion: a static underline is not motion) and
+ * never announced.
  */
 export default function SwimlaneValues({ boardId, laneId, laneName, values, phone = false }: {
   boardId: number;
@@ -45,7 +46,10 @@ export default function SwimlaneValues({ boardId, laneId, laneName, values, phon
       role="group"
       aria-label={`Swimlane values for ${laneName}`}
       data-testid={phone ? "phone-lane-values" : "swimlane-values"}
-      className={`flex items-center gap-x-3 text-sm font-normal ${phone ? "flex-wrap gap-y-1" : "flex-nowrap"}`}
+      data-values-open={open && extra > 0 ? "" : undefined}
+      // Wraps on every width: with +N open a band can hold 8 values, which never fit one line.
+      // Each value stays whole (whitespace-nowrap); the band grows to the wrapped lines.
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal ${phone ? "" : "justify-end"}`}
     >
       {shown.map((def) => {
         const field = def.field === null ? null : fields.find((f) => f.id === def.field) ?? null;
@@ -63,7 +67,7 @@ export default function SwimlaneValues({ boardId, laneId, laneName, values, phon
                 <span
                   data-testid="swimlane-value-number"
                   data-changed={isChanged || undefined}
-                  className={`text-fg-secondary tabular-nums ${isChanged ? "motion-safe:underline motion-safe:decoration-2 motion-safe:underline-offset-4 motion-safe:decoration-primary-emphasis" : ""}`}
+                  className={`text-fg-secondary tabular-nums ${isChanged ? "underline decoration-2 underline-offset-4 decoration-primary-emphasis" : ""}`}
                 >
                   {formatComputedValue(lane.value, def.aggregate, field)}
                 </span>

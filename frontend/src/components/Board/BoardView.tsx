@@ -148,6 +148,7 @@ import type { BandComputedValues } from "./SwimlaneValues";
 
 /** sessionStorage: the "values now count shown cards" line has been said this session (#1851). */
 const VALUES_FILTER_NOTE_KEY = "visiban:swimlane-values-filter-note";
+const VALUES_FILTER_NOTE = "Swimlane values now count shown cards only, marked \u201cof shown\u201d.";
 /** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone. */
 const VALUES_EVENT_RE = /^(card|swimlane|column|label|custom_field|computed_value)\./;
 import { useDeferredResync } from "../../hooks/useDeferredResync";
@@ -3150,7 +3151,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the deps are the trigger: a new object whenever cards, lanes, columns, labels, fields, definitions or the socket change
     [board.cards, board.swimlanes, board.columns, board.labels, board.custom_field_definitions, computedValues.definitions, socketReconnectSeq],
   );
-  const valueResults = useComputedValueResults(board.id, (computedValues.definitions?.length ?? 0) > 0, valuesFilter, valuesTrigger);
+  // The filter itself (not the cards it matches) keys the results, so a card change under the same
+  // filter keeps the numbers on screen while it re-reads.
+  const valuesFilterCriteria = useMemo(() => JSON.stringify([effectiveFilters, showChips]), [effectiveFilters, showChips]);
+  const valueResults = useComputedValueResults(board.id, (computedValues.definitions?.length ?? 0) > 0, valuesFilter, valuesFilterCriteria, valuesTrigger);
   refreshValuesRef.current = valueResults.refresh;
   const valuesFailed = computedValues.failed || valueResults.failed;
   const bandValueDefinitions = useMemo(() => {
@@ -3183,16 +3187,58 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
     setValuesFilterNote(true);
   }, [valuesFilterActive, followValuesShown, valuesFilterUnavailable]);
-  const valuesNotice = valuesFailed && (computedValues.failed || (computedValues.definitions?.length ?? 0) > 0) ? (
-    <div role="status" data-testid="swimlane-values-failed" className="sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary" style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
-      <span>Swimlane values didn't load. Cards and counts are up to date.</span>
-      <button type="button" onClick={retryValues} className="inline-flex items-center min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 rounded text-sm font-semibold text-info-on-tint hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+  // One always-mounted live region (role="status") holds both notices, so their text is announced
+  // when it appears. Retry stays (busy) until the read lands: it never unmounts under its own click.
+  // On success focus moves to the board region ("Board"), not to <body>.
+  const [valuesRetrying, setValuesRetrying] = useState(false);
+  const valuesRetryRef = useRef<HTMLButtonElement>(null);
+  // The definitions' reload clears `failed` only when its read starts, so a retry ends in failure
+  // only once `failed` has been seen clear since the click.
+  const valuesRetryClearedRef = useRef(false);
+  const valuesLoaded = computedValues.definitions !== null && (computedValues.definitions.length === 0 || valueResults.results !== null);
+  useEffect(() => {
+    if (!valuesRetrying) return;
+    if (valuesFailed) {
+      if (valuesRetryClearedRef.current) setValuesRetrying(false);
+      return;
+    }
+    valuesRetryClearedRef.current = true;
+    if (!valuesLoaded) return;
+    setValuesRetrying(false);
+    if (document.activeElement === valuesRetryRef.current) scrollEl?.focus({ preventScroll: true });
+  }, [valuesRetrying, valuesFailed, valuesLoaded, scrollEl]);
+  const onRetryValues = () => {
+    if (valuesRetrying) return;
+    valuesRetryClearedRef.current = false;
+    setValuesRetrying(true);
+    retryValues();
+  };
+  const showValuesFailed = (valuesFailed || valuesRetrying) && (computedValues.failed || valuesRetrying || (computedValues.definitions?.length ?? 0) > 0);
+  const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (computedValues.definitions ?? []).some((d) => d.filter_mode === "follow");
+  const valuesNoticeBox = "sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary";
+  const valuesNotice = (
+    <div role="status" data-testid="swimlane-values-notice">
+      {showValuesFailed ? (
+        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+          <span>Swimlane values didn't load. Cards and counts are up to date.</span>
+          <button
+            ref={valuesRetryRef}
+            type="button"
+            onClick={onRetryValues}
+            aria-disabled={valuesRetrying || undefined}
+            aria-busy={valuesRetrying || undefined}
+            className="inline-flex items-center min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 rounded text-sm font-semibold text-info-on-tint hover:underline aria-disabled:cursor-wait aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            {valuesRetrying ? "Retrying\u2026" : "Retry"}
+          </button>
+        </div>
+      ) : showValuesUnfiltered ? (
+        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+          Swimlane values that follow the filter are not shown: this board has too many cards to count only the shown ones. Clear the filter to see them. Whole-lane values still show.
+        </p>
+      ) : null}
     </div>
-  ) : valuesFilterUnavailable && (computedValues.definitions ?? []).some((d) => d.filter_mode === "follow") ? (
-    <p data-testid="swimlane-values-unfiltered" className="sticky left-4 mx-4 my-2 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary" style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
-      Swimlane values that follow the filter are not shown: this board has too many cards to count only the shown ones. Clear the filter to see them. Whole-lane values still show.
-    </p>
-  ) : null;
+  );
 
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
@@ -4781,10 +4827,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
       <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
-      {/* #1851 — once per session, the first time a filter is applied. */}
-      <span role="status" className="text-xs text-fg-secondary" data-testid="swimlane-values-filter-note">
-        {valuesFilterNote ? "Swimlane values now count shown cards only, marked \u201cof shown\u201d." : ""}
-      </span>
+      {/* #1851 — once per session, the first time a filter is applied (phone: its own line under the toolbar). */}
+      {!isPhone && (
+        <span role="status" className="text-xs text-fg-secondary" data-testid="swimlane-values-filter-note">
+          {valuesFilterNote ? VALUES_FILTER_NOTE : ""}
+        </span>
+      )}
     </span>
   );
 
@@ -4883,6 +4931,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         )}
       </nav>
 
+      {/* #1851 — the once-per-session values line, on a phone its own line under the toolbar. Always mounted
+          (a live region announces text added to it); empty, it takes no space. */}
+      {isPhone && (
+        <p role="status" data-testid="swimlane-values-filter-note" className="px-3 py-1 bg-surface border-b border-line shrink-0 text-xs text-fg-secondary empty:p-0 empty:border-0">
+          {valuesFilterNote ? VALUES_FILTER_NOTE : ""}
+        </p>
+      )}
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
       {isPhone && !childrenMode && (filterResultCount || appliedFilter) && (
         <FilterResultCount as="p" resultCount={filterResultCount} preset={appliedFilter} className="px-3 py-1 bg-surface border-b border-line shrink-0" />
@@ -5263,7 +5318,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
               rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
-              computedValues={bandComputedValues}
+              // #1851 — as the grid band: when the filter matches no card, the bands drop their values.
+              computedValues={noCardMatch ? null : bandComputedValues}
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (

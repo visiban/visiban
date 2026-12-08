@@ -47,6 +47,8 @@ const { getOnEvent } = vi.hoisted(() => {
 
 let mockSearchParams = new URLSearchParams()
 const socketState = vi.hoisted(() => ({ status: 'connected' }))
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 vi.mock('../hooks/useBoardSocket', () => ({
   useBoardSocket: (_boardId: number, onEvent: (e: BoardEvent) => void, options?: { onReconnected?: () => void; onFirstConnected?: () => void }) => {
     getOnEvent.capture(onEvent, options?.onReconnected, options?.onFirstConnected)
@@ -320,6 +322,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     sessionStorage.clear()
     localStorage.clear()
     searchState.ids = null
+    phone.on = false
     cv.list.mockResolvedValue([def(1)])
     cv.results.mockResolvedValue(lanes(870))
   })
@@ -364,10 +367,47 @@ describe('BoardView — swimlane values (#1851)', () => {
     const notice = await screen.findByTestId('swimlane-values-failed')
     expect(notice).toHaveTextContent("Swimlane values didn't load. Cards and counts are up to date.")
     expect(screen.queryByTestId('swimlane-value')).toBeNull()
-    cv.results.mockResolvedValueOnce(lanes(870))
+    // The notice sits in one live region that is mounted before it has anything to say.
+    expect(notice.parentElement).toHaveAttribute('role', 'status')
+    // A second failure keeps the notice, with Retry ready again.
+    cv.results.mockRejectedValueOnce(new Error('500'))
     fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(cv.results).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(within(screen.getByTestId('swimlane-values-failed')).getByRole('button', { name: 'Retry' })).not.toHaveAttribute('aria-busy'))
+    let land: (v: ComputedValueResult[]) => void = () => {}
+    cv.results.mockImplementationOnce(() => new Promise((r) => { land = r }))
+    const retry = within(screen.getByTestId('swimlane-values-failed')).getByRole('button', { name: 'Retry' })
+    retry.focus()
+    fireEvent.click(retry)
+    // Busy until the read lands: the button never unmounts under its own click.
+    expect(retry).toHaveAttribute('aria-busy', 'true')
+    expect(retry).toHaveTextContent('Retrying…')
+    expect(retry).toHaveFocus()
+    await waitFor(() => expect(cv.results).toHaveBeenCalledTimes(3))
+    await act(async () => { land(lanes(870)) })
     await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('870'))
     expect(screen.queryByTestId('swimlane-values-failed')).toBeNull()
+    expect(screen.getByTestId('swimlane-values-notice')).toHaveAttribute('role', 'status')
+    // Focus moves to the named board region, never to <body>.
+    expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus()
+  })
+
+  it('on a phone, says once that values count shown cards, and drops them when the filter matches no card', async () => {
+    phone.on = true
+    searchState.ids = new Set([1])
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    const first = render(<BoardView />)
+    await waitFor(() => expect(screen.getAllByTestId('phone-lane-values').length).toBeGreaterThan(0))
+    const notes = screen.getAllByTestId('swimlane-values-filter-note')
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toHaveAttribute('role', 'status')
+    expect(notes[0]).toHaveTextContent('Swimlane values now count shown cards only, marked “of shown”.')
+    first.unmount()
+    searchState.ids = new Set()
+    render(<BoardView />)
+    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [] }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(screen.queryByTestId('phone-lane-values')).toBeNull()
   })
 
   it('shows the notice when the definitions fail, and Retry reads them again', async () => {

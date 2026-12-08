@@ -38,10 +38,11 @@ Each swimlane band shows the values after the existing rollup, as words: "Seats 
 - **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown". A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
 - **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards, so they are not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Narrow the filter, or clear it, to see them.
 - **While loading,** each label shows with a gray bar in place of its number.
-- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then.
-- **When a number changes** because someone moved or edited a card, the band updates without a reload and underlines the number for two seconds (not when your system asks for reduced motion).
+- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then. If the list of values itself cannot be read, the notice shows even on a board that has no swimlane values, because the board cannot tell it has none until the read succeeds.
+- **When a number changes** because someone moved or edited a card, the band updates without a reload and underlines the number for two seconds. The underline does not move, so it shows with reduced motion too.
 - **Everyone who can open the board sees the same values,** including read-only members.
-- On a phone, the values have their own line under each swimlane's details.
+- With more values open (**+N**), the values wrap onto extra lines inside the swimlane band instead of running past the edge of the board.
+- On a phone, the values have their own line under each swimlane's details. The note about "of shown" appears under the toolbar.
 - When the board is wide enough for more lane fields, the values take room first: each value shown uses the space of one lane field.
 
 ## What a computed value counts

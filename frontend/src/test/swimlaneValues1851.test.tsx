@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SwimlaneValues, { type BandComputedValues } from "../components/Board/SwimlaneValues";
 import { computedValueSentence } from "../utils/computedValues";
-import { COMPUTED_VALUE_REFRESH_MS, useComputedValueResults } from "../hooks/useComputedValueResults";
+import { COMPUTED_VALUE_REFRESH_MAX_WAIT_MS, COMPUTED_VALUE_REFRESH_MS, useComputedValueResults } from "../hooks/useComputedValueResults";
 import type { ComputedValueDefinition, ComputedValueResult, CustomFieldDefinition } from "../types";
 
 const { getResults } = vi.hoisted(() => ({ getResults: vi.fn() }));
@@ -126,13 +126,13 @@ describe("SwimlaneValues band (#1851)", () => {
     expect(screen.getByTestId("swimlane-value-placeholder")).toBeInTheDocument();
   });
 
-  it("underlines a changed number with no motion under reduced motion and no live region", () => {
+  it("underlines a changed number, also under reduced motion (no motion-safe gate), with no live region", () => {
     renderBand(values([def(1)], [result(1, 5)], { changed: new Set(["1:20"]) }));
     const number = screen.getByTestId("swimlane-value-number");
     expect(number).toHaveAttribute("data-changed", "true");
-    // motion-safe only: under prefers-reduced-motion the underline is not drawn at all.
-    expect(number.className).toMatch(/motion-safe:underline/);
-    expect(number.className).not.toMatch(/(^|\s)underline(\s|$)/);
+    // A static underline is not motion: it shows under prefers-reduced-motion too.
+    expect(number.className).toMatch(/(^|\s)underline(\s|$)/);
+    expect(number.className).not.toMatch(/motion-safe:/);
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByTestId("swimlane-values").closest("[aria-live]")).toBeNull();
   });
@@ -154,14 +154,14 @@ describe("useComputedValueResults (#1851)", () => {
   });
 
   it("does not read with nothing to show", async () => {
-    renderHook(() => useComputedValueResults(1, false, undefined, 0));
+    renderHook(() => useComputedValueResults(1, false, undefined, "", 0));
     await act(async () => { await new Promise((r) => setTimeout(r, COMPUTED_VALUE_REFRESH_MS + 50)); });
     expect(getResults).not.toHaveBeenCalled();
   });
 
   it("coalesces a burst of triggers into one read", async () => {
     getResults.mockResolvedValue([result(1, 5)]);
-    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, t), { initialProps: { t: 0 } });
+    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, "", t), { initialProps: { t: 0 } });
     rerender({ t: 1 });
     rerender({ t: 2 });
     await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5));
@@ -174,7 +174,7 @@ describe("useComputedValueResults (#1851)", () => {
     getResults
       .mockImplementationOnce(() => new Promise((r) => { resolveOld = r; }))
       .mockResolvedValueOnce([result(1, 20)]);
-    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, t), { initialProps: { t: 0 } });
+    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, "", t), { initialProps: { t: 0 } });
     await waitFor(() => expect(getResults).toHaveBeenCalledTimes(1));
     rerender({ t: 1 });
     await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(20));
@@ -184,7 +184,7 @@ describe("useComputedValueResults (#1851)", () => {
 
   it("marks a number that changed on a re-read with the same filter, then clears it", async () => {
     getResults.mockResolvedValueOnce([result(1, 5)]).mockResolvedValueOnce([result(1, 6)]);
-    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, t), { initialProps: { t: 0 } });
+    const { result: hook, rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, "", t), { initialProps: { t: 0 } });
     await waitFor(() => expect(hook.current.results).not.toBeNull());
     expect(hook.current.changed.size).toBe(0);
     rerender({ t: 1 });
@@ -194,7 +194,7 @@ describe("useComputedValueResults (#1851)", () => {
 
   it("shows placeholders (null) after a filter change until the filtered read lands, and passes the filter", async () => {
     getResults.mockResolvedValueOnce([result(1, 5)]);
-    const { result: hook, rerender } = renderHook(({ f }) => useComputedValueResults(1, true, f, 0), {
+    const { result: hook, rerender } = renderHook(({ f }) => useComputedValueResults(1, true, f, "x", 0), {
       initialProps: { f: undefined as { cards: number[] } | undefined },
     });
     await waitFor(() => expect(hook.current.results).not.toBeNull());
@@ -211,16 +211,68 @@ describe("useComputedValueResults (#1851)", () => {
 
   it("reads unfiltered numbers when the filtered read is impossible", async () => {
     getResults.mockResolvedValue([]);
-    renderHook(() => useComputedValueResults(1, true, null, 0));
+    renderHook(() => useComputedValueResults(1, true, null, "", 0));
     await waitFor(() => expect(getResults).toHaveBeenCalledWith(1, undefined));
   });
 
   it("reports a failure and reads again on retry", async () => {
     getResults.mockRejectedValueOnce(new Error("500")).mockResolvedValueOnce([result(1, 5)]);
-    const { result: hook } = renderHook(() => useComputedValueResults(1, true, undefined, 0));
+    const { result: hook } = renderHook(() => useComputedValueResults(1, true, undefined, "", 0));
     await waitFor(() => expect(hook.current.failed).toBe(true));
     act(() => hook.current.retry());
     expect(hook.current.failed).toBe(false);
     await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5));
+  });
+
+  it("keeps the numbers and underlines a change when the shown cards change under the same filter", async () => {
+    getResults.mockResolvedValueOnce([result(1, 5)]);
+    const { result: hook, rerender } = renderHook(({ f }) => useComputedValueResults(1, true, f, "seats>3", 0), {
+      initialProps: { f: { cards: [7] } as { cards: number[] } },
+    });
+    await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5));
+    let resolve: (v: ComputedValueResult[]) => void = () => {};
+    getResults.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+    // A card created under the same filter: a new id list, the same criteria.
+    rerender({ f: { cards: [7, 8] } });
+    expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5);
+    await waitFor(() => expect(getResults).toHaveBeenLastCalledWith(1, { cards: [7, 8] }));
+    expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5);
+    await act(async () => { resolve([result(1, 9)]); });
+    expect(hook.current.results?.get(1)?.lanes[0].value).toBe(9);
+    expect(hook.current.changed.has("1:20")).toBe(true);
+  });
+
+  it("reads within the maximum wait while changes keep arriving", async () => {
+    vi.useFakeTimers();
+    try {
+      getResults.mockResolvedValue([result(1, 5)]);
+      const { rerender } = renderHook(({ t }) => useComputedValueResults(1, true, undefined, "", t), { initialProps: { t: 0 } });
+      // A change every 200ms never leaves the 250ms debounce quiet; the maximum wait still reads.
+      for (let t = 1; t * 200 < COMPUTED_VALUE_REFRESH_MAX_WAIT_MS; t++) {
+        await act(async () => { vi.advanceTimersByTime(200); });
+        rerender({ t });
+        expect(getResults).not.toHaveBeenCalled();
+      }
+      await act(async () => { vi.advanceTimersByTime(200); });
+      expect(getResults).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not report a failure for a request a filter change superseded", async () => {
+    let rejectOld: (e: Error) => void = () => {};
+    getResults.mockImplementationOnce(() => new Promise((_, rej) => { rejectOld = rej; }));
+    const { result: hook, rerender } = renderHook(({ f }) => useComputedValueResults(1, true, f, "x", 0), {
+      initialProps: { f: undefined as { cards: number[] } | undefined },
+    });
+    await waitFor(() => expect(getResults).toHaveBeenCalledTimes(1));
+    getResults.mockResolvedValueOnce([result(1, 2)]);
+    // The filter changes while the first read is in flight; its read is still waiting on the debounce.
+    rerender({ f: { cards: [7] } });
+    await act(async () => { rejectOld(new Error("500")); });
+    expect(hook.current.failed).toBe(false);
+    await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(2));
+    expect(hook.current.failed).toBe(false);
   });
 });

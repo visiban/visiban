@@ -4,6 +4,11 @@ import type { ComputedValueResult } from "../types";
 
 /** Re-reads triggered within this window are coalesced into one request. */
 export const COMPUTED_VALUE_REFRESH_MS = 250;
+/**
+ * The longest a coalesced re-read waits: a steady stream of changes (a bulk move, a busy board)
+ * still reads at least this often instead of pushing the read back forever.
+ */
+export const COMPUTED_VALUE_REFRESH_MAX_WAIT_MS = 1000;
 /** How long a recalculated number keeps its underline. */
 export const COMPUTED_VALUE_CHANGED_MS = 2000;
 
@@ -35,20 +40,29 @@ export interface ComputedValueResultsState {
  * sides). Null reads the unfiltered numbers, and the caller must not show a
  * follow-the-filter value from them.
  *
+ * `filterCriteria` identifies the filter itself (panel filters, Show chips, search
+ * text), not the cards it matches. It is the cache key: a card created, archived or
+ * moved under the same filter changes the id list, which re-reads with the old
+ * numbers kept (and the changed underline), never a fall back to placeholders.
+ *
  * `trigger` is anything that changes when the numbers may have changed (card,
  * lane, column, label or field state, a definition change, a socket reconnect).
- * Changes inside `COMPUTED_VALUE_REFRESH_MS` are coalesced, and a response is
- * applied only when it answers the most recent request, so an older response never
- * overwrites a newer one. A filter change shows placeholders until its read lands;
+ * Changes inside `COMPUTED_VALUE_REFRESH_MS` are coalesced (but a read waits at most
+ * `COMPUTED_VALUE_REFRESH_MAX_WAIT_MS`), and a response is applied only when it
+ * answers the most recent request for the current filter, so an older response
+ * never overwrites a newer one and a superseded request's error is not a failure. A filter change shows placeholders until its read lands;
  * a re-read with the same filter keeps the old numbers until the new ones arrive.
  */
 export function useComputedValueResults(
   boardId: number,
   enabled: boolean,
   filter: ComputedValueFilterParams | null | undefined,
+  filterCriteria: string,
   trigger: unknown,
 ): ComputedValueResultsState {
-  const filterKey = `${boardId}|${filter === undefined ? "none" : filter === null ? "unavailable" : JSON.stringify(filter)}`;
+  const filterKey = `${boardId}|${filter === undefined ? "none" : filter === null ? "unavailable" : `filter:${filterCriteria}`}`;
+  // The ids are not part of the key, but a new list under the same filter must still re-read.
+  const filterIds = filter ? ("cards" in filter ? `c${filter.cards.join(",")}` : `h${filter.hidden.join(",")}`) : "";
   const [state, setState] = useState<{ key: string; byId: Map<number, ComputedValueResult> } | null>(null);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState<ReadonlySet<string>>(NO_CHANGES);
@@ -57,6 +71,10 @@ export function useComputedValueResults(
   const last = useRef<{ key: string; byId: Map<number, ComputedValueResult> } | null>(null);
   const filterRef = useRef(filter);
   filterRef.current = filter;
+  // The key the hook is showing now: a request made under another key is superseded.
+  const keyRef = useRef(filterKey);
+  keyRef.current = enabled ? filterKey : "";
+  const pendingSince = useRef<number | null>(null);
   const changedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const schedule = useRef<() => void>(() => {});
@@ -64,15 +82,18 @@ export function useComputedValueResults(
   useEffect(() => {
     if (!enabled) {
       schedule.current = () => {};
+      pendingSince.current = null;
       return;
     }
     const run = () => {
       timer.current = null;
+      pendingSince.current = null;
       const seq = ++latest.current;
       const key = filterKey;
+      const current = () => seq === latest.current && key === keyRef.current;
       getComputedValueResults(boardId, filterRef.current ?? undefined)
         .then((list) => {
-          if (seq !== latest.current) return;
+          if (!current()) return;
           const byId = new Map(list.map((r) => [r.id, r]));
           const prev = last.current;
           if (prev && prev.key === key) {
@@ -96,19 +117,26 @@ export function useComputedValueResults(
           setFailed(false);
         })
         .catch(() => {
-          if (seq === latest.current) setFailed(true);
+          // A request made under another filter (or before a newer one) failing says nothing
+          // about the numbers on screen now.
+          if (current()) setFailed(true);
         });
     };
+    // Trailing debounce with a maximum wait. `pendingSince` survives the effect re-running on a
+    // new `trigger`, so a stream of changes cannot keep pushing the read back.
     schedule.current = () => {
+      const now = Date.now();
+      if (pendingSince.current === null) pendingSince.current = now;
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(run, COMPUTED_VALUE_REFRESH_MS);
+      const wait = Math.max(0, Math.min(COMPUTED_VALUE_REFRESH_MS, pendingSince.current + COMPUTED_VALUE_REFRESH_MAX_WAIT_MS - now));
+      timer.current = setTimeout(run, wait);
     };
     schedule.current();
     return () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [boardId, enabled, filterKey, trigger, attempt]);
+  }, [boardId, enabled, filterKey, filterIds, trigger, attempt]);
 
   useEffect(() => () => { if (changedTimer.current) clearTimeout(changedTimer.current); }, []);
 

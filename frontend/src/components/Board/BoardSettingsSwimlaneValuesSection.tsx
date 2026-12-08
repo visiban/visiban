@@ -17,11 +17,14 @@ import {
   formatComputedValue, previewComputedValue,
 } from "../../utils/computedValues";
 import { laneRollup, resolveRollupField } from "../../utils/laneRollup";
-import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import OverflowMenu from "../Layout/OverflowMenu";
 import ModalWrapper from "../shared/ModalWrapper";
 import ComputedValueForm from "./ComputedValueForm";
 
 const INTRO = "Totals, averages and counts of a number field, shown on every swimlane band. Everyone who can see the board sees them. Bands show the first two; the rest sit behind +N.";
+
+/** Above ModalWrapper (40) and the form's own Escape (40.5): Escape closes the row menu alone. */
+const ROW_MENU_ESCAPE_PRIORITY = 45;
 
 const ACTION = "min-h-9 min-w-9 max-sm:min-h-11 max-sm:min-w-11 px-2 text-xs rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
 
@@ -50,6 +53,8 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
   const isPhone = useIsPhoneViewport();
   const sensors = useDragSensors();
   const limitId = useId();
+  // Its own heading id: the default ("modal-title") is Board settings' too, which would name this dialog.
+  const editorTitleId = useId();
   // null: no form. "new": adding. A number: editing that definition.
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [saving, setSaving] = useState(false);
@@ -75,13 +80,16 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
   const formOpen = isAdmin && (editing === "new" || editingDef !== undefined);
 
   const closeForm = () => {
-    setFocusTarget(typeof editing === "number" ? `[data-edit="${editing}"]` : "[data-add]");
+    // On a phone, Edit lives in the row menu: focus returns to its trigger.
+    setFocusTarget(typeof editing === "number" ? (isPhone ? `[data-testid="value-row-menu-${editing}"]` : `[data-edit="${editing}"]`) : "[data-add]");
     setEditing(null);
     setFormError(null);
   };
-  // Escape closes the form before it can close the modal (ModalWrapper is 40).
+  // Escape closes the form before it can close Board settings (ModalWrapper is 40). On a phone the
+  // form is its own ModalWrapper, also at 40 and registered after Board settings, so on an equal
+  // priority Board settings would win: this handler closes the editor alone on every width.
   useEscapeStack(() => {
-    if (!formOpen || isPhone) return false;
+    if (!formOpen) return false;
     closeForm();
   }, 40.5);
 
@@ -174,6 +182,7 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
       error={formError}
       onSave={save}
       onCancel={closeForm}
+      showHeading={!isPhone}
     />
   );
 
@@ -300,7 +309,14 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
       )}
 
       {isPhone && formOpen ? (
-        <ModalWrapper open onClose={closeForm} title="Swimlane value" panelClassName="max-sm:!h-dvh max-sm:!max-h-dvh overflow-y-auto">
+        <ModalWrapper
+          open
+          onClose={closeForm}
+          labelId={editorTitleId}
+          title={editingDef ? `Edit ${editingDef.label}` : "Add a swimlane value"}
+          // Full screen on a phone: the panel covers the backdrop's padding, with no rounded frame.
+          panelClassName="max-sm:fixed max-sm:inset-0 max-sm:!max-w-none max-sm:!h-dvh max-sm:!max-h-dvh max-sm:rounded-none max-sm:border-0 overflow-y-auto"
+        >
           {form}
         </ModalWrapper>
       ) : form}
@@ -341,7 +357,7 @@ function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLan
           {...attributes}
           {...listeners}
           aria-label={`Drag to reorder ${def.label}`}
-          className="min-h-9 w-5 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="min-h-9 min-w-6 cursor-grab text-fg-muted rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           <span aria-hidden="true">⠿</span>
         </button>
@@ -364,24 +380,18 @@ function ValueRow({ def, index, count, isAdmin, isPhone, meta, sample, sampleLan
             <span aria-hidden="true">↑</span>
           </button>
           {isPhone ? (
-            <span data-edit={def.id} tabIndex={-1}>
-              <SingleSelectDropdown<"down" | "edit" | "remove">
-                label="⋯"
-                ariaLabel={`More for ${def.label}: move down, edit, remove`}
-                portalMenu
-                selected={null}
-                onChange={(action) => {
-                  if (action === "down") onMove(index + 1);
-                  else if (action === "edit") onEdit();
-                  else if (action === "remove") onRemove();
-                }}
-                options={[
-                  ...(last ? [] : [{ value: "down" as const, label: "Move down" }]),
-                  { value: "edit" as const, label: "Edit" },
-                  { value: "remove" as const, label: "Remove" },
-                ]}
-              />
-            </span>
+            <OverflowMenu
+              triggerAriaLabel={last ? `More for ${def.label}: edit, remove` : `More for ${def.label}: move down, edit, remove`}
+              ariaLabel={`More for ${def.label}`}
+              triggerTestId={`value-row-menu-${def.id}`}
+              triggerClassName={`${ACTION} inline-flex items-center justify-center`}
+              escapePriority={ROW_MENU_ESCAPE_PRIORITY}
+              items={[
+                ...(last ? [] : [{ id: "down", label: "Move down", onSelect: () => onMove(index + 1) }]),
+                { id: "edit", label: "Edit", onSelect: onEdit },
+                { id: "remove", label: "Remove", onSelect: onRemove },
+              ]}
+            />
           ) : (
             <>
               <button type="button" aria-disabled={last} aria-label={last ? `Move ${def.label} down (already last)` : `Move ${def.label} down`} onClick={() => onMove(index + 1)} className={ACTION}>

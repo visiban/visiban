@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import client from "../api/client";
 import * as api from "../api/computedValues";
 import BoardSettingsSwimlaneValuesSection from "../components/Board/BoardSettingsSwimlaneValuesSection";
+import ModalWrapper from "../components/shared/ModalWrapper";
 import { computedValueEventUpdater, useComputedValueDefinitions } from "../hooks/useComputedValueDefinitions";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import type { BoardFull, ComputedValueDefinition } from "../types";
@@ -266,8 +267,68 @@ describe("Swimlane values section", () => {
     vi.mocked(useIsPhoneViewport).mockReturnValue(true);
     render(<Harness initial={three.slice(0, 2)} />);
     expect(screen.queryByRole("button", { name: "Edit Seats total" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /More for Seats total: move down, edit, remove/ }));
+    // The name lists what the menu holds: no "move down" on the last row, no trailing glyph.
+    expect(screen.getByRole("button", { name: "More for Open seats: edit, remove" })).toBeInTheDocument();
+    const more = screen.getByRole("button", { name: "More for Seats total: move down, edit, remove" });
+    await userEvent.click(more);
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
-    expect(within(screen.getByRole("dialog")).getByRole("form", { name: "Edit Seats total" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Edit Seats total" });
+    expect(within(dialog).getByRole("form", { name: "Edit Seats total" })).toBeInTheDocument();
+    // The dialog title names the form; no second heading inside it.
+    expect(within(dialog).getAllByText("Edit Seats total")).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(more).toHaveFocus());
+  });
+
+  it("on a phone, Escape in the row menu or the editor closes only that, never Board settings", async () => {
+    vi.mocked(useIsPhoneViewport).mockReturnValue(true);
+    const closeSettings = vi.fn();
+    render(
+      <ModalWrapper open onClose={closeSettings} title="Board settings">
+        <Harness initial={three.slice(0, 2)} />
+      </ModalWrapper>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /More for Seats total/ }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(closeSettings).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Add value" }));
+    expect(screen.getByRole("dialog", { name: "Add a swimlane value" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Add a swimlane value" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Board settings" })).toBeInTheDocument();
+    expect(closeSettings).not.toHaveBeenCalled();
+  });
+
+  it("lets the label be cleared and retyped, and focuses the chosen calculation", async () => {
+    render(<Harness initial={[def(1, "Top", { aggregate: "max" })]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edit Top" }));
+    const form = screen.getByRole("form", { name: "Edit Top" });
+    expect(within(form).getByRole("radio", { name: "Maximum" })).toHaveFocus();
+    const box = within(form).getByRole("textbox", { name: "Label on the band" });
+    await userEvent.clear(box);
+    expect(box).toHaveValue("");
+    await userEvent.type(box, "Peak");
+    expect(box).toHaveValue("Peak");
+  });
+
+  it("explains in words when the board has no number fields, and Count still works", async () => {
+    post.mockResolvedValue({ data: def(1, "Count") });
+    const noNumbers = { ...board, custom_field_definitions: [] } as unknown as BoardFull;
+    render(
+      <BoardSettingsSwimlaneValuesSection board={noNumbers} isAdmin onOpenRollupSetting={openRollup}
+        values={{ definitions: [], failed: false, reload, apply: () => {} }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add value" }));
+    const form = screen.getByRole("form", { name: "Add a swimlane value" });
+    expect(screen.getByTestId("computed-value-no-number-fields")).toHaveTextContent("only Count works");
+    expect(within(form).queryByRole("combobox", { name: /Number field/ })).not.toBeInTheDocument();
+    expect(within(form).getByRole("radio", { name: "Count" })).toBeChecked();
+    await userEvent.click(within(form).getByRole("radio", { name: "Sum" }));
+    // The reason is said once, in the preview, and the disabled Save points at it.
+    expect(within(form).getAllByText("Choose a number field.")).toHaveLength(1);
+    expect(within(form).getByRole("button", { name: "Save value" })).toHaveAccessibleDescription("Choose a number field.");
   });
 });

@@ -24,20 +24,23 @@ interface Props {
   error: string | null;
   onSave: (data: ComputedValueInput) => void;
   onCancel: () => void;
+  /** False inside the phone editor, whose dialog title already names the form. */
+  showHeading?: boolean;
 }
 
 /** Add or edit one swimlane value (#1851), with a preview on the board's first swimlane. */
-export default function ComputedValueForm({ board, initial, saving, error, onSave, onCancel }: Props) {
+export default function ComputedValueForm({ board, initial, saving, error, onSave, onCancel, showHeading = true }: Props) {
   const id = useId();
   const numberFields = (board.custom_field_definitions ?? []).filter((f) => f.field_type === "number");
-  const [aggregate, setAggregate] = useState<ComputedValueAggregate>(initial?.aggregate ?? "sum");
+  const [aggregate, setAggregate] = useState<ComputedValueAggregate>(initial?.aggregate ?? (numberFields.length > 0 ? "sum" : "count"));
   const [field, setField] = useState<number | null>(initial ? initial.field : numberFields[0]?.id ?? null);
   const [scope, setScope] = useState<ComputedValueCardScope>(initial?.card_scope ?? "all");
   const [scopeLabel, setScopeLabel] = useState<number | null>(initial?.scope_label ?? null);
   const [columnIds, setColumnIds] = useState<number[]>(() =>
     (initial?.scope_column_ids ?? []).filter((c) => board.columns.some((col) => col.id === c)));
   const [filterMode, setFilterMode] = useState<ComputedValueFilterMode>(initial?.filter_mode ?? "follow");
-  // Null: the label follows the calculation and field until the admin types one.
+  // Null: the label follows the calculation and field until the admin types one. Clearing the
+  // box keeps it empty ("" saves as the default), so a label can be retyped from scratch.
   const [typedLabel, setTypedLabel] = useState<string | null>(() => {
     if (!initial) return null;
     const name = (board.custom_field_definitions ?? []).find((f) => f.id === initial.field)?.name ?? null;
@@ -45,7 +48,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
   });
 
   const selectedField = numberFields.find((f) => f.id === field) ?? null;
-  const label = typedLabel ?? defaultComputedValueLabel(aggregate, selectedField?.name ?? null);
+  const defaultLabel = defaultComputedValueLabel(aggregate, selectedField?.name ?? null);
+  const label = typedLabel ?? defaultLabel;
   const data: ComputedValueInput = {
     label: typedLabel?.trim() ?? "",
     aggregate,
@@ -72,19 +76,19 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
       onSubmit={(e) => { e.preventDefault(); if (!missing && !saving) onSave(data); }}
       className="bg-sunken border border-primary-soft rounded-lg p-3 flex flex-col gap-3"
     >
-      <h4 className="text-sm font-semibold text-fg">{initial ? `Edit ${initial.label}` : "Add a swimlane value"}</h4>
+      {showHeading && <h4 className="text-sm font-semibold text-fg">{initial ? `Edit ${initial.label}` : "Add a swimlane value"}</h4>}
 
       <fieldset>
         <legend className={CAPTION}>Calculation</legend>
         <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(AGGREGATE_LABELS) as ComputedValueAggregate[]).map((a, i) => (
+          {(Object.keys(AGGREGATE_LABELS) as ComputedValueAggregate[]).map((a) => (
             <label
               key={a}
               className={`inline-flex items-center justify-center gap-1 min-h-9 max-sm:min-h-11 rounded-full border text-xs cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-emphasis ${segmentPadding(aggregate === a, "px-3")} ${
                 aggregate === a ? "border-primary-emphasis bg-primary-emphasis/10 text-fg font-medium" : "border-line-strong text-fg-secondary hover:bg-surface-hover/40"
               }`}
             >
-              <input type="radio" name={`${id}-aggregate`} className="sr-only" autoFocus={i === 0} checked={aggregate === a} onChange={() => setAggregate(a)} />
+              <input type="radio" name={`${id}-aggregate`} className="sr-only" autoFocus={a === aggregate} checked={aggregate === a} onChange={() => setAggregate(a)} />
               {aggregate === a && <ActiveMark active />}
               {AGGREGATE_LABELS[a]}
             </label>
@@ -93,22 +97,32 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
       </fieldset>
 
       <div>
-        <label htmlFor={`${id}-field`} className={CAPTION}>Number field</label>
-        <SelectDropdown
-          id={`${id}-field`}
-          size="sm"
-          ariaDescribedBy={`${id}-field-hint`}
-          value={selectedField ? String(selectedField.id) : ""}
-          placeholder="Choose a number field"
-          onChange={(v) => setField(v === "" ? null : Number(v))}
-          options={[
-            ...(aggregate === "count" ? [{ value: "", label: "None (count cards)" }] : []),
-            ...numberFields.map((f) => ({ value: String(f.id), label: f.name })),
-          ]}
-        />
-        <p id={`${id}-field-hint`} className="text-xs text-fg-muted mt-1">
-          Only number fields are listed. Cards with no number are left out and counted separately.
-        </p>
+        {numberFields.length === 0 ? <p className={CAPTION}>Number field</p> : <label htmlFor={`${id}-field`} className={CAPTION}>Number field</label>}
+        {numberFields.length === 0 ? (
+          // No empty dropdown: say why there is nothing to pick, and what still works.
+          <p data-testid="computed-value-no-number-fields" className="text-sm text-fg-secondary">
+            This board has no number fields, so only Count works. Add a number field in Card fields to total,
+            average or find the smallest or largest value.
+          </p>
+        ) : (
+          <>
+            <SelectDropdown
+              id={`${id}-field`}
+              size="sm"
+              ariaDescribedBy={`${id}-field-hint`}
+              value={selectedField ? String(selectedField.id) : ""}
+              placeholder="Choose a number field"
+              onChange={(v) => setField(v === "" ? null : Number(v))}
+              options={[
+                ...(aggregate === "count" ? [{ value: "", label: "None (count cards)" }] : []),
+                ...numberFields.map((f) => ({ value: String(f.id), label: f.name })),
+              ]}
+            />
+            <p id={`${id}-field-hint`} className="text-xs text-fg-muted mt-1">
+              Only number fields are listed. Cards with no number are left out and counted separately.
+            </p>
+          </>
+        )}
       </div>
 
       <div>
@@ -118,7 +132,8 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           type="text"
           maxLength={COMPUTED_VALUE_LABEL_MAX}
           value={label}
-          onChange={(e) => setTypedLabel(e.target.value === "" ? null : e.target.value)}
+          placeholder={defaultLabel}
+          onChange={(e) => setTypedLabel(e.target.value)}
           className="w-full bg-surface border border-line rounded px-3 py-1.5 min-h-9 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
         />
       </div>
@@ -184,16 +199,17 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           Preview on {lane.name}:{" "}
           {preview ? (
             <>
-              <span>{label} </span>
+              <span>{label.trim() || defaultLabel} </span>
               <span className="text-fg-secondary tabular-nums">{formatComputedValue(preview.value, aggregate, selectedField)}</span>
               {preview.without_number > 0 && ` (${preview.without_number} ${preview.without_number === 1 ? "card has" : "cards have"} no number)`}
             </>
-          ) : missing}
+          ) : <span id={`${id}-missing`}>{missing}</span>}
         </p>
       )}
 
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      {missing && <p id={`${id}-missing`} className="text-xs text-fg-muted">{missing}</p>}
+      {/* The preview already says what is missing; without a lane to preview on, say it here. */}
+      {missing && !lane && <p id={`${id}-missing`} className="text-xs text-fg-muted">{missing}</p>}
       <div className="flex gap-2">
         <button
           type="submit"

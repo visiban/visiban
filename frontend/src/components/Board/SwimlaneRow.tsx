@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId, useMemo, type ReactNode } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { laneStatusCounts } from "../../utils/laneJump";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import SeparatorPlus from "./SeparatorPlus";
@@ -275,6 +275,23 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // (its open state is kept for when it expands).
   const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated));
   const detailsOpen = showFieldToggle && fieldsOpen;
+  // #1851 — swimlane values may wrap (8 values with +N open), so a band holding them grows past
+  // --board-band-h instead of running off the board edge. The Details panel sticks under the band,
+  // so it follows the band's measured height rather than the fixed variable.
+  const hasBandValues = !collapsed && !noMatch && !!computedValues && computedValues.definitions.length > 0;
+  const [bandEl, setBandEl] = useState<HTMLDivElement | null>(null);
+  const [bandHeight, setBandHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!bandEl || !hasBandValues || !detailsOpen || typeof ResizeObserver === "undefined") {
+      setBandHeight(null);
+      return;
+    }
+    const measure = () => setBandHeight(bandEl.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bandEl);
+    return () => ro.disconnect();
+  }, [bandEl, hasBandValues, detailsOpen]);
 
   const startRenaming = () => {
     setDraft(swimlane.name);
@@ -433,7 +450,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             the window the cap equals the band's own width and nothing moves. The
             cells below are not part of the band, so column alignment is untouched. */}
         <div
-          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 h-[var(--board-band-h,38px)] box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
+          ref={setBandEl}
+          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 ${hasBandValues ? "min-h-[var(--board-band-h,38px)] py-1" : "h-[var(--board-band-h,38px)]"} box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
           style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
@@ -678,7 +696,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
-          <div className="flex flex-nowrap items-center justify-end gap-x-3 text-sm font-semibold shrink-0" data-testid="swimlane-band-stats">
+          <div className={`flex flex-nowrap items-center justify-end gap-x-3 text-sm font-semibold ${hasBandValues ? "" : "shrink-0"}`} data-testid="swimlane-band-stats">
             {overdueCount > 0 && <span className="text-danger-on-tint whitespace-nowrap" data-testid="swimlane-overdue-count">{overdueCount} {STATUS_LABEL.overdue}</span>}
             {staleCount > 0 && <span className="text-warning-on-tint whitespace-nowrap" data-testid="swimlane-stale-count">{staleCount} {STATUS_LABEL.stale}</span>}
             {limit !== null && limitViolated && (
@@ -694,9 +712,10 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               </span>
             )}
             {/* #1851 — swimlane values go last, after the rollup and outside its slot; they fold
-                away on a collapsed lane. They never shrink: the lane fields yield first (K is
-                computed from the width the values leave, in BoardView). */}
-            {!collapsed && computedValues && (
+                away on a collapsed lane. The lane fields yield first (K is computed from the width
+                the values leave, in BoardView); what still does not fit wraps inside the values
+                group (the stats group may shrink to it), and the band grows to hold the lines. */}
+            {hasBandValues && computedValues && (
               <SwimlaneValues boardId={boardId} laneId={swimlane.id} laneName={swimlane.name} values={computedValues} />
             )}
           </div>
@@ -714,8 +733,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <div
             id={extraFieldsId}
             data-testid="swimlane-details"
-            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--board-band-h,38px)-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
-            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
+            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--lane-band-h,var(--board-band-h,38px)))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--lane-band-h,var(--board-band-h,38px))-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint, ...(bandHeight !== null ? { "--lane-band-h": `${bandHeight}px` } as React.CSSProperties : {}) }}
             data-no-pan
           >
             {teamNames.length > 0 && (

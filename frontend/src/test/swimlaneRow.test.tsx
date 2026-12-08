@@ -1025,7 +1025,7 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     expect(screen.getAllByText('value 1')).toHaveLength(1)
     // A sibling of the band inside the lane wrapper, stuck directly beneath the band (#2953).
     expect(panel.parentElement).toBe(screen.getByTestId('swimlane-band').parentElement)
-    for (const cls of ['sticky', 'top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))]', 'z-[21]', 'max-h-[calc(100dvh-var(--board-header-h)-var(--board-band-h,38px)-16px)]', 'overflow-y-auto']) expect(panel.className).toContain(cls)
+    for (const cls of ['sticky', 'top-[calc(var(--board-header-h)-1px+var(--lane-band-h,var(--board-band-h,38px)))]', 'z-[21]', 'max-h-[calc(100dvh-var(--board-header-h)-var(--lane-band-h,var(--board-band-h,38px))-16px)]', 'overflow-y-auto']) expect(panel.className).toContain(cls)
     expect(panel.parentElement!.className).not.toMatch(/overflow-|contain-/)
     expect(screen.getByTestId('swimlane-band').className).toContain('rounded-b-none')
     await user.click(toggle)
@@ -1156,6 +1156,44 @@ describe('SwimlaneRow — swimlane values (#1851)', () => {
     expect(stats.lastElementChild).toBe(group)
     expect(group).toHaveTextContent('Value 1 1')
     expect(within(group).getByRole('button', { name: 'Show 1 more value for Customer A' })).toBeInTheDocument()
+  })
+
+  it('lets a band with values grow to wrapped lines instead of running past the board edge', () => {
+    render(<SwimlaneRow {...defaultProps()} computedValues={computedValues} />)
+    const band = screen.getByTestId('swimlane-band')
+    // At least one line tall, never a fixed height that would clip or overflow the wrapped values.
+    expect(band.className).toContain('min-h-[var(--board-band-h,38px)]')
+    expect(band.className).not.toMatch(/(^| )h-\[var\(--board-band-h/)
+    expect(screen.getByTestId('swimlane-band-stats').className).not.toContain('shrink-0')
+    expect(screen.getByTestId('swimlane-values').className).toContain('flex-wrap')
+  })
+
+  it('keeps the fixed one-line band when the board has no values', () => {
+    render(<SwimlaneRow {...defaultProps()} computedValues={null} />)
+    expect(screen.getByTestId('swimlane-band').className).toContain('h-[var(--board-band-h,38px)]')
+    expect(screen.getByTestId('swimlane-band-stats').className).toContain('shrink-0')
+  })
+
+  it('sticks the open Details panel under the measured height of a band with values', async () => {
+    const user = userEvent.setup()
+    const observed: Element[] = []
+    const Original = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class { constructor(_cb: ResizeObserverCallback) {} observe(el: Element) { observed.push(el) } unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 84 } as DOMRect)
+    try {
+      const defs = [1, 2, 3].map((id) => ({
+        id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
+        show_on_row: false, is_admin_only: false, band_visibility: id === 3 ? 'details' : 'band',
+      })) as unknown as SwimlaneCustomFieldDefinition[]
+      const lane = { ...swimlane, custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `value ${d.id}` })) }
+      render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} computedValues={computedValues} />)
+      await user.click(screen.getByRole('button', { name: 'Show details for Customer A' }))
+      expect(observed).toContain(screen.getByTestId('swimlane-band'))
+      expect(screen.getByTestId('swimlane-details').style.getPropertyValue('--lane-band-h')).toBe('84px')
+    } finally {
+      rect.mockRestore()
+      globalThis.ResizeObserver = Original
+    }
   })
 
   it('folds the values and their +N away on a collapsed lane', () => {
