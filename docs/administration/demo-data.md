@@ -152,7 +152,7 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
 ```
 
 - **Development and CI only.** Like `seed_demo_data`, the command (`--check` included) refuses to run when `DEBUG` is `False` unless `--force` is passed. The export seeds the demo boards and accounts into the database it runs against, and the seeder re-applies the passwords of any existing `admin`, `maya`, `jordan` and `visitor` accounts before the rollback undoes it, so never point it at a live database.
-- An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
+- An exported sample ships placeholder users from `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
 - No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
 - `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). It catches a change to a demo board that carries a `gallery` entry, to the exporter or to the seed history helpers that is committed without re-exporting.
