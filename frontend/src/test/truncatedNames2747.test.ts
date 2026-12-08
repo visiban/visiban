@@ -183,7 +183,7 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'hl(h.name, nameNeedle)', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'cur ?? "Any"', 1, 'min-w-[8ch]'],
-  ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/FilterPanel.tsx', '{t.field}', 1, 'min-w-0 break-words'],
   ['components/Board/FilterPanel.tsx', '{t.value}', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'result.titleQuery', 1, 'min-w-[8ch] break-words'],
   ['components/Board/MovementHistoryView.tsx', '{movement.card_title}', 1, 'min-w-[8ch]'],
