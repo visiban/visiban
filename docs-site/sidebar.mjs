@@ -220,6 +220,7 @@ export const sidebar = [
           ['media-security', 'Media Storage Security'],
           ['image-verification', 'Verifying Release Images'],
           ['secret-rotation', 'Secret Rotation'],
+          ['tls-inspecting-proxy', 'Behind a TLS-Inspecting Proxy'],
         ]),
       },
     ],

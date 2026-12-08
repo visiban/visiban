@@ -8,21 +8,19 @@ hostname, and a structural test that no other outbound call exists in the
 webhooks app.
 """
 
-import datetime
 import ipaddress
 import pathlib
 import re
 import socket
 import ssl
-import tempfile
 import threading
 from unittest.mock import patch
 
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
-from django.test import SimpleTestCase
+import certifi
+from django.test import SimpleTestCase, override_settings
+
+from boards.tests.tls_ca import issue, make_ca
+from boards.tests.tls_ca import self_signed as _self_signed
 
 from visiban import egress
 from visiban.egress import (
@@ -421,36 +419,6 @@ def _read_request(conn):
 # ─── Live sockets: pinning, TLS, redirects, rebinding ─────────────────────────
 
 
-def _self_signed(hostname):
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)])
-    now = datetime.datetime.now(datetime.timezone.utc)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(days=1))
-        .not_valid_after(now + datetime.timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName(hostname)]), critical=False)
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .sign(key, hashes.SHA256())
-    )
-    tmp = tempfile.mkdtemp(prefix="visiban-863-")
-    cert_path = pathlib.Path(tmp, "cert.pem")
-    key_path = pathlib.Path(tmp, "key.pem")
-    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    key_path.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    return str(cert_path), str(key_path)
-
-
 class _OneShotServer:
     """Accepts connections on 127.0.0.1 and answers each with *status_line*.
 
@@ -608,6 +576,130 @@ class PinnedConnectionTests(SimpleTestCase):
         self.assertIs(captured["urlopen"]["preload_content"], False)
         # A caller-supplied Host header never overrides the checked name.
         self.assertEqual(captured["urlopen"]["headers"]["Host"], "hooks.example.com")
+
+
+class ExtraCATrustTests(SimpleTestCase):
+    """OUTBOUND_TLS_EXTRA_CA_FILE adds roots to certifi for webhook egress (#3001).
+
+    The pin, SNI and hostname verification stay exactly as in
+    ``PinnedConnectionTests``; only the set of trusted roots grows.
+    """
+
+    LOOPBACK = parse_allowlist("127.0.0.1/32")
+
+    def _post(self, server, host="webhook.test"):
+        with _resolving("127.0.0.1"):
+            return egress.guarded_post(
+                f"https://{host}:{server.port}/hook", b"{}", {}, allowlist=self.LOOPBACK
+            )
+
+    def _server(self, ca, hostname="webhook.test"):
+        server = _OneShotServer(tls=issue(ca, hostname))
+        self.addCleanup(server.close)
+        return server
+
+    def test_certificate_from_the_extra_root_is_delivered(self):
+        proxy_root = make_ca("Inspecting Proxy Root")
+        server = self._server(proxy_root)
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=proxy_root.cert_path):
+            self.assertEqual(self._post(server), 204)
+        # SNI is still the hostname, not the pinned address.
+        self.assertEqual(server.sni, ["webhook.test"])
+
+    def test_the_extra_root_is_added_to_certifi_not_put_in_its_place(self):
+        public_root = make_ca("Stand-in Public Root")
+        proxy_root = make_ca("Inspecting Proxy Root")
+        server = self._server(public_root)
+        with patch.object(certifi, "where", return_value=public_root.cert_path), override_settings(
+            OUTBOUND_TLS_EXTRA_CA_FILE=proxy_root.cert_path
+        ):
+            self.assertEqual(self._post(server), 204)
+
+    def test_an_unrelated_root_is_still_refused(self):
+        unrelated = make_ca("Unrelated Root")
+        server = self._server(unrelated)
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=make_ca().cert_path), self.assertRaises(
+            EgressError
+        ) as ctx:
+            self._post(server)
+        self.assertEqual(ctx.exception.code, egress.TLS_ERROR)
+
+    def test_wrong_hostname_signed_by_the_extra_root_is_refused(self):
+        proxy_root = make_ca("Inspecting Proxy Root")
+        server = self._server(proxy_root, hostname="other.test")
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=proxy_root.cert_path), self.assertRaises(
+            EgressError
+        ) as ctx:
+            self._post(server)
+        self.assertEqual(ctx.exception.code, egress.TLS_ERROR)
+
+    def test_without_the_setting_the_extra_root_is_not_trusted(self):
+        proxy_root = make_ca("Inspecting Proxy Root")
+        server = self._server(proxy_root)
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=""), self.assertRaises(EgressError) as ctx:
+            self._post(server)
+        self.assertEqual(ctx.exception.code, egress.TLS_ERROR)
+
+    def _pool_kwargs(self):
+        captured = {}
+
+        class FakePool:
+            ConnectionCls = object
+
+            def __init__(self, host, **kw):
+                captured.update(kw)
+
+            def urlopen(self, *a, **kw):
+                class R:
+                    status = 200
+
+                    def close(self):
+                        pass
+
+                return R()
+
+            def close(self):
+                pass
+
+        with _resolving("93.184.216.34"), patch.object(egress.urllib3, "HTTPSConnectionPool", FakePool):
+            egress.guarded_post("https://hooks.example.com/x", b"{}", {})
+        return captured
+
+    def test_unset_pool_kwargs_are_exactly_as_before(self):
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=""):
+            kw = self._pool_kwargs()
+        self.assertNotIn("ssl_context", kw)
+        self.assertEqual(kw["ca_certs"], certifi.where())
+        self.assertEqual(
+            set(kw),
+            {"port", "timeout", "retries", "maxsize", "cert_reqs", "ca_certs", "server_hostname", "assert_hostname"},
+        )
+
+    def test_set_pool_keeps_the_pin_and_hostname_checks(self):
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=make_ca().cert_path):
+            kw = self._pool_kwargs()
+        self.assertIsNone(kw["ca_certs"])
+        self.assertIsInstance(kw["ssl_context"], ssl.SSLContext)
+        self.assertEqual(kw["ssl_context"].verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(kw["cert_reqs"], ssl.CERT_REQUIRED)
+        self.assertEqual(kw["server_hostname"], "hooks.example.com")
+        self.assertEqual(kw["assert_hostname"], "hooks.example.com")
+        self.assertIs(kw["retries"], False)
+
+    def test_each_pool_gets_a_fresh_context(self):
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=make_ca().cert_path):
+            first, second = self._pool_kwargs(), self._pool_kwargs()
+        self.assertIsNot(first["ssl_context"], second["ssl_context"])
+
+    def test_an_explicit_ca_certs_override_still_wins(self):
+        cert, key = _self_signed("webhook.test")
+        server = _OneShotServer(tls=(cert, key))
+        self.addCleanup(server.close)
+        with override_settings(OUTBOUND_TLS_EXTRA_CA_FILE=make_ca().cert_path), _resolving("127.0.0.1"):
+            status = egress.guarded_post(
+                f"https://webhook.test:{server.port}/", b"{}", {}, allowlist=self.LOOPBACK, ca_certs=cert
+            )
+        self.assertEqual(status, 204)
 
 
 class NoOtherOutboundCallTests(SimpleTestCase):

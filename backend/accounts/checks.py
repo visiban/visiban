@@ -396,3 +396,39 @@ def check_wildcard_allowed_hosts(app_configs, **kwargs):
             id="accounts.W002",
         )
     ]
+
+
+@checks.register(checks.Tags.security)
+def check_outbound_tls_extra_ca(app_configs, **kwargs):
+    """Warn about extra outbound-TLS roots that cannot anchor a chain (#3001).
+
+    A missing or unparsable ``OUTBOUND_TLS_EXTRA_CA_FILE`` already stopped
+    startup in ``settings.py``; this covers certificates that parsed but are
+    expired or are not CA certificates. Messages carry SHA-256 fingerprints,
+    never PEM.
+    """
+    from django.conf import settings
+    from django.core.exceptions import ImproperlyConfigured
+
+    from visiban import tls_trust
+
+    path = getattr(settings, tls_trust.SETTING, "") or None
+    if path is None:
+        return []
+    try:
+        problems = tls_trust.bundle_warnings(path)
+    except ImproperlyConfigured as exc:
+        # The file changed after startup. The message is the fixed-reason one.
+        return [checks.Error(str(exc), id="accounts.E010")]
+    return [
+        checks.Warning(
+            f"{tls_trust.SETTING}: {problem}.",
+            hint=(
+                "Outbound TLS through an inspecting proxy will fail for chains that need "
+                "this root. Replace it with the proxy's current root CA. "
+                "See docs/administration/tls-inspecting-proxy.md."
+            ),
+            id="accounts.W003",
+        )
+        for problem in problems
+    ]

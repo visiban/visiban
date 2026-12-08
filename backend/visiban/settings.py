@@ -1500,6 +1500,18 @@ if VISIBAN_GIT_LENS_STUB_PROVIDERS and (not DEBUG or DEMO_MODE):
         "(it exists for the CI schema-fuzz job). Unset it on this install."
     )
 
+# Extra trust anchors for outbound TLS (#3001): a PEM file of roots (a
+# TLS-inspecting proxy's, for example) ADDED to the public ones for webhooks,
+# OIDC/social login, Git Lens and SMTP. Operator-only by design: an env var
+# naming a file, never a database setting or an API field. A missing or
+# unparsable file stops startup here (daphne never runs system checks); the
+# message names the setting and a fixed reason, never the file's contents.
+OUTBOUND_TLS_EXTRA_CA_FILE = env("OUTBOUND_TLS_EXTRA_CA_FILE", default="").strip()
+if OUTBOUND_TLS_EXTRA_CA_FILE:
+    from visiban.tls_trust import validate_bundle as _validate_outbound_tls_extra_ca
+
+    _validate_outbound_tls_extra_ca(OUTBOUND_TLS_EXTRA_CA_FILE)
+
 # Email backend — console in development (prints to stdout), SMTP in production.
 # Set EMAIL_BACKEND explicitly to override (e.g. for testing or third-party relay).
 # Whether the operator pinned EMAIL_BACKEND explicitly. Load-bearing for #306:

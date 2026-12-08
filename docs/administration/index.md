@@ -44,3 +44,4 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Media Storage Security](media-security.md) | Attachment validation, allowed file types and bucket hardening |
 | [Secret Rotation](secret-rotation.md) | Rotating `DJANGO_SECRET_KEY`, `DB_PASSWORD` and `CORS_ALLOWED_ORIGINS`; admin IP restriction |
 | [Verifying Release Images](image-verification.md) | Checking image and chart signatures and SBOMs |
+| [Behind a TLS-Inspecting Proxy](tls-inspecting-proxy.md) | Trusting a proxy's root CA for webhooks, sign-in, Git Lens and SMTP (`OUTBOUND_TLS_EXTRA_CA_FILE`), and inbound proxy settings |

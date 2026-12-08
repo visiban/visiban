@@ -142,6 +142,7 @@ manage the Secret in that case and cannot inspect its contents.
 {{- include "visiban.valkeyGuards" . }}
 {{- include "visiban.externalRedisGuards" . }}
 {{- include "visiban.demoGuards" . }}
+{{- include "visiban.outboundCAGuards" . }}
 {{- /* Opt-in DB connection pool (#1958). psycopg_pool refuses min_size > max_size at startup; fail at render instead of crash-looping every pod. default dict: --reuse-values from 1.2 has no dbPool key. */ -}}
 {{- $dbPool := .Values.backend.settings.dbPool | default dict }}
 {{- if $dbPool.enabled }}
@@ -391,5 +392,22 @@ refused here rather than escaped wherever it is used.
 {{- fail "\n\nVisiban: demo.throttle.userRate must look like <n>/<second|minute|hour|day>, e.g. \"60000/hour\".\n" -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- /*
+backend.outboundTls.extraCA (#3001): one source, and a usable key. Two sources
+would be ambiguous about which roots the pods trust; an empty key would mount
+nothing and crash-loop every backend-image pod at settings import.
+*/ -}}
+{{- define "visiban.outboundCAGuards" -}}
+{{- $ca := dig "outboundTls" "extraCA" dict (.Values.backend | default dict) -}}
+{{- $cm := dig "existingConfigMap" "" $ca -}}
+{{- $sec := dig "existingSecret" "" $ca -}}
+{{- if and $cm $sec -}}
+{{- fail "\n\nVisiban: backend.outboundTls.extraCA sets both existingConfigMap and existingSecret. Name one source for the outbound CA bundle.\n" -}}
+{{- end -}}
+{{- if and (or $cm $sec) (not (regexMatch "^[-._a-zA-Z0-9]{1,253}$" (toString (dig "key" "" $ca)))) -}}
+{{- fail "\n\nVisiban: backend.outboundTls.extraCA.key is empty or not a valid ConfigMap/Secret key (letters, digits, '-', '_' and '.'). Set it to the key that holds the PEM bundle (default ca-bundle.pem).\n" -}}
 {{- end -}}
 {{- end }}

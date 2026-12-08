@@ -78,6 +78,9 @@ spec:
         # pattern as _helpers.tpl's demoSeedPodSpec.
         - name: tmp
           emptyDir: {}
+        {{- with include "visiban.outboundCA.volume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
         # `collectstatic` writes STATIC_ROOT (/app/staticfiles, settings.py)
         # here, and the `backend` container mounts the SAME volume read-only
         # below — Kubernetes containers never share a root filesystem without
@@ -139,6 +142,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
         - name: collectstatic
@@ -152,6 +158,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
             # See the `static` volume's note above: this is the one container
             # that writes STATIC_ROOT.
             - name: static
@@ -171,6 +180,9 @@ spec:
               mountPath: /run/visiban
             - name: tmp
               mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
       containers:
         - name: backend
           image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
@@ -193,6 +205,9 @@ spec:
               mountPath: /app/media
             - name: tmp
               mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
             # See the `static` volume's note above (#1228): reads what the
             # `collectstatic` init container wrote. Read-only — the backend
             # never writes here — to keep #1210's read-only-root-fs intent.

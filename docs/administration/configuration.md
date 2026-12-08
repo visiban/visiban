@@ -101,6 +101,7 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 | `backend.oauth.oidc.clientId` | OIDC client ID |
 | `backend.oauth.oidc.clientSecret` | OIDC client secret |
 | `backend.oauth.oidc.providerName` | Label on the OIDC login button (default: `SSO`) |
+| `backend.outboundTls.extraCA.*` | ConfigMap or Secret holding extra root CAs for outbound TLS; see [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md) |
 | `backend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
 | `frontend.image.tag` | Image tag to deploy, e.g. `v1.0.0` |
 
@@ -342,6 +343,7 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read. |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root: allauth appends `.well-known/openid-configuration` to discover endpoints. |
 | `OIDC_PROVIDER_NAME` | No | Label on the OIDC login button (default: `SSO`). |
+| `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs (a TLS-inspecting proxy's, for example) that the server trusts **in addition to** the public roots for webhooks, OIDC and social sign-in, Git Lens and SMTP. Empty (default) changes nothing. A missing or invalid file stops startup. Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md). <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](../getting-started/installation.md#tls-modes). |
 | `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. `init-prod.sh` sets it automatically with `TLS_MODE=none`. Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB). Raise it for large attachments; lower it to limit storage use. |

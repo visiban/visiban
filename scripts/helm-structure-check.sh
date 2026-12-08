@@ -35,7 +35,7 @@
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
 # is worse than none: the fixtures cover sections 1, 2, 3, 4, 6, 8, 9, 10, 11 (incl. 11d, 11e),
-# 12, 13, 15, 16 and 17. Section 5 (probe paths) is asserted against the real chart only,
+# 12, 13, 15, 16, 17 and 23. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
 
@@ -2534,6 +2534,7 @@ run_all_checks() {
   check_dispatcher_egress_policy
   check_share_cache_and_rollout
   check_backup_job
+  check_outbound_ca
 }
 
 # ---------------------------------------------------------------------------
@@ -2586,6 +2587,81 @@ check_backup_job() {
     fail "backup.enabled=false still renders a backup CronJob, PVC or ConfigMap — an upgrade must create nothing"; bad=1
   fi
   [ "$bad" -eq 0 ] && pass "the backup CronJob runs the shipped scripts/backup.sh in container mode, mounts media read-only, both PVCs are kept on uninstall, and nothing renders when off"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# 23. Extra outbound-TLS roots (#3001).
+# ---------------------------------------------------------------------------
+# backend.outboundTls.extraCA mounts an operator's CA bundle and sets
+# OUTBOUND_TLS_EXTRA_CA_FILE. settings.py refuses to start when that file is
+# missing, so the variable and the read-only mount must travel together into
+# EVERY backend-image container (anything carrying DJANGO_SECRET_KEY, i.e.
+# visiban.backendEnv), and each such pod must declare the volume. Off, nothing
+# renders. Both sources at once, or an empty key, must refuse to render.
+OUTBOUND_CA_BASE_ARGS=()
+outbound_ca_rows() {
+  # One "<kind>/<container> var=<b> mount=<b> vol=<b>" line per container that
+  # imports Django settings. Extra args are helm flags; RENDER-ERROR on failure.
+  local rendered
+  # OUTBOUND_CA_BASE_ARGS, when set, replaces RENDER_ARGS (the demo render, below).
+  local base=("${RENDER_ARGS[@]}")
+  [ "${#OUTBOUND_CA_BASE_ARGS[@]}" -gt 0 ] && base=("${OUTBOUND_CA_BASE_ARGS[@]}")
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${base[@]}" "$@" 2>&1)" \
+    || { echo "RENDER-ERROR"; return 0; }
+  yq '.kind as $k | (.spec.template.spec // .spec.jobTemplate.spec.template.spec // .spec) as $p
+    | (($p.containers // []) + ($p.initContainers // []))[]
+    | select((.env // []) | any_c(.name == "DJANGO_SECRET_KEY"))
+    | $k + "/" + .name
+      + " var=" + ((.env // []) | any_c(.name == "OUTBOUND_TLS_EXTRA_CA_FILE" and .value == "/etc/visiban/outbound-ca/ca-bundle.pem") | tostring)
+      + " mount=" + ((.volumeMounts // []) | any_c(.name == "outbound-tls-extra-ca" and .mountPath == "/etc/visiban/outbound-ca" and .readOnly == true) | tostring)
+      + " vol=" + (($p.volumes // []) | any_c(.name == "outbound-tls-extra-ca") | tostring)' <<< "$rendered" \
+    | grep -vE '^(---)?$' || true
+}
+
+check_outbound_ca() {
+  section "23. backend.outboundTls.extraCA: nothing by default; when set, every backend-image container gets OUTBOUND_TLS_EXTRA_CA_FILE with a read-only mount and its pod the volume (#3001)"
+  local bad=0 got src rendered
+  if grep -qE 'OUTBOUND_TLS_EXTRA_CA_FILE|outbound-tls-extra-ca' "$RENDERED"; then
+    fail "the default render carries OUTBOUND_TLS_EXTRA_CA_FILE or the outbound-tls-extra-ca volume; it must render nothing when unset"; bad=1
+  fi
+  for src in existingConfigMap existingSecret; do
+    got="$(outbound_ca_rows --set webhooks.dispatcher.enabled=true --set "backend.outboundTls.extraCA.$src=corp-ca")"
+    if [ "$got" = "RENDER-ERROR" ] || [ -z "$got" ]; then
+      fail "backend.outboundTls.extraCA.$src=corp-ca does not render any backend-image container"; bad=1; continue
+    fi
+    if grep -q '=false' <<< "$got"; then
+      fail "with extraCA.$src set, a backend-image container lacks the env var, the read-only mount or its pod volume: $(grep '=false' <<< "$got" | tr '\n' ';')"; bad=1
+    fi
+    if ! grep -q '^Deployment/backend ' <<< "$got" || ! grep -q '^Deployment/webhook-dispatcher ' <<< "$got"; then
+      fail "with extraCA.$src set, the backend or webhook-dispatcher container is missing from the scan: $(tr '\n' ';' <<< "$got")"; bad=1
+    fi
+  done
+  # The demo seed Job and demo reset CronJob also include visiban.backendEnv and
+  # run settings.py (the reset CronJob's container is also named demo-seed), so they need the same env var, read-only mount and volume.
+  local demo_base=() a
+  while IFS= read -r a; do demo_base+=("$a"); done < <(demo_args "$CHART_UNDER_TEST")
+  OUTBOUND_CA_BASE_ARGS=("${demo_base[@]}")
+  got="$(outbound_ca_rows --set backend.outboundTls.extraCA.existingConfigMap=corp-ca)"
+  OUTBOUND_CA_BASE_ARGS=()
+  if [ "$got" = "RENDER-ERROR" ] || [ -z "$got" ]; then
+    fail "the demo render with extraCA set does not render any backend-image container"; bad=1
+  else
+    grep -q '=false' <<< "$got" && { fail "demo render with extraCA set: a backend-image container lacks the env var, the read-only mount or its pod volume: $(grep '=false' <<< "$got" | tr '\n' ';')"; bad=1; }
+    if ! grep -q '^Job/demo-seed ' <<< "$got" || ! grep -q '^CronJob/demo-seed ' <<< "$got"; then
+      fail "demo render with extraCA set: the demo seed Job or demo reset CronJob is missing from the scan: $(tr '\n' ';' <<< "$got")"; bad=1
+    fi
+  fi
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.outboundTls.extraCA.existingConfigMap=corp-ca 2>&1)" || true
+  got="$(yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.volumes[] | select(.name == "outbound-tls-extra-ca") | .configMap.name + ":" + .configMap.items[0].key + ":" + .configMap.items[0].path' <<< "$rendered")"
+  [ "$got" = "corp-ca:ca-bundle.pem:ca-bundle.pem" ] || { fail "the ConfigMap source does not project key ca-bundle.pem to ca-bundle.pem from corp-ca (got '$got')"; bad=1; }
+  if rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.outboundTls.extraCA.existingConfigMap=a --set backend.outboundTls.extraCA.existingSecret=b 2>&1)"; then
+    fail "extraCA with both existingConfigMap and existingSecret renders; it must refuse"; bad=1
+  fi
+  if rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.outboundTls.extraCA.existingSecret=b --set backend.outboundTls.extraCA.key= 2>&1)"; then
+    fail "extraCA with an empty key renders; it must refuse"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "OUTBOUND_TLS_EXTRA_CA_FILE and its read-only mount render together in every backend-image container only when set, and conflicting or keyless sources are refused"
   return 0
 }
 
@@ -2814,6 +2890,11 @@ selftest_define_fixtures() {
     "backup_job|22 files/backup.sh drifted from scripts/backup.sh|files/backup.sh|s/^umask 077$/umask 022/"
     # 22: the backup pod could write to the media it copies.
     "backup_job|22 backup CronJob media mount loses readOnly|templates/backup.yaml|s/^                  mountPath: \/app\/media$/                  mountPath: \/app\/media-rw/"
+    "outbound_ca|23 dispatcher loses the outbound CA mount|templates/webhook-dispatcher.yaml|/visiban.outboundCA.volumeMount/,+2d"
+    "outbound_ca|23 outbound CA mount made writable|templates/_helpers.tpl|/mountPath: \/etc\/visiban\/outbound-ca/{n;s/readOnly: true/readOnly: false/;}"
+    "outbound_ca|23 outbound CA env rendered by default|templates/_backend-env.tpl|s/{{- if include \"visiban.outboundCA.enabled\" \$ctx }}/{{- if true }}/"
+    "outbound_ca|23 both-sources guard removed|templates/_validate.tpl|s/{{- if and \$cm \$sec -}}/{{- if false -}}/"
+    "outbound_ca|23 demo seed pod loses the outbound CA mount|templates/_helpers.tpl|/- name: DEMO_ADMIN_PASSWORD/,/mountPath: \/app\/media/{/visiban.outboundCA.volumeMount/,+2d;}"
   )
 }
 

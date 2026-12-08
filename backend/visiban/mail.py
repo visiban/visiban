@@ -37,11 +37,14 @@ import socket
 import ssl
 
 from django.conf import settings
+from django.utils.functional import cached_property
 from django.views.decorators.debug import sensitive_variables
 from django.db import OperationalError, ProgrammingError
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.backends.console import EmailBackend as ConsoleEmailBackend
 from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
+
+from visiban import tls_trust
 
 logger = logging.getLogger(__name__)
 
@@ -354,7 +357,10 @@ def build_smtp_backend(config: ResolvedEmailConfig, **kwargs) -> SMTPEmailBacken
         **kwargs,
     )
     if vetted is None:
-        return SMTPEmailBackend(**params)
+        # The environment configuration is built exactly as before unless the
+        # operator set OUTBOUND_TLS_EXTRA_CA_FILE (#3001).
+        backend_class = ExtraCATrustSMTPBackend if tls_trust.extra_ca_path() else SMTPEmailBackend
+        return backend_class(**params)
     return VettedAddressSMTPBackend(vetted_addresses=vetted, **params)
 
 
@@ -403,7 +409,23 @@ class _VettedAddressSMTPSSL(smtplib.SMTP_SSL, _VettedAddressSMTP):
         super().__init__(*args, **kwargs)
 
 
-class VettedAddressSMTPBackend(SMTPEmailBackend):
+class ExtraCATrustSMTPBackend(SMTPEmailBackend):
+    """Django's SMTP backend, also trusting ``OUTBOUND_TLS_EXTRA_CA_FILE`` (#3001).
+
+    The roots are added to Django's own ``ssl_context``, never put in its
+    place. Normally that context holds the OpenSSL system store, so SMTP trusts
+    the system store plus the extra roots while the HTTP clients use certifi:
+    that asymmetry predates the setting and is documented. With
+    ``EMAIL_SSL_CERTFILE`` set, Django's context holds no roots at all (a Django
+    behavior this does not change), so it then trusts the extra roots only.
+    """
+
+    @cached_property
+    def ssl_context(self):
+        return tls_trust.add_extra_roots(super().ssl_context)
+
+
+class VettedAddressSMTPBackend(ExtraCATrustSMTPBackend):
     """Django's SMTP backend, connecting to the checked addresses (#1878).
 
     Everything else (TLS, ``ssl_context`` with its certificate settings, login,

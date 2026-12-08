@@ -270,6 +270,23 @@ backend:
       # Label shown on the login button (default: "SSO").
       providerName: "SSO"
 
+  # Extra trust anchors for outbound TLS (#3001), for a cluster whose egress goes
+  # through a TLS-inspecting proxy (Zscaler, Netskope, Palo Alto decryption).
+  # Name ONE existing ConfigMap or Secret holding the proxy's root CA(s) as PEM
+  # under `key`. The chart mounts it read-only at
+  # /etc/visiban/outbound-ca/ca-bundle.pem in every backend-image pod (backend,
+  # its init containers, the webhook dispatcher, the CronJobs and the demo seed)
+  # and sets OUTBOUND_TLS_EXTRA_CA_FILE. The roots are ADDED to the public ones
+  # for webhooks, OIDC/social login, Git Lens and SMTP. A missing or invalid
+  # bundle stops the pods at startup. Changing the bundle's contents needs
+  # `kubectl rollout restart` (the file is read once per process).
+  # See docs/administration/tls-inspecting-proxy.md.
+  outboundTls:
+    extraCA:
+      existingConfigMap: ""
+      existingSecret: ""
+      key: ca-bundle.pem
+
   # Database migrations. Applied by the `migrate` init container on the backend
   # Deployment, which serializes concurrent replicas on a PostgreSQL advisory
   # lock (`manage.py migrate_with_lock`). Both waits are bounded so a stuck

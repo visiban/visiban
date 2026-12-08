@@ -44,6 +44,7 @@ Entry points use file and function names, not line numbers, so the table survive
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
 - Rule 18 also keeps its shared function outside `visiban/authorization.py` (`groups/views.py` `_is_owner_with_admin_membership`, beside the two group actions that call it), a deviation from the same step.
+- Rule 22 is enumerated by its own test instead: `boards/tests/test_outbound_tls_coverage_3001.py` `OutboundTlsCoverageTests`. Its shared module is `visiban/tls_trust.py`, outside `visiban/authorization.py`, since it decides whom the server trusts rather than who may act, a deviation from the same step.
 - Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
@@ -1140,6 +1141,41 @@ Tests: `boards/tests/test_storage_budget_2418.py` (`CardAttachmentWriterEntryPoi
 instance scope, order after the per-card quota, `0` off, lowered budgets keep
 files, absent-input and outside-transaction guards, and the PostgreSQL races for
 a board's and the site's last bytes).
+
+## Rule 22: Outbound TLS trust anchors are operator-only
+
+*Since 1.3 (#3001).* The set of root CAs the server trusts for outbound TLS is
+the public roots (certifi; the system store for SMTP) plus, optionally, the PEM
+file named by the `OUTBOUND_TLS_EXTRA_CA_FILE` environment variable, read at
+startup. Nothing else adds a root: no database row (`SiteSetting` or any
+other), admin screen, API field, MCP tool, import or request value. The extra
+roots are added, never put in the public roots' place, and every outbound TLS
+client the backend runs trusts them through `visiban/tls_trust.py`. Hostname
+verification is never relaxed to make a chain verify. Why it is a rule: a root
+CA is a man-in-the-middle position over every outbound credential (webhook
+secrets and payloads, the OIDC client secret and tokens, Git provider tokens,
+SMTP credentials). If an application role could set one, a site admin could
+read other users' tokens. Only the operator, who already holds every one of
+those secrets, may.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Configuration | `visiban/settings.py` `OUTBOUND_TLS_EXTRA_CA_FILE` | Env var only; `tls_trust.validate_bundle` refuses a missing, unreadable, key-bearing or unparsable file at import with a fixed reason that never echoes the file. Helm mounts it read-only from an operator ConfigMap or Secret (`backend.outboundTls.extraCA`) |
+| Webhook delivery and test sends | `visiban/egress.py` `guarded_post` | `tls_trust.client_context()`: a fresh context with certifi plus the extra roots, passed as `ssl_context`; the address pin, `server_hostname` and `assert_hostname` unchanged (Rule 15) |
+| OIDC and social sign-in (token, user info, JWKS) | `accounts/adapter.py` `SocialRegistrationAdapter.get_requests_session` | `tls_trust.requests_kwargs()`: a per-request `verify=` that wins over `REQUESTS_CA_BUNDLE` |
+| Git Lens provider fetches | `git_lens/providers.py` `_provider_get` | `tls_trust.requests_kwargs()` |
+| SMTP | `visiban/mail.py` `ExtraCATrustSMTPBackend.ssl_context` (base of `VettedAddressSMTPBackend`), `build_smtp_backend` | `tls_trust.add_extra_roots()` on Django's context. An explicit `EMAIL_BACKEND` override builds its own context and is outside the rule (#3003) |
+| Admin API, Django admin, MCP, imports | `accounts/admin_views.py`, `accounts/admin.py`, `mcp_server/tools.py`, `boards/views/import_export.py` | Write no trust anchor; MCP makes no outbound call |
+
+Tests: `boards/tests/test_outbound_tls_coverage_3001.py`
+(`OutboundTlsCoverageTests` fails on any non-test HTTP or SMTP client call
+site outside the wired files, and on a wired file that stops calling
+`tls_trust`), `boards/tests/test_tls_trust_3001.py` (fixed-reason failures with
+a planted sentinel, settings-time failure in a subprocess, the unset path, a
+real `requests` handshake, the adapter, Git Lens and SMTP),
+`webhooks/tests/test_egress.py` `ExtraCATrustTests` (extra root delivered,
+additive to certifi, unrelated root and wrong hostname refused, unset pool
+kwargs unchanged).
 
 ## How to add a rule
 

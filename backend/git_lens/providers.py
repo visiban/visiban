@@ -25,6 +25,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from visiban import tls_trust
 from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 
 from . import fuzz_stub, metrics
@@ -314,6 +315,8 @@ def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
                 params=params,
                 timeout=REQUEST_TIMEOUT,
                 allow_redirects=False,
+                # {} unless OUTBOUND_TLS_EXTRA_CA_FILE is set (#3001).
+                **tls_trust.requests_kwargs(),
             )
         status_code = getattr(resp, "status_code", None)
         raise_for(resp)

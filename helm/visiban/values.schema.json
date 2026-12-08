@@ -280,6 +280,22 @@
             }
           }
         },
+        "outboundTls": {
+          "description": "Extra trust anchors for outbound TLS (#3001). Set at most one of existingConfigMap / existingSecret; the PEM under `key` is mounted read-only and named by OUTBOUND_TLS_EXTRA_CA_FILE.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "extraCA": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingConfigMap": { "type": "string" },
+                "existingSecret": { "type": "string" },
+                "key": { "type": "string" }
+              }
+            }
+          }
+        },
         "migrate": {
       "description": "Timeouts for the `migrate` init container on the backend Deployment (#1117). It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas cannot migrate at the same time. Both waits are bounded so a stuck deploy reports a named timeout instead of hanging.",
       "type": "object",
