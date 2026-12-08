@@ -516,7 +516,13 @@ pipeline's guard; it was 15 until #2992, which a ~30-minute `main` pipeline outr
 is expected on a release merge commit and does not count. Then run the steps the error
 printed: `git tag` on the merge SHA, `git push origin <tag>`, `glab release create` with the
 notes file it kept, and for a stable tag `scripts/close-milestone-issues.sh`. Set
-`RELEASE_MAIN_PIPELINE_TIMEOUT` (seconds) on the next cut if `main` pipelines run longer still.
+`RELEASE_PIPELINE_TIMEOUT` (seconds) on the next cut if `main` pipelines run longer still.
+
+The same wait applies before the merge: `Error: MR !<n> pipeline did not reach success within
+2700s` means the release MR's own pipeline outran it. Nothing is merged or tagged then. Merge
+the MR once its pipeline is green, and finish as above once `main`'s pipeline at the merge
+commit is green: the tag, the push and `glab release create`, with notes extracted from the
+dated `CHANGELOG.md` section on `main` (`scripts/extract-release-notes.sh`).
 
 ## Superseded pipelines end `canceled`
 

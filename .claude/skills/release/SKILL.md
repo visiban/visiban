@@ -291,8 +291,10 @@ The script will automatically:
    as the subsequent `push` pipeline on `main`, which can run a different job set.
    This is the client-side half. The tag pipeline re-checks the same thing in CI, job by
    job (`release-main-pipeline-guard`, #1154; see below). The wait is 45 minutes, the same
-   as the guard's; `RELEASE_MAIN_PIPELINE_TIMEOUT` (seconds) changes it and is refused
-   before the branch unless it is a whole number from 1 to 86400. If it runs out, the MR is merged
+   as the guard's, and step 8's wait for the MR pipeline uses the same value;
+   `RELEASE_PIPELINE_TIMEOUT` (seconds) changes both and is refused before the branch
+   unless it is a whole number from 1 to 86400. If the step-8 wait runs out, nothing is merged
+   or tagged. If this one runs out, the MR is merged
    and nothing is tagged: the script keeps the approved notes in a file and prints the
    tag, release and (stable only) milestone steps to finish by hand once `main` is green
    (#2992; `docs/maintainers/known-ci-failures.md`)

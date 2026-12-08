@@ -233,6 +233,7 @@ E2E_BRANCH="chore/release-${E2E_VERSION}"
 #   merge-fails   `glab mr merge` fails and the MR stays open
 #   bad-sha       MR reports a real, green commit that is not in main's history
 #   main-running  merged like `merged`, but main's pipeline at the merge commit never finishes (#2992)
+#   mr-running    the release MR's own pipeline never finishes; the MR stays open (#2992)
 make_e2e() {
   E2E="$(mktemp -d)"
   mkdir -p "$E2E/bin" "$E2E/home" "$E2E/state"
@@ -268,9 +269,11 @@ case "$1 ${2:-}" in
     case "$scenario" in
       merged|main-running) state=merged; sha="\"$(cat "$st/merge_sha")\"" ;;
       bad-sha)     state=merged; sha="\"$(cat "$st/side_sha")\"" ;;
-      merge-fails) state=opened; sha=null ;;
+      merge-fails|mr-running) state=opened; sha=null ;;
     esac
-    printf '{"state":"%s","merge_commit_sha":%s,"head_pipeline":{"status":"success"}}\n' "$state" "$sha"
+    hp=success
+    [[ "$scenario" == "mr-running" ]] && hp=running
+    printf '{"state":"%s","merge_commit_sha":%s,"head_pipeline":{"status":"%s"}}\n' "$state" "$sha" "$hp"
     ;;
   "api projects/:id/pipelines?sha="*)
     # Only the commit the MR reports has a green pipeline; any other commit fails. In
@@ -442,7 +445,7 @@ _main_running_case() { # <label> <expected polls> [NAME=value ...]
   if [ "$E2E_RC" -ne 0 ] && [ "$(_polls)" = "$want" ] \
      && grep -q "did not reach success within" <<<"$E2E_OUT" \
      && grep -qF "git tag ${E2E_TAG} ${merge} && git push origin ${E2E_TAG}" <<<"$E2E_OUT" \
-     && [ -n "$notes" ] && grep -q "Release end-to-end fixture entry." "$notes" \
+     && [ -n "$notes" ] && [ "$(cat "$notes")" = "$(printf '%s\n' '### Fixed' '- Release end-to-end fixture entry.')" ] \
      && ! grep -q close-milestone-issues <<<"$E2E_OUT" \
      && [ -z "$(origin_tag)" ] && ! grep -q "^glab release" "$E2E/state/calls" \
      && [ ! -e "$E2E/state/unexpected" ]; then
@@ -455,20 +458,42 @@ _main_running_case() { # <label> <expected polls> [NAME=value ...]
 }
 E2E_ENV=()
 _main_running_case "a main pipeline still running after the default wait should stop before the tag" 270
-_main_running_case "RELEASE_MAIN_PIPELINE_TIMEOUT should set the wait" 3 RELEASE_MAIN_PIPELINE_TIMEOUT=25
+_main_running_case "RELEASE_PIPELINE_TIMEOUT should set the wait" 3 RELEASE_PIPELINE_TIMEOUT=25
 
-# A bad RELEASE_MAIN_PIPELINE_TIMEOUT is refused before anything runs: no branch, no glab call.
-for bad in 0 30m -1 9223372036854775807; do
-  make_e2e merged "$SCRIPT"
-  E2E_ENV=("RELEASE_MAIN_PIPELINE_TIMEOUT=$bad")
+# The release MR's own pipeline never goes green: the same wait applies, nothing is merged or tagged.
+for want_env in "270:" "3:RELEASE_PIPELINE_TIMEOUT=25"; do
+  want="${want_env%%:*}"; env_kv="${want_env#*:}"
+  make_e2e mr-running "$SCRIPT"
+  E2E_ENV=()
+  [ -n "$env_kv" ] && E2E_ENV=("$env_kv")
   run_e2e
   E2E_ENV=()
-  if [ "$E2E_RC" -ne 0 ] && grep -q "RELEASE_MAIN_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400" <<<"$E2E_OUT" \
+  mr_polls="$(grep -c '^glab api projects/:id/merge_requests/4242$' "$E2E/state/calls" 2>/dev/null || true)"
+  if [ "$E2E_RC" -ne 0 ] && [ "$mr_polls" = "$want" ] \
+     && grep -q "MR !4242 pipeline did not reach success within" <<<"$E2E_OUT" \
+     && grep -q "Nothing is merged or tagged" <<<"$E2E_OUT" \
+     && ! grep -q "^glab mr merge" "$E2E/state/calls" \
+     && [ -z "$(origin_tag)" ] && ! grep -q "^glab release" "$E2E/state/calls" \
+     && [ ! -e "$E2E/state/unexpected" ]; then
+    pass=$((pass + 1))
+  else
+    e2e_fail "an MR pipeline still running should stop before the merge (polls=$mr_polls, want $want)"
+  fi
+  rm -rf "$E2E"
+done
+
+# A bad RELEASE_PIPELINE_TIMEOUT is refused before anything runs: no branch, no glab call.
+for bad in 0 30m -1 9223372036854775807; do
+  make_e2e merged "$SCRIPT"
+  E2E_ENV=("RELEASE_PIPELINE_TIMEOUT=$bad")
+  run_e2e
+  E2E_ENV=()
+  if [ "$E2E_RC" -ne 0 ] && grep -q "RELEASE_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400" <<<"$E2E_OUT" \
      && [ ! -e "$E2E/state/calls" ] && [ -z "$(origin_tag)" ] \
      && [ -z "$(git -C "$E2E/repo" branch --list "$E2E_BRANCH")" ]; then
     pass=$((pass + 1))
   else
-    e2e_fail "RELEASE_MAIN_PIPELINE_TIMEOUT='$bad' should be refused before the release branch"
+    e2e_fail "RELEASE_PIPELINE_TIMEOUT='$bad' should be refused before the release branch"
   fi
   rm -rf "$E2E"
 done

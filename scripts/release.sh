@@ -249,26 +249,27 @@ resolve_mr_merge_sha() {
   echo "$sha"
 }
 
-# ─── Main-pipeline wait (#2992) ──────────────────────────────────────────────
+# ─── Pipeline waits (#2992) ──────────────────────────────────────────────────
 #
-# After the release MR merges, the script waits for main's own pipeline at the
-# merge commit before tagging. That wait used to be a fixed 15 minutes; a main
-# pipeline takes about 30 now, so the v1.3.0-alpha.2 cut gave up with the MR
-# merged and no tag. The default matches the tag pipeline's own guard
+# The script waits twice: for the release MR's pipeline before merging, and for
+# main's own pipeline at the merge commit before tagging. Those waits used to
+# be a fixed 30 and 15 minutes; a pipeline takes about 30 now, so the
+# v1.3.0-alpha.2 cut gave up with the MR merged and no tag. One setting covers
+# both; its default matches the tag pipeline's own guard
 # (MAIN_PIPELINE_GUARD_TIMEOUT_SECONDS in scripts/wait-for-main-pipeline.py).
-MAIN_PIPELINE_DEFAULT_TIMEOUT=2700
-MAIN_PIPELINE_POLL_SECONDS=10
+PIPELINE_DEFAULT_TIMEOUT=2700
+PIPELINE_POLL_SECONDS=10
 
-# resolve_main_pipeline_timeout — prints the wait in seconds from
-# RELEASE_MAIN_PIPELINE_TIMEOUT (default 2700). Refuses anything but a positive
+# resolve_pipeline_timeout — prints each wait, in seconds, from
+# RELEASE_PIPELINE_TIMEOUT (default 2700). Refuses anything but a positive
 # whole number, so a typo stops the cut before the release branch exists rather
 # than turning into a zero-length wait after the MR has merged.
-resolve_main_pipeline_timeout() {
-  local v="${RELEASE_MAIN_PIPELINE_TIMEOUT:-$MAIN_PIPELINE_DEFAULT_TIMEOUT}"
+resolve_pipeline_timeout() {
+  local v="${RELEASE_PIPELINE_TIMEOUT:-$PIPELINE_DEFAULT_TIMEOUT}"
   # At most 6 digits before the arithmetic, so a huge value cannot overflow into a
   # negative poll count (an instant "timeout" after the merge); capped at 24 hours.
   if ! [[ "$v" =~ ^[0-9]{1,6}$ ]] || (( 10#$v == 0 || 10#$v > 86400 )); then
-    echo "Error: RELEASE_MAIN_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400 (got '$v')." >&2
+    echo "Error: RELEASE_PIPELINE_TIMEOUT must be a whole number of seconds from 1 to 86400 (got '$v')." >&2
     return 1
   fi
   echo "$((10#$v))"
@@ -889,35 +890,35 @@ dependencies:
   out="$(close_milestone_issues_or_warn 1.2 "$tmp/ok-close-1904.sh" 2>&1)"; grc=$?
   if [[ $grc -eq 0 && -z "$out" ]]; then echo "SELF-TEST OK: close_milestone_issues_or_warn silent on success"
   else echo "SELF-TEST FAILED: close_milestone_issues_or_warn success path (rc=$grc out=$out)" >&2; rc=1; fi
-  # Main-pipeline wait (#2992).
+  # Pipeline waits (#2992).
   _to_case() { # <label> <env value or UNSET> <want-rc> <want-stdout>
     local out grc=0
-    if [[ "$2" == UNSET ]]; then out="$(unset RELEASE_MAIN_PIPELINE_TIMEOUT; resolve_main_pipeline_timeout 2>/dev/null)" || grc=$?
-    else out="$(RELEASE_MAIN_PIPELINE_TIMEOUT="$2" resolve_main_pipeline_timeout 2>/dev/null)" || grc=$?; fi
+    if [[ "$2" == UNSET ]]; then out="$(unset RELEASE_PIPELINE_TIMEOUT; resolve_pipeline_timeout 2>/dev/null)" || grc=$?
+    else out="$(RELEASE_PIPELINE_TIMEOUT="$2" resolve_pipeline_timeout 2>/dev/null)" || grc=$?; fi
     if [[ $grc -eq $3 && "$out" == "$4" ]]; then echo "SELF-TEST OK: $1"
     else echo "SELF-TEST FAILED: $1 (rc=$grc out='$out')" >&2; rc=1; fi
   }
-  _to_case "main wait: default is 45 minutes" UNSET 0 2700
-  _to_case "main wait: override is used" 600 0 600
-  _to_case "main wait: leading zero is decimal" 010 0 10
-  _to_case "main wait: zero is refused" 0 1 ""
-  _to_case "main wait: negative is refused" -5 1 ""
-  _to_case "main wait: fraction is refused" 1.5 1 ""
-  _to_case "main wait: word is refused" 30m 1 ""
-  _to_case "main wait: 24 hours is allowed" 86400 0 86400
-  _to_case "main wait: over 24 hours is refused" 86401 1 ""
-  _to_case "main wait: an overflowing value is refused" 99999999999999999999 1 ""
-  _to_case "main wait: empty means the default, like the other RELEASE_* variables" "" 0 2700
+  _to_case "pipeline wait: default is 45 minutes" UNSET 0 2700
+  _to_case "pipeline wait: override is used" 600 0 600
+  _to_case "pipeline wait: leading zero is decimal" 010 0 10
+  _to_case "pipeline wait: zero is refused" 0 1 ""
+  _to_case "pipeline wait: negative is refused" -5 1 ""
+  _to_case "pipeline wait: fraction is refused" 1.5 1 ""
+  _to_case "pipeline wait: word is refused" 30m 1 ""
+  _to_case "pipeline wait: 24 hours is allowed" 86400 0 86400
+  _to_case "pipeline wait: over 24 hours is refused" 86401 1 ""
+  _to_case "pipeline wait: an overflowing value is refused" 99999999999999999999 1 ""
+  _to_case "pipeline wait: empty means the default, like the other RELEASE_* variables" "" 0 2700
   out="$(print_finish_by_hand v1.2.0 0123456789abcdef /x/notes.md true 2>&1)"
   if [[ "$out" == *"git tag v1.2.0 0123456789abcdef && git push origin v1.2.0"* \
       && "$out" == *"glab release create v1.2.0 --name v1.2.0 --notes-file /x/notes.md"* \
       && "$out" == *'scripts/close-milestone-issues.sh "1.2"'* ]]; then
-    echo "SELF-TEST OK: main wait: stable timeout prints tag, release and milestone steps"
-  else echo "SELF-TEST FAILED: main wait: stable finish-by-hand steps (out=$out)" >&2; rc=1; fi
+    echo "SELF-TEST OK: main-pipeline wait: stable timeout prints tag, release and milestone steps"
+  else echo "SELF-TEST FAILED: main-pipeline wait: stable finish-by-hand steps (out=$out)" >&2; rc=1; fi
   out="$(print_finish_by_hand v1.2.0-rc.1 0123456789abcdef /x/notes.md false 2>&1)"
   if [[ "$out" == *"git tag v1.2.0-rc.1 0123456789abcdef"* && "$out" != *close-milestone-issues* ]]; then
-    echo "SELF-TEST OK: main wait: pre-release timeout leaves the milestone alone"
-  else echo "SELF-TEST FAILED: main wait: pre-release finish-by-hand steps (out=$out)" >&2; rc=1; fi
+    echo "SELF-TEST OK: main-pipeline wait: pre-release timeout leaves the milestone alone"
+  else echo "SELF-TEST FAILED: main-pipeline wait: pre-release finish-by-hand steps (out=$out)" >&2; rc=1; fi
   _self="$0"  # the script under test itself (so a mutated copy is judged, not release.sh)
   _ci="$(dirname "$0")/../.gitlab-ci.yml"
   # The main flow is everything after the self-test block; matching only there
@@ -942,15 +943,16 @@ dependencies:
   _wire "a failed release-MR merge stops the release" 'merge_release_mr "$MR_NUM" || exit 1'
   _wire "an unresolved merge commit stops the release" 'MERGE_SHA=$(resolve_mr_merge_sha "$MR_NUM") || exit 1'
   _wire "the tag goes on the MR's merge commit" 'git tag "$TAG" "$MERGE_SHA"'
-  _wire "the main-pipeline wait is resolved" 'MAIN_PIPELINE_TIMEOUT="$(resolve_main_pipeline_timeout)" || exit 1'
-  _wire "the main-pipeline wait uses it" 'for _ in $(seq 1 "$MAIN_PIPELINE_POLLS"); do'
+  _wire "the pipeline wait is resolved" 'PIPELINE_TIMEOUT="$(resolve_pipeline_timeout)" || exit 1'
+  _wire "the MR-pipeline wait uses it" 'for _ in $(seq 1 "$PIPELINE_POLLS"); do  # MR wait'
+  _wire "the main-pipeline wait uses it" 'for _ in $(seq 1 "$PIPELINE_POLLS"); do  # main wait'
   _wire "a timed-out wait says how to finish" '  print_finish_by_hand "$TAG" "$MERGE_SHA" "$NOTES_KEEP" "$STABLE"'
   # Order: the wait must be validated before the release branch exists.
-  _l_to="$(grep -m1 -nxF 'MAIN_PIPELINE_TIMEOUT="$(resolve_main_pipeline_timeout)" || exit 1' <<<"$_main" | cut -d: -f1)"
+  _l_to="$(grep -m1 -nxF 'PIPELINE_TIMEOUT="$(resolve_pipeline_timeout)" || exit 1' <<<"$_main" | cut -d: -f1)"
   _l_co="$(grep -m1 -nxF 'git checkout main' <<<"$_main" | cut -d: -f1)"
   if [[ -n "$_l_to" && -n "$_l_co" && "$_l_to" -lt "$_l_co" ]]; then
-    echo "SELF-TEST OK: wiring: main-pipeline wait is validated before the release branch is created"
-  else echo "SELF-TEST FAILED: wiring: main-pipeline wait must be validated before 'git checkout main' (wait=$_l_to branch=$_l_co)" >&2; rc=1; fi
+    echo "SELF-TEST OK: wiring: pipeline wait is validated before the release branch is created"
+  else echo "SELF-TEST FAILED: wiring: pipeline wait must be validated before 'git checkout main' (wait=$_l_to branch=$_l_co)" >&2; rc=1; fi
   # Order: the summary must be resolved before the release branch exists.
   # grep -m1, not `| head -1`: with several matches head exits early and, under
   # pipefail, busybox grep dies of SIGPIPE (141) in CI while macOS grep does not.
@@ -1291,8 +1293,9 @@ security_deferred_gate_for_tag "$STABLE" "$TAG" || exit 1
 # Resolve the roll-up summary before branching so a missing/blank one stops the
 # cut with nothing to clean up (#1995).
 RELEASE_SUMMARY_TEXT="$(resolve_release_summary "$VERSION" "$SUMMARY_FILE")" || exit 1
-# The post-merge wait for main's pipeline, validated now while a bad value costs nothing (#2992).
-MAIN_PIPELINE_TIMEOUT="$(resolve_main_pipeline_timeout)" || exit 1
+# The MR- and main-pipeline waits, validated now while a bad value costs nothing (#2992).
+PIPELINE_TIMEOUT="$(resolve_pipeline_timeout)" || exit 1
+PIPELINE_POLLS=$(( (PIPELINE_TIMEOUT + PIPELINE_POLL_SECONDS - 1) / PIPELINE_POLL_SECONDS ))
 
 # Create release branch from latest main
 git checkout main
@@ -1686,7 +1689,8 @@ MR_NUM=$(echo "$MR_URL" | grep -oE '[0-9]+$')
 # Polling for the pipeline's own status ourselves removes that race.
 echo "Waiting for MR !${MR_NUM}'s pipeline..."
 PIPELINE_STATUS=""
-for _ in $(seq 1 180); do  # up to 30 minutes at 10s intervals
+MR_WAIT_START=$SECONDS
+for _ in $(seq 1 "$PIPELINE_POLLS"); do  # MR wait
   PIPELINE_STATUS=$(glab api "projects/:id/merge_requests/${MR_NUM}" 2>/dev/null \
     | python3 -c "import json,sys; d=json.load(sys.stdin); print((d.get('head_pipeline') or {}).get('status') or '')" 2>/dev/null || true)
   case "$PIPELINE_STATUS" in
@@ -1696,11 +1700,12 @@ for _ in $(seq 1 180); do  # up to 30 minutes at 10s intervals
       exit 1
       ;;
   esac
-  sleep 10
+  sleep "$PIPELINE_POLL_SECONDS"
 done
 
 if [[ "$PIPELINE_STATUS" != "success" ]]; then
-  echo "Error: MR !${MR_NUM} pipeline did not reach success within 30 minutes (last seen: '${PIPELINE_STATUS}'). Check manually: glab mr view ${MR_NUM}" >&2
+  echo "Error: MR !${MR_NUM} pipeline did not reach success within ${PIPELINE_TIMEOUT}s (waited $((SECONDS - MR_WAIT_START))s; last seen: '${PIPELINE_STATUS}'). RELEASE_PIPELINE_TIMEOUT sets the wait." >&2
+  echo "Nothing is merged or tagged. Once it is green, merge MR !${MR_NUM}, then wait for main's pipeline at the merge commit and tag it, push the tag and create the release (see the main-pipeline timeout steps in docs/maintainers/known-ci-failures.md)." >&2
   exit 1
 fi
 
@@ -1733,9 +1738,8 @@ git pull origin main
 MERGE_SHA=$(resolve_mr_merge_sha "$MR_NUM") || exit 1
 echo "Confirming main's own pipeline at ${MERGE_SHA:0:8}..."
 MAIN_PIPELINE_STATUS=""
-MAIN_PIPELINE_POLLS=$(( (MAIN_PIPELINE_TIMEOUT + MAIN_PIPELINE_POLL_SECONDS - 1) / MAIN_PIPELINE_POLL_SECONDS ))
 MAIN_WAIT_START=$SECONDS
-for _ in $(seq 1 "$MAIN_PIPELINE_POLLS"); do
+for _ in $(seq 1 "$PIPELINE_POLLS"); do  # main wait
   MAIN_PIPELINE_STATUS=$(glab api "projects/:id/pipelines?sha=${MERGE_SHA}&per_page=1" 2>/dev/null \
     | python3 -c "import json,sys; d=json.load(sys.stdin); print((d[0]['status'] if d else ''))" 2>/dev/null || true)
   case "$MAIN_PIPELINE_STATUS" in
@@ -1751,11 +1755,11 @@ for _ in $(seq 1 "$MAIN_PIPELINE_POLLS"); do
       exit 1
       ;;
   esac
-  sleep "$MAIN_PIPELINE_POLL_SECONDS"
+  sleep "$PIPELINE_POLL_SECONDS"
 done
 
 if [[ "$MAIN_PIPELINE_STATUS" != "success" ]]; then
-  echo "Error: main's pipeline at ${MERGE_SHA:0:8} did not reach success within ${MAIN_PIPELINE_TIMEOUT}s (waited $((SECONDS - MAIN_WAIT_START))s; last seen: '${MAIN_PIPELINE_STATUS}'). RELEASE_MAIN_PIPELINE_TIMEOUT sets the wait." >&2
+  echo "Error: main's pipeline at ${MERGE_SHA:0:8} did not reach success within ${PIPELINE_TIMEOUT}s (waited $((SECONDS - MAIN_WAIT_START))s; last seen: '${MAIN_PIPELINE_STATUS}'). RELEASE_PIPELINE_TIMEOUT sets the wait." >&2
   # Keep the approved notes on disk: they are what the GitLab Release must carry.
   NOTES_KEEP="$(mktemp "${TMPDIR:-/tmp}/release-notes-${TAG}.XXXXXX")"
   write_release_notes_file "$RELEASE_BODY" "$NOTES_KEEP"
