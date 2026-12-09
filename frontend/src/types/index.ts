@@ -357,7 +357,24 @@ export interface Column {
   entry_enforcement?: EntryEnforcement | null;
   /** The column's entry requirements, AND-ed, in order (#1923). */
   entry_requirements?: ColumnEntryRequirement[];
+  /** Per-column staleness (#2913): days before a card here is stale, 1-36500, or
+   *  `null` to use the board's `staleness_threshold_days`. Kept while `never_stale`
+   *  is on. Always sent by the server since 1.3; optional here, like
+   *  `sub_columns`, so pre-1.3 fixtures and cached payloads type-check. Board
+   *  admins only may write it. Never on `PublicColumn`. */
+  staleness_threshold_days?: number | null;
+  /** Cards in this column never go stale (#2913). */
+  never_stale?: boolean;
+  /** Read-only (#2913): the threshold that applies, from the server's one
+   *  resolver. `null` = never stale (see `staleness_source`). Read it through
+   *  `effectiveStaleDays` in `utils/staleness.ts`, never directly. */
+  effective_staleness_threshold_days?: number | null;
+  /** Read-only (#2913): which rule sets the effective threshold. */
+  staleness_source?: StalenessSource;
 }
+
+/** Which rule sets a column's effective staleness threshold (#2913). Frozen at GA. */
+export type StalenessSource = "board" | "column" | "never" | "done";
 
 /** How a column treats a card that does not meet its entry requirements (#1923). */
 export type EntryEnforcement = "warn" | "block" | "hard";
@@ -445,7 +462,8 @@ export interface CardGateTransition {
 
 /** A column as the anonymous share link serves it (`PublicColumnSerializer`,
  *  nested on `BoardPublic.columns`): every `Column` field except `policy`
- *  (#1101). A dedicated interface rather than `Omit<>`, so the
+ *  (#1101), the entry requirements (#1923) and the four staleness fields
+ *  (#2913, security-invariants Rule 10). A dedicated interface rather than `Omit<>`, so the
  *  serializer-ts-parity gate can compare it (the #1296 `PublicSwimlane`
  *  precedent). */
 export interface PublicColumn {

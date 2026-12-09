@@ -906,6 +906,28 @@ class Column(models.Model):
     entry_enforcement = models.CharField(
         max_length=8, choices=EntryEnforcement.choices, null=True, blank=True, default=None,
     )
+    # Per-column staleness (#2913). NULL means "use the board's
+    # staleness_threshold_days", so every existing column keeps today's
+    # behavior with no backfill. Nullable with no default: catalog-only ADD
+    # COLUMN, and an older pod's INSERT stores NULL. The only rule that reads
+    # these is ``boards.services.staleness``; the API validates them in
+    # ``ColumnSerializer`` (no CHECK constraint, no index).
+    staleness_threshold_days = models.PositiveIntegerField(
+        null=True, blank=True, default=None,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
+        help_text=(
+            "Days in this column before a card is considered stale. Empty uses the board's "
+            "threshold. 1 to %d." % MAX_STALENESS_THRESHOLD_DAYS
+        ),
+    )
+    # Cards here never go stale. The stored days are kept while this is on, so
+    # turning it off restores them. ``db_default`` so an older pod's INSERT
+    # mid-rolling-deploy survives (same as ``Board.allow_assignee_override``).
+    never_stale = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Cards in this column never go stale. Any days set above are kept for when this is turned off.",
+    )
 
     class Meta:
         db_table = "columns"

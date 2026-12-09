@@ -55,6 +55,7 @@ from .. import broadcast as _broadcast
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
+from ..services.staleness import parse_staleness_days
 from ..permissions import SITE_ADMIN
 from ..card_sections import board_card_sections, stored_card_sections
 from ..serializers import CardSectionsSchemaSerializer
@@ -1004,6 +1005,23 @@ def _validate_import_board_settings(data):
         if isinstance(off_track, bool) or not isinstance(off_track, int) or not 1 <= off_track <= 1000:
             return None, None, "'health_off_track_cards' must be a whole number from 1 to 1000."
         kwargs["health_off_track_cards"] = off_track
+    # Staleness (#2913, #2973): carried since 1.3; a file without them keeps
+    # the model defaults. The threshold follows the AC-13 rules, as a column
+    # PATCH does, so a file cannot plant 0 or a value past 36500.
+    if data.get("staleness_threshold_days") is not None:
+        from ..services.staleness import StalenessDaysError, parse_staleness_days
+
+        try:
+            kwargs["staleness_threshold_days"] = parse_staleness_days(
+                data["staleness_threshold_days"], allow_empty=False,
+            )
+        except StalenessDaysError as exc:
+            return None, None, f"'staleness_threshold_days': {exc}"
+    warn_pct = data.get("stale_warning_pct")
+    if warn_pct is not None:
+        if isinstance(warn_pct, bool) or not isinstance(warn_pct, int) or not 0 <= warn_pct <= 100:
+            return None, None, "'stale_warning_pct' must be a whole number from 0 to 100."
+        kwargs["stale_warning_pct"] = warn_pct
     for key in ("commitment_column", "swimlane_rollup_field"):
         if data.get(key) is not None:
             if not isinstance(data[key], str):
@@ -1710,6 +1728,17 @@ def _bool_error(value):
     return None if isinstance(value, bool) else "must be true or false"
 
 
+def _staleness_days_error(value):
+    """A column's ``staleness_threshold_days`` (#2913): null, or 1..36500 with the AC-13 messages."""
+    from ..services.staleness import StalenessDaysError, parse_staleness_days
+
+    try:
+        parse_staleness_days(value, allow_empty=True)
+    except StalenessDaysError as exc:
+        return f"is invalid: {exc}"
+    return None
+
+
 def _int_error(value, *, nullable=False):
     """Why *value* is not a storable non-negative integer, or None."""
     if value is None and nullable:
@@ -2026,6 +2055,10 @@ def _validate_json_import_values(data):
         # Entry requirements (#1923), by field and field set name. Additive.
         ("entry_enforcement", _entry_enforcement_error),
         ("entry_requirements", _entry_requirements_error),
+        # Per-column staleness (#2913). Additive: a file without them
+        # imports every column on the board default.
+        ("staleness_threshold_days", _staleness_days_error),
+        ("never_stale", _bool_error),
     )
     swimlane_specs = (
         ("name", _text(_field_max_length(Swimlane, "name"))),
@@ -3302,6 +3335,12 @@ class BoardImportExportMixin:
                     # Already validated by _policy_error; normalized here so
                     # an import stores what a REST write would (#1101).
                     policy=normalize_policy(col.get("policy")),
+                    # #2913: validated by _staleness_days_error; parsed
+                    # again so "14" stores 14 and "" the board default.
+                    staleness_threshold_days=parse_staleness_days(
+                        col.get("staleness_threshold_days"), allow_empty=True,
+                    ),
+                    never_stale=col.get("never_stale", False),
                 )
                 for i, col in enumerate(col_data)
             ])
@@ -4754,6 +4793,8 @@ class BoardImportExportMixin:
                         "health_review_days": drf_serializers.IntegerField(allow_null=True),
                         "health_auto_enabled": drf_serializers.BooleanField(),
                         "health_off_track_cards": drf_serializers.IntegerField(),
+                        "staleness_threshold_days": drf_serializers.IntegerField(),
+                        "stale_warning_pct": drf_serializers.IntegerField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),
@@ -5150,6 +5191,10 @@ class BoardImportExportMixin:
                 "health_review_days": board.health_review_days,
                 "health_auto_enabled": board.health_auto_enabled,
                 "health_off_track_cards": board.health_off_track_cards,
+                # #2913 / #2973. Additive; an older importer ignores them, and
+                # an import of a file without them gets the model defaults.
+                "staleness_threshold_days": board.staleness_threshold_days,
+                "stale_warning_pct": board.stale_warning_pct,
                 "columns": [
                     {
                         "name": col.name,
@@ -5177,6 +5222,9 @@ class BoardImportExportMixin:
                             }
                             for r in col.entry_requirements.all()
                         ],
+                        # Per-column staleness (#2913). Additive.
+                        "staleness_threshold_days": col.staleness_threshold_days,
+                        "never_stale": col.never_stale,
                     }
                     for col in columns
                 ],

@@ -341,3 +341,18 @@ def apply_auto_health_change(board, *, old_auto, old_off_track_cards, old_stalen
         board.refresh_from_db(fields=[
             "computed_health_status", "health_computed_at", "health_computed_counts",
         ])
+
+
+def recompute_after_column_staleness_change(board):
+    """Recompute auto health after a column's staleness setting changed (#2913).
+
+    A column threshold decides "stale" for its cards, so on an auto-health
+    board the stored health would otherwise answer to the old rule until the
+    next card write. Called by the column PATCH and ``ColumnAdmin.save_model``
+    after the save, under the board lock, in the write's transaction. Unlike
+    ``apply_auto_health_change`` the caller sends ``column.updated``, not
+    ``board.updated``, so the compute sends its own board event (deferred to
+    commit). Returns None, doing nothing, when auto health is off
+    (``compute_board_health`` re-reads that under the lock).
+    """
+    return compute_board_health(board.pk)

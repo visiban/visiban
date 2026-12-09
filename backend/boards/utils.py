@@ -69,6 +69,10 @@ def create_template_columns(board, template):
             # raising validator: a malformed provider-supplied policy yields
             # a column with no policy rather than a failed board creation.
             policy=policy_or_none(col.get("policy")),
+            # Per-column staleness (#2913). Same defensive rule as policy: a
+            # malformed value yields the board default, not a failed create.
+            staleness_threshold_days=staleness_days_or_none(col.get("staleness_threshold_days")),
+            never_stale=col.get("never_stale") is True,
         )
         for i, col in enumerate(template.columns_json)
     ])
@@ -344,3 +348,17 @@ def notify_new_mentions(card, actor, old_text: str, new_text: str) -> None:
             Card.objects.filter(pk=fresh_card.pk).update(
                 mentioned_user_ids=list(already_notified | created_ids)
             )
+
+
+def staleness_days_or_none(value):
+    """A template column's ``staleness_threshold_days``, or None when invalid (#2913).
+
+    Template data comes from providers, so a bad value falls back to the board
+    default rather than failing board creation (see ``policy_or_none``).
+    """
+    from .services.staleness import StalenessDaysError, parse_staleness_days
+
+    try:
+        return parse_staleness_days(value, allow_empty=True)
+    except StalenessDaysError:
+        return None
