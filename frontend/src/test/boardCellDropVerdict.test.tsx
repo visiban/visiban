@@ -39,7 +39,7 @@ function renderCell(forecast?: TrippedLimit, getEntryCriteria?: () => string[]) 
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
+      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)} dragOverId={dnd.isOver ? 'cell:10:20' : null}
     />,
   )
 }
@@ -194,7 +194,7 @@ describe('BoardCell entry criteria drop message (#1101)', () => {
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)}
+      forecast={forecast} getEntryCriteria={getEntryCriteria} drag={dragOf(dnd.active)} dragOverId={dnd.isOver ? 'cell:10:20' : null}
     />,
   )
 
@@ -227,7 +227,7 @@ describe('BoardCell populated drop target (#2326, #2320)', () => {
     <BoardCell
       column={column} swimlane={swimlane} cards={cards} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
-      onCardClick={vi.fn()} onCardAdded={vi.fn()} drag={dragOf(dnd.active)}
+      onCardClick={vi.fn()} onCardAdded={vi.fn()} drag={dragOf(dnd.active)} dragOverId={dnd.isOver ? 'cell:10:20' : null}
     />,
   )
 

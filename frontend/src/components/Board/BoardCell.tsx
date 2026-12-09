@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, memo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, memo } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
@@ -103,10 +103,14 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // A split cell's drop targets are its sub-columns (`cell:{col}:{lane}:{index}`),
   // so the cell itself registers no droppable: two nested targets under one
   // pointer would make closestCenter pick either.
-  const { setNodeRef, isOver: isOverSelf } = useDroppable({ id, disabled: split });
+  // The droppable lives in a leaf (DropRegistrar, #2955): useDroppable subscribes to dnd-kit's
+  // context, which includes `over`, so calling it here would re-render every cell on every
+  // target change. The leaf re-renders instead; this cell only reads dragOverId.
+  const [cellNode, setCellNode] = useState<HTMLDivElement | null>(null);
+  const setCellRef = useCallback((el: HTMLDivElement | null) => { cellRef.current = el; setCellNode(el); }, []);
   // No useDndContext here (#2945): it would re-render every cell on every pointer move.
   const active = drag;
-  const isOver = isOverSelf || dragOverId != null;
+  const isOver = dragOverId != null;
   const isDraggingCard = drag != null && drag.cardId != null;
   // Drop verdict (#1150): the strictest limit this drop would trip, if any.
   // The ring and the label below predict the server's answer; the server
@@ -257,7 +261,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
 
   return (
     <div
-      ref={(el) => { cellRef.current = el; setNodeRef(el); }}
+      ref={setCellRef}
       // The card detail sheet anchors to this cell's column edges (#1914), or to the
       // card's sub-column edges when the cell is split into stages (#2540).
       data-board-cell
@@ -304,6 +308,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         isEmptyAddable ? "cursor-pointer hover:border-dashed hover:border-line-strong focus:border-dashed focus:border-line-strong hover:bg-surface-active/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis" : ""
       }`}
     >
+      {/* Renders nothing; registers this cell as a drop target (#2955). A split cell registers its sub-columns instead. */}
+      <DropRegistrar id={id} node={cellNode} disabled={split} />
       {/* Grid overlay shading (#1147) — FIRST child on purpose: it is absolutely
           positioned, so everything below it in this subtree paints on top of the tint
           and stays legible. See GridOverlayLayer for the full ordering rationale. */}
@@ -496,16 +502,32 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
 });
 
 /**
+ * Registers `node` as the droppable `id` and renders nothing (#2955). dnd-kit's useDroppable reads
+ * a context that carries `over`, so whoever calls it re-renders on every target change; confining
+ * it to this leaf keeps that cost off the cell and its cards. The cell and the sub-column read
+ * their over state from the `dragOverId` / `over` props instead, so they re-render only when
+ * they enter or leave it.
+ */
+const DropRegistrar = memo(function DropRegistrar({ id, node, disabled = false }: { id: string; node: HTMLElement | null; disabled?: boolean }) {
+  const { setNodeRef } = useDroppable({ id, disabled });
+  useEffect(() => {
+    setNodeRef(node);
+    return () => setNodeRef(null);
+  }, [node, setNodeRef]);
+  return null;
+});
+
+/**
  * One sub-column of a split cell (#2278): its own drop target, so a drop
  * here sends `gates_passed` = its index through the one Move path. The
  * dashed left edge is the spec's divider between sub-columns.
  */
 function SubColumnDrop({ id, label, name, first, dragging, over, namePill, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; over: boolean; namePill: boolean; children: React.ReactNode }) {
-  const { setNodeRef, isOver: isOverSelf } = useDroppable({ id });
-  const isOver = isOverSelf || over;
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const isOver = over;
   return (
     <div
-      ref={setNodeRef}
+      ref={setNode}
       role="group"
       aria-label={label}
       // The card detail and peek sheets anchor to this sub-column's edges on a split cell (#2540); renaming breaks placement.
@@ -514,6 +536,7 @@ function SubColumnDrop({ id, label, name, first, dragging, over, namePill, child
         dragging && isOver ? "bg-primary/20 outline-dashed outline-1 outline-info" : ""
       }`}
     >
+      <DropRegistrar id={id} node={node} />
       {children}
       {/* Drag pill (#2531): names the sub-column the card would land in. Bottom-anchored so it never covers the entry-criteria or WIP-blocked pills; aria-hidden so keyboard moves do not announce it. */}
       {/* The cell's own drop message (limit verdict or entry criteria) wins: only one pill shows at a time. */}
