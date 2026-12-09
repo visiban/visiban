@@ -4,7 +4,8 @@ drf-spectacular passes a schema *class* through the action's init kwargs, and
 DRF's ``ViewInspector.__set__`` then assigned ``view`` on that class, so every
 decorated action pinned its last view, request and response for the life of the
 process. On ``/boards/{id}/full/`` that was ~107,000 objects that every later
-full garbage collection walked: the nightly load test's ~100ms tail. See
+full garbage collection walked, which made each pause longer and contributed to the nightly
+load test's tail. See
 ``visiban/schema_view_ref.py`` and ``docs/development/nightly-load-test.md``.
 """
 
@@ -109,22 +110,25 @@ class BoardFullDoesNotOutliveItsRequestTests(TestCase):
         # Compared against a baseline, not zero, so a BoardViewSet some other test in
         # this process still holds cannot make this order-dependent.
         gc.collect()
-        before = sum(1 for o in gc.get_objects() if isinstance(o, BoardViewSet))
+        before = sum(1 for o in gc.get_objects() if type(o) is BoardViewSet)
         response = self.client.get(f"/api/v1/boards/{self.board.id}/full/")
         self.assertEqual(response.status_code, 200)
         del response
         gc.collect()
-        after = sum(1 for o in gc.get_objects() if isinstance(o, BoardViewSet))
+        after = sum(1 for o in gc.get_objects() if type(o) is BoardViewSet)
         self.assertEqual(after, before, "a BoardViewSet (and its response) outlived the request")
 
     def test_without_the_patch_a_board_viewset_survives(self):
         # Counterfactual on the real endpoint: proves the test above can fail.
         schema_class = BoardViewSet.full.kwargs["schema"]
+        gc.collect()
+        before = sum(1 for o in gc.get_objects() if type(o) is BoardViewSet)
         schema_view_ref.uninstall()
         try:
             self.assertEqual(self.client.get(f"/api/v1/boards/{self.board.id}/full/").status_code, 200)
             gc.collect()
-            self.assertTrue([o for o in gc.get_objects() if isinstance(o, BoardViewSet)])
+            after = sum(1 for o in gc.get_objects() if type(o) is BoardViewSet)
+            self.assertGreater(after, before)
         finally:
             schema_view_ref.install()
             _unpin(schema_class)

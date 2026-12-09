@@ -20,8 +20,9 @@ it loaded. Nothing frees it until the next request to the same action.
 For ``GET /boards/{id}/full/`` that is about 107,000 objects on the nightly load
 test fixture, alive for the life of the process. They cost memory, and they cost
 time: every full (generation 2) collection on every later request walks them.
-That was the ~100ms tail the nightly load test saw on ``card_search`` and the
-other light scenarios measured after ``board_full`` (#3007, see
+That made every later full collection slower and contributed to the tail the
+nightly load test saw on ``card_search`` and the other light scenarios measured
+after ``board_full``; it was only part of each pause (#3007, see
 ``docs/development/nightly-load-test.md``).
 
 The fix
