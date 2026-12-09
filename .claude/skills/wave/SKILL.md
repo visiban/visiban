@@ -711,6 +711,11 @@ Every agent finishes by, in order:
    backgrounded, the hook prints a `--retry` command to run once it finishes (the implementer
    puts it in its report and does not run it; Step 6 does). The implementer skips `/mr` Step 4's cost-comment check:
    Step 6 posts and checks record 1, because only the orchestrator holds the window end and split.
+   **Word the description clear of follow-up-lint trigger words** (follow-up, deferred, left open,
+   out of scope, not yet fixed, punted) when the prose is technical and promises nothing, e.g. "a deferred
+   constraint" or "a follow-up commit fixes it". Rephrase rather than adding an opt-out marker. A genuine
+   follow-up names an open issue on the same line. This keeps the description safe if a follow-up gate is
+   added to this project or a contributor's pipeline enforces one.
 7. Include `Closes #NNN` in the MR description, the `completeness-check`
    `## Requirements` table, and a `## Gates` section with one
    `gate: <name> — <N> findings (<model>; blocking <k>)` line per gate run, `<k>` being the
