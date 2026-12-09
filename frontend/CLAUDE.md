@@ -271,7 +271,7 @@ Badges, status and empty states, banners, callouts, truncation and loading cues.
 - **Badges and labels** — Read before adding or editing any pill, badge, chip or label: shapes, tokens and wording, including the webhook status pill family. → `frontend/ui-conventions/status-and-feedback.md`
 - **Capped lists say so (#2254, #2339)** — A server-capped list says so in a muted line above the list, with the total count. → `frontend/ui-conventions/status-and-feedback.md`
 - **Truncation inside nested flex chips** — Every truncating span inside a nested `inline-flex` chip gets an explicit `min-w-0`. → `frontend/ui-conventions/status-and-feedback.md`
-- **Status icons: one SVG set, no text glyphs (#2932)** — `⛔` / `⚠` / `✓` are never text: use `BlockedIcon`, `WarningIcon`, `CheckIcon` from `components/Common/StatusIcons.tsx`. → `frontend/ui-conventions/status-and-feedback.md`
+- **Status icons: one SVG set, no text glyphs (#2932)** — `⛔` / `⚠` / `✓` / `ℹ` / `🔒` are never text: use `BlockedIcon`, `WarningIcon`, `CheckIcon`, `InfoIcon`, `LockIcon` from `components/Common/StatusIcons.tsx`. → `frontend/ui-conventions/status-and-feedback.md`
 - **Decorative glyphs (#2012)** — A decorative glyph in its own element is `aria-hidden="true"`. → `frontend/ui-conventions/status-and-feedback.md`
 - **Security notices** — Security notices ignore email opt-in and say so in their footer. → `frontend/ui-conventions/status-and-feedback.md`
 - **Inline status messages** — Read before writing any inline error, success, refusal or status text: wording, placement and roles. → `frontend/ui-conventions/status-and-feedback.md`
