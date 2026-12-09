@@ -16,10 +16,11 @@ const vectors = JSON.parse(
 }
 
 const parse = (v: string): Exact => parseExact(v) as Exact
+const parseAll = (values: string[]): Exact[] => values.map((v) => parse(v))
 
 describe('exactNumber golden vectors (#3016)', () => {
   it.each(vectors.sum)('sums $values', ({ values, expected }) => {
-    expect(toPlainExact(sumExact(values.map(parse)) as Exact)).toBe(expected)
+    expect(toPlainExact(sumExact(parseAll(values)) as Exact)).toBe(expected)
   })
 
   it.each(vectors.round)('rounds $value to $places', ({ value, places, expected }) => {
@@ -35,7 +36,7 @@ describe('exactNumber golden vectors (#3016)', () => {
   )
 
   it.each(vectors.average)('averages $values', ({ values, expected }) => {
-    const sum = sumExact(values.map(parse)) as Exact
+    const sum = sumExact(parseAll(values)) as Exact
     const avg = divideExact(sum, values.length, Math.min(sum.scale + 2, 10))
     expect(toPlainExact(avg)).toBe(expected)
   })
