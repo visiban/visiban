@@ -970,6 +970,27 @@ class McpCorsTests(McpTestCase):
         # allowed origin whose browser needs the real headers to read it.
         self.assertEqual(response.headers.get("vary"), "Origin")
 
+    def test_wildcard_allowlist_entry_is_not_honored(self):
+        """``CORS_ALLOWED_ORIGINS=["*"]`` is exact-match only, never a wildcard.
+
+        ``_cors_allowed_origin`` compares the Origin string to each entry
+        verbatim, so a "*" entry must not admit an arbitrary origin.
+        """
+        from django.test import override_settings
+
+        with override_settings(CORS_ALLOWED_ORIGINS=["*"]):
+            response = self._options("http://evil.example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("access-control-allow-origin", response.headers)
+        self.assertEqual(response.headers.get("vary"), "Origin")
+
+    def test_null_origin_is_treated_as_disallowed(self):
+        """``Origin: null`` (sandboxed iframe, file://) is not in the allowlist."""
+        response = self._options("null")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("access-control-allow-origin", response.headers)
+        self.assertEqual(response.headers.get("vary"), "Origin")
+
     def test_preflight_does_not_require_authentication(self):
         """A CORS preflight carries no Authorization header by design.
 
