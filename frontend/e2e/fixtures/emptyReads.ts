@@ -37,6 +37,9 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   [api('boards/\\d+/columns/'), []],
   [api('boards/\\d+/movements/'), { results: [], count: 0, offset: 0, page_size: 50 }],
   [api('boards/\\d+/export-history/'), EMPTY_PAGE],
+  // Swimlane values (#1851): BoardView always reads the definitions. With none, it never reads
+  // `computed-values/results/`, so that read has no default: a spec that defines values mocks both.
+  [api('boards/\\d+/computed-values/'), []],
   [api('boards/\\d+/metrics/parents/'), { term: null, term_plural: null, parents: [] }],
   [
     api('boards/\\d+/children-view/'),
