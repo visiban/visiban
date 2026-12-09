@@ -106,12 +106,16 @@ class BoardFullDoesNotOutliveItsRequestTests(TestCase):
         self.client.force_authenticate(self.user)
 
     def test_no_board_viewset_survives_the_request(self):
+        # Compared against a baseline, not zero, so a BoardViewSet some other test in
+        # this process still holds cannot make this order-dependent.
+        gc.collect()
+        before = sum(1 for o in gc.get_objects() if isinstance(o, BoardViewSet))
         response = self.client.get(f"/api/v1/boards/{self.board.id}/full/")
         self.assertEqual(response.status_code, 200)
         del response
         gc.collect()
-        alive = [o for o in gc.get_objects() if isinstance(o, BoardViewSet)]
-        self.assertEqual(alive, [], "a BoardViewSet (and its response) outlived the request")
+        after = sum(1 for o in gc.get_objects() if isinstance(o, BoardViewSet))
+        self.assertEqual(after, before, "a BoardViewSet (and its response) outlived the request")
 
     def test_without_the_patch_a_board_viewset_survives(self):
         # Counterfactual on the real endpoint: proves the test above can fail.
