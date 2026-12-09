@@ -340,6 +340,35 @@ describe('BoardView — swimlane values (#1851)', () => {
     expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '2')
   })
 
+  describe('lane fields yield first on a wide board', () => {
+    // jsdom lays nothing out, so clientWidth is 0 and K sits at its floor of two, where taking a slot
+    // per value changes nothing. At 1960px the board fits six band slots (bandSlotsFor).
+    let restore: PropertyDescriptor | undefined
+    beforeEach(() => {
+      restore = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get(this: HTMLElement) { return this.hasAttribute('data-board-scroll') ? 1960 : 0 },
+      })
+    })
+    afterEach(() => { if (restore) Object.defineProperty(HTMLElement.prototype, 'clientWidth', restore) })
+
+    it('gives the lane fields all six slots when the board has no values', async () => {
+      cv.list.mockResolvedValue([])
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await waitFor(() => expect(cv.list).toHaveBeenCalled())
+      await waitFor(() => expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '6'))
+    })
+
+    it('takes one slot from the lane fields for each visible value', async () => {
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('870'))
+      expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '5')
+    })
+  })
+
   it('re-reads the values when a card event arrives, and underlines the changed number', async () => {
     mockBoardContextValue = makeContext({ board: twoCards() })
     render(<BoardView />)
