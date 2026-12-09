@@ -20,7 +20,7 @@ import {
   DISCARD_ESCAPE_PRIORITY, ENTRY_MODE_LABEL, SAVE_CONFIRM_ESCAPE_PRIORITY, ENTRY_REQUIREMENTS_CAP, MARKER, MODE_HELP, NEEDS_OPERAND, NUMBER_COMPARISONS,
   OPERATOR_LABEL, laneSuffix, operatorsFor, sameDraft, saveErrorMessage, seed, toWrite, validateDraft, type Draft, type Row,
 } from "../../utils/entryRequirementsEditor";
-import { EntryModeGlyph, WarningIcon, BlockedIcon, CheckIcon } from "../Common/StatusIcons";
+import { EntryModeGlyph, WarningIcon, BlockedIcon, CheckIcon, LockIcon } from "../Common/StatusIcons";
 
 interface Props {
   columns: Column[];
@@ -324,7 +324,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                 onKeyDown={(e) => onStripKey(e, i)}
                 className={`shrink-0 flex items-center gap-2 px-2 py-1 min-h-11 rounded-lg border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${checked ? "border-2 border-primary-emphasis bg-primary-emphasis/10" : "px-[calc(0.5rem+1px)] border-line-strong hover:bg-surface-hover/40"}`}
               >
-                <span aria-hidden="true" className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 ${MARKER[mode].cls}`}><EntryModeGlyph mode={mode} glyph={MARKER[mode].glyph} size={16} /></span>
+                <span aria-hidden="true" className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 ${MARKER[mode].cls}`}><EntryModeGlyph mode={mode} size={16} /></span>
                 <span className="text-sm text-fg whitespace-nowrap">{col.name}</span>
                 <span className="text-xs text-fg-tertiary whitespace-nowrap">{summary(col)}</span>
               </button>
@@ -333,7 +333,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
         </div>
         <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 bottom-2 w-6 bg-gradient-to-l from-surface" />
       </div>
-      <p className="text-xs text-fg-tertiary mb-3">○ Off · <WarningIcon size={12} /> Warn · 🔒 Block · <BlockedIcon size={12} /> Hard</p>
+      <p className="text-xs text-fg-tertiary mb-3">○ Off · <WarningIcon size={12} /> Warn · <LockIcon size={12} /> Block · <BlockedIcon size={12} /> Hard</p>
 
       {pendingSwitch !== null && (
         <div className="mb-3">
@@ -498,7 +498,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                   className={`flex items-start gap-2 rounded-lg border cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-emphasis ${draft.mode === m ? "border-2 px-3 py-2 border-primary-emphasis bg-primary-emphasis/10" : "px-[calc(0.75rem+1px)] py-[calc(0.5rem+1px)] border-line-strong hover:bg-surface-hover/40"} ${modesDisabled ? "opacity-60 cursor-not-allowed" : ""}`}
                 >
                   <input type="radio" className="sr-only" name={`${idBase}-mode`} value={m} checked={draft.mode === m} onChange={() => edit({ ...draft, mode: m })} />
-                  <span aria-hidden="true" className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 ${MARKER[m].cls}`}><EntryModeGlyph mode={m} glyph={MARKER[m].glyph} size={12} /></span>
+                  <span aria-hidden="true" className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 ${MARKER[m].cls}`}><EntryModeGlyph mode={m} size={12} /></span>
                   <span>
                     <span className="block text-sm text-fg font-medium">{ENTRY_MODE_LABEL[m]}</span>
                     <span className="block text-xs text-fg-tertiary mt-0.5">{MODE_HELP[m]}</span>

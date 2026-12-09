@@ -124,7 +124,7 @@ describe('column header', () => {
     expect(screen.getByTestId('column-entry-unmet').className).toContain('text-warning-on-tint')
     const line = screen.getByTestId('column-entry-line')
     expect(line).toHaveAttribute('data-entry-mode', 'block')
-    expect(line.textContent).toContain('🔒')
+    expect(line.querySelector('[data-status-icon="lock"]')).not.toBeNull()
     const stats = screen.getByTestId('column-stats')
     expect(stats).toHaveTextContent('Entry requirements: Block, every swimlane')
     expect(screen.getByTestId('column-stat-sentence')).toHaveTextContent("2 cards don't meet entry requirements")
@@ -152,11 +152,10 @@ describe('column header', () => {
     expect(screen.getByTestId('column-entry-line')).toBeInTheDocument()
   })
 
-  it.each([['warn', 'warning'], ['block', '🔒'], ['hard', 'blocked']] as const)('collapsed strip shows the %s glyph %s (ux-review)', (mode, glyph) => {
+  it.each([['warn', 'warning'], ['block', 'lock'], ['hard', 'blocked']] as const)('collapsed strip shows the %s glyph %s (ux-review)', (mode, glyph) => {
     renderHeader({ collapsed: true, column: proposal({ entry_enforcement: mode }) })
     const mark = screen.getByTestId('collapsed-entry-glyph')
-    if (mode === 'block') expect(mark).toHaveTextContent(glyph)
-    else expect(mark.querySelector(`[data-status-icon="${glyph}"]`)).not.toBeNull()
+    expect(mark.querySelector(`[data-status-icon="${glyph}"]`)).not.toBeNull()
   })
 
   it('#2926 — the stats never truncate or wrap: the name gives way in a narrow column', () => {

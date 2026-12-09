@@ -20,11 +20,11 @@ export const MODE_HELP: Record<EntryEnforcement, string> = {
   hard: "No override for any role.",
 };
 /** Mode is told by shape, glyph and color together (ux-design rule 2). */
-export const MARKER: Record<EntryEnforcement | "off", { glyph: string; cls: string }> = {
-  off: { glyph: "", cls: "border-2 border-line-strong" },
-  warn: { glyph: "", cls: "border-2 border-dashed border-warning text-warning-on-tint" },
-  block: { glyph: "🔒", cls: "bg-warning-bg border border-warning text-warning-on-tint" },
-  hard: { glyph: "", cls: "bg-danger-bg border border-danger text-danger" },
+export const MARKER: Record<EntryEnforcement | "off", { cls: string }> = {
+  off: { cls: "border-2 border-line-strong" },
+  warn: { cls: "border-2 border-dashed border-warning text-warning-on-tint" },
+  block: { cls: "bg-warning-bg border border-warning text-warning-on-tint" },
+  hard: { cls: "bg-danger-bg border border-danger text-danger" },
 };
 
 export const OPERATOR_LABEL: Record<EntryRequirementOperator, string> = {

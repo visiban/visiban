@@ -427,7 +427,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         ) : overWip || overWeight ? (
           <span aria-hidden="true" className="text-warning-on-tint pointer-events-none"><WarningIcon size={12} /></span>
         ) : entryLine ? (
-          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}><EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} /></span>
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-4 pointer-events-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}><EntryModeGlyph mode={entryLine.mode} size={12} /></span>
         ) : atWipLimit ? (
           <span aria-hidden="true" data-testid="collapsed-at-limit-glyph" className="text-xs leading-4 text-fg-secondary pointer-events-none">=</span>
         ) : null}
@@ -610,7 +610,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 data-entry-mode={entryLine.mode}
                 className={`relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`}
               >
-                <EntryModeGlyph mode={entryLine.mode} glyph={MARKER[entryLine.mode].glyph} size={12} />
+                <EntryModeGlyph mode={entryLine.mode} size={12} />
                 {entryUnmet > 0 && (
                   <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-[9px] font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
                 )}

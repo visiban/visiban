@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { BlockedIcon, CheckIcon, EntryModeGlyph, LimitMark, WarningIcon } from '../components/Common/StatusIcons'
+import { BlockedIcon, CheckIcon, EntryModeGlyph, InfoIcon, LimitMark, LockIcon, WarningIcon } from '../components/Common/StatusIcons'
 
 // #2932: the status marks are SVG components, never ⛔ / ⚠ / ✓ text glyphs (font and OS dependent).
 
@@ -29,11 +29,25 @@ describe('StatusIcons', () => {
     expect(container.querySelector('[data-status-icon="warning"]')).not.toBeNull()
   })
 
-  it('EntryModeGlyph draws SVG for warn and hard and passes the block padlock through', () => {
-    const { container } = render(<><EntryModeGlyph mode="warn" /><EntryModeGlyph mode="hard" /><EntryModeGlyph mode="block" glyph="🔒" /></>)
+  it('EntryModeGlyph draws SVG for warn, block and hard and nothing for off', () => {
+    const { container } = render(<><EntryModeGlyph mode="warn" /><EntryModeGlyph mode="hard" /><EntryModeGlyph mode="block" /><EntryModeGlyph mode="off" /></>)
     expect(container.querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(container.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(container.textContent).toBe('🔒')
+    expect(container.querySelector('[data-status-icon="lock"]')).not.toBeNull()
+    expect(container.querySelectorAll('svg')).toHaveLength(3)
+    expect(container.textContent).toBe('')
+  })
+
+  it('LockIcon and InfoIcon (#2998) are decorative, sized 16 or 12, and nameable', () => {
+    const { container } = render(<><LockIcon /><InfoIcon size={12} /></>)
+    const svgs = container.querySelectorAll('svg')
+    svgs.forEach((s) => expect(s).toHaveAttribute('aria-hidden', 'true'))
+    expect(svgs[0]).toHaveAttribute('data-status-icon', 'lock')
+    expect(svgs[0]).toHaveClass('w-4', 'h-4')
+    expect(svgs[1]).toHaveAttribute('data-status-icon', 'info')
+    expect(svgs[1]).toHaveClass('w-3', 'h-3')
+    render(<LockIcon label="Locked" />)
+    expect(screen.getByRole('img', { name: 'Locked' })).toBeInTheDocument()
   })
 })
 
@@ -50,26 +64,26 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-// U+26A0 (9888), U+26D4 (9940) and U+2713 (10003), written as the character itself or as a JS escape
+// U+26A0 (9888), U+26D4 (9940), U+2713 (10003), plus the literal ℹ and 🔒 (#2998), written as the character itself or as a JS escape
 // (`\u26A0`, `\u{26D4}`), an HTML entity (`&#x26A0;`, `&#9940;`, `&check;`) or a `fromCharCode`/`fromCodePoint` call.
 const GLYPH_RE =
-  /[⛔⚠✓]|\\u\{?0*(?:26a0|26d4|2713)\}?|&#x0*(?:26a0|26d4|2713);?|&#0*(?:9888|9940|10003);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713)|9888|9940|10003)\b/i
+  /[⛔⚠✓ℹ]|🔒|\\u\{?0*(?:26a0|26d4|2713)\}?|&#x0*(?:26a0|26d4|2713);?|&#0*(?:9888|9940|10003);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713)|9888|9940|10003)\b/i
 
 describe('the glyph matcher', () => {
   it.each([
-    '⛔', '⚠', '✓', '"\\u26A0"', '"\\u{26D4}"', '"\\u2713"', '&#x26A0;', '&#X2713;', '&#9888;', '&#10003;', '&#9940;',
+    '⛔', '⚠', '✓', 'ℹ', '🔒', '"\\u26A0"', '"\\u{26D4}"', '"\\u2713"', '&#x26A0;', '&#X2713;', '&#9888;', '&#10003;', '&#9940;',
     '&check;', 'String.fromCharCode(0x2713)', 'String.fromCodePoint(0x26D4)', 'String.fromCharCode(9888)',
   ])('catches %s', (sample) => {
     expect(GLYPH_RE.test(sample)).toBe(true)
   })
 
   it('leaves ordinary text and other code points alone', () => {
-    for (const ok of ['Checklist 3/7', '&#x41;', '&amp;', '\\u0041', 'String.fromCharCode(65)', '&#99999;']) expect(GLYPH_RE.test(ok)).toBe(false)
+    for (const ok of ['📅', '🔓', 'Checklist 3/7', '&#x41;', '&amp;', '\\u0041', 'String.fromCharCode(65)', '&#99999;']) expect(GLYPH_RE.test(ok)).toBe(false)
   })
 })
 
 describe('no status-glyph literals in UI chrome (#2932)', () => {
-  it('has no ⛔ ⚠ ✓ in a non-test .tsx outside comments and the allowlist', () => {
+  it('has no ⛔ ⚠ ✓ ℹ 🔒 in a non-test .tsx outside comments and the allowlist', () => {
     const offenders: string[] = []
     for (const file of walk('src')) {
       if (ALLOWLIST[file]) continue
