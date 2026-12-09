@@ -21,6 +21,10 @@ class BoardsConfig(AppConfig):
 
         related_fields.install()  # #2872: 1e999 in any related pk field -> 400
 
+        from visiban import schema_view_ref
+
+        schema_view_ref.install()  # #3007: @extend_schema actions kept their last response alive
+
         # Process-wide DB plumbing, hooked here because the project package has
         # no AppConfig of its own. It must run before the first query loads a
         # timestamptz value, and ready() runs before any request or command
