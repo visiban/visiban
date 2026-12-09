@@ -191,11 +191,11 @@ export function customFieldSearchIds(cards: readonly Card[], search: string, ctx
  * `serverIds` itself when no field-only match adds anything.
  */
 export function unionSearchIds(
-  serverIds: ReadonlySet<number> | null,
+  serverIds: Set<number> | null,
   cards: readonly Card[],
   search: string,
   ctx: CustomFieldSearchContext,
-): ReadonlySet<number> | null {
+): Set<number> | null {
   if (serverIds === null) return null;
   const cfIds = customFieldSearchIds(cards, search, ctx);
   return cfIds.length > 0 ? new Set([...serverIds, ...cfIds]) : serverIds;
