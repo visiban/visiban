@@ -137,6 +137,11 @@ export interface CustomFieldSearchContext {
   userDateFormat: string;
 }
 
+/** The id -> definition map `cardMatchesCustomFieldSearch` looks fields up in (#1849). */
+export function customFieldDefsById(ctx: CustomFieldSearchContext): ReadonlyMap<number, CustomFieldDefinition> {
+  return new Map(ctx.definitions.map((d) => [d.id, d]));
+}
+
 /**
  * Whether any of the card's custom-field values contains `search` (#1849), matched
  * against what the viewer sees: dropdown choice text, each multi-select entry on its
@@ -147,10 +152,16 @@ export interface CustomFieldSearchContext {
  * value (deleted field) never matches, and a value that no longer parses for its
  * field's type is matched as its raw text, as the display falls back to it.
  */
-export function cardMatchesCustomFieldSearch(card: Card, search: string, ctx: CustomFieldSearchContext): boolean {
+export function cardMatchesCustomFieldSearch(
+  card: Card,
+  search: string,
+  ctx: CustomFieldSearchContext,
+  // Prebuilt id -> definition map: callers that test many cards build it once
+  // (customFieldDefsById) instead of paying for a new Map per card.
+  byId: ReadonlyMap<number, CustomFieldDefinition> = customFieldDefsById(ctx),
+): boolean {
   const q = search.trim().toLowerCase();
   if (q === "") return false;
-  const byId = new Map(ctx.definitions.map((d) => [d.id, d]));
   for (const row of card.custom_field_values) {
     const def = byId.get(row.field_definition);
     if (!def || def.field_type === "checkbox" || row.value === "") continue;
@@ -168,7 +179,26 @@ export function cardMatchesCustomFieldSearch(card: Card, search: string, ctx: Cu
 /** Ids of the cards whose custom-field values match `search` (#1849). */
 export function customFieldSearchIds(cards: readonly Card[], search: string, ctx: CustomFieldSearchContext): number[] {
   if (search.trim() === "") return [];
-  return cards.filter((c) => cardMatchesCustomFieldSearch(c, search, ctx)).map((c) => c.id);
+  const byId = customFieldDefsById(ctx);
+  return cards.filter((c) => cardMatchesCustomFieldSearch(c, search, ctx, byId)).map((c) => c.id);
+}
+
+/**
+ * The card ids the board's search shows (#1849): the server's title/description matches
+ * plus cards matched only by a custom-field value (client-side, from the loaded cards).
+ * `serverIds` null means no server result (empty query or search error): null comes back,
+ * and `filterCards` then matches custom-field values itself via its context. Returns
+ * `serverIds` itself when no field-only match adds anything.
+ */
+export function unionSearchIds(
+  serverIds: ReadonlySet<number> | null,
+  cards: readonly Card[],
+  search: string,
+  ctx: CustomFieldSearchContext,
+): ReadonlySet<number> | null {
+  if (serverIds === null) return null;
+  const cfIds = customFieldSearchIds(cards, search, ctx);
+  return cfIds.length > 0 ? new Set([...serverIds, ...cfIds]) : serverIds;
 }
 
 /**
@@ -220,6 +250,7 @@ export function filterCards(
   );
 
   const searchResultSet = searchResults != null ? new Set(searchResults) : null;
+  const searchDefsById = customFieldSearch ? customFieldDefsById(customFieldSearch) : undefined;
 
   const dimensionContext: DimensionFilterContext | undefined =
     stageContext && dimensionClock ? { definitions: stageContext.definitions, swimlanes: stageContext.swimlanes, ...dimensionClock } : undefined;
@@ -233,7 +264,7 @@ export function filterCards(
       if (searchResultSet === null && filters.search) {
         if (
           !cardMatchesSearch(card, filters.search) &&
-          !(customFieldSearch && cardMatchesCustomFieldSearch(card, filters.search, customFieldSearch))
+          !(customFieldSearch && cardMatchesCustomFieldSearch(card, filters.search, customFieldSearch, searchDefsById))
         ) {
           return false;
         }

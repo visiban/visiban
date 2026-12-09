@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardMatchesCustomFieldSearch, customFieldSearchIds, filterCards } from "../utils/filterCards";
+import { cardMatchesCustomFieldSearch, customFieldSearchIds, filterCards, unionSearchIds } from "../utils/filterCards";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
 import type { Card, CustomFieldDefinition, CustomFieldType } from "../types";
 
@@ -117,5 +117,40 @@ describe("customFieldSearchIds and filterCards (#1849)", () => {
   it("client search ignores custom fields without the context", () => {
     const filters = { ...EMPTY_FILTER, search: "initech" };
     expect(filterCards(cards, filters)).toEqual([2]);
+  });
+});
+
+describe("unionSearchIds (#1849)", () => {
+  const defs = [def(1, "text")];
+  const cards = [
+    makeCard(1, [{ field_definition: 1, value: "Initech" }]),
+    makeCard(2, [], "Initech launch"),
+    makeCard(3, []),
+  ];
+
+  it("adds a field-only match to the server ids", () => {
+    const out = unionSearchIds(new Set([2]), cards, "initech", ctx(defs));
+    expect([...(out ?? [])].sort()).toEqual([1, 2]);
+  });
+
+  it("does not add a card that matches nothing", () => {
+    const out = unionSearchIds(new Set([2]), cards, "initech", ctx(defs));
+    expect(out?.has(3)).toBe(false);
+  });
+
+  it("returns the server set itself when no field value matches", () => {
+    const server = new Set([2]);
+    expect(unionSearchIds(server, cards, "launch", ctx(defs))).toBe(server);
+  });
+
+  it("returns null when the server search is absent or errored, so filterCards matches fields itself", () => {
+    expect(unionSearchIds(null, cards, "initech", ctx(defs))).toBeNull();
+    const filters = { ...EMPTY_FILTER, search: "initech" };
+    expect(filterCards(cards, filters, null, undefined, undefined, undefined, undefined, undefined, undefined, ctx(defs))).toEqual([1, 2]);
+  });
+
+  it("adds nothing for an empty search", () => {
+    const server = new Set([2]);
+    expect(unionSearchIds(server, cards, "", ctx(defs))).toBe(server);
   });
 });

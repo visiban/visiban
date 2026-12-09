@@ -169,7 +169,7 @@ import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
-import { customFieldSearchIds, filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
+import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
@@ -3128,8 +3128,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #1849 — the server search sees title and description only; custom-field value
     // matches are added client-side, from the cards already loaded.
     const cfCtx = { definitions: board.custom_field_definitions, userDateFormat };
-    const cfIds = searchMatchIds !== null ? customFieldSearchIds(board.cards, filters.search, cfCtx) : [];
-    const searchIds = searchMatchIds !== null && cfIds.length > 0 ? new Set([...searchMatchIds, ...cfIds]) : searchMatchIds;
+    const searchIds = unionSearchIds(searchMatchIds, board.cards, filters.search, cfCtx);
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
