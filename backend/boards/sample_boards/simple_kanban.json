@@ -338,6 +338,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -363,6 +364,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {
         "Next": "violet",
         "Sprint 41": "slate",
@@ -394,6 +396,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -414,6 +417,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -434,6 +438,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -454,6 +459,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -477,6 +483,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -492,6 +499,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -507,6 +515,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -522,6 +531,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     }

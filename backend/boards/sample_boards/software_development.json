@@ -316,6 +316,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -341,6 +342,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {
         "Bug": "red",
         "Chore": "slate",
@@ -371,6 +373,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -395,6 +398,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -415,6 +419,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -435,6 +440,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -455,6 +461,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "threshold_direction": "",
       "threshold_warn": null,
@@ -478,6 +485,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -493,6 +501,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -508,6 +517,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     },
@@ -523,6 +533,7 @@
       "number_prefix": "",
       "number_suffix": "",
       "number_decimals": null,
+      "number_style": "plain",
       "choice_colors": {},
       "band_visibility": null
     }

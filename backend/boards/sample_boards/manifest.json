@@ -13,7 +13,7 @@
     ],
     "file": "software_development.json",
     "order": 1,
-    "sha256": "ccf50cda68987a7ea84b135a28e81918835453f96614d7f5e183ed42588ed110",
+    "sha256": "3e2c1cd0cecc3693ec8e7e2bf00ce88c79a06a6b32df589f62f65c8691aad8c6",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -49,7 +49,7 @@
     ],
     "file": "simple_kanban.json",
     "order": 3,
-    "sha256": "56549adb909934f8823fdcf25f85acb665657fe7f0412f3fa820432d1e0f5d3c",
+    "sha256": "c99e0f5fe1c9086f385b8859e1b68de7fe617af5e85b022493f8866973f3dd06",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   },
@@ -211,7 +211,7 @@
     ],
     "file": "legal_compliance.json",
     "order": 12,
-    "sha256": "803d70160943625ac155dff71c4cbc590cb4e2d445cf5ea4769a67ab84ec0907",
+    "sha256": "f72d21a73ce4af9110d450736b434dfaef96589ce18ddbb2f613aba364d20fcf",
     "schema_version": 2,
     "date_anchor": "2026-03-15"
   }
