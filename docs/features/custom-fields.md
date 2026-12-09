@@ -173,9 +173,9 @@ Every number the board shows is computed with decimal arithmetic, not floating p
 - **Sums:** `0.1 + 0.2` is `0.3`; with Decimals set to 2 it shows `0.30`. Values stored as `1.50`, `+5` or `1e3` add as the numbers they are.
 - **Rounding:** half away from zero at the field's Decimals: `1.005` shows `1.01` and `-2.5` at 0 places shows `-3`. A value that rounds to zero has no sign (`-0.004` shows `0.00`).
 - **Averages:** with Decimals empty, an average shows up to 2 places; with Decimals set, it shows one more place than the field, at most 2. The average is rounded once, at display, from the exact value.
-- **Very large numbers:** digits beyond 2^53 (about 9 quadrillion) are no longer rounded. The stored value keeps every digit.
-- **Plain forms only:** a number counts when it is a plain decimal (`1.50`, `+5`, `1e3`). Text such as `0x10` is shown as typed and is left out of sums, and values outside the server's range (magnitude 10^15 or more, or a nonzero value under 10^-30) are left out as well.
-- **Sorted lane value:** the value on a swimlane band while a lane sort is on is now summed exactly and always grouped in US format (`1,234.5`), whatever the browser's locale.
+- **Very large numbers:** digits beyond 2^53 (about 9 quadrillion) are no longer rounded in a single value shown with Decimals set, in the swimlane rollup, or in the lane sort and its sorted value. [Computed values](computed-values.md) are the exception: the server returns them as a JSON number and the settings preview adds them as a browser number, so a total beyond 2^53 can still show rounded digits there (ten values of `900719925474099.3` show `9007199254740992`). The stored value always keeps every digit.
+- **Plain forms only:** a number counts when it is a plain decimal (`1.50`, `+5`, `1e3`). Text such as `0x10` is shown as typed and is left out of sums. The swimlane rollup and the lane sort add any size of number and leave out only a value beyond the browser's number range (such as `1e400`), as before. Computed values leave out values outside the server's range (magnitude 10^15 or more, or a nonzero value under 10^-30), as the server does.
+- **Sorted lane value:** the value on a swimlane band while a lane sort is on is summed exactly and still shows at most 3 decimal places, but is now always grouped in US format (`1,234.5`) instead of the browser's locale.
 - **No server change:** the API returns the same computed values as before; only how the client adds and rounds them changed.
 
 ### Threshold marking

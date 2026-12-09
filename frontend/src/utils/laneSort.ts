@@ -12,7 +12,7 @@ import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, Swiml
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
-import { formatGroupedExact, parseBoundedExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
+import { compareExact, formatGroupedExact, negateExact, parseExact, parseFiniteExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>`, `sum:<card number field id>`. */
 export type LaneSortKey = string;
@@ -164,8 +164,12 @@ export interface LaneSortContext {
   shownCardIds: ReadonlySet<number> | null;
 }
 
-/** A comparable value, ordered ascending in the option's default direction; null = no value. */
-type Rank = number | string | null;
+/**
+ * A comparable value, ordered ascending in the option's default direction;
+ * null = no value. A Sum ranks as an exact decimal (#3016), so two sums past
+ * 2^53 that differ in the last digit never tie.
+ */
+type Rank = number | string | Exact | null;
 
 const HEALTH_RANK: Record<HealthStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
 
@@ -185,6 +189,8 @@ function laneFieldRaw(lane: Swimlane, fieldId: number): string | null {
  * Card count and Sum read the shown cards while a card filter is on (owner
  * decision 2026-11-27), so the order always matches the totals on the band;
  * WIP usage always reads the whole lane, as the band's WIP line does.
+ * Sum is the exact decimal sum as plain text (`"9007199254740994"`), never a
+ * float (#3016).
  */
 export function laneSortValue(lane: Swimlane, opt: LaneSortOption, ctx: LaneSortContext): number | string | null {
   switch (opt.kind) {
@@ -196,14 +202,15 @@ export function laneSortValue(lane: Swimlane, opt: LaneSortOption, ctx: LaneSort
     }
     case "sum": {
       const fieldId = Number(opt.key.slice(4));
-      // Exact decimal sum with the roll-up's strict parsing (#3016).
+      // Exact decimal sum with the roll-up's strict parsing and no magnitude
+      // bound (#3016), as plain text so digits past 2^53 survive.
       const values: Exact[] = [];
       for (const c of cardsInLane(lane, ctx)) {
-        const exact = parseBoundedExact(c.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? "");
+        const exact = parseFiniteExact(c.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? "");
         if (exact) values.push(exact);
       }
       const sum = sumExact(values);
-      return sum ? Number(toPlainExact(sum)) : null;
+      return sum ? toPlainExact(sum) : null;
     }
     default:
       if (opt.key === "name") return lane.name;
@@ -218,7 +225,8 @@ function rankOf(lane: Swimlane, opt: LaneSortOption, ctx: LaneSortContext): Rank
     case "text": return String(v);
     case "health": return HEALTH_RANK[v as HealthStatus] ?? null;
     // Biggest on top by default: negate so ascending puts it first.
-    case "count": case "wip": case "sum": return -(v as number);
+    case "count": case "wip": return -(v as number);
+    case "sum": { const e = parseExact(String(v)); return e ? negateExact(e) : null; }
     case "number": { const n = Number(v); return Number.isFinite(n) ? -n : null; }
     case "date": { const t = Date.parse(String(v)); return Number.isFinite(t) ? -t : null; }
     case "checkbox": return v === "true" ? 0 : v === "false" ? 1 : null;
@@ -233,6 +241,7 @@ function rankOf(lane: Swimlane, opt: LaneSortOption, ctx: LaneSortContext): Rank
 
 function cmpRank(a: Rank, b: Rank): number {
   if (typeof a === "string" && typeof b === "string") return collator.compare(a, b);
+  if (typeof a === "object" && typeof b === "object" && a !== null && b !== null) return compareExact(a, b);
   return (a as number) - (b as number);
 }
 
@@ -361,7 +370,9 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
   if (opt.kind === "sum") {
     if (band?.valueKeysShown?.has(opt.key)) return null;
     const v = laneSortValue(lane, opt, ctx);
-    return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${formatGroupedExact(String(v), 10)}`;
+    // At most 3 places, half away from zero, like the toLocaleString() it
+    // replaced, but en-US for everyone and exact past 2^53 (#3016).
+    return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${formatGroupedExact(String(v), 3)}`;
   }
   if (!band) return null;
   if (opt.kind === "health") {

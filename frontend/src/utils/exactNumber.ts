@@ -39,19 +39,52 @@ function rescale(a: Exact, scale: number): bigint {
   return a.units * 10n ** BigInt(scale - a.scale);
 }
 
+/** The power of ten of the leading digit: 1234.5 -> 3, 0.004 -> -3. Zero -> 0. */
+function adjustedExponent(a: Exact): number {
+  if (a.units === 0n) return 0;
+  const digits = (a.units < 0n ? -a.units : a.units).toString().length;
+  return digits - 1 - a.scale;
+}
+
+/**
+ * `parseExact` for the client-side sums (swimlane roll-up, lane sort), with
+ * only the guard the float code had: a value beyond the double range
+ * (`Number.isFinite` was false, e.g. `1e400`) is skipped, so it never turns
+ * into a 401-digit total. There is deliberately no server bound here: those
+ * sums never touched the server, and values of 10^15 and above, including
+ * every digit past 2^53, are summed exactly.
+ */
+export function parseFiniteExact(raw: string): Exact | null {
+  const a = parseExact(raw);
+  return a && adjustedExponent(a) < 309 ? a : null;
+}
+
 /**
  * `parseExact` plus the server's bounds (`parse_number` in
  * boards/services/computed_values.py): magnitude below 10^15, and no nonzero
- * value under 10^-30. Out-of-range text counts as "no number", so a stored
- * `1e400` is skipped everywhere, as the server skips it.
+ * value under 10^-30. Only for the computed-value preview, which must agree
+ * with the server: out-of-range text counts as "no number" there, as the
+ * server skips it.
  */
 export function parseBoundedExact(raw: string): Exact | null {
   const a = parseExact(raw);
   if (!a) return null;
   if (a.units === 0n) return a;
-  const digits = (a.units < 0n ? -a.units : a.units).toString().length;
-  const adjusted = digits - 1 - a.scale;
+  const adjusted = adjustedExponent(a);
   return adjusted >= -30 && adjusted < 15 ? a : null;
+}
+
+/** -1, 0 or 1 as `a` is less than, equal to or greater than `b`, exactly. */
+export function compareExact(a: Exact, b: Exact): number {
+  const scale = Math.max(a.scale, b.scale);
+  const x = rescale(a, scale);
+  const y = rescale(b, scale);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** `-a`. */
+export function negateExact(a: Exact): Exact {
+  return { units: -a.units, scale: a.scale };
 }
 
 /** The exact sum, at the largest scale of any input. Null for no inputs. */

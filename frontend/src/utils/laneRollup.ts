@@ -1,6 +1,6 @@
 import type { Card, Column, CustomFieldDefinition } from "../types";
-import { formatNumberValue } from "./customFieldValue";
-import { parseBoundedExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
+import { NUMBER_DECIMALS_MAX, formatNumberValue } from "./customFieldValue";
+import { parseFiniteExact, roundExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /**
  * Swimlane number rollup (#2275): the band's "$413k open". The board picks one
@@ -59,12 +59,16 @@ export function laneRollup(
   for (const card of cards) {
     if (card.swimlane !== laneId || card.archived_at || doneColumnIds.has(card.column)) continue;
     const entry = (card.custom_field_values ?? []).find((v) => v.field_definition === field.id);
-    const exact = parseBoundedExact(entry?.value ?? "");
+    // Strict parsing (#3016): `0x10` is not a number. No magnitude bound, so
+    // values of 10^15 and above (digits past 2^53 included) are summed; only
+    // a value beyond the double range (`1e400`) is skipped, as before.
+    const exact = parseFiniteExact(entry?.value ?? "");
     if (exact) values.push(exact);
   }
-  // Exact decimal sum (#3016), at the most places any summed value had; an
-  // empty lane is 0. `toPlainExact` never prints a negative zero.
-  const sum = toPlainExact(sumExact(values) ?? { units: 0n, scale: 0 });
+  // Exact decimal sum (#3016), at the most places any summed value had, at
+  // most NUMBER_DECIMALS_MAX as before; an empty lane is 0. `toPlainExact`
+  // never prints a negative zero.
+  const sum = toPlainExact(roundExact(sumExact(values) ?? { units: 0n, scale: 0 }, NUMBER_DECIMALS_MAX));
   return {
     total: Number(sum),
     text: formatNumberValue(sum, {

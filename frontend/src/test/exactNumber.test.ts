@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
-  formatGroupedExact, fractionDigitsExact, parseExact, sumExact, toFixedExact, toPlainExact, type Exact,
+  compareExact, formatGroupedExact, fractionDigitsExact, negateExact, parseBoundedExact, parseExact, parseFiniteExact,
+  sumExact, toFixedExact, toPlainExact, type Exact,
 } from '../utils/exactNumber'
 import { formatNumberValue } from '../utils/customFieldValue'
 import { formatComputedValue, previewComputedValue } from '../utils/computedValues'
@@ -106,11 +107,38 @@ describe('averages: one rounding step (#3016)', () => {
 })
 
 describe('strict parsing and bounds across consumers (#3016)', () => {
-  it('skips out-of-range text in the roll-up as the server does', () => {
+  it('parseFiniteExact skips only what is beyond the double range; no server bound', () => {
+    expect(parseFiniteExact('1e400')).toBeNull()
+    expect(parseFiniteExact('-1e309')).toBeNull()
+    expect(parseFiniteExact('1' + '0'.repeat(309))).toBeNull()
+    expect(toPlainExact(parseFiniteExact('9.99e308')!)).toBe('999' + '0'.repeat(306))
+    expect(toPlainExact(parseFiniteExact('9007199254740993')!)).toBe('9007199254740993')
+    expect(toPlainExact(parseFiniteExact('2e15')!)).toBe('2000000000000000')
+    expect(parseFiniteExact('1e-400')).toEqual({ units: 1n, scale: 400 })
+    expect(parseFiniteExact('0x10')).toBeNull()
+    expect(parseFiniteExact('0')).toEqual({ units: 0n, scale: 0 })
+  })
+
+  it('parseBoundedExact keeps the server bounds (computed-value preview only)', () => {
+    expect(parseBoundedExact('1e15')).toBeNull()
+    expect(parseBoundedExact('1e-31')).toBeNull()
+    expect(toPlainExact(parseBoundedExact('999999999999999')!)).toBe('999999999999999')
+    expect(parseBoundedExact('0')).toEqual({ units: 0n, scale: 0 })
+  })
+
+  it('compareExact orders exactly across scales and past 2^53; negateExact flips the sign', () => {
+    expect(compareExact(parse('9007199254740993'), parse('9007199254740992'))).toBe(1)
+    expect(compareExact(parse('1.50'), parse('1.5'))).toBe(0)
+    expect(compareExact(parse('-2'), parse('0.1'))).toBe(-1)
+    expect(toPlainExact(negateExact(parse('2.5')))).toBe('-2.5')
+  })
+
+  it('the roll-up sums values past 10^15 and 2^53 and skips only 1e400 (no server bound)', () => {
     const f = { id: 7, field_type: 'number', name: 'A', number_prefix: '', number_suffix: '', number_decimals: null } as never
     const card = (value: string) => ({ id: 1, swimlane: 1, column: 1, archived_at: null, custom_field_values: [{ field_definition: 7, value }] }) as never
     const r = laneRollup(1, f, [], [card('1e400'), card('1e15'), card('1e-31'), card('5')])!
-    expect(r).toMatchObject({ total: 5, count: 1 })
+    // 1e-31 still counts, as main counted it (as 0); the total shows at most 10 places as before.
+    expect(r).toMatchObject({ text: '1000000000000005', count: 3 })
   })
 
   it('compact form parses strictly: 0x1000 is not abbreviated', () => {

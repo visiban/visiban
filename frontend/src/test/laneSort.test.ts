@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Card, Column, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import {
   laneSortAccessibleName,
@@ -106,12 +106,6 @@ describe('sortLanes by field type (#2698)', () => {
     const ls = [lane(1, 'A'), lane(2, 'B'), lane(3, 'Empty')]
     const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
     const cards = [card(1, 1, pts('1')), card(2, 1, pts('1')), card(3, 1, pts('1')), card(4, 2, pts('8')), card(5, 2)]
-    // Strict, exact sums (#3016): 0x10 is not a number; digits past 2^53 survive.
-    const strict = [card(1, 1, pts('0x10')), card(2, 1, pts('0.1')), card(3, 1, pts('0.2')), card(4, 2, pts('999999999999999')), card(5, 2, pts('1'))]
-    expect(laneSortValue(ls[0], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBe(0.3)
-    expect(laneSortValue(ls[1], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBe(1000000000000000)
-    expect(laneSortValue(ls[2], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBeNull()
-    // The band's sum text is en-US for everyone, whatever the browser locale (#3016).
     expect(laneSortBandValue(ls[0], options.find((o) => o.key === 'sum:30'), ctx(cards))).toBe('Points: 3')
     expect(names(sortLanes(ls, by('card_count'), options, ctx(cards)).ordered)).toEqual(['A', 'B', 'Empty'])
     // With a filter showing only B's cards, B outranks A, matching what the band shows.
@@ -126,6 +120,53 @@ describe('sortLanes by field type (#2698)', () => {
     expect(laneSortBandValue(ls[2], opt, ctx(cards))).toBe('0 cards')
     expect(laneSortBandValue(ls[0], options.find((o) => o.key === 'name'), ctx(cards))).toBeNull()
   })
+  it('sums exactly with strict parsing and no magnitude bound; skips only 1e400 (#3016)', () => {
+    const ls = [lane(1, 'A'), lane(2, 'B'), lane(3, 'Empty')]
+    const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
+    const sumOpt = options.find((o) => o.key === 'sum:30')!
+    // 0x10 is not a number; 0.1 + 0.2 is exactly 0.3; 2e15 and a value past
+    // 2^53 are summed (floats read 11007199254740996); 1e400 is skipped as before.
+    const strict = [
+      card(1, 1, pts('0x10')), card(2, 1, pts('0.1')), card(3, 1, pts('0.2')),
+      card(4, 2, pts('9007199254740993')), card(5, 2, pts('2e15')), card(6, 2, pts('1e400')), card(7, 2, pts('5')),
+    ]
+    expect(laneSortValue(ls[0], sumOpt, ctx(strict))).toBe('0.3')
+    expect(laneSortValue(ls[1], sumOpt, ctx(strict))).toBe('11007199254740998')
+    expect(laneSortValue(ls[2], sumOpt, ctx(strict))).toBeNull()
+    expect(laneSortValue(ls[0], sumOpt, ctx([card(1, 1, pts('1e400'))]))).toBeNull()
+    expect(laneSortBandValue(ls[1], sumOpt, ctx(strict))).toBe('Points: 11,007,199,254,740,998')
+  })
+
+  it('ranks sums past 2^53 exactly: a one-unit difference is not a tie (#3016)', () => {
+    const ls = [lane(1, 'Low'), lane(2, 'High')]
+    const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
+    // As floats both lanes read 9007199254740992 and kept board order.
+    const cards = [card(1, 1, pts('9007199254740992')), card(2, 2, pts('9007199254740993'))]
+    expect(names(sortLanes(ls, by('sum:30'), options, ctx(cards)).ordered)).toEqual(['High', 'Low'])
+    expect(names(sortLanes(ls, by('sum:30', { reverse: true }), options, ctx(cards)).ordered)).toEqual(['Low', 'High'])
+  })
+
+  it('shows the band sum en-US for everyone, exact, at most 3 places (#3016)', () => {
+    const ls = [lane(1, 'A')]
+    const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
+    const band = (...v: string[]) => laneSortBandValue(ls[0], options.find((o) => o.key === 'sum:30'), ctx(v.map((x, i) => card(i + 1, 1, pts(x)))))
+    // Simulate a German browser: the toLocaleString() this replaced read "3.000" there.
+    const spy = vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (this: number) {
+      return new Intl.NumberFormat('de-DE').format(this)
+    })
+    try {
+      expect(band('1000', '2000')).toBe('Points: 3,000')
+    } finally {
+      spy.mockRestore()
+    }
+    // Floats read 9007199254740992 here: the + 1 was lost.
+    expect(band('9007199254740993', '1')).toBe('Points: 9,007,199,254,740,994')
+    // At most 3 places, half away from zero, trailing zeros trimmed, as before.
+    expect(band('1.23456')).toBe('Points: 1.235')
+    expect(band('-1.0005')).toBe('Points: -1.001')
+    expect(band('2.50')).toBe('Points: 2.5')
+  })
+
   it('sorts WIP usage on the whole lane, no limit = no value', () => {
     const ls = [lane(1, 'Half', { wip_limit: 4 }), lane(2, 'Full', { wip_limit: 2 }), lane(3, 'None')]
     const cards = [card(1, 1), card(2, 1), card(3, 2), card(4, 2), card(5, 2, { column: 2 })]
