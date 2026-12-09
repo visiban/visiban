@@ -429,7 +429,7 @@ export default function BoardActivityDrawer({
                 <li key={entry.id} className="flex items-start gap-2 py-2.5">
                   <Avatar user={{ username: name, display_name: name, avatar_url: "" }} size="xs" className="mt-0.5" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-fg truncate">{primary}</div>
+                    <div className="text-fg break-words">{primary}</div>
                     {lines.filter(Boolean).map((l, i) => <div key={i} className="text-fg-secondary text-xs">{l}</div>)}
                     {entry.subject && <span className="sr-only">by {entry.actor}</span>}
                     {entry.kind === "board" && entry.previousOrder && onRestoreBoardOrder && (

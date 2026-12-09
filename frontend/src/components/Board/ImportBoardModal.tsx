@@ -445,7 +445,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
             <div>
               <p className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">Source</p>
               <div className="flex items-center justify-between gap-3 border border-line-strong rounded-lg px-3 py-2.5">
-                <span className="text-sm text-fg-secondary truncate">
+                <span className="min-w-[8ch] text-sm text-fg-secondary break-words">
                   From sample: <span className="text-fg font-medium">{source.title}</span> &middot; ~{source.card_count} cards
                 </span>
                 <button
@@ -478,7 +478,7 @@ export default function ImportBoardModal({ onImport, onCancel, onSwitchToTrello,
             >
               {file ? (
                 <span className="block text-sm">
-                  <span className="block text-fg font-medium truncate">{file.name}</span>
+                  <span className="block text-fg font-medium break-all">{file.name}</span>
                   <span className="block text-fg-tertiary text-xs mt-0.5">
                     {formatFileSize(file.size)} &middot; {format}
                   </span>

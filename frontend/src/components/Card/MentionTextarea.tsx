@@ -286,9 +286,9 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
                 i === selectedIndex ? "bg-surface-hover" : ""
               }`}
             >
-              <span className="font-medium text-fg truncate">@{u.username}</span>
+              <span className="font-medium text-fg min-w-[8ch] break-all">@{u.username}</span>
               {userDisplayName(u) !== u.username && (
-                <span className={`text-xs truncate ${i === selectedIndex ? "text-fg-secondary" : "text-fg-tertiary"} group-hover:text-fg-secondary`}>{userDisplayName(u)}</span>
+                <span className={`text-xs min-w-[8ch] break-words ${i === selectedIndex ? "text-fg-secondary" : "text-fg-tertiary"} group-hover:text-fg-secondary`}>{userDisplayName(u)}</span>
               )}
             </div>
           ))}

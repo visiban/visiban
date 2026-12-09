@@ -720,7 +720,7 @@ export default function InviteLinkPanel({
       return (
         <li key={link.id} className={`flex flex-col gap-1.5 p-3 rounded-lg border transition-all duration-150 ${rowClasses}`}>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-medium text-fg truncate flex-1">
+            <span className="text-xs font-medium text-fg min-w-[8ch] break-words flex-1">
               {link.delivery === "email" ? "Emailed invite" : link.name || "Invite link"}
             </span>
             <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${ROLE_COLORS[link.role] ?? ROLE_COLORS.member}`}>
@@ -976,7 +976,7 @@ export default function InviteLinkPanel({
                 <ListRow as="div">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium text-fg truncate">{link.name || "Default"}</span>
+                      <span className="text-sm font-medium text-fg min-w-[8ch] break-words">{link.name || "Default"}</span>
                       <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${ROLE_COLORS[link.role] ?? ROLE_COLORS.member}`}>
                         {INVITE_ROLE_LABELS[link.role] ?? link.role}
                       </span>

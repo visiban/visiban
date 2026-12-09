@@ -70,7 +70,7 @@ export default function LaneTeamAssignee({
               className="inline-flex items-center gap-1.5 min-w-0"
             >
               <Avatar user={assignee} size="sm" />
-              <span className="truncate max-w-40">{name}</span>
+              <span className="min-w-0 break-words max-w-40">{name}</span>
             </span>
             <button
               ref={unassignRef}

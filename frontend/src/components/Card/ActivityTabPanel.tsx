@@ -427,7 +427,7 @@ export default function ActivityTabPanel({
                   <div className="absolute -left-[1.375rem] top-1 w-3 h-3 rounded-full border-2 border-line-subtle shadow bg-fg-muted" />
                   <div className="bg-surface border border-line rounded-lg px-3 py-2.5 flex flex-col gap-1 shadow-sm">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-fg-secondary truncate">
+                      <span className="min-w-0 text-sm text-fg-secondary break-words">
                         {label}: {itemList}
                       </span>
                       {attribution && (

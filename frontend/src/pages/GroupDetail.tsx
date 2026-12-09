@@ -1628,7 +1628,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               {boardIcon}
               <span className="font-medium min-w-0 break-words">{b.name}</span>
             </span>
-            {b.description && <span className="block truncate text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
+            {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
           </button>
           <span className="shrink-0 text-xs text-fg-secondary tabular-nums max-sm:hidden">{b.card_count} {b.card_count === 1 ? "card" : "cards"}</span>
           <HealthListingPill fields={b} />
@@ -1697,7 +1697,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                           directGroupName={b.group_name ?? ""}
                         />
                       </span>
-                      {b.description && <span className="block truncate text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
+                      {b.description && <span className="block break-words text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
                     </button>
                     <HealthListingPill fields={b} />
                   </ListRow>

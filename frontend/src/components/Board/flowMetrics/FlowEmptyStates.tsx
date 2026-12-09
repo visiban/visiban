@@ -119,7 +119,7 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
                 aria-label={`Remove filter: ${chip.text}`}
                 className="inline-flex items-center gap-1.5 min-h-6 max-w-full px-2.5 py-1 text-xs rounded-full border border-line-strong bg-sunken text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                <span className="min-w-0 max-w-[16rem] truncate">{chip.text}</span>
+                <span className="min-w-[8ch] max-w-[16rem] break-words text-left">{chip.text}</span>
                 <span aria-hidden="true">×</span>
               </button>
             </li>
@@ -175,7 +175,7 @@ export function ParentUnavailableState({ term, plural, onShowAll, onClearAll }: 
             aria-label={`Remove filter: ${term}`}
             className="inline-flex items-center gap-1.5 min-h-6 max-w-full px-2.5 py-1 text-xs rounded-full border border-line-strong bg-sunken text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            <span className="min-w-0 max-w-[16rem] truncate">{term}</span>
+            <span className="min-w-[8ch] max-w-[16rem] break-words text-left">{term}</span>
             <span aria-hidden="true">×</span>
           </button>
         </li>
