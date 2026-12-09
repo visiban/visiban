@@ -90,8 +90,8 @@ services:
       - staticfiles:/app/staticfiles
       # Extra outbound-TLS roots (#3001), e.g. a TLS-inspecting proxy's root CA:
       # set OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem in
-      # .env and uncomment this in backend-init, backend, scheduler and
-      # webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
+      # .env and uncomment this in backend-init, backend, backend-analytics,
+      # scheduler and webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
       # - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
     depends_on:
       db:
@@ -132,8 +132,8 @@ services:
       - staticfiles:/app/staticfiles:ro
       # Extra outbound-TLS roots (#3001), e.g. a TLS-inspecting proxy's root CA:
       # set OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem in
-      # .env and uncomment this in backend-init, backend, scheduler and
-      # webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
+      # .env and uncomment this in backend-init, backend, backend-analytics,
+      # scheduler and webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
       # - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
     depends_on:
       backend-init:
@@ -184,6 +184,13 @@ services:
     volumes:
       - mediafiles:/app/media
       - staticfiles:/app/staticfiles:ro
+      # Extra outbound-TLS roots (#3001), e.g. a TLS-inspecting proxy's root CA:
+      # set OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem in
+      # .env and uncomment this in backend-init, backend, backend-analytics,
+      # scheduler and webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
+      # This service reads .env too, so with the variable set and no mount it
+      # refuses to start, and nginx waits for it.
+      # - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
     depends_on:
       backend-init:
         condition: service_completed_successfully
@@ -227,8 +234,8 @@ services:
     # volumes:
       # Extra outbound-TLS roots (#3001), e.g. a TLS-inspecting proxy's root CA:
       # set OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem in
-      # .env and uncomment this in backend-init, backend, scheduler and
-      # webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
+      # .env and uncomment this in backend-init, backend, backend-analytics,
+      # scheduler and webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
       #   - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
     depends_on:
       backend-init:
@@ -264,8 +271,8 @@ services:
     # volumes:
       # Extra outbound-TLS roots (#3001), e.g. a TLS-inspecting proxy's root CA:
       # set OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem in
-      # .env and uncomment this in backend-init, backend, scheduler and
-      # webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
+      # .env and uncomment this in backend-init, backend, backend-analytics,
+      # scheduler and webhook-dispatcher. See docs/administration/tls-inspecting-proxy.md.
       #   - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
     depends_on:
       backend-init:

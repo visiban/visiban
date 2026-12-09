@@ -300,6 +300,27 @@ def backend_only_restart_lines(rel, text):
     return [c.strip() for c in commands if _COMPOSE_BACKEND_ONLY.search(c) and "backend-analytics" not in c]
 
 
+_COMPOSE_PROD = REPO_ROOT / "docker-compose.prod.yml"
+_TLS_PROXY_DOC = REPO_ROOT / "docs" / "administration" / "tls-inspecting-proxy.md"
+_BACKEND_IMAGE = "image: ghcr.io/visiban/visiban/backend:"
+_CA_MOUNT_HINT = re.compile(r"^\s*#\s*- \./certs/outbound-ca\.pem:/etc/visiban/outbound-ca/ca-bundle\.pem:ro$", re.MULTILINE)
+
+
+def backend_image_services_without_ca_hint(compose_text):
+    """Compose services on the backend image that lack the commented CA-bundle mount.
+
+    Every one of them reads ``.env``, and settings.py refuses to start when
+    OUTBOUND_TLS_EXTRA_CA_FILE names a file the container does not have (#3001).
+    """
+    blocks = re.split(r"^  (?=[a-z][a-z0-9-]*:\s*$)", compose_text, flags=re.MULTILINE)
+    missing = []
+    for block in blocks:
+        name = block.split(":", 1)[0]
+        if _BACKEND_IMAGE in block and not _CA_MOUNT_HINT.search(block):
+            missing.append(name)
+    return missing
+
+
 _UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md"
 _COMPOSE_NGINX_REFRESH = (
     "`./init-prod.sh`",
@@ -350,3 +371,18 @@ class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
         self.assertEqual(compose_bullet_missing_commands(mutated), list(_COMPOSE_NGINX_REFRESH))
         self.assertEqual(compose_bullet_missing_commands("no such bullet"), ["<the Compose bullet>"])
 
+
+    def test_every_compose_backend_image_service_offers_the_ca_bundle_mount(self):
+        compose = _COMPOSE_PROD.read_text()
+        self.assertIn("  backend-analytics:\n", compose)
+        self.assertEqual(backend_image_services_without_ca_hint(compose), [])
+        # The operator page must name the analytics service too: nginx waits for it.
+        self.assertIn("`backend-analytics`", _TLS_PROXY_DOC.read_text())
+
+    def test_ca_bundle_mount_check_fails_when_a_service_lacks_it(self):
+        compose = _COMPOSE_PROD.read_text()
+        start = compose.index("  backend-analytics:\n")
+        end = compose.index("\n  nginx:\n", start) if "\n  nginx:\n" in compose[start:] else len(compose)
+        block = compose[start:end]
+        mutated = compose[:start] + _CA_MOUNT_HINT.sub("", block) + compose[end:]
+        self.assertIn("backend-analytics", backend_image_services_without_ca_hint(mutated))
