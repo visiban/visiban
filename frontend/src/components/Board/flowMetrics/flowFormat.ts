@@ -158,8 +158,10 @@ export function ageMarkColor(sample: FlowAgeSample, zones: FlowPercentiles): Cha
 /** The accessible name of an aging dot, and of its table row's button. */
 export function ageMarkLabel(sample: FlowAgeSample, title: string, zones: FlowPercentiles) {
   const parts = [title, `${sample.value_days.toFixed(1)} ${dayUnit(sample.value_days)} in progress`];
-  // Blocked days beside the age (#3019), only when there are any; "blocked now" is the card's state.
-  if (sample.blocked_days > 0) parts.push(`${sample.blocked_days.toFixed(1)} ${dayUnit(sample.blocked_days)} blocked`);
+  // Blocked days beside the age (#3019), only when there are any. The pair is deliberate: "N days
+  // blocked" is the time accumulated, "blocked now" (below) the card's state, as in the column drawer.
+  if (isTinyDays(sample.blocked_days)) parts.push("under 0.1 days blocked");
+  else if (sample.blocked_days > 0) parts.push(`${sample.blocked_days.toFixed(1)} ${dayUnit(sample.blocked_days)} blocked`);
   if (zones.p95 !== null && sample.value_days > zones.p95) parts.push("beyond 95th percentile");
   else if (zones.p85 !== null && sample.value_days > zones.p85) parts.push("beyond 85th percentile");
   if (sample.is_blocked) parts.push("blocked now");

@@ -2,7 +2,7 @@ import HelpLink from "../../Common/HelpLink";
 import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
-import { dayUnit, formatAgeWithBlocked, formatDays, formatNumber } from "./flowFormat";
+import { dayUnit, formatDays, formatNumber } from "./flowFormat";
 import type { Result } from "./useAnalyticsOverviewData";
 
 const PREVIEW_ROWS = 5;
@@ -116,8 +116,13 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
                   <span className="block text-sm font-medium text-fg truncate" title={title}>{title}</span>
                   <span className="block text-xs text-fg-tertiary group-hover:text-fg-secondary truncate" title={where}>{where}</span>
                 </span>
-                <span aria-label={ageLabel(item)} className={`font-mono text-sm font-semibold shrink-0 ${pastP85 ? "text-danger" : "text-warning"}`}>
-                  {item.age_days !== null ? formatAgeWithBlocked(item.age_days, item.blocked_days) : formatDays(age(item))}
+                {/* The status color is the age's (past p85 or not); blocked days sit under it in neutral text,
+                    so a long blocked figure neither borrows that alarm nor squeezes the title (#3019). */}
+                <span aria-label={ageLabel(item)} className="flex flex-col items-end shrink-0">
+                  <span className={`font-mono text-sm font-semibold ${pastP85 ? "text-danger" : "text-warning"}`}>{formatDays(age(item))}</span>
+                  {item.age_days !== null && (item.blocked_days ?? 0) > 0 && (
+                    <span className="font-mono text-xs text-fg-secondary">{formatDays(item.blocked_days as number)} blocked</span>
+                  )}
                 </span>
               </>
             );

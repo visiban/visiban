@@ -53,7 +53,10 @@ describe('Needs attention (#2263)', () => {
       item(4, { age_days: null, blocked_days: null, unmoved_days: 9, reasons: ['blocked', 'stalled'] }),
     ])
     const rows = screen.getAllByRole('listitem')
-    expect(within(rows[0]).getByLabelText('62 days old, 41 days blocked')).toHaveTextContent('62.0d, 41.0d blocked')
+    const figure = within(rows[0]).getByLabelText('62 days old, 41 days blocked')
+    // The age keeps the status color; blocked days sit under it in neutral text.
+    expect(within(figure).getByText('62.0d')).toHaveClass('text-danger')
+    expect(within(figure).getByText('41.0d blocked')).toHaveClass('text-fg-secondary')
     // Never blocked, or a response that predates the field: the age alone.
     expect(within(rows[1]).getByLabelText('30 days old')).toHaveTextContent(/^30\.0d$/)
     expect(within(rows[2]).getByLabelText('25 days old')).toHaveTextContent(/^25\.0d$/)

@@ -87,6 +87,18 @@ class AttentionBlockedDaysTests(FlowFixture):
         )
         self.assertEqual([items[card.uid]["blocked_days"] for card in cards], [10, 5, 0])
 
+    def test_a_filtered_flow_reports_only_its_own_cards(self):
+        """A swimlane filter narrows the cards, so no blocked time of a card outside it is read or listed."""
+        here = self.path(self.backlog, 40, self.doing, 30)
+        there = self.path(self.backlog, 40, self.doing, 30, lane=self.other_lane)
+        self.block(here, 10, 5)
+        self.block(there, 20, 5)
+        flow = self.flow(swimlane_id=self.lane.id)
+        items = self.attention(flow)
+        self.assertEqual(set(items), {here.uid})
+        self.assertEqual(items[here.uid]["blocked_days"], 5)
+        self.assertNotIn(there.id, flow.memo["age_block_intervals"][0])
+
     def test_the_two_sections_read_the_block_rows_once(self):
         """The overview asks age and attention on one flow: the second reads no ``CardBlock`` rows."""
         card = self.path(self.backlog, 40, self.doing, 30)

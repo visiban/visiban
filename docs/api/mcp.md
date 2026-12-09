@@ -564,7 +564,7 @@ The Analytics page's **Needs attention** list: live cards outside done that are 
 
 `window_days` is `null` and `from_date`/`to_date` hold the range applied (a missing end filled in) when a date range was sent; for a rolling window `from_date` and `to_date` are `null`. `window` is the same span as on `board_flow_metrics`.
 
-- `items`: `{card_uid, column_uid, swimlane_id, age_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
+- `items`: `{card_uid, column_uid, swimlane_id, age_days, blocked_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `blocked_days` (*added in 1.3, #3019*) is the card's manual blocked time since its age started, as on REST [`metrics/attention/`](boards.md#get-apiv1boardsidmetricsattention): reported beside `age_days`, never subtracted, `null` exactly when `age_days` is, `0` for a card in progress never blocked. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
 - `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
 - `cards`: one `{uid, id, title, archived, assignee, swimlane: {id, name}}` per listed item. `assignee` is the MCP user shape `{username, display_name}` or `null`, never REST's user id and avatar.
 

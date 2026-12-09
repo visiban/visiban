@@ -955,6 +955,8 @@ describe('flow summaries', () => {
       .toBe('T, 9.0 days in progress, beyond 85th percentile')
     expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0, value_days: 1 }, 'T', age.cycle_time_percentiles))
       .toBe('T, 1.0 day in progress')
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0.01, value_days: 1 }, 'T', age.cycle_time_percentiles))
+      .toBe('T, 1.0 day in progress, under 0.1 days blocked')
   })
 
   it('names the blocked days beside the age, and blocked now apart from them (#3019)', () => {
