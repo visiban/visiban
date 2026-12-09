@@ -12,6 +12,7 @@ import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, Swiml
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
+import { formatGroupedExact } from "./exactNumber";
 
 /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>`, `sum:<card number field id>`. */
 export type LaneSortKey = string;
@@ -360,7 +361,7 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
   if (opt.kind === "sum") {
     if (band?.valueKeysShown?.has(opt.key)) return null;
     const v = laneSortValue(lane, opt, ctx);
-    return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${(v as number).toLocaleString()}`;
+    return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${formatGroupedExact(String(v), 10)}`;
   }
   if (!band) return null;
   if (opt.kind === "health") {

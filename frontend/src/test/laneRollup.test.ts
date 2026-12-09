@@ -69,6 +69,15 @@ describe('laneRollup', () => {
     expect(r.fieldName).toBe('Amount')
   })
 
+  it('sums exactly, with no float noise, stored forms and an empty lane (#3016)', () => {
+    const sum = (...v: string[]) => laneRollup(20, def({ number_decimals: 2 }), columns, v.map((x) => card(20, 1, x)))!
+    expect(sum('0.1', '0.2')).toMatchObject({ total: 0.3, text: '0.30' })
+    expect(sum('1e3', '+5').total).toBe(1005)
+    expect(sum('-0.5', '0.5').total).toBe(0)
+    expect(Object.is(sum('-0.5', '0.5').total, -0)).toBe(false)
+    expect(sum('0x10', 'abc')).toMatchObject({ total: 0, count: 0 })
+  })
+
   it('skips missing, blank and non-numeric values rather than hiding the total', () => {
     const cards = [card(20, 1, null), card(20, 1, ''), card(20, 1, '  '), card(20, 1, 'abc'), card(20, 1, '4')]
     expect(laneRollup(20, def(), columns, cards)).toMatchObject({ total: 4, count: 1 })

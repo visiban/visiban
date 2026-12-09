@@ -4,6 +4,7 @@ import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
+import { formatGroupedExact } from "../../utils/exactNumber";
 import type { LaneValueFormatter } from "../../utils/laneFilter";
 import { numberFilterDisplay } from "../../utils/numberFilter";
 import { stageSubColumns } from "../../utils/stages";
@@ -35,7 +36,7 @@ export function makeLaneValueFormatter(
     // A number with no display format comes back as typed; group its
     // thousands so "Deal value 50,000 or more" reads at a glance.
     if (def.field_type === "number" && shown === raw && Number.isFinite(Number(raw))) {
-      return Number(raw).toLocaleString("en-US", { maximumFractionDigits: 10 });
+      return formatGroupedExact(raw, 10);
     }
     return shown;
   };

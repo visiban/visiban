@@ -10,6 +10,7 @@ import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../type
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
 import { formatDateStr, todayInTimezone } from "./date";
+import { groupDigits, parseExact, toFixedExact } from "./exactNumber";
 
 /**
  * Deterministic string → palette color, same hashing technique as
@@ -412,13 +413,16 @@ export function formatNumberValue(raw: string, options: NumberFormatOptions = {}
     body = groupTypedDecimal(negative ? trimmed.slice(1) : trimmed);
   } else {
     const places = Math.min(Math.max(Math.trunc(decimals), 0), NUMBER_DECIMALS_MAX);
-    const magnitude = Math.abs(n);
-    negative = n < 0 && Number(magnitude.toFixed(places)) !== 0;
-    body = new Intl.NumberFormat(NUMBER_LOCALE, {
-      minimumFractionDigits: places,
-      maximumFractionDigits: places,
-      useGrouping: true,
-    }).format(magnitude);
+    // Exact decimal rounding (#3016): the canonical string, never a float, so
+    // 1.005 at 2 places is 1.01 and digits beyond 2^53 survive. A string that
+    // is finite to JS but not a plain decimal (`0x10`) is shown as typed.
+    const exact = parseExact(trimmed);
+    if (!exact) return raw;
+    const fixed = toFixedExact(exact, places);
+    // Rounding to zero drops the sign: -0.004 at 2 places shows 0.00.
+    negative = fixed.startsWith("-");
+    const [int, frac] = (negative ? fixed.slice(1) : fixed).split(".");
+    body = `${groupDigits(int)}${frac ? `.${frac}` : ""}`;
   }
   return `${negative ? "-" : ""}${prefix}${body}${suffix}`;
 }

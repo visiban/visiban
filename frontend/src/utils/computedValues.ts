@@ -4,6 +4,7 @@ import type {
   ComputedValueLaneResult, CustomFieldDefinition,
 } from "../types";
 import { NUMBER_DECIMALS_MAX, formatNumberValue } from "./customFieldValue";
+import { divideExact, fractionDigitsExact, parseExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /** `ComputedValueDefinition.MAX_PER_BOARD` and `.LABEL_MAX_LENGTH` on the server. */
 export const COMPUTED_VALUE_MAX_PER_BOARD = 8;
@@ -37,12 +38,6 @@ export function defaultComputedValueLabel(aggregate: ComputedValueAggregate, fie
 
 type NumberFormat = Pick<CustomFieldDefinition, "number_prefix" | "number_suffix" | "number_decimals">;
 
-function fractionDigits(n: number, max: number): number {
-  const text = n.toFixed(max).replace(/0+$/, "");
-  const dot = text.indexOf(".");
-  return dot === -1 ? 0 : text.length - dot - 1;
-}
-
 /**
  * A computed number as text. Null is an em dash, never 0. A count is a bare
  * integer. Other aggregates use the field's prefix, suffix and decimals; an
@@ -58,8 +53,8 @@ export function formatComputedValue(
   if (aggregate === "count") return value.toLocaleString("en-US");
   const set = field?.number_decimals ?? null;
   let decimals: number;
-  if (aggregate === "average") decimals = set === null ? fractionDigits(value, 2) : Math.min(set + 1, 2);
-  else decimals = set ?? fractionDigits(value, NUMBER_DECIMALS_MAX);
+  if (aggregate === "average") decimals = set === null ? fractionDigitsExact(String(value), 2) : Math.min(set + 1, 2);
+  else decimals = set ?? fractionDigitsExact(String(value), NUMBER_DECIMALS_MAX);
   return formatNumberValue(String(value), {
     prefix: field?.number_prefix,
     suffix: field?.number_suffix,
@@ -95,23 +90,27 @@ export function previewComputedValue(
     return { ...result, value: def.aggregate === "count" ? inScope.length : null, without_number: 0 };
   }
   const isNumber = fields.some((f) => f.id === def.field && f.field_type === "number");
-  const numbers: number[] = [];
+  const numbers: Exact[] = [];
   for (const card of inScope) {
     const raw = card.custom_field_values?.find((v) => v.field_definition === def.field)?.value.trim() ?? "";
+    const exact = isNumber && raw !== "" ? parseExact(raw) : null;
     const n = Number(raw);
     // The server's bounds: magnitude below 10^15, and not a nonzero value under 10^-30.
-    if (isNumber && raw !== "" && Number.isFinite(n) && Math.abs(n) < 1e15 && (n === 0 || Math.abs(n) >= 1e-30)) numbers.push(n);
+    if (exact && Number.isFinite(n) && Math.abs(n) < 1e15 && (n === 0 || Math.abs(n) >= 1e-30)) numbers.push(exact);
   }
-  const sum = numbers.reduce((a, b) => a + b, 0);
   let value: number | null = null;
   if (def.aggregate === "count") value = numbers.length;
   else if (numbers.length > 0) {
-    value = def.aggregate === "sum" ? sum
-      : def.aggregate === "average" ? sum / numbers.length
-      : def.aggregate === "min" ? numbers.reduce((a, b) => Math.min(a, b))
-      : numbers.reduce((a, b) => Math.max(a, b));
-    // Drop binary float drift (0.1 + 0.2).
-    value = Number(value.toFixed(NUMBER_DECIMALS_MAX));
+    // Exact decimal sum (#3016); an average is taken at the largest input
+    // scale + 2 (at most 10), half away from zero, like the server.
+    const sum = sumExact(numbers) as Exact;
+    if (def.aggregate === "sum") value = Number(toPlainExact(sum));
+    else if (def.aggregate === "average") {
+      value = Number(toPlainExact(divideExact(sum, numbers.length, Math.min(sum.scale + 2, NUMBER_DECIMALS_MAX))));
+    } else {
+      const floats = numbers.map((e) => Number(toPlainExact(e)));
+      value = def.aggregate === "min" ? Math.min(...floats) : Math.max(...floats);
+    }
   }
   return { ...result, value, without_number: inScope.length - numbers.length };
 }

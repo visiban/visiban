@@ -5,6 +5,7 @@
 import type { Column, ColumnEntryRequirement, CustomFieldDefinition, EntryEnforcement, EntryRequirementOperator } from "../types";
 import type { EntryRequirementWrite } from "../api/boards";
 import { formatNumberValue } from "./customFieldValue";
+import { formatGroupedExact } from "./exactNumber";
 
 /** Server cap (ColumnEntryRequirement.MAX_PER_COLUMN). */
 export const ENTRY_REQUIREMENTS_CAP = 10;
@@ -57,7 +58,7 @@ export function formatComparisonOperand(operand: string | null, field?: OperandF
   // through `formatNumberValue` with no `decimals`, exactly as the settings summary
   // does, so the sign sits before the prefix ("-$50") and no digits are lost. The
   // plain path groups up to 6 fraction digits (the server's operand scale).
-  if (!affixed) return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (!affixed) return formatGroupedExact(operand, 6);
   return formatNumberValue(operand, { prefix: field.number_prefix, suffix: field.number_suffix });
 }
 

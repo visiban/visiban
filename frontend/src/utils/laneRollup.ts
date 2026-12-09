@@ -1,5 +1,6 @@
 import type { Card, Column, CustomFieldDefinition } from "../types";
-import { NUMBER_DECIMALS_MAX, formatNumberValue } from "./customFieldValue";
+import { formatNumberValue } from "./customFieldValue";
+import { parseExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /**
  * Swimlane number rollup (#2275): the band's "$413k open". The board picks one
@@ -34,13 +35,6 @@ export interface LaneRollup {
   fieldName: string;
 }
 
-/** Digits after the decimal point in a plain number string ("12.50" -> 2). */
-function fractionDigits(raw: string): number {
-  if (/e/i.test(raw)) return NUMBER_DECIMALS_MAX;
-  const dot = raw.indexOf(".");
-  return dot === -1 ? 0 : raw.length - dot - 1;
-}
-
 /**
  * Sum `field` over the lane's open cards: cards in `laneId`, not archived, and
  * not in a column marked done. Blank, missing and non-numeric values are
@@ -61,32 +55,24 @@ export function laneRollup(
 ): LaneRollup | null {
   if (!field || field.field_type !== "number") return null;
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
-  let total = 0;
-  let places = 0;
-  let count = 0;
+  const values: Exact[] = [];
   for (const card of cards) {
     if (card.swimlane !== laneId || card.archived_at || doneColumnIds.has(card.column)) continue;
     const entry = (card.custom_field_values ?? []).find((v) => v.field_definition === field.id);
-    const raw = entry?.value.trim() ?? "";
-    if (raw === "") continue;
-    const n = Number(raw);
-    if (!Number.isFinite(n)) continue;
-    total += n;
-    count += 1;
-    places = Math.max(places, fractionDigits(raw));
+    const exact = parseExact(entry?.value ?? "");
+    if (exact) values.push(exact);
   }
-  // Binary floats drift (0.1 + 0.2); no input had more places than this.
-  const rounded = Number(total.toFixed(Math.min(places, NUMBER_DECIMALS_MAX)));
-  // `-0` would print as "0" anyway; normalize so equality checks are plain.
-  const clean = Object.is(rounded, -0) ? 0 : rounded;
+  // Exact decimal sum (#3016), at the most places any summed value had; an
+  // empty lane is 0. `toPlainExact` never prints a negative zero.
+  const sum = toPlainExact(sumExact(values) ?? { units: 0n, scale: 0 });
   return {
-    total: clean,
-    text: formatNumberValue(String(clean), {
+    total: Number(sum),
+    text: formatNumberValue(sum, {
       prefix: field.number_prefix,
       suffix: field.number_suffix,
       decimals: field.number_decimals,
     }),
-    count,
+    count: values.length,
     fieldName: field.name,
   };
 }

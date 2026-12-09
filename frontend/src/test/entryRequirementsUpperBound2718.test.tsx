@@ -73,6 +73,7 @@ describe('formatComparisonOperand', () => {
     expect(unmetRequirementLabel(item({ operand: '19.5', field_uid: 'f6' }), [pct0])).toBe('Win probability at most 19.5%')
     expect(formatComparisonOperand('0.12345', plain)).toBe('0.12345')
     expect(formatComparisonOperand('0.1235', plain)).toBe('0.1235')
+    expect(formatComparisonOperand('1.0000005', plain)).toBe('1.000001') // exact half-away (#3016)
     // A negative bound reads like the field: sign before the prefix, as describeRow shows it.
     expect(formatComparisonOperand('-50', amount)).toBe('-$50')
     expect(unmetRequirementLabel(item({ operand: '-50', field_uid: 'f2', field_name: 'Amount' }), fields)).toBe('Amount at most -$50')

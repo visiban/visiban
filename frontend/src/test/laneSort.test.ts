@@ -105,6 +105,8 @@ describe('sortLanes by field type (#2698)', () => {
     const ls = [lane(1, 'A'), lane(2, 'B'), lane(3, 'Empty')]
     const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
     const cards = [card(1, 1, pts('1')), card(2, 1, pts('1')), card(3, 1, pts('1')), card(4, 2, pts('8')), card(5, 2)]
+    // The band's sum text is en-US for everyone, whatever the browser locale (#3016).
+    expect(laneSortBandValue(ls[0], options.find((o) => o.key === 'sum:30'), ctx(cards))).toBe('Points: 3')
     expect(names(sortLanes(ls, by('card_count'), options, ctx(cards)).ordered)).toEqual(['A', 'B', 'Empty'])
     // With a filter showing only B's cards, B outranks A, matching what the band shows.
     const shown = new Set([4, 5])
