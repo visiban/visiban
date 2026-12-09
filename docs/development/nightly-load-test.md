@@ -655,7 +655,8 @@ Ruled out, each by measurement or by reading the path:
 - **The previous response staying in memory.** Each request's first full collection frees about 207,000 objects from the previous `board_full` response.
   - The `@extend_schema` decorator on the `full` action passes its schema class through the view's init kwargs, and DRF's schema descriptor then stores each new view instance on that class. So the last view, its response and the serialized board stay referenced until the next request to the same action.
   - Removing that reference didn't change latency: the objects are reference cycles that only the collector frees in either case.
-  - It's the same under both drivers and isn't part of this step. Observation only; no work on it is planned.
+  - It's the same under both drivers and isn't part of this step.
+  - **Superseded (#3007):** the retention cost every *later* request, not this one: each full collection on any endpoint walked the retained response. The holder was the `@extend_schema` schema class, not an instance, and it is fixed; see [the December 2026 `card_search` tail](#the-december-2026-card_search-tail-3007).
 
 Why the parts aren't fixed here:
 
@@ -664,7 +665,7 @@ Why the parts aren't fixed here:
   - Inside Django, that would mean one array parameter with `= ANY(%s)`, a change to how Django builds `prefetch_related` lookups.
   - Visiban could also do it without a Django change: `board_full` loads a single board, so it could fetch each child relation filtered by the board and attach the rows to the cards itself. That would remove the `IN` lists under psycopg2 too.
   - It's untried. The experiment is tracked in [#1813](https://gitlab.com/visiban/visiban/-/issues/1813).
-- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned.
+- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned. **Superseded (#3007):** the `gc.freeze()` decision is tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
 
 How it was measured, so it can be repeated:
 
@@ -922,3 +923,39 @@ Per-card `LIMIT 1` probes through a new `(card, moved_at, id)` index were also t
 **Date drill-down day.** The scheduled nightly reads the aged board's oldest movement (the last row of `movements/`, two small untimed page reads before the first aged scenario) and asks for the day halfway between it and today. If the oldest movement cannot be read, the run fails there, before any aged scenario is timed. The `?date=` drill-down is then read once, untimed, right after `aged_flow_cumulative_flow` is measured and just before `aged_flow_cumulative_flow_day` is, so no extra heap lands ahead of the other aged scenarios (their peak-RSS budgets are absolute). When it lists no cards the run fails at that point: the board, linked, computed-values and children-view scenarios and the aged scenarios up to and including `aged_flow_cumulative_flow` have been measured, but no results artifact is written, so an empty response is never timed as a fast one. The earlier budget (850 ms, 390 MB, from NUC job 18346366386) was measured on a day 540 days back that very likely listed no cards on the 4-generation fixture, so it was removed. The scenario is gated at 1005 ms p95 and 415 MB peak RSS, set from the 2026-12-07 NUC run on this day.
 
 Follow-up: #2559 (stored per-card resting placements).
+
+## The December 2026 `card_search` tail — #3007
+
+**Verdict: the slow requests are full (generation 2) garbage collections, and about half of each one was spent walking the last `board_full` response, which the process kept alive. That retention is fixed. The rest of the pause is walking the objects Django creates at startup; `gc.freeze()` would remove most of it, and is measured below but not shipped.**
+
+The 2026-12-09 run failed `card_search` on both passes (p95 114.1ms, then 169.1ms, budget 100ms) on a quiet host. Across the eight scheduled runs from 12-01 to 12-09, p99 sat at 185-244ms against a p50 of 77-92ms: a few of the 40 timed requests were always about 100-130ms slower, and whether the 38th sample (nearest-rank p95) caught one decided the gate. The same shape shows on `card_search_multi_board`, `card_timeline_counts`, `board_movements_deep` and `cards_archived`, all measured after `board_full`.
+
+### What the slow requests do
+
+Measured locally on a scale-20 fixture (PostgreSQL, `runserver --noreload`, `DEBUG=True`, as in CI), running `board_list`, `board_full` and `card_search` in the nightly's order, 45 requests each, twice, with a middleware recording per-request time, queries and collector pauses (`gc.callbacks`):
+
+- Slow and fast `card_search` requests ran the same 9 queries in the same time (21-24ms). The only difference was a full collection: 4 of 80 timed requests ran one, and each paused 56-64ms. Every fast request paused about 1.4ms. One full collection about every 20 requests is enough to put two or three in 40 samples.
+- After `board_full`, about 107,000 objects stayed alive: the last `BoardViewSet`, its request and response, and every `Card`, `Board`, `User` and `ModelState` it loaded. Each full collection walked them.
+
+### Root cause
+
+drf-spectacular's `@extend_schema` on a viewset action passes a schema *class* in the action's init kwargs. On every request Django's `View.__init__` sets it as `view.schema`, and DRF's `ViewInspector.__set__` then runs `other.view = instance` with `other` being that class. Assigning `view` on the class replaces the inherited property with a class attribute, so each decorated action pinned its last view, and through it the last response, for the life of the process. Every later full collection paid for it on every endpoint, and the memory stayed allocated. #1807 had noticed the retained response ("The previous response staying in memory") but measured only `board_full` itself, whose own garbage is a reference cycle either way.
+
+**The fix** (`visiban/schema_view_ref.py`, installed from `BoardsConfig.ready()`): `__set__` no longer binds `view` when the schema is a class. drf-spectacular's generator never reads `view` from the class; it instantiates the class and binds the instance (`SchemaGenerator.create_view`). The generated OpenAPI schema is byte-identical. `boards/tests/test_schema_view_ref_3007.py` proves no `BoardViewSet` outlives a `/full/` request, with a counterfactual that fails without the patch.
+
+### Measured, local
+
+Full-collection pause on a `card_search` request, same fixture and order, 80 timed requests per arm:
+
+| Arm | Pause per full collection | `card_search` p50 / p95 | `board_full` p50 |
+|---|---|---|---|
+| Before | 56-64ms | 53.2 / 109.5ms | 707ms |
+| With the fix | 35-37ms (64-66ms for the first one after `board_full`, which frees its garbage) | 54.6 / 89.1ms | 710ms |
+| `gc.freeze()` after startup, without the fix | 21-28ms | 58.8 / 83.8ms | 655ms |
+| The fix and `gc.freeze()` | 8-9ms (31-33ms for the first one after `board_full`) | 58.1 / 65.2ms | 658ms |
+
+The fix removes the retained part. It doesn't remove the startup part: about 190,000 objects that Django and the app create at import and that every full collection walks. `gc.freeze()` after startup moves them out of the collector's reach. It isn't shipped here, because it is a process-wide policy change (both `wsgi.py` and `asgi.py`, and many tests import `visiban.asgi`), and #1807 recorded "no work on collector tuning is planned". On the NUC, the pause was about 130ms before the fix. If it scales as it did locally, the fix alone leaves about 75ms, so a run whose 40 samples catch three full collections can still breach `card_search` until `gc.freeze()` or a budget re-derivation from a NUC run decides it. That NUC re-measure and decision are tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008). The budget is unchanged.
+
+### The p50 drift
+
+`card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is also tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
