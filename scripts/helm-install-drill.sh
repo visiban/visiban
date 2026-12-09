@@ -502,58 +502,120 @@ except urllib.error.URLError:
 ok "metrics/overview/ served by the analytics container, metrics/parents/ by the backend container; analytics container serves /admin/login/"
 
 # ---------------------------------------------------------------------------
-step "3d. Board analytics fall back to the backend container while the analytics container is down"
+step "3d. Board analytics fall back to the backend container while no pod offers the analytics port, and survive an analytics container restart"
 # ---------------------------------------------------------------------------
-# On a 1.2 -> 1.3 upgrade the frontend pods restart (the nginx checksum) before
-# any backend pod has the analytics port, and the analytics container can
-# restart on its own. nginx's visiban_analytics upstream keeps the main
-# process as a backup for exactly those windows, so analytics is served
-# instead of a 502. Stop the analytics container (SIGTERM to its daphne;
-# the kubelet restarts it), probe metrics/overview/ while it is down, and
-# expect the backend container to have served it. Same unauthenticated,
-# console-log detection as 3c. Then wait for the restart and expect the
-# analytics container to take the route back.
-kubectl -n "$NAMESPACE" exec "$BACKEND_POD" -c analytics -- \
-  python3 -c 'import os, signal; os.kill(1, signal.SIGTERM)' >/dev/null 2>&1 || true
+# Two separate facts, tested separately because they are easy to confuse.
+#
+# (1) The fallback. On a 1.2 -> 1.3 upgrade the frontend pods restart (the
+# nginx checksum) before any backend pod has the analytics port, so the
+# Service's port 8001 has no endpoints and refuses connections. nginx's
+# visiban_analytics upstream keeps the main process as a backup for exactly
+# that, so analytics is served instead of a 502. Reproduce that window without
+# touching the pod: point the Service's 8001 at a port name no container has
+# (what a 1.2 pod looks like to it), probe metrics/overview/, and expect the
+# backend container to have served it with no 502/504. Then put the port back
+# and expect the analytics container to take the route again. Same
+# unauthenticated, console-log detection as 3c.
+#
+# (2) A restart of the analytics container is NOT that window, and the drill
+# does not pretend it is. A pod is Ready only while all its containers run, so
+# from the SIGTERM until the kubelet has the container running again this
+# single-replica release has no Ready backend pod and the Service has no
+# endpoints for EITHER port; no nginx setting can change that. A probe sent
+# then races the endpoint update, so nothing is asserted during it. What must
+# hold: the container has no readinessProbe (so only a real restart, never a
+# slow answer, does this), the kubelet restarts it, the pod becomes Ready
+# again, and afterwards both routes are served by their own container.
+BACKEND_SVC="$(kubectl -n "$NAMESPACE" get svc \
+  -l app.kubernetes.io/component=backend -o jsonpath='{.items[0].metadata.name}')"
+ANALYTICS_PORT_INDEX="$(kubectl -n "$NAMESPACE" get svc "$BACKEND_SVC" \
+  -o jsonpath='{range .spec.ports[*]}{.name}{"\n"}{end}' | grep -n -x analytics | cut -d: -f1 || true)"
+[ -n "$ANALYTICS_PORT_INDEX" ] || die "the backend Service $BACKEND_SVC has no port named analytics"
+ANALYTICS_PORT_INDEX="$(( ANALYTICS_PORT_INDEX - 1 ))"
+set_analytics_target_port() {
+  kubectl -n "$NAMESPACE" patch svc "$BACKEND_SVC" --type=json \
+    -p "[{\"op\":\"replace\",\"path\":\"/spec/ports/$ANALYTICS_PORT_INDEX/targetPort\",\"value\":\"$1\"}]" >/dev/null \
+    || die "could not set the backend Service's analytics targetPort to $1"
+}
+set_analytics_target_port analytics-off
 FALLBACK_SERVED=""
-FALLBACK_502=""
-for attempt in $(seq 1 20); do
+FALLBACK_5XX=""
+for attempt in $(seq 1 30); do
   probe_id="$(( ANALYTICS_ID + 10 + attempt ))"
   out="$(kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
     wget -q -O /dev/null --header "Host: drill.visiban.local" \
     "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" 2>&1 || true)"
-  grep -q " 502 " <<< "$out" && FALLBACK_502="$probe_id"
+  if grep -qE " 50[24] " <<< "$out"; then FALLBACK_5XX="$probe_id"; break; fi
   if grep -q "/api/v1/boards/$probe_id/metrics/overview/" \
       <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 || true)"; then
     FALLBACK_SERVED="$probe_id"
     break
   fi
-  sleep 0.5
+  sleep 1
 done
-[ -z "$FALLBACK_502" ] \
-  || die "metrics/overview/ (board $FALLBACK_502) answered 502 while the analytics container was down — the nginx visiban_analytics upstream has no main-process backup"
+set_analytics_target_port analytics
+[ -z "$FALLBACK_5XX" ] \
+  || die "metrics/overview/ (board $FALLBACK_5XX) answered 502/504 while the Service had no analytics endpoints — the nginx visiban_analytics upstream does not fall back to the main process on a refused connection"
 [ -n "$FALLBACK_SERVED" ] \
-  || die "no metrics/overview/ probe reached the backend container while the analytics container was down — the main-process fallback is not wired"
+  || die "no metrics/overview/ probe reached the backend container while the Service had no analytics endpoints — the main-process fallback is not wired"
+probe_analytics_route_returns() {
+  # $1: first probe id. Succeeds once the analytics container serves the route.
+  local attempt probe_id
+  for attempt in $(seq 1 30); do
+    probe_id="$(( $1 + attempt ))"
+    kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
+      wget -q -O /dev/null --header "Host: drill.visiban.local" \
+      "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" >/dev/null 2>&1 || true
+    if grep -q "/api/v1/boards/$probe_id/metrics/overview/" \
+        <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 || true)"; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+probe_analytics_route_returns "$(( ANALYTICS_ID + 100 ))" \
+  || die "after the Service's analytics port came back, metrics/overview/ never reached the analytics container again — the backup took the route for good"
+ok "with no analytics endpoints metrics/overview/ was served by the backend container (no 502/504); with them back the analytics container serves it again"
+
+analytics_restarts() {
+  kubectl -n "$NAMESPACE" get pod "$BACKEND_POD" \
+    -o jsonpath='{.status.containerStatuses[?(@.name=="analytics")].restartCount}' 2>/dev/null || true
+}
+ANALYTICS_HAS_READINESS="$(kubectl -n "$NAMESPACE" get pod "$BACKEND_POD" \
+  -o jsonpath='{.spec.containers[?(@.name=="analytics")].readinessProbe}')"
+[ -z "$ANALYTICS_HAS_READINESS" ] \
+  || die "the analytics container has a readinessProbe — a slow analytics process would take the whole pod, and port 8000 with it, out of the Service"
+RESTARTS_BEFORE="$(analytics_restarts)"
+kubectl -n "$NAMESPACE" exec "$BACKEND_POD" -c analytics -- \
+  python3 -c 'import os, signal; os.kill(1, signal.SIGTERM)' >/dev/null 2>&1 || true
+RESTARTED=""
+for attempt in $(seq 1 90); do
+  if [ "$(analytics_restarts)" != "$RESTARTS_BEFORE" ]; then RESTARTED=1; break; fi
+  sleep 1
+done
+[ -n "$RESTARTED" ] \
+  || die "the analytics container was not restarted within 90s of a SIGTERM (restartCount still $RESTARTS_BEFORE)"
 kubectl -n "$NAMESPACE" wait --for=condition=Ready "pod/$BACKEND_POD" --timeout=180s >/dev/null \
   || die "the backend pod did not become Ready again after the analytics container restart"
-BACK_ON_ANALYTICS=""
-# nginx marks the primary down for fail_timeout (10s) after the refused
-# connection, so retry for a while before calling the route lost.
+probe_analytics_route_returns "$(( ANALYTICS_ID + 200 ))" \
+  || die "after the analytics container restarted, metrics/overview/ never reached it again"
+AFTER_PLAIN_ID="$(( ANALYTICS_ID + 300 ))"
+PLAIN_SERVED=""
 for attempt in $(seq 1 15); do
-  probe_id="$(( ANALYTICS_ID + 40 + attempt ))"
   kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- \
     wget -q -O /dev/null --header "Host: drill.visiban.local" \
-    "http://127.0.0.1:8080/api/v1/boards/$probe_id/metrics/overview/" >/dev/null 2>&1 || true
-  if grep -q "/api/v1/boards/$probe_id/metrics/overview/" \
-      <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c analytics 2>&1 || true)"; then
-    BACK_ON_ANALYTICS="$probe_id"
+    "http://127.0.0.1:8080/api/v1/boards/$AFTER_PLAIN_ID/metrics/parents/" >/dev/null 2>&1 || true
+  if grep -q "/api/v1/boards/$AFTER_PLAIN_ID/metrics/parents/" \
+      <<< "$(kubectl -n "$NAMESPACE" logs "$BACKEND_POD" -c backend 2>&1 || true)"; then
+    PLAIN_SERVED=1
     break
   fi
-  sleep 2
+  sleep 1
 done
-[ -n "$BACK_ON_ANALYTICS" ] \
-  || die "after the analytics container restarted, metrics/overview/ never reached it again — the backup took the route for good"
-ok "while the analytics container was down metrics/overview/ was served by the backend container (no 502); after its restart the analytics container serves it again"
+[ -n "$PLAIN_SERVED" ] \
+  || die "after the analytics container restarted, metrics/parents/ (not an analytics route) was not served by the backend container"
+ok "the analytics container has no readinessProbe, was restarted after a SIGTERM, and afterwards each route is served by its own container"
 
 # ---------------------------------------------------------------------------
 step "4. NEGATIVE: the placeholder SECRET_KEY guard fails closed"

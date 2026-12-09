@@ -43,6 +43,11 @@ _SCAN_SKIP_PARTS = {"tests", "mcp_server", "migrations", ".venv", "node_modules"
 _REGEX_LOCATION = re.compile(r"^\s*location ~ (\S+) \{\s*$", re.MULTILINE)
 
 
+# The chart's analytics location limits when nginx may re-send a request to the
+# visiban_analytics backup (the main process); /api/ has no backup and no such lines.
+_HELM_FALLBACK_LIMITS = ["proxy_next_upstream error;", "proxy_next_upstream_timeout 2s;"]
+
+
 def _location_block(conf, opener):
     """The directive lines of the location whose opening line is ``opener``."""
     lines = conf.splitlines()
@@ -189,7 +194,14 @@ class ProxyConfigParityTests(SimpleTestCase):
                 api = _location_block(conf, "location /api/ {")
                 analytics = _location_block(conf, f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
                 api_rest = [line for line in api if not line.startswith("proxy_pass ")]
-                analytics_rest = [line for line in analytics if not line.startswith("proxy_pass ")]
+                # The chart's location also narrows the upstream fallback; those two
+                # exact lines are the only ones /api/ does not carry (asserted in
+                # test_helm_fallback_is_limited_to_connection_failures).
+                analytics_rest = [
+                    line
+                    for line in analytics
+                    if not line.startswith("proxy_pass ") and line not in _HELM_FALLBACK_LIMITS
+                ]
                 self.assertEqual(analytics_rest, api_rest)
                 self.assertEqual(sum(line.startswith("proxy_pass ") for line in analytics), 1)
                 self.assertFalse([line for line in analytics if line.startswith("add_header")])
@@ -212,10 +224,23 @@ class ProxyConfigParityTests(SimpleTestCase):
         # isolation is gone), so analytics is served rather than a 502.
         upstream = _location_block(HELM_CONFIGMAP.read_text(), "upstream visiban_analytics {")
         svc = '{{ include "visiban.fullname" . }}-backend'
+        # max_fails=0: nginx never marks 8001 unavailable, so a failed request
+        # (a timeout included) cannot divert the following ones to the backup.
         self.assertEqual(
             upstream,
-            [f"server {svc}:8001;", f"server {svc}:{{{{ .Values.backend.service.port }}}} backup;"],
+            [f"server {svc}:8001 max_fails=0;", f"server {svc}:{{{{ .Values.backend.service.port }}}} backup;"],
         )
+
+    def test_helm_fallback_is_limited_to_connection_failures(self):
+        # nginx's default (`error timeout`) re-sends a timed-out replay to the
+        # main process, the one this split protects. `error` alone drops that,
+        # and the 2s limit stops a replay whose process died mid-request from
+        # being re-sent; a refused connection fails well inside it.
+        analytics = _location_block(HELM_CONFIGMAP.read_text(), f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
+        self.assertEqual([line for line in analytics if line.startswith("proxy_next_upstream")], _HELM_FALLBACK_LIMITS)
+        # Compose has one upstream and no backup, so the directives belong to the chart only.
+        for path in COMPOSE_TEMPLATES:
+            self.assertNotIn("proxy_next_upstream", path.read_text(), path.name)
 
     def test_helm_upstream_renders_only_when_enabled(self):
         conf = HELM_CONFIGMAP.read_text()
@@ -275,6 +300,21 @@ def backend_only_restart_lines(rel, text):
     return [c.strip() for c in commands if _COMPOSE_BACKEND_ONLY.search(c) and "backend-analytics" not in c]
 
 
+_UPGRADE_13 = REPO_ROOT / "docs" / "administration" / "upgrade" / "1.3.md"
+_COMPOSE_NGINX_REFRESH = (
+    "`./init-prod.sh`",
+    "`docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`",
+)
+
+
+def compose_bullet_missing_commands(text):
+    """The refresh commands the upgrade note's Compose bullet does not give."""
+    bullet = next((line for line in text.splitlines() if line.lstrip().startswith("- **Compose.**")), None)
+    if bullet is None:
+        return ["<the Compose bullet>"]
+    return [command for command in _COMPOSE_NGINX_REFRESH if command not in bullet]
+
+
 class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
     def test_stale_single_container_phrases_are_gone(self):
         texts = {path: path.read_text() for path in _STALE_PHRASES}
@@ -297,3 +337,16 @@ class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
         self.assertTrue(backend_only_restart_lines("docs/x.md", "docker compose restart backend scheduler"))
         self.assertFalse(backend_only_restart_lines("docs/x.md", "docker compose up -d backend backend-analytics"))
         self.assertFalse(backend_only_restart_lines("docs/features/mcp-server.md", "docker compose up -d backend"))
+
+    def test_upgrade_note_refreshes_the_compose_nginx_config_with_init_prod(self):
+        # A plain copy of nginx/app.conf.template leaves __HSTS_HEADER_PLACEHOLDER__
+        # as a bare directive and nginx refuses to start; init-prod.sh renders it.
+        # The note must therefore give both commands, as upgrade/1.2.md does.
+        self.assertIn("__HSTS_HEADER_PLACEHOLDER__", COMPOSE_TEMPLATES[0].read_text())
+        self.assertEqual(compose_bullet_missing_commands(_UPGRADE_13.read_text()), [])
+
+    def test_upgrade_note_check_fails_on_a_plain_copy_instruction(self):
+        mutated = "    - **Compose.** Copy the 1.3 nginx template again (`nginx/app.conf.template`).\n"
+        self.assertEqual(compose_bullet_missing_commands(mutated), list(_COMPOSE_NGINX_REFRESH))
+        self.assertEqual(compose_bullet_missing_commands("no such bullet"), ["<the Compose bullet>"])
+

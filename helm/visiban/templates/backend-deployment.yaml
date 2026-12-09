@@ -312,20 +312,15 @@ spec:
                   value: {{ include "visiban.probeHost" . | quote }}
             initialDelaySeconds: 15
             periodSeconds: 20
-          # Readiness on the liveness path (no database round trip): the pod
-          # joins the Service once this process listens too, so a rollout
-          # never sends an analytics request to a port nothing answers yet.
-          # Database readiness is already gated by the backend container.
-          readinessProbe:
-            httpGet:
-              path: /api/health/liveness/
-              port: analytics
-              httpHeaders:
-                - name: Host
-                  value: {{ include "visiban.probeHost" . | quote }}
-            initialDelaySeconds: 5
-            periodSeconds: 10
-            failureThreshold: 3
+          # No readiness probe, on purpose. A pod is Ready only when every
+          # container is, and one Service fronts both ports, so a probe here
+          # would take the whole API out of the Service whenever this process
+          # is slow to answer. The chart's nginx sends analytics to the main
+          # process when port 8001 refuses a connection, so nothing needs the
+          # pod held back for it. What a probe cannot change: while this
+          # container restarts it is not running, so the pod is not Ready for
+          # those seconds either (see docs/administration/configuration.md,
+          # "Analytics process").
           resources:
             {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
         {{- end }}
