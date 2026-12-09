@@ -229,6 +229,34 @@ describe("Swimlane values section", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
+  it("says the value is back at the end when Undo's reorder is refused, and re-reads the list", async () => {
+    del.mockResolvedValue({ data: null });
+    post.mockResolvedValueOnce({ data: def(9, "Seats total", { position: 5 }) });
+    post.mockRejectedValueOnce({ response: { data: { detail: "Nope." } } });
+    render(<Harness initial={three.slice(0, 2)} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Seats total" }));
+    reload.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(post).toHaveBeenLastCalledWith("/api/v1/boards/7/computed-values/reorder/", { order: [9, 2] });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Restored Seats total at the end of the list, but couldn't move it back to its place. Nope.",
+    );
+    expect(screen.queryByText(/Couldn't restore/)).not.toBeInTheDocument();
+    expect(rowLabels()).toEqual(["2", "9"]);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("still says Couldn't restore when the create itself is refused", async () => {
+    del.mockResolvedValue({ data: null });
+    post.mockRejectedValueOnce(new Error("offline"));
+    render(<Harness initial={three.slice(0, 2)} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Seats total" }));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't restore Seats total.");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
   it("adds a value with a default label and a live preview", async () => {
     post.mockResolvedValue({ data: def(1, "Average Seats", { aggregate: "average" }) });
     render(<Harness initial={[]} />);

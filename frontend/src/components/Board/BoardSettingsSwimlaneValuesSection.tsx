@@ -179,9 +179,17 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
       setRemoved(null);
       const order = list.filter((d) => d.id !== created.id && d.id !== def.id).map((d) => d.id);
       order.splice(index, 0, created.id);
-      const saved = await reorderComputedValues(board.id, order);
-      apply(() => saved);
       setFocusTarget(`[data-row="${created.id}"]`);
+      try {
+        const saved = await reorderComputedValues(board.id, order);
+        apply(() => saved);
+      } catch (err) {
+        // The value is back (the server put it last), so "Couldn't restore" would be untrue: say where
+        // it is, and re-read so the list shows the server's order.
+        const detail = errorText(err, "");
+        setListError(`Restored ${def.label} at the end of the list, but couldn't move it back to its place.${detail ? ` ${detail}` : ""}`);
+        reload();
+      }
     }, `Couldn't restore ${def.label}.`);
   };
 

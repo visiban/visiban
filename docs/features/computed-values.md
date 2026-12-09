@@ -22,7 +22,7 @@ Open **Board settings → Swimlane values** (in the **Fields** group). Everyone 
 - **Values, in band order** lists the values with what each counts and its value on the board's first swimlane. The count shows how many of the 8 are used. The first two show on every band; the rest are marked **behind +N**.
 - **Add value** and **Edit** open a form: **Calculation**, **Number field**, **Label on the band**, **Cards included** and **When someone filters the board**, with a preview on the first swimlane. A count can also count cards, with no number field.
 - Reorder with the arrow buttons or drag a row.
-- **Remove** takes effect at once. **Undo** adds the value back in its old position. The restored value has a new id, so an API client that stored the old id must read the list again.
+- **Remove** takes effect at once. **Undo** adds the value back in its old position; if the server refuses the move back, the value is restored at the end of the list and Board settings says so. The restored value has a new id, so an API client that stored the old id must read the list again.
 - **A count whose number field was deleted** (or changed to another type) cannot be saved, not even with a new label, until you choose another number field or **None** to count every card: the form says so instead of quietly counting every card.
 - **If another admin removes the value you are editing,** the form closes, the section says so (your changes were not saved), and focus moves to **Add value**.
 
