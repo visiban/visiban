@@ -79,6 +79,11 @@ def parse_staleness_days(value, *, allow_empty):
         value = int(value)
     elif isinstance(value, str):
         if _INTEGER.fullmatch(value):
+            # Decide on the digit count before int(): Python refuses to
+            # convert more than 4300 digits (a plain ValueError, so a 500),
+            # and any value past five significant digits is out of range.
+            if len(value.lstrip("+-").lstrip("0")) > len(str(MAX_DAYS)):
+                raise StalenessDaysError(MSG_NEGATIVE if value.startswith("-") else MSG_TOO_MANY)
             value = int(value)
         elif _DECIMAL.fullmatch(value):
             number = float(value)

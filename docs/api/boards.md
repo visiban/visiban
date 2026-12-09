@@ -381,7 +381,7 @@ This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{
 | `slug` | Stable identifier (used by integrations) — snake_case, e.g. `sales_pipeline`, `simple_kanban` |
 | `lane_label` | Label for the "first swimlane" step in board creation (e.g. "Account", "Project") |
 | `lane_placeholder` | Placeholder text shown in the swimlane name input |
-| `columns_json` | Native JSON array of column objects that will be created: `{name, color, position}`, plus `is_done: true` on a template's terminal column(s) (e.g. "Done", "Closed Won") — omitted (not `false`) on every other column. Since 1.3 a column may also carry a [`policy`](#column-policy-since-13), applied to the new column; a malformed one is dropped rather than failing board creation. |
+| `columns_json` | Native JSON array of column objects that will be created: `{name, color, position}`, plus `is_done: true` on a template's terminal column(s) (e.g. "Done", "Closed Won") — omitted (not `false`) on every other column. Since 1.3 a column may also carry a [`policy`](#column-policy-since-13), applied to the new column; a malformed one is dropped rather than failing board creation. Since 1.3 (#2913) a column may also carry `staleness_threshold_days` and `never_stale`, with the [column rules](#column-staleness-since-13); an invalid value falls back to the default (board threshold, `false`). |
 
 Available templates: **Sales Pipeline**, **Customer Support**, **Customer Success**, **Simple Kanban**, **Product Roadmap**, **Project Delivery**, **Content Production**, **Hiring & Recruiting**, **Legal & Compliance**, **Infrastructure & DevOps**, **Blank Board**.
 
@@ -1452,8 +1452,10 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
+  "staleness_threshold_days": 7,
+  "stale_warning_pct": 50,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
-  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "sub_columns": [], "tracks": [] }],
+  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
       "name": "Acme Corp",
@@ -2419,6 +2421,10 @@ Column objects returned by all endpoints include the following fields:
 | `allow_card_creation` | boolean | When `false`, new cards cannot be created directly in this column |
 | `is_done` | boolean | When `true`, marks this column as a "done" stage used for cycle-time and throughput metrics. Default: `false`. |
 | `policy` | object / null | Since 1.3. The column's written [policy](../features/column-policies.md): `{"v": 1, "entry": [...], "done": [...], "mode": "advisory"}` (or `"confirm"`), or `null` for none. Readable by every board member; only board admins can write it. Left out of the anonymous share-link payload (`GET /api/share/{token}/`), whose columns carry every other field listed here. See [Column policy](#column-policy-since-13). |
+| `staleness_threshold_days` | integer / null | *Added in 1.3* (#2913). Days without movement before a card in this column is stale, from 1 to 36500. `null` uses the board's `staleness_threshold_days`. Kept while `never_stale` is `true`. A string of whole digits is accepted (`"14"`); `""` or whitespace stores `null`. Board admins and site admins only. Left out of the anonymous share-link payload. |
+| `never_stale` | boolean | *Added in 1.3* (#2913). When `true`, cards in this column are never stale. Default `false`. Board admins and site admins only. Left out of the anonymous share-link payload. |
+| `effective_staleness_threshold_days` | integer / null | *Added in 1.3* (#2913). Read-only. The threshold that applies to cards in this column, in days. `null` means cards in the column are never stale; read `staleness_source` for why. |
+| `staleness_source` | string | *Added in 1.3* (#2913). Read-only. Where the effective threshold comes from: `done` (a done column), `never` (`never_stale` is `true`), `column` (the column's own `staleness_threshold_days`) or `board` (the board's). Checked in that order. The values are frozen at GA; new ones may be added, so treat an unknown value as "not stale-aware". |
 
 > When `allow_card_creation` is `false`, posting a new card to that column returns `400 Bad Request` with `{"column": "Card creation is not allowed in this column."}`.
 >
@@ -2429,9 +2435,29 @@ Column objects returned by all endpoints include the following fields:
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
 Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3)
+**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3)
 
 `PUT` and `PATCH` are both accepted. `PATCH` changes only the fields you send. `PUT` requires `name`, as on create (`400` with `{"name": ["This field is required."]}` without it); any other writable field you leave out keeps its current value, it is not reset to its default. To change one field without resending the name, use `PATCH`.
+
+#### Column staleness (since 1.3)
+
+`staleness_threshold_days` and `never_stale` (#2913) set how long a card may sit in this column before it is stale; `effective_staleness_threshold_days` and `staleness_source` report the result. Only board admins and site admins can write them: a member `PATCH` is `403`, checked before the body. A done column may store both fields; they apply if it stops being done. Both fields are additive; MCP `list_columns` is unchanged.
+
+```json
+{ "staleness_threshold_days": 14, "never_stale": false, "effective_staleness_threshold_days": 14, "staleness_source": "column" }
+```
+
+An invalid `staleness_threshold_days` returns `400` keyed to the field, with one of these messages:
+
+| Input | Message |
+|---|---|
+| `0` | `Enter 1 day or more.` |
+| a negative number | `Days can't be negative. Enter 1 day or more.` |
+| above 36500 | `Enter 36500 days or fewer.` |
+| words, booleans, other types | `Enter whole days as a number, like 14.` |
+| `1.5` | `Enter whole days. Part of a day isn't allowed.` |
+
+Every change writes a board setting-change row named `column:<column uid>:staleness`, with the old and new values encoded as `""` (board default), `"14"`, `"never"` or `"never:14"`. The board's own `staleness_threshold_days` is audited the same way. A column change broadcasts the existing `column.updated` event, with the new fields; there is no new event.
 
 #### Column policy (since 1.3)
 
@@ -3295,6 +3321,8 @@ none. The top level gains `allow_assignee_override` (the board's "let a card's a
 it anyway" switch). All three keys are additive: `schema_version` stays `2`, an older
 importer ignores them, and a file without them imports with enforcement off and the switch
 off.
+
+**Staleness (since 1.3, #2913).** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`). On import the board threshold is validated like the column field above (whole days, 1 to 36500, same messages) but must be a number when present; `stale_warning_pct` must be a whole number from 0 to 100; a column's `staleness_threshold_days` may also be `null`, and `never_stale` must be `true` or `false`. A bad value is a `400` naming the item.
 
 On import, a malformed entry (an unknown `operator`, both or neither target, an operand the
 operator ignores or lacks, more than 10 entries, an unknown mode, a non-boolean switch) is a

@@ -917,7 +917,7 @@ class BoardViewSet(
         from .swimlanes import _refetch_swimlane
 
         if columns:
-            prefetch_related_objects(columns, "sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
+            prefetch_related_objects(columns, "board", "sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
         for column in columns:
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_COLUMN_UPDATED, ColumnSerializer(column).data, actor_id=self.request.user.id,

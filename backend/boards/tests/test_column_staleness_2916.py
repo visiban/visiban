@@ -182,9 +182,16 @@ class ValidationTests(TestCase):
             ("-3", st.MSG_NEGATIVE), ("1.5", st.MSG_PART_OF_DAY), (1.5, st.MSG_PART_OF_DAY),
             ("ten", st.MSG_NOT_A_NUMBER), ("1 4", st.MSG_NOT_A_NUMBER), (True, st.MSG_NOT_A_NUMBER),
             ([3], st.MSG_NOT_A_NUMBER), ("١٤", st.MSG_NOT_A_NUMBER),
+            # Past Python's 4300-digit int() limit: a 400, never a 500.
+            ("9" * 5000, st.MSG_TOO_MANY), ("-" + "9" * 5000, st.MSG_NEGATIVE),
+            ("9" * 5000 + ".5", st.MSG_PART_OF_DAY), ("000014", None),
         )
         for value, message in cases:
-            with self.subTest(value=value), self.assertRaisesMessage(st.StalenessDaysError, message):
+            if message is None:
+                self.assertEqual(st.parse_staleness_days(value, allow_empty=True), 14)
+                continue
+            with self.subTest(value=value[:20] if isinstance(value, str) else value), \
+                    self.assertRaisesMessage(st.StalenessDaysError, message):
                 st.parse_staleness_days(value, allow_empty=True)
 
 
@@ -229,9 +236,9 @@ class ColumnApiTests(_Fixture):
     def test_bad_values_are_400_with_the_messages(self):
         for value, message in (
             (0, st.MSG_ZERO), (36501, st.MSG_TOO_MANY), ("1.5", st.MSG_PART_OF_DAY),
-            ("abc", st.MSG_NOT_A_NUMBER), (-1, st.MSG_NEGATIVE),
+            ("abc", st.MSG_NOT_A_NUMBER), (-1, st.MSG_NEGATIVE), ("9" * 5000, st.MSG_TOO_MANY),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=str(value)[:20]):
                 resp = self.patch_col(self.admin, {"staleness_threshold_days": value})
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertEqual(resp.data["staleness_threshold_days"], [message])
@@ -380,6 +387,9 @@ class ExportImportTests(_Fixture):
             ({}, {"staleness_threshold_days": 1.5}, st.MSG_PART_OF_DAY),
             ({}, {"staleness_threshold_days": 0}, st.MSG_ZERO),
             ({}, {"never_stale": "yes"}, "never_stale"),
+            ({}, {"never_stale": None}, "never_stale"),
+            ({"staleness_threshold_days": "9" * 5000}, None, st.MSG_TOO_MANY),
+            ({}, {"staleness_threshold_days": "9" * 5000}, st.MSG_TOO_MANY),
         )
         for board_over, col_over, needle in cases:
             with self.subTest(board=board_over, col=col_over):
@@ -402,9 +412,10 @@ class TemplateTests(TestCase):
                 {"name": "A", "staleness_threshold_days": 9},
                 {"name": "B", "never_stale": True},
                 {"name": "C", "staleness_threshold_days": 0, "never_stale": "yes"},
+                {"name": "E", "staleness_threshold_days": "9" * 5000},
                 {"name": "D"},
             ],
         )
         create_template_columns(board, template)
         cols = {c.name: (c.staleness_threshold_days, c.never_stale) for c in board.columns.all()}
-        self.assertEqual(cols, {"A": (9, False), "B": (None, True), "C": (None, False), "D": (None, False)})
+        self.assertEqual(cols, {"A": (9, False), "B": (None, True), "C": (None, False), "D": (None, False), "E": (None, False)})

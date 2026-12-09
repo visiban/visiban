@@ -821,6 +821,9 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             from .services.health_compute import recompute_after_column_staleness_change
 
             recompute_after_column_staleness_change(obj.board)
+            if old_board is not None:
+                # Re-pointed: the board it left no longer has these cards.
+                recompute_after_column_staleness_change(old_board)
         if obj.is_done and not was_done:
             # As ColumnViewSet.perform_update: a done column cannot be the
             # commitment point, so marking it done is a recorded loss (#2968).

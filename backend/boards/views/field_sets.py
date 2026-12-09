@@ -124,7 +124,7 @@ def broadcast_requirement_columns(board_id, column_ids, actor_id):
     from ..serializers import ColumnSerializer
 
     columns = (
-        Column.objects.filter(pk__in=column_ids, board_id=board_id)
+        Column.objects.filter(pk__in=column_ids, board_id=board_id).select_related("board")
         .prefetch_related("sub_columns", "stage_tracks__field_definition", entry_requirements_prefetch())
         .order_by("position", "pk")
     )
