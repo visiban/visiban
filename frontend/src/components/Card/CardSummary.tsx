@@ -798,7 +798,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
-            <MoveRefusalNote id={`${refusalId}-forecast`} refusal={moveRefusals?.get(targetColumn)} />
+            <MoveRefusalNote id={`${refusalId}-forecast`} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
             {moveError && (
               <div id={refusalId} role="alert" className="text-sm">
                 <p className="text-danger">{moveError}</p>

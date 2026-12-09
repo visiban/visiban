@@ -16,7 +16,7 @@ export interface SelectDropdownOption<T extends string> {
    * so it is never highlighted. Never mark the current `value` disabled: the current choice stays selectable.
    */
   disabled?: boolean;
-  /** A second line under the label (`text-xs`), tied to the option with `aria-describedby`; the reason on a disabled option. */
+  /** A second line under the label (`text-xs`), tied to the option with `aria-describedby`; the reason on a disabled option, or a heads-up on a selectable one (a predicted Move refusal, #2956; text only, neutral color). */
   description?: string;
 }
 

@@ -3268,7 +3268,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 disabled={moveForcing}
               />
             </div>
-            <MoveRefusalNote id={`${moveErrorId}-forecast`} refusal={moveTargetColumn !== null ? moveRefusals?.get(moveTargetColumn) : undefined} />
+            <MoveRefusalNote id={`${moveErrorId}-forecast`} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
             <PlannedMoveWarning text={plannedMoveWarningText(localCard, board.columns.find((c) => c.id === moveTargetColumn && c.id !== localCard.column), firstColumnId(board.columns), todayInTimezone(userTimezone))} />
             <div className="flex flex-col items-start gap-1">
               <p id={moveErrorId} role="alert" className="text-xs min-h-4 self-stretch">
