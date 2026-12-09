@@ -1295,10 +1295,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       onSwimlaneFieldDefinitionsApplied(
         (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields
       );
-    } else if (event.event.startsWith("computed_value.")) {
+    } else if (
+      event.event === "computed_value.created" ||
+      event.event === "computed_value.updated" ||
+      event.event === "computed_value.deleted" ||
+      event.event === "computed_value.reordered"
+    ) {
       // #1851: definitions only; the numbers are re-read from `results`.
-      // The prefix match is not counted by check-ws-event-reachability, so the four
-      // computed_value exemptions in backend/boards/broadcast.py still need removing.
       const updater = computedValueEventUpdater(event.event, d);
       if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {

@@ -248,26 +248,6 @@ INTENTIONALLY_UNHANDLED_BOARD_EVENTS: dict[str, str] = {
         "group channel (where it does drive the boards list) and to put the row "
         "in the change feed; BoardView has nothing to do with it."
     ),
-    EVT_COMPUTED_VALUE_CREATED: (
-        "Computed value definitions (#1851) ship backend-first; the web app's "
-        "band and settings handlers land in #1851's follow-up MR, which removes "
-        "this entry."
-    ),
-    EVT_COMPUTED_VALUE_UPDATED: (
-        "Computed value definitions (#1851) ship backend-first; the web app's "
-        "band and settings handlers land in #1851's follow-up MR, which removes "
-        "this entry."
-    ),
-    EVT_COMPUTED_VALUE_DELETED: (
-        "Computed value definitions (#1851) ship backend-first; the web app's "
-        "band and settings handlers land in #1851's follow-up MR, which removes "
-        "this entry."
-    ),
-    EVT_COMPUTED_VALUE_REORDERED: (
-        "Computed value definitions (#1851) ship backend-first; the web app's "
-        "band and settings handlers land in #1851's follow-up MR, which removes "
-        "this entry."
-    ),
 }
 
 
