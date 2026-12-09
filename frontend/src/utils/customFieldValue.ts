@@ -10,7 +10,7 @@ import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../type
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
 import { formatDateStr, todayInTimezone } from "./date";
-import { groupDigits, parseExact, toFixedExact } from "./exactNumber";
+import { groupDigits, parseExact, toFixedExact, toPlainExact } from "./exactNumber";
 
 /**
  * Deterministic string → palette color, same hashing technique as
@@ -446,9 +446,12 @@ export function formatNumberCompact(raw: string, options: NumberFormatOptions = 
   const prefix = options.prefix ?? "";
   const suffix = options.suffix ?? "";
   const decimals = options.decimals ?? null;
-  const n = Number(raw.trim());
+  // Strict parse (#3016): a form that is not a plain decimal (`0x1000`) takes
+  // the same path as the full text instead of being abbreviated.
+  const exact = parseExact(raw);
+  const n = exact ? Number(toPlainExact(exact)) : NaN;
   const unformatted = prefix === "" && suffix === "" && decimals === null;
-  if (raw.trim() === "" || !Number.isFinite(n) || Math.abs(n) < 1000 || unformatted) {
+  if (!exact || !Number.isFinite(n) || Math.abs(n) < 1000 || unformatted) {
     return formatNumberValue(raw, options);
   }
   const body = new Intl.NumberFormat(NUMBER_LOCALE, {

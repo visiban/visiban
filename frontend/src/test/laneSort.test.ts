@@ -6,6 +6,7 @@ import {
   laneSortBandValue,
   noValueGroupLabel,
   noValueGroupPlacement,
+  laneSortValue,
   laneSortOptions,
   laneSortRuleText,
   laneSortSummary,
@@ -105,6 +106,11 @@ describe('sortLanes by field type (#2698)', () => {
     const ls = [lane(1, 'A'), lane(2, 'B'), lane(3, 'Empty')]
     const pts = (n: string) => ({ custom_field_values: [val(30, n)] })
     const cards = [card(1, 1, pts('1')), card(2, 1, pts('1')), card(3, 1, pts('1')), card(4, 2, pts('8')), card(5, 2)]
+    // Strict, exact sums (#3016): 0x10 is not a number; digits past 2^53 survive.
+    const strict = [card(1, 1, pts('0x10')), card(2, 1, pts('0.1')), card(3, 1, pts('0.2')), card(4, 2, pts('999999999999999')), card(5, 2, pts('1'))]
+    expect(laneSortValue(ls[0], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBe(0.3)
+    expect(laneSortValue(ls[1], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBe(1000000000000000)
+    expect(laneSortValue(ls[2], options.find((o) => o.key === 'sum:30')!, ctx(strict))).toBeNull()
     // The band's sum text is en-US for everyone, whatever the browser locale (#3016).
     expect(laneSortBandValue(ls[0], options.find((o) => o.key === 'sum:30'), ctx(cards))).toBe('Points: 3')
     expect(names(sortLanes(ls, by('card_count'), options, ctx(cards)).ordered)).toEqual(['A', 'B', 'Empty'])

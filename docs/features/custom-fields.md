@@ -158,7 +158,7 @@ The Number preset's options:
 A **Preview** line shows how `1234.5` will look. A decimals value outside 0–10 shows *Enter 0 to 10.* and blocks saving until fixed.
 
 - **Display only:** formatting changes how a value **looks** on the card face, in the card detail panel, in the hover peek, on swimlane row chips, and in the filter bar's active-filter chip. The stored value never changes: editing still uses a plain number box, with the prefix and suffix beside it as non-editable labels.
-- **Short form on the card face:** a pinned number of 1,000 or more shows with at most one decimal (`$33k`, `$1.2M`). Hover the chip for the full value (`Deal value: $33,000`); every other place shows it in full. A number field with no format option set shows as typed everywhere.
+- **Short form on the card face:** a pinned number of 1,000 or more shows with at most one decimal (`$33k`, `$1.2M`). Hover the chip for the full value (`Deal value: $33,000`); every other place shows it in full. A number field with no format option set shows as typed everywhere except the sorted lane value on a band, which is always grouped.
 - **Narrow chips:** only the field name shortens to make room. The number stays whole unless it alone is wider than the chip (a long prefix or suffix with many decimals), and then it ends in an ellipsis.
 - **Negative numbers:** the minus sign goes before the prefix (`-$5.00`, not `$-5.00`). A negative value that rounds to zero shows without a sign (`$0.00`).
 - **Separators:** grouping and the decimal point use US conventions (`1,234.50`) for every viewer. The **Number format** preference in your profile settings does not apply to custom field values. There is no currency model or conversion: `$` is just text.
@@ -172,9 +172,11 @@ Every number the board shows is computed with decimal arithmetic, not floating p
 
 - **Sums:** `0.1 + 0.2` is `0.3`; with Decimals set to 2 it shows `0.30`. Values stored as `1.50`, `+5` or `1e3` add as the numbers they are.
 - **Rounding:** half away from zero at the field's Decimals: `1.005` shows `1.01` and `-2.5` at 0 places shows `-3`. A value that rounds to zero has no sign (`-0.004` shows `0.00`).
-- **Averages:** with Decimals empty, an average shows up to 2 places; with Decimals set, it shows one more place than the field, at most 2.
+- **Averages:** with Decimals empty, an average shows up to 2 places; with Decimals set, it shows one more place than the field, at most 2. The average is rounded once, at display, from the exact value.
 - **Very large numbers:** digits beyond 2^53 (about 9 quadrillion) are no longer rounded. The stored value keeps every digit.
-- **Grouping:** number text in the filter bar chips, entry-requirement bounds and the sorted lane value groups thousands the same way (`50,000`), in US format for every viewer. *Changed in 1.3:* a plain number field with no format set is now grouped in these places.
+- **Plain forms only:** a number counts when it is a plain decimal (`1.50`, `+5`, `1e3`). Text such as `0x10` is shown as typed and is left out of sums, and values outside the server's range (magnitude 10^15 or more, or a nonzero value under 10^-30) are left out as well.
+- **Sorted lane value:** the value on a swimlane band while a lane sort is on is now summed exactly and always grouped in US format (`1,234.5`), whatever the browser's locale.
+- **No server change:** the API returns the same computed values as before; only how the client adds and rounds them changed.
 
 ### Threshold marking
 

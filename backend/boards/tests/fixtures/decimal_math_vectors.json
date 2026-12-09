@@ -1,27 +1,172 @@
 {
-  "_comment": "Golden vectors for decimal-safe number math (#3016). Read by backend test_decimal_math_vectors_3016.py and frontend exactNumber.test.ts: the server's Decimal and the client's scaled BigInt must agree. Values are strings because stored numbers are kept as typed.",
+  "_comment": "Golden vectors for decimal-safe number math (#3016). Read by backend test_decimal_math_vectors_3016.py and frontend exactNumber.test.ts: the server's Decimal and the client's scaled BigInt must agree. Values are strings because stored numbers are kept as typed. `average.json` is the server's unrounded JSON value (rounding happens once, on the client, at display); `average.display` is what the band shows with Decimals unset and with Decimals 0.",
   "sum": [
-    {"values": ["0.1", "0.2"], "expected": "0.3"},
-    {"values": ["1.50", "2.25"], "expected": "3.75"},
-    {"values": ["1e3", "+5"], "expected": "1005"},
-    {"values": ["9007199254740993", "1"], "expected": "9007199254740994"},
-    {"values": ["-0.5", "0.5"], "expected": "0"}
+    {
+      "values": [
+        "0.1",
+        "0.2"
+      ],
+      "expected": "0.3"
+    },
+    {
+      "values": [
+        "1.50",
+        "2.25"
+      ],
+      "expected": "3.75"
+    },
+    {
+      "values": [
+        "1e3",
+        "+5"
+      ],
+      "expected": "1005"
+    },
+    {
+      "values": [
+        "9007199254740993",
+        "1"
+      ],
+      "expected": "9007199254740994"
+    },
+    {
+      "values": [
+        "-0.5",
+        "0.5"
+      ],
+      "expected": "0"
+    }
   ],
   "round": [
-    {"value": "1.005", "places": 2, "expected": "1.01"},
-    {"value": "-1.005", "places": 2, "expected": "-1.01"},
-    {"value": "-2.5", "places": 0, "expected": "-3"},
-    {"value": "2.5", "places": 0, "expected": "3"},
-    {"value": "-0.004", "places": 2, "expected": "0.00"},
-    {"value": "9007199254740993", "places": 2, "expected": "9007199254740993.00"},
-    {"value": "1e3", "places": 2, "expected": "1000.00"},
-    {"value": "+5", "places": 0, "expected": "5"}
+    {
+      "value": "1.005",
+      "places": 2,
+      "expected": "1.01"
+    },
+    {
+      "value": "-1.005",
+      "places": 2,
+      "expected": "-1.01"
+    },
+    {
+      "value": "-2.5",
+      "places": 0,
+      "expected": "-3"
+    },
+    {
+      "value": "2.5",
+      "places": 0,
+      "expected": "3"
+    },
+    {
+      "value": "-0.004",
+      "places": 2,
+      "expected": "0.00"
+    },
+    {
+      "value": "9007199254740993",
+      "places": 2,
+      "expected": "9007199254740993.00"
+    },
+    {
+      "value": "1e3",
+      "places": 2,
+      "expected": "1000.00"
+    },
+    {
+      "value": "+5",
+      "places": 0,
+      "expected": "5"
+    }
   ],
   "average": [
-    {"values": ["1", "2"], "expected": "1.5"},
-    {"values": ["1", "1", "2"], "expected": "1.33"},
-    {"values": ["-1", "-1", "-2"], "expected": "-1.33"},
-    {"values": ["0.1", "0.2"], "expected": "0.15"},
-    {"values": ["0.1234567891234"], "expected": "0.1234567891"}
+    {
+      "values": [
+        "1",
+        "2"
+      ],
+      "json": 1.5,
+      "display": {
+        "unset": "1.5",
+        "0": "1.5"
+      }
+    },
+    {
+      "values": [
+        "1",
+        "1",
+        "2"
+      ],
+      "json": 1.3333333333333333,
+      "display": {
+        "unset": "1.33",
+        "0": "1.3"
+      }
+    },
+    {
+      "values": [
+        "50",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "json": 4.545454545454546,
+      "display": {
+        "unset": "4.55",
+        "0": "4.5"
+      }
+    },
+    {
+      "values": [
+        "1.1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "json": 0.08461538461538462,
+      "display": {
+        "unset": "0.08",
+        "0": "0.1"
+      }
+    },
+    {
+      "values": [
+        "-1",
+        "-1",
+        "-2"
+      ],
+      "json": -1.3333333333333333,
+      "display": {
+        "unset": "-1.33",
+        "0": "-1.3"
+      }
+    },
+    {
+      "values": [
+        "0.1",
+        "0.2"
+      ],
+      "json": 0.15,
+      "display": {
+        "unset": "0.15",
+        "0": "0.2"
+      }
+    }
   ]
 }

@@ -39,6 +39,21 @@ function rescale(a: Exact, scale: number): bigint {
   return a.units * 10n ** BigInt(scale - a.scale);
 }
 
+/**
+ * `parseExact` plus the server's bounds (`parse_number` in
+ * boards/services/computed_values.py): magnitude below 10^15, and no nonzero
+ * value under 10^-30. Out-of-range text counts as "no number", so a stored
+ * `1e400` is skipped everywhere, as the server skips it.
+ */
+export function parseBoundedExact(raw: string): Exact | null {
+  const a = parseExact(raw);
+  if (!a) return null;
+  if (a.units === 0n) return a;
+  const digits = (a.units < 0n ? -a.units : a.units).toString().length;
+  const adjusted = digits - 1 - a.scale;
+  return adjusted >= -30 && adjusted < 15 ? a : null;
+}
+
 /** The exact sum, at the largest scale of any input. Null for no inputs. */
 export function sumExact(values: Exact[]): Exact | null {
   if (values.length === 0) return null;

@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
-  divideExact, formatGroupedExact, fractionDigitsExact, parseExact, sumExact, toFixedExact, toPlainExact, type Exact,
+  formatGroupedExact, fractionDigitsExact, parseExact, sumExact, toFixedExact, toPlainExact, type Exact,
 } from '../utils/exactNumber'
 import { formatNumberValue } from '../utils/customFieldValue'
+import { formatComputedValue, previewComputedValue } from '../utils/computedValues'
+import { laneRollup } from '../utils/laneRollup'
+import { formatNumberCompact } from '../utils/customFieldValue'
 
 // #3016 — the same vectors the server test reads (backend/boards/tests/fixtures).
 const vectors = JSON.parse(
@@ -12,7 +15,7 @@ const vectors = JSON.parse(
 ) as {
   sum: { values: string[]; expected: string }[]
   round: { value: string; places: number; expected: string }[]
-  average: { values: string[]; expected: string }[]
+  average: { values: string[]; json: number; display: { unset: string; '0': string } }[]
 }
 
 const parse = (v: string): Exact => parseExact(v) as Exact
@@ -35,11 +38,6 @@ describe('exactNumber golden vectors (#3016)', () => {
     },
   )
 
-  it.each(vectors.average)('averages $values', ({ values, expected }) => {
-    const sum = sumExact(parseAll(values)) as Exact
-    const avg = divideExact(sum, values.length, Math.min(sum.scale + 2, 10))
-    expect(toPlainExact(avg)).toBe(expected)
-  })
 })
 
 describe('exactNumber helpers', () => {
@@ -79,5 +77,44 @@ describe('exactNumber helpers', () => {
     expect(formatNumberValue('-0.004', { prefix: '$', decimals: 2 })).toBe('$0.00')
     expect(formatNumberValue('1.005', { decimals: 2 })).toBe('1.01')
     expect(formatNumberValue('0x10', { decimals: 2 })).toBe('0x10')
+  })
+})
+
+describe('averages: one rounding step (#3016)', () => {
+  const field = { id: 5, field_type: 'number' } as never
+  const cardsFor = (values: string[]) =>
+    values.map((value, i) => ({
+      id: i + 1, swimlane: 1, column: 1, archived_at: null, labels: [],
+      custom_field_values: [{ field_definition: 5, value }],
+    })) as never[]
+  const def = { aggregate: 'average', field: 5, card_scope: 'all', scope_label: null, scope_column_ids: [] } as never
+
+  it.each(vectors.average)('previews and formats $values like the server value', ({ values, json, display }) => {
+    const lane = previewComputedValue(def, 1, cardsFor(values), [], [field])
+    for (const [key, decimals] of [['unset', null], ['0', 0]] as const) {
+      const fmt = { number_prefix: '', number_suffix: '', number_decimals: decimals }
+      expect(formatComputedValue(lane.value, 'average', fmt)).toBe(display[key])
+      // The server's JSON value goes through the same single rounding step.
+      expect(formatComputedValue(json, 'average', fmt)).toBe(display[key])
+    }
+  })
+
+  it('does not round twice: 50 over 11 cards at 0 decimals is 4.5, not 4.6', () => {
+    const lane = previewComputedValue(def, 1, cardsFor(['50', ...Array(10).fill('0')]), [], [field])
+    expect(formatComputedValue(lane.value, 'average', { number_prefix: '', number_suffix: '', number_decimals: 0 })).toBe('4.5')
+  })
+})
+
+describe('strict parsing and bounds across consumers (#3016)', () => {
+  it('skips out-of-range text in the roll-up as the server does', () => {
+    const f = { id: 7, field_type: 'number', name: 'A', number_prefix: '', number_suffix: '', number_decimals: null } as never
+    const card = (value: string) => ({ id: 1, swimlane: 1, column: 1, archived_at: null, custom_field_values: [{ field_definition: 7, value }] }) as never
+    const r = laneRollup(1, f, [], [card('1e400'), card('1e15'), card('1e-31'), card('5')])!
+    expect(r).toMatchObject({ total: 5, count: 1 })
+  })
+
+  it('compact form parses strictly: 0x1000 is not abbreviated', () => {
+    expect(formatNumberCompact('0x1000', { prefix: '$', decimals: 0 })).toBe('0x1000')
+    expect(formatNumberCompact('4096', { prefix: '$', decimals: 0 })).toBe('$4.1k')
   })
 })

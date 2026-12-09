@@ -12,7 +12,7 @@ import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, Swiml
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
-import { formatGroupedExact } from "./exactNumber";
+import { formatGroupedExact, parseBoundedExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>`, `sum:<card number field id>`. */
 export type LaneSortKey = string;
@@ -196,14 +196,14 @@ export function laneSortValue(lane: Swimlane, opt: LaneSortOption, ctx: LaneSort
     }
     case "sum": {
       const fieldId = Number(opt.key.slice(4));
-      let total = 0;
-      let any = false;
+      // Exact decimal sum with the roll-up's strict parsing (#3016).
+      const values: Exact[] = [];
       for (const c of cardsInLane(lane, ctx)) {
-        const raw = c.custom_field_values?.find((v) => v.field_definition === fieldId)?.value;
-        const n = raw === undefined || raw === "" ? NaN : Number(raw);
-        if (Number.isFinite(n)) { total += n; any = true; }
+        const exact = parseBoundedExact(c.custom_field_values?.find((v) => v.field_definition === fieldId)?.value ?? "");
+        if (exact) values.push(exact);
       }
-      return any ? total : null;
+      const sum = sumExact(values);
+      return sum ? Number(toPlainExact(sum)) : null;
     }
     default:
       if (opt.key === "name") return lane.name;

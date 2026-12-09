@@ -1,6 +1,6 @@
 import type { Card, Column, CustomFieldDefinition } from "../types";
 import { formatNumberValue } from "./customFieldValue";
-import { parseExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
+import { parseBoundedExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /**
  * Swimlane number rollup (#2275): the band's "$413k open". The board picks one
@@ -59,7 +59,7 @@ export function laneRollup(
   for (const card of cards) {
     if (card.swimlane !== laneId || card.archived_at || doneColumnIds.has(card.column)) continue;
     const entry = (card.custom_field_values ?? []).find((v) => v.field_definition === field.id);
-    const exact = parseExact(entry?.value ?? "");
+    const exact = parseBoundedExact(entry?.value ?? "");
     if (exact) values.push(exact);
   }
   // Exact decimal sum (#3016), at the most places any summed value had; an

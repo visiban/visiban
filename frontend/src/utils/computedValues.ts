@@ -4,11 +4,13 @@ import type {
   ComputedValueLaneResult, CustomFieldDefinition,
 } from "../types";
 import { NUMBER_DECIMALS_MAX, formatNumberValue } from "./customFieldValue";
-import { divideExact, fractionDigitsExact, parseExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
+import { divideExact, fractionDigitsExact, parseBoundedExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
 /** `ComputedValueDefinition.MAX_PER_BOARD` and `.LABEL_MAX_LENGTH` on the server. */
 export const COMPUTED_VALUE_MAX_PER_BOARD = 8;
 export const COMPUTED_VALUE_LABEL_MAX = 24;
+/** Places a previewed average keeps; display rounding happens once, in `formatComputedValue`. */
+const AVERAGE_PREVIEW_PLACES = 20;
 /** Values a band shows before the rest go behind +N. */
 export const COMPUTED_VALUE_BAND_VISIBLE = 2;
 
@@ -93,20 +95,20 @@ export function previewComputedValue(
   const numbers: Exact[] = [];
   for (const card of inScope) {
     const raw = card.custom_field_values?.find((v) => v.field_definition === def.field)?.value.trim() ?? "";
-    const exact = isNumber && raw !== "" ? parseExact(raw) : null;
-    const n = Number(raw);
     // The server's bounds: magnitude below 10^15, and not a nonzero value under 10^-30.
-    if (exact && Number.isFinite(n) && Math.abs(n) < 1e15 && (n === 0 || Math.abs(n) >= 1e-30)) numbers.push(exact);
+    const exact = isNumber && raw !== "" ? parseBoundedExact(raw) : null;
+    if (exact) numbers.push(exact);
   }
   let value: number | null = null;
   if (def.aggregate === "count") value = numbers.length;
   else if (numbers.length > 0) {
-    // Exact decimal sum (#3016); an average is taken at the largest input
-    // scale + 2 (at most 10), half away from zero, like the server.
+    // Exact decimal sum (#3016). An average keeps 20 places, like the server's
+    // unrounded quotient, so `formatComputedValue` is the only rounding step
+    // (rounding here as well would round twice: 4.5454 -> 4.55 -> 4.6).
     const sum = sumExact(numbers) as Exact;
     if (def.aggregate === "sum") value = Number(toPlainExact(sum));
     else if (def.aggregate === "average") {
-      value = Number(toPlainExact(divideExact(sum, numbers.length, Math.min(sum.scale + 2, NUMBER_DECIMALS_MAX))));
+      value = Number(toPlainExact(divideExact(sum, numbers.length, AVERAGE_PREVIEW_PLACES)));
     } else {
       const floats = numbers.map((e) => Number(toPlainExact(e)));
       value = def.aggregate === "min" ? Math.min(...floats) : Math.max(...floats);

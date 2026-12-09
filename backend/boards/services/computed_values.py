@@ -23,9 +23,7 @@ Archived cards are never counted.
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import (
-    ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation, localcontext,
-)
+from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 
 from ..models import Card, ComputedValueDefinition, CustomFieldDefinition, CustomFieldValue
 
@@ -66,31 +64,6 @@ def parse_number(raw):
     return number
 
 
-#: Most places an unset-decimals average keeps (the client's NUMBER_DECIMALS_MAX).
-AVERAGE_PLACES_MAX = 10
-
-
-def round_half_away(number, places):
-    """Round a Decimal to ``places`` decimals, half away from zero (#3016).
-
-    ``ROUND_HALF_UP`` is half away from zero in ``decimal``. The client does the
-    same on scaled integers (``frontend/src/utils/exactNumber.ts``); the shared
-    ``decimal_math_vectors.json`` pins the two together. A value that rounds to
-    zero is a plain zero, never ``-0``.
-    """
-    rounded = number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-    return rounded + 0 if rounded == 0 else rounded
-
-
-def average(numbers):
-    """Exact mean at the largest input scale + 2 places, at most 10 (#3016)."""
-    scale = max(max(-n.as_tuple().exponent, 0) for n in numbers)
-    return round_half_away(
-        sum(numbers, Decimal(0)) / len(numbers),
-        min(scale + 2, AVERAGE_PLACES_MAX),
-    )
-
-
 def _to_json_number(number):
     """Decimal to a JSON number: an int when whole, else a float."""
     if number == number.to_integral_value():
@@ -118,7 +91,7 @@ def _aggregate_in_context(aggregate, numbers):
     if aggregate == Aggregate.SUM:
         return _to_json_number(sum(numbers, Decimal(0)))
     if aggregate == Aggregate.AVERAGE:
-        return _to_json_number(average(numbers))
+        return _to_json_number(sum(numbers, Decimal(0)) / len(numbers))
     if aggregate == Aggregate.MIN:
         return _to_json_number(min(numbers))
     if aggregate == Aggregate.MAX:
