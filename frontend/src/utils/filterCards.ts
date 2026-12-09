@@ -2,7 +2,8 @@ import type { Card } from "../types";
 import { userDisplayName } from "../types";
 import type { FilterState } from "../components/Board/FilterBar";
 import { isCustomFieldFilterActive } from "../components/Board/FilterBar";
-import { parseMultiSelect } from "./customFieldValue";
+import { formatCustomFieldValue, isValidForType, parseMultiSelect } from "./customFieldValue";
+import type { CustomFieldDefinition } from "../types";
 import { isOverdue } from "./cardUrgency";
 import { isCardBlocked } from "./blockedState";
 import { matchesStageFilters, type StageFilterContext } from "./stageFilter";
@@ -117,7 +118,7 @@ export function pruneStaleFilters(
 
 /**
  * The client-side search predicate: title, description, assignee name and label
- * names, used by `filterCards`. The Filter panel's "Title contains" count does
+ * names, used by `filterCards` (custom-field values are `cardMatchesCustomFieldSearch`, #1849). The Filter panel's "Title contains" count does
  * not use it: it counts title and description, like the server search.
  */
 export function cardMatchesSearch(card: Card, search: string): boolean {
@@ -128,6 +129,46 @@ export function cardMatchesSearch(card: Card, search: string): boolean {
     (card.assignee !== null && userDisplayName(card.assignee).toLowerCase().includes(q)) ||
     card.labels.some((l) => l.name.toLowerCase().includes(q))
   );
+}
+
+/** What custom-field search needs: the board's definitions and the viewer's date format (#1849). */
+export interface CustomFieldSearchContext {
+  definitions: ReadonlyArray<CustomFieldDefinition>;
+  userDateFormat: string;
+}
+
+/**
+ * Whether any of the card's custom-field values contains `search` (#1849), matched
+ * against what the viewer sees: dropdown choice text, each multi-select entry on its
+ * own (never the stored JSON, so "[" or a quote matches nothing), a number as
+ * formatted (`$33,000`) or as stored, and a date as formatted for the viewer or as
+ * stored (ISO). Checkbox fields are skipped: "Yes"/"No" would match nearly every
+ * card. Only values of fields the board still defines are searched, so an orphaned
+ * value (deleted field) never matches, and a value that no longer parses for its
+ * field's type is matched as its raw text, as the display falls back to it.
+ */
+export function cardMatchesCustomFieldSearch(card: Card, search: string, ctx: CustomFieldSearchContext): boolean {
+  const q = search.trim().toLowerCase();
+  if (q === "") return false;
+  const byId = new Map(ctx.definitions.map((d) => [d.id, d]));
+  for (const row of card.custom_field_values) {
+    const def = byId.get(row.field_definition);
+    if (!def || def.field_type === "checkbox" || row.value === "") continue;
+    const texts: string[] =
+      def.field_type === "multi_select"
+        ? parseMultiSelect(row.value)
+        : isValidForType(def, row.value)
+          ? [row.value, formatCustomFieldValue(def, row.value, ctx.userDateFormat)]
+          : [row.value];
+    if (texts.some((t) => t.toLowerCase().includes(q))) return true;
+  }
+  return false;
+}
+
+/** Ids of the cards whose custom-field values match `search` (#1849). */
+export function customFieldSearchIds(cards: readonly Card[], search: string, ctx: CustomFieldSearchContext): number[] {
+  if (search.trim() === "") return [];
+  return cards.filter((c) => cardMatchesCustomFieldSearch(c, search, ctx)).map((c) => c.id);
 }
 
 /**
@@ -143,6 +184,8 @@ export function cardMatchesSearch(card: Card, search: string): boolean {
  * migration 0030). When searchResults is null the local `filters.search` field
  * is used instead, matching against title, description, assignee name, and
  * label name — the client has richer context than the server search endpoint.
+ * Custom-field values (#1849) are client-only: BoardView unions their matches into
+ * the server ids, and this function matches them itself when given `customFieldSearch`.
  */
 export function filterCards(
   cards: Card[],
@@ -165,6 +208,9 @@ export function filterCards(
   // #2656 — unmet entry-requirement counts per card id (BoardView computes them
   // once per board revision). Omitted means an active Entry filter matches nothing.
   entryUnmetByCard?: ReadonlyMap<number, number>,
+  // #1849 — lets the client-side search (no server result) match custom-field values.
+  // Omitted means the search reads title, description, assignee and labels only.
+  customFieldSearch?: CustomFieldSearchContext,
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -185,7 +231,12 @@ export function filterCards(
 
       // Client-side full-text search (only when no server search is active)
       if (searchResultSet === null && filters.search) {
-        if (!cardMatchesSearch(card, filters.search)) return false;
+        if (
+          !cardMatchesSearch(card, filters.search) &&
+          !(customFieldSearch && cardMatchesCustomFieldSearch(card, filters.search, customFieldSearch))
+        ) {
+          return false;
+        }
       }
 
       if (filters.assigneeIds.length > 0) {

@@ -169,7 +169,7 @@ import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
-import { filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
+import { customFieldSearchIds, filterCards, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
@@ -3125,11 +3125,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const filters = effectiveFilters;
     const clientFiltersActive = hasActiveClientFilters(filters);
     if (!clientFiltersActive && searchMatchIds === null) return null;
+    // #1849 — the server search sees title and description only; custom-field value
+    // matches are added client-side, from the cards already loaded.
+    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat };
+    const cfIds = searchMatchIds !== null ? customFieldSearchIds(board.cards, filters.search, cfCtx) : [];
+    const searchIds = searchMatchIds !== null && cfIds.length > 0 ? new Set([...searchMatchIds, ...cfIds]) : searchMatchIds;
     // Only server search is active — use its result directly as a Set.
-    if (!clientFiltersActive && searchMatchIds !== null) return searchMatchIds;
+    if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchMatchIds ? [...searchMatchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard));
-  }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
+    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx));
+  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
