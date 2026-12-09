@@ -4,7 +4,7 @@
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A computed value is a per-board total, average, minimum, maximum or count of a card [number field](custom-fields.md), worked out for each swimlane: "Seats total 870", "Average deal $45.9k".
+A computed value is a per-board total, average, minimum, maximum or count of a card [number field](custom-fields.md), worked out for each swimlane: "Seats total 870", "Average deal $45,912.5".
 
 **Why it matters:** a team that tracks a number per card (estimate, cost, seats) can read the total for a swimlane without exporting the board to a spreadsheet.
 
@@ -12,7 +12,40 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **By the numbers:** up to **8** computed values per board, labels up to **24** characters.
 
-**Yes, but:** this release ships the API. The swimlane band and the **Board settings → Swimlane values** section arrive with the web app half of [#1851](https://gitlab.com/visiban/visiban/-/issues/1851). Until then, define values through the API below.
+**Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. Public share links do not show values yet.
+
+## Set them up in Board settings
+
+Open **Board settings → Swimlane values** (in the **Fields** group). Everyone who can open the board can see the section; only board admins can change it.
+
+- **Open total, existing setting** shows the [swimlane rollup](board.md), which stays a separate setting. **Change in Rules & limits** takes an admin to it.
+- **Values, in band order** lists the values with what each counts and its value on the board's first swimlane. The count shows how many of the 8 are used. The first two show on every band; the rest are marked **behind +N**.
+- **Add value** and **Edit** open a form: **Calculation**, **Number field**, **Label on the band**, **Cards included** and **When someone filters the board**, with a preview on the first swimlane. A count can also count cards, with no number field.
+- Reorder with the arrow buttons or drag a row.
+- **Remove** takes effect at once. **Undo** adds the value back in its old position; if the server refuses the move back, the value is restored at the end of the list and Board settings says so. The restored value has a new id, so an API client that stored the old id must read the list again.
+- **A count whose number field was deleted** (or changed to another type) cannot be saved, not even with a new label, until you choose another number field or **None** to count every card: the form says so instead of quietly counting every card.
+- **If another admin removes the value you are editing,** the form closes, the section says so (your changes were not saved), and focus moves to **Add value**.
+
+On a phone, each row has **Move up** and a menu with the other actions, and the form opens full screen.
+
+Another admin's changes appear in the open section without a reload.
+
+## On the swimlane band
+
+Each swimlane band shows the values after the existing rollup, as words: "Seats total 870", "Average deal $45,912.5". The numbers use the field's prefix, suffix and decimals; an average shows one more decimal than the field, at most two. Numbers are never abbreviated: a total of 1.2 million shows as 1,200,000, not 1.2M.
+
+- **Two values show on every band.** The rest are behind a **+N** button; **Less** hides them again. Each swimlane remembers this on your device.
+- **A collapsed swimlane hides its values.**
+- **No numbers** shows an em dash ("Seats total —"). A count shows `0`.
+- **While a filter is on** (the Filter panel, a Show chip or search text), a value that follows the filter counts only the cards you can see and reads "of shown". A whole-swimlane value reads "whole lane". With no filter, neither word shows. The first time you filter in a session, a line beside the Show chips says so.
+- **Very large boards:** when a filter shows more than 1,000 cards and hides more than 1,000, values that follow the filter cannot count only the shown cards, so they are not shown while that filter is on, and a notice above the first swimlane says so. Whole-swimlane values still show. Narrow the filter, or clear it, to see them.
+- **While loading,** each label shows with a gray bar in place of its number. The same bar shows after an admin changes what a value counts (its calculation, field, cards or filter mode), and while a search is still finding its cards, so a number never shows beside a label or "of shown" it was not worked out for.
+- **If the values do not load,** one notice above the first swimlane reads "Swimlane values didn't load. Cards and counts are up to date." with **Retry**. The bands show no values until then. If the list of values itself cannot be read, the notice shows even on a board that has no swimlane values, because the board cannot tell it has none until the read succeeds.
+- **When a number changes** because someone moved or edited a card, the band updates without a reload and underlines the number for two seconds. A new filter or an edited value is not underlined. The underline does not move, so it shows with reduced motion too.
+- **Everyone who can open the board sees the same values,** including read-only members.
+- With more values open (**+N**), the values wrap onto extra lines inside the swimlane band instead of running past the edge of the board.
+- On a phone, the values have their own line under each swimlane's details. The note about "of shown" appears under the toolbar.
+- When the board is wide enough for more lane fields, the values take room first: each value shown uses the space of one lane field.
 
 ## What a computed value counts
 

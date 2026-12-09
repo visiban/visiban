@@ -1019,3 +1019,24 @@ describe('PhoneBoard Children lane action (#2370 way in 1, item 12)', () => {
     expect(screen.queryByTestId('phone-lane-children-action')).toBeNull()
   })
 })
+
+describe('PhoneBoard — swimlane values (#1851)', () => {
+  const computedValues = {
+    definitions: [1, 2, 3].map((id) => ({
+      id, uid: `cv${id}`, label: `Value ${id}`, aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null,
+      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: id,
+    })) as unknown as import('../types').ComputedValueDefinition[],
+    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, lanes: [{ swimlane_id: 1, value: id, cards: id, without_number: 0 }, { swimlane_id: 2, value: id * 2, cards: id, without_number: 0 }] }])),
+    filterActive: false,
+    changed: new Set<string>(),
+    fields: [],
+  }
+
+  it('puts the values on their own line with a 44px +N pill, and folds them on a collapsed lane', () => {
+    setup({ computedValues, collapsedSwimlaneIds: new Set([2]) })
+    const groups = screen.getAllByTestId('phone-lane-values')
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toHaveAccessibleName('Swimlane values for North')
+    expect(within(groups[0]).getByRole('button', { name: 'Show 1 more value for North' }).className).toContain('min-h-11')
+  })
+})

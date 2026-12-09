@@ -56,7 +56,7 @@ import { useBoardContext } from "../../contexts/BoardContext";
 import ColumnHeader from "./ColumnHeader";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -139,6 +139,18 @@ import { useBoardPan } from "../../hooks/useBoardPan";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
+import { computedValueEventUpdater, useComputedValueDefinitions } from "../../hooks/useComputedValueDefinitions";
+import { useComputedValueResults } from "../../hooks/useComputedValueResults";
+import { BAND_DEFAULT_COUNT } from "../../utils/laneBand";
+import { computedValueFilterParams } from "../../api/computedValues";
+import { COMPUTED_VALUE_BAND_VISIBLE } from "../../utils/computedValues";
+import type { BandComputedValues } from "./SwimlaneValues";
+
+/** sessionStorage: the "values now count shown cards" line has been said this session (#1851). */
+const VALUES_FILTER_NOTE_KEY = "visiban:swimlane-values-filter-note";
+const VALUES_FILTER_NOTE = "Swimlane values now count shown cards only, marked \u201cof shown\u201d.";
+/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone. */
+const VALUES_EVENT_RE = /^(card|swimlane|column|label|custom_field|computed_value)\./;
 import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
@@ -627,6 +639,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // its list: webhook.changed is broadcast-only, and frames sent while the
   // socket was down are not in the /full/ resync.
   const [socketReconnectSeq, setSocketReconnectSeq] = useState(0);
+  // #1851: computed value definitions, not on /full/. Always read: the swimlane bands show them.
+  const computedValues = useComputedValueDefinitions(board.id, true, socketReconnectSeq);
+  const applyComputedValues = computedValues.apply;
+  // #1851 — card events carry no values: an event that can change a number re-reads them. A ref
+  // (set where the results hook is), so the frame adds no render of its own.
+  const refreshValuesRef = useRef<() => void>(() => {});
 
   // #1444 — arriving from a board invite (JoinPage / the OAuth return in
   // App.tsx) carries what happened in navigation state.
@@ -1277,6 +1295,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       onSwimlaneFieldDefinitionsApplied(
         (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields
       );
+    } else if (
+      event.event === "computed_value.created" ||
+      event.event === "computed_value.updated" ||
+      event.event === "computed_value.deleted" ||
+      event.event === "computed_value.reordered"
+    ) {
+      // #1851: definitions only; the numbers are re-read from `results`.
+      const updater = computedValueEventUpdater(event.event, d);
+      if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {
       onMemberAdded(d as unknown as BoardMembership);
       if (!("is_site_admin" in d) || allContentUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
@@ -1366,7 +1393,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [bumpMatrix, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [applyComputedValues, bumpMatrix, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
@@ -1435,6 +1462,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       liveLanesRef.current?.noteRemote();
       if (origin.boardOrderAuthor !== undefined) liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
     }
+    if (VALUES_EVENT_RE.test(event.event)) refreshValuesRef.current();
     handleSocketEvent(event);
     collectActivityEvent(event);
   }, [handleSocketEvent, collectActivityEvent]);
@@ -2791,7 +2819,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // Server-side text search — debounced 300ms, aborts stale requests.
   // searchMatchIds is null when query is empty or on error (silent fallback → show all cards).
-  const { searchMatchIds, isSearching, truncation: searchTruncation } = useCardSearch(board.id, filters.search);
+  const { searchMatchIds, isSearching, truncation: searchTruncation, settledQuery: searchSettledQuery, pending: searchPending } = useCardSearch(board.id, filters.search);
 
   // Search is handled server-side (useCardSearch → GET /api/boards/{id}/cards/?search=)
   // because it uses trigram indexes (migration 0030) for efficient title+description matching.
@@ -3109,6 +3137,118 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (panelFilteredCardIds === null) return chipIds;
     return new Set([...chipIds].filter((id) => panelFilteredCardIds.has(id)));
   }, [panelFilteredCardIds, board.cards, board.columns, showChips]);
+  // #1851 — swimlane values on the bands, always from the server. "Shown" is every card left on
+  // screen: the Filter panel, Show chips and search text all count (owner decision 3, 2026-11-27).
+  const valuesFilterActive = filteredCardIds !== null;
+  const liveCardIds = useMemo(() => board.cards.filter((c) => !c.archived_at).map((c) => c.id), [board.cards]);
+  // Undefined: no filter. Null: the filtered read is impossible (too many cards shown and hidden), so
+  // follow-the-filter values are left off rather than shown unfiltered under "of shown".
+  const valuesFilter = useMemo(
+    () => (filteredCardIds === null ? undefined : computedValueFilterParams(liveCardIds, filteredCardIds)),
+    [filteredCardIds, liveCardIds],
+  );
+  const valuesFilterUnavailable = valuesFilter === null;
+  // Card events carry no values: any change to what the numbers read re-reads them (coalesced in the hook).
+  const valuesTrigger = useMemo(
+    () => ({}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the deps are the trigger: a new object whenever cards, lanes, columns, labels, fields, definitions or the socket change
+    [board.cards, board.swimlanes, board.columns, board.labels, board.custom_field_definitions, computedValues.definitions, socketReconnectSeq],
+  );
+  // The filter itself (not the cards it matches) keys the results, so a card change under the same
+  // filter keeps the numbers on screen while it re-reads. The search's matches arrive after its text,
+  // so the key names the query they answer (`searchSettledQuery`), and while a search is pending
+  // (typed, matches not back) the read is held: its ids are the previous query's, or none, so any
+  // number read from them would sit beside an "of shown" (or no suffix) it does not match.
+  const valuesFilterCriteria = useMemo(
+    () => JSON.stringify([effectiveFilters, showChips, searchSettledQuery]),
+    [effectiveFilters, showChips, searchSettledQuery],
+  );
+  const valueResults = useComputedValueResults(board.id, searchPending ? null : computedValues.definitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
+  refreshValuesRef.current = valueResults.refresh;
+  const valuesFailed = computedValues.failed || valueResults.failed;
+  const bandValueDefinitions = useMemo(() => {
+    const defs = computedValues.definitions ?? [];
+    return valuesFilterUnavailable ? defs.filter((d) => d.filter_mode === "whole_lane") : defs;
+  }, [computedValues.definitions, valuesFilterUnavailable]);
+  // A failed read shows no values and no dashes (a dash means "no numbers", not "unknown").
+  const bandComputedValues: BandComputedValues | null = useMemo(
+    () => (valuesFailed || bandValueDefinitions.length === 0 ? null : {
+      definitions: bandValueDefinitions,
+      results: valueResults.results,
+      filterActive: valuesFilterActive,
+      changed: valueResults.changed,
+      fields: board.custom_field_definitions,
+    }),
+    [valuesFailed, bandValueDefinitions, valueResults.results, valueResults.changed, valuesFilterActive, board.custom_field_definitions],
+  );
+  const retryValues = computedValues.failed ? computedValues.reload : valueResults.retry;
+  // The first filter of the session says once that values now count shown cards (role=status beside the Show chips).
+  const followValuesShown = bandValueDefinitions.some((d) => d.filter_mode === "follow");
+  const [valuesFilterNote, setValuesFilterNote] = useState(false);
+  useEffect(() => {
+    if (!valuesFilterActive) { setValuesFilterNote(false); return; }
+    if (!followValuesShown || valuesFilterUnavailable) return;
+    try {
+      if (sessionStorage.getItem(VALUES_FILTER_NOTE_KEY)) return;
+      sessionStorage.setItem(VALUES_FILTER_NOTE_KEY, "1");
+    } catch {
+      // sessionStorage unavailable: say it this once anyway
+    }
+    setValuesFilterNote(true);
+  }, [valuesFilterActive, followValuesShown, valuesFilterUnavailable]);
+  // One always-mounted live region (role="status") holds both notices, so their text is announced
+  // when it appears. Retry stays (busy) until the read lands: it never unmounts under its own click.
+  // On success focus moves to the board region ("Board"), not to <body>.
+  const [valuesRetrying, setValuesRetrying] = useState(false);
+  const valuesRetryRef = useRef<HTMLButtonElement>(null);
+  // The definitions' reload clears `failed` only when its read starts, so a retry ends in failure
+  // only once `failed` has been seen clear since the click.
+  const valuesRetryClearedRef = useRef(false);
+  const valuesLoaded = computedValues.definitions !== null && (computedValues.definitions.length === 0 || valueResults.results !== null);
+  useEffect(() => {
+    if (!valuesRetrying) return;
+    if (valuesFailed) {
+      if (valuesRetryClearedRef.current) setValuesRetrying(false);
+      return;
+    }
+    valuesRetryClearedRef.current = true;
+    if (!valuesLoaded) return;
+    setValuesRetrying(false);
+    if (document.activeElement === valuesRetryRef.current) scrollEl?.focus({ preventScroll: true });
+  }, [valuesRetrying, valuesFailed, valuesLoaded, scrollEl]);
+  const onRetryValues = () => {
+    if (valuesRetrying) return;
+    valuesRetryClearedRef.current = false;
+    setValuesRetrying(true);
+    retryValues();
+  };
+  const showValuesFailed = (valuesFailed || valuesRetrying) && (computedValues.failed || valuesRetrying || (computedValues.definitions?.length ?? 0) > 0);
+  const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (computedValues.definitions ?? []).some((d) => d.filter_mode === "follow");
+  const valuesNoticeBox = "sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary";
+  const valuesNotice = (
+    <div role="status" data-testid="swimlane-values-notice">
+      {showValuesFailed ? (
+        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+          <span>Swimlane values didn't load. Cards and counts are up to date.</span>
+          <button
+            ref={valuesRetryRef}
+            type="button"
+            onClick={onRetryValues}
+            aria-disabled={valuesRetrying || undefined}
+            aria-busy={valuesRetrying || undefined}
+            className="inline-flex items-center min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 rounded text-sm font-semibold text-info-on-tint hover:underline aria-disabled:cursor-wait aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            {valuesRetrying ? "Retrying\u2026" : "Retry"}
+          </button>
+        </div>
+      ) : showValuesUnfiltered ? (
+        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+          Swimlane values that follow the filter are not shown: this board has too many cards to count only the shown ones. Clear the filter to see them. Whole-lane values still show.
+        </p>
+      ) : null}
+    </div>
+  );
+
   // #2324 — filters or a Show chip match no card: every lane shrinks to its band
   // ("No matching cards") and a panel below the lanes offers Show all cards.
   // Never on an empty board ("No cards yet" owns that) or when the lane rules hide
@@ -3611,6 +3751,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
   const bandSlots = useBoardViewWidthVar(scrollEl);
+  // #2663 / #1851 — lane fields yield first: K comes from the width the visible values leave (one slot each).
+  const laneBandSlots = Math.max(BAND_DEFAULT_COUNT, bandSlots - Math.min(bandValueDefinitions.length, COMPUTED_VALUE_BAND_VISIBLE));
+  // #1851 — a band with values can wrap past --board-band-h, so the scroll padding reads the tallest band.
+  // A fresh token whenever the set of mounted bands, or what they show, may have changed.
+  const bandLayoutKey = useMemo(() => ({}), [bandComputedValues, board.swimlanes, viewPrefs, filteredCardIds]); // eslint-disable-line react-hooks/exhaustive-deps -- the deps are the trigger; the token carries no data
+  useTallestBandVar(scrollEl, bandComputedValues !== null, bandLayoutKey);
 
   // Custom collision detection: restrict candidates by the type of item being dragged
   // so that cell droppables don't steal hits from col: or swim: sortable targets.
@@ -4230,7 +4376,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <BoardSettingsModal
         board={board}
         isAdmin={isAdmin}
-        bandSlots={bandSlots}
+        computedValues={computedValues}
+        bandSlots={laneBandSlots}
         onFieldSetsUpdated={onFieldSetsApplied}
         onClose={closeSettings}
         initialTab={settingsInitialTab}
@@ -4693,6 +4840,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
       <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
+      {/* #1851 — once per session, the first time a filter is applied (phone: its own line under the toolbar). */}
+      {!isPhone && (
+        <span role="status" className="text-xs text-fg-secondary" data-testid="swimlane-values-filter-note">
+          {valuesFilterNote ? VALUES_FILTER_NOTE : ""}
+        </span>
+      )}
     </span>
   );
 
@@ -4791,6 +4944,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         )}
       </nav>
 
+      {/* #1851 — the once-per-session values line, on a phone its own line under the toolbar. Always mounted
+          (a live region announces text added to it); empty, it takes no space. */}
+      {isPhone && (
+        <p role="status" data-testid="swimlane-values-filter-note" className="px-3 py-1 bg-surface border-b border-line shrink-0 text-xs text-fg-secondary empty:p-0 empty:border-0">
+          {valuesFilterNote ? VALUES_FILTER_NOTE : ""}
+        </p>
+      )}
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
       {isPhone && !childrenMode && (filterResultCount || appliedFilter) && (
         <FilterResultCount as="p" resultCount={filterResultCount} preset={appliedFilter} className="px-3 py-1 bg-surface border-b border-line shrink-0" />
@@ -5098,7 +5258,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-h)+8px)]`}
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
           data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
@@ -5108,6 +5268,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           */}
           {isPhone && emptyBoardPanel}
           {isPhone && noMatchPanel}
+          {isPhone && valuesNotice}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
               entryUnmetByCard={entryUnmetByCard}
@@ -5170,6 +5331,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
               rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
+              // #1851 — as the grid band: when the filter matches no card, the bands drop their values.
+              computedValues={noCardMatch ? null : bandComputedValues}
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (
@@ -5241,6 +5404,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
           {/* #2324 — the empty board's panel sits below the column headers, above the lanes. */}
           {emptyBoardPanel}
+          {/* #1851 — one board-level notice for the swimlane values, above the first lane. */}
+          {!isPhone && valuesNotice}
 
           {/* Empty state: no columns */}
           {board.columns.length === 0 && (
@@ -5353,7 +5518,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       customFieldDefinitions={board.custom_field_definitions}
                       swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               laneDetailsCap={board.lane_details_cap}
-                      bandSlots={bandSlots}
+                      bandSlots={laneBandSlots}
+                      computedValues={bandComputedValues}
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}
                       onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
                       onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}

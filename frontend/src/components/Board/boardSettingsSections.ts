@@ -10,6 +10,7 @@ export type SettingsSection =
   | "fields"
   | "field-sets"
   | "swimlane-fields"
+  | "swimlane-values"
   | "sharing"
   | "webhooks"
   | "lens"
@@ -25,7 +26,7 @@ export function resolveInitialSection(t: SettingsInitialSection | undefined): Se
 
 export const SECTION_GROUPS: { label: string; sections: SettingsSection[] }[] = [
   { label: "Board", sections: ["display", "cards", "rules"] },
-  { label: "Fields", sections: ["fields", "field-sets", "swimlane-fields"] },
+  { label: "Fields", sections: ["fields", "field-sets", "swimlane-fields", "swimlane-values"] },
   { label: "Access", sections: ["members", "sharing"] },
   { label: "Integrations", sections: ["webhooks", "lens"] },
   { label: "Data", sections: ["export", "danger"] },
@@ -38,6 +39,7 @@ export const SECTION_LABELS: Record<SettingsSection, string> = {
   fields: "Card fields",
   "field-sets": "Field sets",
   "swimlane-fields": "Swimlane fields",
+  "swimlane-values": "Swimlane values",
   members: "Members",
   sharing: "Sharing",
   webhooks: "Webhooks",
@@ -112,6 +114,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "swimlane-fields", label: "Swimlane fields", keywords: "lane custom field definitions", target: undefined },
   { section: "swimlane-fields", label: "Add swimlane field", keywords: "new lane custom field create", target: "+ Add field" },
   { section: "swimlane-fields", label: "Show field names on row chips", keywords: "lane chips names", target: "Show field names on row chips" },
+  { section: "swimlane-values", label: "Swimlane values", keywords: "computed total average minimum maximum count sum lane band", target: "Swimlane values" },
+  { section: "swimlane-values", label: "Values, in band order", keywords: "reorder computed lane values", target: "Values, in band order" },
+  { section: "swimlane-values", label: "Add swimlane value", keywords: "new computed total average create", target: "Add value" },
   { section: "members", label: "Members and roles", keywords: "invite people role access link", target: undefined },
   { section: "members", label: "Role descriptions", keywords: "roles permissions viewer member admin", target: "Role descriptions" },
   { section: "members", label: "Moderator", keywords: "moderator entitlement role member", target: "Moderator" },

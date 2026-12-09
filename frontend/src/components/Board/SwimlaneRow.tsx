@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId, useMemo, type ReactNode } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { laneStatusCounts } from "../../utils/laneJump";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import SeparatorPlus from "./SeparatorPlus";
@@ -26,6 +26,7 @@ import { cellOverId, forecastKey, type DropForecast } from "../../utils/dropFore
 import type { CellDrag } from "./BoardCell";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
+import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
 import { loadLaneDetailsOpen, saveLaneDetailsOpen } from "../../utils/laneDetailsOpen";
 import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
@@ -198,6 +199,8 @@ interface Props {
    * no rollup in the band.
    */
   rollupField?: CustomFieldDefinition | null;
+  /** #1851 — the board's swimlane values, after the rollup; null or absent: none. */
+  computedValues?: BandComputedValues | null;
 }
 
 const NO_FLAGS: LimitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false };
@@ -212,7 +215,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -272,6 +275,25 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // (its open state is kept for when it expands).
   const showFieldToggle = !collapsed && (moreCount > 0 || teamRows > 0 || contactShown || (limit !== null && !limitViolated));
   const detailsOpen = showFieldToggle && fieldsOpen;
+  // #1851 — swimlane values may wrap (8 values with +N open), so a band holding them grows past
+  // --board-band-h instead of running off the board edge. The Details panel sticks under the band,
+  // so it follows the band's measured height rather than the fixed variable, and so does the
+  // old-slot outline a lane drag draws over the band.
+  const hasBandValues = !collapsed && !noMatch && !!computedValues && computedValues.definitions.length > 0;
+  const [bandEl, setBandEl] = useState<HTMLDivElement | null>(null);
+  const [bandHeight, setBandHeight] = useState<number | null>(null);
+  const laneDragging = !!laneDragCue;
+  useLayoutEffect(() => {
+    if (!bandEl || !hasBandValues || !(detailsOpen || laneDragging) || typeof ResizeObserver === "undefined") {
+      setBandHeight(null);
+      return;
+    }
+    const measure = () => setBandHeight(bandEl.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bandEl);
+    return () => ro.disconnect();
+  }, [bandEl, hasBandValues, detailsOpen, laneDragging]);
 
   const startRenaming = () => {
     setDraft(swimlane.name);
@@ -400,7 +422,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         // Old-slot outline (#2885): the lane is faded in place (rows do not shift), so the dashed
         // frame and chip are a zero-height sibling, outside the faded wrapper, over the band's slot.
         <div className="relative h-0 z-[11] pointer-events-none" aria-hidden="true" data-testid="lane-old-slot">
-          <div className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2">
+          <div
+            className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2"
+            // #1851: a band showing swimlane values can wrap taller than --board-band-h; frame what is there.
+            style={bandHeight !== null ? { height: bandHeight } : undefined}
+          >
             <span className="text-xs text-fg-secondary bg-canvas rounded px-1.5">{laneDragCue.was}</span>
           </div>
         </div>
@@ -418,7 +444,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
       >
         {/* Swimlane band (#2271): a full-width header tinted with the lane color,
             aligned to the grid (the 16px margins are the first and last gutters).
-            #2926: one line of fixed height (--board-band-h, never wraps), sticky under the column
+            #2926: one line of fixed height (--board-band-h, never wraps; #1851: a band showing swimlane values
+            grows when they wrap, see hasBandValues), sticky under the column
             headers (top = --board-header-h - 1px) until the next lane's band pushes it off: the lane
             wrapper is its containing block, so bands never stack (the open Details panel sticks right
             under it, #2953), with no scroll listener. Nothing
@@ -430,7 +457,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             the window the cap equals the band's own width and nothing moves. The
             cells below are not part of the band, so column alignment is untouched. */}
         <div
-          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 h-[var(--board-band-h,38px)] box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
+          ref={setBandEl}
+          className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 ${hasBandValues ? "min-h-[var(--board-band-h,38px)] py-1" : "h-[var(--board-band-h,38px)]"} box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
           style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
@@ -675,7 +703,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
-          <div className="flex flex-nowrap items-center justify-end gap-x-3 text-sm font-semibold shrink-0" data-testid="swimlane-band-stats">
+          <div className={`flex flex-nowrap items-center justify-end gap-x-3 text-sm font-semibold ${hasBandValues ? "" : "shrink-0"}`} data-testid="swimlane-band-stats">
             {overdueCount > 0 && <span className="text-danger-on-tint whitespace-nowrap" data-testid="swimlane-overdue-count">{overdueCount} {STATUS_LABEL.overdue}</span>}
             {staleCount > 0 && <span className="text-warning-on-tint whitespace-nowrap" data-testid="swimlane-stale-count">{staleCount} {STATUS_LABEL.stale}</span>}
             {limit !== null && limitViolated && (
@@ -689,6 +717,13 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                     (generic role), and the visible "$413k open" does not say what it sums. */}
                 <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
               </span>
+            )}
+            {/* #1851 — swimlane values go last, after the rollup and outside its slot; they fold
+                away on a collapsed lane. The lane fields yield first (K is computed from the width
+                the values leave, in BoardView); what still does not fit wraps inside the values
+                group (the stats group may shrink to it), and the band grows to hold the lines. */}
+            {hasBandValues && computedValues && (
+              <SwimlaneValues boardId={boardId} laneId={swimlane.id} laneName={swimlane.name} values={computedValues} />
             )}
           </div>
           )}
@@ -705,8 +740,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <div
             id={extraFieldsId}
             data-testid="swimlane-details"
-            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--board-band-h,38px))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--board-band-h,38px)-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
-            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
+            className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--lane-band-h,var(--board-band-h,38px)))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--lane-band-h,var(--board-band-h,38px))-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
+            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint, ...(bandHeight !== null ? { "--lane-band-h": `${bandHeight}px` } as React.CSSProperties : {}) }}
             data-no-pan
           >
             {teamNames.length > 0 && (

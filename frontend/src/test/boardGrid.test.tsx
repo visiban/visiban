@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
-  startInsertGesture, trackFloor, useBoardViewWidthVar, type BoardTrack, type TrackResizeMeasure,
+  startInsertGesture, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
 
 // #2300: one grid template shared by the header row, every lane and every row separator.
@@ -397,5 +397,68 @@ describe('useBoardViewWidthVar (#2305)', () => {
 
   it('caps a band at the visible width less both gutters, uncapped until published', () => {
     expect(BAND_MAX_WIDTH).toBe('calc(var(--board-view-w, 100%) - 32px)')
+  })
+})
+
+// #1851: a band with swimlane values wraps taller than --board-band-h, so the scroller's scroll-pt
+// reads the tallest band's height while any band shows values.
+describe('useTallestBandVar', () => {
+  const Original = globalThis.ResizeObserver
+  afterEach(() => { globalThis.ResizeObserver = Original })
+
+  function scroller(heights: number[]) {
+    const el = document.createElement('div')
+    for (const h of heights) {
+      const band = document.createElement('div')
+      band.setAttribute('data-testid', 'swimlane-band')
+      band.getBoundingClientRect = () => ({ height: h }) as DOMRect
+      el.appendChild(band)
+    }
+    return el
+  }
+
+  function Probe({ el, active, k }: { el: HTMLElement | null; active: boolean; k: unknown }) {
+    useTallestBandVar(el, active, k)
+    return null
+  }
+
+  it('publishes the tallest band, rounded up, re-measures on resize, and clears when inactive', () => {
+    let fire: () => void = () => {}
+    const observed: Element[] = []
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { fire = () => cb([], this as unknown as ResizeObserver) }
+      observe(el: Element) { observed.push(el) } unobserve() {} disconnect() {}
+    } as unknown as typeof ResizeObserver
+    const el = scroller([38, 83.5, 60])
+    const { rerender, unmount } = render(<Probe el={el} active k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('84px')
+    expect(observed).toHaveLength(3)
+    ;(el.children[0] as HTMLElement).getBoundingClientRect = () => ({ height: 108 }) as DOMRect
+    act(() => fire())
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('108px')
+    rerender(<Probe el={el} active={false} k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('')
+    rerender(<Probe el={el} active k={2} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('108px')
+    unmount()
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('')
+  })
+
+  it('publishes nothing with no scroll box or no ResizeObserver', () => {
+    expect(() => render(<Probe el={null} active k={1} />)).not.toThrow()
+    // @ts-expect-error -- simulate an environment without ResizeObserver
+    globalThis.ResizeObserver = undefined
+    const el = scroller([84])
+    el.style.setProperty(BOARD_BAND_SCROLL_VAR, '60px')
+    render(<Probe el={el} active k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('')
+  })
+
+  it('removes the variable when no band has a height', () => {
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    const el = scroller([])
+    el.style.setProperty(BOARD_BAND_SCROLL_VAR, '60px')
+    render(<Probe el={el} active k={1} />)
+    expect(el.style.getPropertyValue(BOARD_BAND_SCROLL_VAR)).toBe('')
   })
 })

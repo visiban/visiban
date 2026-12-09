@@ -199,6 +199,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Board grid overlay slot (#1147)** — Grid overlays supply per-cell numbers only; the slot owns scale, classes, legend and empty state. → `frontend/ui-conventions/board-grid.md`
 - **Board presets (#1146)** — Board presets are code-defined bundles in `boardPresets/registry.ts` (Classic and Default in 1.3). → `frontend/ui-conventions/board-grid.md`
 - **Swimlane bands (#2271, #2275)** — Swimlane band layout, name, stats, fields, collapse and the Children-mode variant. → `frontend/ui-conventions/board-grid.md`
+- **Swimlane values on the band (#1851)** — Computed value text, the visible-two rule, value placeholders, one board-level failure notice, the changed-number underline. → `frontend/ui-conventions/board-grid.md`
 - **View menu rows (#2388, #2390)** — Boolean View menu options are native checkboxes, label left and box right. → `frontend/ui-conventions/board-grid.md`
 - **Column policy editor and confirm-on-entry checklist (#1101)** — `EditColumnModal` has Settings, Stage and Policy tabs; the confirm-on-entry checklist rules. → `frontend/ui-conventions/board-grid.md`
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
@@ -325,6 +326,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
 - **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; Group settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 
 ### Analytics, charts and history — `frontend/ui-conventions/analytics-and-history.md`
 

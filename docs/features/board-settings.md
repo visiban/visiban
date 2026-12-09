@@ -11,7 +11,7 @@ Open **Settings** in the board toolbar (or press `⌘,` / `Ctrl+,`). Board setti
 | Group | Sections |
 |---|---|
 | Board | Display, Cards, Rules & limits |
-| Fields | Card fields, Field sets, Swimlane fields |
+| Fields | Card fields, Field sets, Swimlane fields, [Swimlane values](computed-values.md) |
 | Access | Members, Sharing (admins) |
 | Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
 | Data | Export, Danger zone (admins) |
