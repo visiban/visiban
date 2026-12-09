@@ -36,6 +36,8 @@ import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
 import { markCardSheetKey } from "../../utils/keyboard";
 import { CheckIcon } from "../Common/StatusIcons";
+import MoveRefusalNote from "./MoveRefusalNote";
+import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
@@ -166,6 +168,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // The fifth argument only when there is a sub-column to name, so plain moves keep their shape.
   const gateArg = targetGates === undefined ? [] as [] : [targetGates] as [number];
   const [targetSwimlane, setTargetSwimlane] = useState(card.swimlane);
+  // #2956: which columns the chosen swimlane would refuse for this card (the drag's own rule, via
+  // moveRefusalsFor); only the open form pays for it. A prediction: the server still decides.
+  const moveRefusals = useMemo(
+    () => (moveOpen ? moveRefusalsFor(board, { id: card.id, swimlane: targetSwimlane }) : null),
+    [moveOpen, board, card.id, targetSwimlane],
+  );
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [moveRefusal, setMoveRefusalState] = useState<LimitRefusal | null>(null);
@@ -777,8 +785,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
             <label className="block text-sm font-medium text-fg-secondary">
               Column
-              <select ref={moveFirstRef} className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
-                {stops.map((s) => <option key={stopKey(s)} value={stopKey(s)}>{s.label}</option>)}
+              <select ref={moveFirstRef} className={selectClass} aria-describedby={`${refusalId}-forecast`} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
+                {stops.map((s) => {
+                  const refused = moveRefusals?.get(s.columnId);
+                  return <option key={stopKey(s)} value={stopKey(s)}>{refused ? `${s.label} · ${forecastChipLabel(refused)}` : s.label}</option>;
+                })}
               </select>
             </label>
             <label className="block text-sm font-medium text-fg-secondary">
@@ -787,6 +798,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
+            <MoveRefusalNote id={`${refusalId}-forecast`} refusal={moveRefusals?.get(targetColumn)} />
             {moveError && (
               <div id={refusalId} role="alert" className="text-sm">
                 <p className="text-danger">{moveError}</p>
