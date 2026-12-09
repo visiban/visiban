@@ -28,7 +28,7 @@ Click **Filters** in the toolbar to open the [Filter panel](#filter-panel), then
 
 | Filter | Options |
 |---|---|
-| Search | Matches card title, description, assignee name, and label names. Search runs on the server and fetches every match in pages of 200 (up to 5,000); if a very broad search exceeds that, a notice above the board says "Showing the first N of M matches" so cards are never hidden silently. The same notice appears if a later page fails to load (for example, when rate limited), showing the matches loaded so far |
+| Search | Matches card title, description, assignee name, and label names, and (1.3+) the custom-field values shown on the card: text and URL as written, a dropdown choice by its text, each multi-select entry on its own, a number as formatted (for example `$33,000`) or as stored, and a date in your date format or as stored (`2026-03-07`). Checkbox fields are not searched, and a value whose field has been deleted never matches. Custom-field values are matched in your browser from the cards already loaded, so a card found only by a field value appears alongside the server matches. Search runs on the server and fetches every match in pages of 200 (up to 5,000); if a very broad search exceeds that, a notice above the board says "Showing the first N of M matches" so cards are never hidden silently. The same notice appears if a later page fails to load (for example, when rate limited), showing the matches loaded so far |
 | **My cards** | Quick filter — shows only cards assigned to the current user. Click the **My cards** button in the filter bar to toggle. Active state is indicated by a blue highlight on the button. |
 | Assignee | Any board member, or "Unassigned" |
 | Labels | One or more labels (card must have all selected) |
