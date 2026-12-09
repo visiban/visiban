@@ -655,7 +655,8 @@ Ruled out, each by measurement or by reading the path:
 - **The previous response staying in memory.** Each request's first full collection frees about 207,000 objects from the previous `board_full` response.
   - The `@extend_schema` decorator on the `full` action passes its schema class through the view's init kwargs, and DRF's schema descriptor then stores each new view instance on that class. So the last view, its response and the serialized board stay referenced until the next request to the same action.
   - Removing that reference didn't change latency: the objects are reference cycles that only the collector frees in either case.
-  - It's the same under both drivers and isn't part of this step. Observation only; no work on it is planned.
+  - It's the same under both drivers and isn't part of this step.
+  - **Superseded (#3007):** the retention cost every *later* request, not this one: each full collection on any endpoint walked the retained response. The holder was the `@extend_schema` schema class, not an instance, and it is fixed; see [the December 2026 `card_search` tail](#the-december-2026-card_search-tail-3007).
 
 Why the parts aren't fixed here:
 
