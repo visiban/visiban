@@ -294,6 +294,13 @@ NOT_A_GATE_NAMES = frozenset({
     # read of two column facts and a broadcast, handed a board, deciding nothing
     # about who is asking.
     "column_rollup_state",
+    # Column staleness audit and health recompute (#2913): the old value read
+    # under the lock, one BoardSettingChange row, and an auto-health recompute
+    # handed a board. Called after the handler's role gate; they decide
+    # nothing about who is asking.
+    "column_staleness_value",
+    "record_column_staleness_change",
+    "recompute_after_column_staleness_change",
     # Cascade broadcasts for computed values (#1851): read the rows a delete
     # rewrote and emit computed_value.* frames, handed a board id and the actor
     # only to stamp them. They decide nothing about who may delete; without
