@@ -1,6 +1,6 @@
 import type { CardTrackState } from "../../utils/stages";
 import { trackStateLabel } from "../../utils/stages";
-import { WarningIcon } from "../Board/DimensionMatrixPeek";
+import { WarningIcon } from "../Common/StatusIcons";
 import { attentionText, trackToneClass } from "../../utils/dimensionChips";
 
 /**
@@ -101,7 +101,7 @@ export function DimensionChips({ dimensions, attention, spelledOut = false }: { 
           className="inline-flex items-center text-xs font-semibold leading-4 text-warning-on-tint"
         >
           {/* Words and the shared warning icon (#2617), amber, not the overdue red or flag (red stays for an overdue card). */}
-          <span aria-hidden="true" className="inline-flex items-center gap-0.5"><WarningIcon />{count}</span>
+          <span aria-hidden="true" className="inline-flex items-center gap-0.5"><WarningIcon size={12} />{count}</span>
           <span className="sr-only">{`${count}: ${attention.join(", ")}`}</span>
         </li>
       )}

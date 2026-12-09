@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { WarningIcon } from "../Common/StatusIcons";
 import type { Card, CustomFieldDefinition, Swimlane } from "../../types";
 import { buildDimensionBlocks, collapsedSummary, readiness, sectionSummary, shortDate, type DimensionBlock } from "../../utils/dimensionPanel";
 import { userDisplayName } from "../../types";
@@ -79,7 +80,7 @@ export default function DimensionMatrixPeek({
         {description && <p className="text-sm text-fg-secondary truncate">{description}</p>}
         {attention > 0 && (
           <p className="text-sm font-semibold text-warning flex items-center gap-1">
-            <WarningIcon />
+            <WarningIcon size={12} />
             {attention === 1 ? "1 dimension needs attention" : `${attention} dimensions need attention`}
           </p>
         )}
@@ -132,13 +133,5 @@ function ExpandedBlock({ block: b, laneName, today }: { block: DimensionBlock; l
         </dd>
       </dl>
     </div>
-  );
-}
-
-export function WarningIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-      <path d="M8 1.5 15 14.5H1L8 1.5Zm-.75 5v4h1.5v-4h-1.5Zm0 5v1.5h1.5V11.5h-1.5Z" />
-    </svg>
   );
 }

@@ -10,7 +10,8 @@ import {
   cycleDimSort, entryText, gridMove, groupHeader, isCellStale, MATRIX_PAGE_SIZE, RESOLUTION_WORD, rowGroupKey, rowHealth,
   showingText, sortParam, toggleSeg, type MatrixGroup, type MatrixQuery,
 } from "../../utils/dimensionMatrix";
-import DimensionMatrixPeek, { PEEK_WIDTH_PX, WarningIcon } from "./DimensionMatrixPeek";
+import DimensionMatrixPeek, { PEEK_WIDTH_PX } from "./DimensionMatrixPeek";
+import { WarningIcon } from "../Common/StatusIcons";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
@@ -551,7 +552,7 @@ const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focus
           {row.assignee != null && ownerInitials(row.assignee) && <span aria-label={`Assignee ${ownerName(row.assignee)}`}>{ownerInitials(row.assignee)}</span>}
           {row.child_count != null && row.child_count > 0 && <span>{row.child_count} {row.child_count === 1 ? "child" : "children"}</span>}
           {health.tone === "warning" ? (
-            <span className="text-warning font-semibold inline-flex items-center gap-0.5"><WarningIcon />{health.text}</span>
+            <span className="text-warning font-semibold inline-flex items-center gap-0.5"><WarningIcon size={12} />{health.text}</span>
           ) : (
             <span>{health.text}</span>
           )}

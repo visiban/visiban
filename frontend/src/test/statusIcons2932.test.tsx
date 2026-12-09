@@ -83,3 +83,22 @@ describe('no status-glyph literals in UI chrome (#2932)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// #2997: the bespoke filled warning triangle (and the Peek's local WarningIcon copies) were folded onto StatusIcons.
+describe('no bespoke warning triangle outside StatusIcons (#2997)', () => {
+  it('draws the warning mark only through WarningIcon, with one definition of it', () => {
+    const offenders: string[] = []
+    for (const file of walk('src')) {
+      if (file === 'src/components/Common/StatusIcons.tsx') continue
+      const src = readFileSync(file, 'utf8')
+      if (/M8 1\.5\s?(?:l7 12\.5H1|15 14\.5H1)/.test(src)) offenders.push(`${file}: bespoke triangle path`)
+      if (/(?:function|const) WarningIcon\b/.test(src)) offenders.push(`${file}: local WarningIcon`)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('swapped call sites render the shared marks', () => {
+    const { container } = render(<><WarningIcon size={12} /><BlockedIcon size={12} /></>)
+    expect(container.querySelectorAll('svg[data-status-icon]')).toHaveLength(2)
+  })
+})
