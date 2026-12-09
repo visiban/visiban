@@ -381,6 +381,21 @@ describe('BoardView — swimlane values (#1851)', () => {
     expect(screen.getByTestId('swimlane-value-number')).toHaveAttribute('data-changed', 'true')
   })
 
+  it('applies each of the four computed_value events to the band', async () => {
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    const value = () => within(screen.getByTestId('lane-20')).queryByTestId('swimlane-value')
+    await waitFor(() => expect(value()).toHaveTextContent('Seats total 870'))
+    act(() => { getOnEvent.dispatch({ event: 'computed_value.updated', data: def(1, { label: 'Seats sum' }) as unknown as Record<string, unknown> }) })
+    await waitFor(() => expect(value()).toHaveTextContent('Seats sum 870'))
+    act(() => { getOnEvent.dispatch({ event: 'computed_value.reordered', data: { computed_values: [def(1, { label: 'Seats again' })] } }) })
+    await waitFor(() => expect(value()).toHaveTextContent('Seats again 870'))
+    act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 1, uid: 'cv1' } }) })
+    await waitFor(() => expect(value()).toBeNull())
+    act(() => { getOnEvent.dispatch({ event: 'computed_value.created', data: def(1) as unknown as Record<string, unknown> }) })
+    await waitFor(() => expect(value()).toHaveTextContent('Seats total 870'))
+  })
+
   it('does not re-read on an event that cannot change a value', async () => {
     mockBoardContextValue = makeContext({ board: twoCards() })
     render(<BoardView />)
