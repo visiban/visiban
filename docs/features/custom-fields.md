@@ -129,6 +129,20 @@ Each field autosaves on change. The section starts open if any field already has
 
 A number field can show a unit and fixed decimals (`$1,234.50`, `8 h`, `-$5.00`) while the value stays a plain number. Set it in the field editor's **Format** block, which appears only for the **Number** type. [Swimlane fields](swimlane-fields.md) have the same options.
 
+<span class="vb-version" title="Added in 1.3">1.3+</span> The Format block starts with a **Preset** choice:
+
+| Preset | Options it shows | What it sets |
+|---|---|---|
+| **Number** | Prefix, Suffix, Decimals | Anything you type, as below |
+| **Percent** | Decimals | Suffix `%`, no prefix. Type the percent itself: `25` shows `25%` |
+| **Currency (USD)** | **Amounts**: *Whole dollars* or *Dollars and cents* | Prefix `$`, no suffix, 0 or 2 decimals (`$1,235` or `$1,234.50`) |
+
+- **Values are never rescaled.** A percent field stores `25` for 25%, not `0.25`, and switching a field between presets changes only how values look; every stored value stays exactly as typed.
+- **Older fields:** a field set up before presets existed opens as **Number**, including one you gave a `%` suffix by hand. It keeps working exactly as before; choose **Percent** if you want the preset.
+- **API:** the preset is the definition's `number_style` (`plain`, `percent` or `currency`). See [Number formatting](../api/boards.md#number-formatting) for the rules a non-plain preset must follow.
+
+The Number preset's options:
+
 | Option | What it does | Default |
 |---|---|---|
 | **Prefix** | Text before the number, e.g. `$` | none |
@@ -149,9 +163,9 @@ A **Preview** line shows how `1234.5` will look. A decimals value outside 0–10
 - **Very large numbers:** with Decimals set, a number beyond about 9 quadrillion (2^53) can show rounded digits. The stored value keeps every digit.
 - **Negative numbers:** the minus sign goes before the prefix (`-$5.00`, not `$-5.00`). A negative value that rounds to zero shows without a sign (`$0.00`).
 - **Separators:** grouping and the decimal point use US conventions (`1,234.50`) for every viewer. The **Number format** preference in your profile settings does not apply to custom field values. There is no currency model or conversion: `$` is just text.
-- **Exports stay raw:** CSV and JSON exports contain the stored number (`1234.5`). The JSON export also lists each field's `number_prefix`, `number_suffix` and `number_decimals`, so a consumer can apply the format itself.
+- **Exports stay raw:** CSV and JSON exports contain the stored number (`1234.5`). The JSON export also lists each field's `number_prefix`, `number_suffix`, `number_decimals` and `number_style`, so a consumer can apply the format itself.
 - **Filtering uses the raw number:** type `1234.5` in the filter bar, not the formatted text.
-- **Changing the type:** switching a field away from Number clears its format options.
+- **Changing the type:** switching a field away from Number clears its format options and resets the preset to Number.
 
 ### Threshold marking
 

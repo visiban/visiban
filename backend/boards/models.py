@@ -2765,6 +2765,25 @@ class CustomFieldSet(models.Model):
         return f"{self.board_id} / {self.name}"
 
 
+class NumberStyle(models.TextChoices):
+    """The number-format preset a definition was set up with (#3017).
+
+    Shared by :class:`CustomFieldDefinition` and
+    :class:`SwimlaneCustomFieldDefinition` (each exposes it as a nested
+    ``NumberStyle`` attribute). Display-only intent metadata: renderers keep
+    reading ``number_prefix`` / ``number_suffix`` / ``number_decimals``, and
+    the stored value is never rescaled by it — a percent field stores ``"25"``
+    for 25%. It drives the editor's preset control and, later, how the
+    derived-field engine (#2665) reads a percent (``value / 100``). Fields
+    created before #3017, including legacy ones with a ``%`` suffix, stay
+    ``plain``.
+    """
+
+    PLAIN = "plain", "Number"
+    PERCENT = "percent", "Percent"
+    CURRENCY = "currency", "Currency"
+
+
 class CustomFieldDefinition(models.Model):
     """A typed metadata field that every card on one board may carry (#371).
 
@@ -2865,6 +2884,14 @@ class CustomFieldDefinition(models.Model):
     number_suffix = models.CharField(max_length=10, blank=True, default="", db_default="")
     # Fixed decimal places for display; null means "as typed" (pre-#1391 behavior).
     number_decimals = models.PositiveSmallIntegerField(null=True, blank=True)
+    # The preset that filled the three options above (#3017); see NumberStyle.
+    # ``db_default`` so old pods mid-deploy can still INSERT (same reason as
+    # number_prefix), and so the AddField is metadata-only.
+    NumberStyle = NumberStyle
+    number_style = models.CharField(
+        max_length=10, choices=NumberStyle.choices,
+        default=NumberStyle.PLAIN, db_default=NumberStyle.PLAIN,
+    )
     # Per-choice display color (#1391): ``{choice_text: palette_key}``, keys a
     # subset of ``choices_json`` and values from the closed palette in
     # ``boards.custom_field_types.CHOICE_COLOR_KEYS`` — palette *keys*, never
@@ -3191,6 +3218,12 @@ class SwimlaneCustomFieldDefinition(models.Model):
     number_prefix = models.CharField(max_length=10, blank=True, default="", db_default="")
     number_suffix = models.CharField(max_length=10, blank=True, default="", db_default="")
     number_decimals = models.PositiveSmallIntegerField(null=True, blank=True)
+    # #3017 — same column and rules as CustomFieldDefinition.number_style.
+    NumberStyle = NumberStyle
+    number_style = models.CharField(
+        max_length=10, choices=NumberStyle.choices,
+        default=NumberStyle.PLAIN, db_default=NumberStyle.PLAIN,
+    )
     # Per-choice display color (#1391; hex since #2096) — same column and same
     # rules as CustomFieldDefinition.choice_colors; see the notes there.
     choice_colors = models.JSONField(

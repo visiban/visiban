@@ -1996,6 +1996,145 @@ def _error_text(data, key):
     return str(value[0]) if isinstance(value, list) else str(value)
 
 
+class CustomFieldNumberStyleTests(CustomFieldTestBase):
+    """``number_style`` — the Percent / Currency / Number preset (#3017).
+
+    Display-only intent metadata. A non-plain style must agree with the
+    prefix, suffix and decimals it implies; every disagreement is a 400 naming
+    the option, never a 500. The stored value is never rescaled.
+    """
+
+    def _create(self, **extra):
+        body = {"name": "Budget", "field_type": "number", **extra}
+        return self.client.post(self._fields_url(), body, format="json")
+
+    def test_absent_style_defaults_to_plain(self):
+        r = self._create(number_suffix="%")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["number_style"], "plain")
+        self.assertEqual(
+            CustomFieldDefinition.objects.get(pk=r.data["id"]).number_style, "plain"
+        )
+
+    def test_percent_and_currency_presets_round_trip(self):
+        for body in (
+            {"number_style": "percent", "number_suffix": "%"},
+            {"number_style": "percent", "number_suffix": "%", "number_decimals": 1},
+            {"number_style": "currency", "number_prefix": "$", "number_decimals": 0},
+            {"number_style": "currency", "number_prefix": "$", "number_decimals": 2},
+        ):
+            with self.subTest(body=body):
+                r = self._create(name=f"F{len(str(body))}{body['number_style']}", **body)
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                self.assertEqual(r.data["number_style"], body["number_style"])
+                CustomFieldDefinition.objects.filter(pk=r.data["id"]).delete()
+
+    def test_inconsistent_presets_are_400_naming_the_option(self):
+        cases = [
+            ({"number_style": "percent"}, "number_suffix"),
+            ({"number_style": "percent", "number_suffix": "%", "number_prefix": "$"}, "number_prefix"),
+            ({"number_style": "percent", "number_suffix": " pct"}, "number_suffix"),
+            ({"number_style": "currency", "number_decimals": 2}, "number_prefix"),
+            ({"number_style": "currency", "number_prefix": "€", "number_decimals": 2}, "number_prefix"),
+            ({"number_style": "currency", "number_prefix": "$", "number_suffix": " USD",
+              "number_decimals": 2}, "number_suffix"),
+            ({"number_style": "currency", "number_prefix": "$", "number_decimals": 1}, "number_decimals"),
+            ({"number_style": "currency", "number_prefix": "$"}, "number_decimals"),
+        ]
+        for body, key in cases:
+            with self.subTest(body=body):
+                r = self._create(**body)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+                self.assertIn(key, r.data)
+        self.assertFalse(CustomFieldDefinition.objects.filter(name="Budget").exists())
+
+    def test_unknown_style_is_400(self):
+        r = self._create(number_style="fraction")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("number_style", r.data)
+
+    def test_patch_checks_the_stored_options_it_does_not_send(self):
+        """A PATCH reads through to the row: dropping a currency field's '$'
+        without changing the style is refused, and setting the style on a
+        field that already holds the right options is accepted."""
+        currency = _definition(
+            self.board, name="Cost", field_type=T.NUMBER,
+            number_style="currency", number_prefix="$", number_decimals=2,
+        )
+        r = self.client.patch(self._field_url(currency), {"number_prefix": ""}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+        self.assertIn("number_prefix", r.data)
+        pct = _definition(
+            self.board, name="Done", field_type=T.NUMBER, position=1, number_suffix="%",
+        )
+        r = self.client.patch(self._field_url(pct), {"number_style": "percent"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertEqual(r.data["number_style"], "percent")
+
+    def test_switching_preset_never_rescales_stored_values(self):
+        definition = _definition(
+            self.board, name="Done", field_type=T.NUMBER,
+            number_style="percent", number_suffix="%",
+        )
+        CustomFieldValue.objects.create(card=self.card, field_definition=definition, value="25")
+        for body in (
+            {"number_style": "plain"},
+            {"number_style": "currency", "number_prefix": "$", "number_suffix": "",
+             "number_decimals": 2},
+            {"number_style": "percent", "number_prefix": "", "number_suffix": "%"},
+        ):
+            r = self.client.patch(self._field_url(definition), body, format="json")
+            self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+            self.assertEqual(
+                CustomFieldValue.objects.get(card=self.card, field_definition=definition).value,
+                "25",
+            )
+
+    def test_legacy_percent_suffix_field_stays_plain_and_editable(self):
+        legacy = _definition(self.board, name="Legacy", field_type=T.NUMBER, number_suffix="%")
+        self.assertEqual(legacy.number_style, "plain")
+        r = self.client.patch(
+            self._field_url(legacy), {"number_suffix": " pct", "number_prefix": "~"}, format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertEqual(r.data["number_style"], "plain")
+
+    def test_non_plain_style_on_a_non_number_field_is_400(self):
+        r = self.client.post(
+            self._fields_url(), {"name": "Note", "field_type": "text", "number_style": "percent"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("number_style", r.data)
+        r = self.client.post(
+            self._fields_url(), {"name": "Note", "field_type": "text", "number_style": "plain"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
+    def test_retype_away_from_number_resets_the_style(self):
+        definition = _definition(
+            self.board, name="Cost", field_type=T.NUMBER,
+            number_style="currency", number_prefix="$", number_decimals=0,
+        )
+        r = self.client.patch(self._field_url(definition), {"field_type": "text"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        definition.refresh_from_db()
+        self.assertEqual(
+            (definition.number_style, definition.number_prefix, definition.number_decimals),
+            ("plain", "", None),
+        )
+
+    def test_viewer_cannot_set_the_style(self):
+        definition = _definition(self.board, name="Done", field_type=T.NUMBER, number_suffix="%")
+        client = APIClient()
+        client.force_authenticate(self.viewer)
+        r = client.patch(self._field_url(definition), {"number_style": "percent"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        definition.refresh_from_db()
+        self.assertEqual(definition.number_style, "plain")
+
+
 class CustomFieldChoiceColorTests(CustomFieldTestBase):
     """``choice_colors`` on card field definitions (#1391).
 

@@ -243,11 +243,11 @@ class BoardFullQueryCountTests(TestCase):
         # number_* columns ride the guarded /full/ response too.
         CustomFieldDefinition.objects.create(
             board=self.board, name="Budget", field_type="number", position=90,
-            number_prefix="$", number_decimals=2,
+            number_prefix="$", number_decimals=2, number_style="currency",  # #3017
         )
         SwimlaneCustomFieldDefinition.objects.create(
             board=self.board, name="ARR", field_type="number", position=90,
-            number_prefix="$", number_decimals=2,
+            number_prefix="$", number_decimals=2, number_style="currency",  # #3017
         )
         # #1391 (MR C): a colored-choice dropdown at each level — choice_colors
         # is a plain column on the definition row, so the budget must not move.
@@ -274,6 +274,8 @@ class BoardFullQueryCountTests(TestCase):
         self.assertEqual((budget["number_prefix"], budget["number_decimals"]), ("$", 2))
         arr = next(d for d in r.data["swimlane_custom_field_definitions"] if d["name"] == "ARR")
         self.assertEqual((arr["number_prefix"], arr["number_decimals"]), ("$", 2))
+        # #3017: number_style is a plain column — no extra query.
+        self.assertEqual((budget["number_style"], arr["number_style"]), ("currency", "currency"))
         severity = next(d for d in r.data["custom_field_definitions"] if d["name"] == "Severity")
         self.assertEqual(severity["choice_colors"], {"High": "red"})
         tier = next(d for d in r.data["swimlane_custom_field_definitions"] if d["name"] == "Tier")

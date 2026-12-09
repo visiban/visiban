@@ -403,6 +403,29 @@ class EveryEmittedEventIsPersistedTests(BoardEventTestBase):
             {"number_prefix": "", "number_suffix": "k", "number_decimals": None},
         )
 
+    def test_number_style_rides_the_definition_events(self):
+        """#3017: number_style is additive on the definition events, for both
+        card and swimlane fields — the broadcast carries the serializer output."""
+        c = self.client_for(self.owner)
+        b = self.board.pk
+        created = c.post(
+            f"/api/v1/boards/{b}/custom-fields/",
+            {"name": "Cost", "field_type": "number", "number_style": "currency",
+             "number_prefix": "$", "number_decimals": 0},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        row = c.post(
+            f"/api/v1/boards/{b}/swimlane-custom-fields/",
+            {"name": "Done", "field_type": "number", "number_style": "percent",
+             "number_suffix": "%"},
+            format="json",
+        )
+        self.assertEqual(row.status_code, 201, row.data)
+        events = {e.event: e.data for e in self.events()}
+        self.assertEqual(events["custom_field.created"]["number_style"], "currency")
+        self.assertEqual(events["swimlane_custom_field.created"]["number_style"], "percent")
+
     def test_choice_color_definition_events_are_persisted(self):
         """#1391 (MR C): ``choice_colors`` rides the definition events for both
         card and swimlane fields — an additive key on the full serializer,

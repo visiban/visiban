@@ -5245,6 +5245,7 @@ class BoardImportExportMixin:
                         "number_prefix": cf.number_prefix,
                         "number_suffix": cf.number_suffix,
                         "number_decimals": cf.number_decimals,
+                        "number_style": cf.number_style,
                         # Per-choice display colors (#1391): additive
                         # {choice: palette_key} map; "choices" stays the
                         # plain string list and values are unchanged.
@@ -5285,6 +5286,7 @@ class BoardImportExportMixin:
                         "number_prefix": sf.number_prefix,
                         "number_suffix": sf.number_suffix,
                         "number_decimals": sf.number_decimals,
+                        "number_style": sf.number_style,
                         # Per-choice display colors (#1391); see above.
                         "choice_colors": sf.choice_colors,
                         # #2439; null on a board whose tiers were never set.
