@@ -15,7 +15,7 @@ import {
   valueChangeText, valueChanges, type DimensionBlock,
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
-import { BlockedIcon, WarningIcon } from "../Common/StatusIcons";
+import { WarningIcon } from "../Common/StatusIcons";
 
 interface Props {
   board: BoardFull;
@@ -705,7 +705,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
-          <span data-testid="dimension-history-error-icon" className="inline-flex"><BlockedIcon size={12} /></span>
+          <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
           <span>Dimension history didn't load.</span>
           <button type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>

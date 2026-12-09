@@ -48,6 +48,16 @@ export function BlockedIcon(props: IconProps) {
   );
 }
 
+/** The card-blocked signal: a FILLED circle with a bar (cards.md). Distinct from the outlined `BlockedIcon`, which marks limit and entry refusals. */
+export function BlockedFilledIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="blocked-filled">
+      <circle cx="8" cy="8" r="7" fill="currentColor" stroke="none" />
+      <path d="M4.5 8h7" stroke="rgb(var(--surface))" strokeWidth={2} />
+    </Svg>
+  );
+}
+
 /** A warning: a triangle with an exclamation mark (replacing `⚠`). */
 export function WarningIcon(props: IconProps) {
   return (

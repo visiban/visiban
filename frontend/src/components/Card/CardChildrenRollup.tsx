@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardChildrenRollup as Rollup, CardChildrenRollupVisible, CardDensity } from "../../types";
 import { ROLLUP_SEGMENT_MAX, SEGMENT_CLASS, movementLine, neededNow, plannedPrefix, rollupSentence, rollupWarnings, type SegmentState, type Tone } from "./childrenRollup";
-import { BlockedIcon } from "../Common/StatusIcons";
+import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -136,7 +136,7 @@ export default function CardChildrenRollup({ rollup, density, stalenessDays, now
   const bare = density !== "comfortable";
   const blockedNode = visible.blocked > 0 && (
     <span data-testid="rollup-blocked" className="inline-flex items-center gap-0.5 text-xs font-semibold text-danger-on-tint shrink-0">
-      <BlockedIcon size={12} />
+      <BlockedFilledIcon size={12} />
       {allBlocked ? "All blocked" : bare ? visible.blocked : `${visible.blocked} blocked`}
     </span>
   );
@@ -235,7 +235,7 @@ export function CardChildrenCount({ rollup, stalenessDays, now, today }: Omit<Pr
       </span>
       {visible && visible.blocked > 0 && (
         <span aria-hidden="true" data-testid="card-children-count-blocked" className="inline-flex items-center gap-0.5 font-semibold text-danger-on-tint">
-          <BlockedIcon size={12} />
+          <BlockedFilledIcon size={12} />
           {visible.blocked}
         </span>
       )}

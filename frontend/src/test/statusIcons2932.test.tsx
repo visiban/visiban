@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { BlockedIcon, CheckIcon, EntryModeGlyph, InfoIcon, LimitMark, LockIcon, WarningIcon } from '../components/Common/StatusIcons'
+import { BlockedFilledIcon, BlockedIcon, CheckIcon, EntryModeGlyph, InfoIcon, LimitMark, LockIcon, WarningIcon } from '../components/Common/StatusIcons'
 
 // #2932: the status marks are SVG components, never ⛔ / ⚠ / ✓ text glyphs (font and OS dependent).
 
@@ -112,7 +112,8 @@ describe('no bespoke warning triangle outside StatusIcons (#2997)', () => {
   })
 
   it('swapped call sites render the shared marks', () => {
-    const { container } = render(<><WarningIcon size={12} /><BlockedIcon size={12} /></>)
-    expect(container.querySelectorAll('svg[data-status-icon]')).toHaveLength(2)
+    const { container } = render(<><WarningIcon size={12} /><BlockedIcon size={12} /><BlockedFilledIcon size={12} /></>)
+    expect(container.querySelectorAll('svg[data-status-icon]')).toHaveLength(3)
+    expect(container.querySelector('[data-status-icon="blocked-filled"] circle')).toHaveAttribute('fill', 'currentColor')
   })
 })
