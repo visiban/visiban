@@ -3,7 +3,7 @@ import { getCardTimeline } from "../../../api/cards";
 import { useEscapeStack } from "../../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import type { CardTimelineEntry, FlowCard } from "../../../types";
-import { formatDate, formatDays, pluralize, resolveZone } from "./flowFormat";
+import { formatAgeWithBlocked, formatDate, formatDays, pluralize, resolveZone } from "./flowFormat";
 import type { FlowRowSubColumn } from "./flowRowData";
 import type { GateData, MoveData, StageColumns } from "./drillMoves";
 import { gateText, moveText, skippedText, TRANSITION_LIMIT } from "./drillMoves";
@@ -474,7 +474,7 @@ function ColumnBody({
         <section aria-label="Oldest card" className="bg-sunken border border-line rounded-lg p-3 flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-sm font-medium text-fg min-w-0 break-words">{oldestCard?.title ?? oldest.uid}</span>
-            <span className="font-mono text-sm text-fg-secondary shrink-0">{formatDays(oldest.days)}</span>
+            <span className="font-mono text-sm text-fg-secondary shrink-0">{formatAgeWithBlocked(oldest.days, oldest.blockedDays)}</span>
           </div>
           {/* break-words: a lane name with no spaces must not overflow the drawer. `swimlane?` guards a
               response from an API older than #2283 during a rolling deploy. */}
@@ -536,7 +536,7 @@ function ColumnBody({
                       <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary mr-1">{open ? "▾" : "▸"}</span>
                       {cards.get(card.uid)?.title ?? card.uid}
                     </span>
-                    <span className="font-mono text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{formatDays(card.days)}</span>
+                    <span className="font-mono text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{formatAgeWithBlocked(card.days, card.blockedDays)}</span>
                   </button>
                   {open && (
                     <ExpandedRow

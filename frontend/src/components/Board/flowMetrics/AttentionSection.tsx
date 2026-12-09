@@ -2,7 +2,7 @@ import HelpLink from "../../Common/HelpLink";
 import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
-import { dayUnit, formatDays, formatNumber } from "./flowFormat";
+import { dayUnit, formatAgeWithBlocked, formatDays, formatNumber } from "./flowFormat";
 import type { Result } from "./useAnalyticsOverviewData";
 
 const PREVIEW_ROWS = 5;
@@ -19,6 +19,17 @@ interface Props {
 
 // One decimal, as the tile and chart show the same p85 (8.4, not "8 days") (#2297).
 const days = (n: number) => `${formatNumber(n)} ${dayUnit(n)}`;
+
+/**
+ * The row's figure, spoken: the age with its blocked days beside it (#3019), or the days without
+ * movement for a card with no age. `blocked_days` is null exactly when `age_days` is, and absent
+ * from an API older than #3019.
+ */
+function ageLabel(item: FlowAttentionItem): string {
+  if (item.age_days === null) return `${days(item.unmoved_days ?? 0)} without movement`;
+  const blocked = item.blocked_days ?? 0;
+  return blocked > 0 ? `${days(item.age_days)} old, ${days(blocked)} blocked` : `${days(item.age_days)} old`;
+}
 
 /**
  * The reason line: every reason the card qualifies for, in the service's order, except that
@@ -105,8 +116,8 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
                   <span className="block text-sm font-medium text-fg truncate" title={title}>{title}</span>
                   <span className="block text-xs text-fg-tertiary group-hover:text-fg-secondary truncate" title={where}>{where}</span>
                 </span>
-                <span aria-label={item.age_days !== null ? `${days(age(item))} old` : `${days(age(item))} without movement`} className={`font-mono text-sm font-semibold shrink-0 ${pastP85 ? "text-danger" : "text-warning"}`}>
-                  {formatDays(age(item))}
+                <span aria-label={ageLabel(item)} className={`font-mono text-sm font-semibold shrink-0 ${pastP85 ? "text-danger" : "text-warning"}`}>
+                  {item.age_days !== null ? formatAgeWithBlocked(item.age_days, item.blocked_days) : formatDays(age(item))}
                 </span>
               </>
             );

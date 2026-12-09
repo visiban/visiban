@@ -14,6 +14,14 @@ import type {
 /** One decimal, and "<0.1d" rather than a misleading "0.0d" for a real but tiny value (#2297). */
 export const formatDays = (days: number) => (isTinyDays(days) ? "<0.1d" : `${days.toFixed(1)}d`);
 
+/**
+ * Age with the card's blocked days beside it (#3019): "62.0d, 41.0d blocked". The age alone when
+ * the card was never blocked, or the server sent no figure (an API older than #3019). Blocked days
+ * are part of the age, never subtracted from it: the age stays the number every percentile reads.
+ */
+export const formatAgeWithBlocked = (days: number, blockedDays: number | null | undefined) =>
+  blockedDays != null && blockedDays > 0 ? `${formatDays(days)}, ${formatDays(blockedDays)} blocked` : formatDays(days);
+
 /** A real duration that one decimal would show as 0.0. */
 export const isTinyDays = (days: number) => days > 0 && days < 0.05;
 
@@ -150,9 +158,11 @@ export function ageMarkColor(sample: FlowAgeSample, zones: FlowPercentiles): Cha
 /** The accessible name of an aging dot, and of its table row's button. */
 export function ageMarkLabel(sample: FlowAgeSample, title: string, zones: FlowPercentiles) {
   const parts = [title, `${sample.value_days.toFixed(1)} ${dayUnit(sample.value_days)} in progress`];
+  // Blocked days beside the age (#3019), only when there are any; "blocked now" is the card's state.
+  if (sample.blocked_days > 0) parts.push(`${sample.blocked_days.toFixed(1)} ${dayUnit(sample.blocked_days)} blocked`);
   if (zones.p95 !== null && sample.value_days > zones.p95) parts.push("beyond 95th percentile");
   else if (zones.p85 !== null && sample.value_days > zones.p85) parts.push("beyond 85th percentile");
-  if (sample.is_blocked) parts.push("blocked");
+  if (sample.is_blocked) parts.push("blocked now");
   return parts.join(", ");
 }
 
