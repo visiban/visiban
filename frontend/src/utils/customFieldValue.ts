@@ -499,7 +499,13 @@ export function numberFormatDraftFrom(d: { number_prefix: string; number_suffix:
   return {
     number_prefix: d.number_prefix,
     number_suffix: d.number_suffix,
-    number_decimals: d.number_decimals === null ? "" : String(d.number_decimals),
+    // A currency field shows 0 or 2 places (the server enforces it); anything
+    // else (malformed data) opens on "Dollars and cents" so one Amounts chip
+    // is always checked and the save sends a valid combination.
+    number_decimals:
+      d.number_style === "currency" && d.number_decimals !== 0 && d.number_decimals !== 2
+        ? "2"
+        : d.number_decimals === null ? "" : String(d.number_decimals),
     // Null/absent (an older payload) and plain both open as Number, so a
     // legacy "%"-suffix field is never promoted to Percent (#3017).
     number_style: d.number_style ?? "plain",

@@ -133,6 +133,13 @@ describe('number_style in the draft round trip (#3017)', () => {
     expect(numberFormatDraftFrom(base).number_style).toBe('plain')
   })
 
+  it('opens a currency field with off-contract decimals on Dollars and cents', () => {
+    const base = { number_prefix: '$', number_suffix: '', number_style: 'currency' as const }
+    expect(numberFormatDraftFrom({ ...base, number_decimals: null }).number_decimals).toBe('2')
+    expect(numberFormatDraftFrom({ ...base, number_decimals: 3 }).number_decimals).toBe('2')
+    expect(numberFormatDraftFrom({ ...base, number_decimals: 0 }).number_decimals).toBe('0')
+  })
+
   it('sends number_style with the other options on a number field only', () => {
     const draft = { ...EMPTY_NUMBER_FORMAT, number_style: 'currency' as const, number_prefix: '$', number_decimals: '0' }
     expect(numberFormatPayload(true, draft)).toEqual({ number_prefix: '$', number_suffix: '', number_decimals: 0, number_style: 'currency' })

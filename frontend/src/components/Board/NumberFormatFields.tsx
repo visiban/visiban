@@ -80,7 +80,7 @@ export default function NumberFormatFields({ draft, onChange }: Props) {
   return (
     <div className="mb-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Format</p>
-      <fieldset className="mb-3">
+      <fieldset className="mb-3 min-w-0">
         <legend className="text-xs text-fg-secondary mb-1">Preset</legend>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => {
@@ -133,7 +133,7 @@ export default function NumberFormatFields({ draft, onChange }: Props) {
         )}
         {style !== "currency" && decimalsInput}
         {style === "currency" && (
-          <fieldset className="col-span-2 sm:col-span-3">
+          <fieldset className="col-span-2 sm:col-span-3 min-w-0">
             <legend className="text-xs text-fg-secondary mb-1">Amounts</legend>
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
               {AMOUNTS.map((a) => {
@@ -164,7 +164,7 @@ export default function NumberFormatFields({ draft, onChange }: Props) {
         {invalid ? (
           <span role="alert" className="text-danger">Enter 0 to 10.</span>
         ) : (
-          <span className="text-fg-muted">Preview: {preview}</span>
+          <span className="text-fg-tertiary">Preview: {preview}</span>
         )}
       </p>
     </div>
