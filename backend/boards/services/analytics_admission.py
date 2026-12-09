@@ -49,8 +49,11 @@ A third limit bounds how long one admitted request may run:
 
 The limits are per process: the counters are module globals, so an instance
 runs up to ``ANALYTICS_MAX_CONCURRENT`` replays in each server process of
-each replica. The pod sizing in docs/administration/limits.md assumes one
-server process per pod, which is what the image runs.
+each replica. Since 1.3 a default install runs two per pod: the main process
+and the analytics process the proxies route ANALYTICS_PROCESS_PATH_REGEX to
+(below). The pod sizing in docs/administration/limits.md ("Two server
+processes by default") applies the formula to the analytics process; the
+main process keeps its own counters for the MCP analytics tools.
 
 A caller with no active ticket (a direct service caller, enterprise code, a
 test) gets a fresh per-load counter at ``settings.ANALYTICS_MAX_MOVEMENTS``
@@ -99,6 +102,39 @@ RETRY_AFTER_SECONDS = 10
 # while a board several years old whose recent history fits the budget still
 # gets its whole-history pass.
 STREAMED_ROWS_MULTIPLE = 4
+
+# Routing to the analytics process. The shipped proxies (both Compose nginx
+# templates and the Helm frontend ConfigMap) send the REST actions below to a
+# second daphne process, so a CPU-heavy replay holding one process's
+# interpreter cannot slow the interactive requests the other one serves. Both
+# processes serve the full URLconf, so this routing only changes latency: a
+# proxy without the route (a custom ingress) serves analytics from the main
+# process exactly as before. The set is the actions that take
+# ``_analytics_slot`` (the gated replays), keyed by URL suffix; metrics/parents
+# is cheap and ungated, so it stays on the main process. MCP analytics tools
+# are served by the main process (the /mcp location is not split).
+#
+# The proxies, and the exit-run load test (scripts/nightly_load_test.py, which
+# routes its requests the same way), carry a copy of ANALYTICS_PROCESS_PATH_REGEX,
+# not a reference: boards/tests/test_analytics_process_routing_2881.py pins every
+# copy, and the action set against the views, so they cannot drift apart.
+ANALYTICS_PROCESS_ACTIONS = {
+    "summary": "summary",
+    "analytics": "analytics",
+    "metrics_cycle_time": "metrics/cycle-time",
+    "metrics_swimlanes": "metrics/swimlanes",
+    "metrics_throughput": "metrics/throughput",
+    "metrics_cumulative_flow": "metrics/cumulative-flow",
+    "metrics_wip_age": "metrics/wip-age",
+    "metrics_dwell": "metrics/dwell",
+    "metrics_blocked": "metrics/blocked",
+    "metrics_attention": "metrics/attention",
+    "metrics_overview": "metrics/overview",
+}
+ANALYTICS_PROCESS_PATH_REGEX = (
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$"
+)
 
 ANALYTICS_BUSY_CODE = "analytics_busy"
 ANALYTICS_BUSY_DETAIL = "Analytics is busy on this server right now. Try again in a moment."

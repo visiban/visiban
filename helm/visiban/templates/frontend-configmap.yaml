@@ -44,6 +44,38 @@ data:
         default upgrade;
         ''      close;
     }
+    {{- if .Values.backend.analyticsProcess.enabled }}
+
+    # The board analytics location's upstream (#2881). The analytics container
+    # (port 8001) is the primary; the main process is a backup that serves an
+    # analytics request only when that request's own connection to 8001 is
+    # refused or reset. That covers the windows when the Service has no
+    # analytics port to offer: a 1.2 -> 1.3 upgrade restarts these frontend
+    # pods (the checksum annotation) before the new backend pods are up, as
+    # does turning analyticsProcess back on.
+    #
+    # The fallback is deliberately that narrow, because the request most
+    # likely to fail any other way is a heavy replay, and re-sending it would
+    # put it on the process this split protects. Three settings do it:
+    #   - `proxy_next_upstream error` (in the location) drops the default
+    #     `timeout`, so a connect or read timeout is a 504, not a retry.
+    #   - `proxy_next_upstream_timeout 2s` (in the location): `error` also
+    #     covers a connection the analytics process closes before it answers,
+    #     for example when it is killed mid-replay. A refused connection fails
+    #     in milliseconds; a request that has run for 2 seconds is not re-sent
+    #     and gets a 502.
+    #   - `max_fails=0` on the primary: without it nginx marks 8001 unavailable
+    #     for 10 seconds after ANY failed request, a timeout included, and
+    #     sends every analytics request to the main process meanwhile. With it
+    #     each request tries 8001 first and falls back only on its own refusal.
+    # Measured on nginx 1.30 (stand-in upstreams): refused or reset at once ->
+    # served by the backup; closed after 4s -> 502; read or connect timeout ->
+    # 504; in the last three the next request went to 8001 again.
+    upstream visiban_analytics {
+        server {{ include "visiban.fullname" . }}-backend:8001 max_fails=0;
+        server {{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }} backup;
+    }
+    {{- end }}
 
     server {
         # Non-privileged port — the frontend container runs as a non-root
@@ -93,6 +125,28 @@ data:
         # Compression
         gzip on;
         gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
+
+        {{- if .Values.backend.analyticsProcess.enabled }}
+        # Board analytics (the gated replays) go to the analytics container
+        # (port 8001 of the backend pod, falling back to the main process only
+        # when 8001 refuses the connection: the visiban_analytics upstream
+        # above), so a CPU-heavy replay cannot slow the interactive requests
+        # /api/ serves. A regex location wins over the /api/ prefix whatever
+        # its position. The directives copy /api/ exactly, plus the two
+        # proxy_next_upstream lines that narrow the fallback
+        # (backend/boards/tests/test_analytics_process_routing_2881.py pins
+        # both), and the regex is ANALYTICS_PROCESS_PATH_REGEX in
+        # boards/services/analytics_admission.py.
+        location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
+            proxy_pass http://visiban_analytics;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_next_upstream error;
+            proxy_next_upstream_timeout 2s;
+        }
+        {{- end }}
 
         # Proxy API and auth requests to the backend
         location /api/ {

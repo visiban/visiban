@@ -287,6 +287,7 @@ ok "rolled out under enforced NetworkPolicy — the migrate init container reach
 PG_SVC="${RELEASE}-postgresql"
 VALKEY_SVC="${RELEASE}-valkey-primary"
 FRONTEND_SVC="${RELEASE}-visiban-frontend"
+BACKEND_SVC="${RELEASE}-visiban-backend"
 NAME_LABEL="app.kubernetes.io/name=visiban"
 INSTANCE_LABEL="app.kubernetes.io/instance=${RELEASE}"
 
@@ -312,6 +313,11 @@ expect ALLOWED "$(probe probe-scheduler-pg "${NAME_LABEL},${INSTANCE_LABEL},app.
   "scheduler -> PostgreSQL (#1157)"
 expect ALLOWED "$(probe probe-scheduler-valkey "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=scheduler" "$VALKEY_SVC" 6379)" \
   "scheduler -> Valkey (#1157)"
+# The analytics container (port 8001 of the backend pod) is reached only by
+# the chart's nginx, so the frontend is its one legitimate client; the
+# negative probes below prove nothing else is.
+expect ALLOWED "$(probe probe-frontend-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=frontend" "$BACKEND_SVC" 8001)" \
+  "frontend -> backend analytics container (8001)"
 
 # ---------------------------------------------------------------------------
 step "NEGATIVE probes — everything else is denied"
@@ -329,6 +335,14 @@ expect DENIED "$(probe probe-frontend-pg "${NAME_LABEL},${INSTANCE_LABEL},app.ku
 # exist, which is exactly the kind of leftover nobody notices in a diff.
 expect DENIED "$(probe probe-migrate-pg "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=migrate" "$PG_SVC" 5432)" \
   "retired 'migrate' component -> PostgreSQL (#1117)"
+# Port 8001 is admitted from the frontend alone: the `helm test` probe and the
+# scheduler use port 8000, and an unlabeled pod reaches neither.
+expect DENIED "$(probe probe-unlabeled-analytics "drill=unlabeled" "$BACKEND_SVC" 8001)" \
+  "unlabeled pod -> backend analytics container (8001)"
+expect DENIED "$(probe probe-test-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=test" "$BACKEND_SVC" 8001)" \
+  "helm test pod -> backend analytics container (8001)"
+expect DENIED "$(probe probe-scheduler-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=scheduler" "$BACKEND_SVC" 8001)" \
+  "scheduler -> backend analytics container (8001)"
 
 # ---------------------------------------------------------------------------
 step "DEMO MODE — upgrade to values-demo.yaml, egress is denied (#1180)"

@@ -29,7 +29,7 @@ docker compose up --build
 
 **Ports:** the backend (8000) is exposed directly. The Vite dev server on port 5173 does **not** proxy `/api/` requests. The [OpenAPI schema](../api/openapi.md) is at `http://localhost:8000/api/schema/swagger-ui/`; it requires an authenticated session or PAT (a scoped PAT needs the `read` scope; see [OpenAPI](../api/openapi.md)), so anonymous callers can't see the full API surface.
 
-**Production:** `docker-compose.prod.yml` adds nginx, TLS via certbot, and a `scheduler` service for daily notification jobs, with no bind-mounted source. See [Installation](../getting-started/installation.md).
+**Production:** `docker-compose.prod.yml` adds nginx, TLS via certbot, a `scheduler` service for daily notification jobs, and <span class="vb-version" title="Added in 1.3">1.3+</span> a `backend-analytics` service (a second `daphne` on the same image and settings that nginx sends the board analytics routes to, so a CPU-heavy Analytics request cannot slow the interactive requests `backend` serves; see [Analytics process](../administration/configuration.md#analytics-process)), with no bind-mounted source. The Helm chart runs that process as an `analytics` container (port 8001) in the backend pod. See [Installation](../getting-started/installation.md).
 
 ## Production Docker images
 

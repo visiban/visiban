@@ -68,7 +68,7 @@ teardown() {
   if [ "${status}" -ne 0 ]; then
     echo "======== DIAGNOSTICS ========" >&2
     compose ps -a 2>&1 | sed 's/^/  /' >&2 || true
-    for svc in backend-init backend db; do
+    for svc in backend-init backend backend-analytics db; do
       echo "---- logs: ${svc} ----" >&2
       compose logs --tail=80 "${svc}" 2>&1 | sed 's/^/  /' >&2 || true
     done
@@ -218,7 +218,10 @@ set_env APP_VERSION "${HEAD_TAG}"
 prepull_dockerhub_images
 # `up -d` blocks on backend-init (service_completed_successfully), so a failed
 # migrate surfaces here first.
-compose up -d --remove-orphans db valkey backend \
+# backend-analytics is new in 1.3 (a second process for board analytics): the
+# upgrade must start it on the HEAD image next to backend. Its routing through
+# nginx is scripts/prod-compose-drill.sh step 5b; this drill has no nginx.
+compose up -d --remove-orphans db valkey backend backend-analytics \
   || fail "docker compose up on HEAD failed — usually backend-init (migrate) on the ${FROM_TAG} schema; see diagnostics"
 wait_backend_init "${TO_IMAGE}"
 log "backend-init (migrate) exited 0 on the HEAD image"
@@ -231,4 +234,12 @@ after="$(counts)"
 log "after upgrade:  ${after}"
 [ "${before}" = "${after}" ] || fail "seeded data changed across the upgrade: before '${before}', after '${after}'"
 probe login || fail "the drill user created on ${FROM_TAG} cannot log in after the upgrade"
+ran="$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q backend-analytics)")"
+[ "${ran}" = "${TO_IMAGE}" ] || fail "backend-analytics runs ${ran}, expected ${TO_IMAGE}"
+deadline=$(( $(date +%s) + READY_TIMEOUT ))
+until compose exec -T backend-analytics python -c 'import os, urllib.request as u; u.urlopen(u.Request("http://localhost:8000/api/health/liveness/", headers={"Host": os.environ["DOMAIN"]}), timeout=5)' >/dev/null 2>&1; do
+  [ "$(date +%s)" -lt "${deadline}" ] || fail "backend-analytics did not answer /api/health/liveness/ after the upgrade"
+  sleep 3
+done
+log "backend-analytics started on the HEAD image and answers liveness"
 log "compose upgrade drill passed: ${FROM_TAG} -> HEAD, data intact, readiness ok, login ok"

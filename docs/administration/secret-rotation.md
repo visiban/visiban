@@ -70,7 +70,7 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
 
     ```bash
     # Docker Compose (production)
-    docker compose -f docker-compose.prod.yml up -d backend
+    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
 
     # Kubernetes
     kubectl rollout restart deployment/visiban-backend -n visiban
@@ -147,7 +147,7 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
 4. Restart the backend so it picks up the new `DATABASE_URL`:
 
     ```bash
-    docker compose -f docker-compose.prod.yml up -d backend
+    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
     ```
 
 5. Verify the backend can connect:
@@ -187,7 +187,7 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
 3. Restart the backend:
 
     ```bash
-    docker compose -f docker-compose.prod.yml up -d backend
+    docker compose -f docker-compose.prod.yml up -d backend backend-analytics
     ```
 
 **Yes, but:** no user action is required. CORS policy is enforced per-request, not per-session.

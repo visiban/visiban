@@ -194,7 +194,7 @@ A database that a newer release has migrated cannot be run by the older release,
 
 ```bash
 # 1. Stop everything that writes to the database (nginx and the db stay up)
-docker compose -f docker-compose.prod.yml stop backend scheduler
+docker compose -f docker-compose.prod.yml stop backend backend-analytics scheduler
 
 # 2. Drop and recreate the database (connect to the "postgres" maintenance database)
 docker compose -f docker-compose.prod.yml exec db \

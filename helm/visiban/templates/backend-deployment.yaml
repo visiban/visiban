@@ -253,3 +253,74 @@ spec:
             failureThreshold: 3
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+        {{- if .Values.backend.analyticsProcess.enabled }}
+        # The analytics process: the same image and settings on port 8001,
+        # serving the board analytics routes the chart's nginx sends it, so a
+        # CPU-heavy replay cannot slow the interactive requests the backend
+        # container serves. It runs the full app (a request that reaches it is
+        # answered as port 8000 would answer it) but no migrate, collectstatic
+        # or ensure_site_admin: the init containers above run those once per pod.
+        - name: analytics
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["daphne", "-b", "0.0.0.0", "-p", "8001", "visiban.asgi:application"]
+          ports:
+            - name: analytics
+              containerPort: 8001
+              protocol: TCP
+          env:
+            {{- include "visiban.backendEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+            - name: tmp
+              mountPath: /tmp
+            {{- /* settings.py refuses to start when the extra-CA variable set by
+                   visiban.backendEnv names a file that is not there, so this
+                   container needs the bundle like every other one (#3001). */}}
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            - name: static
+              mountPath: /app/staticfiles
+              readOnly: true
+          {{- if not (kindIs "invalid" .Values.backend.preStopSleepSeconds) }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", {{ .Values.backend.preStopSleepSeconds | int | quote }}]
+          {{- end }}
+          {{- if $startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            periodSeconds: {{ $startup.periodSeconds | default 5 | int }}
+            failureThreshold: {{ $startup.failureThreshold | default 30 | int }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          # No readiness probe, on purpose. A pod is Ready only when every
+          # container is, and one Service fronts both ports, so a probe here
+          # would take the whole API out of the Service whenever this process
+          # is slow to answer. The chart's nginx sends analytics to the main
+          # process when port 8001 refuses a connection, so nothing needs the
+          # pod held back for it. What a probe cannot change: while this
+          # container restarts it is not running, so the pod is not Ready for
+          # those seconds either (see docs/administration/configuration.md,
+          # "Analytics process").
+          resources:
+            {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
+        {{- end }}

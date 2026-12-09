@@ -27,7 +27,7 @@ backendAutoscaling:
   targetCPUUtilizationPercentage: 70
 
 backend:
-  # Graceful shutdown (#1466). Daphne is one process per pod, and the chart does
+  # Graceful shutdown (#1466). Daphne is one process per container, and the chart does
   # not configure it to hold connections open on SIGTERM, so a rollout can still
   # cut in-flight requests and WebSockets (clients reconnect). Both knobs are
   # null by default and then render nothing (Kubernetes' own 30s grace period,
@@ -57,6 +57,26 @@ backend:
   service:
     type: ClusterIP
     port: 8000
+
+  # Analytics process: a second container in the backend pod running the same
+  # image on port 8001. The chart's nginx sends the board analytics routes
+  # (the gated replays: summary, analytics and the metrics/* actions except
+  # metrics/parents) there, so a CPU-heavy replay cannot slow the interactive
+  # requests the backend container serves. Both containers serve the full API,
+  # so an ingress or proxy that does not carry the route keeps today's
+  # behavior. On by default from 1.3; `enabled` and `resources` are a stable
+  # surface. With enabled: false the pod has one container and nginx sends
+  # everything to port 8000, as before 1.3. The pod's requests and limits are
+  # the sum of both containers: see docs/administration/sizing.md.
+  analyticsProcess:
+    enabled: true
+    resources:
+      requests:
+        cpu: 50m
+        memory: 192Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
 
   # Django settings — override via --set or a values override file.
   # Sensitive values (secretKey, db credentials) go in the Secret; see below.
@@ -870,7 +890,11 @@ demo:
       requests.cpu: "1"
       requests.memory: 2Gi
       limits.cpu: "6"
-      limits.memory: 5Gi
+      # 6Gi since 1.3 (5Gi before): the backend pod's limits now include the
+      # analytics container. Worst case with values-demo.yaml, a rolling
+      # update (two backend pods), the reset Job and both `helm test` pods at
+      # once: 5376Mi of limits.memory and 5.15 CPUs of limits.cpu.
+      limits.memory: 6Gi
       pods: "15"
     containerDefaults:
       requests:

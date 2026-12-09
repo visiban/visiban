@@ -59,6 +59,8 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey. A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out. See [Analytics process](../administration/configuration.md#analytics-process).
+
 **What limits it:** the synchronous REST views. Under high concurrent HTTP load, requests queue behind each other. Symptom: rising p95 latency on the card list and board endpoints before the database shows any stress.
 
 **How to tune before scaling out:**
@@ -88,7 +90,7 @@ A good starting point: `(2 × vCPU) + 1` workers.
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
 - **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class, or object storage (see [Attachment storage](#attachment-storage)).
-- **Graceful rollout.** The backend is one daphne process per pod, so a rollout can cut in-flight requests and WebSockets, and clients reconnect. `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish. `backend.startupProbe.enabled` guards a slow start.
+- **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect. `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish. `backend.startupProbe.enabled` guards a slow start.
 - **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.
 - **Frontend replicas.** Set `frontendReplicaCount` to raise the nginx tier alongside the backend.
 
@@ -243,7 +245,7 @@ Disable WhiteNoise once the CDN is serving static files.
 
 ### Nginx (reverse proxy / load balancer)
 
-Nginx is the entry point in both the Docker Compose and Kubernetes stacks. On one server it terminates TLS and proxies to daphne; for horizontal scaling it also load-balances across replicas.
+Nginx is the entry point in both the Docker Compose and Kubernetes stacks. On one server it terminates TLS and proxies to daphne; for horizontal scaling it also load-balances across replicas. It also chooses the process by path: the board analytics routes go to the analytics process, everything else to the main one.
 
 **WebSocket handling (critical):** Nginx must forward `Upgrade` and `Connection` headers for WebSockets to work:
 

@@ -393,6 +393,9 @@ refused here rather than escaped wherever it is used.
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}
+{{- fail "\n\nVisiban: backend.service.port is 8001, which the backend Service also uses for the analytics process, so the Service would list the port twice and the API server would reject it.\n\nPick another port:\n    --set backend.service.port=8000\nor turn the analytics process off:\n    --set backend.analyticsProcess.enabled=false\n" -}}
+{{- end }}
 {{- end }}
 
 {{- /*

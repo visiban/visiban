@@ -52,14 +52,14 @@ Put the bundle next to `docker-compose.prod.yml`, for example at `./certs/outbou
 OUTBOUND_TLS_EXTRA_CA_FILE=/etc/visiban/outbound-ca/ca-bundle.pem
 ```
 
-and mount the file **read-only** into every service that runs the backend image: `backend-init`, `backend`, `scheduler` and `webhook-dispatcher`. `docker-compose.prod.yml` has the mount commented out under each one:
+and mount the file **read-only** into every service that runs the backend image: `backend-init`, `backend`, `backend-analytics`, `scheduler` and `webhook-dispatcher`. `docker-compose.prod.yml` has the mount commented out under each one:
 
 ```yaml
     volumes:
       - ./certs/outbound-ca.pem:/etc/visiban/outbound-ca/ca-bundle.pem:ro
 ```
 
-Because `.env` reaches every backend-image service, a service that has the variable but not the mount refuses to start. Mount it in all four, even the ones in profiles you don't run yet.
+Because `.env` reaches every backend-image service, a service that has the variable but not the mount refuses to start. Mount it in all five, even the ones in profiles you don't run yet. `backend-analytics` matters most: nginx waits for it, so the site does not come up while it cannot start.
 
 Run `docker compose -f docker-compose.prod.yml up -d` to apply it. When the proxy's root changes, replace the file and restart the services: each process reads the file once.
 
@@ -87,7 +87,7 @@ backend:
 | `backend.outboundTls.extraCA.existingSecret` | `""` | Secret holding the bundle (use one of the two) |
 | `backend.outboundTls.extraCA.key` | `ca-bundle.pem` | Key in the ConfigMap or Secret |
 
-The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job. It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
+The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job. It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
 
 Changing the ConfigMap or Secret doesn't restart anything. After you replace the bundle, run `kubectl rollout restart` on the backend Deployment and, if it's on, the webhook dispatcher's (`kubectl get deployments` lists them; with default naming they're `<release>-visiban-backend` and `<release>-visiban-webhook-dispatcher`). CronJobs pick it up on their next run.
 

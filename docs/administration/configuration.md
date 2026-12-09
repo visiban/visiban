@@ -126,6 +126,56 @@ helm upgrade --install visiban ./helm/visiban \
 
 ---
 
+## Analytics process
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+The bundled proxies send the board analytics routes to a second `daphne` process, so a CPU-heavy Analytics request cannot slow the interactive requests (opening cards, moving them, notifications) that the main process serves. Both processes run the same image and settings and serve the whole API: routing changes only which process answers, never the answer.
+
+| Variable | Default | Description |
+|---|---|---|
+| `ANALYTICS_PROCESS_ENABLED` | `true` | Compose only. `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle. Helm: `backend.analyticsProcess.enabled` |
+
+**Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
+
+**Turning it off on a running Helm release** is briefly visible: applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them. The chart's nginx keeps the main process as a backup for the analytics route, so those requests fall back to it where the cluster refuses connections to the removed port. Where it drops them instead, they are not re-sent: each waits out nginx's 60-second connect timeout and gets a `504` until the frontend rollout finishes.
+
+**When the Helm chart's nginx falls back to the main process:** only when an analytics request's own connection to port 8001 is refused or reset, within 2 seconds of nginx starting to send it. That is what happens while no backend pod offers the analytics port: during a 1.2 to 1.3 rolling upgrade, until the first new backend pod is Ready. Nothing else falls back, on purpose, because the request most likely to fail another way is a heavy one, and re-sending it would put it on the process the separation protects:
+
+- A connect or read timeout is answered `504` and is not re-sent (`proxy_next_upstream error`).
+- A request the analytics process drops after more than 2 seconds, for example because the process was killed mid-request, is answered `502` and is not re-sent (`proxy_next_upstream_timeout 2s`). One it drops sooner is re-sent to the main process: nginx cannot tell that from a refused connection.
+- A failed request does not move the following ones: each analytics request tries port 8001 first (`max_fails=0`).
+
+**A restart of the `analytics` container is not covered by that fallback.** Kubernetes counts a pod Ready only while all its containers run, and one Service fronts both ports, so the pod leaves the Service until the container runs again: usually a second or two, longer when it keeps crashing and Kubernetes backs off. With `backendReplicaCount: 1` the whole API answers `502` for that time; with two or more replicas the other pods serve it. The container has no readiness probe, so an analytics process that is only slow never takes the pod out of the Service. Compose has no fallback: while `backend-analytics` is down, analytics requests fail and the rest of the API is unaffected.
+
+**Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled` and `backend.analyticsProcess.resources` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period.
+
+**Behind your own reverse proxy or ingress:** a proxy that sends all of `/api/` to the main process keeps working, without the separation. To get it, route the paths above to the analytics process with the same headers and timeouts as `/api/`. For nginx, before your `/api/` location (a regex location wins over a prefix location either way):
+
+```nginx
+location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
+    proxy_pass         http://backend-analytics:8000;   # Helm: http://<release>-visiban-backend:8001
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Real-IP         $remote_addr;
+    proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header   X-Forwarded-Proto $scheme;
+    proxy_read_timeout 90s;
+}
+```
+
+**Measured:** on a test runner (16 cores), on a board with about a year of history, the p95 of a small interactive request (the notifications count) while Analytics Overviews opened was:
+
+| Overviews open at once | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| One process | 280-297 ms | 229-251 ms | 201-280 ms | 198-299 ms |
+| Two processes (the default) | 26-27 ms | 27-28 ms | 28-33 ms | 28 ms |
+
+- **Overviews:** about as fast with two processes: an Overview p95 of 5.8-5.9 s against 5.5-5.9 s with one, at 8 opens.
+- **Memory:** two processes peaked at about 120 MB (main) plus 163-166 MB (analytics), against 165-168 MB for one, across all four counts.
+- **Not yet measured:** one CPU, a container CPU quota, small memory limits, and a board with three years of history. The method and the per-run figures are in the [load test notes](../development/nightly-load-test.md#exit-run-two-server-processes).
+
+Keep the same `NUM_PROXIES` depth for both routes: both processes read the same setting. Sizing for the second process is in [Backend memory and CPU sizing](sizing.md#the-analytics-process), and the per-process analytics limits in [Analytics limits](limits.md#sizing-analytics-for-your-pod).
+
 ## Reverse proxies and the client IP
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>

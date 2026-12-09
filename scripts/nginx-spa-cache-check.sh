@@ -99,14 +99,17 @@ yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."
 run_config "helm ConfigMap" "$work/helm.conf" http 8080
 
 # 2. Compose HTTP-only template
-DOMAIN="$HOSTNAME_UNDER_TEST" envsubst '${DOMAIN}' < nginx/app-http.conf.template > "$work/http.conf" 2>/dev/null \
-  || sed "s/\${DOMAIN}/$HOSTNAME_UNDER_TEST/g" nginx/app-http.conf.template > "$work/http.conf"
+# ANALYTICS_UPSTREAM=backend: the analytics location then proxies to the same
+# upstream as /api/, which is all this check needs (the nginx service command
+# picks backend-analytics in a real stack).
+DOMAIN="$HOSTNAME_UNDER_TEST" ANALYTICS_UPSTREAM=backend envsubst '${DOMAIN} ${ANALYTICS_UPSTREAM}' < nginx/app-http.conf.template > "$work/http.conf" 2>/dev/null \
+  || sed -e "s/\${DOMAIN}/$HOSTNAME_UNDER_TEST/g" -e 's/\${ANALYTICS_UPSTREAM}/backend/g' nginx/app-http.conf.template > "$work/http.conf"
 run_config "compose HTTP template" "$work/http.conf" http 80
 
 # 3. Compose HTTPS template (letsencrypt HSTS rendering, throwaway cert)
 cp nginx/app.conf.template "$work/app.template"
 bash scripts/render-nginx-hsts.sh "$work/app.template" letsencrypt >/dev/null || { bad "render-nginx-hsts failed"; }
-sed "s/\${DOMAIN}/$HOSTNAME_UNDER_TEST/g" "$work/app.template" > "$work/https.conf"
+sed -e "s/\${DOMAIN}/$HOSTNAME_UNDER_TEST/g" -e 's/\${ANALYTICS_UPSTREAM}/backend/g' "$work/app.template" > "$work/https.conf"
 certdir="$work/le"; mkdir -p "$certdir/live/$HOSTNAME_UNDER_TEST"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOSTNAME_UNDER_TEST" \
   -keyout "$certdir/live/$HOSTNAME_UNDER_TEST/privkey.pem" \
