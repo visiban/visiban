@@ -239,6 +239,17 @@ class SwimlaneCustomFieldNumberStyleTests(SwimlaneCustomFieldTestBase):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
         self.assertIn("number_suffix", r.data)
 
+    def test_member_and_viewer_cannot_set_the_style(self):
+        definition = _definition(self.board, name="Done", field_type=T.NUMBER, number_suffix="%")
+        for user in (self.member, self.viewer):
+            with self.subTest(user=user.username):
+                r = self._client_for(user).patch(
+                    f"{self.url}{definition.id}/", {"number_style": "percent"}, format="json",
+                )
+                self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        definition.refresh_from_db()
+        self.assertEqual(definition.number_style, "plain")
+
     def test_non_plain_style_on_a_text_field_is_400(self):
         r = self.client.post(
             self.url, {"name": "Owner", "field_type": "text", "number_style": "currency"},
