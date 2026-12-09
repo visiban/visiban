@@ -318,7 +318,7 @@ describe('BoardView — board presets (#1146)', () => {
       const defs = Array.from({ length: 6 }, (_, i) => ({
         id: i + 1, uid: `sfuid00000${i + 1}`, name: `Pin${i + 1}`, field_type: 'text' as const, choices: [], position: i,
         show_on_row: true, is_admin_only: false, is_required: false, help_text: '',
-        number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '2026-01-01',
+        number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
       }))
       const pinnedBoard = (card_density: 'comfortable' | 'standard' | 'dense') => {
         const base = makeBoard({ card_density })
@@ -340,7 +340,7 @@ describe('BoardView — board presets (#1146)', () => {
       const spend: CustomFieldDefinition = {
         id: 77, uid: 'cfuid077', name: 'Spend', field_type: 'number', choices: [], position: 0,
         show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
-        number_decimals: null, choice_colors: {}, threshold_direction: 'above', threshold_warn: 5,
+        number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: 'above', threshold_warn: 5,
         threshold_alert: 8, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
       }
       const marked = makeCard(901, { custom_field_values: [{ field_definition: 77, value: '9' }] })

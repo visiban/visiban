@@ -33,7 +33,7 @@ const trackNames = sample.tracks.names
 const trackDefs = trackNames.map((name, i) => ({
   id: 900 + i, uid: `rdtrk${String(i).padStart(6, '0')}`, name, field_type: 'dropdown' as const,
   choices: ['Open', 'Done', 'N/A'], position: i + 1, show_on_card: false, is_required: false, help_text: '',
-  number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+  number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
   threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
   created_at: '2026-01-01T00:00:00Z', is_dimension: true,
   choice_resolutions: { Open: 'open', Done: 'satisfied', 'N/A': 'not_applicable' } as Record<string, 'open' | 'satisfied' | 'not_applicable'>,
@@ -50,7 +50,7 @@ const laneFieldNames = Object.keys(sample.swimlanes[0].fields)
 const laneDefs = laneFieldNames.map((name, i) => ({
   id: 300 + i, uid: `rdlnf${String(i).padStart(6, '0')}`, name, field_type: 'text' as const, choices: [], position: i,
   show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
-  number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+  number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
 }))
 
 const swimlanes = sample.swimlanes.map((l, i) => ({

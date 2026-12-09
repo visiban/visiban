@@ -2322,7 +2322,7 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
 describe('BoardSettingsModal — Swimlane rollup field (#2275)', () => {
   const numberDef = (id: number, name: string, field_type: CustomFieldDefinition['field_type'] = 'number'): CustomFieldDefinition => ({
     id, uid: `cf${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false, help_text: '',
-    number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+    number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
     threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
   })
   const withFields = { ...fakeBoard, custom_field_definitions: [numberDef(1, 'Amount'), numberDef(2, 'Notes', 'text'), numberDef(3, 'Seats')] }
@@ -4716,7 +4716,7 @@ describe('BoardSettingsModal — band slots wiring (#2663)', () => {
     const defs = [1, 2, 3].map((id) => ({
       id, uid: `sfuid000000${id}`, name: `Lane field ${id}`, field_type: 'text', choices: [], position: id,
       show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band',
-      number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+      number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
     const board = { ...fakeBoard, swimlane_custom_field_definitions: defs } as unknown as BoardFull
     render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" bandSlots={2} />)

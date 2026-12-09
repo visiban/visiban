@@ -1543,7 +1543,7 @@ describe('useBoard', () => {
         {
           id: 1, uid: 'cfduid0001', name: 'Points', field_type: 'number', choices: [], choice_colors: {}, position: 0,
           show_on_card: false, is_required: false, help_text: '',
-          number_prefix: '', number_suffix: '', number_decimals: null, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01',
+          number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01',
         },
       ])
     })
@@ -1561,7 +1561,7 @@ describe('useBoard', () => {
         {
           id: 2, uid: 'sfduid0001', name: 'Owner', field_type: 'text', choices: [], choice_colors: {}, position: 0,
           show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
-          number_prefix: '', number_suffix: '', number_decimals: null, created_at: '2026-01-01',
+          number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
         },
       ])
     })
@@ -1576,7 +1576,7 @@ describe('useBoard', () => {
     const def = (id: number, name: string) => ({
       id, uid: `cfduid${id}`, name, field_type: 'number', choices: [], choice_colors: {}, position: id,
       show_on_card: false, is_required: false, help_text: '',
-      number_prefix: '', number_suffix: '', number_decimals: null, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01',
+      number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01',
     }) as never
     act(() => {
       result.current.applyCustomFieldDefinitions((prev) => [...prev, def(1, 'A')])
@@ -1593,7 +1593,7 @@ describe('useBoard', () => {
     const def = (id: number, name: string) => ({
       id, uid: `sfduid${id}`, name, field_type: 'text', choices: [], choice_colors: {}, position: id,
       show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
-      number_prefix: '', number_suffix: '', number_decimals: null, created_at: '2026-01-01',
+      number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as never
     act(() => {
       result.current.applySwimlaneFieldDefinitions((prev) => [...prev, def(1, 'A')])
@@ -3467,7 +3467,7 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     const fieldDef = (id: number, isAdminOnly: boolean): SwimlaneCustomFieldDefinition => ({
       id, uid: `sfd${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
       show_on_row: false, is_admin_only: isAdminOnly, is_required: false, help_text: '',
-      number_prefix: '', number_suffix: '', number_decimals: null, created_at: '2026-01-01',
+      number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, created_at: '2026-01-01',
     }) as SwimlaneCustomFieldDefinition
     const defs = [fieldDef(5, true), fieldDef(6, false)]
     // The admin serializer's copy, and the public one /full/ sends other roles.

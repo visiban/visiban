@@ -8,7 +8,7 @@ function def(overrides: Partial<CustomFieldDefinition> = {}): CustomFieldDefinit
   return {
     id: 7, uid: 'cfuid007', name: 'Amount', field_type: 'number', choices: [],
     position: 0, show_on_card: false, is_required: false, help_text: '',
-    number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+    number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
     threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
     ...overrides,
   }
@@ -81,7 +81,7 @@ describe('laneRollup', () => {
   it('formats with the field prefix, suffix and decimals', () => {
     const cards = [card(20, 1, '33'), card(20, 2, '380')]
     expect(laneRollup(20, def({ number_prefix: '$', number_suffix: 'k' }), columns, cards)!.text).toBe('$413k')
-    expect(laneRollup(20, def({ number_decimals: 2 }), columns, cards)!.text).toBe('413.00')
+    expect(laneRollup(20, def({ number_decimals: 2, number_style: 'plain' as const }), columns, cards)!.text).toBe('413.00')
   })
 
   it('does not drift on binary fractions', () => {
