@@ -35,7 +35,7 @@
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
 # is worse than none: the fixtures cover sections 1, 2, 3, 4, 6, 8, 9, 10, 11 (incl. 11d, 11e),
-# 12, 13, 15, 16, 17 and 23. Section 5 (probe paths) is asserted against the real chart only,
+# 12, 13, 15, 16, 17, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
 
@@ -2726,7 +2726,7 @@ check_share_cache_and_rollout() {
 }
 
 # ---------------------------------------------------------------------------
-# 23. The analytics process renders as a pair, and not at all when disabled.
+# 24. The analytics process renders as a pair, and not at all when disabled.
 # ---------------------------------------------------------------------------
 # The chart's nginx sends the board analytics routes to a second container in
 # the backend pod (port 8001), so a CPU-heavy replay cannot slow the
@@ -2774,7 +2774,7 @@ analytics_process_pieces() {
 }
 
 check_analytics_process() {
-  section "23. Analytics process: container, Service port, nginx location and NetworkPolicy render together, and none when disabled"
+  section "24. Analytics process: container, Service port, nginx location and NetworkPolicy render together, and none when disabled"
   local bad=0 on off piece
   on="$(analytics_process_pieces "$(cat "$RENDERED")")"
   for piece in container service-port nginx-location netpol-port; do
@@ -3017,25 +3017,28 @@ selftest_define_fixtures() {
     "outbound_ca|23 outbound CA env rendered by default|templates/_backend-env.tpl|s/{{- if include \"visiban.outboundCA.enabled\" \$ctx }}/{{- if true }}/"
     "outbound_ca|23 both-sources guard removed|templates/_validate.tpl|s/{{- if and \$cm \$sec -}}/{{- if false -}}/"
     "outbound_ca|23 demo seed pod loses the outbound CA mount|templates/_helpers.tpl|/- name: DEMO_ADMIN_PASSWORD/,/mountPath: \/app\/media/{/visiban.outboundCA.volumeMount/,+2d;}"
-    # 23: the analytics container is gone but nginx still routes to it.
-    "analytics_process|23 analytics container removed|templates/backend-deployment.yaml|s/- name: analytics$/- name: analytics-renamed/"
-    # 23: nginx sends analytics to the main process port again.
-    "analytics_process|23 nginx analytics location targets 8000|templates/frontend-configmap.yaml|s/-backend:8001;/-backend:8000;/"
-    # 23: the main-process fallback is dropped, so analytics 502s while no
+    # 23 (#2881): the analytics container includes visiban.backendEnv too, so
+    # without the mount it exits at startup whenever extraCA is set.
+    "outbound_ca|23 analytics container loses the outbound CA mount|templates/backend-deployment.yaml|/- name: analytics$/,/resources:/{/visiban.outboundCA.volumeMount/,+2d;}"
+    # 24: the analytics container is gone but nginx still routes to it.
+    "analytics_process|24 analytics container removed|templates/backend-deployment.yaml|s/- name: analytics$/- name: analytics-renamed/"
+    # 24: nginx sends analytics to the main process port again.
+    "analytics_process|24 nginx analytics location targets 8000|templates/frontend-configmap.yaml|s/-backend:8001;/-backend:8000;/"
+    # 24: the main-process fallback is dropped, so analytics 502s while no
     # backend pod has the analytics port (the upgrade window).
-    "analytics_process|23 nginx analytics upstream loses the main-process backup|templates/frontend-configmap.yaml|/-backend:{{ .Values.backend.service.port }} backup;$/d"
-    # 23: the fallback is no longer a backup, so nginx round-robins analytics onto the main process.
-    "analytics_process|23 nginx analytics upstream main process not marked backup|templates/frontend-configmap.yaml|s/ backup;$/;/"
-    # 23: the NetworkPolicy no longer admits the analytics port.
-    "analytics_process|23 NetworkPolicy drops port 8001|templates/networkpolicy.yaml|s/- port: 8001/- port: 8002/"
-    # 23: the opt-out stops removing the Service port.
-    # 23: the frontend pods no longer restart when the nginx ConfigMap changes.
-    "analytics_process|23 frontend nginx checksum annotation removed|templates/frontend-deployment.yaml|/checksum\/nginx-config:/d"
-    # 23: a backend.service.port of 8001 is no longer refused.
-    "analytics_process|23 duplicate 8001 Service port guard removed|templates/_validate.tpl|s/{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}/{{- if false }}/"
-    "analytics_process|23 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
-    # 23: values-prod.yaml loses its analytics resources override, so the container is throttled to the chart default.
-    "analytics_process|23 values-prod analytics resources override removed|values-prod.yaml|s/^  analyticsProcess:$/  analyticsProcessRemoved:/"
+    "analytics_process|24 nginx analytics upstream loses the main-process backup|templates/frontend-configmap.yaml|/-backend:{{ .Values.backend.service.port }} backup;$/d"
+    # 24: the fallback is no longer a backup, so nginx round-robins analytics onto the main process.
+    "analytics_process|24 nginx analytics upstream main process not marked backup|templates/frontend-configmap.yaml|s/ backup;$/;/"
+    # 24: the NetworkPolicy no longer admits the analytics port.
+    "analytics_process|24 NetworkPolicy drops port 8001|templates/networkpolicy.yaml|s/- port: 8001/- port: 8002/"
+    # 24: the frontend pods no longer restart when the nginx ConfigMap changes.
+    "analytics_process|24 frontend nginx checksum annotation removed|templates/frontend-deployment.yaml|/checksum\/nginx-config:/d"
+    # 24: a backend.service.port of 8001 is no longer refused.
+    "analytics_process|24 duplicate 8001 Service port guard removed|templates/_validate.tpl|s/{{- if and .Values.backend.analyticsProcess.enabled (eq (int .Values.backend.service.port) 8001) }}/{{- if false }}/"
+    # 24: the opt-out stops removing the Service port.
+    "analytics_process|24 Service port ignores the opt-out|templates/backend-service.yaml|s/{{- if .Values.backend.analyticsProcess.enabled }}/{{- if true }}/"
+    # 24: values-prod.yaml loses its analytics resources override, so the container is throttled to the chart default.
+    "analytics_process|24 values-prod analytics resources override removed|values-prod.yaml|s/^  analyticsProcess:$/  analyticsProcessRemoved:/"
   )
 }
 

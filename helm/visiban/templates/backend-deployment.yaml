@@ -277,6 +277,12 @@ spec:
               mountPath: /app/media
             - name: tmp
               mountPath: /tmp
+            {{- /* settings.py refuses to start when the extra-CA variable set by
+                   visiban.backendEnv names a file that is not there, so this
+                   container needs the bundle like every other one (#3001). */}}
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
             - name: static
               mountPath: /app/staticfiles
               readOnly: true
