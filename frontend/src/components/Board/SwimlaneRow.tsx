@@ -277,12 +277,14 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const detailsOpen = showFieldToggle && fieldsOpen;
   // #1851 — swimlane values may wrap (8 values with +N open), so a band holding them grows past
   // --board-band-h instead of running off the board edge. The Details panel sticks under the band,
-  // so it follows the band's measured height rather than the fixed variable.
+  // so it follows the band's measured height rather than the fixed variable, and so does the
+  // old-slot outline a lane drag draws over the band.
   const hasBandValues = !collapsed && !noMatch && !!computedValues && computedValues.definitions.length > 0;
   const [bandEl, setBandEl] = useState<HTMLDivElement | null>(null);
   const [bandHeight, setBandHeight] = useState<number | null>(null);
+  const laneDragging = !!laneDragCue;
   useLayoutEffect(() => {
-    if (!bandEl || !hasBandValues || !detailsOpen || typeof ResizeObserver === "undefined") {
+    if (!bandEl || !hasBandValues || !(detailsOpen || laneDragging) || typeof ResizeObserver === "undefined") {
       setBandHeight(null);
       return;
     }
@@ -291,7 +293,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     const ro = new ResizeObserver(measure);
     ro.observe(bandEl);
     return () => ro.disconnect();
-  }, [bandEl, hasBandValues, detailsOpen]);
+  }, [bandEl, hasBandValues, detailsOpen, laneDragging]);
 
   const startRenaming = () => {
     setDraft(swimlane.name);
@@ -420,7 +422,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         // Old-slot outline (#2885): the lane is faded in place (rows do not shift), so the dashed
         // frame and chip are a zero-height sibling, outside the faded wrapper, over the band's slot.
         <div className="relative h-0 z-[11] pointer-events-none" aria-hidden="true" data-testid="lane-old-slot">
-          <div className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2">
+          <div
+            className="absolute inset-x-4 top-0.5 h-[var(--board-band-h,38px)] box-border border border-dashed border-line-boundary rounded-lg flex items-center justify-end px-2"
+            // #1851: a band showing swimlane values can wrap taller than --board-band-h; frame what is there.
+            style={bandHeight !== null ? { height: bandHeight } : undefined}
+          >
             <span className="text-xs text-fg-secondary bg-canvas rounded px-1.5">{laneDragCue.was}</span>
           </div>
         </div>

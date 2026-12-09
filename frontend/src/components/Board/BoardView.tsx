@@ -56,7 +56,7 @@ import { useBoardContext } from "../../contexts/BoardContext";
 import ColumnHeader from "./ColumnHeader";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -3753,6 +3753,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const bandSlots = useBoardViewWidthVar(scrollEl);
   // #2663 / #1851 — lane fields yield first: K comes from the width the visible values leave (one slot each).
   const laneBandSlots = Math.max(BAND_DEFAULT_COUNT, bandSlots - Math.min(bandValueDefinitions.length, COMPUTED_VALUE_BAND_VISIBLE));
+  // #1851 — a band with values can wrap past --board-band-h, so the scroll padding reads the tallest band.
+  // A fresh token whenever the set of mounted bands, or what they show, may have changed.
+  const bandLayoutKey = useMemo(() => ({}), [bandComputedValues, board.swimlanes, viewPrefs, filteredCardIds]); // eslint-disable-line react-hooks/exhaustive-deps -- the deps are the trigger; the token carries no data
+  useTallestBandVar(scrollEl, bandComputedValues !== null, bandLayoutKey);
 
   // Custom collision detection: restrict candidates by the type of item being dragged
   // so that cell droppables don't steal hits from col: or swim: sortable targets.
@@ -5254,7 +5258,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-h)+8px)]`}
+        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} className={`board-scroll flex-1 overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
           data-header-variant={headerWithSubLine ? "sub-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the

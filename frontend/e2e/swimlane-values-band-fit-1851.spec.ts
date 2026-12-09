@@ -117,6 +117,25 @@ for (const width of [2560, 1920, 1440, 1024]) {
   })
 }
 
+test('the board keeps a focused card clear of the tallest wrapped band (scroll padding follows it)', async ({ page }) => {
+  await openBoard(page, 1024)
+  /** The scroller's scroll-padding-top less the header and 8px: the band height it clears. */
+  const padded = () => page.evaluate(() => {
+    const scroller = document.querySelector('[data-board-scroll]') as HTMLElement
+    const header = parseFloat(getComputedStyle(scroller).getPropertyValue('--board-header-h'))
+    return parseFloat(getComputedStyle(scroller).scrollPaddingTop) - header - 8
+  })
+  const tallest = () => page.evaluate(() => Math.max(
+    ...Array.from(document.querySelectorAll<HTMLElement>('[data-testid="swimlane-band"]')).map((b) => b.getBoundingClientRect().height),
+  ))
+  for (const open of [false, true]) {
+    await setAllOpen(page, open)
+    const band = await tallest()
+    expect(band).toBeGreaterThan(38)
+    await expect.poll(padded).toBe(Math.ceil(band))
+  }
+})
+
 test('the measurement fails when the values cannot wrap (proof the check can fail)', async ({ page }) => {
   await openBoard(page, 1440)
   await setAllOpen(page, true)

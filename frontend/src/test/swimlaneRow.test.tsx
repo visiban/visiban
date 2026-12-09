@@ -1196,6 +1196,24 @@ describe('SwimlaneRow — swimlane values (#1851)', () => {
     }
   })
 
+  it('frames the measured height of a band with values in the lane-drag old-slot outline', () => {
+    const Original = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class { constructor(_cb: ResizeObserverCallback) {} observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 84 } as DOMRect)
+    try {
+      const { rerender } = render(<SwimlaneRow {...defaultProps()} computedValues={computedValues} laneDragCue={{ was: 'Was 3rd' }} />)
+      const frame = () => screen.getByTestId('lane-old-slot').firstElementChild as HTMLElement
+      expect(frame().style.height).toBe('84px')
+      // A band with no values is one fixed line: the outline keeps --board-band-h.
+      rerender(<SwimlaneRow {...defaultProps()} computedValues={null} laneDragCue={{ was: 'Was 3rd' }} />)
+      expect(frame().style.height).toBe('')
+      expect(frame().className).toContain('h-[var(--board-band-h,38px)]')
+    } finally {
+      rect.mockRestore()
+      globalThis.ResizeObserver = Original
+    }
+  })
+
   it('folds the values and their +N away on a collapsed lane', () => {
     render(<SwimlaneRow {...defaultProps()} collapsed computedValues={computedValues} />)
     expect(screen.queryByTestId('swimlane-values')).toBeNull()

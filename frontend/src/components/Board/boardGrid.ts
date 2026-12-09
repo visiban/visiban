@@ -341,6 +341,41 @@ export function useBoardViewWidthVar(el: HTMLElement | null): number {
   return bandSlots;
 }
 
+/** The tallest lane band's height, published on the scroller while any band shows swimlane values (#1851). */
+export const BOARD_BAND_SCROLL_VAR = "--board-band-scroll-h";
+
+/**
+ * Publishes the tallest lane band's measured height as `--board-band-scroll-h` on the scroll box
+ * while `active` (some band shows swimlane values, #1851), and removes it otherwise. A band with
+ * values grows past `--board-band-h` when they wrap (60-108px), and the scroller's `scroll-pt` reads
+ * this variable first, so a keyboard scroll (j/k, scrollIntoView) never stops a card under a
+ * wrapped sticky band. Scroll padding is one value for the box, so it is the tallest band: under a
+ * shorter band a card stops a little lower than it has to, never hidden. `layoutKey` changes when
+ * the set of bands may have changed, so the observer re-collects them.
+ */
+export function useTallestBandVar(el: HTMLElement | null, active: boolean, layoutKey: unknown): void {
+  useLayoutEffect(() => {
+    if (!el) return;
+    if (!active || typeof ResizeObserver === "undefined") {
+      el.style.removeProperty(BOARD_BAND_SCROLL_VAR);
+      return;
+    }
+    const bands = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="swimlane-band"]'));
+    const publish = () => {
+      const tallest = Math.max(0, ...bands.map((band) => band.getBoundingClientRect().height));
+      if (tallest > 0) el.style.setProperty(BOARD_BAND_SCROLL_VAR, `${Math.ceil(tallest)}px`);
+      else el.style.removeProperty(BOARD_BAND_SCROLL_VAR);
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    for (const band of bands) ro.observe(band);
+    return () => {
+      ro.disconnect();
+      el.style.removeProperty(BOARD_BAND_SCROLL_VAR);
+    };
+  }, [el, active, layoutKey]);
+}
+
 /**
  * Max width of a swimlane band: the visible width less the two 16px gutters.
  * Falls back to 100% (no cap) before the variable is published.
