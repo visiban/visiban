@@ -139,7 +139,7 @@ A number field can show a unit and fixed decimals (`$1,234.50`, `8 h`, `-$5.00`)
 
 - **Values are never rescaled.** A percent field stores `25` for 25%, not `0.25`, and switching a field between presets changes only how values look; every stored value stays exactly as typed.
 - **Older fields:** a field set up before presets existed opens as **Number**, including one you gave a `%` suffix by hand. It keeps working exactly as before; choose **Percent** if you want the preset.
-- **API:** the preset is the definition's `number_style` (`plain`, `percent` or `currency`). See [Number formatting](../api/boards.md#number-formatting) for the rules a non-plain preset must follow.
+- **API:** the preset is the definition's `number_style` (`plain`, `percent` or `currency`). See [Number format presets](../api/boards.md#number-format-presets-since-13) for the rules a non-plain preset must follow.
 
 The Number preset's options:
 

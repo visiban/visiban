@@ -371,7 +371,11 @@ def _gen_activities(card: dict, movements: list[dict], rng: random.Random,
 
 # ── 1.2 feature layer (custom fields, row fields, MR links, archive) ─────────
 def _definition(spec: dict, pin_key: str) -> dict:
-    """Export-shaped definition dict, identical keys to the board exporter."""
+    """Export-shaped definition dict.
+
+    Omits keys whose default applies on import (such as ``number_style``,
+    which imports as ``plain``), so it is not key-for-key the board exporter.
+    """
     display = spec.get("display", {})
     out = {
         "name": spec["name"],

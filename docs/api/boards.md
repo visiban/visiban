@@ -2994,6 +2994,28 @@ Three optional, **display-only** settings on a `"number"` definition, on card an
   `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
   definition, so the three fields arrive with them.
 
+#### Number format presets (since 1.3)
+
+> **Added in 1.3** (#3017)
+
+An optional `number_style` on a `"number"` definition, on card and swimlane custom fields alike, records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
+
+```json
+{ "name": "Win rate", "field_type": "number", "number_style": "percent", "number_prefix": "", "number_suffix": "%", "number_decimals": 1 }
+```
+
+| `number_style` | Requires |
+|---|---|
+| `"plain"` (default) | Nothing. Free prefix, suffix and decimals; every pre-1.3 field, including legacy `%`-suffix fields, stays `plain`. |
+| `"percent"` | `number_prefix` `""` and `number_suffix` `"%"`. |
+| `"currency"` | `number_prefix` `"$"`, `number_suffix` `""`, and `number_decimals` `0` or `2`. |
+
+- **Optional.** Omitted on create it is `"plain"`; omitted on `PATCH`/`PUT` it keeps its stored value. It is returned in every definition response, in the board `/full/` definitions, and in the `custom_field.created` / `custom_field.updated` and `swimlane_custom_field.created` / `swimlane_custom_field.updated` events.
+- **Checked against the resulting values.** On `PATCH` each rule uses the submitted value, else the stored one, so changing only `number_suffix` on a percent field to `"x"` is a `400`. Each failure is keyed on the offending option, for example `{"number_suffix": ["A percent field's suffix must be '%'."]}`, `{"number_prefix": ["A currency field's prefix must be '$'."]}`, `{"number_suffix": ["A currency field has no suffix."]}`, `{"number_decimals": ["A currency field shows 0 or 2 decimal places."]}` and `{"number_prefix": ["A percent field has no prefix."]}`.
+- **Only on a number field.** A non-plain value on any other `field_type` is a `400` keyed `number_style`: `Number format options can only be set on a number field.` An invalid choice is the standard `"..." is not a valid choice.` `400`. Sending `"plain"` is always accepted.
+- **Changing the type clears it.** Retyping a definition away from `"number"` resets `number_style` to `"plain"` along with the other format options.
+- **Export / import.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry `number_style` (additive; `schema_version` stays `2`). A file without the key imports as `"plain"`.
+
 #### Threshold marking
 
 > **Added in 1.3**
@@ -3116,28 +3138,6 @@ List the board's custom field definitions in `position` order. Available to **al
 Get a single definition. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/custom-fields/`
-
-#### Number format presets (since 1.3)
-
-> **Added in 1.3** (#3017)
-
-An optional `number_style` on a `"number"` definition, on card and swimlane custom fields alike, records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
-
-```json
-{ "name": "Win rate", "field_type": "number", "number_style": "percent", "number_prefix": "", "number_suffix": "%", "number_decimals": 1 }
-```
-
-| `number_style` | Requires |
-|---|---|
-| `"plain"` (default) | Nothing. Free prefix, suffix and decimals; every pre-1.3 field, including legacy `%`-suffix fields, stays `plain`. |
-| `"percent"` | `number_prefix` `""` and `number_suffix` `"%"`. |
-| `"currency"` | `number_prefix` `"$"`, `number_suffix` `""`, and `number_decimals` `0` or `2`. |
-
-- **Optional.** Omitted on create it is `"plain"`; omitted on `PATCH`/`PUT` it keeps its stored value. It is returned in every definition response, in the board `/full/` definitions, and in the `custom_field.created` / `custom_field.updated` and `swimlane_custom_field.created` / `swimlane_custom_field.updated` events.
-- **Checked against the resulting values.** On `PATCH` each rule uses the submitted value, else the stored one, so changing only `number_suffix` on a percent field to `"x"` is a `400`. Each failure is keyed on the offending option, for example `{"number_suffix": ["A percent field's suffix must be '%'."]}`, `{"number_prefix": ["A currency field's prefix must be '$'."]}`, `{"number_suffix": ["A currency field has no suffix."]}`, `{"number_decimals": ["A currency field shows 0 or 2 decimal places."]}` and `{"number_prefix": ["A percent field has no prefix."]}`.
-- **Only on a number field.** A non-plain value on any other `field_type` is a `400` keyed `number_style`: `Number format options can only be set on a number field.` An invalid choice is the standard `"..." is not a valid choice.` `400`. Sending `"plain"` is always accepted.
-- **Changing the type clears it.** Retyping a definition away from `"number"` resets `number_style` to `"plain"` along with the other format options.
-- **Export / import.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry `number_style` (additive; `schema_version` stays `2`). A file without the key imports as `"plain"`.
 
 Create a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 

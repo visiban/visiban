@@ -701,7 +701,6 @@ export interface CustomFieldSet {
   created_at: string;
 }
 
-/** `CustomFieldDefinition.threshold_direction` (#1122). `""` = thresholds off. */
 /**
  * The number-format preset a definition was set up with (#3017). Display-only
  * intent metadata: it drives the editor's Preset control (and, later, how the
@@ -712,6 +711,7 @@ export interface CustomFieldSet {
  */
 export type NumberStyle = 'plain' | 'percent' | 'currency';
 
+/** `CustomFieldDefinition.threshold_direction` (#1122). `""` = thresholds off. */
 export type ThresholdDirection = "" | "above" | "below";
 
 /**
