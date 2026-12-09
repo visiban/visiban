@@ -30,7 +30,7 @@ function makeDefinition(overrides: Partial<CustomFieldDefinition> = {}): CustomF
     show_on_card: false,
     is_required: false,
     help_text: "",
-    number_prefix: "", number_suffix: "", number_decimals: null, choice_colors: {},
+    number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
     threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
@@ -312,7 +312,7 @@ describe("thresholdLevel / thresholdPhrase (#1122)", () => {
   });
 
   it("phrases the crossed threshold in words, with the field's number format", () => {
-    const money = num({ number_prefix: "$", number_decimals: 0, threshold_warn: 5000, threshold_alert: 6000 });
+    const money = num({ number_prefix: "$", number_decimals: 0, number_style: "plain" as const, threshold_warn: 5000, threshold_alert: 6000 });
     expect(thresholdPhrase(money, "alert")).toBe("Alert: at or above $6,000");
     expect(thresholdPhrase(money, "warn")).toBe("Warning: at or above $5,000");
     expect(thresholdPhrase(money, "none")).toBe("");

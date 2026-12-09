@@ -47,7 +47,8 @@ from ._helpers import get_board_for_user, lock_board_and_row_or_404, lock_board_
 #: target board's choice) and never values.
 _COPIED_DEFINITION_ATTRS = (
     "field_type", "choices_json", "is_required", "help_text", "number_prefix",
-    "number_suffix", "number_decimals", "choice_colors", "threshold_direction",
+    "number_suffix", "number_decimals", "number_style", "choice_colors",
+    "threshold_direction",
     "threshold_warn", "threshold_alert", "threshold_warn_days", "threshold_alert_days",
     "is_dimension", "choice_resolutions",
 )

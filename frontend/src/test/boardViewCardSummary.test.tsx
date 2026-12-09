@@ -416,7 +416,7 @@ describe('BoardView card peek (#2273)', () => {
     const aeField = {
       id: 7, uid: 'slf000000007', name: 'AE', field_type: 'dropdown' as const, choices: ['Priya', 'Sam'], position: 0,
       show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
-      number_decimals: null, choice_colors: {}, created_at: '',
+      number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }
     const laneWith = (ae: string) => ({
       ...makeBoard().swimlanes[0], custom_field_values: [{ field_definition: 7, value: ae }],

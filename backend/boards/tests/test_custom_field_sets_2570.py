@@ -391,6 +391,24 @@ class FieldSetCopyTests(FieldSetTestBase):
         r = self._copy()
         self.assertEqual(r.data["name"], "MEDDIC (copy)")
 
+    def test_copy_keeps_the_number_style_preset(self):
+        """#3017: number_style is in _COPIED_DEFINITION_ATTRS, so a currency
+        field copied through a field set stays a currency field."""
+        cost = _definition(
+            self.source, "Cost", field_type=T.NUMBER, position=3,
+            number_style="currency", number_prefix="$", number_decimals=0,
+        )
+        cost.field_set = self.src_set
+        cost.save(update_fields=["field_set"])
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self._copy()
+        self.assertEqual(r.status_code, 201, r.data)
+        copied = CustomFieldDefinition.objects.get(board=self.board, name="Cost")
+        self.assertEqual(
+            (copied.number_style, copied.number_prefix, copied.number_decimals),
+            ("currency", "$", 0),
+        )
+
     def test_copy_needs_read_access_to_the_source(self):
         stranger = _make_user("cfs_stranger")
         hidden = _make_board(stranger, name="Hidden")

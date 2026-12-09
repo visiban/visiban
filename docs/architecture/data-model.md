@@ -343,6 +343,7 @@ Both definition models also carry three display-only number-format columns (#139
 
 - They live on the *definition*, not the value. The value stays the plain number string, so exports, filtering and the value index are unaffected.
 - They mean something only when `field_type` is `number`. The serializer rejects them on any other type and resets them when a definition is retyped away from `number` (migration `0065`).
+- `number_style` (#3017, migration `0163`; `varchar(10)`, `plain` | `percent` | `currency`, default and `db_default` `plain`, no index) records the editor preset that filled the three columns. It is intent metadata only: renderers read prefix, suffix and decimals, and the stored value is never rescaled (a percent field stores `"25"` for 25%). The serializer keeps it consistent: `percent` needs prefix `""` and suffix `%`; `currency` needs prefix `$`, suffix `""` and decimals 0 or 2; any other combination is a 400. Every pre-0163 row, including a legacy `%`-suffix field, is `plain`. The derived-field engine (#2665) is the planned reader of `percent` (as `value / 100`).
 
 `custom_field_definitions` (card fields only) also carries five display-only threshold columns (#1122, migration `0101`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
 

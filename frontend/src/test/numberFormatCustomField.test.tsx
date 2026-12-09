@@ -15,7 +15,7 @@ import type { FieldDefinitionShape } from "../types";
 function numDef(overrides: Partial<FieldDefinitionShape> = {}): FieldDefinitionShape {
   return {
     name: "Budget", field_type: "number", choices: [], help_text: "",
-    number_prefix: "", number_suffix: "", number_decimals: null, choice_colors: {},
+    number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
     ...overrides,
   };
 }
@@ -117,20 +117,20 @@ describe("parseDecimalsInput", () => {
 
 describe("numberFormatPayload", () => {
   it("omits the keys for a non-number type", () => {
-    expect(numberFormatPayload(false, { number_prefix: "$", number_suffix: "", number_decimals: "2" })).toEqual({});
+    expect(numberFormatPayload(false, { number_prefix: "$", number_suffix: "", number_decimals: "2", number_style: "plain" as const })).toEqual({});
   });
 
   it("returns null for invalid decimals and the parsed options otherwise", () => {
-    expect(numberFormatPayload(true, { number_prefix: "", number_suffix: "", number_decimals: "11" })).toBeNull();
-    expect(numberFormatPayload(true, { number_prefix: "$", number_suffix: " h", number_decimals: "" })).toEqual({
-      number_prefix: "$", number_suffix: " h", number_decimals: null,
+    expect(numberFormatPayload(true, { number_prefix: "", number_suffix: "", number_decimals: "11", number_style: "plain" as const })).toBeNull();
+    expect(numberFormatPayload(true, { number_prefix: "$", number_suffix: " h", number_decimals: "", number_style: "plain" as const })).toEqual({
+      number_prefix: "$", number_suffix: " h", number_decimals: null, number_style: "plain" as const,
     });
   });
 });
 
 describe("number display call sites", () => {
   it("formatCustomFieldValue applies the definition's format (peek popover, filter chip)", () => {
-    expect(formatCustomFieldValue(numDef({ number_prefix: "$", number_decimals: 2 }), "1234.5", "MM/DD/YYYY")).toBe("$1,234.50");
+    expect(formatCustomFieldValue(numDef({ number_prefix: "$", number_decimals: 2, number_style: "plain" as const }), "1234.5", "MM/DD/YYYY")).toBe("$1,234.50");
     expect(formatCustomFieldValue(numDef(), "1234.5", "MM/DD/YYYY")).toBe("1234.5");
   });
 
@@ -140,7 +140,7 @@ describe("number display call sites", () => {
   });
 
   it("the card-face chip shows the formatted value", () => {
-    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_decimals: 2 })} value="1234.5" variant="chip" />);
+    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_decimals: 2, number_style: "plain" as const })} value="1234.5" variant="chip" />);
     expect(screen.getByText("$1,234.50")).toBeInTheDocument();
     expect(screen.getByTitle("Budget: $1,234.50")).toBeInTheDocument();
   });
@@ -151,32 +151,32 @@ describe("number display call sites", () => {
   });
 
   it("the card-detail read view shows the formatted value", () => {
-    render(<CustomFieldValueDisplay definition={numDef({ number_decimals: 1 })} value="-2" variant="detail" />);
+    render(<CustomFieldValueDisplay definition={numDef({ number_decimals: 1, number_style: "plain" as const })} value="-2" variant="detail" />);
     expect(screen.getByText("-2.0")).toBeInTheDocument();
   });
 
   it("chipValueText leaves a formatted number whole and slices everything else", () => {
     const long = "$1,234,567.50 USD";
     expect(chipValueText(numDef({ number_suffix: " USD" }), long, 16)).toBe(long);
-    expect(chipValueText(numDef({ number_decimals: 0 }), "12345678901234567890", 16)).toBe("12345678901234567890");
+    expect(chipValueText(numDef({ number_decimals: 0, number_style: "plain" as const }), "12345678901234567890", 16)).toBe("12345678901234567890");
     expect(chipValueText(numDef(), "12345678901234567890", 16)).toBe("1234567890123456…");
     expect(chipValueText({ ...numDef(), field_type: "text", number_suffix: " USD" }, "abcdefghijklmnopq", 16)).toBe("abcdefghijklmnop…");
   });
 
   it("the row chip keeps a formatted value whole past 20 characters", () => {
-    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_suffix: " USD", number_decimals: 2 })} value="1234567890" variant="row-chip" />);
+    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_suffix: " USD", number_decimals: 2, number_style: "plain" as const })} value="1234567890" variant="row-chip" />);
     expect(screen.getByText("$1,234,567,890.00 USD")).toBeInTheDocument();
   });
 
   it("an orphaned non-numeric value still renders raw", () => {
-    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_decimals: 2 })} value="lots" variant="detail" />);
+    render(<CustomFieldValueDisplay definition={numDef({ number_prefix: "$", number_decimals: 2, number_style: "plain" as const })} value="lots" variant="detail" />);
     expect(screen.getByText("lots")).toBeInTheDocument();
   });
 });
 
 describe("number value editor adornments", () => {
   it("renders exactly the plain input when there is no prefix or suffix", () => {
-    const { container } = render(<CustomFieldValueInput definition={numDef({ number_decimals: 2 })} value="5" onCommit={vi.fn()} />);
+    const { container } = render(<CustomFieldValueInput definition={numDef({ number_decimals: 2, number_style: "plain" as const })} value="5" onCommit={vi.fn()} />);
     const input = screen.getByRole("spinbutton");
     expect(input.parentElement).toBe(container);
     // Named after the field (#2571): a surface with no visible label for it (EntryResolveDialog) still names it.

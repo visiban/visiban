@@ -156,6 +156,58 @@ class CustomFieldImportTests(TestCase):
         self.assertEqual(self._card_values(b), self._card_values(a))
         self.assertEqual(self._lane_values(b, "East"), self._lane_values(a, "East"))
 
+    def test_number_style_round_trips_through_export_and_import(self, *_):
+        """#3017: the JSON export carries number_style and import restores it."""
+        data = _board()
+        data["custom_fields"][0].update(number_style="currency")  # "$", 0 decimals
+        data["swimlane_custom_fields"][1].update(
+            number_style="percent", number_prefix="", number_suffix="%",
+        )
+        first = self._post(data)
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        exported = json.loads(
+            self.client.get(f"/api/v1/boards/{first.data['id']}/export/?format=json").content
+        )
+        self.assertEqual(exported["custom_fields"][0]["number_style"], "currency")
+        self.assertEqual(exported["custom_fields"][1]["number_style"], "plain")
+        second = self._post(exported)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        b = second.data["id"]
+        self.assertEqual(
+            CustomFieldDefinition.objects.get(board_id=b, name="Deal value").number_style, "currency",
+        )
+        self.assertEqual(
+            SwimlaneCustomFieldDefinition.objects.get(board_id=b, name="Quota").number_style, "percent",
+        )
+
+    def test_pre_3017_files_without_number_style_import_as_plain(self, *_):
+        """Every earlier schema version stays importable (#3017): a file written
+        before number_style existed (schema_version 1 or 2, no key) imports, and
+        every field is plain — a legacy '%' suffix is not promoted to percent."""
+        for version in (1, 2):
+            with self.subTest(schema_version=version):
+                data = _board()
+                data["schema_version"] = version
+                data["custom_fields"][0].update(number_suffix="%", number_prefix="")
+                for d in data["custom_fields"] + data["swimlane_custom_fields"]:
+                    self.assertNotIn("number_style", d)
+                r = self._post(data)
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                styles = set(
+                    CustomFieldDefinition.objects.filter(board_id=r.data["id"])
+                    .values_list("number_style", flat=True)
+                ) | set(
+                    SwimlaneCustomFieldDefinition.objects.filter(board_id=r.data["id"])
+                    .values_list("number_style", flat=True)
+                )
+                self.assertEqual(styles, {"plain"})
+
+    def test_inconsistent_number_style_rejects_the_import(self, *_):
+        data = _board()
+        data["custom_fields"][0].update(number_style="percent")  # prefix "$", no "%"
+        r = self._post(data)
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+
     def test_thresholds_round_trip_through_export_and_import(self, *_):
         """#1122: the JSON export lists the threshold keys and import restores them."""
         data = _board()

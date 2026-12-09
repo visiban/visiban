@@ -209,6 +209,56 @@ class SwimlaneCustomFieldDefinitionCrudTests(SwimlaneCustomFieldTestBase):
         self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
 
 
+class SwimlaneCustomFieldNumberStyleTests(SwimlaneCustomFieldTestBase):
+    """``number_style`` on swimlane fields (#3017) — the same shared rules as
+    card fields (``validate_number_format``), pinned here at the lane level."""
+
+    def test_absent_style_defaults_to_plain(self):
+        r = self.client.post(self.url, {"name": "ARR", "field_type": "number"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["number_style"], "plain")
+
+    def test_currency_round_trips_and_inconsistency_is_400(self):
+        r = self.client.post(
+            self.url,
+            {"name": "ARR", "field_type": "number", "number_style": "currency",
+             "number_prefix": "$", "number_decimals": 0},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["number_style"], "currency")
+        r = self.client.patch(f"{self.url}{r.data['id']}/", {"number_decimals": 3}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+        self.assertIn("number_decimals", r.data)
+
+    def test_percent_requires_the_percent_suffix(self):
+        r = self.client.post(
+            self.url, {"name": "Done", "field_type": "number", "number_style": "percent"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+        self.assertIn("number_suffix", r.data)
+
+    def test_member_and_viewer_cannot_set_the_style(self):
+        definition = _definition(self.board, name="Done", field_type=T.NUMBER, number_suffix="%")
+        for user in (self.member, self.viewer):
+            with self.subTest(user=user.username):
+                r = self._client_for(user).patch(
+                    f"{self.url}{definition.id}/", {"number_style": "percent"}, format="json",
+                )
+                self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        definition.refresh_from_db()
+        self.assertEqual(definition.number_style, "plain")
+
+    def test_non_plain_style_on_a_text_field_is_400(self):
+        r = self.client.post(
+            self.url, {"name": "Owner", "field_type": "text", "number_style": "currency"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("number_style", r.data)
+
+
 class SwimlaneCustomFieldDefinitionRbacTests(SwimlaneCustomFieldTestBase):
     def setUp(self):
         super().setUp()

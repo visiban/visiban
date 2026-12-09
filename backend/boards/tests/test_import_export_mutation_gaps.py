@@ -2247,6 +2247,7 @@ class ExportJsonShapeTests(ExportBase):
                 "number_prefix",
                 "number_suffix",
                 "number_decimals",
+                "number_style",  # #3017, additive
                 "choice_colors",
                 "threshold_direction",
                 "threshold_warn",
@@ -2271,6 +2272,7 @@ class ExportJsonShapeTests(ExportBase):
                 "number_prefix": "",
                 "number_suffix": "",
                 "number_decimals": None,
+                "number_style": "plain",
                 "choice_colors": {"Open": "blue"},
                 "threshold_direction": "",
                 "threshold_warn": None,
@@ -2310,6 +2312,7 @@ class ExportJsonShapeTests(ExportBase):
                 "number_prefix",
                 "number_suffix",
                 "number_decimals",
+                "number_style",  # #3017, additive
                 "choice_colors",
                 "band_visibility",  # #2439
             ],

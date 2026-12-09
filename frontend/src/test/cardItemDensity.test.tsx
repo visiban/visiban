@@ -277,7 +277,7 @@ describe('CardItem — card_density (#961)', () => {
       const FAR = new Date(TODAY.getTime() + 14 * 86_400_000).toISOString().slice(0, 10)
       const def = (id: number, name: string, position: number) => ({
         id, uid: `cf${id}`, name, field_type: 'text' as const, choices: [], position, show_on_card: true,
-        is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null,
+        is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
         choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null,
         threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
       })

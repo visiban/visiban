@@ -74,7 +74,7 @@ function makeDef(overrides: Partial<SwimlaneCustomFieldDefinition> = {}): Swimla
   return {
     id: 1, uid: 'sfuid0000001', name: 'Owner', field_type: 'text', choices: [], position: 0,
     show_on_row: true, is_admin_only: false, is_required: false, help_text: '',
-    number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+    number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
     created_at: '2026-01-01', ...overrides,
   }
 }
@@ -1314,7 +1314,24 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     await user.click(screen.getByRole('button', { name: 'Save field' }))
     await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, {
       name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
-      number_prefix: '€', number_suffix: 'k', number_decimals: 1,
+      number_prefix: '€', number_suffix: 'k', number_decimals: 1, number_style: 'plain' as const,
+    }))
+  })
+
+  it('a Currency (USD) preset with whole dollars sends number_style and the filled options (#3017)', async () => {
+    const user = userEvent.setup()
+    mockApi.createSwimlaneCustomFieldDefinition.mockResolvedValue(makeDef({ id: 9, name: 'ARR', field_type: 'number' }))
+    renderTab([])
+    await user.click(screen.getByRole('button', { name: '+ Add field' }))
+    await user.type(screen.getByPlaceholderText('e.g. Account owner'), 'ARR')
+    await user.click(screen.getByRole('button', { name: /# Number/ }))
+    await user.click(screen.getByRole('radio', { name: 'Currency (USD)' }))
+    await user.click(screen.getByRole('radio', { name: 'Whole dollars' }))
+    expect(screen.getByText('Preview: $1,235')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save field' }))
+    await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, {
+      name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
+      number_prefix: '$', number_suffix: '', number_decimals: 0, number_style: 'currency',
     }))
   })
 
@@ -1332,8 +1349,8 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
 
   it('loads and patches an existing format', async () => {
     const user = userEvent.setup()
-    const def = makeDef({ id: 3, name: 'ARR', field_type: 'number', number_prefix: '$', number_decimals: 2 })
-    mockApi.updateSwimlaneCustomFieldDefinition.mockResolvedValue({ ...def, number_decimals: null })
+    const def = makeDef({ id: 3, name: 'ARR', field_type: 'number', number_prefix: '$', number_decimals: 2, number_style: 'plain' as const })
+    mockApi.updateSwimlaneCustomFieldDefinition.mockResolvedValue({ ...def, number_decimals: null, number_style: 'plain' as const })
     renderTab([def])
     await user.click(screen.getByTitle('Edit ARR'))
     expect(screen.getByLabelText('Prefix')).toHaveValue('$')
@@ -1342,7 +1359,7 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     expect(screen.getByText('Preview: $1,234.5')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save field' }))
     await waitFor(() => expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, 3, expect.objectContaining({
-      number_prefix: '$', number_suffix: '', number_decimals: null,
+      number_prefix: '$', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
     })))
   })
 })

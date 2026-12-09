@@ -25,7 +25,7 @@ function makeDefinition(overrides: Partial<CustomFieldDefinition> = {}): CustomF
   return {
     id: 1, uid: "cfuid001", name: "Sprint", field_type: "text", choices: [],
     position: 0, show_on_card: false, is_required: false, help_text: "",
-    number_prefix: "", number_suffix: "", number_decimals: null, choice_colors: {},
+    number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
     threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
@@ -855,7 +855,7 @@ describe("BoardSettingsFieldsTab — multi-select type (#1391)", () => {
 describe("BoardSettingsFieldsTab — number format (#1391)", () => {
   it("shows the Format block only for a number field, with a live preview, and sends the options", async () => {
     const user = userEvent.setup();
-    const created = makeDefinition({ id: 9, name: "Budget", field_type: "number", number_prefix: "$", number_decimals: 2 });
+    const created = makeDefinition({ id: 9, name: "Budget", field_type: "number", number_prefix: "$", number_decimals: 2, number_style: "plain" as const });
     vi.mocked(boardsApi.createCustomFieldDefinition).mockResolvedValue(created);
 
     render(<BoardSettingsFieldsTab board={makeBoard()} isAdmin onFieldsUpdated={vi.fn()} />);
@@ -888,7 +888,7 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
         help_text: undefined,
         number_prefix: "$",
         number_suffix: " USD",
-        number_decimals: 2,
+        number_decimals: 2, number_style: "plain" as const,
         // #1122: a number field always sends its (here: off) thresholds.
         threshold_direction: "",
         threshold_warn: null,
@@ -896,6 +896,24 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
         threshold_warn_days: null,
         threshold_alert_days: null,
       });
+    });
+  });
+
+  it("a Percent preset sends number_style with suffix % and hides the free inputs (#3017)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(boardsApi.createCustomFieldDefinition).mockResolvedValue(makeDefinition({ id: 9, field_type: "number" }));
+    render(<BoardSettingsFieldsTab board={makeBoard()} isAdmin onFieldsUpdated={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "+ Add field" }));
+    await user.type(screen.getByPlaceholderText("e.g. Sprint"), "Done");
+    await user.click(screen.getByRole("button", { name: "# Number" }));
+    await user.click(screen.getByRole("radio", { name: "Percent" }));
+    expect(screen.queryByLabelText("Prefix")).not.toBeInTheDocument();
+    expect(screen.getByText("Preview: 12.5 shows as 12.5%")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save field" }));
+    await waitFor(() => {
+      expect(boardsApi.createCustomFieldDefinition).toHaveBeenCalledWith(1, expect.objectContaining({
+        number_prefix: "", number_suffix: "%", number_decimals: null, number_style: "percent",
+      }));
     });
   });
 
@@ -910,7 +928,7 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => {
       expect(boardsApi.createCustomFieldDefinition).toHaveBeenCalledWith(1, expect.objectContaining({
-        number_prefix: "", number_suffix: " h", number_decimals: null,
+        number_prefix: "", number_suffix: " h", number_decimals: null, number_style: "plain" as const,
       }));
     });
   });
@@ -935,7 +953,7 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
 
   it("Cancel on the Change type prompt returns focus to the type button (#1367)", async () => {
     const user = userEvent.setup();
-    const def = makeDefinition({ id: 4, name: "Budget", field_type: "number", number_prefix: "$", number_suffix: "", number_decimals: 0 });
+    const def = makeDefinition({ id: 4, name: "Budget", field_type: "number", number_prefix: "$", number_suffix: "", number_decimals: 0, number_style: "plain" as const });
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Edit Budget" }));
 
@@ -948,8 +966,8 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
 
   it("loads an existing format, and retyping away from number hides the block and omits the options", async () => {
     const user = userEvent.setup();
-    const def = makeDefinition({ id: 4, name: "Budget", field_type: "number", number_prefix: "$", number_suffix: "", number_decimals: 0 });
-    vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue({ ...def, field_type: "text", number_prefix: "", number_decimals: null });
+    const def = makeDefinition({ id: 4, name: "Budget", field_type: "number", number_prefix: "$", number_suffix: "", number_decimals: 0, number_style: "plain" as const });
+    vi.mocked(boardsApi.updateCustomFieldDefinition).mockResolvedValue({ ...def, field_type: "text", number_prefix: "", number_decimals: null, number_style: "plain" as const });
     render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Edit Budget" }));
     expect(screen.getByLabelText("Prefix")).toHaveValue("$");

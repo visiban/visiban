@@ -35,7 +35,7 @@ function makeDefinition(overrides: Partial<CustomFieldDefinition> = {}): CustomF
   return {
     id: 5, uid: "cfuid005", name: "Sprint", field_type: "text", choices: [],
     position: 0, show_on_card: true, is_required: false, help_text: "",
-    number_prefix: "", number_suffix: "", number_decimals: null, choice_colors: {},
+    number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
     threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
@@ -517,7 +517,7 @@ describe("CardItem — formatted number chips (#1391)", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "1234567.5" }] })}
-        customFieldDefinitions={[makeDefinition({ name: "Budget", field_type: "number", number_prefix: "$", number_suffix: " USD", number_decimals: 2 })]}
+        customFieldDefinitions={[makeDefinition({ name: "Budget", field_type: "number", number_prefix: "$", number_suffix: " USD", number_decimals: 2, number_style: "plain" as const })]}
       />
     );
     // The face shows the compact form (#2387), suffix whole; the title keeps the full value.
@@ -561,7 +561,7 @@ describe("CardItem — formatted number chips (#1391)", () => {
     render(
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "999.123456789" }] })}
-        customFieldDefinitions={[makeDefinition({ name: "Rate", field_type: "number", number_prefix: "USD ", number_suffix: " per month", number_decimals: 10 })]}
+        customFieldDefinitions={[makeDefinition({ name: "Rate", field_type: "number", number_prefix: "USD ", number_suffix: " per month", number_decimals: 10, number_style: "plain" as const })]}
       />
     );
     const value = screen.getByTestId("card-field-number");
@@ -808,7 +808,7 @@ describe("CardItem — threshold marks (#1122)", () => {
       <CardItem
         card={makeCard({ custom_field_values: [{ field_definition: 5, value: "6100" }] })}
         customFieldDefinitions={[makeDefinition({
-          name: "Spend", field_type: "number", number_prefix: "$", number_decimals: 0,
+          name: "Spend", field_type: "number", number_prefix: "$", number_decimals: 0, number_style: "plain" as const,
           threshold_direction: "above", threshold_warn: 5000, threshold_alert: 6000,
         })]}
       />

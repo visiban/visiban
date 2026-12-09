@@ -369,3 +369,25 @@ class CardParentAbsentInputTests(TestCase):
         self.assertNotIn("parent", _refetched_card_data(self.fx.child, req, self.fx.cboard))
         for payload in render_card_payloads(self.fx.cboard, [self.fx.child.pk], request=req):
             self.assertNotIn("parent", payload)
+
+
+class NumberStyleConsistencyAbsentInputTests(TestCase):
+    """#3017: the number_style consistency guard with no submitted style and no
+    instance resolves to the ``plain`` default (no rule), and with a submitted
+    non-plain style but no instance it checks the defaults and refuses."""
+
+    def test_no_attrs_no_instance_is_plain(self):
+        from boards.serializers import _validate_number_style_consistency
+
+        attrs = {}
+        _validate_number_style_consistency(attrs, None)
+        self.assertEqual(attrs, {})
+
+    def test_style_without_options_or_instance_refuses(self):
+        from rest_framework import serializers as drf_serializers
+
+        from boards.serializers import _validate_number_style_consistency
+
+        for style in ("percent", "currency"):
+            with self.subTest(style=style), self.assertRaises(drf_serializers.ValidationError):
+                _validate_number_style_consistency({"number_style": style}, None)

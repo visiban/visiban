@@ -973,7 +973,7 @@ describe('BoardView', () => {
     const twoDefs = [1, 2].map((n) => ({
       id: n, uid: `sfuid000000${n}`, name: `F${n}`, field_type: 'text' as const, choices: [], position: n,
       show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
-      number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+      number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
 
     it('opens settings on Swimlane fields via the shortcut; closing resets so a reopen is on the default tab', async () => {
@@ -1861,7 +1861,7 @@ describe('BoardView', () => {
   it('offers admin-only swimlane fields to Group lanes by for admins only (#2267)', async () => {
     const def = (id: number, name: string, field_type: string, is_admin_only: boolean) => ({
       id, uid: `sf${id}`, name, field_type, choices: [], position: id, show_on_row: false, is_admin_only, is_required: false,
-      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     })
     const defs = [def(1, 'Team', 'dropdown', false), def(2, 'Budget owner', 'dropdown', true), def(3, 'Notes', 'text', false)] as never
     mockSearchParams = new URLSearchParams('view=analytics')
@@ -5056,7 +5056,7 @@ describe('BoardView lane filters (#2205)', () => {
   const aeField = {
     id: 7, uid: 'slf000000007', name: 'AE', field_type: 'dropdown' as const, choices: ['Priya', 'Sam'], position: 0,
     show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
-    number_decimals: null, choice_colors: {}, created_at: '',
+    number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
   }
   const lane = (id: number, name: string, ae?: string) => ({
     id, uid: `laneuid0000${id}`, name, contact_email: '', notes: '', position: id, color: '#6B7280', is_collapsed: false,
@@ -5465,7 +5465,7 @@ describe('BoardView lane filters (#2205)', () => {
       const def = {
         id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
         show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
-        number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+        number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
       }
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: [def] }) })
     }
@@ -5563,7 +5563,7 @@ describe('BoardView lane filters (#2205)', () => {
       const lanesDef = {
         id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
         show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
-        number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+        number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
       }
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: [lanesDef] }) })
       const user = userEvent.setup()

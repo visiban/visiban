@@ -642,6 +642,8 @@ export interface CustomFieldDefinition {
   number_suffix: string;
   /** Fixed decimal places (0-10) for display; `null` = show the number as typed (#1391). */
   number_decimals: number | null;
+  /** The format preset that filled the three options above (#3017); see `NumberStyle`. */
+  number_style: NumberStyle;
   /**
    * Per-choice display color (#1391): `{choice text: color}` — keys are a
    * subset of `choices`; each value is a `CHOICE_COLOR_KEYS` key or, since
@@ -699,6 +701,16 @@ export interface CustomFieldSet {
   created_at: string;
 }
 
+/**
+ * The number-format preset a definition was set up with (#3017). Display-only
+ * intent metadata: it drives the editor's Preset control (and, later, how the
+ * derived-field engine #2665 reads a percent); renderers read only
+ * `number_prefix` / `number_suffix` / `number_decimals`. Stored values are
+ * never rescaled — a percent field stores `"25"` for 25%. Pre-#3017 fields,
+ * including legacy `%`-suffix ones, are `"plain"`.
+ */
+export type NumberStyle = 'plain' | 'percent' | 'currency';
+
 /** `CustomFieldDefinition.threshold_direction` (#1122). `""` = thresholds off. */
 export type ThresholdDirection = "" | "above" | "below";
 
@@ -736,6 +748,8 @@ export interface FieldDefinitionShape {
   number_prefix?: string;
   number_suffix?: string;
   number_decimals?: number | null;
+  /** #3017 format preset; optional here for the same reason as the number options. */
+  number_style?: NumberStyle;
   /** #1391 per-choice colors; optional here for the same reason as the number options. */
   choice_colors?: Record<string, string>;
   /**
@@ -788,6 +802,8 @@ export interface SwimlaneCustomFieldDefinition {
   number_suffix: string;
   /** Fixed decimal places (0-10) for display; `null` = show the number as typed (#1391). */
   number_decimals: number | null;
+  /** The format preset that filled the three options above (#3017); see `NumberStyle`. */
+  number_style: NumberStyle;
   /**
    * Per-choice display color (#1391): `{choice text: color}` — keys are a
    * subset of `choices`; each value is a `CHOICE_COLOR_KEYS` key or, since

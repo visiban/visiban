@@ -1471,10 +1471,10 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
   ],
   "labels": [{ "name": "Bug", "color": "#EF4444" }],
   "custom_fields": [
-    { "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "choice_colors": { "raid10": "green" }, "is_dimension": false, "choice_resolutions": {} }
+    { "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": { "raid10": "green" }, "is_dimension": false, "choice_resolutions": {} }
   ],
   "swimlane_custom_fields": [
-    { "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "position": 0, "show_on_row": true, "is_admin_only": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "choice_colors": {} }
+    { "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "position": 0, "show_on_row": true, "is_admin_only": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": {} }
   ],
   "cards": [
     {
@@ -2858,6 +2858,7 @@ import counts the two pools the same way.
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
 | `number_suffix` | string | no | *Since 1.2.* Display-only text after a number value; `""` (default) for none. `"number"` fields only |
 | `number_decimals` | integer \| null | no | *Since 1.2.* Fixed decimal places (0–10) for display; `null` (default) shows the number as typed. `"number"` fields only |
+| `number_style` | string | no | *Since 1.3 (#3017).* Format preset: `"plain"` (default), `"percent"` or `"currency"`. Display-only; non-plain on `"number"` fields only, and it must agree with the prefix, suffix and decimals — see [Number format presets](#number-format-presets-since-13). Returned on every response; a create without it is `"plain"` |
 | `choice_colors` | object | no | *Since 1.2.* Display-only `{choice: color}` map, each color a palette key or a `#RRGGBB` hex (*hex since 1.3*); `{}` (default) for none. `"dropdown"` and `"multi_select"` fields only — see [Choice colors](#choice-colors) |
 | `threshold_direction` | string | no | *Since 1.3.* `""` (default, off), `"above"` or `"below"`. `"number"` and `"date"` fields only — see [Threshold marking](#threshold-marking) |
 | `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
@@ -2993,6 +2994,28 @@ Three optional, **display-only** settings on a `"number"` definition, on card an
   `swimlane_custom_field.created` / `swimlane_custom_field.updated` carry the full
   definition, so the three fields arrive with them.
 
+#### Number format presets (since 1.3)
+
+> **Added in 1.3** (#3017)
+
+An optional `number_style` on a `"number"` definition, on card and swimlane custom fields alike, records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
+
+```json
+{ "name": "Win rate", "field_type": "number", "number_style": "percent", "number_prefix": "", "number_suffix": "%", "number_decimals": 1 }
+```
+
+| `number_style` | Requires |
+|---|---|
+| `"plain"` (default) | Nothing. Free prefix, suffix and decimals; every pre-1.3 field, including legacy `%`-suffix fields, stays `plain`. |
+| `"percent"` | `number_prefix` `""` and `number_suffix` `"%"`. |
+| `"currency"` | `number_prefix` `"$"`, `number_suffix` `""`, and `number_decimals` `0` or `2`. |
+
+- **Optional.** Omitted on create it is `"plain"`; omitted on `PATCH`/`PUT` it keeps its stored value. It is returned in every definition response, in the board `/full/` definitions, and in the `custom_field.created` / `custom_field.updated` and `swimlane_custom_field.created` / `swimlane_custom_field.updated` events.
+- **Checked against the resulting values.** On `PATCH` each rule uses the submitted value, else the stored one, so changing only `number_suffix` on a percent field to `"x"` is a `400`. Each failure is keyed on the offending option, for example `{"number_suffix": ["A percent field's suffix must be '%'."]}`, `{"number_prefix": ["A currency field's prefix must be '$'."]}`, `{"number_suffix": ["A currency field has no suffix."]}`, `{"number_decimals": ["A currency field shows 0 or 2 decimal places."]}` and `{"number_prefix": ["A percent field has no prefix."]}`.
+- **Only on a number field.** A non-plain value on any other `field_type` is a `400` keyed `number_style`: `Number format options can only be set on a number field.` An invalid choice is the standard `"..." is not a valid choice.` `400`. Sending `"plain"` is always accepted.
+- **Changing the type clears it.** Retyping a definition away from `"number"` resets `number_style` to `"plain"` along with the other format options.
+- **Export / import.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry `number_style` (additive; `schema_version` stays `2`). A file without the key imports as `"plain"`.
+
 #### Threshold marking
 
 > **Added in 1.3**
@@ -3115,6 +3138,7 @@ List the board's custom field definitions in `position` order. Available to **al
 Get a single definition. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/custom-fields/`
+
 Create a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "show_on_card": true }`
@@ -3131,7 +3155,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 - `400 Bad Request` if the name is blank or already used on this board, a dropdown or
   multi-select has no choices, a type that cannot carry choices supplies them, a
   non-number type supplies a [number format](#number-formatting) option, a number format
-  option is out of range, `choice_colors` is malformed or set on a type without choices
+  option or `number_style` is out of range or inconsistent (see [Number format presets](#number-format-presets-since-13)), `choice_colors` is malformed or set on a type without choices
   (see [Choice colors](#choice-colors)), the board already has 30 definitions, or a
   pin with `show_on_card` would exceed its pool (a third non-dimension field or a
   fourth dimension; see **Limits** under [Custom fields](#custom-fields-since-12)).
@@ -3139,7 +3163,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 ### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send and is the one to use for a rename or a single-option change. `PUT` requires `name`; any other writable field you leave out keeps its current value, it is not reset to its default. Every rule and error below applies to both.
 
@@ -3316,6 +3340,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
 | `number_suffix` | string | no | *Since 1.2.* Display-only text after a number value; `""` (default) for none. `"number"` fields only |
 | `number_decimals` | integer \| null | no | *Since 1.2.* Fixed decimal places (0–10) for display; `null` (default) shows the number as typed. `"number"` fields only |
+| `number_style` | string | no | *Since 1.3 (#3017).* Format preset: `"plain"` (default), `"percent"` or `"currency"`. Display-only; non-plain on `"number"` fields only, and it must agree with the prefix, suffix and decimals — see [Number format presets](#number-format-presets-since-13). Returned on every response; a create without it is `"plain"` |
 | `choice_colors` | object | no | *Since 1.2.* Display-only `{choice: color}` map, each color a palette key or a `#RRGGBB` hex (*hex since 1.3*); `{}` (default) for none. `"dropdown"` and `"multi_select"` fields only — see [Choice colors](#choice-colors) |
 | `band_visibility` | string \| null | no | *Since 1.3 (#2439).* Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position). See [Band visibility](#band-visibility-since-13) |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
@@ -3367,14 +3392,14 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 - `400 Bad Request` if the name is blank or already used on this board's swimlane fields, a
   dropdown or multi-select has no choices, a type that cannot carry choices supplies them,
   a non-number type supplies a [number format](#number-formatting) option, a number format
-  option is out of range, `choice_colors` is malformed or set on a type without choices
+  option or `number_style` is out of range or inconsistent (see [Number format presets](#number-format-presets-since-13)), `choice_colors` is malformed or set on a type without choices
   (see [Choice colors](#choice-colors)), the board already has 30
   swimlane field definitions, or a ninth field is pinned with `show_on_row`.
 
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13))
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13))
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send. `PUT` requires `name`; any other writable field you leave out keeps its current value, it is not reset to its default. Every rule and error below applies to both.
 

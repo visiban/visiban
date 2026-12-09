@@ -35,7 +35,7 @@ describe('shared case table (#2582): client evaluator matches the server', () =>
 
 const def = (over: Partial<CustomFieldDefinition>): CustomFieldDefinition => ({
   id: 1, uid: 'amt', name: 'Amount', field_type: 'number', choices: [], position: 0, show_on_card: true,
-  is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+  is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
   threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null,
   threshold_alert_days: null, created_at: '', field_set: null, ...over,
 })

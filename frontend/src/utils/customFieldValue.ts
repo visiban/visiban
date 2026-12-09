@@ -6,7 +6,7 @@
  * contract (a stale dropdown choice, a value that no longer parses for its
  * field's current type, a missing value) lives in exactly one place.
  */
-import type { CustomFieldType, FieldDefinitionShape } from "../types";
+import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../types";
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
 import { formatDateStr, todayInTimezone } from "./date";
@@ -485,21 +485,51 @@ export function parseDecimalsInput(text: string): number | null | undefined {
   return n <= NUMBER_DECIMALS_MAX ? n : undefined;
 }
 
-/** The number-format part of a settings field form (#1391). Decimals is kept as the typed text so an invalid entry can be shown and corrected. */
+/** The number-format part of a settings field form (#1391). Decimals is kept as the typed text so an invalid entry can be shown and corrected. `number_style` is the preset (#3017). */
 export interface NumberFormatDraft {
   number_prefix: string;
   number_suffix: string;
   number_decimals: string;
+  number_style: NumberStyle;
 }
 
-export const EMPTY_NUMBER_FORMAT: NumberFormatDraft = { number_prefix: "", number_suffix: "", number_decimals: "" };
+export const EMPTY_NUMBER_FORMAT: NumberFormatDraft = { number_prefix: "", number_suffix: "", number_decimals: "", number_style: "plain" };
 
-export function numberFormatDraftFrom(d: { number_prefix: string; number_suffix: string; number_decimals: number | null }): NumberFormatDraft {
+export function numberFormatDraftFrom(d: { number_prefix: string; number_suffix: string; number_decimals: number | null; number_style?: NumberStyle | null }): NumberFormatDraft {
   return {
     number_prefix: d.number_prefix,
     number_suffix: d.number_suffix,
-    number_decimals: d.number_decimals === null ? "" : String(d.number_decimals),
+    // A currency field shows 0 or 2 places (the server enforces it); anything
+    // else (malformed data) opens on "Dollars and cents" so one Amounts chip
+    // is always checked and the save sends a valid combination.
+    number_decimals:
+      d.number_style === "currency" && d.number_decimals !== 0 && d.number_decimals !== 2
+        ? "2"
+        : d.number_decimals === null ? "" : String(d.number_decimals),
+    // Null/absent (an older payload) and plain both open as Number, so a
+    // legacy "%"-suffix field is never promoted to Percent (#3017).
+    number_style: d.number_style ?? "plain",
   };
+}
+
+/**
+ * Switch the draft to another format preset (#3017). Rewrites only the draft
+ * format fields — never a stored value, so a percent field's `25` stays `25`.
+ * The result always satisfies the server's consistency rules for the preset:
+ *
+ * - Percent: prefix `""`, suffix `"%"`; decimals kept when valid, else `""`.
+ * - Currency: prefix `"$"`, suffix `""`; decimals `"0"` if it was 0, else `"2"`.
+ * - Number: every option kept as it is, and editable again.
+ */
+export function applyNumberStyle(draft: NumberFormatDraft, style: NumberStyle): NumberFormatDraft {
+  const decimals = parseDecimalsInput(draft.number_decimals);
+  if (style === "percent") {
+    return { number_style: style, number_prefix: "", number_suffix: "%", number_decimals: decimals === undefined ? "" : draft.number_decimals };
+  }
+  if (style === "currency") {
+    return { number_style: style, number_prefix: "$", number_suffix: "", number_decimals: decimals === 0 ? "0" : "2" };
+  }
+  return { ...draft, number_style: style };
 }
 
 /**
@@ -512,11 +542,11 @@ export function numberFormatDraftFrom(d: { number_prefix: string; number_suffix:
 export function numberFormatPayload(
   isNumber: boolean,
   draft: NumberFormatDraft
-): { number_prefix?: string; number_suffix?: string; number_decimals?: number | null } | null {
+): { number_prefix?: string; number_suffix?: string; number_decimals?: number | null; number_style?: NumberStyle } | null {
   if (!isNumber) return {};
   const decimals = parseDecimalsInput(draft.number_decimals);
   if (decimals === undefined) return null;
-  return { number_prefix: draft.number_prefix, number_suffix: draft.number_suffix, number_decimals: decimals };
+  return { number_prefix: draft.number_prefix, number_suffix: draft.number_suffix, number_decimals: decimals, number_style: draft.number_style };
 }
 
 // ---------------------------------------------------------------------------

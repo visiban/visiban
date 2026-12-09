@@ -266,6 +266,7 @@ _CUSTOM_FIELD_DEFINITION_SPEC = {
     "number_prefix": _FieldSpec((str,)),
     "number_suffix": _FieldSpec((str,)),
     "number_decimals": _FieldSpec((int,), nullable=True),
+    "number_style": _FieldSpec((str,), enum={"plain", "percent", "currency"}),  # #3017
     # Threshold marking (#1122): card fields only, no swimlane equivalent.
     "threshold_direction": _FieldSpec((str,), enum={"", "above", "below"}),
     "threshold_warn": _FieldSpec((float, int), nullable=True),
@@ -296,6 +297,7 @@ _SWIMLANE_CUSTOM_FIELD_DEFINITION_SPEC = {
     "number_prefix": _FieldSpec((str,)),
     "number_suffix": _FieldSpec((str,)),
     "number_decimals": _FieldSpec((int,), nullable=True),
+    "number_style": _FieldSpec((str,), enum={"plain", "percent", "currency"}),  # #3017
     "created_at": _FieldSpec((str,)),
 }
 

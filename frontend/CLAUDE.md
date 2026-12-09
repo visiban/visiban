@@ -218,7 +218,7 @@ Card density, system signals, card-face chips and links, thresholds, bulk action
 - **System signals (#2046)** — Reserved system-signal vocabulary (blocked, overdue, over limit) that user choice colors cannot reuse. → `frontend/ui-conventions/cards.md`
 - **Cards** — Card face rules: lane-team pre-assignment, chips, peek, aging, blocked state and the phone layout. → `frontend/ui-conventions/cards.md`
 - **Card-face quick-edit chip affordance (custom fields, #371)** — Pinned checkbox/dropdown custom-field chips on the card face are always visible, a scoped exception. → `frontend/ui-conventions/cards.md`
-- **Number custom-field formatting (#1391)** — Every read-only number value goes through `formatCustomFieldValue` → `formatNumberValue`. → `frontend/ui-conventions/cards.md`
+- **Number custom-field formatting (#1391, #3017)** — Every read-only number value goes through `formatCustomFieldValue` → `formatNumberValue`; the Format block's Preset chips set `number_style`, which drives the editor only. → `frontend/ui-conventions/cards.md`
 - **Custom-field choice color picker (#1391)** — `ChoiceColorPicker` is one control per dropdown/multi-select choice row in both field-editor tabs. → `frontend/ui-conventions/cards.md`
 - **Card metadata row coexistence** — Two metadata items for one datum in `CardItem` need a mutual-exclusion rule. → `frontend/ui-conventions/cards.md`
 - **Card-face external links (#352)** — A card may carry one nested link, the MR/PR badge, following the lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`

@@ -1505,14 +1505,19 @@ def validate_definition_choices(attrs, instance, field_type):
         attrs["choices_json"] = []
 
 
-#: The three display-only number-format options (#1391), with the value each
-#: takes when unset. The defaults are the pre-#1391 rendering exactly, so an
-#: existing definition — and any client that never sends them — is unchanged.
+#: The display-only number-format options (#1391; ``number_style`` #3017), with
+#: the value each takes when unset. The defaults are the pre-#1391 rendering
+#: exactly, so an existing definition — and any client that never sends them —
+#: is unchanged.
 NUMBER_FORMAT_DEFAULTS = {
     "number_prefix": "",
     "number_suffix": "",
     "number_decimals": None,
+    "number_style": CustomFieldDefinition.NumberStyle.PLAIN,
 }
+
+#: Currency amounts are whole units or units and cents (#3017).
+CURRENCY_DECIMALS = (0, 2)
 
 #: Upper bound on ``number_decimals``. Ten is past any real display need and
 #: inside what ``Intl.NumberFormat``'s fraction-digit options accept.
@@ -1546,6 +1551,71 @@ def number_decimals_field():
     )
 
 
+def number_style_field():
+    """``number_style`` on both definition serializers (#3017).
+
+    Optional, so a client that never sends it keeps working and a create
+    without it gets ``plain``. Display-only: it records which preset filled
+    the prefix, suffix and decimals; it never changes the stored value.
+    """
+    return serializers.ChoiceField(
+        choices=CustomFieldDefinition.NumberStyle.choices,
+        required=False,
+        help_text=(
+            "The format preset: 'plain' (free prefix, suffix and decimals), "
+            "'percent' (suffix '%', no prefix; values are stored as typed, so 25 "
+            "means 25%) or 'currency' (prefix '$', no suffix, 0 or 2 decimals). "
+            "Display-only; renderers read number_prefix, number_suffix and "
+            "number_decimals. Only a number field can be non-plain."
+        ),
+    )
+
+
+def _effective(attrs, instance, key):
+    """The value *key* will have after this write: submitted, else stored."""
+    if key in attrs:
+        return attrs[key]
+    if instance is not None:
+        return getattr(instance, key)
+    return NUMBER_FORMAT_DEFAULTS[key]
+
+
+def _validate_number_style_consistency(attrs, instance):
+    """A non-plain ``number_style`` must match the options it implies (#3017).
+
+    The preset is intent metadata for the editor and the derived-field engine
+    (#2665), while renderers read only prefix, suffix and decimals. If the two
+    could disagree, a "percent" field could render as ``$25`` and #2665 would
+    divide a currency amount by 100. So each rule is checked against the
+    values the row will hold after this write (submitted, else stored) and
+    is a 400 naming the offending option — never a 500 from a later layer.
+    ``plain`` carries no rule: it is every pre-#3017 field, including legacy
+    ``%``-suffix ones, which must keep working exactly as before.
+    """
+    S = CustomFieldDefinition.NumberStyle
+    style = _effective(attrs, instance, "number_style")
+    if style == S.PLAIN:
+        return
+    prefix = _effective(attrs, instance, "number_prefix")
+    suffix = _effective(attrs, instance, "number_suffix")
+    decimals = _effective(attrs, instance, "number_decimals")
+    errors = {}
+    if style == S.PERCENT:
+        if prefix != "":
+            errors["number_prefix"] = "A percent field has no prefix."
+        if suffix != "%":
+            errors["number_suffix"] = "A percent field's suffix must be '%'."
+    elif style == S.CURRENCY:
+        if prefix != "$":
+            errors["number_prefix"] = "A currency field's prefix must be '$'."
+        if suffix != "":
+            errors["number_suffix"] = "A currency field has no suffix."
+        if decimals not in CURRENCY_DECIMALS:
+            errors["number_decimals"] = "A currency field shows 0 or 2 decimal places."
+    if errors:
+        raise serializers.ValidationError(errors)
+
+
 def validate_number_format(attrs, instance, field_type):
     """The number-format rules shared by both definition serializers (#1391).
 
@@ -1561,9 +1631,14 @@ def validate_number_format(attrs, instance, field_type):
       back.
 
     Submitting the defaults on a non-number type is accepted, so a client can
-    always send all three keys. Mutates *attrs*.
+    always send every key. Mutates *attrs*.
+
+    On a number field, a non-plain ``number_style`` (#3017) must agree with
+    the prefix, suffix and decimals; see
+    :func:`_validate_number_style_consistency`.
     """
     if field_type == CustomFieldDefinition.FieldType.NUMBER:
+        _validate_number_style_consistency(attrs, instance)
         return
     for key, default in NUMBER_FORMAT_DEFAULTS.items():
         if key in attrs and attrs[key] != default:
@@ -2037,6 +2112,7 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
     number_prefix = number_affix_field()
     number_suffix = number_affix_field()
     number_decimals = number_decimals_field()
+    number_style = number_style_field()
     choice_colors = ChoiceColorsField(required=False)
     choice_resolutions = ChoiceResolutionsField(required=False)
     threshold_direction = serializers.ChoiceField(
@@ -2060,6 +2136,8 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "id", "uid", "name", "field_type", "choices", "position",
             "show_on_card", "is_required", "help_text",
             "number_prefix", "number_suffix", "number_decimals", "choice_colors",
+            # Additive (#3017): the number-format preset.
+            "number_style",
             "threshold_direction", "threshold_warn", "threshold_alert",
             "threshold_warn_days", "threshold_alert_days",
             "created_at", "has_values",
@@ -2840,6 +2918,7 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
     number_prefix = number_affix_field()
     number_suffix = number_affix_field()
     number_decimals = number_decimals_field()
+    number_style = number_style_field()
     choice_colors = ChoiceColorsField(required=False)
     # #2439. Optional and nullable: an older client that never sends it keeps
     # working, and NULL ("derived from position") is a value every pre-#2439
@@ -2863,6 +2942,8 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "id", "uid", "name", "field_type", "choices", "position",
             "show_on_row", "is_admin_only", "is_required", "help_text",
             "number_prefix", "number_suffix", "number_decimals", "choice_colors",
+            # Additive (#3017): the number-format preset.
+            "number_style",
             "band_visibility", "created_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at"]
