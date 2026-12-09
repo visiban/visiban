@@ -464,7 +464,7 @@ function DimensionBlockView({
 
       {block.needsAttention && (
         <p className="mt-1 flex items-start gap-1 text-xs text-warning-on-tint">
-          <WarningIcon size={12} />
+          <WarningIcon size={12} className="mt-px" />
           <span>{attentionLine(plan)}</span>
         </p>
       )}

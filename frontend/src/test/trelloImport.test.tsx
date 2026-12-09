@@ -101,6 +101,7 @@ describe('TrelloImportModal', () => {
     renderModal()
     expect(screen.getByText('Import from Trello')).toBeInTheDocument()
     expect(screen.getByText('Step 1 of 2 · Choose file')).toBeInTheDocument()
+    expect(screen.getByText(/Export your board from Trello/).closest('div')?.querySelector('[data-status-icon="info"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     await pickFile(user)
     expect(screen.getByText('board.json')).toBeInTheDocument()

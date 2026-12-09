@@ -139,5 +139,6 @@ describe('Children mode canvas rules (#2370 fix round B)', () => {
     expect(screen.getByRole('button', { name: 'Acme: analytics module' })).toHaveClass('uppercase')
     expect(screen.getByText("+4 you can't open")).toBeInTheDocument()
     expect(screen.getByTestId('children-locked-row')).toBeInTheDocument()
+    expect(screen.getByTestId('children-locked-row').querySelector('[data-status-icon="lock"]')).not.toBeNull()
   })
 })

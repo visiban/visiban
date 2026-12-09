@@ -259,7 +259,7 @@ export default function TrelloImportModal({ groupId, groupName, onCancel, onImpo
           {phase === "upload" && (
             <>
               <div className="flex gap-2.5 bg-surface-hover/50 border border-line-strong rounded-lg px-3 py-2.5 text-xs text-fg-secondary">
-                <span className="shrink-0 text-fg-tertiary mt-px" aria-hidden="true"><InfoIcon /></span>
+                <span className="shrink-0 text-fg-tertiary mt-px" aria-hidden="true"><InfoIcon size={12} /></span>
                 <span>
                   Export your board from Trello: open the board menu, choose <strong className="text-fg">Print, export, and share</strong>,
                   then <strong className="text-fg">Export as JSON</strong>. Files up to 25 MB are accepted by default.
