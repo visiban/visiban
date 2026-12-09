@@ -665,7 +665,7 @@ Why the parts aren't fixed here:
   - Inside Django, that would mean one array parameter with `= ANY(%s)`, a change to how Django builds `prefetch_related` lookups.
   - Visiban could also do it without a Django change: `board_full` loads a single board, so it could fetch each child relation filtered by the board and attach the rows to the cards itself. That would remove the `IN` lists under psycopg2 too.
   - It's untried. The experiment is tracked in [#1813](https://gitlab.com/visiban/visiban/-/issues/1813).
-- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned.
+- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned. **Superseded (#3007):** the `gc.freeze()` decision is tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
 
 How it was measured, so it can be repeated:
 

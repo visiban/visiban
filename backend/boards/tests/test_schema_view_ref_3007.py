@@ -10,6 +10,8 @@ load test's tail. See
 """
 
 import gc
+import inspect
+import textwrap
 import weakref
 
 from django.test import SimpleTestCase, TestCase
@@ -132,3 +134,38 @@ class BoardFullDoesNotOutliveItsRequestTests(TestCase):
         finally:
             schema_view_ref.install()
             _unpin(schema_class)
+
+
+# The statements of DRF 3.18.3's ``ViewInspector.__set__`` (no ``def`` line) that
+# ``schema_view_ref._set_without_class_reference`` copies and then narrows.
+_DRF_SET_BODY = """\
+self.instance_schemas[instance] = other
+if other is not None:
+    other.view = instance
+"""
+
+
+def _set_body(source):
+    """The statements of a dedented ``def``, without its signature line."""
+    lines = textwrap.dedent(source).strip().splitlines()
+    return textwrap.dedent("\n".join(lines[1:])).strip()
+
+
+class DrfOriginalSetStillMatchesTests(SimpleTestCase):
+    def test_drf_set_body_is_the_one_the_patch_copies(self):
+        self.assertEqual(
+            _set_body(inspect.getsource(schema_view_ref._ORIGINAL_SET)),
+            _DRF_SET_BODY.strip(),
+            "A djangorestframework bump changed ViewInspector.__set__ (pinned "
+            "==3.18.3). Re-read visiban/schema_view_ref.py: its "
+            "_set_without_class_reference copies this body and must follow it.",
+        )
+
+    def test_comparison_detects_a_drifted_body(self):
+        drifted = (
+            "def __set__(self, instance, other):\n"
+            "    self.instance_schemas[instance] = other\n"
+            "    if other is not None:\n"
+            "        other.view = weakref.proxy(instance)\n"
+        )
+        self.assertNotEqual(_set_body(drifted), _DRF_SET_BODY.strip())
