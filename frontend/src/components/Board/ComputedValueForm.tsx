@@ -176,7 +176,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
                   type="checkbox"
                   checked={columnIds.includes(c.id)}
                   onChange={(e) => setColumnIds((prev) => (e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id)))}
-                  className="rounded border-line-strong focus:ring-2 focus:ring-primary-emphasis"
+                  className="rounded border-line-strong accent-primary focus:ring-2 focus:ring-primary-emphasis"
                 />
                 {c.name}
               </label>
