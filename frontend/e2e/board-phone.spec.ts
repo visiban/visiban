@@ -435,8 +435,10 @@ test.describe('board phone layout', () => {
     // #2876: this only fails without the late-tab observer if nothing else re-measures. So: the
     // Summary view (its toolbar is the strip alone, so the strip's own box never changes when the tab
     // arrives; the Board view switches to Lens and drops its icons, which resizes the strip), at a
-    // width where Board, Summary and Analytics fit and a fourth Lens tab does not.
-    await page.setViewportSize({ width: 330, height: 700 })
+    // width where Board, Summary and Analytics fit and a fourth Lens tab does not. Without the Analytics
+    // Beta chip (#2647) the three tabs take 227px and all four 284px in the CI image; 280px gives a 256px
+    // strip, about 28px from either edge, so font differences cannot flip the result.
+    await page.setViewportSize({ width: 280, height: 700 })
     const lensUser = { ...USER, git_lens_enabled: true }
     let releaseConnection = () => {}
     const connectionHeld = new Promise<void>((resolve) => { releaseConnection = resolve })

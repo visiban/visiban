@@ -45,7 +45,7 @@ Overview, top to bottom:
 
 | # | Region | Width at 1024px and up | Issue |
 |---|---|---|---|
-| 1 | Title row: "Analytics", Beta badge, board name and date range | full | #2257 |
+| 1 | Title row: "Analytics", board name and date range | full | #2257 |
 | 2 | View tabs: Overview, Swimlanes | full | #458 adds Swimlanes |
 | 3 | Filter bar | full | #2257 |
 | 4 | Group legend (only when a breakdown is on) | full | #458 |

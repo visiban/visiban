@@ -15,6 +15,7 @@
  *
  *   Analytics        analytics.definitions    features/flow-metrics#flow-metric-definitions (page title)
  *                    analytics.commitment-point features/flow-metrics#commitment-point (Flow metrics hint, commitment popover)
+ *                    analytics.known-limits   features/analytics#known-limits-on-old-boards (page footnote)
  *                    analytics.bottleneck     features/analytics#bottleneck               (Bottleneck panel)
  *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics#flow-metrics (one per chart; analytics.flow-metrics kept)
  *                    analytics.how-work-flows features/analytics#how-work-flows           ("How work flows" panel heading)
@@ -75,6 +76,13 @@ export const HELP_TOPICS = {
     subject: "the commitment point",
     summary: "The column where cycle time and age start.",
     linkText: "What is a commitment point?",
+  },
+  "analytics.known-limits": {
+    path: "features/analytics/",
+    anchor: "known-limits-on-old-boards",
+    subject: "analytics on old boards",
+    summary: "Which views are refused on boards with years of history.",
+    linkText: "Known limits",
   },
   "analytics.cycle-time": {
     path: "features/analytics/",
