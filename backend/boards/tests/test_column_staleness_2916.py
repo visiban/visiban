@@ -471,3 +471,23 @@ class TemplateTests(TestCase):
         self.assertEqual([(r.old_value, r.new_value, r.actor_id) for r in rows["A"]], [("", "9", owner.pk)])
         self.assertEqual(len(rows["B"]), 1)
         self.assertEqual(rows["D"], [])
+
+    def test_rest_board_create_audits_template_staleness_with_the_actor(self):
+        """``perform_create`` passes ``actor=`` so the row names who created the board."""
+        creator = User.objects.create_user(username="st2916_t3", password="pass")
+        BoardTemplate.objects.create(
+            name="T3", slug="t3-2916", description="d",
+            columns_json=[{"name": "A", "staleness_threshold_days": 9}],
+        )
+        resp = self.client_for(creator).post(
+            "/api/v1/boards/", {"name": "Via REST", "template": "t3-2916"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        col = Column.objects.get(board_id=resp.json()["id"], name="A")
+        rows = BoardSettingChange.objects.filter(board_id=col.board_id, setting=f"column:{col.uid}:staleness")
+        self.assertEqual([(r.new_value, r.actor_id) for r in rows], [("9", creator.pk)])
+
+    def client_for(self, user):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client

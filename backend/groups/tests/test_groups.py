@@ -408,6 +408,22 @@ class GroupBoardsTests(TestCase):
         cols = list(Column.objects.filter(board_id=board_id).order_by("position").values_list("name", flat=True))
         self.assertEqual(cols, ["Idea", "Assigned", "Draft", "Internal Review", "Edits", "Final Approval", "Scheduled", "Published"])
 
+    def test_create_board_audits_template_column_staleness_with_the_actor(self):
+        """The group create path passes ``actor=`` to ``create_template_columns`` (#2916)."""
+        from boards.models import BoardSettingChange, BoardTemplate, Column
+        BoardTemplate.objects.create(
+            name="Stale T", slug="stale-t-2916", description="d",
+            columns_json=[{"name": "A", "staleness_threshold_days": 9}],
+        )
+        r = self.client.post(
+            f"/api/v1/groups/{self.group.id}/boards/",
+            {"name": "Stale Board", "template": "stale-t-2916"},
+        )
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        col = Column.objects.get(board_id=r.json()["id"], name="A")
+        rows = BoardSettingChange.objects.filter(board_id=col.board_id, setting=f"column:{col.uid}:staleness")
+        self.assertEqual([(c.new_value, c.actor_id) for c in rows], [("9", self.admin.pk)])
+
     def test_create_blank_board_has_no_columns(self):
         from boards.models import Column
         r = self.client.post(
