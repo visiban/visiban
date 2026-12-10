@@ -107,9 +107,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // context, which includes `over`, so calling it here would re-render every cell on every
   // target change. The leaf re-renders instead; this cell only reads dragOverId.
   // The leaf hands the cell its setNodeRef through `connectDrop`, and the cell's ref callback calls
-  // it at commit. Passing the node down as state instead would register it in a passive effect,
-  // after dnd-kit has measured, so a cell that mounts mid-drag would have no rect for the rest of
-  // that drag.
+  // it at commit, as main's inline ref did. Passing the node down as state instead would register
+  // it a commit later, in a passive effect (a test fails on that; see boardGridRenderCount2955).
   const connectDrop = useRef<DropConnect>(null);
   const setCellRef = useCallback((el: HTMLDivElement | null) => { cellRef.current = el; connectDrop.current?.(el); }, []);
   // No useDndContext here (#2945): it would re-render every cell on every pointer move.
@@ -514,12 +513,14 @@ type DropConnect = ((el: HTMLElement | null) => void) | null;
  * sub-column read their over state from the `dragOverId` / `over` props instead, so they re-render
  * only when they enter or leave it.
  *
- * The node reaches dnd-kit during the commit, as it did when the parent called useDroppable
- * itself: this layout effect publishes setNodeRef into `connectRef` before the parent's ref callback
- * runs (a child's layout effects run before its parent's ref attaches), and the parent's ref
- * callback forwards its node through `connectRef`. `nodeRef` covers the case where the node is
- * already attached (setNodeRef changes identity). A passive effect would hand dnd-kit the node
- * after it measured, and a droppable mounted mid-drag would have no rect for the rest of the drag.
+ * The node reaches dnd-kit during the commit, matching the timing of main's inline ref when the
+ * parent called useDroppable itself: this layout effect publishes setNodeRef into `connectRef`
+ * before the parent's ref callback runs (a child's layout effects run before its parent's ref
+ * attaches), and the parent's ref callback forwards its node through `connectRef`. `nodeRef`
+ * covers the case where the node is already attached (setNodeRef changes identity). The layout
+ * effect is a design choice, not a tested requirement: swapping it for a plain effect keeps every
+ * test green. What the tests do prove is that the node is not passed down as state (that
+ * registers one commit later, in a passive effect, and fails "measures a cell that mounts mid-drag").
  */
 const DropRegistrar = memo(function DropRegistrar({ id, connectRef, nodeRef, disabled = false }: {
   id: string;
