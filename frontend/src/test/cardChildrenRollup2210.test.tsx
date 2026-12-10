@@ -60,6 +60,7 @@ describe("CardChildrenRollup (#2210)", () => {
       .toEqual(["todo", "blocked", "doing", "done", "done"]);
     expect(screen.getByTestId("rollup-blocked")).toHaveTextContent("1 blocked");
     expect(screen.getByTestId("rollup-blocked")).toHaveClass("text-danger-on-tint");
+    expect(screen.getByTestId("rollup-blocked").querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull();
     expect(screen.getByTestId("rollup-movement")).toHaveTextContent("Work moved 1d ago");
     // A neutral line never uses the clock glyph.
     expect(screen.queryByTestId("rollup-clock-glyph")).toBeNull();
@@ -228,6 +229,7 @@ describe('CardChildrenCount — the footer count (#2906)', () => {
     expect(c).toHaveAttribute('aria-label', expect.stringMatching(/^Children: 2 of 5 done/))
     expect(c).toHaveAttribute('title', c.getAttribute('aria-label'))
     expect(screen.getByTestId('card-children-count-blocked')).toHaveTextContent('1')
+    expect(screen.getByTestId('card-children-count-blocked').querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull()
   })
 
   it('shows the check glyph when every child is done, and no blocked count', () => {

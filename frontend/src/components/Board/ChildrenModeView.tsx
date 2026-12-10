@@ -20,7 +20,7 @@ import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
 import Avatar from "../Common/Avatar";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
-import { LimitMark } from "../Common/StatusIcons";
+import { LimitMark, LockIcon } from "../Common/StatusIcons";
 
 /**
  * Children mode on the Board tab (#2370, planned sections #2550; canvas 6a/6b/7/8 §3): one row per parent, grouped
@@ -135,14 +135,6 @@ function ChangesPill({ count, laneName, phone, onShow }: { count: number; laneNa
     </div>
   );
 }
-
-// Inline SVG on currentColor, never an emoji: it tracks the theme (frontend/CLAUDE.md § Swimlane bands).
-const LockIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 16 16" className="inline-block w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
-    <rect x="3" y="7" width="10" height="7" rx="1" />
-    <path d="M5 7V5a3 3 0 0 1 6 0v2" />
-  </svg>
-);
 
 type Head = Omit<ChildrenView, "rows" | "next_cursor">;
 type Params = { boardId: number; scope: number | null; laneId: number | null; showDone: boolean };
@@ -901,7 +893,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     className={`${FOCUS} flex items-center gap-2 min-h-11 rounded-lg border border-dashed border-line-strong px-3 py-2 text-[13px] text-fg-secondary`}
                     style={{ gridColumn: "2 / -1" }}
                   >
-                    <LockIcon />
+                    <LockIcon size={12} />
                     <span>{lockedRowText(row.rollup.total)}</span>
                   </div>
                 )}
@@ -1133,7 +1125,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2 text-xs">
                   <span className={lane.blocked > 0 ? "text-danger-on-tint font-semibold" : "text-fg-secondary"}>{laneBlockedLabel(lane)}</span>
-                  {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-fg-secondary"><LockIcon />{phoneHiddenLabel(lane.hidden)}</span>}
+                  {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-fg-secondary"><LockIcon size={12} />{phoneHiddenLabel(lane.hidden)}</span>}
                   {idle && <span className="text-warning-on-tint font-semibold">{idle}</span>}
                 </div>
                 {/* Collapsed, the band is the canvas's two lines; the actions return with the lane. */}
@@ -1166,7 +1158,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
               </span>
               {lane.blocked > 0 && <span className="text-xs text-danger font-semibold"><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
               {idle && <span className="text-xs text-warning font-semibold">{idle}</span>}
-              {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary"><LockIcon />+{lane.hidden} on a board you can&apos;t open</span>}
+              {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary"><LockIcon size={12} />+{lane.hidden} on a board you can&apos;t open</span>}
               {/* A collapsed band is its name and totals only (canvas 6a); the actions return with the lane, at the
                   band's end (#2763 artboard), so a hidden Focus or Copy link never leaves a gap mid-line. */}
               {!isCollapsed && <div className="ml-auto flex items-center gap-2">{actions}</div>}
@@ -1207,7 +1199,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 })}
                 {!lockedInGrid && locked.map((row) => (
                   <div key={row.id} data-testid="children-locked-row" className="mt-2 flex items-center gap-2 rounded border border-dashed border-line-strong px-3 py-2 text-sm text-fg-secondary">
-                    <LockIcon />
+                    <LockIcon size={12} />
                     {/* One run of text (canvas 2f g), never squeezed columns at phone width. */}
                     <span className="min-w-0 break-words"><span className="font-medium text-fg">{row.title}</span> · {lockedRowText(row.rollup.total)}</span>
                   </div>

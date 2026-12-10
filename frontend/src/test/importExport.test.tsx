@@ -29,6 +29,7 @@ describe('ImportBoardModal', () => {
 
     expect(screen.getByText('Import Board')).toBeInTheDocument()
     expect(screen.getByText('Click to select a .json or .csv file')).toBeInTheDocument()
+    expect(screen.getByText(/Imports are limited to/).closest('div')?.parentElement?.querySelector('[data-status-icon="info"]')).not.toBeNull()
     expect(screen.getByText('Import')).toBeInTheDocument()
     expect(screen.getByText('Cancel')).toBeInTheDocument()
   })

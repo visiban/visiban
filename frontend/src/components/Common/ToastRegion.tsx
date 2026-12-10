@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { ToastRecord, ToastVariant } from "../../utils/toastQueue";
-import { CheckIcon, LimitMark, WarningIcon } from "./StatusIcons";
+import { CheckIcon, InfoIcon, LimitMark, WarningIcon } from "./StatusIcons";
 
 /**
  * The visible half of the shared toast system (#2060, #1438): one
@@ -61,7 +61,7 @@ export function ToastGlyph({ variant, hard = false }: { variant: ToastVariant; h
   let glyph: ReactNode;
   switch (variant) {
     case "success": glyph = <CheckIcon />; break;
-    case "info": glyph = "ℹ"; break;
+    case "info": glyph = <InfoIcon />; break;
     case "danger": glyph = <DangerGlyph />; break;
     // The blocked icon only for a hard limit on `blocked`, as § Move-blocked toast reserves it.
     case "blocked": glyph = <LimitMark hard={hard} />; break;

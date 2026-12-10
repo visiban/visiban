@@ -15,6 +15,7 @@ import {
   valueChangeText, valueChanges, type DimensionBlock,
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
+import { WarningIcon } from "../Common/StatusIcons";
 
 interface Props {
   board: BoardFull;
@@ -35,14 +36,6 @@ interface Props {
 }
 
 const FIELD = "w-full rounded border border-line-strong bg-surface px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 disabled:opacity-60";
-
-function WarningIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="currentColor">
-      <path d="M8 1.5l7 12.5H1L8 1.5zm-.75 4.75v3.5h1.5v-3.5h-1.5zm0 4.75v1.5h1.5V11h-1.5z" />
-    </svg>
-  );
-}
 
 /** A plan field another person changed while this sheet was open. */
 type RemoteField = "owner" | "next" | "date";
@@ -471,7 +464,7 @@ function DimensionBlockView({
 
       {block.needsAttention && (
         <p className="mt-1 flex items-start gap-1 text-xs text-warning-on-tint">
-          <WarningIcon />
+          <WarningIcon size={12} className="mt-px" />
           <span>{attentionLine(plan)}</span>
         </p>
       )}
@@ -712,9 +705,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="currentColor" data-testid="dimension-history-error-icon">
-            <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 3.5h1.5v5h-1.5v-5zm0 6.25h1.5v1.5h-1.5v-1.5z" />
-          </svg>
+          <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
           <span>Dimension history didn't load.</span>
           <button type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>

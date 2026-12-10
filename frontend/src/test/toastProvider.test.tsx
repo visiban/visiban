@@ -55,7 +55,7 @@ describe('ToastProvider — region and announcements (#2060)', () => {
       api.notify({ variant: 'danger', title: 'd', testId: 'danger' })
     })
     expect(screen.getByTestId('success').querySelector('[data-status-icon="check"]')).not.toBeNull()
-    expect(screen.getByTestId('info')).toHaveTextContent('ℹ')
+    expect(screen.getByTestId('info').querySelector('[data-status-icon="info"]')).not.toBeNull()
     const octagon = screen.getByTestId('danger').querySelector('svg[data-glyph="danger"]')
     expect(octagon).not.toBeNull()
     expect(octagon).toHaveAttribute('aria-hidden', 'true')

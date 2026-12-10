@@ -153,6 +153,7 @@ describe("CardDimensionsSection (#2617)", () => {
     expect(screen.getByTestId("card-dimensions-summary")).toHaveTextContent("1 of 4 done · 1 needs attention");
     expect(screen.getByTestId("dimension-block-1")).toHaveAttribute("data-needs-attention", "true");
     expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed")).toBeInTheDocument();
+    expect(screen.getByText("Needs attention: open and the target date, Jan 1, has passed").parentElement?.querySelector('[data-status-icon="warning"]')).not.toBeNull();
     expect(screen.getByText("Done")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set value of Legal review in Custom fields" })).toBeInTheDocument();
     expect(screen.getAllByText("No value yet").length).toBeGreaterThan(0);

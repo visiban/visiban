@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardChildrenRollup as Rollup, CardChildrenRollupVisible, CardDensity } from "../../types";
 import { ROLLUP_SEGMENT_MAX, SEGMENT_CLASS, movementLine, neededNow, plannedPrefix, rollupSentence, rollupWarnings, type SegmentState, type Tone } from "./childrenRollup";
+import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -14,12 +15,6 @@ const StackGlyph = () => (
 const CheckGlyph = () => (
   <svg data-testid="rollup-check-glyph" aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
     <path d="M3 8.5l3.2 3L13 4.5" />
-  </svg>
-);
-const BlockedGlyph = () => (
-  <svg data-testid="rollup-blocked-glyph" aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" className="shrink-0">
-    <circle cx="8" cy="8" r="7" fill="currentColor" />
-    <path d="M4.5 8h7" stroke="rgb(var(--surface))" strokeWidth="2" />
   </svg>
 );
 const ClockGlyph = () => (
@@ -141,7 +136,7 @@ export default function CardChildrenRollup({ rollup, density, stalenessDays, now
   const bare = density !== "comfortable";
   const blockedNode = visible.blocked > 0 && (
     <span data-testid="rollup-blocked" className="inline-flex items-center gap-0.5 text-xs font-semibold text-danger-on-tint shrink-0">
-      <BlockedGlyph />
+      <BlockedFilledIcon size={12} />
       {allBlocked ? "All blocked" : bare ? visible.blocked : `${visible.blocked} blocked`}
     </span>
   );
@@ -240,7 +235,7 @@ export function CardChildrenCount({ rollup, stalenessDays, now, today }: Omit<Pr
       </span>
       {visible && visible.blocked > 0 && (
         <span aria-hidden="true" data-testid="card-children-count-blocked" className="inline-flex items-center gap-0.5 font-semibold text-danger-on-tint">
-          <BlockedGlyph />
+          <BlockedFilledIcon size={12} />
           {visible.blocked}
         </span>
       )}

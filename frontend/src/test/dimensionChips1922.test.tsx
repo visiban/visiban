@@ -66,6 +66,7 @@ describe("DimensionChips (#1922)", () => {
     const item = screen.getByTestId("card-dimension-attention");
     expect(item).toHaveTextContent("2 need attention: Security, Budget");
     expect(item).toHaveClass("text-warning-on-tint");
+    expect(item.querySelector('[data-status-icon="warning"]')).not.toBeNull();
     const icon = item.querySelector("svg");
     expect(icon).not.toBeNull();
     expect(icon?.getAttribute("aria-hidden")).toBe("true");

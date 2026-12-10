@@ -236,6 +236,7 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(cell).toHaveTextContent('PR')
     expect(within(cell).getByTestId('matrix-lock')).toBeInTheDocument()
     expect(screen.getByText('1 needs attention')).toBeInTheDocument()
+    expect(screen.getByText('1 needs attention').querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(screen.getByText('Sitting 30 d')).toBeInTheDocument()
     expect(screen.getByText('4 children')).toBeInTheDocument()
     // Not set reads its age from column entry; done hides the owner.
@@ -329,6 +330,7 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(peek).toHaveTextContent('EMEA · Build')
     expect(peek).toHaveTextContent('Login fails on Safari')
     expect(peek).toHaveTextContent('1 dimension needs attention')
+    expect(within(peek).getByText('1 dimension needs attention').querySelector('[data-status-icon="warning"]')).not.toBeNull()
     expect(peek).toHaveTextContent('1 of 2 done · 1 needs attention')
     const block = within(peek).getByTestId('peek-dimension-11')
     expect(block).toHaveTextContent('In this state')

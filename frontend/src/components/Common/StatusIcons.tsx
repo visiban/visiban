@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * The status marks of the UI chrome as inline SVG (#2932): blocked, warning, check. One component per
- * meaning, never a `⛔` / `⚠` / `✓` text glyph: the character's weight, baseline, size and even its
+ * The status marks of the UI chrome as inline SVG (#2932): blocked, warning, check, lock, info. One component per
+ * meaning, never a `⛔` / `⚠` / `✓` / `🔒` / `ℹ` text glyph: the character's weight, baseline, size and even its
  * color (emoji presentation) change with the OS and font, which the one-platform visual baselines
  * cannot see. Hand-drawn stroke paths on `currentColor` in a 16 unit box, drawn at 16px or 12px.
  *
@@ -48,6 +48,16 @@ export function BlockedIcon(props: IconProps) {
   );
 }
 
+/** The card-blocked signal: a FILLED circle with a bar (cards.md). Distinct from the outlined `BlockedIcon`, which marks limit and entry refusals. */
+export function BlockedFilledIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="blocked-filled">
+      <circle cx="8" cy="8" r="7" fill="currentColor" stroke="none" />
+      <path d="M4.5 8h7" stroke="rgb(var(--surface))" strokeWidth={2} />
+    </Svg>
+  );
+}
+
 /** A warning: a triangle with an exclamation mark (replacing `⚠`). */
 export function WarningIcon(props: IconProps) {
   return (
@@ -67,14 +77,35 @@ export function CheckIcon(props: IconProps) {
   );
 }
 
+/** A closed padlock (replacing `🔒`): the "needs a gate / not yours to open" mark. */
+export function LockIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="lock">
+      <rect x="3" y="7" width="10" height="7" rx="1" />
+      <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+    </Svg>
+  );
+}
+
+/** An information mark: a circle with an "i" (replacing `ℹ`). */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="info">
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 7.25V11M8 4.9v.1" />
+    </Svg>
+  );
+}
+
 /** The mark for a limit refusal: hard is the barred circle, anything else the warning triangle. */
 export function LimitMark({ hard, ...rest }: IconProps & { hard: boolean }) {
   return hard ? <BlockedIcon {...rest} /> : <WarningIcon {...rest} />;
 }
 
-/** The entry-requirement enforcement marker: warn and hard are SVG; `block` keeps its padlock text glyph (out of #2932's scope). */
-export function EntryModeGlyph({ mode, glyph, ...rest }: IconProps & { mode: string; glyph?: string }) {
+/** The entry-requirement enforcement marker: warn is the triangle, block the padlock, hard the barred circle; off draws nothing. */
+export function EntryModeGlyph({ mode, ...rest }: IconProps & { mode: string }) {
   if (mode === "warn") return <WarningIcon {...rest} />;
   if (mode === "hard") return <BlockedIcon {...rest} />;
-  return <>{glyph}</>;
+  if (mode === "block") return <LockIcon {...rest} />;
+  return null;
 }
