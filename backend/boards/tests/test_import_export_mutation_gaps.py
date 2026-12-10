@@ -1757,6 +1757,8 @@ class ExportJsonShapeTests(ExportBase):
                 "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset",
                 "health_status", "health_status_note", "health_review_days", "health_auto_enabled",
                 "health_off_track_cards",
+                "staleness_threshold_days",  # #2913, additive
+                "stale_warning_pct",
                 "columns",
                 "swimlanes",
                 "labels",
@@ -1794,6 +1796,8 @@ class ExportJsonShapeTests(ExportBase):
                 "tracks",  # #1921, additive
                 "entry_enforcement",  # #1923, additive
                 "entry_requirements",
+                "staleness_threshold_days",  # #2913, additive
+                "never_stale",
             ],
         )
         self.assertEqual(
@@ -1811,6 +1815,8 @@ class ExportJsonShapeTests(ExportBase):
                 "tracks": [],
                 "entry_enforcement": None,
                 "entry_requirements": [],
+                "staleness_threshold_days": None,
+                "never_stale": False,
             },
         )
         self.assertEqual(data["columns"][1]["is_done"], True)
