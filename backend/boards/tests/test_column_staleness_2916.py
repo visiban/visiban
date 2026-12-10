@@ -31,7 +31,7 @@ from boards.models import (
 )
 from boards.serializers import ColumnSerializer, PublicColumnSerializer
 from boards.services import staleness as st
-from boards.services.setting_changes import AUDITED_BOARD_SETTINGS, encode_column_staleness
+from boards.services.setting_changes import AUDITED_BOARD_SETTINGS, column_staleness_value, encode_column_staleness
 from boards.utils import create_template_columns
 
 R = BoardMembership.Role
@@ -366,6 +366,41 @@ class ExportImportTests(_Fixture):
         cols = {c.name: (c.staleness_threshold_days, c.never_stale) for c in board.columns.all()}
         self.assertEqual(cols, {"Doing": (5, True), "Plain": (None, False)})
 
+    def test_board_stored_at_zero_round_trips(self):
+        # The board API accepts 0 (max-only validator); the resolver uses it
+        # as-is (cutoff = now, so every card is stale at once; the heatmap
+        # floors it to 1 day). Import keeps it instead of refusing the file.
+        Board.objects.filter(pk=self.board.pk).update(staleness_threshold_days=0)
+        data = self._export()
+        self.assertEqual(data["staleness_threshold_days"], 0)
+        resp = self._import(data)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Board.objects.get(pk=resp.data["id"]).staleness_threshold_days, 0)
+
+    def test_board_threshold_null_is_absent_and_false_is_refused(self):
+        data = self._export()
+        data["staleness_threshold_days"] = None
+        resp = self._import(data)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Board.objects.get(pk=resp.data["id"]).staleness_threshold_days, 7)
+        data["staleness_threshold_days"] = False
+        self.assertEqual(self._import(data).status_code, 400)
+
+    def test_import_audits_each_column_with_its_own_staleness(self):
+        Column.objects.filter(pk=self.col.pk).update(staleness_threshold_days=5)
+        Column.objects.create(board=self.board, name="Never", position=1, never_stale=True)
+        Column.objects.create(board=self.board, name="Plain", position=2)
+        resp = self._import(self._export())
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.get(pk=resp.data["id"])
+        rows = {
+            c.name: list(BoardSettingChange.objects.filter(board=board, setting=f"column:{c.uid}:staleness"))
+            for c in board.columns.all()
+        }
+        self.assertEqual([(r.old_value, r.new_value, r.actor_id) for r in rows["Doing"]], [("", "5", self.admin.pk)])
+        self.assertEqual([r.new_value for r in rows["Never"]], [column_staleness_value(board.columns.get(name="Never"))])
+        self.assertEqual(rows["Plain"], [])
+
     def test_file_without_the_keys_gets_defaults(self):
         data = self._export()
         for key in ("staleness_threshold_days", "stale_warning_pct"):
@@ -381,7 +416,8 @@ class ExportImportTests(_Fixture):
 
     def test_invalid_values_are_400(self):
         cases = (
-            ({"staleness_threshold_days": 0}, None, st.MSG_ZERO),
+            ({"staleness_threshold_days": -1}, None, st.MSG_NEGATIVE),
+            ({"staleness_threshold_days": "0"}, None, st.MSG_ZERO),
             ({"staleness_threshold_days": 36501}, None, st.MSG_TOO_MANY),
             ({"stale_warning_pct": 101}, None, "stale_warning_pct"),
             ({}, {"staleness_threshold_days": 1.5}, st.MSG_PART_OF_DAY),
@@ -419,3 +455,19 @@ class TemplateTests(TestCase):
         create_template_columns(board, template)
         cols = {c.name: (c.staleness_threshold_days, c.never_stale) for c in board.columns.all()}
         self.assertEqual(cols, {"A": (9, False), "B": (None, True), "C": (None, False), "D": (None, False), "E": (None, False)})
+
+    def test_template_columns_are_audited_only_with_their_own_staleness(self):
+        owner = User.objects.create_user(username="st2916_t2", password="pass")
+        board = Board.objects.create(name="T2", owner=owner)
+        template = BoardTemplate.objects.create(
+            name="T2", slug="t2-2916", description="d",
+            columns_json=[{"name": "A", "staleness_threshold_days": 9}, {"name": "B", "never_stale": True}, {"name": "D"}],
+        )
+        create_template_columns(board, template, actor=owner)
+        rows = {
+            c.name: list(BoardSettingChange.objects.filter(board=board, setting=f"column:{c.uid}:staleness"))
+            for c in board.columns.all()
+        }
+        self.assertEqual([(r.old_value, r.new_value, r.actor_id) for r in rows["A"]], [("", "9", owner.pk)])
+        self.assertEqual(len(rows["B"]), 1)
+        self.assertEqual(rows["D"], [])

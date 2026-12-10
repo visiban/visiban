@@ -1007,14 +1007,20 @@ def _validate_import_board_settings(data):
         kwargs["health_off_track_cards"] = off_track
     # Staleness (#2913, #2973): carried since 1.3; a file without them keeps
     # the model defaults. The threshold follows the AC-13 rules, as a column
-    # PATCH does, so a file cannot plant 0 or a value past 36500.
+    # PATCH does, except that an int 0 is kept: the board API accepts 0, so
+    # an exported board stored at 0 must import. Past 36500 is refused.
     if data.get("staleness_threshold_days") is not None:
         from ..services.staleness import StalenessDaysError, parse_staleness_days
 
+        raw_days = data["staleness_threshold_days"]
         try:
-            kwargs["staleness_threshold_days"] = parse_staleness_days(
-                data["staleness_threshold_days"], allow_empty=False,
-            )
+            if isinstance(raw_days, int) and not isinstance(raw_days, bool) and raw_days == 0:
+                # The board API accepts 0 (PositiveIntegerField, max-only
+                # validator), so a board stored at 0 must re-import; the
+                # AC-13 "1 day or more" rule is for columns and new input.
+                kwargs["staleness_threshold_days"] = 0
+            else:
+                kwargs["staleness_threshold_days"] = parse_staleness_days(raw_days, allow_empty=False)
         except StalenessDaysError as exc:
             return None, None, f"'staleness_threshold_days': {exc}"
     warn_pct = data.get("stale_warning_pct")
@@ -3344,6 +3350,11 @@ class BoardImportExportMixin:
                 )
                 for i, col in enumerate(col_data)
             ])
+            # #2916: REST create audits a column's initial staleness; bulk_create
+            # bypasses that path, so write the same rows here (no-op when empty).
+            from ..services.setting_changes import record_column_staleness_change
+            for _col in col_objs:
+                record_column_staleness_change(column=_col, actor=request.user, old_value="")
             column_map = {col["name"]: obj for col, obj in zip(col_data, col_objs)}
             # Gated stages (#1102): validated above to be none or 2..cap
             # unique names per column. Imported, like every structure row,

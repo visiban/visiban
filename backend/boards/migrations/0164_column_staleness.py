@@ -5,9 +5,11 @@
 # database default (catalog-only ADD COLUMN on PostgreSQL); never_stale is NOT
 # NULL with a constant database default (false), which on PostgreSQL 11+ is
 # also metadata-only: no table rewrite, the ACCESS EXCLUSIVE lock is held only
-# briefly. No index, no unique and no CHECK is added (the 1..36500 range is
-# enforced by the serializer and the model validators), so the concurrent-build
-# rule does not apply and the migration stays atomic.
+# briefly. No index and no unique is added. PositiveIntegerField does add an
+# inline ``CHECK (staleness_threshold_days >= 0)`` on ADD COLUMN, cheap on the
+# small ``columns`` table and the same as Board.staleness_threshold_days; the
+# 1..36500 range is enforced by the serializer and the model validators, so the
+# concurrent-build rule does not apply and the migration stays atomic.
 #
 # Rolling deploys: old pods INSERT columns without naming either field; NULL
 # and db_default=false keep those INSERTs valid.

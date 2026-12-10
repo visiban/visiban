@@ -911,7 +911,8 @@ class Column(models.Model):
     # behavior with no backfill. Nullable with no default: catalog-only ADD
     # COLUMN, and an older pod's INSERT stores NULL. The only rule that reads
     # these is ``boards.services.staleness``; the API validates them in
-    # ``ColumnSerializer`` (no CHECK constraint, no index).
+    # ``ColumnSerializer`` (PositiveIntegerField adds an inline ``>= 0`` CHECK,
+    # as on Board.staleness_threshold_days; no index).
     staleness_threshold_days = models.PositiveIntegerField(
         null=True, blank=True, default=None,
         validators=[MinValueValidator(1), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],

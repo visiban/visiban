@@ -459,7 +459,7 @@ class BoardViewSet(
             # ever runs) — resolve_board_template() just looks up the row to
             # apply, defaulting the omitted/blank case to simple_kanban (#1115).
             template = resolve_board_template(serializer.validated_data.get("template", ""))
-            create_template_columns(board, template)
+            create_template_columns(board, template, actor=self.request.user)
             # #2584: a create body can set the audited toggles too. After the
             # template (#2891): a template with stage tracks turns Dimensions
             # back on, so the history records the board's real initial state.

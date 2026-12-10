@@ -30,6 +30,8 @@
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
+  "staleness_threshold_days": 7,
+  "stale_warning_pct": 50,
   "columns": [
     {
       "name": "Submitted",
@@ -43,7 +45,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     },
     {
       "name": "Under Review",
@@ -57,7 +61,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     },
     {
       "name": "Needs Clarification",
@@ -71,7 +77,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     },
     {
       "name": "Approved",
@@ -85,7 +93,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     },
     {
       "name": "Denied",
@@ -99,7 +109,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     },
     {
       "name": "Closed",
@@ -113,7 +125,9 @@
       "sub_columns": [],
       "tracks": [],
       "entry_enforcement": null,
-      "entry_requirements": []
+      "entry_requirements": [],
+      "staleness_threshold_days": null,
+      "never_stale": false
     }
   ],
   "swimlanes": [

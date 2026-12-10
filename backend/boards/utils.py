@@ -28,7 +28,7 @@ def resolve_board_template(template_slug):
     return BoardTemplate.objects.filter(slug=slug, is_active=True).first()
 
 
-def create_template_columns(board, template):
+def create_template_columns(board, template, actor=None):
     """Create Column rows on *board* from *template*.columns_json.
 
     No-ops when *template* is None or has no columns (the "blank" template,
@@ -76,6 +76,13 @@ def create_template_columns(board, template):
         )
         for i, col in enumerate(template.columns_json)
     ])
+    # #2916: bulk_create bypasses the REST create audit row; write it for a
+    # column that starts with its own staleness. Skipped without an actor
+    # (the history needs one); both product callers pass the creating user.
+    if actor is not None:
+        from .services.setting_changes import record_column_staleness_change
+        for column in columns:
+            record_column_staleness_change(column=column, actor=actor, old_value="")
     _create_template_stages(board, template.columns_json, columns)
 
 

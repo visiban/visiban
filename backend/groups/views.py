@@ -1581,7 +1581,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             # copy and never set is_done on any column — #1115).
             from boards.utils import create_template_columns, resolve_board_template
             template = resolve_board_template(serializer.validated_data.get("template", ""))
-            create_template_columns(board, template)
+            create_template_columns(board, template, actor=request.user)
 
             Swimlane.objects.create(board=board, name=swimlane_name, position=0, color="#6B7280")
 
