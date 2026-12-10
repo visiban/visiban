@@ -2918,10 +2918,25 @@ def _block_intervals_in_progress(flow, in_progress):
     """``{card id: [(begin, end)]}``: each block clipped to the card's age window (#2765).
 
     The one query ``_blocked_seconds_in_progress`` sums; the drawer's
-    per-sub-column blocked time reads the same intervals.
+    per-sub-column blocked time reads the same intervals. Read once per flow
+    (#3019): WIP age and Needs attention ask for the same cards in progress, so
+    the overview's second section reads no rows and charges none against the
+    request's size limit. A card's window depends only on the card, so a
+    later call reads only the cards no earlier call asked for.
     """
     if not in_progress:
         return {}
+    asked, known = flow.memo.get("age_block_intervals", (frozenset(), {}))
+    unread = [card for card in in_progress if card.id not in asked]
+    if unread:
+        known = {**known, **_read_block_intervals_in_progress(flow, unread)}
+        asked = asked | {card.id for card in unread}
+        flow.memo["age_block_intervals"] = (asked, known)
+    return {card.id: known[card.id] for card in in_progress if card.id in known}
+
+
+def _read_block_intervals_in_progress(flow, in_progress):
+    """The query behind ``_block_intervals_in_progress``, for cards it has not read yet."""
     starts = {card.id: aging_start(card) for card in in_progress}
     oldest = min(starts.values())
     intervals: dict[int, list] = {}
@@ -3069,7 +3084,12 @@ def needs_attention(flow, flow_range, *, stalled_days):
         if clock_start is not None and unmoved_days is not None and unmoved_days > stalled_days:
             reasons.append("stalled")
         if reasons:
-            entries.append((card, age_days, unmoved_days, reasons))
+            entries.append((card, start, age_days, unmoved_days, reasons))
+    # Blocked days beside age (#3019): the WIP age samples' rule and query, so a
+    # card reads the same figure on both. Only for a card with an age; reported
+    # beside it, never subtracted, and no reason or percentile reads it.
+    blocked_seconds = _blocked_seconds_in_progress(flow, [e[0] for e in entries if e[1] is not None])
+    entries = [(card, age_days, unmoved_days, reasons) for card, _start, age_days, unmoved_days, reasons in entries]
     entries.sort(key=lambda e: (e[1] is None, -(e[1] or 0.0), e[2] is None, -(e[2] or 0.0), e[0].id))
     return {
         "definition": DEFINITIONS["needs_attention"],
@@ -3081,6 +3101,10 @@ def needs_attention(flow, flow_range, *, stalled_days):
                 "column_uid": card.column_uid,
                 "swimlane_id": card.swimlane_id,
                 "age_days": age_days,
+                # Additive (#3019): null exactly when ``age_days`` is.
+                "blocked_days": (
+                    blocked_seconds.get(card.id, 0.0) / SECONDS_PER_DAY if age_days is not None else None
+                ),
                 "unmoved_days": unmoved_days,
                 "reasons": reasons,
                 "block_reason": _attention_block_reason(card, reasons),

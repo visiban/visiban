@@ -45,6 +45,28 @@ describe('Needs attention (#2263)', () => {
     expect(within(rows[0]).getByLabelText('12 days old')).toBeInTheDocument()
   })
 
+  it('shows blocked days beside the age only when there are any (#3019)', () => {
+    renderIt([
+      item(1, { age_days: 62, blocked_days: 41, reasons: ['blocked', 'past_p85'] }),
+      item(2, { age_days: 30, blocked_days: 0 }),
+      item(3, { age_days: 25 }),
+      item(4, { age_days: null, blocked_days: null, unmoved_days: 9, reasons: ['blocked', 'stalled'] }),
+      item(5, { age_days: 12, blocked_days: 0.01 }),
+    ])
+    const rows = screen.getAllByRole('listitem')
+    const tiny = within(rows[4]).getByLabelText('12 days old, under 0.1 days blocked')
+    expect(within(tiny).getByText('<0.1d blocked')).toBeInTheDocument()
+    const figure = within(rows[0]).getByLabelText('62 days old, 41 days blocked')
+    // The age keeps the status color; blocked days sit under it in neutral text.
+    expect(within(figure).getByText('62.0d')).toHaveClass('text-danger')
+    expect(within(figure).getByText('41.0d blocked')).toHaveClass('text-fg-secondary')
+    // Never blocked, or a response that predates the field: the age alone.
+    expect(within(rows[1]).getByLabelText('30 days old')).toHaveTextContent(/^30\.0d$/)
+    expect(within(rows[2]).getByLabelText('25 days old')).toHaveTextContent(/^25\.0d$/)
+    // No age, no blocked days beside it: the days without movement, as before.
+    expect(within(rows[3]).getByLabelText('9 days without movement')).toHaveTextContent(/^9\.0d$/)
+  })
+
   it('names the block reason after "blocked", last, truncated with the full line in the title (#2281)', () => {
     renderIt([
       item(1, { reasons: ['blocked', 'past_p85'], block_reason: 'waiting on legal, security' }),

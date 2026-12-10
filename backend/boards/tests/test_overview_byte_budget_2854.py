@@ -121,7 +121,7 @@ class OverviewByteBudgetTests(EndpointFixture):
         payload = self.real["needs_attention"](flow, flow_range, stalled_days=stalled_days)
         payload["items"] = [
             {"card_uid": uid, "column_uid": self.doing.uid, "swimlane_id": self.lane.pk, "age_days": WIDE,
-             "unmoved_days": WIDE, "reasons": ["blocked", "past_p85", "stalled"], "block_reason": EMOJI * 255}
+             "unmoved_days": WIDE, "blocked_days": WIDE, "reasons": ["blocked", "past_p85", "stalled"], "block_reason": EMOJI * 255}
             for uid in self.uids
         ]
         return payload

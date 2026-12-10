@@ -339,3 +339,4 @@ Analytics structure, charts, summary tables and timeline/history rendering.
 - **Analytics / split-panel scroll layout** — A pinned section above a scrolling list uses an `overflow-hidden` flex column, never outer `overflow-auto`. → `frontend/ui-conventions/analytics-and-history.md`
 - **System event visual treatment in timeline views** — Timeline dot and border treatment per event type in `ActivityTabPanel` and `MovementHistoryView`. → `frontend/ui-conventions/analytics-and-history.md`
 - **Charts (#448, #2028)** — Charts are hand-rolled SVG on `components/Common/Chart.tsx`; no chart library. → `frontend/ui-conventions/analytics-and-history.md`
+- **Blocked days beside age (#3019)** — A secondary qualifier is neutral and under the value; status color stays on the age; "N days blocked" vs "blocked now". → `frontend/ui-conventions/analytics-and-history.md`

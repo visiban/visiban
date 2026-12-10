@@ -474,6 +474,21 @@ describe('the column drawer (#2262)', () => {
     expect(within(oldest).getByText(`Unassigned · ${lane} · Blocked now`)).toBeInTheDocument()
   })
 
+  it('shows blocked days beside the age of the oldest card and each row, only when there are any (#3019)', () => {
+    const [first, second, third, ...others] = selection.cards
+    const pick = {
+      ...selection,
+      cards: [{ ...first, days: 62, blockedDays: 41 }, { ...second, days: 30, blockedDays: 2.5 }, { ...third, days: 20, blockedDays: 0 }, ...others],
+    }
+    render(<FlowDrillDrawer boardId={1} selection={pick} cards={new Map(cards.map((c) => [c.uid, c]))} onChange={() => {}} onClose={() => {}} />)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('region', { name: 'Oldest card' })).toHaveTextContent('62.0d, 41.0d blocked')
+    const rows = within(within(dialog).getByRole('region', { name: 'Other cards, oldest first' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('30.0d, 2.5d blocked')
+    expect(rows[1]).toHaveTextContent('20.0d')
+    expect(rows[1]).not.toHaveTextContent('blocked')
+  })
+
   it('leaves no dangling separator when the oldest card is not in the directory', () => {
     const unblocked = { ...selection, cards: [{ ...selection.cards[0], blocked: false }] }
     render(<FlowDrillDrawer boardId={1} selection={unblocked} cards={new Map()} onChange={() => {}} onClose={() => {}} />)

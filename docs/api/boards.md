@@ -1041,7 +1041,7 @@ The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](#get-apiv1boardsi
   "items": [
     {
       "card_uid": "3a9f1c2d7e4b8a05", "column_uid": "col0000001", "swimlane_id": 3,
-      "age_days": 15.4, "unmoved_days": 9.2, "reasons": ["blocked", "past_p85", "stalled"],
+      "age_days": 15.4, "blocked_days": 6.1, "unmoved_days": 9.2, "reasons": ["blocked", "past_p85", "stalled"],
       "block_reason": "waiting on security review"
     }
   ],
@@ -1052,6 +1052,7 @@ The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](#get-apiv1boardsi
 - Each card not archived and not in a done column appears once, with every reason that applies, in this order: `blocked` (manually or by a relation), `past_p85` (in progress, and its age is greater than `cycle_time_percentiles.p85`; never when that is `null`), `stalled` (its last movement of any kind is more than `stalled_threshold_days` ago, the board's `staleness_threshold_days`; a [planned child](../features/child-cards.md#planned-children) is never `stalled`, and a released one counts from the later of its last movement and its release, *new in 1.3*, #2554).
 - `block_reason` (*added in 1.3, #2281*) is the text of the card's manual block, trimmed of surrounding whitespace, when `reasons` includes `blocked`. It is `null` when the card is not blocked, when it is blocked only by a relation (which has no text), and when its block has no reason or only whitespace; it is never an empty string. It is free text a board member wrote, so render it as text, never as HTML.
 - `age_days` is `null` for a card that is not in progress, such as one that has not left its first column or has incomplete history. `unmoved_days` counts from the card's last movement, or from its `created_at` when it has none, so it is never `null` and an old card with no history can be `stalled`. For a released planned child it counts from its release when that is later than its last movement (*new in 1.3*, #2554).
+- `blocked_days` (*added in 1.3, #3019*) is the card's manual blocked time since its age started, the same figure as its `metrics/wip-age/` sample's `blocked_days`: every block is summed (a card blocked, unblocked and blocked again counts each block), an open block runs to now, and no time in a done column falls in the age window. It is reported beside `age_days` and never subtracted from it; no reason, percentile or sort order reads it. It is `null` exactly when `age_days` is `null`, and `0` for a card in progress that was never blocked. `metrics/overview/` reads the block rows once for its `wip_age` and `attention` sections, so the field adds no query there; `metrics/attention/` on its own makes one query for it.
 - Items run oldest first by `age_days`, then by `unmoved_days`, `null` `age_days` last, then by card.
 
 It differs from the `stalled_cards` list on the analytics endpoint in two ways: a movement dated in the future is ignored, and a card is judged by the column it is in now, so a card whose last movement went into a done column but that is no longer in one is still listed. A card with no movement is judged the same way in both, from its creation date.

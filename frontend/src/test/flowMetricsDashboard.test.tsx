@@ -15,7 +15,7 @@ import AnalyticsOverview from '../components/Board/flowMetrics/AnalyticsOverview
 import { useAnalyticsFilters } from '../components/Board/flowMetrics/useAnalyticsFilters'
 import {
   PERCENTILE_APPEARS_AT, bottleneckSentence, columnsOverLimit, dayUnit, formatDays, shareOfCycle, shareOfCyclePhrase,
-  ageMarkColor, ageMarkLabel, cumulativeFlowSummary, cycleTimeSummary, excludedNote, percentileLines, sparseNote, throughputSummary, wipAgeSummary,
+  ageMarkColor, ageMarkLabel, cumulativeFlowSummary, formatAgeWithBlocked, cycleTimeSummary, excludedNote, percentileLines, sparseNote, throughputSummary, wipAgeSummary,
 } from '../components/Board/flowMetrics/flowFormat'
 import type {
   FlowAttention, FlowBlocked, FlowCard, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowThroughput, FlowWipAge,
@@ -546,7 +546,7 @@ describe('the panels', () => {
     await renderLoaded()
     const panel = screen.getByTestId('flow-wip-age')
     expect(panel.querySelector('[data-blocked="true"] rect')).not.toBeNull()
-    const dot = within(panel).getByRole('button', { name: 'Fix the login, 15.4 days in progress, beyond 95th percentile, blocked' })
+    const dot = within(panel).getByRole('button', { name: 'Fix the login, 15.4 days in progress, 1.5 days blocked, beyond 95th percentile, blocked now' })
     expect(dot).toHaveAttribute('tabindex', '0')
     expect(panel).toHaveTextContent('Squares are blocked cards.')
     expect(panel).toHaveTextContent('Ringed cards are past the 85th percentile.')
@@ -951,10 +951,31 @@ describe('flow summaries', () => {
 
   it('names a mark by its zone', () => {
     const sample = age.samples[0]
-    expect(ageMarkLabel({ ...sample, is_blocked: false, value_days: 9 }, 'T', age.cycle_time_percentiles))
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0, value_days: 9 }, 'T', age.cycle_time_percentiles))
       .toBe('T, 9.0 days in progress, beyond 85th percentile')
-    expect(ageMarkLabel({ ...sample, is_blocked: false, value_days: 1 }, 'T', age.cycle_time_percentiles))
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0, value_days: 1 }, 'T', age.cycle_time_percentiles))
       .toBe('T, 1.0 day in progress')
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0.01, value_days: 1 }, 'T', age.cycle_time_percentiles))
+      .toBe('T, 1.0 day in progress, under 0.1 days blocked')
+  })
+
+  it('names the blocked days beside the age, and blocked now apart from them (#3019)', () => {
+    const sample = age.samples[0]
+    const zones = { p50: null, p85: null, p95: null }
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 41, value_days: 62 }, 'T', zones))
+      .toBe('T, 62.0 days in progress, 41.0 days blocked')
+    expect(ageMarkLabel({ ...sample, is_blocked: true, blocked_days: 1, value_days: 3 }, 'T', zones))
+      .toBe('T, 3.0 days in progress, 1.0 day blocked, blocked now')
+    expect(ageMarkLabel({ ...sample, is_blocked: false, blocked_days: 0, value_days: 3 }, 'T', zones))
+      .toBe('T, 3.0 days in progress')
+  })
+
+  it('formats an age with its blocked days only when there are any (#3019)', () => {
+    expect(formatAgeWithBlocked(62, 41)).toBe('62.0d, 41.0d blocked')
+    expect(formatAgeWithBlocked(62, 0.01)).toBe('62.0d, <0.1d blocked')
+    expect(formatAgeWithBlocked(62, 0)).toBe('62.0d')
+    expect(formatAgeWithBlocked(62, null)).toBe('62.0d')
+    expect(formatAgeWithBlocked(62, undefined)).toBe('62.0d')
   })
 })
 

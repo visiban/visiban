@@ -3411,6 +3411,11 @@ export interface FlowAttentionItem {
   swimlane_id: number;
   /** Null when the card is not in progress. */
   age_days: number | null;
+  /**
+   * Days blocked since the age clock started, the WIP age sample's `blocked_days` (#3019). Shown beside
+   * the age, never subtracted. Null exactly when `age_days` is null; optional for an API older than #3019.
+   */
+  blocked_days?: number | null;
   /** Never null from the server now (a card with no movement counts from its creation date); kept `number | null` for compatibility. */
   unmoved_days: number | null;
   /** Never empty, in the order blocked, past_p85, stalled. */

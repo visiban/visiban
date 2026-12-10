@@ -1695,6 +1695,14 @@ _ATTENTION_RESPONSE = inline_serializer(
                 "age_days": serializers.FloatField(
                     allow_null=True, help_text="Days in progress; null when the card is not in progress.",
                 ),
+                "blocked_days": serializers.FloatField(
+                    allow_null=True,
+                    help_text=(
+                        "Days the card spent blocked since its age clock started, the WIP age sample's "
+                        "blocked_days rule (#3019). Reported beside age_days, never subtracted. Null exactly "
+                        "when age_days is null; 0 for a card in progress that was never blocked."
+                    ),
+                ),
                 "unmoved_days": serializers.FloatField(
                     allow_null=True, help_text="Days since the card last moved, or since it was created when it has no movement.",
                 ),

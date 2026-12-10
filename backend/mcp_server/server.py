@@ -538,7 +538,7 @@ def build_mcp_server():
             "in progress longer than the cycle-time p85 of the last window_days (1-365; omit it, or send null, for 90) or of from_date/to_date "
             "(YYYY-MM-DD, at most 366 days; not with window_days), or stalled "
             "(not moved for longer than the board's staleness threshold). Optionally cut to one swimlane_id and/or "
-            "one label_id. items carry card_uid, column_uid, age_days, unmoved_days, reasons and block_reason, "
+            "one label_id. items carry card_uid, column_uid, age_days, blocked_days (null when age_days is), unmoved_days, reasons and block_reason, "
             "in progress first by age; cards names each listed card (id, title, swimlane, assignee username). "
             "At most limit items (1-100, default 100); items_total and sampled say if more. Equals the REST "
             "metrics/attention response for the same days and filters. Any board role; requires mcp:read."
