@@ -301,7 +301,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
 
         actor_id = self.request.user.id
         columns = (
-            Column.objects.filter(pk__in=column_ids, board_id=board_id)
+            Column.objects.filter(pk__in=column_ids, board_id=board_id).select_related("board")
             .prefetch_related("sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch())
             .order_by("position", "pk")
         )

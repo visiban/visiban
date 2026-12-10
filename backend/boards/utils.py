@@ -28,7 +28,7 @@ def resolve_board_template(template_slug):
     return BoardTemplate.objects.filter(slug=slug, is_active=True).first()
 
 
-def create_template_columns(board, template):
+def create_template_columns(board, template, actor=None):
     """Create Column rows on *board* from *template*.columns_json.
 
     No-ops when *template* is None or has no columns (the "blank" template,
@@ -69,9 +69,20 @@ def create_template_columns(board, template):
             # raising validator: a malformed provider-supplied policy yields
             # a column with no policy rather than a failed board creation.
             policy=policy_or_none(col.get("policy")),
+            # Per-column staleness (#2913). Same defensive rule as policy: a
+            # malformed value yields the board default, not a failed create.
+            staleness_threshold_days=staleness_days_or_none(col.get("staleness_threshold_days")),
+            never_stale=col.get("never_stale") is True,
         )
         for i, col in enumerate(template.columns_json)
     ])
+    # #2916: bulk_create bypasses the REST create audit row; write it for a
+    # column that starts with its own staleness. Skipped without an actor
+    # (the history needs one); both product callers pass the creating user.
+    if actor is not None:
+        from .services.setting_changes import record_column_staleness_change
+        for column in columns:
+            record_column_staleness_change(column=column, actor=actor, old_value="")
     _create_template_stages(board, template.columns_json, columns)
 
 
@@ -344,3 +355,17 @@ def notify_new_mentions(card, actor, old_text: str, new_text: str) -> None:
             Card.objects.filter(pk=fresh_card.pk).update(
                 mentioned_user_ids=list(already_notified | created_ids)
             )
+
+
+def staleness_days_or_none(value):
+    """A template column's ``staleness_threshold_days``, or None when invalid (#2913).
+
+    Template data comes from providers, so a bad value falls back to the board
+    default rather than failing board creation (see ``policy_or_none``).
+    """
+    from .services.staleness import StalenessDaysError, parse_staleness_days
+
+    try:
+        return parse_staleness_days(value, allow_empty=True)
+    except StalenessDaysError:
+        return None

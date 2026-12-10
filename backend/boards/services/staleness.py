@@ -1,0 +1,228 @@
+"""The one staleness rule: how many days a card may sit in a column (#2913).
+
+Every consumer of "is this card stale" reads its threshold from here, so a
+column's own days, its never-stale switch and the board default can never be
+combined differently in two places. Two views of the same rule:
+
+* :func:`column_stale_days` ignores ``is_done``. It is what the public API's
+  ``is_stale`` uses, which has deliberately ignored done columns since #1845
+  (changing that would change a public value for Done-column cards).
+* :func:`effective_stale_threshold` returns ``None`` for a done column. The UI,
+  the stale digest, board health, Needs attention and the heatmap use it,
+  since a finished card is not "stuck".
+
+:class:`StaleRule` turns the per-column rule into cutoffs computed against one
+``now``, and gives the same answer as a SQL expression and in Python (a
+parity test pins the two together).
+
+Every function raises ``ValueError`` when called without a column (#1075): a
+missing column must never silently fall back to "use the board default".
+"""
+
+import datetime
+import re
+
+from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
+from django.db.models.lookups import LessThan
+
+# ``staleness_source`` values. Part of the public API and frozen at GA
+# (#2913 AC-5): add values, never rename or remove one.
+SOURCE_DONE = "done"
+SOURCE_NEVER = "never"
+SOURCE_COLUMN = "column"
+SOURCE_BOARD = "board"
+STALENESS_SOURCES = (SOURCE_BOARD, SOURCE_COLUMN, SOURCE_NEVER, SOURCE_DONE)
+
+
+# The validation messages (#2913 AC-13). The column PATCH, the board import and
+# the settings UI (MR-D) all return these exact strings, so a user sees the
+# same words whichever path rejected the value.
+MAX_DAYS = 36500  # == models.MAX_STALENESS_THRESHOLD_DAYS; asserted in tests.
+MSG_REQUIRED = "Enter a number of days."
+MSG_ZERO = "Enter 1 day or more."
+MSG_NEGATIVE = "Days can't be negative. Enter 1 day or more."
+MSG_TOO_MANY = f"Enter {MAX_DAYS} days or fewer."
+MSG_NOT_A_NUMBER = "Enter whole days as a number, like 14."
+MSG_PART_OF_DAY = "Enter whole days. Part of a day isn't allowed."
+
+_INTEGER = re.compile(r"[+-]?\d+", re.ASCII)
+_DECIMAL = re.compile(r"[+-]?(\d+\.\d*|\.\d+)", re.ASCII)
+
+
+class StalenessDaysError(ValueError):
+    """A staleness threshold that breaks an AC-13 rule; ``str()`` is the message."""
+
+
+def parse_staleness_days(value, *, allow_empty):
+    """Return ``value`` as whole days (1..36500), or ``None`` for empty.
+
+    Accepts an int or a numeric string; surrounding spaces are ignored.
+    ``None``, ``""`` and all-spaces are empty: ``None`` when ``allow_empty``
+    (a column following the board default), else :data:`MSG_REQUIRED` (a
+    board must have a number). Raises :class:`StalenessDaysError` otherwise,
+    checking in this order: empty, words, part of a day, negative, zero, too
+    many. ``True``/``False`` are words, not 1/0.
+    """
+    if isinstance(value, str):
+        value = value.strip()
+    if value is None or value == "":
+        if allow_empty:
+            return None
+        raise StalenessDaysError(MSG_REQUIRED)
+    if isinstance(value, bool):
+        raise StalenessDaysError(MSG_NOT_A_NUMBER)
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            raise StalenessDaysError(MSG_NOT_A_NUMBER)
+        if not value.is_integer():
+            raise StalenessDaysError(MSG_PART_OF_DAY)
+        value = int(value)
+    elif isinstance(value, str):
+        if _INTEGER.fullmatch(value):
+            # Decide on the digit count before int(): Python refuses to
+            # convert more than 4300 digits (a plain ValueError, so a 500),
+            # and any value past five significant digits is out of range.
+            if len(value.lstrip("+-").lstrip("0")) > len(str(MAX_DAYS)):
+                raise StalenessDaysError(MSG_NEGATIVE if value.startswith("-") else MSG_TOO_MANY)
+            value = int(value)
+        elif _DECIMAL.fullmatch(value):
+            number = float(value)
+            if not number.is_integer():
+                raise StalenessDaysError(MSG_PART_OF_DAY)
+            value = int(number)
+        else:
+            raise StalenessDaysError(MSG_NOT_A_NUMBER)
+    elif not isinstance(value, int):
+        raise StalenessDaysError(MSG_NOT_A_NUMBER)
+    if value < 0:
+        raise StalenessDaysError(MSG_NEGATIVE)
+    if value == 0:
+        raise StalenessDaysError(MSG_ZERO)
+    if value > MAX_DAYS:
+        raise StalenessDaysError(MSG_TOO_MANY)
+    return value
+
+
+def _require_column(column):
+    if column is None:
+        raise ValueError("A column is required to resolve its staleness threshold.")
+
+
+def column_stale_days(column):
+    """Days before a card in ``column`` is stale, or ``None`` for never.
+
+    ``never_stale`` wins, then the column's own days, then the board's
+    ``staleness_threshold_days``. Ignores ``is_done`` (see the module doc).
+    Reads ``column.board`` only when the column has no days of its own, so
+    callers rendering many columns should have the board cached on them.
+    """
+    _require_column(column)
+    if column.never_stale:
+        return None
+    if column.staleness_threshold_days is not None:
+        return column.staleness_threshold_days
+    return column.board.staleness_threshold_days
+
+
+def effective_stale_threshold(column):
+    """As :func:`column_stale_days`, but ``None`` for a done column."""
+    _require_column(column)
+    if column.is_done:
+        return None
+    return column_stale_days(column)
+
+
+def staleness_source(column):
+    """Which rule decides ``column``'s threshold: done, never, column or board.
+
+    Checked in that order, so a done column that also has days or
+    ``never_stale`` stored reads ``done`` (the stored values apply again if it
+    stops being done).
+    """
+    _require_column(column)
+    if column.is_done:
+        return SOURCE_DONE
+    if column.never_stale:
+        return SOURCE_NEVER
+    if column.staleness_threshold_days is not None:
+        return SOURCE_COLUMN
+    return SOURCE_BOARD
+
+
+class StaleRule:
+    """Per-column stale cutoffs for one board, all computed from one ``now``.
+
+    A card is stale when the moment its age counts from (its "clock") is
+    before its column's cutoff. A column with no threshold has cutoff
+    ``None`` and its cards are never stale. The SQL form uses one literal
+    cutoff per column (no interval arithmetic in the database), so the SQL and
+    Python answers cannot drift apart on time zones or rounding.
+
+    Which moment is the clock (last move, column entry, a planned child's
+    release) is the caller's choice; this class only owns the threshold.
+    """
+
+    def __init__(self, *, cutoffs, default_cutoff):
+        # column id -> aware datetime, or None for "never stale".
+        self.cutoffs = cutoffs
+        # For a card whose column is not on the board the rule was built for.
+        # Never reached for a card on that board; the board default keeps the
+        # answer the pre-#2913 rule gave rather than inventing a new one.
+        self.default_cutoff = default_cutoff
+
+    @classmethod
+    def for_board(cls, board, now, *, columns=None, skip_done=False):
+        """Build the rule for ``board`` at ``now``.
+
+        ``skip_done=False`` follows :func:`column_stale_days` (the API's
+        ``is_stale``); ``skip_done=True`` follows
+        :func:`effective_stale_threshold` (done columns are never stale).
+        ``columns`` may pass the board's columns already loaded; otherwise one
+        query reads them.
+        """
+        if board is None:
+            raise ValueError("A board is required to build a StaleRule.")
+        if columns is None:
+            columns = list(board.columns.all())
+        resolve = effective_stale_threshold if skip_done else column_stale_days
+        cutoffs = {}
+        for column in columns:
+            # The board instance we were given, so no column re-reads it.
+            column.board = board
+            days = resolve(column)
+            cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
+        default_cutoff = now - datetime.timedelta(days=board.staleness_threshold_days)
+        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff)
+
+    def cutoff_for(self, column_id):
+        """The cutoff for a card in ``column_id`` (``None``: never stale)."""
+        return self.cutoffs.get(column_id, self.default_cutoff)
+
+    def cutoff_expression(self, column_field="column_id"):
+        """SQL ``CASE`` giving each row's cutoff from its column id."""
+        whens = [
+            When(**{column_field: column_id}, then=Value(cutoff, output_field=DateTimeField()))
+            for column_id, cutoff in self.cutoffs.items()
+        ]
+        default = Value(self.default_cutoff, output_field=DateTimeField())
+        if not whens:
+            return default
+        return Case(*whens, default=default, output_field=DateTimeField())
+
+    def is_stale_expression(self, clock, column_field="column_id"):
+        """SQL boolean: the row's ``clock`` is before its column's cutoff.
+
+        ``clock`` is a field name or expression. A NULL clock or a NULL
+        cutoff (never stale) compares NULL, which ``CASE`` treats as false.
+        """
+        clock_expr = F(clock) if isinstance(clock, str) else clock
+        return Case(
+            When(LessThan(clock_expr, self.cutoff_expression(column_field)), then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        )
+
+    def is_stale(self, card, clock):
+        """Python twin of :meth:`is_stale_expression` for one card."""
+        cutoff = self.cutoff_for(card.column_id)
+        return cutoff is not None and clock is not None and clock < cutoff

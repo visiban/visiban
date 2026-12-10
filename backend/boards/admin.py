@@ -768,6 +768,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             Column.objects.filter(pk=obj.pk).values_list("name", "board_id").first()
             if change else None
         ) or (None, None)
+        # The staleness setting before this write (#2913 AC-6), read under the
+        # column lock like the name above; an add is audited against the
+        # board default, as on the REST create.
+        from .services.setting_changes import encode_column_staleness
+
+        stored_staleness = (
+            Column.objects.filter(pk=obj.pk).values_list("never_stale", "staleness_threshold_days").first()
+            if change else None
+        )
+        old_staleness = (
+            encode_column_staleness(never_stale=stored_staleness[0], days=stored_staleness[1])
+            if stored_staleness else ""
+        )
         # is_done and position bucket a child in its parent's rollup (#2500):
         # the board's column state before this write, under the board lock,
         # diffed after it as ColumnViewSet.perform_update and reorder do. On an
@@ -800,6 +813,17 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             # path (#2500 diffs both boards' rollups for it).
             planned_children.clear_for_deleted_column(obj, actor=request.user, detach=True)
         super().save_model(request, obj, form, change)
+        # As ColumnViewSet.perform_update (#2913 AC-4 k, AC-6): one audit row
+        # when the staleness setting changed, then recompute auto health.
+        from .services.setting_changes import record_column_staleness_change
+
+        if record_column_staleness_change(column=obj, actor=request.user, old_value=old_staleness) is not None:
+            from .services.health_compute import recompute_after_column_staleness_change
+
+            recompute_after_column_staleness_change(obj.board)
+            if old_board is not None:
+                # Re-pointed: the board it left no longer has these cards.
+                recompute_after_column_staleness_change(old_board)
         if obj.is_done and not was_done:
             # As ColumnViewSet.perform_update: a done column cannot be the
             # commitment point, so marking it done is a recorded loss (#2968).

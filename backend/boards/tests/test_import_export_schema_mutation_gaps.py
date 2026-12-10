@@ -30,6 +30,7 @@ _EXPORT_KEYS = [
     # #2761
     "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset", "health_status",
     "health_status_note", "health_review_days", "health_auto_enabled", "health_off_track_cards",
+    "staleness_threshold_days", "stale_warning_pct",  # #2913
     "columns", "swimlanes",
     "labels",
     "custom_fields", "swimlane_custom_fields", "field_sets", "computed_values", "cards", "deleted_card_history",

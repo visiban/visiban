@@ -22,7 +22,9 @@ from .. import broadcast as _broadcast
 from ..models import Board, BoardMembership, Card, Column
 from ..permissions import SITE_ADMIN
 from ..serializers import ColumnSerializer, entry_requirements_prefetch as _entry_requirements_prefetch
-from ..services.setting_changes import record_commitment_column_lost
+from ..services.setting_changes import (
+    column_staleness_value, record_column_staleness_change, record_commitment_column_lost,
+)
 from ..services.card_links import (
     announce_cards_removal, announce_child_board_shown_changed, announce_column_rollup_changed,
     column_rollup_state, CHILD_COLUMN_SHOWN_FIELDS,
@@ -71,7 +73,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         # sub_columns / tracks (#1102, #1921) are nested on ColumnSerializer.
-        return Column.objects.filter(board=self._board()).prefetch_related(
+        # select_related("board"): the staleness fields (#2913) fall back to
+        # the board's threshold, so each column reads its board.
+        return Column.objects.filter(board=self._board()).select_related("board").prefetch_related(
             "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch(),
         )
 
@@ -110,6 +114,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 _max = board.columns.aggregate(m=Max("position"))["m"]
                 max_pos = 0 if _max is None else _max + 1
                 column = serializer.save(board=board, position=max_pos)
+                # A column created with its own staleness setting is audited
+                # against the board default, as an added lane is (#2913 AC-6).
+                record_column_staleness_change(column=column, actor=self.request.user, old_value="")
                 prefetch_related_objects([column], "sub_columns", "stage_tracks__field_definition", _entry_requirements_prefetch())
                 column_data = ColumnSerializer(column).data
                 board_id = board.id
@@ -162,7 +169,19 @@ class ColumnViewSet(viewsets.ModelViewSet):
                     column_rollup_state(board) if "is_done" in serializer.validated_data else None
                 )
                 shown_before = {f: getattr(serializer.instance, f) for f in CHILD_COLUMN_SHOWN_FIELDS}
+                # Read from the locked, reloaded row (#2913 AC-6), not the body.
+                old_staleness = column_staleness_value(serializer.instance)
                 column = serializer.save()
+                # One audit row when the encoded setting changed; on an
+                # auto-health board the stored health answered to the old
+                # threshold, so recompute it (AC-4 k), as
+                # apply_auto_health_change does for the board value.
+                if record_column_staleness_change(
+                    column=column, actor=self.request.user, old_value=old_staleness,
+                ) is not None:
+                    from ..services.health_compute import recompute_after_column_staleness_change
+
+                    recompute_after_column_staleness_change(board)
                 # A done column cannot be the commitment point, so marking it
                 # done makes the stored uid read as unset (#2968).
                 if column.is_done and not was_done:

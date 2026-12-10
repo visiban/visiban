@@ -84,8 +84,9 @@ class BoardTemplateSerializer(serializers.ModelSerializer):
         child=serializers.DictField(),
         help_text=(
             "Ordered list of column dicts: [{name, color, position}]. A column "
-            "may also carry optional sub_columns (a list of names) and tracks "
-            "(a list of dimension field names)."
+            "may also carry optional sub_columns (a list of names), tracks "
+            "(a list of dimension field names), staleness_threshold_days "
+            "(1-36500, or null for the board default) and never_stale (boolean)."
         ),
     )
 
@@ -561,6 +562,40 @@ class ColumnEntryRequirementSerializer(serializers.ModelSerializer):
         return format_operand(obj.operand)
 
 
+@extend_schema_field({"type": "integer", "minimum": 1, "maximum": 36500, "nullable": True})
+class StalenessDaysField(serializers.Field):
+    """Whole days, 1..36500, with the #2913 AC-13 messages (#2916).
+
+    A plain ``IntegerField`` would answer "A valid integer is required." for
+    "1.5" and would turn "" into a 400 or a 500 depending on the path; the
+    settings UI shows these exact strings, so the server returns them too.
+    ``""`` and all-spaces are null, as an empty input means "use the board
+    default".
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # DRF short-circuits "" to a "may not be blank"/"null" error before
+        # to_internal_value; an empty input here means the board default.
+        self.allow_null = True
+
+    def validate_empty_values(self, data):
+        if isinstance(data, str) and not data.strip():
+            return (True, None)
+        return super().validate_empty_values(data)
+
+    def to_internal_value(self, data):
+        from .services.staleness import StalenessDaysError, parse_staleness_days
+
+        try:
+            return parse_staleness_days(data, allow_empty=True)
+        except StalenessDaysError as exc:
+            raise serializers.ValidationError(str(exc)) from None
+
+    def to_representation(self, value):
+        return value
+
+
 class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
     policy = ColumnPolicyField(
         required=False, allow_null=True, help_text=field_enforcement.COLUMN_POLICY,
@@ -574,6 +609,26 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
     # PUT .../columns/{id}/entry-requirements/ is the only writer, so a column
     # PATCH keeps its 1.x shape.
     entry_requirements = ColumnEntryRequirementSerializer(many=True, read_only=True)
+    # Per-column staleness (#2913). Writable by board admins only (the
+    # viewset's role check runs before validation). The two read-only fields
+    # come from the one resolver, boards.services.staleness, so the API never
+    # states a threshold the rest of the app does not apply.
+    staleness_threshold_days = StalenessDaysField(
+        required=False, allow_null=True,
+        help_text=(
+            "Days a card may sit in this column before it is stale, 1 to 36500. "
+            "null uses the board's staleness_threshold_days. Kept while never_stale is true."
+        ),
+    )
+    effective_staleness_threshold_days = serializers.SerializerMethodField(
+        help_text=(
+            "The threshold that applies: the column's days, else the board's. "
+            "null means cards here are never stale (never_stale, or a done column; see staleness_source)."
+        ),
+    )
+    staleness_source = serializers.SerializerMethodField(
+        help_text="Which rule sets effective_staleness_threshold_days: board, column, never or done.",
+    )
 
     class Meta:
         model = Column
@@ -581,6 +636,8 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "id", "uid", "name", "position", "color", "wip_limit", "weight_limit",
             "allow_card_creation", "is_done", "policy", "sub_columns", "tracks",
             "entry_enforcement", "entry_requirements",
+            "staleness_threshold_days", "never_stale",
+            "effective_staleness_threshold_days", "staleness_source",
         ]
         read_only_fields = ["uid", "entry_enforcement"]
         # Schema-only (#1077): say which write paths the limits actually bind on.
@@ -589,6 +646,18 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "weight_limit": {"help_text": field_enforcement.COLUMN_WEIGHT_LIMIT},
             "entry_enforcement": {"help_text": field_enforcement.COLUMN_ENTRY_ENFORCEMENT},
         }
+
+    @extend_schema_field({"type": "integer", "nullable": True})
+    def get_effective_staleness_threshold_days(self, obj):
+        from .services.staleness import effective_stale_threshold
+
+        return effective_stale_threshold(obj)
+
+    @extend_schema_field({"type": "string", "enum": ["board", "column", "never", "done"]})
+    def get_staleness_source(self, obj):
+        from .services.staleness import staleness_source
+
+        return staleness_source(obj)
 
     def validate(self, attrs):
         board = self.context.get("board") or (self.instance.board if self.instance else None)
@@ -649,7 +718,13 @@ class PublicColumnSerializer(ColumnSerializer):
         # in test_entry_requirements_1923.py).
         fields = [
             f for f in ColumnSerializer.Meta.fields
-            if f not in ("policy", "entry_enforcement", "entry_requirements")
+            if f not in (
+                "policy", "entry_enforcement", "entry_requirements",
+                # Per-column staleness (#2913 AC-5, security-invariants Rule
+                # 10): the team's working rules, not board structure.
+                "staleness_threshold_days", "never_stale",
+                "effective_staleness_threshold_days", "staleness_source",
+            )
         ]
 
 

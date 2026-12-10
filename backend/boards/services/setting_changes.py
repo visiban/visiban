@@ -23,6 +23,9 @@ AUDITED_BOARD_SETTINGS = (
     # #2931: moving the commitment point re-states past cycle time and age, so
     # a retrospective needs to know when it moved.
     "commitment_column_uid",
+    # #2913: the board's staleness default. Columns that override it are
+    # audited separately (record_column_staleness_change).
+    "staleness_threshold_days",
 )
 
 # Card section switches (#2891), one audit row per switch that changed, named
@@ -121,4 +124,41 @@ def record_commitment_column_lost(*, board_id, column, actor, skip_if_done=False
         return None
     return BoardSettingChange.objects.create(
         board_id=board_id, actor=actor, setting="commitment_column_uid", old_value=uid, new_value="",
+    )
+
+
+def encode_column_staleness(*, never_stale, days):
+    """One text value for a column's staleness setting (#2913 AC-6).
+
+    ``""`` follows the board default, ``"14"`` is a custom number of days,
+    ``"never"`` is never stale with no days stored, and ``"never:14"`` is never
+    stale with 14 days kept for when it is turned off. One value, so turning
+    never-stale on and off (which keeps the days) is one row, not two.
+    """
+    if never_stale:
+        return "never" if days is None else f"never:{days}"
+    return "" if days is None else str(days)
+
+
+def column_staleness_value(column):
+    """``encode_column_staleness`` for ``column`` as it is now."""
+    return encode_column_staleness(never_stale=column.never_stale, days=column.staleness_threshold_days)
+
+
+def record_column_staleness_change(*, column, actor, old_value):
+    """Record a change to a column's staleness setting (#2913 AC-6).
+
+    ``old_value`` is :func:`column_staleness_value` of the row read under the
+    column lock before the save; call this after the save, in the same
+    transaction. ``setting`` names the column by uid, which survives a rename.
+    The row's ``changed_at`` is when the new threshold took effect. Returns
+    None, writing nothing, when the encoded value did not change.
+    """
+    new_value = column_staleness_value(column)
+    if new_value == old_value:
+        return None
+    return BoardSettingChange.objects.create(
+        board_id=column.board_id, actor=actor,
+        setting=f"column:{column.uid}:staleness",
+        old_value=old_value, new_value=new_value,
     )
