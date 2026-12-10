@@ -161,4 +161,21 @@ describe('Board grid re-renders during an ACTIVE drag (#2955, real SwimlaneRow +
     const row = readFileSync('src/components/Board/SwimlaneRow.tsx', 'utf8')
     expect(row).not.toMatch(/cards=\{cellCards\.sort\(/)
   })
+
+  // dnd-kit measures droppables when its container list changes. A cell that mounts during a drag must
+  // hand dnd-kit its node at commit, before that measure, or it has no rect (and is never a collision
+  // candidate) for the rest of the drag.
+  it('measures a cell that mounts mid-drag', async () => {
+    overRef.id = null
+    render(<Grid />)
+    await startDrag()
+    await moveOver(null)
+    expect(seen.rects.has('cell:1:20')).toBe(true)
+    expect(seen.rects.has('cell:1:23')).toBe(false)
+    await act(async () => { api.addLane(); await settle() })
+    await moveOver('cell:1:23')
+    expect(seen.rects.has('cell:1:23')).toBe(true)
+    expect(seen.rects.has('cell:4:23')).toBe(true)
+    cleanup()
+  })
 })

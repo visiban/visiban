@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback, memo } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, memo } from "react";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
@@ -106,8 +106,12 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   // The droppable lives in a leaf (DropRegistrar, #2955): useDroppable subscribes to dnd-kit's
   // context, which includes `over`, so calling it here would re-render every cell on every
   // target change. The leaf re-renders instead; this cell only reads dragOverId.
-  const [cellNode, setCellNode] = useState<HTMLDivElement | null>(null);
-  const setCellRef = useCallback((el: HTMLDivElement | null) => { cellRef.current = el; setCellNode(el); }, []);
+  // The leaf hands the cell its setNodeRef through `connectDrop`, and the cell's ref callback calls
+  // it at commit. Passing the node down as state instead would register it in a passive effect,
+  // after dnd-kit has measured, so a cell that mounts mid-drag would have no rect for the rest of
+  // that drag.
+  const connectDrop = useRef<DropConnect>(null);
+  const setCellRef = useCallback((el: HTMLDivElement | null) => { cellRef.current = el; connectDrop.current?.(el); }, []);
   // No useDndContext here (#2945): it would re-render every cell on every pointer move.
   const active = drag;
   const isOver = dragOverId != null;
@@ -309,7 +313,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
       }`}
     >
       {/* Renders nothing; registers this cell as a drop target (#2955). A split cell registers its sub-columns instead. */}
-      <DropRegistrar id={id} node={cellNode} disabled={split} />
+      <DropRegistrar id={id} connectRef={connectDrop} nodeRef={cellRef} disabled={split} />
       {/* Grid overlay shading (#1147) — FIRST child on purpose: it is absolutely
           positioned, so everything below it in this subtree paints on top of the tint
           and stays legible. See GridOverlayLayer for the full ordering rationale. */}
@@ -501,19 +505,37 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
   );
 });
 
+type DropConnect = ((el: HTMLElement | null) => void) | null;
+
 /**
- * Registers `node` as the droppable `id` and renders nothing (#2955). dnd-kit's useDroppable reads
- * a context that carries `over`, so whoever calls it re-renders on every target change; confining
- * it to this leaf keeps that cost off the cell and its cards. The cell and the sub-column read
- * their over state from the `dragOverId` / `over` props instead, so they re-render only when
- * they enter or leave it.
+ * Registers its parent's node as the droppable `id` and renders nothing (#2955). dnd-kit's
+ * useDroppable reads a context that carries `over`, so whoever calls it re-renders on every target
+ * change; confining it to this leaf keeps that cost off the cell and its cards. The cell and the
+ * sub-column read their over state from the `dragOverId` / `over` props instead, so they re-render
+ * only when they enter or leave it.
+ *
+ * The node reaches dnd-kit during the commit, as it did when the parent called useDroppable
+ * itself: this layout effect publishes setNodeRef into `connectRef` before the parent's ref callback
+ * runs (a child's layout effects run before its parent's ref attaches), and the parent's ref
+ * callback forwards its node through `connectRef`. `nodeRef` covers the case where the node is
+ * already attached (setNodeRef changes identity). A passive effect would hand dnd-kit the node
+ * after it measured, and a droppable mounted mid-drag would have no rect for the rest of the drag.
  */
-const DropRegistrar = memo(function DropRegistrar({ id, node, disabled = false }: { id: string; node: HTMLElement | null; disabled?: boolean }) {
+const DropRegistrar = memo(function DropRegistrar({ id, connectRef, nodeRef, disabled = false }: {
+  id: string;
+  connectRef: React.MutableRefObject<DropConnect>;
+  nodeRef: React.RefObject<HTMLElement | null>;
+  disabled?: boolean;
+}) {
   const { setNodeRef } = useDroppable({ id, disabled });
-  useEffect(() => {
-    setNodeRef(node);
-    return () => setNodeRef(null);
-  }, [node, setNodeRef]);
+  useLayoutEffect(() => {
+    connectRef.current = setNodeRef;
+    setNodeRef(nodeRef.current);
+    return () => {
+      if (connectRef.current === setNodeRef) connectRef.current = null;
+      setNodeRef(null);
+    };
+  }, [connectRef, nodeRef, setNodeRef]);
   return null;
 });
 
@@ -523,11 +545,13 @@ const DropRegistrar = memo(function DropRegistrar({ id, node, disabled = false }
  * dashed left edge is the spec's divider between sub-columns.
  */
 function SubColumnDrop({ id, label, name, first, dragging, over, namePill, children }: { id: string; label: string; name: string; first: boolean; dragging: boolean; over: boolean; namePill: boolean; children: React.ReactNode }) {
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  const connectDrop = useRef<DropConnect>(null);
+  const setRef = useCallback((el: HTMLDivElement | null) => { nodeRef.current = el; connectDrop.current?.(el); }, []);
   const isOver = over;
   return (
     <div
-      ref={setNode}
+      ref={setRef}
       role="group"
       aria-label={label}
       // The card detail and peek sheets anchor to this sub-column's edges on a split cell (#2540); renaming breaks placement.
@@ -536,7 +560,7 @@ function SubColumnDrop({ id, label, name, first, dragging, over, namePill, child
         dragging && isOver ? "bg-primary/20 outline-dashed outline-1 outline-info" : ""
       }`}
     >
-      <DropRegistrar id={id} node={node} />
+      <DropRegistrar id={id} connectRef={connectDrop} nodeRef={nodeRef} />
       {children}
       {/* Drag pill (#2531): names the sub-column the card would land in. Bottom-anchored so it never covers the entry-criteria or WIP-blocked pills; aria-hidden so keyboard moves do not announce it. */}
       {/* The cell's own drop message (limit verdict or entry criteria) wins: only one pill shows at a time. */}
