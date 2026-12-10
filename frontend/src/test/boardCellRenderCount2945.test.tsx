@@ -38,8 +38,10 @@ let commits: Record<number, number> = {}
 const api = { setOver: (_id: string | null) => {} }
 const setOver = (id: string | null) => api.setOver(id)
 
-// Memoized like SwimlaneRow's cell wrapper, so the Profiler fires only when the cell itself commits
-// (a Profiler re-renders, and reports, whenever its parent hands it a new element).
+// A test-only memo wrapper (SwimlaneRow has none; BoardCell is itself memo), so the Profiler fires
+// only when the cell itself commits (a Profiler re-renders, and reports, whenever its parent hands
+// it a new element). On the real grid that holds only while every BoardCell prop is stable; see
+// boardGridRenderCount2955.test.tsx.
 const Probe = memo(function Probe({ column, over, forecast }: { column: Column; over: string | null; forecast?: TrippedLimit }) {
   return (
     <Profiler id={String(column.id)} onRender={() => { commits[column.id] = (commits[column.id] ?? 0) + 1 }}>
