@@ -76,7 +76,7 @@ export default function SwimlaneDefaultTeamSection({ members, value, onChange, i
                       border and the warning line carry the state. */}
                   <Avatar user={user} size="sm" />
                   <span className="flex-1 min-w-0 flex flex-col">
-                    <span className="truncate text-sm text-fg">{name}</span>
+                    <span className="break-words text-sm text-fg">{name}</span>
                     {warning && <span id={warningId} className="text-xs text-warning">{warning}</span>}
                   </span>
                   <button

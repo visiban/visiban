@@ -135,10 +135,10 @@ for (const theme of ['light', 'dark'] as const) {
       const kim = team.getByRole('listitem').filter({ hasText: 'Kim Lee' })
       await expect(dan).toContainText('No access to Delivery: skipped on new children')
       await expect(kim).toContainText('Deactivated: remove to save the team')
-      for (const row of [dan, kim]) {
+      for (const [row, name] of [[dan, 'Dan Kovacs'], [kim, 'Kim Lee']] as const) {
         expect(await contrast(row, 'border')).toBeGreaterThanOrEqual(NON_TEXT)
         expect(await contrast(row.locator('.text-warning'))).toBeGreaterThanOrEqual(TEXT)
-        expect(await contrast(row.locator('.truncate'))).toBeGreaterThanOrEqual(TEXT)
+        expect(await contrast(row.getByText(name, { exact: true }))).toBeGreaterThanOrEqual(TEXT)
         // The canvas dims a warning row's avatar to 60%; measured, that is 1.6-4.0:1 for the
         // initials and 1.8-2.5:1 for the disc, so the avatar stays at full opacity.
         const avatar = row.locator(':scope > :first-child')

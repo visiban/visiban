@@ -215,7 +215,7 @@ export default function RelationCardPicker({
                 <span className="flex-1 min-w-0 break-words" title={c.title}>
                   {c.title}
                 </span>
-                <span className="text-xs text-fg-muted shrink-0 max-w-[8rem] truncate">
+                <span className="text-xs text-fg-muted shrink-0 max-w-[8rem] break-words">
                   {columnName(c.column)}
                 </span>
               </button>

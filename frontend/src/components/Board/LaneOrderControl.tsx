@@ -664,7 +664,7 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
         <ul className="flex flex-col gap-0.5">
           {pinned.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-2 text-fg">
-              <span className="min-w-0 truncate">{l.name}</span>
+              <span className="min-w-[8ch] break-words">{l.name}</span>
               <button type="button" className={linkButton} onClick={() => onToggle(l)}>{`Unpin ${l.name}`}</button>
             </li>
           ))}

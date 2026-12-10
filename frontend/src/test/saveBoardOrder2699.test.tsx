@@ -119,7 +119,9 @@ describe('Save as board order (#2699)', () => {
     })
     expect(boardOrder()).toEqual(['Bravo', 'Alpha', 'Charlie'])
     // The sort is off: the board order now is that order.
-    expect(screen.getByRole('button', { name: /^Lanes: Board order/ })).toHaveFocus()
+    // The router turns the sort off in a transition that can commit after the dialog closes (same race as the Undo half below).
+    const trigger = await screen.findByRole('button', { name: /^Lanes: Board order/ })
+    await waitFor(() => expect(trigger).toHaveFocus())
     const toast = notify.mock.calls[0][0]
     expect(toast).toMatchObject({ title: 'Board order saved for all 14 members.', durationMs: BOARD_ORDER_UNDO_MS, action: { label: 'Undo' } })
     await toast.action!.onAction()

@@ -171,7 +171,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
                 ? <Link to={to} title={parent.title} className={cls}>{parent.title}</Link>
                 : <a href={to} title={parent.title} className={cls}>{parent.title}</a>;
             })()}
-            <span className="block text-xs text-fg-muted truncate">
+            <span className="block text-xs text-fg-muted break-words">
               {parent.board_name} › {parent.column_name}{parent.archived ? " · Archived" : ""}
             </span>
             {/* Canvas "2 of 5 siblings done" (#2443): counted by the server for this viewer, over

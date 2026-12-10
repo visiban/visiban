@@ -116,7 +116,7 @@ const WRAPPED: Record<string, string[]> = {
   'components/Board/flowMetrics/FlowRow.tsx': ['{column.name}'],
   'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
   'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
-  'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}'],
+  'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}', '{b.description}'],
   // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
   'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
   'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}'],
@@ -126,6 +126,18 @@ const WRAPPED: Record<string, string[]> = {
   'components/Board/MovementHistoryView.tsx': ['{movement.card_title}'],
   'components/Common/CommandPalette.tsx': ['{label}', '{sublabel}'],
   'pages/SettingsPage.tsx': ['{token.name}', '{account.email}', '{label}', '{user.display_name || fullName || user.username}'],
+  // Second #2883 pass: the remaining untitled clips on user-entered names outside the files above.
+  'components/Board/BoardActivityDrawer.tsx': ['{primary}'],
+  'components/Board/ImportBoardModal.tsx': ['{file.name}'],
+  'components/Board/LaneOrderControl.tsx': ['{l.name}'],
+  'components/Board/LaneTeamAssignee.tsx': ['{name}'],
+  'components/Board/SwimlaneDefaultTeamSection.tsx': ['{name}'],
+  'components/Board/flowMetrics/AnalyticsFilterBar.tsx': ['{o.label}'],
+  'components/Board/flowMetrics/FlowEmptyStates.tsx': ['{chip.text}', '{term}'],
+  'components/Card/CustomFieldQuickEditPopover.tsx': ['{choice}'],
+  'components/Card/MentionTextarea.tsx': ['{userDisplayName(u)}'],
+  'components/Card/RelationCardPicker.tsx': ['{columnName(c.column)}'],
+  'components/Group/InviteLinkPanel.tsx': ['{link.name || "Default"}'],
 }
 
 /** The class text of every DOM element that renders `expression` as a direct child. */
@@ -199,6 +211,18 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   ['components/Common/CommandPalette.tsx', '{sublabel}', 1, 'max-w-[140px]'],
 ]
 
+// The second #2883 pass wrapped these where the text is mixed with other children, so no one
+// expression names it. The class string must be in the source, and the clip it replaced must not.
+const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> = [
+  ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
+  ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
+  ['components/Card/ActivityTabPanel.tsx', 'min-w-0 text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
+  ['components/Card/CardParentSection.tsx', 'text-xs text-fg-muted break-words', 'text-xs text-fg-muted truncate'],
+  ['components/Card/MentionTextarea.tsx', 'font-medium text-fg break-all', 'font-medium text-fg truncate'],
+  ['components/Group/InviteLinkPanel.tsx', 'text-xs font-medium text-fg min-w-[8ch] break-words flex-1', 'text-xs font-medium text-fg truncate flex-1'],
+]
+
+
 function classesContaining(path: string, fragment: string): string[] {
   const file = ts.createSourceFile(path, sources[`../${path}`], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: string[] = []
@@ -247,5 +271,13 @@ describe('wrapped names from the #2883 audit', () => {
         expect(/(^|[\s"`])min-w-0\b/.test(m[1]) && /(^|[\s"`])min-w-\[/.test(m[1]), `${path}: ${m[1]}`).toBe(false)
       }
     }
+  })
+})
+
+describe('truncated names with mixed text stay wrapped (#2883)', () => {
+  it.each(WRAPPED_CLASSES)('%s keeps `%s`', (path, wrapped, clipped) => {
+    const source = sources[`../${path}`]
+    expect(source).toContain(wrapped)
+    expect(source).not.toContain(clipped)
   })
 })

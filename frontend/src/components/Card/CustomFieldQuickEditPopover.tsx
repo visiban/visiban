@@ -178,7 +178,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
           onClick={() => { onSelect(choice); onDismiss(); }}
           className={`w-full text-left px-2.5 py-1 text-xs rounded transition flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected === choice ? "bg-surface-hover text-fg" : "text-fg-secondary hover:bg-surface-hover"}`}
         >
-          <span className="truncate">{choice}</span>
+          <span className="min-w-[8ch] break-words">{choice}</span>
           {selected === choice && <span className="text-info shrink-0"><CheckIcon size={12} /></span>}
         </button>
       ))}

@@ -153,7 +153,7 @@ function BreakdownControl({ breakdown, onChange, fields, parentTerm }: {
             } ${isActive(o.value) ? "bg-primary text-on-primary font-semibold" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"}`}
           >
             {isActive(o.value) && <ActiveMark active />}
-            <span className="truncate max-w-[10rem]">{o.label}</span>
+            <span className="break-words max-w-[10rem]">{o.label}</span>
           </button>
         ))}
       </div>
