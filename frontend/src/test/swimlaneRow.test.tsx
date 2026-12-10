@@ -1220,3 +1220,90 @@ describe('SwimlaneRow — swimlane values (#1851)', () => {
     expect(screen.queryByRole('button', { name: /more value/ })).toBeNull()
   })
 })
+
+// #1900: the write flows that had no assertions. A rename that the server refuses must surface
+// an alert and must not report the lane as updated; a blank or unchanged name never calls the API.
+describe('SwimlaneRow — rename commit outcomes (#1900)', () => {
+  async function startRename(props: ReturnType<typeof defaultProps>) {
+    const user = userEvent.setup()
+    render(<SwimlaneRow {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Customer A' }))
+    return { user, input: screen.getByDisplayValue('Customer A') }
+  }
+
+  it('shows an alert and does not call onSwimlaneUpdated when the rename fails', async () => {
+    vi.mocked(updateSwimlane).mockReset()
+    vi.mocked(updateSwimlane).mockRejectedValue(new Error('500'))
+    const props = defaultProps()
+    const { user, input } = await startRename(props)
+    await user.clear(input)
+    await user.type(input, 'Renamed{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename swimlane. Please try again.')
+    expect(props.onSwimlaneUpdated).not.toHaveBeenCalled()
+  })
+
+  it('a blank name closes the editor without calling the API', async () => {
+    vi.mocked(updateSwimlane).mockReset()
+    const props = defaultProps()
+    const { user, input } = await startRename(props)
+    await user.clear(input)
+    await user.type(input, '   {Enter}')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(updateSwimlane).not.toHaveBeenCalled()
+    expect(props.onSwimlaneUpdated).not.toHaveBeenCalled()
+  })
+
+  it('an unchanged name closes the editor without calling the API', async () => {
+    vi.mocked(updateSwimlane).mockReset()
+    const props = defaultProps()
+    const { user } = await startRename(props)
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(updateSwimlane).not.toHaveBeenCalled()
+  })
+
+  it('a later successful rename clears an earlier failure alert', async () => {
+    vi.mocked(updateSwimlane).mockReset()
+    vi.mocked(updateSwimlane).mockRejectedValueOnce(new Error('500'))
+    vi.mocked(updateSwimlane).mockResolvedValueOnce({ ...swimlane, name: 'Second' })
+    const props = defaultProps()
+    const user = userEvent.setup()
+    render(<SwimlaneRow {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Customer A' }))
+    await user.clear(screen.getByDisplayValue('Customer A'))
+    await user.type(screen.getByRole('textbox'), 'First{Enter}')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Customer A' }))
+    await user.clear(screen.getByRole('textbox'))
+    await user.type(screen.getByRole('textbox'), 'Second{Enter}')
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(props.onSwimlaneUpdated).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SwimlaneRow — height resize handle (#1900)', () => {
+  const handle = (c: HTMLElement) => c.querySelector('.cursor-row-resize') as HTMLElement | null
+
+  it('is absent without setSwimlaneHeight (absent-input branch) and for a no-match lane', () => {
+    const a = render(<SwimlaneRow {...defaultProps()} />)
+    expect(handle(a.container)).toBeNull()
+    a.unmount()
+    const b = render(<SwimlaneRow {...defaultProps()} setSwimlaneHeight={vi.fn()} noMatch />)
+    expect(handle(b.container)).toBeNull()
+  })
+
+  it('drags the height by the vertical delta from the row height and stops on mouseup', () => {
+    const setH = vi.fn()
+    const { container } = render(<SwimlaneRow {...defaultProps()} setSwimlaneHeight={setH} minHeight={80} />)
+    fireEvent.mouseDown(handle(container)!, { clientY: 100 })
+    fireEvent.mouseMove(window, { clientY: 130 })
+    // jsdom lays nothing out, so the measured start height is 0.
+    expect(setH).toHaveBeenLastCalledWith(30)
+    fireEvent.mouseMove(window, { clientY: 90 })
+    expect(setH).toHaveBeenLastCalledWith(-10)
+    fireEvent.mouseUp(window)
+    setH.mockClear()
+    fireEvent.mouseMove(window, { clientY: 200 })
+    expect(setH).not.toHaveBeenCalled()
+  })
+})
