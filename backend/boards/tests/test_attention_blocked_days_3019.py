@@ -6,6 +6,8 @@ for the same card (``_blocked_seconds_in_progress``): never subtracted from
 the overview's two sections read the ``CardBlock`` rows once.
 """
 
+from unittest import mock
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -124,7 +126,12 @@ class AttentionBlockedDaysTests(FlowFixture):
         self.assertEqual(fm._blocked_seconds_in_progress(flow, [in_progress[first.id]]), {first.id: 5 * 86400})
         # Only the memo can still answer for `first` once its rows are gone.
         CardBlock.objects.filter(card=first).delete()
-        with CaptureQueriesContext(connection) as ctx:
+        with mock.patch.object(
+            fm, "_read_block_intervals_in_progress", wraps=fm._read_block_intervals_in_progress
+        ) as read, CaptureQueriesContext(connection) as ctx:
             both = fm._blocked_seconds_in_progress(flow, [in_progress[first.id], in_progress[second.id]])
+        # The reader is handed only the card no earlier call asked about.
+        read.assert_called_once()
+        self.assertEqual({c.id for c in read.call_args.args[1]}, {second.id})
         self.assertEqual(both, {first.id: 5 * 86400, second.id: 3 * 86400})
         self.assertEqual(sum(1 for q in ctx.captured_queries if BLOCK_TABLE in q["sql"]), 1)
