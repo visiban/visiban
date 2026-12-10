@@ -51,8 +51,11 @@ describe('Needs attention (#2263)', () => {
       item(2, { age_days: 30, blocked_days: 0 }),
       item(3, { age_days: 25 }),
       item(4, { age_days: null, blocked_days: null, unmoved_days: 9, reasons: ['blocked', 'stalled'] }),
+      item(5, { age_days: 12, blocked_days: 0.01 }),
     ])
     const rows = screen.getAllByRole('listitem')
+    const tiny = within(rows[4]).getByLabelText('12 days old, under 0.1 days blocked')
+    expect(within(tiny).getByText('<0.1d blocked')).toBeInTheDocument()
     const figure = within(rows[0]).getByLabelText('62 days old, 41 days blocked')
     // The age keeps the status color; blocked days sit under it in neutral text.
     expect(within(figure).getByText('62.0d')).toHaveClass('text-danger')

@@ -2,7 +2,7 @@ import HelpLink from "../../Common/HelpLink";
 import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
-import { dayUnit, formatDays, formatNumber } from "./flowFormat";
+import { dayUnit, formatDays, formatNumber, isTinyDays } from "./flowFormat";
 import type { Result } from "./useAnalyticsOverviewData";
 
 const PREVIEW_ROWS = 5;
@@ -28,6 +28,7 @@ const days = (n: number) => `${formatNumber(n)} ${dayUnit(n)}`;
 function ageLabel(item: FlowAttentionItem): string {
   if (item.age_days === null) return `${days(item.unmoved_days ?? 0)} without movement`;
   const blocked = item.blocked_days ?? 0;
+  if (isTinyDays(blocked)) return `${days(item.age_days)} old, under 0.1 days blocked`;
   return blocked > 0 ? `${days(item.age_days)} old, ${days(blocked)} blocked` : `${days(item.age_days)} old`;
 }
 

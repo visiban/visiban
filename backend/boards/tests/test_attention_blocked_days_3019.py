@@ -122,6 +122,8 @@ class AttentionBlockedDaysTests(FlowFixture):
         flow = self.flow()
         in_progress = {c.id: c for c in flow.cards}
         self.assertEqual(fm._blocked_seconds_in_progress(flow, [in_progress[first.id]]), {first.id: 5 * 86400})
+        # Only the memo can still answer for `first` once its rows are gone.
+        CardBlock.objects.filter(card=first).delete()
         with CaptureQueriesContext(connection) as ctx:
             both = fm._blocked_seconds_in_progress(flow, [in_progress[first.id], in_progress[second.id]])
         self.assertEqual(both, {first.id: 5 * 86400, second.id: 3 * 86400})
