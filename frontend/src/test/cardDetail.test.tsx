@@ -2281,6 +2281,71 @@ describe('CardDetail', () => {
       })
     }
 
+    // #2956: the popover predicts refusals with the drag's own rule; every column stays selectable.
+    describe('forecast refusals (#2956)', () => {
+      const col = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ id, uid: `coluid0000${id}`, name, position: id, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null, ...extra }) as BoardFull['columns'][number]
+      const entryRule = [{ uid: 'r1', field_uid: 'missing', field_set_uid: null, operator: 'filled', operand: null, position: 0 }]
+      function forecastBoard(extra: Partial<BoardFull> = {}, cards: Card[] = [makeCard(), makeCard({ id: 2, uid: 'carduid00002', column: 11 })]): BoardFull {
+        return makeBoard({
+          enforce_wip_limits: true,
+          columns: [
+            col(10, 'To Do'), col(11, 'In Progress', { wip_limit: 1 }),
+            col(12, 'Review', { entry_enforcement: 'block', entry_requirements: entryRule }),
+            col(13, 'QA', { entry_enforcement: 'warn', entry_requirements: entryRule }),
+            col(14, 'Done'),
+          ],
+          cards,
+          ...extra,
+        })
+      }
+      const openPopover = async (board: BoardFull, props: Record<string, unknown> = {}) => {
+        const user = userEvent.setup()
+        render(<CardDetail {...defaultProps()} board={board} onMoveCard={vi.fn()} {...props} />)
+        await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
+        const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
+        const columnTrigger = within(popover).getAllByRole('combobox')[1]
+        return { user, popover, columnTrigger }
+      }
+
+      it('describes a refused column in the list, keeps it selectable, and names the verdict once chosen', async () => {
+        const { user, popover, columnTrigger } = await openPopover(forecastBoard())
+        await user.click(columnTrigger)
+        const listbox = screen.getByRole('listbox')
+        const refused = within(listbox).getByRole('option', { name: /In Progress/ })
+        expect(refused).not.toHaveAttribute('aria-disabled', 'true')
+        expect(refused).toHaveAccessibleDescription('Will be refused unless overridden (WIP 1/1)')
+        expect(within(listbox).getByRole('option', { name: /Review/ })).toHaveAccessibleDescription('Will be refused unless overridden (1 unmet)')
+        // Warn-only and open destinations carry no description.
+        expect(within(listbox).getByRole('option', { name: /QA/ })).not.toHaveAccessibleDescription()
+        expect(within(listbox).getByRole('option', { name: /Done/ })).not.toHaveAccessibleDescription()
+        await user.click(refused)
+        const line = within(popover).getByTestId('move-refusal-note')
+        expect(line).toHaveTextContent('Will be refused unless overridden: WIP limit 1/1 · In Progress')
+        expect(line.className).toContain('text-warning-on-tint')
+        expect(line.className).not.toContain('danger')
+        // The line sits in the live region the Column trigger is described by.
+        expect(line.closest('[role="status"]')).toHaveAttribute('id', columnTrigger.getAttribute('aria-describedby'))
+      })
+
+      it('says "Will be refused" for a hard limit and shows nothing for an open column', async () => {
+        const { user, popover, columnTrigger } = await openPopover(forecastBoard({ enforce_wip_hard: true }))
+        await user.click(columnTrigger)
+        await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /In Progress/ }))
+        expect(within(popover).getByTestId('move-refusal-note')).toHaveTextContent(/^Will be refused: WIP limit 1\/1 · In Progress$/)
+        await user.click(columnTrigger)
+        await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Done/ }))
+        expect(within(popover).queryByTestId('move-refusal-note')).not.toBeInTheDocument()
+      })
+
+      it('marks nothing for a card the board does not hold (fails open; the server decides)', async () => {
+        const { user, columnTrigger } = await openPopover(forecastBoard({}, []))
+        await user.click(columnTrigger)
+        const listbox = screen.getByRole('listbox')
+        for (const o of within(listbox).getAllByRole('option')) expect(o).not.toHaveAccessibleDescription()
+        expect(screen.queryByTestId('move-refusal-note')).not.toBeInTheDocument()
+      })
+    })
+
     it('caps the popover at the visible viewport and scrolls inside it (#2571)', () => {
       render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
       fireEvent.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))

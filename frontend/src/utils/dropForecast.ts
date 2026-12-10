@@ -187,6 +187,14 @@ export function forecastChipLabel(t: TrippedLimit): string {
   return `Weight ${t.current + t.cardWeight}/${t.limit}`;
 }
 
+/**
+ * The verdict a refused Move target carries (#2946, #2956): the one wording the context menu, the summary Move
+ * form and the card detail Move popover share. Hard limits refuse outright; the rest an admin may override.
+ */
+export function moveRefusalVerdict(t: TrippedLimit): string {
+  return t.mode === "hard" ? "Will be refused" : "Will be refused unless overridden";
+}
+
 /** The columns and lanes the grid draws with cells (#2905's drawn rule): not hidden, not collapsed. */
 export function drawnForecastAxes(
   columns: readonly Column[],

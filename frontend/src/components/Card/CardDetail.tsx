@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
@@ -88,6 +88,8 @@ import { checklistToday } from "../../utils/checklistFaceSuffix";
 import { parentSingular } from "../../utils/parentItemNames";
 import { activeDueDate } from "../../utils/plannedFields";
 import { CheckIcon } from "../Common/StatusIcons";
+import MoveRefusalNote from "./MoveRefusalNote";
+import { forecastChipLabel, moveRefusalVerdict, moveRefusalsFor } from "../../utils/dropForecast";
 
 /** The #445 card-face fields, recomputed from the detail sheet's checklist so
  *  the face suffix updates at once after a local edit. Mirrors the server's
@@ -579,6 +581,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [moveTargetSwimlane, setMoveTargetSwimlane] = useState<number | null>(null);
   // The chosen sub-column stop of a split stage (#1102); undefined for a plain column.
   const [moveTargetGates, setMoveTargetGates] = useState<number | undefined>(undefined);
+  // #2956: the columns the chosen swimlane would refuse for this card (the drag's own rule, via
+  // moveRefusalsFor); only the open popover pays for it. A prediction: the server still decides.
+  const moveRefusals = useMemo(
+    () => (showMovePopover && moveTargetSwimlane !== null ? moveRefusalsFor(board, { id: localCard.id, swimlane: moveTargetSwimlane }) : null),
+    [showMovePopover, board, localCard.id, moveTargetSwimlane],
+  );
   const [moveSubmitting, setMoveSubmitting] = useState(false);
   const [movePopoverError, setMovePopoverError] = useState<string | null>(null);
   // The limit body behind movePopoverError, when it is a column-limit refusal:
@@ -3243,7 +3251,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               <label className="text-sm font-medium text-fg-secondary">Column</label>
               <SelectDropdown
                 // MoveStops: a plain column once, a split stage once per sub-column (#1102).
-                options={moveChoices(board.columns).map((c) => ({ value: String(c.value), label: c.label }))}
+                options={moveChoices(board.columns).map((c) => {
+                  // A refused target stays selectable; its reason is the option's description (#2956).
+                  const refused = moveRefusals?.get(parseMoveChoice(c.value)?.columnId ?? -1);
+                  return { value: String(c.value), label: c.label, ...(refused ? { description: `${moveRefusalVerdict(refused)} (${forecastChipLabel(refused)})` } : {}) };
+                })}
+                ariaDescribedBy={`${moveErrorId}-forecast`}
                 value={moveTargetColumn === null ? "" : moveTargetGates !== undefined ? `stop:${moveTargetColumn}:${moveTargetGates}` : String(moveTargetColumn)}
                 onChange={(v) => {
                   const t = parseMoveChoice(v);
@@ -3255,6 +3268,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 disabled={moveForcing}
               />
             </div>
+            <MoveRefusalNote id={`${moveErrorId}-forecast`} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
             <PlannedMoveWarning text={plannedMoveWarningText(localCard, board.columns.find((c) => c.id === moveTargetColumn && c.id !== localCard.column), firstColumnId(board.columns), todayInTimezone(userTimezone))} />
             <div className="flex flex-col items-start gap-1">
               <p id={moveErrorId} role="alert" className="text-xs min-h-4 self-stretch">

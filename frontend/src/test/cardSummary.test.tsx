@@ -20,6 +20,7 @@ const board = {
     { id: 1, name: 'Prospect', position: 0 }, { id: 2, name: 'Qualified', position: 1 }, { id: 3, name: 'Discovery', position: 2 },
   ],
   swimlanes: [{ id: 5, name: 'North America' }, { id: 6, name: 'APAC' }],
+  cards: [],
   custom_field_definitions: [
     { id: 1, name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true },
     { id: 2, name: 'Notes', field_type: 'text', choices: [], position: 1, show_on_card: false },

@@ -1,0 +1,46 @@
+import type { Card } from "../types";
+
+/**
+ * Card grouping for the board grid (#2955). BoardCell is memoized, and the board re-renders every
+ * lane on each drag target change (BoardView keeps `dragOverId` in state), so a cell bails out only
+ * if the `cards` array it receives is the same reference as last time. A `cards.filter(...)` in the
+ * render path builds a new array each time and re-renders every cell; these build the arrays once
+ * per card list instead, and callers memoize them on that list.
+ */
+
+/** One shared empty list, so a lane or cell with no cards gets the same reference every time. Frozen: never mutate it. */
+export const NO_CARDS = Object.freeze([]) as unknown as Card[];
+
+/** The board's cards per lane id, each in board order (what `cards.filter(c => c.swimlane === id)` gave). */
+export function groupCardsByLane(cards: readonly Card[]): Map<number, Card[]> {
+  const byLane = new Map<number, Card[]>();
+  for (const card of cards) {
+    const list = byLane.get(card.swimlane);
+    if (list) list.push(card);
+    else byLane.set(card.swimlane, [card]);
+  }
+  return byLane;
+}
+
+/**
+ * A lane's cards per column id. `inOrder` keeps the lane's order (the collapsed strip's squares and
+ * the counts read it); `byPosition` is a sorted copy for the cell, sorted the way SwimlaneRow always
+ * sorted it (`position` ascending, stable for ties).
+ */
+export interface ColumnCards {
+  inOrder: Card[];
+  byPosition: Card[];
+}
+
+export function groupLaneCardsByColumn(cards: readonly Card[]): Map<number, ColumnCards> {
+  const byColumn = new Map<number, ColumnCards>();
+  for (const card of cards) {
+    const entry = byColumn.get(card.column);
+    if (entry) entry.inOrder.push(card);
+    else byColumn.set(card.column, { inOrder: [card], byPosition: [] });
+  }
+  for (const entry of byColumn.values()) {
+    entry.byPosition = [...entry.inOrder].sort((a, b) => a.position - b.position);
+  }
+  return byColumn;
+}

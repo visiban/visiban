@@ -68,6 +68,7 @@ function overlayFor(count: number) {
 function props(overrides: Record<string, unknown> = {}) {
   return {
     drag: dragOf(dnd.active),
+    dragOverId: dnd.isOver ? `cell:${column.id}:${swimlane.id}` : null,
     column,
     swimlane,
     cards: [] as Card[],

@@ -4,7 +4,7 @@ import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampL
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import type { BoardFull, Column } from "../../types";
-import { forecastChipLabel } from "../../utils/dropForecast";
+import { forecastChipLabel, moveRefusalVerdict } from "../../utils/dropForecast";
 import { trippedLimitLabel, type TrippedLimit } from "../../utils/placementLimits";
 import { CARD_MENU_GROUPS, assignChoices, moveChoices, parseMoveChoice, priorityChoices, type CardActionEntry, type CardActionId, type CardChoice } from "../../utils/cardActions";
 import { LimitMark } from "../Common/StatusIcons";
@@ -358,7 +358,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                 return (
                   <>
                     <span aria-hidden="true" data-testid="move-refusal" className="ml-auto shrink-0 text-xs font-medium text-warning-on-tint"><LimitMark hard={refused.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(refused)}</span>
-                    <span className="sr-only">{`${refused.mode === "hard" ? "Will be refused" : "Will be refused unless overridden"}: ${trippedLimitLabel(refused)}`}</span>
+                    <span className="sr-only">{`${moveRefusalVerdict(refused)}: ${trippedLimitLabel(refused)}`}</span>
                   </>
                 );
               })()}

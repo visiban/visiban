@@ -189,6 +189,7 @@ import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
 import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
+import { groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -2307,14 +2308,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Card face click (#2358): a plain click opens the detail panel (swapping it when
   // open), Shift+click opens the read-only peek. While the peek is open a plain
   // click swaps the peek; "Open card" is the way into the detail panel from it.
-  const handleCardClick = (card: Card, opts?: { peek?: boolean }) => {
+  // A useCallback because every BoardCell takes it as a prop (#2955): a new function per BoardView
+  // render would defeat the cells' memo and re-render all of them on each drag target change.
+  const handleCardClick = useCallback((card: Card, opts?: { peek?: boolean }) => {
     clearSelection();
     if (selectedCard) { setSelectedCard(card); return; }
     setDrawerOpen(false);
     setShowArchived(false);
     if (opts?.peek || peekCardId !== null) { setPeekCardId(card.id); return; }
     setSelectedCard(card);
-  };
+  }, [clearSelection, selectedCard, peekCardId, setDrawerOpen, setShowArchived]);
 
   // Focus goes back to the card the menu was opened on (or the board region
   // when the action removed it), so a surface the action opens captures the
@@ -3087,6 +3090,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Unmet entry requirements per card (#2656), for its own column and lane:
   // the card face line, from the board payload with no request. Empty (and
   // nothing computed) on a board with no column mode set.
+  // Each lane's cards, grouped once per card list (#2955): a per-render `board.cards.filter(...)`
+  // hands every SwimlaneRow a new array, so its per-column grouping and every BoardCell's memo
+  // would miss on each BoardView render, including each drag target change.
+  const cardsByLane = useMemo(() => groupCardsByLane(board.cards), [board.cards]);
   const entryUnmetByCard = useMemo(() => {
     // perf-check: one shared empty map, so a board with no requirements hands
     // the cells and filters the same reference on every card change.
@@ -5473,7 +5480,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       minHeight={viewPrefs.swimlaneHeights[swimlane.id]}
                       setSwimlaneHeight={(h) => setSwimlaneHeight(swimlane.id, h)}
                       columns={board.columns}
-                      cards={board.cards.filter((c) => c.swimlane === swimlane.id)}
+                      cards={cardsByLane.get(swimlane.id) ?? NO_CARDS}
                       boardId={board.id}
                       isAdmin={isAdmin}
                       canEdit={canEdit}

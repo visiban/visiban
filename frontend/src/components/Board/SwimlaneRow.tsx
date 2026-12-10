@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useId, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { laneStatusCounts } from "../../utils/laneJump";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
+import { groupLaneCardsByColumn, NO_CARDS } from "../../utils/cardsByCell";
 import SeparatorPlus from "./SeparatorPlus";
 import CommitmentBar from "./CommitmentBar";
 import type { BoardColor } from "../../utils/boardColors";
@@ -247,6 +248,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
   // #2211: the lane's default team is the first row behind "+N"; it is not on the band itself.
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
+  const cardsByColumn = useMemo(() => groupLaneCardsByColumn(cards), [cards]);
   const teamNames = useMemo(() => teamRowNames(swimlane, members), [swimlane, members]);
   const teamRows = teamNames.length > 0 ? 1 : 0;
   // #2662: N is the Band fields that did not fit + Details + Hidden; the default-team row is behind
@@ -773,7 +775,11 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         >
         {/* Cells — always iterate columns so collapsed-column stubs stay aligned */}
         {columns.map((col, colIdx) => {
-          const cellCards = cards.filter((c) => c.column === col.id);
+          // One grouping per `cards` list (#2955), so each BoardCell gets the same array reference
+          // on every row render and its memo bails out. A per-render filter re-rendered every cell
+          // on each drag target change.
+          const grouped = cardsByColumn.get(col.id);
+          const cellCards = grouped?.inOrder ?? NO_CARDS;
           const cellCount = cellCards.length;
           const sepHighlighted = hoveredSepIndex === colIdx;
 
@@ -903,7 +909,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 column={col}
                 swimlane={swimlane}
                 laneDefault={laneDefault}
-                cards={cellCards.sort((a, b) => a.position - b.position)}
+                cards={grouped?.byPosition ?? NO_CARDS}
                 boardId={boardId}
                 canEdit={canEdit}
                 closeEditorOnEnter={closeEditorOnEnter}
