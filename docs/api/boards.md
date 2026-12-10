@@ -2441,7 +2441,7 @@ Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets
 
 #### Column staleness (since 1.3)
 
-`staleness_threshold_days` and `never_stale` (#2913) set how long a card may sit in this column before it is stale; `effective_staleness_threshold_days` and `staleness_source` report the result. Only board admins and site admins can write them: a member `PATCH` is `403`, checked before the body. A done column may store both fields; they apply if it stops being done. Both fields are additive; MCP `list_columns` is unchanged.
+`staleness_threshold_days` and `never_stale` (#2913) set how long a card may sit in this column before it is stale; `effective_staleness_threshold_days` and `staleness_source` report the result. Only board admins and site admins can write them: a member `PATCH` is `403`, checked before the body. A done column may store both fields; they apply if it stops being done. Both fields are additive; MCP `list_columns` is unchanged. Until the consumers switch over (#2917), the effective threshold is reported but not yet applied: `is_stale`, the stale counts, board health and the heatmap still use the board's `staleness_threshold_days`.
 
 ```json
 { "staleness_threshold_days": 14, "never_stale": false, "effective_staleness_threshold_days": 14, "staleness_source": "column" }
