@@ -4161,9 +4161,12 @@ class ComputedValueDefinition(models.Model):
     ``docs/architecture/decisions.md``.
 
     **Generic on purpose.** A definition is an aggregate plus a field plus a
-    card scope, not a band setting: ``placement`` says where it renders, and
-    only ``swimlane`` exists today. The Summary and board-header widgets
-    (#2664) add placements to this table rather than a second table.
+    card scope, not a band setting: ``placement`` says where it renders
+    (``swimlane`` for the band, ``summary`` for a Summary-tab widget, #2664),
+    and ``group_by`` says what each result is broken down by: swimlanes,
+    columns, or the choices of a dropdown field (``group_field``). A swimlane
+    placement always groups by swimlane. Both placements share one table, one
+    evaluator and one position space; each has its own cap of eight.
 
     **Why no typed value column.** Values stay text-backed in
     ``CustomFieldValue.value`` and are parsed in Python at evaluation time. A
@@ -4171,14 +4174,17 @@ class ComputedValueDefinition(models.Model):
     retyped away from number still holds; parsing per value skips that value
     and counts it as "no number" instead.
 
-    The cap of eight is enforced in the view under the board row lock, not by
-    a constraint: it is a count over a board's rows. ``position`` carries no
+    The caps are enforced in the view under the board row lock, not by a
+    constraint: each is a count over a board's rows of one placement. ``position`` carries no
     unique constraint, so a reorder is one ``bulk_update`` with no parking pass.
     """
 
     #: Per-board cap (design decision 5 on #1851). Raising it later is backward
     #: compatible; lowering it is not.
     MAX_PER_BOARD = 8
+    #: Per-board cap on Summary widgets (#2664), counted apart from the
+    #: swimlane values' ``MAX_PER_BOARD``.
+    MAX_SUMMARY_PER_BOARD = 8
     #: "Label on the band (24 characters max)".
     LABEL_MAX_LENGTH = 24
     #: Columns a "Cards in chosen columns" scope may name.
@@ -4206,6 +4212,14 @@ class ComputedValueDefinition(models.Model):
 
     class Placement(models.TextChoices):
         SWIMLANE = "swimlane", "Swimlane band"
+        SUMMARY = "summary", "Summary tab"
+
+    class GroupBy(models.TextChoices):
+        # One result entry per swimlane, per column (the stage, not its
+        # sub-columns), or per choice of ``group_field`` (#2664).
+        SWIMLANE = "swimlane", "Swimlane"
+        COLUMN = "column", "Column"
+        FIELD = "field", "Dropdown field"
 
     uid = models.CharField(max_length=16, unique=True, editable=False, default=_generate_uid)
     board = models.ForeignKey(
@@ -4251,12 +4265,28 @@ class ComputedValueDefinition(models.Model):
         max_length=12, choices=Placement.choices,
         default=Placement.SWIMLANE, db_default=Placement.SWIMLANE,
     )
+    group_by = models.CharField(
+        max_length=10, choices=GroupBy.choices,
+        default=GroupBy.SWIMLANE, db_default=GroupBy.SWIMLANE,
+    )
+    # The dropdown field a ``group_by="field"`` definition groups by. CASCADE
+    # like ``field``: a widget grouped by a deleted field has no groups left.
+    # The field delete announces ``computed_value.deleted`` for it. The index
+    # is built concurrently in its own migration (``db_index=False`` here).
+    group_field = models.ForeignKey(
+        "CustomFieldDefinition", on_delete=models.CASCADE, null=True, blank=True,
+        db_index=False, related_name="computed_value_groupings",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "computed_value_definitions"
         ordering = ["position", "id"]
+        indexes = [
+            # Serves the CASCADE from a custom field delete (#2664).
+            models.Index(fields=["group_field"], name="cvd_group_field_idx"),
+        ]
 
     def __str__(self):
         return f"{self.board_id} / {self.aggregate} / {self.label}"

@@ -860,8 +860,15 @@ export type ComputedValueAggregate = 'sum' | 'average' | 'min' | 'max' | 'count'
 export type ComputedValueCardScope = 'all' | 'open' | 'label' | 'columns';
 /** Whether a computed value follows the board filter or counts the whole lane (#1851). */
 export type ComputedValueFilterMode = 'follow' | 'whole_lane';
-/** Where a computed value renders; only the swimlane band so far (#1851). */
-export type ComputedValuePlacement = 'swimlane';
+/**
+ * Where a computed value renders: the swimlane band (#1851) or the Summary tab (#2664).
+ * Fixed at create; the server refuses a change.
+ */
+export type ComputedValuePlacement = 'swimlane' | 'summary';
+/** What a computed value's `groups` are broken down by (#2664). A swimlane placement is always 'swimlane'. */
+export type ComputedValueGroupBy = 'swimlane' | 'column' | 'field';
+/** One group's kind: a swimlane or column (`id` set), a dropdown choice, stored values no longer a choice, or no value. */
+export type ComputedValueGroupKind = 'swimlane' | 'column' | 'choice' | 'other' | 'none';
 
 /**
  * A board's computed value definition — mirrors
@@ -881,6 +888,9 @@ export interface ComputedValueDefinition {
   scope_column_ids: number[]
   filter_mode: ComputedValueFilterMode
   placement: ComputedValuePlacement
+  group_by: ComputedValueGroupBy
+  /** The dropdown field a 'field' grouping reads; null for every other grouping. */
+  group_field: number | null
   created_at: string
   updated_at: string
 }
@@ -903,6 +913,22 @@ export interface ComputedValueResult {
   uid: string
   shown_only: boolean
   lanes: ComputedValueLaneResult[]
+  group_by: ComputedValueGroupBy
+  /** Empty when a 'field' grouping's field is no longer a dropdown (#2664). */
+  groups: ComputedValueGroupResult[]
+}
+
+/** One group's value — mirrors `ComputedValueGroupResultSerializer` (#2664). Every key is always present. */
+export interface ComputedValueGroupResult {
+  kind: ComputedValueGroupKind
+  /** Swimlane or column id; null for the other kinds. */
+  id: number | null
+  /** The dropdown choice; null for the other kinds. */
+  choice: string | null
+  /** null when no card in scope has a number (shown as an em dash); a count is never null. */
+  value: number | null
+  cards: number
+  without_number: number
 }
 
 /** A swimlane field's tier on the lane band (#2439). */

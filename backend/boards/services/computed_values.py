@@ -1,15 +1,22 @@
 """Server-side evaluation of a board's computed values (#1851).
 
 One evaluation reads every definition's inputs in a fixed number of queries,
-whatever the number of definitions (at most eight) or swimlanes:
+whatever the number of definitions (at most eight per placement) or cards:
 
 1. the board's swimlanes (ids, in band order),
 2. the board's unarchived cards (id, swimlane, column), narrowed to the shown
    cards when the caller sends them,
-3. the custom field values of every field any definition reads,
-4. the done-column ids, only when a definition is scoped to open cards,
+3. the custom field values of every number field any definition reads and of
+   every dropdown field a definition groups by (#2664),
+4. the board's columns (id, done flag, in board order), only when a definition
+   is scoped to open cards or groups by column,
 5. the card-label rows for the scoped labels, only when a definition is
    scoped to a label.
+
+Every result carries ``lanes`` (one entry per swimlane, the band's shape since
+#1851) and ``groups`` (one entry per swimlane, column, or dropdown choice, as
+the definition's ``group_by`` says, #2664). Both come from the same pass over
+the cards, so a Summary widget grouped by swimlane always matches the band.
 
 Aggregation then runs in Python. That is deliberate: values are text-backed
 (``CustomFieldValue.value``), and a SQL cast fails the whole query on one
@@ -30,6 +37,7 @@ from ..models import Card, ComputedValueDefinition, CustomFieldDefinition, Custo
 Aggregate = ComputedValueDefinition.Aggregate
 CardScope = ComputedValueDefinition.CardScope
 FilterMode = ComputedValueDefinition.FilterMode
+GroupBy = ComputedValueDefinition.GroupBy
 
 
 #: Largest and smallest decimal exponent a value may have to be aggregated.
@@ -124,8 +132,52 @@ def _in_scope(definition, card, done_columns, card_labels, scope_columns):
     return False
 
 
+def _group_key_fn(definition, swimlane_ids, column_ids, raw_by_card_field):
+    """Return ``(order, key_of)`` for the definition's ``groups``, or None.
+
+    ``order`` lists the group keys that are always present, in display order;
+    ``key_of(card)`` names the group a card falls in. None means the
+    definition has no groups: a field grouping whose field is gone or is no
+    longer a dropdown (never silently regrouped as "no value", #1075), or a
+    ``group_by`` this release does not know.
+    """
+    group_by = definition.group_by
+    if group_by == GroupBy.SWIMLANE:
+        return [("swimlane", i) for i in swimlane_ids], lambda card: ("swimlane", card[1])
+    if group_by == GroupBy.COLUMN:
+        return [("column", i) for i in column_ids], lambda card: ("column", card[2])
+    if group_by != GroupBy.FIELD or definition.group_field_id is None:
+        return None
+    group_field = definition.group_field
+    if group_field.field_type != CustomFieldDefinition.FieldType.DROPDOWN:
+        return None
+    raw_choices = group_field.choices_json if isinstance(group_field.choices_json, list) else []
+    choices = [str(c) for c in dict.fromkeys(raw_choices)]
+    choice_set = set(choices)
+    field_id = group_field.id
+
+    def key_of(card):
+        raw = raw_by_card_field.get((card[0], field_id))
+        if raw is None or not str(raw).strip():
+            return ("none", None)
+        if raw in choice_set:
+            return ("choice", raw)
+        return ("other", None)
+
+    return [("choice", c) for c in choices], key_of
+
+
+def _entry(definition, numbers, cards):
+    """The value, card count and "no number" count of one lane or group."""
+    if definition.field_id is None:
+        # A count with no field counts the cards in scope.
+        value = cards if definition.aggregate == Aggregate.COUNT else None
+        return value, 0
+    return _aggregate(definition.aggregate, numbers), cards - len(numbers)
+
+
 def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
-    """Return one result per definition, each with one entry per swimlane.
+    """Return one result per definition: values per swimlane and per group.
 
     ``shown_card_ids`` is the set of cards the viewer can see while a board
     filter is on, or None when no filter is on. It only ever narrows: ids that
@@ -134,6 +186,9 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
     is the complement form (every unarchived card except these); the caller
     sends one or neither. Definitions with ``filter_mode="whole_lane"`` ignore
     both.
+
+    Callers pass definitions with ``field`` and ``group_field`` loaded
+    (``select_related``), or each costs a query.
     """
     definitions = list(definitions)
     swimlane_ids = list(
@@ -151,11 +206,18 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
         hidden = set(hidden_card_ids)
         shown = {card[0] for card in cards if card[0] not in hidden}
 
+    # One columns read serves both the open-cards scope and column grouping.
     done_columns = set()
-    if any(d.card_scope == CardScope.OPEN for d in definitions):
-        done_columns = set(
-            board.columns.filter(is_done=True).values_list("id", flat=True)
-        )
+    column_ids = []
+    if any(
+        d.card_scope == CardScope.OPEN or d.group_by == GroupBy.COLUMN for d in definitions
+    ):
+        for column_id, is_done in board.columns.order_by("position", "id").values_list(
+            "id", "is_done"
+        ):
+            column_ids.append(column_id)
+            if is_done:
+                done_columns.add(column_id)
 
     card_labels = defaultdict(set)
     label_ids = {
@@ -176,55 +238,87 @@ def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
         if d.field_id is not None
         and d.field.field_type == CustomFieldDefinition.FieldType.NUMBER
     }
+    # Only dropdown fields group: a group field retyped away from dropdown
+    # leaves its definition with no groups.
+    group_field_ids = {
+        d.group_field_id for d in definitions
+        if d.group_by == GroupBy.FIELD and d.group_field_id is not None
+        and d.group_field.field_type == CustomFieldDefinition.FieldType.DROPDOWN
+    }
     numbers_by_card_field = {}
-    if number_field_ids:
+    raw_by_card_field = {}
+    if number_field_ids or group_field_ids:
         for card_id, field_id, raw in CustomFieldValue.objects.filter(
             card__board=board,
             card__archived_at__isnull=True,
-            field_definition_id__in=number_field_ids,
+            field_definition_id__in=number_field_ids | group_field_ids,
         ).values_list("card_id", "field_definition_id", "value"):
-            numbers_by_card_field[(card_id, field_id)] = parse_number(raw)
+            if field_id in number_field_ids:
+                numbers_by_card_field[(card_id, field_id)] = parse_number(raw)
+            if field_id in group_field_ids:
+                raw_by_card_field[(card_id, field_id)] = raw
 
     results = []
     for definition in definitions:
         shown_only = shown is not None and definition.filter_mode == FilterMode.FOLLOW
         columns = definition.scope_column_ids
         scope_columns = set(columns) if isinstance(columns, list) else set()
+        grouping = _group_key_fn(definition, swimlane_ids, column_ids, raw_by_card_field)
+        key_of = grouping[1] if grouping is not None else None
         numbers = defaultdict(list)
         in_scope = defaultdict(int)
+        group_numbers = defaultdict(list)
+        group_cards = defaultdict(int)
         for card in cards:
             if shown_only and card[0] not in shown:
                 continue
             if not _in_scope(definition, card, done_columns, card_labels, scope_columns):
                 continue
             in_scope[card[1]] += 1
+            group = key_of(card) if key_of is not None else None
+            if group is not None:
+                group_cards[group] += 1
             if definition.field_id is None:
                 continue
             number = numbers_by_card_field.get((card[0], definition.field_id))
             if number is not None:
                 numbers[card[1]].append(number)
+                if group is not None:
+                    group_numbers[group].append(number)
 
         lanes = []
         for swimlane_id in swimlane_ids:
-            lane_numbers = numbers[swimlane_id]
-            if definition.field_id is None:
-                # A count with no field counts the cards in scope.
-                value = in_scope[swimlane_id] if definition.aggregate == Aggregate.COUNT else None
-                without_number = 0
-            else:
-                value = _aggregate(definition.aggregate, lane_numbers)
-                without_number = in_scope[swimlane_id] - len(lane_numbers)
+            value, without_number = _entry(definition, numbers[swimlane_id], in_scope[swimlane_id])
             lanes.append({
                 "swimlane_id": swimlane_id,
                 "value": value,
                 "cards": in_scope[swimlane_id],
                 "without_number": without_number,
             })
+
+        groups = []
+        if grouping is not None:
+            keys = list(grouping[0])
+            # "other" and "none" appear only when some card falls in them.
+            keys += [k for k in (("other", None), ("none", None)) if group_cards[k]]
+            for kind, ident in keys:
+                key = (kind, ident)
+                value, without_number = _entry(definition, group_numbers[key], group_cards[key])
+                groups.append({
+                    "kind": kind,
+                    "id": ident if kind in ("swimlane", "column") else None,
+                    "choice": ident if kind == "choice" else None,
+                    "value": value,
+                    "cards": group_cards[key],
+                    "without_number": without_number,
+                })
         results.append({
             "id": definition.id,
             "uid": definition.uid,
             "shown_only": shown_only,
             "lanes": lanes,
+            "group_by": definition.group_by,
+            "groups": groups,
         })
     return results
 
@@ -234,7 +328,7 @@ def record_cascade_deleted(board_id, rows, actor_id):
 
     ``rows`` is ``[(id, uid), ...]`` read before the delete. Call inside the
     deleting transaction: ``record_board_event`` defers the publish to commit.
-    At most eight rows per board, so this is never a storm.
+    At most sixteen rows per board (eight per placement), so this is never a storm.
     """
     from .. import broadcast as _broadcast
 

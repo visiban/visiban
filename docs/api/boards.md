@@ -1436,14 +1436,14 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 
 Each swimlane also carries `default_team`, the usernames of its [default team](../features/export-import.md#export-import) in team order, limited to people still listed as active, non-viewer members of the board. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since readers that act on the team (pre-assignment, the chooser, the Edit swimlane warning) filter it by the board's member list. The swimlane's `default_team` field still lists the stored person, as it does for a member who was later demoted.
 
-**Computed values (since 1.3, #2856).** The export carries a top-level `computed_values` array, before `cards`, with the board's [computed value definitions](#computed-values-since-13) in band order: `{label, aggregate, field, card_scope, scope_label, scope_columns, filter_mode, placement}`. `field` is a card custom field **name**, `scope_label` a label name and `scope_columns` a list of column names (each `null` or `[]` when unused); the file carries no ids, and the numbers are not exported. Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
+**Computed values (since 1.3, #2856).** The export carries a top-level `computed_values` array, before `cards`, with the board's [computed value definitions](#computed-values-since-13) in position order, swimlane values and Summary widgets alike: `{label, aggregate, field, card_scope, scope_label, scope_columns, filter_mode, placement, group_by, group_field}` (`group_by` and `group_field` since #2664). `field` and `group_field` are card custom field **names**, `scope_label` a label name and `scope_columns` a list of column names (each `null` or `[]` when unused); the file carries no ids, and the numbers are not exported. Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
 
 On JSON import every name is matched only against the fields, labels and columns of the file itself, as created on the new board; other keys such as ids are ignored. The rules:
 
-- `400` for a value that is not a list, an entry that is not an object, an unknown `aggregate`, `card_scope`, `filter_mode` or `placement`, a `label` that is not a string or `null`, contains a NUL character or is over 24 characters after trimming, a `field` or `scope_label` that is not a non-empty string or `null`, a `scope_columns` that is not a list of at most 50 strings, or a missing `field` when `aggregate` is not `count`. More than 8 entries is `400` with code `limit_exceeded`.
-- An entry whose `field` is not a number field of the file's `custom_fields` is skipped, with a line in `import_summary.warnings`.
+- `400` for a value that is not a list, an entry that is not an object, an unknown `aggregate`, `card_scope`, `filter_mode`, `placement` or `group_by`, a `label` that is not a string or `null`, contains a NUL character or is over 24 characters after trimming, a `field`, `scope_label` or `group_field` that is not a non-empty string or `null`, a `scope_columns` that is not a list of at most 50 strings, a missing `field` when `aggregate` is not `count`, a `group_by` other than `"swimlane"` on a `"swimlane"` placement, or a missing `group_field` when `group_by` is `"field"`. More than 8 entries of one `placement` (or more than 16 in all) is `400` with code `limit_exceeded`.
+- An entry whose `field` is not a number field of the file's `custom_fields` is skipped, with a line in `import_summary.warnings`. So is an entry with `group_by: "field"` whose `group_field` is not a dropdown field of the file's `custom_fields` (for example a widget whose field was retyped before the export).
 - A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
-- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode` or `placement` takes the create default (`sum`, `all`, `follow`, `swimlane`).
+- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode`, `placement` or `group_by` takes the create default (`sum`, `all`, `follow`, `swimlane`, `swimlane`), so a file from before #2664 imports as swimlane values. `group_field` is ignored unless `group_by` is `"field"`.
 
 Since 1.3 (#2891), the payload also carries the board's [`card_sections`](#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`. JSON import validates it as a `PATCH` does: an unknown key, a non-boolean value or a non-object is `400` (code `invalid_import`). Keys missing from the file's object, and a file without `card_sections` (or with `null`), import as `true`. Export writes `child_cards` as the board's `cards_can_have_children`; import ignores the file's `child_cards`, whatever its value, and never fails because of it. Card values are exported whatever the switches say. A file with `dimensions` off and an entry requirement with operator `satisfied`, or a stage track, imports with `dimensions` turned back **on** and a warning in `import_summary.warnings`, rather than being refused. CSV import and export do not carry it.
 
@@ -3258,7 +3258,7 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin. **Every card's value for that field is deleted
-with it.**
+with it.** *(since 1.3)* So is every [computed value](#computed-values-since-13) that reads the field or, since #2664, groups by it.
 
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin. `POST` only, like the column and swimlane reorder actions; since 1.2 (#1868) `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
@@ -3505,13 +3505,13 @@ Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` 
 
 ## Computed values (since 1.3)
 
-Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane (#1851). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`. Results are not part of `GET /api/v1/boards/{id}/full/`. For the user-facing behavior see [Computed values](../features/computed-values.md).
+Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane (#1851). *(1.3+, #2664)* A definition can instead be a **Summary widget** (`placement: "summary"`), grouped by swimlane, by column, or by the choices of a dropdown field (`group_by`). The Summary tab does not show widgets yet; they are available through this API and MCP. These routes follow the 1.0+ compatibility rules from 1.3.0 GA (they may change before GA). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`. Results are not part of `GET /api/v1/boards/{id}/full/`. For the user-facing behavior see [Computed values](../features/computed-values.md).
 
 **Permissions:** any role with access to the board (viewers included) reads. Writes (create, update, delete, reorder) need board admin, owner or site admin; any lower role gets `403` before the body is validated, so an invalid body does not answer `400` for them. A board the caller cannot read answers `404` on every route, and a definition id from another board is a `404`. An unauthenticated request gets `401`.
 
-**Limits:** at most **8** definitions per board.
+**Limits:** at most **8** swimlane values and, separately, at most **8** Summary widgets per board. `placement` is fixed when a definition is created, so a definition cannot move between the two caps.
 
-The list is unpaginated (at most 8 rows) and always in band order; `?ordering=` is not accepted.
+The list is unpaginated (at most 16 rows) and always in position order; `?ordering=` is not accepted. Both placements share one position space: `reorder/` may list the definitions of one placement only, and the others keep their relative order after them.
 
 | Field | Type | Read-only | Description |
 |---|---|---|---|
@@ -3525,7 +3525,9 @@ The list is unpaginated (at most 8 rows) and always in band order; `?ordering=` 
 | `scope_label` | integer \| null | no | Label id on this board. Required when `card_scope` is `"label"`; reset to `null` when the scope changes to another value |
 | `scope_column_ids` | integer[] | no | Column ids on this board, at most 50. At least one required when `card_scope` is `"columns"`; reset to `[]` when the scope changes to another value |
 | `filter_mode` | string | no | `"follow"` (default; counts only the shown cards while a board filter is on) or `"whole_lane"` (always counts every card in the lane) |
-| `placement` | string | no | `"swimlane"` (default; the only value today) |
+| `placement` | string | no | `"swimlane"` (default; the band) or `"summary"` (a Summary widget, since #2664). Set on create only: a `PATCH` or `PUT` with a different value is a `400` (`{"placement": ["The placement cannot change. Remove this value and add a new one."]}`); sending the current value is accepted |
+| `group_by` | string | no | *(#2664)* What `groups` in `results/` is broken down by: `"swimlane"` (default), `"column"` (the column, not its sub-columns) or `"field"` (the choices of `group_field`). A `"swimlane"` placement only accepts `"swimlane"` (`400` otherwise) |
+| `group_field` | integer \| null | no | *(#2664)* Id of a **dropdown** custom field on this board. Required when `group_by` is `"field"`; reset to `null` for any other `group_by`. The field type is checked only when the request sends `group_field`: a field retyped later keeps the widget, whose `groups` is then empty. Deleting the field deletes the widget and sends `computed_value.deleted` |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 | `updated_at` | string | yes | ISO 8601 last-update timestamp |
 
@@ -3542,13 +3544,15 @@ The list is unpaginated (at most 8 rows) and always in band order; `?ordering=` 
   "scope_column_ids": [],
   "filter_mode": "follow",
   "placement": "swimlane",
+  "group_by": "swimlane",
+  "group_field": null,
   "created_at": "2026-11-20T14:02:11.482913Z",
   "updated_at": "2026-11-20T14:02:11.482913Z"
 }
 ```
 
 ### `GET /api/v1/boards/{id}/computed-values/`
-List the board's definitions in band order. Any board role. Returns a plain JSON array of the objects above (no pagination envelope).
+List the board's definitions in position order. Any board role. Returns a plain JSON array of the objects above (no pagination envelope). Optional `?placement=swimlane` or `?placement=summary` lists one placement (#2664); omitted lists both. Any other value is a `400` (`{"placement": "Expected one of: swimlane, summary."}`).
 
 ### `GET /api/v1/boards/{id}/computed-values/{value_id}/`
 Get one definition. Any board role. `404` for an id on another board.
@@ -3558,17 +3562,19 @@ Create a definition. Board admin or above. Returns `201` with the object above.
 
 **Request** `{ "aggregate": "sum", "field": 31, "card_scope": "label", "scope_label": 7, "filter_mode": "whole_lane" }`
 
+A Summary widget grouped by a dropdown field *(#2664)*: `{ "placement": "summary", "aggregate": "count", "group_by": "field", "group_field": 33 }`
+
 All fields are optional except as noted in the table (`field` for any aggregate but `"count"`, `scope_label` / `scope_column_ids` for their scopes). `position` is server-assigned and ignored if supplied.
 
 **Errors:**
-- `400 Bad Request` if `field` is missing for a non-count aggregate, is not on this board (the same `Invalid pk` error as an id that does not exist, so no other board's ids can be probed), or is not a number field (`"Only number fields can be aggregated."`); if `scope_label` is missing for a `"label"` scope or not on this board; if `scope_column_ids` is empty for a `"columns"` scope or names a column not on this board; if `label` is over 24 characters; or at the cap, with `{"detail": "This board has 8 of 8 swimlane values, the most allowed. Remove one to add another."}`.
+- `400 Bad Request` if `field` is missing for a non-count aggregate, is not on this board (the same `Invalid pk` error as an id that does not exist, so no other board's ids can be probed), or is not a number field (`"Only number fields can be aggregated."`); if `group_by` is not `"swimlane"` on a swimlane placement (`{"group_by": ["Swimlane values are always grouped by swimlane."]}`), or `group_field` is missing for a `"field"` grouping (`{"group_field": ["Choose a dropdown field to group by."]}`), not on this board (the same `Invalid pk` error) or not a dropdown field (`"Only dropdown fields can group values."`); if `scope_label` is missing for a `"label"` scope or not on this board; if `scope_column_ids` is empty for a `"columns"` scope or names a column not on this board; if `label` is over 24 characters; or at the cap of the definition's placement, with `{"detail": "This board has 8 of 8 swimlane values, the most allowed. Remove one to add another."}` or `{"detail": "This board has 8 of 8 Summary widgets, the most allowed. Remove one to add another."}`. A field or label deleted while the request was in flight answers the same `400` as an id that does not exist.
 - `403 Forbidden` below board admin; `404 Not Found` without access to the board.
 
 ### `PATCH /api/v1/boards/{id}/computed-values/{value_id}/` / `PUT /api/v1/boards/{id}/computed-values/{value_id}/`
 Update a definition. Board admin or above. Writable fields are the ones marked not read-only above. `PATCH` changes only the fields you send; `PUT` is also accepted and leaves any field it omits unchanged. The same rules and `400` errors as create apply, checked against the merged result. `403` below admin, `404` for an unknown id or a board without access.
 
 ### `DELETE /api/v1/boards/{id}/computed-values/{value_id}/`
-Delete a definition. Board admin or above. Returns `204`. Deleting the number custom field a definition reads deletes the definition too, and sends `computed_value.deleted` for it.
+Delete a definition. Board admin or above. Returns `204`. Deleting the number custom field a definition reads, or the dropdown field it groups by, deletes the definition too, and sends `computed_value.deleted` for it.
 
 ### `POST /api/v1/boards/{id}/computed-values/reorder/`
 Reorder definitions. Board admin or above. `POST` only.
@@ -3578,12 +3584,13 @@ Reorder definitions. Board admin or above. `POST` only.
 **Response** the full list in the new order (plain array).
 
 ### `GET /api/v1/boards/{id}/computed-values/results/`
-Every definition's value for every swimlane of the board, computed on the server over unarchived cards, in band order. Any board role.
+Every definition's value for every swimlane of the board, computed on the server over unarchived cards, in position order. Any board role.
 
 | Query parameter | Description |
 |---|---|
 | `cards` | Optional. Comma-separated ids of the cards a board filter shows, at most 1000 |
 | `hidden` | Optional. Comma-separated ids of the cards a board filter hides, at most 1000. Use whichever list is shorter |
+| `placement` | Optional *(#2664)*. `swimlane` or `summary`: only that placement's definitions. Omitted: both. Any other value is a `400` (`{"placement": "Expected one of: swimlane, summary."}`) |
 
 Send at most one of the two. Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `"whole_lane"` definitions ignore the list. Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
 
@@ -3596,10 +3603,26 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},
       {"swimlane_id": 5, "value": null, "cards": 0, "without_number": 0}
+    ],
+    "group_by": "swimlane",
+    "groups": [
+      {"kind": "swimlane", "id": 4, "choice": null, "value": 870, "cards": 9, "without_number": 1},
+      {"kind": "swimlane", "id": 5, "choice": null, "value": null, "cards": 0, "without_number": 0}
     ]
   }
 ]
 ```
+
+Every result carries `lanes` (one entry per swimlane, whatever the definition's `group_by`) and, since #2664, `group_by` and `groups`. `groups` follows `group_by`: every swimlane, or every column, in board order and always present, even at zero cards; or every choice of the dropdown field in the field's order, even at zero cards, then `"other"` (stored values that are no longer one of the field's choices) and `"none"` (no value or a blank one), each only when it has cards. `groups` is `[]` when a `"field"` grouping's field is no longer a dropdown. Grouping by swimlane gives the same numbers as `lanes`, filter included.
+
+| Group field | Type | Description |
+|---|---|---|
+| `kind` | string | `"swimlane"`, `"column"`, `"choice"`, `"other"` or `"none"` |
+| `id` | integer \| null | The swimlane or column id; `null` for the other kinds |
+| `choice` | string \| null | The dropdown choice; `null` for the other kinds |
+| `value` | number \| null | As for a lane |
+| `cards` | integer | Cards in scope in this group |
+| `without_number` | integer | As for a lane |
 
 | Lane field | Type | Description |
 |---|---|---|
@@ -3608,7 +3631,7 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
 | `cards` | integer | Cards in scope in this swimlane |
 | `without_number` | integer | Cards in scope with no numeric value for the field; left out of the aggregate |
 
-**Errors:** `400 Bad Request` if both `cards` and `hidden` are sent (`{"detail": "Send cards or hidden, not both."}`), more than 1000 ids are sent, or an entry is not a card id; `404` without access to the board.
+**Errors:** `400 Bad Request` if both `cards` and `hidden` are sent (`{"detail": "Send cards or hidden, not both."}`), more than 1000 ids are sent, an entry is not a card id, or `placement` is not a placement; `404` without access to the board.
 
 **WebSocket:** definition changes arrive as `computed_value.*` events ([reference](websockets.md#computed-value-events-since-13)); the numbers do not, so re-read `results/` on card and swimlane events.
 

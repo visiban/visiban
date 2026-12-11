@@ -8360,9 +8360,14 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
     """A board's computed value definition (#1851): aggregate, field, scope.
 
     ``position`` is read-only and changes only through ``reorder``. Every id
-    the body names (``field``, ``scope_label``, ``scope_column_ids``) must
-    belong to the board in context, which the view sets; without a board in
-    context validation fails rather than skipping the ownership checks (#1075).
+    the body names (``field``, ``scope_label``, ``scope_column_ids``,
+    ``group_field``) must belong to the board in context, which the view sets;
+    without a board in context validation fails rather than skipping the
+    ownership checks (#1075).
+
+    ``placement`` is fixed at create (#2664): each placement has its own cap,
+    counted at create, so letting a PATCH move a definition between placements
+    would walk around both caps. Sending the current value is accepted.
     """
 
     field = serializers.PrimaryKeyRelatedField(
@@ -8382,6 +8387,10 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         max_length=ComputedValueDefinition.LABEL_MAX_LENGTH, allow_blank=True, required=False,
         help_text="Label on the band, at most 24 characters. Empty derives one, e.g. 'Seats total'.",
     )
+    group_field = serializers.PrimaryKeyRelatedField(
+        queryset=CustomFieldDefinition.objects.all(), allow_null=True, required=False,
+        help_text="Dropdown field whose choices a group_by='field' definition groups by.",
+    )
 
     def get_fields(self):
         # Scope the related querysets to the board in context, so an id on
@@ -8392,9 +8401,11 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         board = self.context.get("board")
         if board is None:
             fields["field"].queryset = CustomFieldDefinition.objects.none()
+            fields["group_field"].queryset = CustomFieldDefinition.objects.none()
             fields["scope_label"].queryset = Label.objects.none()
         else:
             fields["field"].queryset = CustomFieldDefinition.objects.filter(board=board)
+            fields["group_field"].queryset = CustomFieldDefinition.objects.filter(board=board)
             fields["scope_label"].queryset = Label.objects.filter(board=board)
         return fields
 
@@ -8403,7 +8414,7 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         fields = [
             "id", "uid", "position", "label", "aggregate", "field", "card_scope",
             "scope_label", "scope_column_ids", "filter_mode", "placement",
-            "created_at", "updated_at",
+            "group_by", "group_field", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at", "updated_at"]
 
@@ -8463,12 +8474,53 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         if scope != ComputedValueDefinition.CardScope.COLUMNS and "card_scope" in attrs:
             attrs["scope_column_ids"] = []
 
+        self._validate_grouping(attrs, board, current)
+
         label = current("label", "")
         if not (label or "").strip():
             attrs["label"] = default_computed_value_label(aggregate, field)
         else:
             attrs["label"] = label.strip()
         return attrs
+
+    def _validate_grouping(self, attrs, board, current):
+        """Placement and grouping rules (#2664)."""
+        Placement = ComputedValueDefinition.Placement
+        GroupBy = ComputedValueDefinition.GroupBy
+        instance = self.instance
+        if instance is not None and "placement" in attrs and attrs["placement"] != instance.placement:
+            raise serializers.ValidationError(
+                {"placement": ["The placement cannot change. Remove this value and add a new one."]}
+            )
+        placement = current("placement", Placement.SWIMLANE)
+        group_by = current("group_by", GroupBy.SWIMLANE)
+        if placement == Placement.SWIMLANE and group_by != GroupBy.SWIMLANE:
+            raise serializers.ValidationError(
+                {"group_by": "Swimlane values are always grouped by swimlane."}
+            )
+        group_field = current("group_field")
+        if group_by == GroupBy.FIELD:
+            if group_field is None:
+                raise serializers.ValidationError(
+                    {"group_field": "Choose a dropdown field to group by."}
+                )
+            if group_field.board_id != board.id:
+                raise serializers.ValidationError({"group_field": "Field not found on this board."})
+            # Type checked only when the request names the field: a field
+            # retyped later keeps its widget, which then has no groups.
+            if (
+                "group_field" in attrs
+                and group_field.field_type != CustomFieldDefinition.FieldType.DROPDOWN
+            ):
+                raise serializers.ValidationError(
+                    {"group_field": "Only dropdown fields can group values."}
+                )
+        elif "group_by" in attrs or "group_field" in attrs:
+            # Only a request that touches the grouping clears the field: a
+            # label-only PATCH validated before a concurrent regroup commits
+            # must not null the field that regroup set (it saves after
+            # ``refresh_from_db`` under the lock).
+            attrs["group_field"] = None
 
 
 class ComputedValueLaneResultSerializer(serializers.Serializer):
@@ -8485,8 +8537,30 @@ class ComputedValueLaneResultSerializer(serializers.Serializer):
     )
 
 
+class ComputedValueGroupResultSerializer(serializers.Serializer):
+    """One group's value for one definition (#2664). Schema only; built by the service."""
+
+    kind = serializers.ChoiceField(
+        choices=["swimlane", "column", "choice", "other", "none"],
+        help_text=(
+            "'swimlane' or 'column' (id set), 'choice' (one dropdown choice), "
+            "'other' (stored values that are no longer choices) or 'none' (no value)."
+        ),
+    )
+    id = serializers.IntegerField(allow_null=True, help_text="Swimlane or column id; null otherwise.")
+    choice = serializers.CharField(allow_null=True, help_text="The dropdown choice; null otherwise.")
+    value = serializers.FloatField(
+        allow_null=True,
+        help_text="The aggregate, or null when no card in scope has a number. A count is never null.",
+    )
+    cards = serializers.IntegerField(help_text="Cards in scope in this group.")
+    without_number = serializers.IntegerField(
+        help_text="Cards in scope with no numeric value for the field; left out of the aggregate.",
+    )
+
+
 class ComputedValueResultSerializer(serializers.Serializer):
-    """One definition's per-swimlane values (#1851). Schema only."""
+    """One definition's values per swimlane and per group (#1851, #2664). Schema only."""
 
     id = serializers.IntegerField()
     uid = serializers.CharField()
@@ -8494,6 +8568,18 @@ class ComputedValueResultSerializer(serializers.Serializer):
         help_text="True when the value counts only the shown cards the request named.",
     )
     lanes = ComputedValueLaneResultSerializer(many=True)
+    group_by = serializers.ChoiceField(
+        choices=ComputedValueDefinition.GroupBy.choices,
+        help_text="What ``groups`` is broken down by.",
+    )
+    groups = ComputedValueGroupResultSerializer(
+        many=True,
+        help_text=(
+            "One entry per swimlane or column in board order, or per dropdown "
+            "choice in the field's order, then 'other' and 'none' when they "
+            "have cards. Empty when the group field is no longer a dropdown."
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------

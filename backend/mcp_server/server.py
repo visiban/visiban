@@ -407,12 +407,15 @@ def build_mcp_server():
     @mcp.tool(
         name="list_computed_values",
         description=(
-            "A board's computed values (per-swimlane totals such as 'Seats total') in band order, at most 8: "
-            "each definition (id, uid, position, label, aggregate sum/average/min/max/count, field (card number "
-            "custom field id), card_scope all/open/label/columns, scope_label, scope_column_ids, filter_mode, "
-            "placement, created_at, updated_at) plus lanes, one {swimlane_id, value, cards, without_number} per "
-            "swimlane over unarchived cards. value is null when no card in scope has a number, never 0 for "
-            "that. Equals REST computed-values/results/ with no board filter. Any board role; requires mcp:read."
+            "A board's computed values (totals such as 'Seats total') in position order, at most 8 per "
+            "placement: each definition (id, uid, position, label, aggregate sum/average/min/max/count, field "
+            "(card number custom field id), card_scope all/open/label/columns, scope_label, scope_column_ids, "
+            "filter_mode, placement swimlane/summary, group_by swimlane/column/field, group_field (dropdown "
+            "custom field id or null), created_at, updated_at) plus lanes, one {swimlane_id, value, cards, "
+            "without_number} per swimlane, and groups, one {kind swimlane/column/choice/other/none, id, choice, "
+            "value, cards, without_number} per group_by group, over unarchived cards. value is null when no card "
+            "in scope has a number, never 0 for that. Equals REST computed-values/results/ with no board filter. "
+            "Any board role; requires mcp:read."
         ),
     )
     @_throttled(compute=True)

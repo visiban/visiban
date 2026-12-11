@@ -63,7 +63,8 @@ LOAD_TEST_PARENT_BOARD_PREFIX = "Visiban Load Test Parent Board"
 LOAD_TEST_CHILDREN_VIEW_BOARD_NAME = "Visiban Load Test Children View Board"
 LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Child Board"
 #: #2858: the board ``computed_values_results`` reads: 5,000 live cards and the most computed-value
-#: definitions a board may have (``ComputedValueDefinition.MAX_PER_BOARD``, 8).
+#: swimlane values a board may have (``ComputedValueDefinition.MAX_PER_BOARD``, 8). Summary widgets
+#: (#2664) are not seeded, so the read measures the band's worst case, not the 16-definition one.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
 COMPUTED_VALUES_CARDS = 5000
 COMPUTED_VALUES_LANES = 10

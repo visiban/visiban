@@ -55,6 +55,28 @@ CAP_MESSAGE = (
     "This board has {max} of {max} swimlane values, the most allowed. "
     "Remove one to add another."
 )
+SUMMARY_CAP_MESSAGE = (
+    "This board has {max} of {max} Summary widgets, the most allowed. "
+    "Remove one to add another."
+)
+
+#: Placement -> (cap, message). Each placement is counted on its own (#2664).
+_CAPS = {
+    ComputedValueDefinition.Placement.SWIMLANE: (ComputedValueDefinition.MAX_PER_BOARD, CAP_MESSAGE),
+    ComputedValueDefinition.Placement.SUMMARY: (
+        ComputedValueDefinition.MAX_SUMMARY_PER_BOARD, SUMMARY_CAP_MESSAGE,
+    ),
+}
+
+
+def _parse_placement(raw):
+    """``?placement=`` on list and results: None (every placement) or one placement."""
+    if raw is None:
+        return None
+    if raw not in ComputedValueDefinition.Placement.values:
+        choices = ", ".join(ComputedValueDefinition.Placement.values)
+        raise ValidationError({"placement": f"Expected one of: {choices}."})
+    return raw
 
 
 def _parse_id_list(raw, name):
@@ -86,6 +108,7 @@ def _recheck_references_under_lock(serializer, board):
     """
     checks = (
         ("field", CustomFieldDefinition),
+        ("group_field", CustomFieldDefinition),
         ("scope_label", Label),
     )
     for name, model in checks:
@@ -95,6 +118,23 @@ def _recheck_references_under_lock(serializer, board):
         if not model.objects.filter(pk=obj.pk, board_id=board.pk).exists():
             message = serializer.fields[name].error_messages["does_not_exist"]
             raise ValidationError({name: [message.format(pk_value=obj.pk)]})
+
+
+def _save_with_consistent_grouping(serializer):
+    """Save an update, holding the grouping pair against the reloaded row.
+
+    The serializer validated ``group_by`` and ``group_field`` against the row
+    as it was before the lock; a concurrent update can have changed one of
+    them since, and the body may carry only the other.
+    """
+    attrs, row = serializer.validated_data, serializer.instance
+    if attrs.get("group_by", row.group_by) != ComputedValueDefinition.GroupBy.FIELD:
+        # A leftover field would CASCADE-delete this widget when it is deleted.
+        return serializer.save(group_field=None)
+    group_field = attrs["group_field"] if "group_field" in attrs else row.group_field_id
+    if group_field is None:
+        raise ValidationError({"group_field": ["Choose a dropdown field to group by."]})
+    return serializer.save()
 
 
 class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
@@ -108,7 +148,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         TokenHasScope,
     ]
     serializer_class = ComputedValueDefinitionSerializer
-    # At most eight rows: a page envelope would only get in the way.
+    # At most sixteen rows (eight per placement): a page envelope would only get in the way.
     pagination_class = None
     # Always band order: no ?ordering= (the global OrderingFilter would
     # otherwise publish and honor one on the list).
@@ -130,11 +170,27 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         """Return the board, or 403 for any role below admin (None included)."""
         board, role = self._board_and_role()
         if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
-            raise PermissionDenied("Only board admins can change swimlane values.")
+            raise PermissionDenied("Only board admins can change computed values.")
         return board
 
     def get_queryset(self):
-        return ComputedValueDefinition.objects.filter(board=self._board())
+        queryset = ComputedValueDefinition.objects.filter(board=self._board())
+        if self.action == "list":
+            placement = _parse_placement(self.request.query_params.get("placement"))
+            if placement is not None:
+                queryset = queryset.filter(placement=placement)
+        return queryset
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "placement", str, enum=ComputedValueDefinition.Placement.values,
+                description="Only definitions of this placement. Omitted: every placement.",
+            ),
+        ],
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
@@ -150,12 +206,16 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         board = self._require_admin()
         with transaction.atomic():
             # Lock the board row before counting: two concurrent creates would
-            # otherwise both read seven and land a ninth definition.
+            # otherwise both read seven and land a ninth definition. Each
+            # placement has its own cap (#2664); placement is fixed after
+            # create, so counting here is enough.
             lock_board_row_or_404(board)
-            if board.computed_value_definitions.count() >= ComputedValueDefinition.MAX_PER_BOARD:
-                raise ValidationError(
-                    {"detail": CAP_MESSAGE.format(max=ComputedValueDefinition.MAX_PER_BOARD)}
-                )
+            placement = serializer.validated_data.get(
+                "placement", ComputedValueDefinition.Placement.SWIMLANE
+            )
+            cap, message = _CAPS[placement]
+            if board.computed_value_definitions.filter(placement=placement).count() >= cap:
+                raise ValidationError({"detail": message.format(max=cap)})
             _recheck_references_under_lock(serializer, board)
             top = board.computed_value_definitions.aggregate(m=Max("position"))["m"]
             definition = serializer.save(board=board, position=0 if top is None else top + 1)
@@ -180,7 +240,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
             # queued ahead of this update must keep its new position.
             serializer.instance.refresh_from_db()
             _recheck_references_under_lock(serializer, board)
-            definition = serializer.save()
+            definition = _save_with_consistent_grouping(serializer)
             _broadcast.record_board_event(
                 board.id,
                 _broadcast.EVT_COMPUTED_VALUE_UPDATED,
@@ -207,7 +267,11 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Reorder computed value definitions",
-        description="Admin only. Send every definition id for this board in band order.",
+        description=(
+            "Admin only. Send definition ids in the order wanted. A subset is "
+            "accepted: definitions left out follow, in their current order. "
+            "Both placements share one position space."
+        ),
         request=inline_serializer(
             name="ComputedValueReorder",
             fields={"order": drf_serializers.ListField(child=drf_serializers.IntegerField())},
@@ -250,9 +314,11 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         return Response(data)
 
     @extend_schema(
-        summary="Computed values per swimlane",
+        summary="Computed values per swimlane and per group",
         description=(
-            "Every definition's value for every swimlane of the board, computed "
+            "Every definition's value for every swimlane of the board (`lanes`) "
+            "and for each of its groups (`groups`: swimlanes, columns or the "
+            "choices of a dropdown field, as `group_by` says), computed "
             "on the server over unarchived cards. While a board filter is on, "
             "send the shown cards as `cards` (or the hidden ones as `hidden`, "
             "whichever is shorter); definitions that follow the filter then "
@@ -262,6 +328,10 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         parameters=[
             OpenApiParameter("cards", str, description="Comma-separated shown card ids, at most 1000."),
             OpenApiParameter("hidden", str, description="Comma-separated hidden card ids, at most 1000."),
+            OpenApiParameter(
+                "placement", str, enum=ComputedValueDefinition.Placement.values,
+                description="Only definitions of this placement. Omitted: every placement.",
+            ),
         ],
         responses=ComputedValueResultSerializer(many=True),
     )
@@ -272,10 +342,13 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         hidden = _parse_id_list(request.query_params.get("hidden"), "hidden")
         if shown is not None and hidden is not None:
             raise ValidationError({"detail": "Send cards or hidden, not both."})
+        placement = _parse_placement(request.query_params.get("placement"))
         definitions = (
             ComputedValueDefinition.objects.filter(board=board)
-            .select_related("field").order_by("position", "id")
+            .select_related("field", "group_field").order_by("position", "id")
         )
+        if placement is not None:
+            definitions = definitions.filter(placement=placement)
         return Response(
             computed_values.evaluate(
                 board, definitions, shown_card_ids=shown, hidden_card_ids=hidden,

@@ -66,12 +66,12 @@ class ComputedValueExportImportTests(TestCase):
     def test_export_carries_names_and_no_ids(self):
         self.assertEqual(self._export()["computed_values"], [
             {"label": "Seats total", "aggregate": "sum", "field": "Seats", "card_scope": "all",
-             "scope_label": None, "scope_columns": [], "filter_mode": "whole_lane", "placement": "swimlane"},
+             "scope_label": None, "scope_columns": [], "filter_mode": "whole_lane", "placement": "swimlane", "group_by": "swimlane", "group_field": None},
             {"label": "VIP count", "aggregate": "count", "field": None, "card_scope": "label",
-             "scope_label": "VIP", "scope_columns": [], "filter_mode": "follow", "placement": "swimlane"},
+             "scope_label": "VIP", "scope_columns": [], "filter_mode": "follow", "placement": "swimlane", "group_by": "swimlane", "group_field": None},
             {"label": "Avg", "aggregate": "average", "field": "Seats", "card_scope": "columns",
              "scope_label": None, "scope_columns": ["Done", "Todo"], "filter_mode": "follow",
-             "placement": "swimlane"},
+             "placement": "swimlane", "group_by": "swimlane", "group_field": None},
         ])
 
     def test_round_trip_remaps_every_reference_to_the_new_board(self):

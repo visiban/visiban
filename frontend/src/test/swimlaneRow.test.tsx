@@ -1142,9 +1142,9 @@ describe('SwimlaneRow — swimlane values (#1851)', () => {
   const computedValues = {
     definitions: [1, 2, 3].map((id) => ({
       id, uid: `cv${id}`, label: `Value ${id}`, aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null,
-      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: id,
+      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, group_by: 'swimlane' as const, group_field: null, position: id,
     })) as unknown as import('../types').ComputedValueDefinition[],
-    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, lanes: [{ swimlane_id: 20, value: id, cards: id, without_number: 0 }] }])),
+    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: id, cards: id, without_number: 0 }] }])),
     filterActive: false,
     changed: new Set<string>(),
     fields: [],
@@ -1349,7 +1349,7 @@ describe('SwimlaneRow — sortBand wiring (#2714)', () => {
   })
 
   it('shows a Card count sort once: not while the expanded band draws it as a value, and again once collapsed', () => {
-    const countValue = { id: 1, uid: 'cv1', label: 'Cards', aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null, scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: 1 }
+    const countValue = { id: 1, uid: 'cv1', label: 'Cards', aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null, scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, group_by: 'swimlane' as const, group_field: null, position: 1 }
     const cv = { definitions: [countValue] as unknown as import('../types').ComputedValueDefinition[], results: new Map(), filterActive: false, changed: new Set<string>(), fields: [] }
     const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} computedValues={cv} sortBand={probe('card_count')} />)
     expect(screen.getByTestId('probe')).toHaveTextContent('none')

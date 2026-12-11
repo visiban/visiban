@@ -66,6 +66,7 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | SLA tracking and aging alerts | Enterprise | Advanced time-tracking; small teams use cycle time data in OSS | enterprise #10 |
 | Recurring cards | Enterprise | Automation concern | enterprise #11 |
 | Scheduled report emails | Enterprise | Automated digest delivery. Includes scheduled analytics reports (see [Analytics (split)](#analytics-split)) | enterprise #13 |
+| Computed values and Summary widgets for one board (aggregates of a number field per swimlane, column or dropdown choice; #1851, #2664) | OSS | One team's totals over its own board; no cross-board rollup | #2664 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
 | Slack/Teams notifications | Enterprise | Third-party integrations | enterprise #16 |
 | Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |

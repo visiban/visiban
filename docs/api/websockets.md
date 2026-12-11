@@ -244,7 +244,7 @@ payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carr
 |---|---|---|
 | `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
 | `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). The payload is the full definition after the change, with no previous values. *(since 1.3)* When `is_dimension` changes, cards change too (turning it off deletes their dimension plans; turning it on adds `dimension_states`) and no `card.*` event says so: re-read the board (#2830) | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275). A `computed_value.deleted` follows for each computed value that read the field (since 1.3, #1851) | `{ "custom_field_uid": <string> }` |
+| `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275). A `computed_value.deleted` follows for each computed value that read the field (since 1.3, #1851) or grouped by it (since 1.3, #2664) | `{ "custom_field_uid": <string> }` |
 | `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 
 ### Field set events (since 1.3)
@@ -284,12 +284,15 @@ on the card and swimlane events you already handle.
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `computed_value.created` | Admin added a computed value | Full `ComputedValueDefinitionSerializer` object |
-| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope or filter behavior | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope, filter behavior or grouping | Full `ComputedValueDefinitionSerializer` object |
 | `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
-| `computed_value.reordered` | Band order changed | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
+| `computed_value.reordered` | Position order changed (one position space for swimlane values and Summary widgets) | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
 
-Deleting the number field a computed value reads deletes the computed value too, and sends
-one `computed_value.deleted` per computed value after `custom_field.deleted`. Deleting the
+Deleting the number field a computed value reads, or the dropdown field it groups by (#2664),
+deletes the computed value too, and sends one `computed_value.deleted` per computed value after
+`custom_field.deleted`. Definitions carry `placement` (`swimlane` or `summary`, #2664): a client
+that draws the band keeps only `swimlane` ones. These events follow the 1.0+ compatibility rules
+from 1.3.0 GA. Deleting the
 label a computed value is scoped to clears its `scope_label` and sends one
 `computed_value.updated` per computed value after `label.deleted`.
 

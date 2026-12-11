@@ -3167,13 +3167,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => JSON.stringify([effectiveFilters, showChips, searchSettledQuery]),
     [effectiveFilters, showChips, searchSettledQuery],
   );
-  const valueResults = useComputedValueResults(board.id, searchPending ? null : computedValues.definitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
+  // The band shows only swimlane values; Summary widgets (#2664) arrive on the same list and socket.
+  const swimlaneValueDefinitions = useMemo(
+    () => computedValues.definitions?.filter((d) => d.placement === "swimlane") ?? null,
+    [computedValues.definitions],
+  );
+  const valueResults = useComputedValueResults(board.id, searchPending ? null : swimlaneValueDefinitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
   refreshValuesRef.current = valueResults.refresh;
   const valuesFailed = computedValues.failed || valueResults.failed;
   const bandValueDefinitions = useMemo(() => {
-    const defs = computedValues.definitions ?? [];
+    const defs = swimlaneValueDefinitions ?? [];
     return valuesFilterUnavailable ? defs.filter((d) => d.filter_mode === "whole_lane") : defs;
-  }, [computedValues.definitions, valuesFilterUnavailable]);
+  }, [swimlaneValueDefinitions, valuesFilterUnavailable]);
   // A failed read shows no values and no dashes (a dash means "no numbers", not "unknown").
   const bandComputedValues: BandComputedValues | null = useMemo(
     () => (valuesFailed || bandValueDefinitions.length === 0 ? null : {
@@ -3208,7 +3213,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The definitions' reload clears `failed` only when its read starts, so a retry ends in failure
   // only once `failed` has been seen clear since the click.
   const valuesRetryClearedRef = useRef(false);
-  const valuesLoaded = computedValues.definitions !== null && (computedValues.definitions.length === 0 || valueResults.results !== null);
+  const valuesLoaded = swimlaneValueDefinitions !== null && (swimlaneValueDefinitions.length === 0 || valueResults.results !== null);
   useEffect(() => {
     if (!valuesRetrying) return;
     if (valuesFailed) {
@@ -3226,8 +3231,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setValuesRetrying(true);
     retryValues();
   };
-  const showValuesFailed = (valuesFailed || valuesRetrying) && (computedValues.failed || valuesRetrying || (computedValues.definitions?.length ?? 0) > 0);
-  const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (computedValues.definitions ?? []).some((d) => d.filter_mode === "follow");
+  const showValuesFailed = (valuesFailed || valuesRetrying) && (computedValues.failed || valuesRetrying || (swimlaneValueDefinitions?.length ?? 0) > 0);
+  const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (swimlaneValueDefinitions ?? []).some((d) => d.filter_mode === "follow");
   const valuesNoticeBox = "sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary";
   const valuesNotice = (
     <div role="status" data-testid="swimlane-values-notice">

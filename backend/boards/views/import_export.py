@@ -1144,10 +1144,26 @@ def _import_computed_values(board, entries, column_map, field_map, label_map):
     definition with that reference empty, the state deleting the label or
     column leaves behind: it counts no cards until an admin edits it (#1075),
     never every card.
+
+    ``group_by`` (#2664) is absent in older files, which means swimlane. A
+    field grouping names its dropdown field by name, resolved only against
+    this import's fields; one that does not resolve to a dropdown is skipped
+    with a warning, since the widget has no groups without it.
     """
     rows, warnings = [], []
     for entry in entries:
         aggregate = entry.get("aggregate", ComputedValueDefinition.Aggregate.SUM)
+        group_by = entry.get("group_by", ComputedValueDefinition.GroupBy.SWIMLANE)
+        group_field = None
+        if group_by == ComputedValueDefinition.GroupBy.FIELD:
+            group_name = entry.get("group_field")
+            group_field = field_map.get(group_name)
+            if group_field is None or group_field.field_type != CustomFieldDefinition.FieldType.DROPDOWN:
+                warnings.append(
+                    f"Skipped a computed value: {_bounded_repr(group_name)} is not "
+                    "a dropdown field in this file."
+                )
+                continue
         field_name = entry.get("field")
         field = None
         if field_name is not None:
@@ -1190,6 +1206,8 @@ def _import_computed_values(board, entries, column_map, field_map, label_map):
             scope_column_ids=column_ids,
             filter_mode=entry.get("filter_mode", ComputedValueDefinition.FilterMode.FOLLOW),
             placement=entry.get("placement", ComputedValueDefinition.Placement.SWIMLANE),
+            group_by=group_by,
+            group_field=group_field,
         ))
     ComputedValueDefinition.objects.bulk_create(rows)
     return warnings
@@ -1973,16 +1991,24 @@ def _computed_values_error(value):
         return None
     if not isinstance(value, list):
         return "'computed_values' must be a list"
-    cap = ComputedValueDefinition.MAX_PER_BOARD
-    if len(value) > cap:
+    Placement = ComputedValueDefinition.Placement
+    # Each placement has its own cap (#2664). The total bound runs first so
+    # an oversized list is refused before any entry is read.
+    caps = {
+        Placement.SWIMLANE: ComputedValueDefinition.MAX_PER_BOARD,
+        Placement.SUMMARY: ComputedValueDefinition.MAX_SUMMARY_PER_BOARD,
+    }
+    if len(value) > sum(caps.values()):
         return _limit_error(
-            f"Import contains {len(value)} computed values, which exceeds the limit of {cap}."
+            f"Import contains {len(value)} computed values, which exceeds the limit of "
+            f"{sum(caps.values())}."
         )
     choices = (
         ("aggregate", ComputedValueDefinition.Aggregate),
         ("card_scope", ComputedValueDefinition.CardScope),
         ("filter_mode", ComputedValueDefinition.FilterMode),
         ("placement", ComputedValueDefinition.Placement),
+        ("group_by", ComputedValueDefinition.GroupBy),
     )
     max_columns = ComputedValueDefinition.MAX_SCOPE_COLUMNS
     for i, entry in enumerate(value):
@@ -1997,7 +2023,7 @@ def _computed_values_error(value):
             max_length = ComputedValueDefinition.LABEL_MAX_LENGTH
             if problem := _text_error(label.strip() if isinstance(label, str) else label, max_length):
                 return f"{where}: 'label' {problem}"
-        for key in ("field", "scope_label"):
+        for key in ("field", "scope_label", "group_field"):
             name = entry.get(key)
             if name is not None and (not isinstance(name, str) or not name.strip()):
                 return f"{where}: '{key}' must be a non-empty name or null"
@@ -2011,6 +2037,19 @@ def _computed_values_error(value):
         aggregate = entry.get("aggregate", ComputedValueDefinition.Aggregate.SUM)
         if entry.get("field") is None and aggregate != ComputedValueDefinition.Aggregate.COUNT:
             return f"{where}: a number 'field' is required unless 'aggregate' is \"count\""
+        placement = entry.get("placement", Placement.SWIMLANE)
+        group_by = entry.get("group_by", ComputedValueDefinition.GroupBy.SWIMLANE)
+        if placement == Placement.SWIMLANE and group_by != ComputedValueDefinition.GroupBy.SWIMLANE:
+            return f"{where}: swimlane values must have 'group_by' \"swimlane\""
+        if group_by == ComputedValueDefinition.GroupBy.FIELD and entry.get("group_field") is None:
+            return f"{where}: a dropdown 'group_field' is required when 'group_by' is \"field\""
+    for placement, cap in caps.items():
+        count = sum(1 for e in value if e.get("placement", Placement.SWIMLANE) == placement)
+        if count > cap:
+            return _limit_error(
+                f"Import contains {count} {placement} computed values, which exceeds "
+                f"the limit of {cap}."
+            )
     return None
 
 
@@ -5389,6 +5428,10 @@ class BoardImportExportMixin:
                         ],
                         "filter_mode": cv.filter_mode,
                         "placement": cv.placement,
+                        # #2664: what the values are grouped by, the group
+                        # field by name. Older importers ignore both keys.
+                        "group_by": cv.group_by,
+                        "group_field": field_names_by_id.get(cv.group_field_id),
                     }
                     for cv in board.computed_value_definitions.order_by("position", "id")
                 ],
