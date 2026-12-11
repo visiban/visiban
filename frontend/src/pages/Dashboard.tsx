@@ -29,7 +29,7 @@ import { isImeComposing } from "../utils/imeComposition";
 import { publishPageActions } from "../utils/pageActions";
 import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
-import {
+import { boardProvenanceCaption,
   EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
   SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
@@ -83,6 +83,13 @@ function SignalsText({ board, className = "" }: { board: Board; className?: stri
       <span className="whitespace-nowrap">{s.stale} stale</span><span aria-hidden="true"> · </span><span className="sr-only">, </span><span className="whitespace-nowrap">{s.blocked} blocked</span>
     </span>
   );
+}
+
+/** Where the status came from ("set by hand"), as visible text: a tooltip or glyph is invisible on touch (#3028). */
+function ProvenanceCaption({ board, className = "" }: { board: Board; className?: string }) {
+  const text = boardProvenanceCaption(board);
+  if (!text) return null;
+  return <span className={`text-xs ${className}`}>{text}</span>;
 }
 
 export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
@@ -389,6 +396,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
+            <ProvenanceCaption board={b} className="text-fg-tertiary text-right break-words max-w-full xl:whitespace-normal" />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>
           <OverflowMenu
@@ -620,6 +628,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-secondary">
                         <span className="tabular-nums">Cards {b.card_count}</span>
                         <SignalsText board={b} />
+                        <ProvenanceCaption board={b} />
                       </span>
                       {openedAgo(entry.openedAt) && (
                         <span className="mt-1 block text-xs text-fg-tertiary">Opened {openedAgo(entry.openedAt)}</span>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Board, Group } from '../types'
 import {
-  boardSignals, filterBoards, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
+  boardProvenanceCaption, boardSignals, filterBoards, statusProvenance, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
   recentTiles, sortBoards, summarize, summaryClauses,
   SIDE_LIST_CAP, GROUP_AVATAR_LIMIT, capSideList, groupAvatarStack, sideListToggleLabel, stageBar,
 } from '../components/Dashboard/homeModel'
@@ -216,5 +216,28 @@ describe('stage bar (#2483)', () => {
     expect(m.segments).toEqual([])
     expect(m.total).toBe(0)
     expect([m.first, m.last]).toEqual(['Todo', 'Done'])
+  })
+})
+
+describe('status provenance caption (#3028)', () => {
+  const src = { id: 9, name: 'Platform', changed_at: null }
+  const withOrigin = (extra: Partial<Board>) => board(1, { ...auto(2, 0), effective_health_status: 'on_track', ...extra } as Partial<Board>)
+
+  it.each([
+    ['manual', null, 'set by hand'],
+    ['inherited', src, 'inherited from Platform'],
+    ['inherited', null, 'inherited'],
+    ['computed', null, ''],
+    [null, null, ''],
+  ])('says %s in bare words', (origin, source, words) => {
+    const b = withOrigin({ health_status_origin: origin, health_status_source: source } as Partial<Board>)
+    expect(statusProvenance(b)).toBe(words)
+    expect(boardProvenanceCaption(b)).toBe(words)
+  })
+
+  it('stays off with no counts or no status, even for a manual status', () => {
+    const manual = { health_status_origin: 'manual' } as Partial<Board>
+    expect(boardProvenanceCaption(board(1, { effective_health_status: 'on_track', ...manual } as Partial<Board>))).toBe('')
+    expect(boardProvenanceCaption(board(1, { ...auto(2, 0), effective_health_status: null, ...manual } as Partial<Board>))).toBe('')
   })
 })

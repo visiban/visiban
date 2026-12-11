@@ -180,3 +180,27 @@ test.describe('fine pointer at 1280px', () => {
     await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeHidden()
   })
 })
+
+// #3028: a manual status beside counts says so as visible text, without widening the column or
+// overflowing the view at any width.
+for (const width of [1280, 768, 390, 320]) {
+  test(`provenance caption fits at ${width}px`, async ({ page }) => {
+    const boards = BOARDS.map((b, i) => (i === 0 ? { ...b, effective_health_status: 'on_track', health_status_origin: 'manual' } : b))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+    await page.setViewportSize({ width, height: 900 })
+    await openHome(page)
+    const rows = page.getByRole('region', { name: 'All boards' }).getByRole('listitem')
+    const caption = rows.first().getByText('set by hand')
+    await expect(caption).toBeVisible()
+    await expect(rows.nth(1).getByText('set by hand')).toHaveCount(0)
+    const tile = page.getByRole('region', { name: 'Jump back in' }).getByRole('button').first()
+    await expect(tile.getByText('set by hand')).toBeVisible()
+    const view = page.viewportSize()!.width
+    for (const el of [caption, tile.getByText('set by hand')]) {
+      const b = await box(el)
+      expect(b.x).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.width).toBeLessThanOrEqual(view)
+    }
+    if (width >= 1280) expect((await box(caption)).width).toBeLessThanOrEqual(144)
+  })
+}
