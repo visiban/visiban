@@ -110,7 +110,7 @@ Phones show no threshold pill. A stale card still carries its **Stale** badge, a
 **Managing a column:**
 
 - Drag a column header left or right to reorder it.
-- Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. It offers **Rename**, **Edit settings…**, **Add policy…** (only on a column without a policy), **Delete column**. Double-click the column name to rename directly. <span class="vb-version" title="Added in 1.3">1.3+</span> **Edit settings…** includes **Stale after** (with **Never goes stale**); members and viewers get a kebab with **Column details**, a read-only view of the column's settings. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
+- Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. It offers **Rename**, **Edit settings…**, **Add policy…** (only on a column without a policy), **Add column left…** / **Add column right…** (admins), **Delete column**. Double-click the column name to rename directly. <span class="vb-version" title="Added in 1.3">1.3+</span> **Edit settings…** includes **Stale after** (with **Never goes stale**); members and viewers get a kebab with **Column details**, a read-only view of the column's settings. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
 - The kebab is the keyboard-accessible path; mouse users can also drag a column onto the trash zone (see *Column trash zone* below) for the same delete confirmation.
 
 ### Adding columns and swimlanes
@@ -121,6 +121,11 @@ The separators between columns and between swimlane rows are interactive inserti
 - **Row separators** (horizontal, between swimlane rows): hover to see a **+** at each column's center; click to insert a new swimlane below; drag up/down to resize the swimlane above.
 
 Both handle types highlight in blue when hovered and the "+" affordance is visible across the full extent of the separator: the column highlight extends through every row separator, and the row highlight extends across the full board width.
+
+Separators are mouse-only, so admins also have two keyboard-reachable ways to add a column:
+
+- **Add column** button: always visible at the right end of the board's header row, after the last column. It appends a column at the end.
+- **Add column left… / Add column right…** in a column's `⋮` kebab menu insert a column on that side of it.
 
 The far-left separator (before the first board column) follows the same design. There is no swimlane sidebar to resize, so it only inserts a column at the first position on click.
 

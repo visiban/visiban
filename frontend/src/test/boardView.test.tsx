@@ -150,12 +150,14 @@ vi.mock('../components/Board/ColumnHeader', async () => {
     )
   }
   return {
-    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard }: { column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
+    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex = 0 }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
       capturedColumnUpdated = onColumnUpdated
       return (
         <div data-testid={`col-${column.id}`} data-collapsed={String(collapsed)}>
           {column.name}
           {onAddCard && <button onClick={() => onAddCard()}>{`Header add ${column.name}`}</button>}
+          {onAddColumnAt && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
+          {onAddColumnAt && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
           {renderRealColumnModals && <SettingsToggle column={column} isIntakeColumn={isIntakeColumn} />}
         </div>
       )
@@ -2438,6 +2440,54 @@ describe('BoardView', () => {
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseUp(window, { clientX: 100 })
     expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+  })
+
+  // #3025 — a board with columns had no visible or keyboard way to add another one.
+  describe('add-column entry points (#3025)', () => {
+    function setup(over: Record<string, unknown> = {}) {
+      const base = makeBoard()
+      const ctx = defaultContext({ board: makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 99, name: 'New Column', position: 2 }], ...over }) })
+      mockBoardContextValue = ctx
+      return ctx
+    }
+    async function confirm(ctx: ReturnType<typeof defaultContext>) {
+      await userEvent.setup().click(screen.getByText('Confirm Add'))
+      return vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
+    }
+
+    it('the trailing "Add column" button is a real button that appends', async () => {
+      const ctx = setup()
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      const btn = screen.getByRole('button', { name: 'Add column' })
+      expect(btn).toHaveAttribute('type', 'button')
+      expect(btn).toHaveAttribute('title', 'Add column')
+      const user = userEvent.setup()
+      await user.click(btn)
+      // Append (insertPosition null) is the no-reorder path: the API already places it last.
+      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+      await user.click(screen.getByText('Confirm Add'))
+      expect(ctx.reorderColumns).not.toHaveBeenCalled()
+    })
+
+    it('each column header passes insert-left and insert-right positions to the modal', async () => {
+      const ctx = setup()
+      const first = makeBoard().columns[0]
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add right of ${first.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(1)
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${first.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(0)
+    })
+
+    it('non-admins get neither entry point', async () => {
+      setup({ current_user_role: 'member' })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Add (left|right) of/ })).not.toBeInTheDocument()
+    })
   })
 
   it('inserting a column the socket already delivered puts it in the new order once (#2964)', async () => {

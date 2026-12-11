@@ -66,6 +66,22 @@ test.describe('board view', () => {
     await expect(page.getByText('New task').first()).toBeVisible({ timeout: 5_000 })
   })
 
+  test('an admin can open Add column from the header button and the column menu (#3025)', async ({ page }) => {
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const add = page.getByRole('button', { name: 'Add column', exact: true })
+    await expect(add).toBeVisible({ timeout: 10_000 })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
+    await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name: 'Add column right…' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
   test('column-header + asks which swimlane when the board has several (#2317)', async ({ page }) => {
     const mobile = { ...SWIMLANE, id: 2, uid: 'swim000002m', name: 'Mobile', position: 1, color: '#10B981' }
     await routeBoard(page, { ...BOARD_FULL, swimlanes: [SWIMLANE, mobile] })

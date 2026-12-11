@@ -5376,6 +5376,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     customFieldDefinitions={board.custom_field_definitions}
                     customFieldSets={board.custom_field_sets}
                     isAdmin={isAdmin}
+                    columnIndex={idx}
+                    onAddColumnAt={isAdmin ? (pos) => { setInsertPosition(pos); setShowAddColumn(true); } : undefined}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     isCommitmentPoint={col.id === commitmentColumnId}
@@ -5414,6 +5416,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </SortableContext>
 
             {activeColumn && altHeldDuringColumnDrag && <ColumnTrashZone />}
+
+            {/* #3025 — the always-visible, focusable "add at end" control. It sits in the 16px trailing gutter
+                (absolutely positioned) so it adds no grid track and every lane keeps the same template. */}
+            {isAdmin && board.columns.length > 0 && (
+              <button
+                type="button"
+                data-testid="add-column-end"
+                aria-label="Add column"
+                title="Add column"
+                onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
+                className="absolute right-0 top-1/2 -translate-y-1/2 z-[2] w-4 h-6 flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            )}
           </div>
 
           {/* #2324 — the empty board's panel sits below the column headers, above the lanes. */}
