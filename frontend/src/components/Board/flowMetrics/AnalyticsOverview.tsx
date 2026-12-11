@@ -44,7 +44,7 @@ interface Props {
   /** `id` and `sub_columns` (optional) name a split stage's sub-columns in the drawer's moves (#2753). */
   columns?: (Pick<Column, "uid" | "wip_limit"> & Partial<Pick<Column, "id" | "sub_columns">> & { name?: string })[];
   currentUserRole?: string | null;
-  /** #2913: admins only, the heatmap\'s "Edit column thresholds". */
+  /** #2913: admins only, the heatmap's "Edit column thresholds". */
   onEditThresholds?: () => void;
   onOpenCard?: (cardId: number) => void;
   onGoToBoard?: () => void;
@@ -531,6 +531,7 @@ export default function AnalyticsOverview({
                 breakdownNoun={noun}
                 canExport={canExport}
                 onEditThresholds={canExport ? onEditThresholds : undefined}
+                timeZone={zone}
               />
             </RegionSlot>
             <ChartRow>

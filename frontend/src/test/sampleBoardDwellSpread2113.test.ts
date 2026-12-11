@@ -1,5 +1,5 @@
 /**
- * #2113: the dwell overlay's fixed steps (#459) must tell cells apart on the shipped
+ * #2113: the dwell overlay's steps (#459; shares of the column threshold since #2918) must tell cells apart on the shipped
  * sample boards. A sample board is often the first place someone sees the overlay; a
  * sample whose measured cells all land on one step reads as a uniform grid.
  *

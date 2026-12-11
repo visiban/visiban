@@ -20,9 +20,9 @@ const DAY_MS = 86_400_000;
 interface Props {
   boardId: number;
   currentUserRole: string | null;
-  /** Called with a card ID when the user opens a card from a panel. */
-  /** #2913: admins only, the heatmap\'s "Edit column thresholds". */
+  /** #2913: admins only, the heatmap's "Edit column thresholds". */
   onEditThresholds?: () => void;
+  /** Called with a card ID when the user opens a card from a panel. */
   onOpenCard?: (cardId: number) => void;
   /** The filter bar's options (#448). */
   swimlanes?: { id: number; name: string }[];

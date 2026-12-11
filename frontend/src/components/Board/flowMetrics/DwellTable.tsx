@@ -76,7 +76,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void }) {
+export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
   const { stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
@@ -102,7 +102,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
   };
 
   const capNote = swimlanesNote(data, canExport);
-  const changesNote = thresholdChangesNote(data);
+  const changesNote = thresholdChangesNote(data, timeZone);
   // An empty column (#2913 AC-15): in Current mode no swimlane has a card in it.
   const isEmptyColumn = (col: string) => mode === "age" && data.column_stale_threshold_days !== undefined && !rowsCapped(data) && !data.age_excluded_incomplete_history && data.swimlanes.every((sw) => getAvg(sw, col) === null);
 

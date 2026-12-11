@@ -105,6 +105,8 @@ Columns represent pipeline stages. Each column has:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then: **Stale 14d** (clock) or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the word goes first, then the number, and the icon stays. Select the pill to read what it means. Board admins get **Change for** the column and **Edit all columns**; other members read that only board admins can change it. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock.
 
+Phones show no threshold pill. A stale card still carries its **Stale** badge, and the opened card's **Status** line names the number of days it is measured against.
+
 **Managing a column:**
 
 - Drag a column header left or right to reorder it.

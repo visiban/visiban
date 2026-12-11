@@ -22,7 +22,7 @@ import { entryRefusal } from "../components/Board/moveBlockedMessages";
 import { isAssignableMember } from "./assignableMembers";
 import { stageSubColumns } from "./stages";
 
-/** Every card action. `open`, `summary` and `delete` are menu-only (`PALETTE_CARD_ACTIONS` omits them); the palette offers the rest. */
+/** Every card action. `open`, `summary`, `why-stale` and `delete` are menu-only (`PALETTE_CARD_ACTIONS` omits them); the palette offers the rest. */
 export type CardActionId =
   | "why-stale"
   | "open"

@@ -104,9 +104,9 @@ export function agingReference(card: {
 
 export interface AgingTint {
   stage: AgingStage;
-  /** Idle time divided by the threshold, uncapped. 0 when the card has no movement. */
+  /** Idle time divided by the threshold, uncapped. 0 when the card has no reference time. */
   ratio: number;
-  /** Whole days since the last movement. */
+  /** Whole days since the card entered its column (see `agingReference`). */
   idleDays: number;
   overlayClass: string | null;
   bodyOpacityClass: string;
@@ -137,8 +137,8 @@ function isStaleStage(stage: AgingStage): boolean {
  * never the only signal) and, past the threshold, how many multiples of it.
  *
  * "Stale" is only claimed when the server agrees (`serverStale`, from
- * `card.is_stale`): the tint is client-computed from `last_moved_at` and the
- * two can disagree by a day at the edge, so a client-only stale tint reads
+ * `card.is_stale`): the tint is client-computed from `agingReference` (column
+ * entry) and the two can disagree by a day at the edge, so a client-only stale tint reads
  * "Idle 15d · stale at 14d" instead of asserting a verdict the badge does not
  * show. The ramp reports age, not that the card is stuck.
  */

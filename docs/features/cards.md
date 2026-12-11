@@ -246,6 +246,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | Item | One card | Several cards |
 |---|---|---|
 | **Open card** | Opens the card detail panel | Select one card |
+| **Why is this stale?** *(1.3+)* | Opens the card at its **Status** line, which says how long it has been in its column and against which [stale threshold](board.md#column-stale-threshold). Listed only on a stale or near-stale card | Not shown |
 | **Copy link to card** | Copies a link that opens this card | Select one card |
 | **Move to… ▸** | Moves to a column (the card keeps its swimlane), or one place earlier or later in its cell | Moves each card to a column |
 | **Assign to… ▸** | Sets or clears the assignee | Same, for each card |
@@ -254,7 +255,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | **Archive card** | Archives the card | Same, for each card |
 | **Delete card…** | Asks first, then deletes | Same, for each card |
 
-- Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice), so you know why. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed with the demo notice; the card detail panel does not offer them there at all.
+- Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice), so you know why. **Why is this stale?** is the exception: it is left out unless you act on one stale or near-stale card. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed with the demo notice; the card detail panel does not offer them there at all.
 - Copy link and Delete confirm what they did in a notification, because nothing else on the board shows it. Move, Assign and Priority change the board in view, so on the board they are only announced to screen readers; from the Summary, History, Analytics or Lens views they show a notification too. Archive shows the "Card archived" notification.
 - Use <kbd>↑</kbd> / <kbd>↓</kbd> to move, <kbd>→</kbd> to open a submenu, <kbd>←</kbd> to close it, and a letter to jump to the item that starts with it. <kbd>Esc</kbd> closes a submenu, then the menu, and returns you to the card.
 - The menu is not offered while a card detail panel is open; use the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette) to act on the open card.

@@ -44,6 +44,16 @@ describe("heatmap column thresholds (#2918)", () => {
     expect(note).toContain("and 2 more");
   });
 
+  it("dates a change in the board zone, not the browser's, either side of midnight", () => {
+    const at = (changed_at: string) => data({ threshold_changes: [{ ...change("Commit", "", "14"), changed_at }] });
+    // 03:00 UTC is still the evening before in Los Angeles; 20:00 UTC is already the next day in Auckland.
+    expect(thresholdChangesNote(at("2026-06-02T03:00:00Z"), "America/Los_Angeles")).toContain("on Jun 1.");
+    expect(thresholdChangesNote(at("2026-06-01T20:00:00Z"), "Pacific/Auckland")).toContain("on Jun 2.");
+    expect(thresholdChangesNote(at("2026-06-02T03:00:00Z"))).toContain("on Jun 2.");
+    render(<DwellTable data={at("2026-06-02T03:00:00Z")} mode="age" days={30} timeZone="America/Los_Angeles" />);
+    expect(screen.getByText(/Thresholds changed in this range/).textContent).toContain("on Jun 1.");
+  });
+
   it("offers admins the column thresholds", () => {
     const edit = vi.fn();
     render(<DwellTable data={data()} mode="age" days={30} onEditThresholds={edit} />);

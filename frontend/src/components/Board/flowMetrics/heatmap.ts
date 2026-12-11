@@ -1,3 +1,5 @@
+import { formatDate } from "./flowFormat";
+
 /**
  * The dwell heatmap's data (`GET /boards/{id}/analytics/`), its remembered
  * Current / In period mode and its CSV export (#2261: moved out of AnalyticsView).
@@ -146,12 +148,12 @@ function thresholdValueWords(value: string): string {
   return value.startsWith("never") ? "never" : `${value}d`;
 }
 
-/** The footnote naming threshold changes inside the range (#2913 AC-11); null when there are none. */
-export function thresholdChangesNote(data: AnalyticsData): string | null {
+/** The footnote naming threshold changes inside the range (#2913 AC-11), dated in the board's zone (#2051); null when there are none. */
+export function thresholdChangesNote(data: AnalyticsData, timeZone = "UTC"): string | null {
   const changes = (data.threshold_changes ?? []).slice(0, 3);
   if (changes.length === 0) return null;
   const parts = changes.map((c) => {
-    const date = new Date(c.changed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const date = formatDate(c.changed_at, timeZone);
     return `${c.column_name ?? "Board default"} ${thresholdValueWords(c.old_value)} → ${thresholdValueWords(c.new_value)} on ${date}`;
   });
   const more = (data.threshold_changes_total ?? changes.length) - changes.length;

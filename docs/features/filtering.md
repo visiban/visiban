@@ -176,7 +176,7 @@ On the default scale:
 - A cell whose value is zero is left completely untouched.
 - When every cell with a value has the *same* value, the whole board is drawn at the quietest step, because a board where nothing stands out should not look alarming.
 
-Neither applies to fixed steps, where a value keeps its meaning whatever the other cells hold: a card that has just arrived reads `0.0d`, and equal values stay on the step they belong to.
+Neither applies to [Dwell time](#dwell-time), whose steps are measured against each column's stale threshold, so a value keeps its meaning whatever the other cells hold: a card that has just arrived reads `0.0d`, and equal values stay on the step they belong to.
 
 Each step is encoded **three** ways, so the ordering never depends on telling colors apart:
 
