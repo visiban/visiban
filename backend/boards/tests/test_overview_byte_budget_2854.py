@@ -117,8 +117,8 @@ class OverviewByteBudgetTests(EndpointFixture):
             sample["card_uids"], sample["count"] = list(self.uids), len(self.uids)
         return payload
 
-    def needs_attention(self, flow, flow_range, stalled_days):
-        payload = self.real["needs_attention"](flow, flow_range, stalled_days=stalled_days)
+    def needs_attention(self, flow, flow_range, stalled_days, **kwargs):
+        payload = self.real["needs_attention"](flow, flow_range, stalled_days=stalled_days, **kwargs)
         payload["items"] = [
             {"card_uid": uid, "column_uid": self.doing.uid, "swimlane_id": self.lane.pk, "age_days": WIDE,
              "unmoved_days": WIDE, "blocked_days": WIDE, "reasons": ["blocked", "past_p85", "stalled"], "block_reason": EMOJI * 255}
@@ -243,8 +243,8 @@ class OverviewByteBudgetTests(EndpointFixture):
                 sample["dwell_by_column"] = [{"column_uid": self.doing.uid, "value_days": 3.5}]
             return payload
 
-        def light_attention(flow, flow_range, stalled_days):
-            payload = heavy_attention(flow, flow_range, stalled_days)
+        def light_attention(flow, flow_range, stalled_days, **kwargs):
+            payload = heavy_attention(flow, flow_range, stalled_days, **kwargs)
             for item in payload["items"]:
                 item["block_reason"] = "Waiting on review"
             return payload

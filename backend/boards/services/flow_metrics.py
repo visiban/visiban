@@ -100,8 +100,8 @@ DEFINITIONS = {
     ),
     "needs_attention": (
         "the cards, not archived and not in a done column, that are blocked, have been in progress "
-        "longer than the 85th percentile of cycle time, or have not moved for longer than the "
-        "board's stalled threshold."
+        "longer than the 85th percentile of cycle time, or have been in their current column longer "
+        "than that column's stale threshold."
     ),
 }
 
@@ -3048,8 +3048,43 @@ def stall_clock_start(card, unmoved_since):
     return unmoved_since
 
 
+def column_age_start(card):
+    """The stale age start of a loaded ``CardFlow`` (#2913 AC-3), or None.
+
+    The open visit's start when it is measured (the flow service's twin of
+    ``_column_entered_at``: a visit open in a column that does not match the
+    card's, or with broken continuity, is not measured, and the annotation is
+    NULL there too), else the last move, else ``created_at``; then the planned
+    rule of :func:`stall_clock_start`. One definition with
+    ``staleness.stale_age_start``, which the API's ``is_stale`` uses.
+    """
+    return stall_clock_start(card, column_age_start_unplanned(card))
+
+
+def column_age_start_unplanned(card):
+    """:func:`column_age_start` without the planned rule: the plain time in the column."""
+    visit = card.open_visit
+    entered = visit.start if visit is not None and visit.measured else None
+    return entered or card.last_moved_at or card.created_at
+
+
+def column_thresholds(board, columns):
+    """``column uid -> days or None`` from each column's effective threshold (#2913).
+
+    ``None`` for a done or never-stale column. Sets ``column.board`` so no
+    column reads the board again.
+    """
+    from .staleness import effective_stale_threshold
+
+    out = {}
+    for column in columns:
+        column.board = board
+        out[column.uid] = effective_stale_threshold(column)
+    return out
+
+
 @_section
-def needs_attention(flow, flow_range, *, stalled_days):
+def needs_attention(flow, flow_range, *, stalled_days, thresholds=None):
     """Live cards outside done that are blocked, past the cycle-time p85, or stalled (#2260).
 
     The base is every card not archived and not in a done column, the old
@@ -3059,7 +3094,17 @@ def needs_attention(flow, flow_range, *, stalled_days):
     when p85 exists under the sample-size rule. Both comparisons are strict.
     One pass over the cards, so each card is listed once with all its reasons.
     The range moves only the p85, as on wip-age.
+
+    "stalled" (#2913 AC-4 h) is decided on each item's ``column_age_days``
+    (time since it entered its column, :func:`column_age_start`) against its
+    column's ``stale_threshold_days`` from ``thresholds`` (column uid -> days
+    or None for never). ``stalled_days`` is echoed as ``stalled_threshold_days``
+    (the board value), and ``unmoved_days`` still counts from the last move.
+    Without ``thresholds`` every column uses ``stalled_days``: a caller serving
+    a board passes :func:`column_thresholds`, as ``_attention_payload`` does.
     """
+    if thresholds is None:
+        thresholds = {c.uid: stalled_days for c in flow.columns}
     ct_percentiles = cycle_time(flow, flow_range)["percentiles"]
     p85 = ct_percentiles["p85"]
     candidates = _live_wip(flow)
@@ -3076,20 +3121,29 @@ def needs_attention(flow, flow_range, *, stalled_days):
         clock_start = stall_clock_start(card, unmoved_since)
         # A planned child has no running clock; it is still listed (if blocked) with its plain unmoved days.
         unmoved_days = _days_between(clock_start if clock_start is not None else unmoved_since, flow.now)
+        column_start = column_age_start(card)
+        # The planned child's column age is likewise its plain time in the column.
+        column_age_days = _days_between(
+            column_start if column_start is not None else column_age_start_unplanned(card), flow.now,
+        )
+        threshold = thresholds.get(card.column_uid)
         reasons = []
         if card.id in blocked:
             reasons.append("blocked")
         if age_days is not None and p85 is not None and age_days > p85:
             reasons.append("past_p85")
-        if clock_start is not None and unmoved_days is not None and unmoved_days > stalled_days:
+        if (
+            column_start is not None and threshold is not None
+            and column_age_days is not None and column_age_days > threshold
+        ):
             reasons.append("stalled")
         if reasons:
-            entries.append((card, start, age_days, unmoved_days, reasons))
+            entries.append((card, start, age_days, unmoved_days, reasons, column_age_days, threshold))
     # Blocked days beside age (#3019): the WIP age samples' rule and query, so a
     # card reads the same figure on both. Only for a card with an age; reported
     # beside it, never subtracted, and no reason or percentile reads it.
     blocked_seconds = _blocked_seconds_in_progress(flow, [e[0] for e in entries if e[1] is not None])
-    entries = [(card, age_days, unmoved_days, reasons) for card, _start, age_days, unmoved_days, reasons in entries]
+    entries = [(card, age_days, unmoved_days, reasons, col_age, threshold) for card, _start, age_days, unmoved_days, reasons, col_age, threshold in entries]
     entries.sort(key=lambda e: (e[1] is None, -(e[1] or 0.0), e[2] is None, -(e[2] or 0.0), e[0].id))
     return {
         "definition": DEFINITIONS["needs_attention"],
@@ -3106,10 +3160,13 @@ def needs_attention(flow, flow_range, *, stalled_days):
                     blocked_seconds.get(card.id, 0.0) / SECONDS_PER_DAY if age_days is not None else None
                 ),
                 "unmoved_days": unmoved_days,
+                # Additive (#2913 AC-4 h): what "stalled" is decided on.
+                "column_age_days": column_age_days,
+                "stale_threshold_days": threshold,
                 "reasons": reasons,
                 "block_reason": _attention_block_reason(card, reasons),
             }
-            for card, age_days, unmoved_days, reasons in entries
+            for card, age_days, unmoved_days, reasons, column_age_days, threshold in entries
         ],
     }
 

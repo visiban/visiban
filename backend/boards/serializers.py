@@ -3718,8 +3718,8 @@ def _annotate_planned_clock(qs):
     return qs.annotate(_planned_active=planned_link_exists(), _planned_released_at=planned_released_at())
 
 
-def _planned_stale_exempt(obj, cutoff):
-    """True when the planned rule keeps ``obj`` from being stale at ``cutoff`` (#2371).
+def _planned_clock(obj):
+    """``(planned_active, planned_released_at)`` of ``obj`` (#2371).
 
     Reads :func:`_annotate_planned_clock`'s annotations; a card that did not
     come through an annotated queryset (a single card serialized after a
@@ -3727,79 +3727,87 @@ def _planned_stale_exempt(obj, cutoff):
     list it will be merged into rather than silently skipping the rule.
     """
     if hasattr(obj, "_planned_active"):
-        active, released = obj._planned_active, obj._planned_released_at
-    else:
-        # Any link row, not only one with Needed set: a release survives its
-        # column's delete and a later "Needed: Now" (see planned_released_at).
-        rows = list(
-            CardParentLink.objects.filter(child_id=obj.pk)
-            .values_list("needed_at_column_id", "planned_released_at")[:1]
-        )
-        needed, released = rows[0] if rows else (None, None)
-        active = needed is not None and released is None
-    return bool(active) or (released is not None and released >= cutoff)
-
-
-def _row_is_stale(obj):
-    """Per-row ``is_stale`` for a card read without ``_is_stale_annotated``.
-
-    The same rule as :func:`_annotate_is_stale`, with the card's own board's
-    threshold (``obj.board`` must be select_related). Shared by the card, the
-    share-link and the cross-board query serializers so they cannot disagree.
-    """
-    threshold = obj.board.staleness_threshold_days
-    now = timezone.now()
-    cutoff = now - datetime.timedelta(days=threshold)
-    if _planned_stale_exempt(obj, cutoff):
-        return False
-    last_moved_at = _last_moved_at(obj)
-    if last_moved_at is not None:
-        return last_moved_at < cutoff
-    return (now - obj.created_at).days >= threshold
-
-
-def _annotate_is_stale(qs, stale_cutoff):
-    """Annotate the queryset with ``_is_stale_annotated`` at the SQL level.
-
-    A card is stale when its most recent movement predates the cutoff, or —
-    for never-moved cards — when it was created before the cutoff.  Computing
-    the boolean once via a single subquery avoids a per-card ``timezone.now()``
-    branch in the serializer (#669).
-
-    Used by both the authenticated ``_card_queryset`` and the public share-link
-    queryset (#926) so all read paths share the same stale logic.
-
-    Deliberately ignores ``column.is_done`` (#1845): ``is_stale`` is a public
-    API value, so changing it for Done-column cards would alter an existing
-    contract. Clients decide display (the board UI suppresses the tint via
-    ``inDoneColumn``); only the ``notify_stale_cards`` digest skips Done cards.
-    """
-    # Reuse the _last_moved_at annotation (#1883) rather than running a second
-    # correlated subquery for the same value; _annotate_last_move is
-    # idempotent, so callers may apply it before or after this.
-    qs = _annotate_planned_clock(_annotate_last_move(qs))
-    return qs.annotate(
-        _is_stale_annotated=_db_models.Case(
-            # Planned children (#2371): never stale while planned, and once
-            # released the clock is max(last move, release), so a release
-            # inside the window keeps the card fresh whatever its last move.
-            _db_models.When(_planned_active=True, then=_db_models.Value(False)),
-            _db_models.When(_planned_released_at__gte=stale_cutoff, then=_db_models.Value(False)),
-            # Card has at least one movement and it predates the cutoff.
-            _db_models.When(
-                _last_moved_at__lt=stale_cutoff,
-                then=_db_models.Value(True),
-            ),
-            # Never-moved card: fall back to created_at.
-            _db_models.When(
-                _last_moved_at__isnull=True,
-                created_at__lt=stale_cutoff,
-                then=_db_models.Value(True),
-            ),
-            default=_db_models.Value(False),
-            output_field=_db_models.BooleanField(),
-        )
+        return bool(obj._planned_active), obj._planned_released_at
+    # Any link row, not only one with Needed set: a release survives its
+    # column's delete and a later "Needed: Now" (see planned_released_at).
+    rows = list(
+        CardParentLink.objects.filter(child_id=obj.pk)
+        .values_list("needed_at_column_id", "planned_released_at")[:1]
     )
+    needed, released = rows[0] if rows else (None, None)
+    return needed is not None and released is None, released
+
+
+def _stale_age_start(obj):
+    """When ``obj``'s stale age starts (#2913 AC-3), from its row's annotations.
+
+    ``_card_queryset`` and the share queryset annotate every input, so this
+    costs no query there; a hand-built queryset falls back per card (slow,
+    never wrong, as ``_last_move`` and ``_column_entered_at`` do).
+    """
+    from .services.staleness import stale_age_start
+
+    planned_active, released = _planned_clock(obj)
+    if planned_active:
+        return None
+    return stale_age_start(
+        column_entered_at=_column_entered_at(obj), last_moved_at=_last_moved_at(obj),
+        created_at=obj.created_at, planned_active=False, planned_released_at=released,
+    )
+
+
+def _row_is_stale(obj, rule=None):
+    """``is_stale`` for one card, in Python (#2913 AC-3, AC-4 a and c).
+
+    With ``rule`` (a :class:`~boards.services.staleness.StaleRule` built once
+    for the card's board) the cutoff is the rule's; without one, it is the
+    card's own column's threshold (``obj.board`` and ``obj.column`` must be
+    select_related, as ``_card_queryset`` does), so a cross-board page judges
+    every row against its own board and column. Shared by the card, the
+    share-link and the cross-board query serializers so they cannot disagree,
+    and the SQL form (:func:`_annotate_is_stale`) gives the same answer (a
+    parity test pins them together).
+    """
+    from .services.staleness import column_stale_days
+
+    if rule is not None and rule.board_id == obj.board_id:
+        cutoff = rule.cutoff_for(obj.column_id)
+    else:
+        column = obj.column
+        if not type(column).board.is_cached(column):
+            # The card's board is select_related; a column is always on its
+            # card's board, so reuse it rather than reading it per row.
+            column.board = obj.board
+        days = column_stale_days(column)
+        cutoff = None if days is None else timezone.now() - datetime.timedelta(days=days)
+    if cutoff is None:
+        return False
+    clock = _stale_age_start(obj)
+    return clock is not None and clock < cutoff
+
+
+def _annotate_is_stale(qs, rule):
+    """Annotate ``_is_stale_annotated`` in SQL, for a filter or a count (#2913).
+
+    ``rule`` is a :class:`~boards.services.staleness.StaleRule`: each card's
+    column gives its cutoff, and the age starts at the card's entry into its
+    current column (AC-3, :func:`~boards.services.staleness.stale_age_start`).
+    Only where the database must filter or count (board health, the stale
+    digest): the board and share payloads compute ``is_stale`` in Python
+    instead (:func:`_row_is_stale`). The expression references the
+    ``_column_entered_at`` subquery once (#2917).
+
+    The API's ``is_stale`` deliberately ignores ``column.is_done`` (#1845):
+    build the rule with ``skip_done=False`` for it. The digest, health and
+    Needs attention use ``skip_done=True`` (a finished card is not stuck).
+    """
+    from .services.staleness import StaleRule, stale_age_start_expression
+
+    if not isinstance(rule, StaleRule):
+        # A bare cutoff would silently apply one threshold to every column.
+        raise TypeError("_annotate_is_stale needs a StaleRule (#2913).")
+    qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+    return qs.annotate(_is_stale_annotated=rule.is_stale_expression(stale_age_start_expression()))
 
 
 def _active_blockers_prefetch():
@@ -4293,7 +4301,7 @@ def dimension_plans_prefetch():
     )
 
 
-def _card_queryset(qs, stale_cutoff=None):
+def _card_queryset(qs):
     """Apply the standard prefetch chain required by CardSerializer.
 
     Centralised here so CardViewSet, BoardFullSerializer, and the archived
@@ -4310,13 +4318,11 @@ def _card_queryset(qs, stale_cutoff=None):
     ``card.<relation>.all()``, which would miss the parked list and query once
     per card. See the "Parked prefetches" comment above for why.
 
-    When ``stale_cutoff`` is provided, an ``is_stale`` boolean annotation is
-    added at the SQL level (one query, not one per card) so
-    CardSerializer.get_is_stale() can read the pre-computed value instead of
-    calling timezone.now() per row (#669).  Pass ``stale_cutoff=None`` only
-    when the board's staleness_threshold_days is not yet known (e.g. nested
-    serializers that do not have access to the board settings) — in that case
-    the serializer falls back to per-row logic.
+    ``is_stale`` is computed in Python from the annotations below (#2913
+    AC-3): a caller serving one board puts a ``StaleRule`` in the serializer
+    context under ``STALE_RULE_CONTEXT_KEY``, built once, and every other
+    caller gets the per-row rule. No SQL ``CASE`` for it here: one that read
+    ``_column_entered_at`` would re-inline that correlated subquery.
     """
     qs = (
         qs
@@ -4368,16 +4374,56 @@ def _card_queryset(qs, stale_cutoff=None):
             dimension_plans_prefetch(),
         )
     )
-    # The planned clock (#2371) is annotated on every card read, not only with
-    # a stale_cutoff, so the per-row fallbacks need no query of their own.
+    # The planned clock (#2371) and the column entry (#459) are annotated on
+    # every card read, so is_stale (#2913) needs no query of its own.
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
     # The entry override (#2656) rides the main SELECT too: 0 extra queries.
     qs = _annotate_entry_override(qs)
     # attachment_count / reference_count (#2890): subquery counts, 0 queries.
     qs = _annotate_item_counts(qs)
-    if stale_cutoff is not None:
-        qs = _annotate_is_stale(qs, stale_cutoff)
     return qs
+
+
+class BoardSettingChangeSerializer(serializers.Serializer):
+    """One row of ``GET /boards/{id}/setting-changes/`` (#2913 AC-6). Stable since 1.3.
+
+    ``column_uid`` and ``column_name`` are null for a board setting;
+    ``column_name`` is also null once the column is deleted. ``changed_at`` is
+    the moment the value took effect. ``changed_by`` is null for a removed
+    account or a system change. Values use the stored encoding: for
+    staleness, ``""`` board default, ``"14"`` days, ``"never"`` or
+    ``"never:14"`` never stale (days kept).
+    """
+
+    id = serializers.IntegerField(read_only=True)
+    setting = serializers.CharField(read_only=True)
+    column_uid = serializers.SerializerMethodField()
+    column_name = serializers.SerializerMethodField()
+    old_value = serializers.CharField(read_only=True)
+    new_value = serializers.CharField(read_only=True)
+    changed_at = serializers.DateTimeField(source="created_at", read_only=True)
+    changed_by = BoardUserSerializer(source="actor", read_only=True, allow_null=True)
+
+    @staticmethod
+    def _uid(obj):
+        parts = obj.setting.split(":")
+        return parts[1] if len(parts) == 3 and parts[0] == "column" else None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_column_uid(self, obj):
+        return self._uid(obj)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_column_name(self, obj):
+        uid = self._uid(obj)
+        # The view passes the board's columns by uid; absent input means no
+        # name, never a lookup per row (#1075).
+        return None if uid is None else self.context.get("column_names_by_uid", {}).get(uid)
+
+
+# Serializer context key for a StaleRule built once for the board being served
+# (#2913): BoardFullSerializer and PublicBoardSerializer set it.
+STALE_RULE_CONTEXT_KEY = "_stale_rule"
 
 
 class ExternalRefSerializer(serializers.Serializer):
@@ -5532,19 +5578,12 @@ class CardSerializer(serializers.ModelSerializer):
         return _checklist_open_assignee_ids(obj)
 
     def get_is_stale(self, obj) -> bool:
-        # Planned children (#2371) are handled inside both paths below
-        # (_annotate_is_stale and _row_is_stale), never from the viewer-named
-        # planned context, so every endpoint reports the same value (Rule 10).
-        # Fast path: use the queryset-level annotation when it was pre-computed
-        # by _card_queryset(stale_cutoff=...) — avoids a timezone.now() call per
-        # card and mirrors the per-row fallback exactly (#669).
-        if hasattr(obj, "_is_stale_annotated"):
-            return obj._is_stale_annotated
-        # Fallback: per-row logic for callers that built the queryset without a
-        # stale_cutoff (e.g. single-card re-fetch after a move or archive).
-        # obj.board requires select_related("board") on the queryset.
-        # _last_moved_at() reads the _annotate_last_move annotation (#1883).
-        return _row_is_stale(obj)
+        # Planned children (#2371) are handled inside _row_is_stale, never from
+        # the viewer-named planned context, so every endpoint reports the same
+        # value (Rule 10). The board payload passes a StaleRule built once
+        # (#2913); a single-card re-fetch after a move or archive uses the
+        # card's own column (obj.board and obj.column are select_related).
+        return _row_is_stale(obj, self.context.get(STALE_RULE_CONTEXT_KEY))
 
 
 class CardAttachmentSerializer(serializers.ModelSerializer):
@@ -6046,6 +6085,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # unknown id and a group the caller may not use answer with the same
         # body — see validate_group.
         extra_kwargs = {
+            # #3022: the column threshold's message for 0 (#2913 AC-13), not DRF's.
+            "staleness_threshold_days": {"error_messages": {"min_value": "Enter 1 day or more."}},
             **_BOARD_ENFORCEMENT_EXTRA_KWARGS,
             "group": {"error_messages": {"does_not_exist": _BOARD_GROUP_NOT_ALLOWED_MSG}},
         }
@@ -6873,11 +6914,13 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             )
             self.context["_site_admin_users"] = site_admin_users
         site_admin_ids = {u.pk for u in site_admin_users}
-        # Compute the stale cutoff once here so _card_queryset can annotate
-        # is_stale at the SQL level rather than calling timezone.now() per card
-        # in get_is_stale() (#669).
-        stale_cutoff = timezone.now() - datetime.timedelta(days=obj.staleness_threshold_days)
-        qs = _card_queryset(obj.cards.filter(archived_at__isnull=True), stale_cutoff=stale_cutoff)
+        # One StaleRule for the board (#2913): per-column cutoffs from one
+        # timezone.now(), read by get_is_stale() from each row's annotations
+        # (#669). Reads the board's columns, prefetched by get_board_for_user.
+        from .services.staleness import StaleRule
+
+        stale_rule = StaleRule.for_board(obj, timezone.now())
+        qs = _card_queryset(obj.cards.filter(archived_at__isnull=True))
         member_ids = _get_effective_member_ids(obj, site_admin_ids=site_admin_ids)
         assignable_ids = _get_assignable_member_ids(obj, site_admin_ids=site_admin_ids)
         # Reuse the labels prefetch loaded by get_board_for_user() rather than
@@ -6885,7 +6928,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         # get_board_for_user() (which prefetches "labels") for this to hit the
         # cache; a bare Board.objects.get() would fall back to a live query.
         board_labels_qs = obj.labels.all()
-        ctx = {**self.context, "board": obj, "_member_ids": member_ids, "_assignable_member_ids": assignable_ids, "_board_labels_qs": board_labels_qs}
+        ctx = {**self.context, "board": obj, "_member_ids": member_ids, "_assignable_member_ids": assignable_ids, "_board_labels_qs": board_labels_qs, STALE_RULE_CONTEXT_KEY: stale_rule}
         cards = list(qs)
         # ``parent`` (#1104) only when the caller named a viewer: BoardViewSet.full
         # does; the MCP tools and the export do not, so their cards carry no
@@ -7871,14 +7914,10 @@ class PublicCardSerializer(serializers.ModelSerializer):
         return _last_move_is_creation(obj)
 
     def get_is_stale(self, obj) -> bool:
-        # Read the SQL-level annotation when PublicBoardSerializer.get_cards()
-        # passes stale_cutoff (#926) — avoids a per-card timezone.now() branch.
-        if hasattr(obj, "_is_stale_annotated"):
-            return obj._is_stale_annotated
-        # Fallback for cold-cache callers that did not annotate (e.g. tests
-        # that build a public card queryset by hand).  obj.board is available
-        # via select_related("board") in the public get_cards() prefetch.
-        return _row_is_stale(obj)
+        # PublicBoardSerializer.get_cards() passes one StaleRule for the board
+        # and annotates the clock (#926, #2913), so this is Python only. A
+        # hand-built queryset without the rule uses the card's own column.
+        return _row_is_stale(obj, self.context.get(STALE_RULE_CONTEXT_KEY))
 
 
 class PublicBoardSerializer(serializers.ModelSerializer):
@@ -7925,12 +7964,15 @@ class PublicBoardSerializer(serializers.ModelSerializer):
                 _active_blockers_prefetch(),
             )
         )
-        # Annotate is_stale at the SQL level so PublicCardSerializer.get_is_stale()
-        # reads a pre-computed boolean rather than calling timezone.now() per
-        # card (#926, mirrors CardSerializer at line 524).
-        stale_cutoff = timezone.now() - datetime.timedelta(days=obj.staleness_threshold_days)
-        qs = _annotate_last_move(_annotate_is_stale(qs, stale_cutoff))
-        return PublicCardSerializer(qs, many=True).data
+        # is_stale under the column-entry clock (#2913 AC-3), in Python from
+        # the row's annotations with one StaleRule for the board, as on the
+        # authenticated board payload (#926): no SQL CASE, which would
+        # re-inline the _column_entered_at subquery.
+        from .services.staleness import StaleRule
+
+        stale_rule = StaleRule.for_board(obj, timezone.now())
+        qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+        return PublicCardSerializer(qs, many=True, context={STALE_RULE_CONTEXT_KEY: stale_rule}).data
 
 
 class _StrictBooleanField(serializers.BooleanField):

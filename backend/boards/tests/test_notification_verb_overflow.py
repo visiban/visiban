@@ -95,7 +95,7 @@ class NotificationVerbOverflowTests(TestCase):
         call_command("notify_stale_cards", stdout=StringIO(), verbosity=0)
 
         verb = self._only_verb(card, Notification.ActionType.STALE)
-        self.assertIn("hasn't moved in", verb)
+        self.assertIn("has been in", verb)
         self.assertIn("(board: ", verb)
 
     def test_one_long_title_does_not_abort_stale_scan_for_other_cards(self):

@@ -89,9 +89,12 @@ class ResolverTests(TestCase):
         self.assertEqual(st.staleness_source(c), "never")
 
     def test_done_ignored_by_api_rule_but_not_effective(self):
-        # column_stale_days ignores is_done (#1845); effective_stale_threshold does not.
+        # column_stale_days keeps a done column stale-able (#1845) on the board
+        # value, whatever the column stores (#2913 AC-3, "against the board
+        # value, exactly as today"); effective_stale_threshold says never.
         c = self.col(is_done=True, staleness_threshold_days=3)
-        self.assertEqual(st.column_stale_days(c), 3)
+        self.assertEqual(st.column_stale_days(c), self.board.staleness_threshold_days)
+        self.assertEqual(st.column_stale_days(self.col(is_done=True, never_stale=True)), self.board.staleness_threshold_days)
         self.assertIsNone(st.effective_stale_threshold(c))
         self.assertEqual(st.staleness_source(c), "done")
         self.assertEqual(st.staleness_source(self.col(is_done=True, never_stale=True)), "done")
@@ -153,7 +156,8 @@ class StaleRuleParityTests(TestCase):
         self.assertEqual(rule.cutoff_for(by_name["C0"].pk), self.now - datetime.timedelta(days=7))
         self.assertEqual(rule.cutoff_for(by_name["C1"].pk), self.now - datetime.timedelta(days=2))
         self.assertIsNone(rule.cutoff_for(by_name["C3"].pk))
-        self.assertEqual(rule.cutoff_for(by_name["C6"].pk), self.now - datetime.timedelta(days=2))
+        # C6 is a done column: the API rule reads the board value (#2913 AC-3).
+        self.assertEqual(rule.cutoff_for(by_name["C6"].pk), self.now - datetime.timedelta(days=7))
         done_rule = st.StaleRule.for_board(self.board, self.now, skip_done=True)
         self.assertIsNone(done_rule.cutoff_for(by_name["C6"].pk))
 

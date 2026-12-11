@@ -3300,14 +3300,15 @@ class AnalyticsRoundingTests(FlowFixture):
         self.assertEqual(cells["raw"], (2.3, True, False))
 
     def test_warning_flag_at_threshold_0_uses_the_one_day_floor(self):
-        # Every cell is an outlier at threshold 0 (mean >= 0), yet the ratio divides
-        # by max(1, 0): 0.6 days is in the 50% band, 0.3 is under it (#2306).
+        # A stored 0 reads as 1 day (#3022), so no cell is an outlier just for
+        # existing (it was mean >= 0 before); 0.6 days is in the 50% band, 0.3
+        # is under it (#2306).
         cells = self.warning_cells("age", {
             "low": (self.backlog, 30, self.doing, 0.3),
             "mid": (self.backlog, 30, self.doing, 0.6),
         }, staleness_threshold_days=0, stale_warning_pct=50)
-        self.assertEqual(cells["low"], (0.3, False, True))
-        self.assertEqual(cells["mid"], (0.6, True, True))
+        self.assertEqual(cells["low"], (0.3, False, False))
+        self.assertEqual(cells["mid"], (0.6, True, False))
 
     def heat_levels(self, mode, cases, **board_fields):
         """``{label: heat level}`` for one lane per case (#2331)."""

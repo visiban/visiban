@@ -135,7 +135,7 @@ That is the [flow metric definition](../architecture/decisions.md#flow-metric-de
 
 ## Stale card detection
 
-A card is stale when its last movement (or, if it never moved, its creation) is older than the board's `staleness_threshold_days` (default 7). [Notifications](notifications.md) covers the daily stale-card digest.
+A card is stale when its time in its current column (from when it entered, else its last movement, else its creation) is longer than that column's stale threshold, which defaults to the board's `staleness_threshold_days` (default 7). Before 1.3 the clock was the last movement of any kind. [Notifications](notifications.md) covers the daily stale-card digest.
 
 ### Card aging tint
 

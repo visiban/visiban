@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    BoardMembership, Card, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition,
+    Board, BoardMembership, Card, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition,
     CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
 from boards.serializers import DimensionMatrixSerializer
@@ -281,6 +281,17 @@ class DimensionMatrixSortAndPagingTests(_Base):
         a = self.card("A", column=self.demo)
         self.assertEqual(self.ids(self.get(group="lane")), [a.pk, b.pk])
         self.assertEqual(self.ids(self.get(group="column")), [b.pk, a.pk])
+
+
+class DimensionMatrixZeroThresholdTests(_Base):
+    def test_stored_zero_board_threshold_reads_as_one_day(self):
+        # A row saved before #3022 can hold 0; read raw it marked every cell
+        # stale, even one changed a moment ago.
+        Board.objects.filter(pk=self.board.pk).update(staleness_threshold_days=0)
+        fresh = self.card("Fresh", sec=("Pending", timezone.now()))
+        old = self.card("Old", sec=("Pending", timezone.now() - timedelta(days=3)))
+        self.assertEqual(self.ids(self.get(stale=self.sec.pk)), [old.pk])
+        self.assertNotIn(fresh.pk, self.ids(self.get(stale=self.sec.pk)))
 
 
 class DimensionMatrixValidationTests(_Base):

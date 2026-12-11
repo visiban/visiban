@@ -164,7 +164,7 @@ class NotifyStaleCardsHappyPathTest(TestCase):
         call_command("notify_stale_cards", verbosity=0)
 
         notif = Notification.objects.get(card=child, recipient=self.owner)
-        self.assertIn(f"hasn't moved in {released_days} days", notif.verb)
+        self.assertIn(f"has been in Backlog for {released_days} days", notif.verb)
 
     def test_assignee_receives_notification(self):
         """The card assignee (if opted-in) also receives a staleness notification."""

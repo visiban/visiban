@@ -40,7 +40,8 @@ from visiban.request_shape import (
 
 from .. import broadcast as _broadcast
 from ..models import (
-    Board, BoardFavorite, BoardHealthChange, BoardMembership, Card, Column, Notification, SavedFilter,
+    Board, BoardFavorite, BoardHealthChange, BoardMembership, BoardSettingChange, Card, Column, Notification,
+    SavedFilter,
     Swimlane,
 )
 from ..permissions import (
@@ -50,7 +51,7 @@ from ..permissions import (
 )
 from ..serializers import (
     EXPAND_QUERY_PARAMETER,
-    BoardSerializer, BoardEventSerializer, BoardFullSerializer,
+    BoardSerializer, BoardEventSerializer, BoardFullSerializer, BoardSettingChangeSerializer,
     BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
@@ -330,6 +331,15 @@ class HealthRecomputeResponseSerializer(serializers.Serializer):
 # list and retrieve are the inherited ModelViewSet actions, so their schema is
 # set here rather than on a method. Both parse ``expand`` (get_queryset and, on
 # list, get_serializer_context); only list documents ``starred`` (#2031).
+def _staleness_setting_q():
+    """The staleness settings (#2913): the board default and every column's."""
+    return Q(setting="staleness_threshold_days") | Q(setting__startswith="column:", setting__endswith=":staleness")
+
+
+# ``?group=`` of GET setting-changes: name -> Q factory. Add groups, never rename one.
+_SETTING_CHANGE_GROUPS = {"staleness": _staleness_setting_q}
+
+
 @extend_schema_view(
     list=extend_schema(parameters=[EXPAND_QUERY_PARAMETER, _BOARDS_STARRED_PARAMETER]),
     retrieve=extend_schema(parameters=[EXPAND_QUERY_PARAMETER]),
@@ -951,6 +961,47 @@ class BoardViewSet(
             "results": HealthStatusChangeSerializer(rows, many=True).data,
             "has_more": has_more,
         })
+
+    @extend_schema(
+        summary="List the board's setting changes",
+        operation_id="api_v1_boards_setting_changes_list",
+        description=(
+            "Stable since 1.3 (#2913). Changes to the board's audited settings, newest first, paginated "
+            "(limit/offset). group=staleness (required) returns the board default staleness_threshold_days "
+            "and every column's staleness setting (setting column:<column uid>:staleness). changed_at is when "
+            "the value took effect. Board admins and site admins only: other members get 403, non-members 404."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="group", type=str, enum=list(_SETTING_CHANGE_GROUPS), required=True,
+                location=OpenApiParameter.QUERY, description="Which settings to list.",
+            ),
+        ],
+        responses={200: BoardSettingChangeSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="setting-changes")
+    def setting_change_list(self, request, pk=None):
+        # get_object() is scoped to boards the caller can read: anyone else
+        # gets 404, not 403 (IDOR). Then admins only: the audit names who
+        # changed what, which board members below admin are not shown.
+        board = self.get_object()
+        if get_board_role(request.user, board) not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            raise PermissionDenied
+        group = request.query_params.get("group")
+        if group not in _SETTING_CHANGE_GROUPS:
+            raise CodedValidationError(
+                INVALID_QUERY_PARAM, f"group: must be one of {', '.join(_SETTING_CHANGE_GROUPS)}.",
+            )
+        rows = (
+            BoardSettingChange.objects.filter(board=board)
+            .filter(_SETTING_CHANGE_GROUPS[group]())
+            .select_related("actor")
+            .order_by("-created_at", "-id")
+        )
+        page = self.paginate_queryset(rows)
+        names = dict(Column.objects.filter(board=board).values_list("uid", "name"))
+        data = BoardSettingChangeSerializer(page, many=True, context={"column_names_by_uid": names}).data
+        return self.get_paginated_response(data)
 
     @extend_schema(responses={204: None, 409: CONTAINER_CHANGED_409})
     def destroy(self, request, *args, **kwargs):

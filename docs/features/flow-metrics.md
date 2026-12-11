@@ -25,9 +25,9 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 | **WIP** | the number of cards, not archived, currently in each column that is not done. |
 | **Cumulative flow** | for each day, the number of cards in each column at the end of that day. On a very wide, long board the Overview may send and draw fewer, evenly spaced days (the first and last always stay) so the response stays under 1 MiB; the chart says "Showing N of M days". |
 | **Blocked time** | the time cards spent blocked, reported as its own metric: total, per column and per reason. It is never subtracted from lead time, cycle time, dwell time or age. A block does not count while the card is in a done column: it counts again from a reopen, and a block set on a card in done counts from when the card leaves. |
-| **Needs attention** | the cards, not archived and not in a done column, that are blocked, have been in progress longer than the 85th percentile of cycle time, or have not moved for longer than the board's stalled threshold. |
+| **Needs attention** | the cards, not archived and not in a done column, that are blocked, have been in progress longer than the 85th percentile of cycle time, or have been in their current column longer than that column's stale threshold. |
 
-**Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its last move and its release.
+**Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its release and its column entry (else its last move, else its creation).
 
 ### Commitment point
 

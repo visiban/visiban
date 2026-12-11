@@ -726,6 +726,7 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{board_pk}/webhooks/{id}/test/": {"board_pk": "webhook_board_pk", "id": "webhook_id"},
     "/api/v1/boards/{id}/export/": {"id": "board_pk"},
     "/api/v1/boards/{id}/export-history/": {"id": "board_pk"},
+    "/api/v1/boards/{id}/setting-changes/": {"id": "board_pk"},
     "/api/v1/boards/{id}/full/": {"id": "board_pk"},
     # Board invites (#1444, #439): a real board_pk so these routes get past the
     # board lookup instead of 404ing on a fuzzed id. The fuzz account is a

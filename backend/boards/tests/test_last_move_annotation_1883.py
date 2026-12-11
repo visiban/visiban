@@ -107,16 +107,18 @@ class LastMoveAnnotationTests(_Fixture, TestCase):
         self.assertEqual(self.many.movements.count(), 12)
 
     def test_authenticated_serializer_values_unchanged(self):
-        cutoff = self.now - datetime.timedelta(days=7)
-        for stale in (cutoff, None):
-            qs = _card_queryset(Card.objects.filter(board=self.board), stale_cutoff=stale)
-            for card in qs:
-                row = CardSerializer(card, context={"board": self.board}).data
+        from boards.serializers import STALE_RULE_CONTEXT_KEY
+        from boards.services.staleness import StaleRule
+
+        rule = StaleRule.for_board(self.board, self.now)
+        for ctx in ({"board": self.board, STALE_RULE_CONTEXT_KEY: rule}, {"board": self.board}):
+            for card in _card_queryset(Card.objects.filter(board=self.board)):
+                row = CardSerializer(card, context=ctx).data
                 self._assert_row(card, row)
-        # is_stale: fallback path (no cutoff) and annotated path must agree.
+        # is_stale: the per-row path and the board's StaleRule must agree.
         annotated = {
-            c.title: CardSerializer(c, context={"board": self.board}).data["is_stale"]
-            for c in _card_queryset(Card.objects.filter(board=self.board), stale_cutoff=self.now - datetime.timedelta(days=7))
+            c.title: CardSerializer(c, context={"board": self.board, STALE_RULE_CONTEXT_KEY: rule}).data["is_stale"]
+            for c in _card_queryset(Card.objects.filter(board=self.board))
         }
         self.assertEqual(
             annotated,
@@ -231,8 +233,9 @@ class StaleAnnotationReuseTests(_Fixture, TestCase):
 
     def test_annotation_order_is_irrelevant_and_values_match_cold_path(self):
         from boards.serializers import _annotate_is_stale, _annotate_last_move
+        from boards.services.staleness import StaleRule
 
-        cutoff = self.now - datetime.timedelta(days=7)
+        cutoff = StaleRule.for_board(self.board, self.now)
         base = Card.objects.filter(board=self.board)
         orders = {
             "stale_then_last": _annotate_last_move(_annotate_is_stale(base, cutoff)),

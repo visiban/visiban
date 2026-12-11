@@ -554,7 +554,7 @@ Cards that have been in their current column longer than the given percentile of
 
 > **Added in 1.3** (#2789)
 
-The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (not moved for longer than the board's staleness threshold). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
 
 **Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `from_date`, `to_date` (`YYYY-MM-DD`, optional, same rules as on `board_flow_metrics`, replacing `window_days` for that p85); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
 
@@ -564,7 +564,7 @@ The Analytics page's **Needs attention** list: live cards outside done that are 
 
 `window_days` is `null` and `from_date`/`to_date` hold the range applied (a missing end filled in) when a date range was sent; for a rolling window `from_date` and `to_date` are `null`. `window` is the same span as on `board_flow_metrics`.
 
-- `items`: `{card_uid, column_uid, swimlane_id, age_days, blocked_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `blocked_days` (*added in 1.3, #3019*) is the card's manual blocked time since its age started, as on REST [`metrics/attention/`](boards.md#get-apiv1boardsidmetricsattention): reported beside `age_days`, never subtracted, `null` exactly when `age_days` is, `0` for a card in progress never blocked. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
+- `items`: `{card_uid, column_uid, swimlane_id, age_days, blocked_days, unmoved_days, column_age_days, stale_threshold_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `blocked_days` (*added in 1.3, #3019*) is the card's manual blocked time since its age started, as on REST [`metrics/attention/`](boards.md#get-apiv1boardsidmetricsattention): reported beside `age_days`, never subtracted, `null` exactly when `age_days` is, `0` for a card in progress never blocked. `column_age_days` is the days since the card entered its current column and `stale_threshold_days` is that column's threshold (`null` for a never-stale column); `stalled` means the first exceeds the second. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
 - `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
 - `cards`: one `{uid, id, title, archived, assignee, swimlane: {id, name}}` per listed item. `assignee` is the MCP user shape `{username, display_name}` or `null`, never REST's user id and avatar.
 

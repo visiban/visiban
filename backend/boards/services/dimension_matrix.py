@@ -42,6 +42,7 @@ from ..models import (
     CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
 from . import entry_requirements
+from .staleness import board_stale_days
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -289,7 +290,7 @@ def matrix_for_viewer(board, request_params):
     dims_by_id = {d.pk: d for d in dims}
     now = timezone.now()
     today = timezone.localdate()
-    threshold = timedelta(days=board.staleness_threshold_days)
+    threshold = timedelta(days=board_stale_days(board))
 
     columns = list(Column.objects.filter(board_id=board.pk).order_by("position", "pk").values_list("pk", "position"))
     col_order = {pk: (pos, pk) for pk, pos in columns}

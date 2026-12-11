@@ -1436,12 +1436,13 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
     @pytest.mark.slow
     def test_staleness_matches_the_api_annotation(self):
         from boards.serializers import _annotate_is_stale
+        from boards.services.staleness import StaleRule
 
         for name in self.BOARD_NAMES:
             board = Board.objects.get(name=name)
-            cutoff = timezone.now() - timezone.timedelta(days=board.staleness_threshold_days)
+            rule = StaleRule.for_board(board, timezone.now())
             live = self._cards(name).filter(archived_at__isnull=True)
-            stale = _annotate_is_stale(live, cutoff).filter(_is_stale_annotated=True)
+            stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
             self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
             self.assertFalse(stale.filter(column__is_done=True).exists(), name)
 

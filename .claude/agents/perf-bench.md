@@ -102,7 +102,7 @@ for swimlane in swimlanes:
 Ensure `_card_queryset()` in `boards/serializers.py` includes all relations accessed by serializer method fields, parked with `to_attr` and read through an accessor (abridged; read the real function for the full chain):
 
 ```python
-def _card_queryset(qs, stale_cutoff=None):
+def _card_queryset(qs):
     qs = (
         qs
         .select_related("board", "column", "swimlane", "assignee", "created_by", "external_ref")

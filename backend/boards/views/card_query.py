@@ -222,16 +222,12 @@ class CardQuerySerializer(serializers.ModelSerializer):
         return _is_blocked(obj)
 
     def get_is_stale(self, obj) -> bool:
-        # No SQL-level stale_cutoff annotation here (unlike _card_queryset()'s
-        # stale_cutoff= param): that annotation applies ONE cutoff to every row,
-        # which is correct only when every card belongs to the same board. A
-        # cross-board page can mix boards with different
-        # staleness_threshold_days, so each row must use its own board's
-        # threshold. obj.board is select_related and the newest movement is
-        # annotated by _card_queryset(), so this costs Python time, not
-        # queries — the per-row branch here does not affect the query-count
-        # guard. The planned rule (#2371) reads the clock _card_queryset()
-        # annotates, through the helper every other is_stale reader shares.
+        # Per row, no StaleRule (#2913): a cross-board page mixes boards, so
+        # each row is judged against its own board and column threshold.
+        # obj.board and obj.column are select_related and the clock inputs
+        # (#459 column entry, last move, planned clock) are annotated by
+        # _card_queryset(), so this costs Python time, not queries. card_query
+        # has no stale filter, only this output (AC-4 c).
         return _row_is_stale(obj)
 
 

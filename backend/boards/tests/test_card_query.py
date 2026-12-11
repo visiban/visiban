@@ -867,16 +867,19 @@ class CardQueryIsStaleCrossBoardThresholdTests(TestCase):
         self.assertTrue(rows[card_a.id]["is_stale"], "card on the low-threshold board should be stale")
         self.assertFalse(rows[card_b.id]["is_stale"], "card on the high-threshold board should NOT be stale")
 
-    def test_is_stale_true_immediately_with_zero_threshold(self):
-        """staleness_threshold_days is a PositiveIntegerField (0 is a valid
-        value, unlike the other boards in this file which are all >=1) — a
-        board that sets it to 0 must treat every card as stale immediately,
-        since (now - created_at).days >= 0 is always true. Covers the edge
-        the method's own branch logic allows but no test exercised."""
+    def test_stored_zero_threshold_reads_as_one_day(self):
+        """A board can no longer save 0 (#3022), but a row written before
+        that (or imported from an export carrying 0) still holds it. It reads
+        as 1 day, not "stale at once": a new card is fresh, and a card whose
+        clock started over a day ago is stale."""
         board, col, swim = _make_board(
             self.owner, name="Board Zero", staleness_threshold_days=0,
         )
         card = _make_card(board, col, swim, self.owner, title="Card Zero")
+        old = _make_card(board, col, swim, self.owner, title="Card Old")
+        Card.objects.filter(pk=old.pk).update(created_at=timezone.now() - datetime.timedelta(days=2))
+        old.movements.update(moved_at=timezone.now() - datetime.timedelta(days=2))
 
         rows = self._rows()
-        self.assertTrue(rows[card.id]["is_stale"])
+        self.assertFalse(rows[card.id]["is_stale"])
+        self.assertTrue(rows[old.id]["is_stale"])

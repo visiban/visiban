@@ -1156,7 +1156,7 @@ const NOTIF_ROWS: NotifRowSpec[] = [
   { key: "notif_due_soon", label: "Due date approaching", description: "24h warning before a card you own is due", emailKey: "email_notif_due_soon" },
   { key: "notif_card_moved", label: "Card I\u2019m watching is moved", description: "When a watched card changes column", emailKey: "email_notif_card_moved" },
   { key: "notif_comment_added", label: "Comment on a watched card", description: "When someone comments on a card you\u2019re watching", emailKey: "email_notif_comment_added" },
-  { key: "notif_stale", label: "Card has gone stale", description: "When a card you own has not moved for a while" },
+  { key: "notif_stale", label: "Card has gone stale", description: "When a card you own has been in its column longer than that column\u2019s threshold" },
 ];
 
 function NotificationsTab({ user, onUserUpdated }: { user: User; onUserUpdated: (u: User) => void }) {
