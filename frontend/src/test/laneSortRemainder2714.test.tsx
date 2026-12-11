@@ -2,9 +2,9 @@
  * BoardView's lane sort remainder wiring (#2714): the no-value group label, and the band slot's position, meter
  * and hidden-field value. Mock setup mirrors boardViewLaneJump2928.test.tsx.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -88,13 +88,18 @@ vi.mock('../components/Board/ColumnHeader', () => ({
   ),
 }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, sortBand }: { swimlane: { id: number; name: string }; sortBand?: unknown }) => (
-    <div data-testid={`swim-${swimlane.id}`} data-lane-row={swimlane.id}>
-      <h3>{swimlane.name}</h3>
-      {/* A real band reports what it draws; this one draws Seats (11) and no WIP line, and the lane is collapsed. */}
-      {typeof sortBand === 'function' ? (sortBand as (b: unknown) => React.ReactNode)({ fieldIds: new Set([11]), wipShown: false, collapsed: true }) : (sortBand as React.ReactNode)}
-    </div>
-  ),
+  default: ({ swimlane, sortBand, collapsed, cards }: { swimlane: { id: number; name: string; wip_limit: number | null }; sortBand?: unknown; collapsed: boolean; cards: { swimlane: number }[] }) => {
+    // A real band reports what it draws: here Seats (11), the lane's real collapsed state, and a WIP
+    // line only on an expanded lane that is over its limit (a calm or collapsed one draws none).
+    const used = cards.filter((c) => c.swimlane === swimlane.id).length
+    const wipShown = !collapsed && swimlane.wip_limit !== null && used > swimlane.wip_limit
+    return (
+      <div data-testid={`swim-${swimlane.id}`} data-lane-row={swimlane.id}>
+        <h3>{swimlane.name}</h3>
+        {typeof sortBand === 'function' ? (sortBand as (b: unknown) => React.ReactNode)({ fieldIds: new Set([11]), wipShown, collapsed, valueKeysShown: new Set<string>(), healthWordShown: !collapsed }) : (sortBand as React.ReactNode)}
+      </div>
+    )
+  },
 }))
 vi.mock('../api/cards', async (orig) => ({
   ...(await orig<typeof import('../api/cards')>()),
@@ -281,6 +286,9 @@ function setup(lsort: string, lanes: ReturnType<typeof laneWith>[], defs = [fiel
   return render(<BoardView currentUser={fakeUser} />)
 }
 
+// Collapsed lanes persist in view prefs per board; a lane collapsed by one test must not leak into the next.
+beforeEach(() => { localStorage.clear() })
+
 describe('BoardView no-value group label (#2714)', () => {
   const lanes = () => [
     laneWith(20, 'Alpha', 0), laneWith(21, 'Bravo', 1, withValue(12, 'Gold')), laneWith(22, 'Charlie', 2), laneWith(23, 'Delta', 3, withValue(12, 'Silver')),
@@ -322,11 +330,22 @@ describe('BoardView no-value group label (#2714)', () => {
 
 describe('BoardView band slot while sorted (#2714)', () => {
   it('shows a collapsed band its place in this view, not its board position', () => {
-    setup('lsort=name', [laneWith(20, 'Zeta', 0), laneWith(21, 'Alpha', 1), laneWith(22, 'Mid', 2)])
+    setup('lsort=name', [laneWith(20, 'Zeta', 0, { is_collapsed: true }), laneWith(21, 'Alpha', 1, { is_collapsed: true }), laneWith(22, 'Mid', 2, { is_collapsed: true })])
     const positions = screen.getAllByTestId('lane-sort-position').map((el) => el.textContent)
     expect(positions).toEqual(['1Lane 1 of 3 in this view', '2Lane 2 of 3 in this view', '3Lane 3 of 3 in this view'])
     const alpha = screen.getByTestId('swim-21')
     expect(alpha).toHaveTextContent('Lane 1 of 3 in this view')
+  })
+
+  it('puts the place and the WIP meter on the collapsed band only, never on an expanded one', () => {
+    setup('lsort=wip', [laneWith(20, 'A', 0, { wip_limit: 4, is_collapsed: true }), laneWith(21, 'B', 1, { wip_limit: 4 })])
+    const collapsed = screen.getByTestId('swim-20')
+    const expanded = screen.getByTestId('swim-21')
+    expect(within(collapsed).getByTestId('lane-sort-position')).toHaveTextContent('Lane 1 of 2 in this view')
+    expect(within(collapsed).getByRole('meter', { name: 'WIP in A' })).toBeInTheDocument()
+    expect(within(expanded).queryByTestId('lane-sort-position')).toBeNull()
+    expect(within(expanded).queryByRole('meter')).toBeNull()
+    expect(screen.getAllByTestId('lane-sort-position')).toHaveLength(1)
   })
 
   it('shows a lane field the band does not draw once, and nothing for one it does', () => {
@@ -340,7 +359,7 @@ describe('BoardView band slot while sorted (#2714)', () => {
   })
 
   it('shows a WIP meter and the calm WIP text on a collapsed band sorted by WIP usage', () => {
-    setup('lsort=wip', [laneWith(20, 'A', 0, { wip_limit: 4 })])
+    setup('lsort=wip', [laneWith(20, 'A', 0, { wip_limit: 4, is_collapsed: true })])
     const meter = screen.getByRole('meter', { name: 'WIP in A' })
     expect(meter).toHaveAttribute('aria-valuetext', '1 of 4')
     expect(screen.getByTestId('lane-sort-value')).toHaveTextContent('WIP 1 / 4')

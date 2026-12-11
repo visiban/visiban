@@ -5421,7 +5421,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // #2714 — the no-value group's label, above its first lane. Pinned lanes ignore the
                 // sort, so they are not in the group; and a frozen or held order (#2700) can leave the
                 // group split, in which case no label is drawn rather than a wrong one.
-                const noValuePlace = laneSort.sort ? noValueGroupPlacement(visible.map((s) => s.id), laneSort.noValueIds, laneSort.sort.pins) : null;
+                const noValuePlace = laneSort.sort ? noValueGroupPlacement(visible.map((s) => s.id), laneSort.noValueIds, laneSort.sort.pins, laneSort.sort.emptyFirst) : null;
                 const noValueFirstIdx = noValuePlace ? noValuePlace.firstIdx : -1;
                 const noValueLabel = noValuePlace ? noValueGroupLabel(laneSortOption, noValuePlace.count, laneSort.sort!.emptyFirst) : null;
                 return visible.map((swimlane, idx) => (
@@ -5454,7 +5454,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       sortBand={laneSort.sort ? (band) => (
                         <LaneSortBandSlot
                           lane={swimlane}
-                          value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, fieldDefs: board.swimlane_custom_field_definitions, userDateFormat })}
+                          value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, valueKeysShown: band.valueKeysShown, healthWordShown: band.healthWordShown, fieldDefs: board.swimlane_custom_field_definitions, userDateFormat })}
                           position={band.collapsed ? { n: idx + 1, total: visible.length } : undefined}
                           meter={band.collapsed ? laneSortBandMeter(swimlane, laneSortOption, laneSort.ctx) ?? undefined : undefined}
                           pinned={laneSort.sort!.pins.includes(swimlane.id)}

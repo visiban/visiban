@@ -263,11 +263,37 @@ describe('sorted value on the band, and the no-value group label (#2714)', () =>
   })
 
   it('places the no-value group, skipping pinned lanes, and returns null when it is split or empty', () => {
-    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([3, 4]), [])).toEqual({ firstIdx: 2, count: 2 })
-    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([1, 3, 4]), [1])).toEqual({ firstIdx: 2, count: 2 })
+    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([3, 4]), [], false)).toEqual({ firstIdx: 2, count: 2 })
+    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([1, 3, 4]), [1], false)).toEqual({ firstIdx: 2, count: 2 })
+    expect(noValueGroupPlacement([3, 4, 1], new Set([3, 4]), [], true)).toEqual({ firstIdx: 0, count: 2 })
+    expect(noValueGroupPlacement([9, 3, 4, 1], new Set([3, 4]), [9], true)).toEqual({ firstIdx: 1, count: 2 })
     // A frozen order left lane 2 between group members 1 and 3: no label rather than a wrong one.
-    expect(noValueGroupPlacement([1, 2, 3], new Set([1, 3]), [])).toBeNull()
-    expect(noValueGroupPlacement([1, 2], new Set(), [])).toBeNull()
+    expect(noValueGroupPlacement([1, 2, 3], new Set([1, 3]), [], false)).toBeNull()
+    expect(noValueGroupPlacement([1, 2], new Set(), [], false)).toBeNull()
+  })
+
+  it('draws no label when a frozen order left the group where the label would be wrong', () => {
+    // [A, B, NV1, NV2] and NV2 later gains a value: the lone no-value lane is not last.
+    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([3]), [], false)).toBeNull()
+    // "Shown first" with a valued lane above the group.
+    expect(noValueGroupPlacement([3, 4, 1], new Set([4]), [], true)).toBeNull()
+  })
+
+  it('shows a Sum or Card count the band already draws as a swimlane value once, and a collapsed band still shows it', () => {
+    const l = lane(1, 'A')
+    const cards = [card(1, 1)]
+    const drawn = { ...band(), valueKeysShown: new Set(['card_count', 'sum:30']) }
+    expect(laneSortBandValue(l, opt('card_count'), ctx(cards), drawn)).toBeNull()
+    expect(laneSortBandValue(l, opt('sum:30'), ctx(cards), drawn)).toBeNull()
+    const folded = { ...band(), valueKeysShown: new Set<string>() }
+    expect(laneSortBandValue(l, opt('card_count'), ctx(cards), folded)).toBe('1 card')
+  })
+
+  it('shows the health status word only when the band does not write it (a collapsed band draws the shape)', () => {
+    const l = lane(1, 'A', { effective_health_status: 'at_risk' })
+    expect(laneSortBandValue(l, opt('health'), ctx(), { ...band(), healthWordShown: true })).toBeNull()
+    expect(laneSortBandValue(l, opt('health'), ctx(), { ...band(), healthWordShown: false })).toBe('Health: At risk')
+    expect(laneSortBandValue(lane(2, 'B'), opt('health'), ctx(), { ...band(), healthWordShown: false })).toBeNull()
   })
 
   it('has no group label for a key that always has a value, no lanes without one, or no option', () => {

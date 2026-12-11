@@ -36,10 +36,19 @@ import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 
+/** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
+export interface LaneBandReport {
+  fieldIds: ReadonlySet<number>;
+  wipShown: boolean;
+  collapsed: boolean;
+  valueKeysShown: ReadonlySet<string>;
+  healthWordShown: boolean;
+}
+
 interface Props {
   swimlane: Swimlane;
   /** #2698 — the lane sort's band slot (sorted value, Pinned tag, pin button); only while a sort is on. #2714: a function gets what the band already shows, so the sorted value is never drawn twice. */
-  sortBand?: ReactNode | ((band: { fieldIds: ReadonlySet<number>; wipShown: boolean; collapsed: boolean }) => ReactNode);
+  sortBand?: ReactNode | ((band: LaneBandReport) => ReactNode);
   /** Live lane order (#2700): the lane just moved, so its band carries the selection outline for 6 seconds. */
   outlined?: boolean;
   /**
@@ -283,6 +292,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // so it follows the band's measured height rather than the fixed variable, and so does the
   // old-slot outline a lane drag draws over the band.
   const hasBandValues = !collapsed && !noMatch && !!computedValues && computedValues.definitions.length > 0;
+  // The lane sort's keys for the values the band draws (#2714): a Sum or Card count sort must not repeat one.
+  const bandValueKeys = new Set<string>(hasBandValues && computedValues ? computedValues.definitions.flatMap((d) => d.aggregate === "sum" && d.field !== null ? [`sum:${d.field}`] : d.aggregate === "count" && d.field === null ? ["card_count"] : []) : []);
   const [bandEl, setBandEl] = useState<HTMLDivElement | null>(null);
   const [bandHeight, setBandHeight] = useState<number | null>(null);
   const laneDragging = !!laneDragCue;
@@ -702,7 +713,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               folds away when collapsed, an over-limit one never does), then the number rollup
               (#2275). The band ends at the rollup, as in board-dark.png: no card count (#2328).
               Text always carries the state; color only reinforces it. */}
-          {typeof sortBand === "function" ? sortBand({ fieldIds: bandFieldIds, wipShown: limitViolated && limit?.reading.metric === "wip", collapsed }) : sortBand}
+          {typeof sortBand === "function" ? sortBand({ fieldIds: bandFieldIds, wipShown: limitViolated && limit?.reading.metric === "wip", collapsed, valueKeysShown: bandValueKeys, healthWordShown: !collapsed }) : sortBand}
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (

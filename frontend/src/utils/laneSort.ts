@@ -9,6 +9,7 @@
  * #2705) will add a server-side saved order; nothing here assumes there is none.
  */
 import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
+import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
 
@@ -331,6 +332,10 @@ export interface LaneBandView {
   fieldIds: ReadonlySet<number>;
   /** The band draws a WIP usage line (a violated WIP limit; a calm one folds into Details or away on collapse, and an over-weight line is not the WIP reading). */
   wipShown: boolean;
+  /** Sort keys the expanded band already draws as a swimlane value (#1851): `card_count`, `sum:<field id>`. A collapsed band folds them away, so it reports none. */
+  valueKeysShown?: ReadonlySet<string>;
+  /** The band writes the health status word (an expanded band); a collapsed one draws the shape only. */
+  healthWordShown?: boolean;
   fieldDefs?: readonly SwimlaneCustomFieldDefinition[];
   userDateFormat?: string;
 }
@@ -338,23 +343,30 @@ export interface LaneBandView {
 /**
  * The value a lane is sorted on, as the band shows it while the sort is on
  * (#2698 "Sorted value on the band"). Null when the band already shows it
- * (the name, Health, a lane field on the band, the WIP line) or has no value
- * to add. Card count and Sum are never on the band at rest, so they always show.
+ * (the name, Health's word, a lane field on the band, the WIP line, a swimlane
+ * value of #1851 that is the same count or sum) or has no value to add. Without
+ * a band view (a caller that cannot tell) Card count and Sum always show.
  * A lane field hidden behind "+N" or in Details, and a calm WIP line, are shown
  * once here (#2714), for as long as the sort is on.
  */
 export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext, band?: LaneBandView): string | null {
   if (!opt) return null;
   if (opt.kind === "count") {
+    if (band?.valueKeysShown?.has(opt.key)) return null;
     const n = laneSortValue(lane, opt, ctx) as number;
     const noun = n === 1 ? "card" : "cards";
     return ctx.shownCardIds === null ? `${n} ${noun}` : `${n} ${noun} shown`;
   }
   if (opt.kind === "sum") {
+    if (band?.valueKeysShown?.has(opt.key)) return null;
     const v = laneSortValue(lane, opt, ctx);
     return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${(v as number).toLocaleString()}`;
   }
   if (!band) return null;
+  if (opt.kind === "health") {
+    // A collapsed band draws the shape only (#2698: a value folded away is shown once).
+    return band.healthWordShown === false && lane.effective_health_status ? `Health: ${healthLabel(lane.effective_health_status)}` : null;
+  }
   if (opt.kind === "wip") {
     if (band.wipShown || !lane.wip_limit) return null;
     return `WIP ${laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count} / ${lane.wip_limit}`;
@@ -394,18 +406,22 @@ export function noValueGroupLabel(opt: LaneSortOption | undefined, count: number
 
 /**
  * Where the no-value group sits in the lanes on screen (#2714): the index of its
- * first lane and its size, or null when there is none or it is split (a frozen
- * or held order, #2700, can leave other lanes between its members, and a label
- * above a split group would be wrong). Pinned lanes ignore the sort, so they are
+ * first lane and its size, or null when there is none, it is split, or it is not
+ * where the label says (a frozen or held order, #2700, can leave other lanes
+ * between its members or put it above valued lanes, and the label would be wrong). Pinned lanes ignore the sort, so they are
  * not in the group. Sets are built once, so this is O(n).
  */
-export function noValueGroupPlacement(visibleIds: readonly number[], noValueIds: ReadonlySet<number>, pins: readonly number[]): { firstIdx: number; count: number } | null {
+export function noValueGroupPlacement(visibleIds: readonly number[], noValueIds: ReadonlySet<number>, pins: readonly number[], emptyFirst: boolean): { firstIdx: number; count: number } | null {
   const pinned = new Set(pins);
   const run = visibleIds.filter((id) => noValueIds.has(id) && !pinned.has(id));
   if (run.length === 0) return null;
   const firstIdx = visibleIds.indexOf(run[0]);
   const runSet = new Set(run);
-  return visibleIds.slice(firstIdx, firstIdx + run.length).every((id) => runSet.has(id)) ? { firstIdx, count: run.length } : null;
+  if (!visibleIds.slice(firstIdx, firstIdx + run.length).every((id) => runSet.has(id))) return null;
+  // A frozen or held order can also leave the group in the wrong place: "shown last" means
+  // it ends the list, "shown first" means only pinned lanes (which ignore the sort) precede it.
+  if (emptyFirst ? !visibleIds.slice(0, firstIdx).every((id) => pinned.has(id)) : firstIdx + run.length !== visibleIds.length) return null;
+  return { firstIdx, count: run.length };
 }
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */

@@ -2,7 +2,7 @@ import type React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import SwimlaneRow from '../components/Board/SwimlaneRow'
+import SwimlaneRow, { type LaneBandReport } from '../components/Board/SwimlaneRow'
 import { laneSortOptions, laneSortBandValue } from '../utils/laneSort'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import type { Card, Column, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
@@ -1316,10 +1316,10 @@ describe('SwimlaneRow — sortBand wiring (#2714)', () => {
     show_on_row: false, is_admin_only: false, band_visibility: id === 3 ? 'details' : 'band',
   })) as unknown as SwimlaneCustomFieldDefinition[]
   const lane = { ...swimlane, custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `value ${d.id}` })) }
-  const probe = (key: string) => (band: { fieldIds: ReadonlySet<number>; wipShown: boolean; collapsed: boolean }) => {
+  const probe = (key: string, probed: Swimlane = lane) => (band: LaneBandReport) => {
     const o = laneSortOptions(defs, [], true).find((x) => x.key === key)
     const ctx = { cards: [] as Card[], columns, shownCardIds: null }
-    return <span data-testid="probe" data-collapsed={String(band.collapsed)} data-wip-shown={String(band.wipShown)}>{laneSortBandValue(lane, o, ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, fieldDefs: defs }) ?? 'none'}</span>
+    return <span data-testid="probe" data-collapsed={String(band.collapsed)} data-wip-shown={String(band.wipShown)}>{laneSortBandValue(probed, o, ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, valueKeysShown: band.valueKeysShown, healthWordShown: band.healthWordShown, fieldDefs: defs }) ?? 'none'}</span>
   }
 
   it('shows a Details-tier field once, and nothing for a field the band draws', () => {
@@ -1346,5 +1346,24 @@ describe('SwimlaneRow — sortBand wiring (#2714)', () => {
     const two = [makeCard({ id: 1 }), makeCard({ id: 2, uid: 'carduid00002' })]
     render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, wip_limit: 1 }} cards={two} sortBand={probe('f:3')} />)
     expect(screen.getByTestId('probe')).toHaveAttribute('data-wip-shown', 'true')
+  })
+
+  it('shows a Card count sort once: not while the expanded band draws it as a value, and again once collapsed', () => {
+    const countValue = { id: 1, uid: 'cv1', label: 'Cards', aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null, scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: 1 }
+    const cv = { definitions: [countValue] as unknown as import('../types').ComputedValueDefinition[], results: new Map(), filterActive: false, changed: new Set<string>(), fields: [] }
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} computedValues={cv} sortBand={probe('card_count')} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('none')
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} swimlane={lane} collapsed computedValues={cv} sortBand={probe('card_count')} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('0 cards')
+  })
+
+  it('names the health status on a collapsed band (shape only) and not on an expanded one', () => {
+    const l = { ...lane, effective_health_status: 'off_track' as const, health_status: 'off_track' as const }
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={l} sortBand={probe('health', l)} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('none')
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} swimlane={l} collapsed sortBand={probe('health', l)} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('Health: Off track')
   })
 })
