@@ -328,7 +328,7 @@ This page covers the UI. For the wire format:
 - **`is_required`:** not yet enforced in the UI or API, on card fields or swimlane fields (including the Edit Swimlane modal).
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
-- **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Rollups per column or per dropdown choice are available through the same API as Summary widgets (up to 8 more per board); the Summary tab will show them in a later release (#2664).
+- **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) in **Board settings → Swimlane values**. Rollups per column, per swimlane or per dropdown choice are [Summary widgets](computed-values.md#summary-widgets) (up to 8 more per board), which the Summary tab shows above its swimlane table.
 
 **Extension points:** `CUSTOM_FIELD_VALIDATORS` lets an extension register additional per-type validators for card values, and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` does the same for swimlane values. See the [open-core boundary](../architecture/open-core-boundary.md).
 
