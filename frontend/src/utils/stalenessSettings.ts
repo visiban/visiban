@@ -99,7 +99,9 @@ export interface StalenessDraft {
   /** The board default as typed; absent while unedited. */
   board?: string;
   /** Edited columns only, so another admin's change to the rest still shows. */
-  columns: Record<number, { days: string; never: boolean }>;
+  columns: Record<number, { days: string; never: boolean; base: { days: string; never: boolean } }>;
 }
 
 export const EMPTY_STALENESS_DRAFT: StalenessDraft = { columns: {} };
+
+export const daysText = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;

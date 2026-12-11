@@ -9,7 +9,7 @@ import type { BoardFull, BoardSettingChange, Column } from "../../types";
 import { isImeComposing } from "../../utils/imeComposition";
 import {
   countStaleNow, describeStalenessChange, fieldMessage, parseStaleDays, resolveDraftDays,
-  savedColumnStaleness, staleTag, EMPTY_STALENESS_DRAFT, type StalenessDraft,
+  daysText, savedColumnStaleness, staleTag, EMPTY_STALENESS_DRAFT, type StalenessDraft,
 } from "../../utils/stalenessSettings";
 
 type FieldKey = "board" | number;
@@ -66,10 +66,12 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const valueOf = (c: Column) => draft.columns[c.id] ?? savedColumnStaleness(c);
   const editable = columns.filter((c) => !c.is_done && !valueOf(c).never);
   const boardDirty = draft.board !== undefined && draft.board.trim() !== String(savedBoard);
+  /** What an edit started from; another admin's later change is not ours to revert. */
+  const baseOf = (c: Column) => draft.columns[c.id]?.base ?? savedColumnStaleness(c);
   const columnDirty = (c: Column) => {
     const v = valueOf(c);
-    const saved = savedColumnStaleness(c);
-    return v.never !== saved.never || (!v.never && v.days.trim() !== saved.days);
+    const base = baseOf(c);
+    return v.never !== base.never || (!v.never && v.days.trim() !== base.days);
   };
   const dirty = boardDirty || columns.some((c) => !c.is_done && columnDirty(c));
 
@@ -90,13 +92,23 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
 
   const editBoard = (value: string) => {
     setNotice("");
+    setFailure("");
     setError("board", null);
-    onDraftChange((prev) => ({ ...prev, board: value }));
+    // Typing the saved value back drops the edit.
+    onDraftChange((prev) => ({ ...prev, board: value === String(savedBoard) ? undefined : value }));
+  };
+  const withColumn = (columns: StalenessDraft["columns"], c: Column, next: { days: string; never: boolean }) => {
+    const base = columns[c.id]?.base ?? savedColumnStaleness(c);
+    const rest = { ...columns };
+    if (next.days === base.days && next.never === base.never) delete rest[c.id];
+    else rest[c.id] = { days: next.days, never: next.never, base };
+    return rest;
   };
   const editColumn = (c: Column, next: { days: string; never: boolean }) => {
     setNotice("");
+    setFailure("");
     setError(c.id, null);
-    onDraftChange((prev) => ({ ...prev, columns: { ...prev.columns, [c.id]: next } }));
+    onDraftChange((prev) => ({ ...prev, columns: withColumn(prev.columns, c, next) }));
   };
 
   const blurBoard = () => setError("board", boardDirty ? boardParsed.error : null);
@@ -125,7 +137,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     setErrors((prev) => ({ board: prev.board }));
     onDraftChange((prev) => ({
       ...prev,
-      columns: Object.fromEntries(columns.filter((c) => !c.is_done).map((c) => [c.id, { days: "", never: false }])),
+      columns: columns.filter((c) => !c.is_done).reduce((acc, c) => withColumn(acc, c, { days: "", never: false }), prev.columns),
     }));
   };
 
@@ -157,6 +169,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
 
     setSaving(true);
     const failed: string[] = [];
+    const failedIds = new Set<number>();
     let savedDefault: number | null = null;
     if (boardDirty && boardParsed.days !== null) {
       try {
@@ -171,10 +184,10 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     }
     for (const c of changed) {
       const v = valueOf(c);
-      const saved = savedColumnStaleness(c);
+      const base = baseOf(c);
       const patch: Partial<Column> = {};
-      if (v.never !== saved.never) patch.never_stale = v.never;
-      if (!v.never && v.days.trim() !== saved.days) patch.staleness_threshold_days = parseStaleDays(v.days, true).days;
+      if (v.never !== base.never) patch.never_stale = v.never;
+      if (!v.never && v.days.trim() !== base.days) patch.staleness_threshold_days = parseStaleDays(v.days, true).days;
       try {
         await onSaveColumn(c.id, patch);
         onDraftChange((prev) => {
@@ -186,6 +199,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
         const message = fieldMessage(err, "staleness_threshold_days");
         if (message) setError(c.id, message);
         failed.push(c.name);
+        failedIds.add(c.id);
       }
     }
     setSaving(false);
@@ -193,11 +207,13 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
 
     if (failed.length > 0) setFailure(`Could not save ${joinNames(failed)}. Please try again.`);
     if (savedDefault !== null) {
-      const live = columns.filter((c) => !c.is_done && !valueOf(c).never);
-      const following = live.filter((c) => valueOf(c).days.trim() === "").map((c) => c.name);
+      // A column that failed to save still has its stored values on the server.
+      const stored = (c: Column) => (failedIds.has(c.id) ? savedColumnStaleness(c) : valueOf(c));
+      const live = columns.filter((c) => !c.is_done && !stored(c).never);
+      const following = live.filter((c) => stored(c).days.trim() === "").map((c) => c.name);
       const custom = live.length - following.length;
       setNotice([
-        `Board default is now ${savedDefault} ${savedDefault === 1 ? "day" : "days"}.`,
+        `Board default is now ${daysText(savedDefault)}.`,
         following.length === 0 ? "No column follows it." : `${joinNames(following)} ${following.length === 1 ? "follows" : "follow"} it.`,
         custom > 0 ? `${custom} custom ${custom === 1 ? "column kept its own" : "columns kept their own"}.` : "",
       ].filter(Boolean).join(" "));
@@ -225,6 +241,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
           aria-describedby={error ? errorId : undefined}
           value={v.days}
           disabled={v.never}
+          readOnly={saving}
           placeholder={boardParsed.days?.toString() ?? ""}
           onChange={(e) => editColumn(c, { ...v, days: e.target.value })}
           onBlur={() => blurColumn(c)}
@@ -243,6 +260,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
         type="checkbox"
         aria-label={`Never goes stale: ${c.name}`}
         checked={v.never}
+        disabled={saving}
         onChange={(e) => editColumn(c, { ...v, never: e.target.checked })}
         className="w-4 h-4 rounded accent-primary"
       />
@@ -268,7 +286,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
 
   const textValue = (c: Column) => {
     if (c.never_stale) return "Never";
-    return `${c.staleness_threshold_days ?? savedBoard} days`;
+    return daysText(c.staleness_threshold_days ?? savedBoard);
   };
 
   const lockedNote = "Locked: done columns are never flagged stale.";
@@ -291,7 +309,8 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
               type="text"
               inputMode="numeric"
               enterKeyHint={editable.length === 0 ? "done" : "next"}
-              aria-label="Stale card threshold"
+              aria-label="Stale card threshold: Board default"
+              readOnly={saving}
               aria-invalid={errors.board ? true : undefined}
               aria-describedby={errors.board ? "stale-error-board" : undefined}
               value={boardText}
@@ -302,10 +321,11 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
             />
             <span className="text-sm text-fg-tertiary">days</span>
           </div>
-          {errorText("board", "stale-error-board")}
+          {/* Reserved, so an error on blur does not move what is being clicked. */}
+          <div className="min-h-5">{errorText("board", "stale-error-board")}</div>
         </div>
       ) : (
-        <p className="text-sm text-fg-secondary">Board default: {savedBoard} days</p>
+        <p className="text-sm text-fg-secondary">Board default: {daysText(savedBoard)}</p>
       )}
       <p className="text-xs text-fg-muted">
         A card is stale once it has been in its column this long. The clock restarts when a card enters a column; moving between swimlanes doesn't restart it. Stale cards get a tint that deepens at 2× and 3× the threshold.
@@ -314,7 +334,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-fg-tertiary">By column</h4>
         {isAdmin && (
-          <button type="button" onClick={setAllToDefault} className={SECONDARY}>Set all to board default</button>
+          <button type="button" onClick={setAllToDefault} disabled={saving} className={SECONDARY}>Set all to board default</button>
         )}
       </div>
 

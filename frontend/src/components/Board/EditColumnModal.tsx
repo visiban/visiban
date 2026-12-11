@@ -71,7 +71,8 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   const [allowCardCreation, setAllowCardCreation] = useState(column.allow_card_creation);
   const [isDone, setIsDone] = useState(column.is_done);
   // Staleness (#2913): seeded once, sent only when changed, as `policy` is.
-  const savedStale = savedColumnStaleness(column);
+  // Snapshot, so another admin's change while open is never sent back as ours.
+  const [savedStale] = useState(() => savedColumnStaleness(column));
   const [staleDays, setStaleDays] = useState(savedStale.days);
   const [neverStale, setNeverStale] = useState(savedStale.never);
   const [staleError, setStaleError] = useState<string | null>(null);
@@ -164,7 +165,7 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   }, [stageKey]);
 
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || saving) return;
     const invalid = staleDays.trim() === savedStale.days ? null : validateStale();
     if (invalid) {
       setStaleError(invalid);

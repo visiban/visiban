@@ -30,7 +30,7 @@ test.describe('Column staleness table, keyboard entry (#2913)', () => {
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     await dialog.getByRole('tab', { name: 'Rules & limits' }).click()
 
-    const boardDefault = dialog.getByRole('textbox', { name: 'Stale card threshold' })
+    const boardDefault = dialog.getByRole('textbox', { name: 'Stale card threshold: Board default' })
     const todo = dialog.getByRole('textbox', { name: `Stale after, ${COLUMN_TODO.name}, days` })
     const review = dialog.getByRole('textbox', { name: 'Stale after, Review, days' })
     await boardDefault.focus()

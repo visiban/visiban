@@ -45,7 +45,6 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
         <span className="text-sm text-fg-tertiary">days</span>
         {!isDone && <span data-testid="column-staleness-tag" className="text-xs px-1.5 py-0.5 rounded border border-line text-fg-tertiary">{tag}</span>}
       </div>
-      {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
       {!isDone && (
         <label className="flex items-center gap-2 cursor-pointer select-none max-sm:min-h-11">
           <input type="checkbox" checked={never} onChange={(e) => onNeverChange(e.target.checked)} className="w-4 h-4 rounded accent-primary" />
@@ -57,10 +56,16 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
           ? "Cards in a done column are never flagged stale on the board. This setting applies if the column stops counting as completed."
           : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it. Empty uses the board default."}
       </p>
+      {/* Below the checkbox and hint: appearing on blur must not move the click target. */}
+      {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
       {!isDone && tag === "Custom" && (
         <button
           type="button"
-          onClick={() => onDaysChange("")}
+          onClick={() => {
+            onDaysChange("");
+            // This button unmounts: keep focus in the field it just cleared.
+            document.getElementById(inputId)?.focus();
+          }}
           className="self-start text-xs text-info underline rounded max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {boardDays === undefined ? "Use board default" : `Use board default (${boardDays} days)`}

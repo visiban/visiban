@@ -4503,7 +4503,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       await user.type(screen.getByRole('searchbox', { name: 'Find a setting' }), 'stale card')
       await user.keyboard('{Enter}')
       expect(screen.getByRole('tab', { name: /^Rules/ })).toHaveAttribute('aria-selected', 'true')
-      await waitFor(() => expect(screen.getByLabelText('Stale card threshold')).toHaveClass('ring-2'))
+      await waitFor(() => expect(screen.getByLabelText('Stale card threshold: Board default')).toHaveClass('ring-2'))
     })
 
     it('a result with no target lands on the panel top and focuses the panel', async () => {

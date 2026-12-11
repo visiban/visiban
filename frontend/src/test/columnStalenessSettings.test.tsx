@@ -56,7 +56,7 @@ function Harness({ isAdmin = true }: { isAdmin?: boolean }) {
 }
 
 const days = (name: string) => screen.getByRole("textbox", { name: `Stale after, ${name}, days` });
-const boardField = () => screen.getByRole("textbox", { name: "Stale card threshold" });
+const boardField = () => screen.getByRole("textbox", { name: "Stale card threshold: Board default" });
 const save = () => screen.getByRole("button", { name: "Save thresholds" });
 
 beforeEach(() => {
@@ -252,6 +252,27 @@ describe("BoardSettingsStalenessSection (member)", () => {
     expect(screen.getByTestId("stale-row-1")).toHaveTextContent("42 days");
     expect(screen.getByTestId("stale-row-3")).toHaveTextContent("Never");
     expect(api.getStalenessChanges).not.toHaveBeenCalled();
+  });
+});
+
+describe("concurrent changes by another admin", () => {
+  it("a rename does not send back the staleness values the modal opened with", async () => {
+    const user = userEvent.setup();
+    const props = { boardId: 1, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<EditColumnModal {...props} column={column(1, "A")} />);
+    rerender(<EditColumnModal {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
+    await user.type(screen.getByRole("textbox", { name: "Name *" }), "B");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("staleness_threshold_days");
+    expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("never_stale");
+  });
+
+  it("typing a value and restoring it leaves nothing to save", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(days("Review"), "7");
+    await user.clear(days("Review"));
+    expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
   });
 });
 

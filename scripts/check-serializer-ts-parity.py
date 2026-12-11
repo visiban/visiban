@@ -320,6 +320,7 @@ COMPONENT_MAP = {
     "AdminUser": "AdminUser",
     "Board": "Board",
     "BoardExportLog": "BoardExportLogEntry",
+    "BoardSettingChange": "BoardSettingChange",
     # Parent/child reads built as dicts (#1793).
     "BoardDeleteImpact": "BoardDeleteImpact",
     "CardChildRow": "CardChildRow",
