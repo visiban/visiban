@@ -84,6 +84,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const closeWeightPrompt = (status: string | null) => {
     setWeightPrompt(null);
     setWeightStatus(status);
+    // A failure belongs to the closed choice; it must not resurface as the section's error.
+    setError(null);
     // Focus returns to the switch that opened the choice.
     requestAnimationFrame(() => document.getElementById(weightSwitchId)?.focus());
   };
@@ -116,6 +118,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const chooseWeight = async (action: WeightLimitsAction) => {
     if (!weightPrompt || weightBusy) return;
     setWeightBusy(action);
+    // Emptying the slot first lets an identical second failure be announced again.
+    setError(null);
     try {
       const result = await applyWeightLimits(board.id, action);
       const nextSections = resolveCardSections(result.board.card_sections);

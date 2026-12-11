@@ -9,7 +9,7 @@ import {
   ALL_SECTIONS_ON, CardSectionsContext, dimensionsLockReason, useResolvedCardSections, matchSetup, resolveCardSections, setupPatch, CARD_SECTION_SETUPS,
 } from '../components/Board/cardSections'
 import { SETTINGS_INDEX, SECTION_GROUPS, SECTION_LABELS } from '../components/Board/boardSettingsSections'
-import { expectNoLiveRegionAncestor } from './confirmAnnouncer'
+import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 import type { Board, BoardFull, Card, CardSections, CustomFieldDefinition, Swimlane, WeightLimitItem } from '../types'
 import { applyWeightLimits, getWeightLimits } from '../api/boards'
 import { outcomeMessage, switchSummary } from '../components/Board/weightLimitsCopy'
@@ -472,6 +472,7 @@ describe('Weight off with weight limits (#2894)', () => {
     fireEvent.click(sw('weight'))
     fireEvent.click(await screen.findByRole('button', { name: 'Keep weight on' }))
     expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight stays on.')
+    expect(announced()).toBe('Weight stays on. The weight limits are unchanged.')
     // The announcer speaks the outcome; the visible line is no second live region (#2232).
     expectNoLiveRegionAncestor(screen.getByTestId('weight-limits-status'))
     fireEvent.click(sw('weight'))
@@ -540,7 +541,12 @@ describe('Weight off with weight limits (#2894)', () => {
       const onUpdate = vi.fn().mockResolvedValue(null)
       render(<CardSectionsSettings board={switched()} isAdmin onUpdate={onUpdate} />)
       fireEvent.click(sw('weight'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Keep card counts' }))
+      const keep = await screen.findByRole('button', { name: 'Keep card counts' })
+      expect(announced()).toBe('Restore the 3 weight limits?')
+      const group = screen.getByTestId('weight-restore-prompt')
+      expect(within(group).getByRole('alert')).toBeEmptyDOMElement()
+      expectNoLiveRegionAncestor(within(group).getByText('Restore the 3 weight limits?'))
+      fireEvent.click(keep)
       await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: true } }))
       expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is on. The limits stay as card counts.')
       expect(applyWeightLimits).not.toHaveBeenCalled()
@@ -552,8 +558,9 @@ describe('Weight off with weight limits (#2894)', () => {
       fireEvent.click(sw('weight'))
       fireEvent.click(await screen.findByRole('button', { name: 'Keep card counts' }))
       const group = screen.getByRole('group', { name: 'Restore the 3 weight limits?' })
-      expect(await within(group).findByRole('alert')).toHaveTextContent('Board is gone.')
-      expect(screen.queryByRole('status')).toBeNull()
+      const slot = within(group).getByRole('alert')
+      await waitFor(() => expect(slot).toHaveTextContent('Board is gone.'))
+      expect(screen.queryByTestId('weight-limits-status')).toBeNull()
       expect(sw('weight')).toHaveAttribute('aria-checked', 'false')
     })
 
@@ -583,10 +590,19 @@ describe('Weight off with weight limits (#2894)', () => {
     // The failure slot is mounted with the prompt, empty; the same element then takes the text (#2232).
     const slot = within(screen.getByTestId('weight-off-prompt')).getByRole('alert')
     expect(slot).toBeEmptyDOMElement()
+    expect(announced()).toBe('This board limits work by weight.')
     expectNoLiveRegionAncestor(screen.getByText('This board limits work by weight'))
     reject(new Error('500'))
     await waitFor(() => expect(slot).toHaveTextContent('Failed to change the weight limits. Please try again.'))
     expect(screen.getByRole('button', { name: 'Remove these limits' })).toHaveAttribute('aria-disabled', 'false')
+    // A retry empties the slot, so an identical second failure is announced again.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove these limits' }))
+    await waitFor(() => expect(slot).toBeEmptyDOMElement())
+    reject(new Error('500'))
+    await waitFor(() => expect(slot).toHaveTextContent('Failed to change the weight limits. Please try again.'))
+    // Dismissing the choice does not carry the failure over to the section.
+    fireEvent.click(screen.getByRole('button', { name: 'Keep weight on' }))
+    expect(screen.queryByText('Failed to change the weight limits. Please try again.')).toBeNull()
   })
 
   it('copy helpers handle one limit and the no-weight fallback', () => {
