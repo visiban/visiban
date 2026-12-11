@@ -63,6 +63,26 @@ class OverviewCumulativeFlowThinningTests(EndpointFixture):
         self.assertLess(len(resp.content), OVERVIEW_BYTE_BUDGET)
         self.assertTrue(resp.json()["cumulative_flow"]["sampled"])
 
+    def test_a_wide_uncuttable_list_part_thins_the_days_further_to_stay_under_1_mib(self):
+        # ``wip_age`` carries 400 KB that no row cut can remove (like many ``columns``); the 256 KiB
+        # list reserve alone would leave the response over budget.
+        real_age = flow_metrics.age
+
+        def wide_age(flow, flow_range):
+            payload = real_age(flow, flow_range)
+            payload["fixed_padding"] = "p" * 400_000
+            return payload
+
+        with mock.patch.object(flow_metrics, "age", wide_age):
+            resp = self.overview({"limit": "300"})
+        self.assertLess(len(resp.content), OVERVIEW_BYTE_BUDGET)
+        cfd = resp.json()["cumulative_flow"]
+        self.assertTrue(cfd["sampled"])
+        self.assertEqual(cfd["days_total"], DAYS)
+        self.assertGreaterEqual(len(cfd["days"]), 2)
+        self.assertEqual(cfd["days"][0], wide_cumulative_flow()["days"][0])
+        self.assertEqual(cfd["days"][-1], wide_cumulative_flow()["days"][-1])
+
     def test_without_limit_nothing_is_thinned(self):
         cfd = self.overview({}).json()["cumulative_flow"]
         self.assertEqual(len(cfd["days"]), DAYS)

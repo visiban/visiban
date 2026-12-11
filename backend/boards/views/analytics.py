@@ -1889,7 +1889,7 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # lists at least ``_OVERVIEW_LIST_RESERVE`` bytes, and takes the rest of the room.
 # What it still does NOT hold: a board whose COLUMNS alone pass 1 MiB (``columns`` of the
 # three aggregate sections, ~1 KB per column with its two-day cumulative flow). Nothing caps a
-# board's column count, and no field of a column can be dropped without removing a response field;
+# board's column count (#3023), and no field of a column can be dropped without removing a response field;
 # when the columns alone fill the budget, the lists are left as ``limit`` cut them, not emptied.
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
@@ -2051,6 +2051,36 @@ def _fit_overview_sections(sections, flow, media_type=None):
 
     if sizes["attention"] > budgets["attention"] and _fit_rows(attention, budgets["attention"], len(items), apply_attention, media_type):
         attention["sampled"] = True
+
+    _rethin_cumulative_flow(sections, media_type)
+
+
+def _rethin_cumulative_flow(sections, media_type=None):
+    """Thin the days again when the lists' uncuttable parts left the whole response over budget (#2873).
+
+    ``_thin_cumulative_flow`` reserves at most ``_OVERVIEW_LIST_RESERVE`` for the four list sections,
+    but their ``columns``, ``grouping`` and per-period counts cannot be cut, only their card rows.
+    When those fixed parts are larger than the reserve, the days were left too many; take the
+    overage out of the days, down to the two that always stay.
+    """
+    cfd = sections["cumulative_flow"]
+    days = cfd["days"]
+    if len(days) <= 2:
+        return
+    total = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked", *_OVERVIEW_SECTION_SHARES))
+    over = total - (OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN)
+    if over <= 0:
+        return
+    days_total = cfd.get("days_total", len(days))
+    last = len(days) - 1
+
+    def apply(n):
+        keep = max(n, 2)
+        cfd["days"] = [days[round(i * last / (keep - 1))] for i in range(keep)]
+
+    if _fit_rows(cfd, _json_bytes(cfd, media_type) - over, len(days), apply, media_type):
+        cfd["sampled"] = True
+        cfd["days_total"] = days_total
 
 
 def _wip_age_payload(flow, flow_range, grouping, limit=None, cap=None):
