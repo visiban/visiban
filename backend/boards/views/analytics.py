@@ -206,6 +206,12 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                         "days_since_move_exact": serializers.FloatField(
                             help_text="Days since the card last moved, rounded to 0.1 (#2297).",
                         ),
+                        "column_age_days": serializers.FloatField(
+                            help_text=(
+                                "Days since the card entered its current column, rounded to 0.1: what "
+                                "stalled is decided on against its column's threshold (#2913). Additive."
+                            ),
+                        ),
                     },
                 ),
                 "stalled_cards_total": serializers.IntegerField(
@@ -237,6 +243,35 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
         "stalled_threshold_days": serializers.IntegerField(),
         "staleness_threshold_days": serializers.IntegerField(),
         "stale_warning_pct": serializers.IntegerField(),
+        "column_stale_threshold_days": serializers.DictField(
+            child=serializers.IntegerField(allow_null=True),
+            help_text=(
+                "Column name to its effective stale threshold in days (#2913), null for a done or "
+                "never-stale column. Each column's tiers, outlier and warning flags and stalled cards use "
+                "it; with `stalled_days`, stalled cards use that number instead, except in never-stale "
+                "columns. Additive."
+            ),
+        ),
+        "threshold_changes": inline_serializer(
+            name="BoardAnalyticsThresholdChange",
+            many=True,
+            fields={
+                "column_name": serializers.CharField(
+                    allow_null=True, help_text="Null for the board default.",
+                ),
+                "changed_at": serializers.DateTimeField(),
+                "old_value": serializers.CharField(),
+                "new_value": serializers.CharField(),
+            },
+            help_text=(
+                "Changes inside the range to the board default or a not-done column's stale threshold "
+                "(#2913), newest first, at most 3. Values use the setting-changes encoding: \"\" board "
+                "default, \"14\" days, \"never\" or \"never:14\" never stale. No actor. Additive."
+            ),
+        ),
+        "threshold_changes_total": serializers.IntegerField(
+            help_text="All such changes inside the range, before the cut to 3 (#2913). Additive.",
+        ),
         "sampled": serializers.BooleanField(
             required=False,
             help_text=(
@@ -800,7 +835,7 @@ def _cut_swimlane_rows(rows, limit):
     return [sw for _, sw in kept]
 
 
-def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoff, col_id_to_name, done_col_ids):
+def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoffs, col_id_to_name, done_col_ids):
     """The heatmap's frozen per-card figures from the card's whole history (#2451).
 
     ``rows`` is every movement of the card in ``(moved_at, id)`` order, from
@@ -908,7 +943,14 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
         # child is never stalled and a released one counts from its release,
         # through the helper Needs attention shares (#2554), matching is_stale.
         last_moved = flow_metrics.stall_clock_start(card, last_moved_at or card.created_at)
-        if not last_col_is_done and last_moved is not None and last_moved < stall_cutoff:
+        # Stalled is the column age against the card's column's cutoff (#2913
+        # AC-3, AC-4 m): None for a never-stale or done column.
+        age_start = flow_metrics.column_age_start(card)
+        stall_cutoff = stall_cutoffs.get(card.column_id)
+        if (
+            not last_col_is_done and last_moved is not None and age_start is not None
+            and stall_cutoff is not None and age_start < stall_cutoff
+        ):
             stalled = {
                 "id": card.id,
                 "uid": card.uid,
@@ -918,8 +960,38 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
                 # 7-day threshold; this one matches Needs attention's
                 # unfloored days (#2297).
                 "days_since_move_exact": round((now - last_moved).total_seconds() / 86400, 1),
+                "column_age_days": round((now - age_start).total_seconds() / 86400, 1),
             }
     return _HeatmapCard(card.id, card.swimlane_id, card.position, dwells, velocity, stalled)
+
+
+_THRESHOLD_CHANGES_SHOWN = 3
+
+
+def _threshold_changes(board, columns, *, since, until):
+    """``threshold_changes`` and ``threshold_changes_total`` for the heatmap (#2913 AC-6).
+
+    The board default and ``columns`` (the not-done columns the heatmap
+    colors) only, changed inside ``[since, until]``, newest first, at most
+    three; no actor. One query: the rows of a few settings over at most 365
+    days are few.
+    """
+    from ..models import BoardSettingChange
+
+    names = {f"column:{c.uid}:staleness": c.name for c in columns}
+    rows = list(
+        BoardSettingChange.objects.filter(
+            board_id=board.pk, setting__in=["staleness_threshold_days", *names],
+            created_at__gte=since, created_at__lte=until,
+        ).order_by("-created_at", "-id").values_list("setting", "created_at", "old_value", "new_value")
+    )
+    return {
+        "threshold_changes": [
+            {"column_name": names.get(setting), "changed_at": at, "old_value": old, "new_value": new}
+            for setting, at, old, new in rows[:_THRESHOLD_CHANGES_SHOWN]
+        ],
+        "threshold_changes_total": len(rows),
+    }
 
 
 def _flow_query(serializer_class, request, board, **context):
@@ -1713,6 +1785,18 @@ _ATTENTION_RESPONSE = inline_serializer(
                 "unmoved_days": serializers.FloatField(
                     allow_null=True, help_text="Days since the card last moved, or since it was created when it has no movement.",
                 ),
+                "column_age_days": serializers.FloatField(
+                    allow_null=True,
+                    help_text=(
+                        "Days since the card entered its current column (else since its last move, else its "
+                        "creation; a released planned child from its release). Stalled is decided on this "
+                        "against stale_threshold_days (#2913). Additive."
+                    ),
+                ),
+                "stale_threshold_days": serializers.IntegerField(
+                    allow_null=True,
+                    help_text="The card's column's effective stale threshold; null for a never-stale column (#2913). Additive.",
+                ),
                 "reasons": serializers.ListField(
                     child=serializers.ChoiceField(choices=list(flow_metrics.ATTENTION_REASONS)),
                     help_text="Never empty, in the order blocked, past_p85, stalled.",
@@ -2115,7 +2199,12 @@ def _dwell_payload(flow, flow_range, grouping):
 
 
 def _attention_payload(board, flow, flow_range, limit=None):
-    payload = flow_metrics.needs_attention(flow, flow_range, stalled_days=board.staleness_threshold_days)
+    # Stalled per item from its column's threshold (#2913); stalled_threshold_days
+    # keeps echoing the board value.
+    payload = flow_metrics.needs_attention(
+        flow, flow_range, stalled_days=board.staleness_threshold_days,
+        thresholds=flow_metrics.column_thresholds(board, flow.columns),
+    )
     if limit is not None:
         # The list's own order (in progress first by age, then the rest by days
         # without movement), so the cut drops cards not in progress first (#2429).
@@ -2260,8 +2349,9 @@ class BoardAnalyticsMixin:
                 name="stalled_days", type={"type": "integer", "minimum": 1, "maximum": 90},
                 location=OpenApiParameter.QUERY, required=False,
                 description=(
-                    "Stalled-card threshold in days, 1-90, for this request only. "
-                    "Omit to use the board's staleness_threshold_days."
+                    "Stalled-card threshold in days, 1-90, for this request only: it replaces the "
+                    "threshold of every column except never-stale ones. Omit to use each column's "
+                    "effective threshold (#2913)."
                 ),
             ),
             OpenApiParameter(
@@ -2293,8 +2383,9 @@ class BoardAnalyticsMixin:
 
         Query params:
           - ``days`` (int, default 30): window for dwell-time and velocity calculations.
-          - ``stalled_days`` (int, optional): overrides ``board.staleness_threshold_days``
-            for this request when explicitly provided; omit to use the board setting.
+          - ``stalled_days`` (int, optional): replaces every column's threshold for the
+            stalled cards, except never-stale columns; omit to use each column's effective
+            threshold (#2913).
           - ``swimlane_id`` / ``label_id`` (int, optional, #2280): narrow every section
             (dwell, velocity, stalled cards, blocked time) to the cards the flow service's
             ``_base_cards`` selects, so the filter means what it does on ``metrics/*``.
@@ -2312,8 +2403,8 @@ class BoardAnalyticsMixin:
         the window contributes only its in-window portion.
 
         ``is_outlier`` is ``True`` when a swimlane/column cell's average dwell time
-        meets or exceeds ``staleness_threshold_days`` (previously used a 2x board
-        median heuristic — changed to an absolute threshold in this fix).
+        meets or exceeds that column's effective stale threshold (#2913; never for a
+        never-stale column).
         ``board_medians`` is retained in the response for backward compatibility.
         """
         # ``slim=True`` skips favorites/labels/memberships prefetches that this
@@ -2351,8 +2442,8 @@ class BoardAnalyticsMixin:
                 return _invalid_query_param("Query param 'stalled_days' must not exceed 90.")
             effective_stalled_days = stalled_days_param
         else:
+            stalled_days_param = None
             effective_stalled_days = board.staleness_threshold_days
-        stall_cutoff = now - datetime.timedelta(days=effective_stalled_days)
         # The period window controls which dwell-time data feeds the heatmap.
         period_cutoff = now - datetime.timedelta(days=days)
 
@@ -2372,6 +2463,17 @@ class BoardAnalyticsMixin:
             done_col_ids = {c.id for c in columns if c.is_done}
             active_columns = [c for c in columns if not c.is_done]
             col_id_to_name = {c.id: c.name for c in columns}
+            # Each column's effective threshold (#2913): None for done and
+            # never-stale columns, which are never stalled or colored. A
+            # stalled_days param replaces the number, never a "never" (AC-4 m).
+            by_uid = flow_metrics.column_thresholds(board, columns)
+            col_thresholds = {c.id: by_uid[c.uid] for c in columns}
+            stall_cutoffs = {
+                col_id: None if days_ is None else now - datetime.timedelta(
+                    days=stalled_days_param if stalled_days_param is not None else days_,
+                )
+                for col_id, days_ in col_thresholds.items()
+            }
             # Current and completed dwell come from the flow service (#448), so the
             # heatmap's Current and In period modes agree with the flow charts.
             flow_range = flow_metrics.rolling_range(days, now=now, zone=flow_metrics.zone_of(board))
@@ -2403,7 +2505,7 @@ class BoardAnalyticsMixin:
                     return
                 heatmap_cards.append(_heatmap_card(
                     card, rows, now=now, days=days, period_cutoff=period_cutoff, buffer_cutoff=buffer_cutoff,
-                    stall_cutoff=stall_cutoff, col_id_to_name=col_id_to_name, done_col_ids=done_col_ids,
+                    stall_cutoffs=stall_cutoffs, col_id_to_name=col_id_to_name, done_col_ids=done_col_ids,
                 ))
 
             # A window longer than the default can hold more history than the
@@ -2541,12 +2643,18 @@ class BoardAnalyticsMixin:
                 )
                 for col in active_columns
             }
-            # is_outlier / age_is_outlier / throughput_is_outlier all use board.staleness_threshold_days
-            # (not effective_stalled_days) so heatmap cell coloring is anchored to the board's
-            # configured threshold regardless of any stalled_days query-param override.
-            threshold = board.staleness_threshold_days
+            # is_outlier / age_is_outlier / throughput_is_outlier use each column's effective
+            # threshold (#2913 AC-11; not stalled_days), so cell coloring is anchored to the
+            # configured thresholds regardless of any stalled_days override. A never-stale
+            # column has none and is never colored. A board's stored 0 reads as 1 (#3022).
             def _flags(means: dict) -> dict:
-                return {col.name: means[col.name] is not None and means[col.name] >= threshold for col in active_columns}
+                return {
+                    col.name: (
+                        col_thresholds[col.id] is not None
+                        and means[col.name] is not None and means[col.name] >= col_thresholds[col.id]
+                    )
+                    for col in active_columns
+                }
 
             # The warning band is the card aging tint's rule, not a second one: the
             # single source of truth is ``warningFraction``/``agingStage`` in
@@ -2565,8 +2673,9 @@ class BoardAnalyticsMixin:
                 return {
                     col.name: (
                         warn_fraction is not None
+                        and col_thresholds[col.id] is not None
                         and means[col.name] is not None
-                        and warn_fraction <= means[col.name] / max(1, threshold) < 1
+                        and warn_fraction <= means[col.name] / max(1, col_thresholds[col.id]) < 1
                     )
                     for col in active_columns
                 }
@@ -2580,10 +2689,10 @@ class BoardAnalyticsMixin:
                 levels = {}
                 for col in active_columns:
                     mean = means[col.name]
-                    if mean is None:
+                    if mean is None or col_thresholds[col.id] is None:
                         levels[col.name] = None
                         continue
-                    ratio = mean / max(1, threshold)
+                    ratio = mean / max(1, col_thresholds[col.id])
                     if ratio >= 1:
                         levels[col.name] = "high"
                     elif warn_fraction is not None and ratio >= warn_fraction:
@@ -2638,6 +2747,9 @@ class BoardAnalyticsMixin:
                 "stalled_threshold_days": effective_stalled_days,
                 "staleness_threshold_days": board.staleness_threshold_days,
                 "stale_warning_pct": board.stale_warning_pct,
+                # Additive (#2913): per-column thresholds and their recent changes.
+                "column_stale_threshold_days": {c.name: col_thresholds[c.id] for c in columns},
+                **_threshold_changes(board, active_columns, since=period_cutoff, until=now),
                 # Additive (#1149): blocked time per column and top reasons.
                 "blocked": blocked,
                 # Additive (#2764): the gated, not-done columns' sub-columns, by column name.

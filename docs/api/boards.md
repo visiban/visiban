@@ -239,6 +239,20 @@ See [Change Feed](events.md) for the full contract, retention, and the reconnect
 
 `board` is the board as `GET /boards/{id}/` returns it; `swimlanes` are the board's lanes as `GET .../swimlanes/` returns them. "Today" for overdue is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC by default; see [Instance time zone](../administration/configuration.md#instance-time-zone)), so for a team far from that zone a card can turn overdue a few hours early or late. This endpoint and its fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 
+### `GET /api/v1/boards/{id}/setting-changes/`
+
+*(1.3+, #2913; stable)* The board's audited setting changes, newest first, paginated like other lists (`limit`, `offset`; `count`, `next`, `previous`, `results`). `group` is required and today takes one value, `staleness`: the board default `staleness_threshold_days` and every column's staleness setting. Any other or a missing `group` is `400` (`invalid_query_param`). Board admins and site admins only: other members get `403`, non-members `404`.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Row id |
+| `setting` | string | `staleness_threshold_days`, or `column:<column uid>:staleness` |
+| `column_uid` | string or null | The column's uid; `null` for the board default |
+| `column_name` | string or null | The column's current name; `null` for the board default or a deleted column |
+| `old_value`, `new_value` | string | A board value is the number of days. A column value is `""` (board default), `"14"` (custom days), `"never"` (never stale) or `"never:14"` (never stale, 14 days kept) |
+| `changed_at` | datetime | When the value took effect |
+| `changed_by` | object or null | `{id, username, display_name, avatar_url}`; `null` for a removed account or a system change |
+
 ### `GET /api/v1/boards/{id}/health-history/`
 
 *(1.3+, #2242)* The board's own health status changes, newest first, at most 20 per request. When `has_more` is `true`, repeat the request with `?offset=20`, `?offset=40`, and so on to reach older changes (optional; default 0). Any board role (viewer and up) may read; anyone else gets `404 Not Found`.
@@ -2448,7 +2462,7 @@ Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets
 
 #### Column staleness (since 1.3)
 
-`staleness_threshold_days` and `never_stale` (#2913) set how long a card may sit in this column before it is stale; `effective_staleness_threshold_days` and `staleness_source` report the result. Only board admins and site admins can write them: a member `PATCH` is `403`, checked before the body. A done column may store both fields; they apply if it stops being done. Both fields are additive; MCP `list_columns` is unchanged. Until the consumers switch over (#2917), the effective threshold is reported but not yet applied: `is_stale`, the stale counts, board health and the heatmap still use the board's `staleness_threshold_days`.
+`staleness_threshold_days` and `never_stale` (#2913) set how long a card may sit in this column before it is stale; `effective_staleness_threshold_days` and `staleness_source` report the result. Only board admins and site admins can write them: a member `PATCH` is `403`, checked before the body. A done column may store both fields; they apply if it stops being done. Both fields are additive; MCP `list_columns` is unchanged. Since #2917 the effective threshold is applied everywhere: `is_stale` (board, card, card query and share payloads), board health's stale count, the stale digest, Needs attention and the heatmap.
 
 ```json
 { "staleness_threshold_days": 14, "never_stale": false, "effective_staleness_threshold_days": 14, "staleness_source": "column" }
@@ -3947,7 +3961,7 @@ Response fields:
 | `labels` | array | Label objects |
 | `card_sections` | object | *(1.3+, #2891)* The board's [card section switches](#card-sections-since-13), all eight keys, read-only. The share page hides a section that is off (the priority stripe, the due date, the checklist count, the weight). Display only: the cards still carry every stored value. |
 
-Public card objects use `uid` as the identifier and carry no database `id`. `assignee` holds `display_name` only (email, username, and avatar are omitted), or `null` for an unassigned card. Comments and checklist item text are excluded; only the `checklist_total` and `checklist_done` counts appear. The `is_stale` field is `true` when the card has not moved within the board's `staleness_threshold_days` window. `is_stale` ignores the card's column, so a Done-column card can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
+Public card objects use `uid` as the identifier and carry no database `id`. `assignee` holds `display_name` only (email, username, and avatar are omitted), or `null` for an unassigned card. Comments and checklist item text are excluded; only the `checklist_total` and `checklist_done` counts appear. The `is_stale` field follows the same rule as on the authenticated card (see [Cards](cards.md)): `true` when the card has been in its current column longer than that column's effective stale threshold (*1.3+, #2913*: `effective_staleness_threshold_days`, the column's own days or the board's `staleness_threshold_days`; never for a never-stale column). Age counts from when the card entered its current column: swimlane moves, sub-column moves and reorders do not reset it, leaving and re-entering a column does; a card with no history counts from its creation. Before 1.3 it counted from the last move of any kind, so `is_stale` and stale counts can rise after the upgrade. A Done-column card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 
 `gates_passed` (since 1.3, #1102) is the card's sub-column index in a gated stage, read-only, matching the `sub_columns` the public column objects carry.
 

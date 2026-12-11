@@ -554,7 +554,7 @@ Cards that have been in their current column longer than the given percentile of
 
 > **Added in 1.3** (#2789)
 
-The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (not moved for longer than the board's staleness threshold). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
 
 **Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `from_date`, `to_date` (`YYYY-MM-DD`, optional, same rules as on `board_flow_metrics`, replacing `window_days` for that p85); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
 

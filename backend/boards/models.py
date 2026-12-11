@@ -92,8 +92,14 @@ class Board(models.Model):
     # is far past any real use. Existing stored values are untouched; only new writes are checked.
     staleness_threshold_days = models.PositiveIntegerField(
         default=7,
-        validators=[MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
-        help_text="Days without movement before a card is considered stale. At most %d." % MAX_STALENESS_THRESHOLD_DAYS,
+        # 1 or more since #3022, with the column threshold's message (#2913
+        # AC-13): 0 made every card stale at once. A tightening of new writes
+        # only. Rows already holding 0 (and a JSON import of an export that
+        # carries 0, kept for the round trip by #2916) stay readable: every
+        # consumer reads the value through staleness.board_stale_days, which
+        # treats 0 as 1, and the API keeps returning the stored number.
+        validators=[MinValueValidator(1, message="Enter 1 day or more."), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
+        help_text="Days a card may sit in a column before it is stale, when the column has no threshold of its own. 1 to %d." % MAX_STALENESS_THRESHOLD_DAYS,
     )
     stale_warning_pct = models.PositiveSmallIntegerField(
         default=50,

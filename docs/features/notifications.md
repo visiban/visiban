@@ -154,7 +154,7 @@ For now, you are watching a card when you **created it** or **are assigned to it
 
 Cards that haven't moved between columns in a configurable number of days are **stale**. The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)).
 
-The notification text is `"<card title>" hasn't moved in N days (board: <board name>)`. Very long card titles are shortened with an ellipsis so the text always fits, and board names longer than 100 characters are shortened to 100 characters in this text.
+The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+; before 1.3 it read "hasn't moved in N days")*. N counts from when the card entered its current column, and each column's own stale threshold decides when a card is stale; a never-stale column sends none. Column names longer than 60 characters are shortened. Very long card titles are shortened with an ellipsis so the text always fits, and board names longer than 100 characters are shortened to 100 characters in this text.
 
 ### Staleness threshold
 

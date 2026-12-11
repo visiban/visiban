@@ -4,9 +4,12 @@ Every consumer of "is this card stale" reads its threshold from here, so a
 column's own days, its never-stale switch and the board default can never be
 combined differently in two places. Two views of the same rule:
 
-* :func:`column_stale_days` ignores ``is_done``. It is what the public API's
-  ``is_stale`` uses, which has deliberately ignored done columns since #1845
-  (changing that would change a public value for Done-column cards).
+* :func:`column_stale_days` does not treat a done column as never stale. It is
+  what the public API's ``is_stale`` uses, which has deliberately ignored done
+  columns since #1845 (changing that would change a public value for
+  Done-column cards): a done column reads the board value, whatever it stores
+  (#2913 AC-3, "judged on its last move against the board value, exactly as
+  today").
 * :func:`effective_stale_threshold` returns ``None`` for a done column. The UI,
   the stale digest, board health, Needs attention and the heatmap use it,
   since a finished card is not "stuck".
@@ -23,7 +26,8 @@ import datetime
 import re
 
 from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
-from django.db.models.lookups import LessThan
+from django.db.models.functions import Coalesce
+from django.db.models.lookups import GreaterThan, LessThan
 
 # ``staleness_source`` values. Part of the public API and frozen at GA
 # (#2913 AC-5): add values, never rename or remove one.
@@ -103,6 +107,62 @@ def parse_staleness_days(value, *, allow_empty):
     return value
 
 
+def board_stale_days(board):
+    """The board default in days, with a stored 0 read as 1 (#3022).
+
+    Writes of 0 are rejected since #3022 (the model's ``MinValueValidator``,
+    so the board PATCH and the Django admin both refuse it), but rows saved
+    before that, and a JSON import of an export that carries 0 (#2916 keeps
+    that round trip working), can still hold 0. Rejecting the existing value
+    on read would break boards that work today, so every consumer reads it
+    through here instead: 0 meant "stale at once", and 1 day is the nearest
+    value a user can now save. The API keeps returning the stored number.
+    """
+    if board is None:
+        raise ValueError("A board is required to resolve its staleness threshold.")
+    return max(1, board.staleness_threshold_days)
+
+
+def stale_age_start(*, column_entered_at, last_moved_at, created_at, planned_active, planned_released_at):
+    """When a card's stale age starts counting, or ``None`` (#2913 AC-3).
+
+    The start of its open visit to its current column, else its last move,
+    else its creation; then the later of that and a released planned child's
+    ``planned_released_at``. ``None`` while the card is a planned child (it is
+    never stale then). Swimlane moves, sub-column moves and reorders do not
+    open a visit, so they do not reset the age; leaving a column and coming
+    back does. A done-column card has no ``column_entered_at`` (the annotation
+    short-circuits it), so it falls back to its last move.
+
+    :func:`stale_age_start_expression` is the SQL twin, used only where the
+    database must filter or count.
+    """
+    if planned_active:
+        return None
+    base = column_entered_at or last_moved_at or created_at
+    if planned_released_at is not None and (base is None or planned_released_at > base):
+        return planned_released_at
+    return base
+
+
+def stale_age_start_expression():
+    """SQL twin of :func:`stale_age_start`.
+
+    Reads the ``_column_entered_at``, ``_last_moved_at``, ``_planned_active``
+    and ``_planned_released_at`` annotations. Each reference to
+    ``_column_entered_at`` re-inlines its correlated subquery, so this is for
+    filters and counts only (board health, the stale digest); the board and
+    share payloads compute ``is_stale`` in Python from the row's annotations.
+    """
+    base = Coalesce(F("_column_entered_at"), F("_last_moved_at"), F("created_at"), output_field=DateTimeField())
+    return Case(
+        When(_planned_active=True, then=Value(None, output_field=DateTimeField())),
+        When(GreaterThan(F("_planned_released_at"), base), then=F("_planned_released_at")),
+        default=base,
+        output_field=DateTimeField(),
+    )
+
+
 def _require_column(column):
     if column is None:
         raise ValueError("A column is required to resolve its staleness threshold.")
@@ -111,17 +171,20 @@ def _require_column(column):
 def column_stale_days(column):
     """Days before a card in ``column`` is stale, or ``None`` for never.
 
+    A done column reads the board value (see the module doc); otherwise
     ``never_stale`` wins, then the column's own days, then the board's
-    ``staleness_threshold_days``. Ignores ``is_done`` (see the module doc).
+    ``staleness_threshold_days`` (a stored 0 read as 1, :func:`board_stale_days`).
     Reads ``column.board`` only when the column has no days of its own, so
     callers rendering many columns should have the board cached on them.
     """
     _require_column(column)
+    if column.is_done:
+        return board_stale_days(column.board)
     if column.never_stale:
         return None
     if column.staleness_threshold_days is not None:
         return column.staleness_threshold_days
-    return column.board.staleness_threshold_days
+    return board_stale_days(column.board)
 
 
 def effective_stale_threshold(column):
@@ -162,7 +225,11 @@ class StaleRule:
     release) is the caller's choice; this class only owns the threshold.
     """
 
-    def __init__(self, *, cutoffs, default_cutoff):
+    def __init__(self, *, cutoffs, default_cutoff, board_id=None, days=None):
+        # The board the rule was built for, so a reader can check a card is on it.
+        self.board_id = board_id
+        # column id -> days, or None for "never stale" (the stale digest's text).
+        self.days = days or {}
         # column id -> aware datetime, or None for "never stale".
         self.cutoffs = cutoffs
         # For a card whose column is not on the board the rule was built for.
@@ -186,13 +253,15 @@ class StaleRule:
             columns = list(board.columns.all())
         resolve = effective_stale_threshold if skip_done else column_stale_days
         cutoffs = {}
+        days_by_column = {}
         for column in columns:
             # The board instance we were given, so no column re-reads it.
             column.board = board
             days = resolve(column)
+            days_by_column[column.pk] = days
             cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
-        default_cutoff = now - datetime.timedelta(days=board.staleness_threshold_days)
-        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff)
+        default_cutoff = now - datetime.timedelta(days=board_stale_days(board))
+        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, board_id=board.pk, days=days_by_column)
 
     def cutoff_for(self, column_id):
         """The cutoff for a card in ``column_id`` (``None``: never stale)."""

@@ -1739,7 +1739,7 @@ class Command(BaseCommand):
             elif action_type == ActionType.STALE:
                 actor, at = None, anchor
                 days = (anchor - last_move.moved_at).days
-                verb = f"\"{card.title}\" hasn't moved in {days} days (board: {board.name})"
+                verb = f"\"{card.title}\" has been in {card.column.name} for {days} days (board: {board.name})"
             elif action_type == ActionType.DUE_SOON:
                 actor, at = None, anchor
                 verb = f'"{card.title}" is due soon'

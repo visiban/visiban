@@ -12,8 +12,8 @@ disagree. Reads (lists, ``/full/``) cost nothing extra.
 Rules (owner decisions 2026-11-14 and 2026-11-15; frozen at 1.3 GA):
 
 * A card is *flagged* when it is open (``card_signals.open_cards_q``) and
-  overdue, stale (the board's ``staleness_threshold_days``, the
-  ``_annotate_is_stale`` rule) or blocked. A card counts once however many
+  overdue, stale (each column's effective threshold and the time since the
+  card entered its column, the ``_annotate_is_stale`` rule, #2913) or blocked. A card counts once however many
   signals it has.
 * ``health_off_track_cards`` is an **absolute** count: a lane with at least
   that many flagged cards is off track, with at least one it is at risk,
@@ -33,7 +33,6 @@ list's default sort; a nightly job must not reorder it).
 
 from __future__ import annotations
 
-import datetime
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -76,13 +75,16 @@ def lane_counts(board):
     """
     from ..models import Card
     from ..serializers import _annotate_is_stale
+    from .staleness import StaleRule
 
     today = signal_today()
-    cutoff = timezone.now() - datetime.timedelta(days=board.staleness_threshold_days)
+    # Each column's effective threshold, age from column entry (#2913 AC-3,
+    # AC-4 f); a done or never-stale column's cards are never stale here.
+    rule = StaleRule.for_board(board, timezone.now(), skip_done=True)
     overdue = overdue_q(today)
     blocked = blocked_q()
     stale = Q(_is_stale_annotated=True)
-    qs = _annotate_is_stale(Card.objects.filter(board_id=board.pk).filter(open_cards_q()), cutoff)
+    qs = _annotate_is_stale(Card.objects.filter(board_id=board.pk).filter(open_cards_q()), rule)
     rows = qs.values("swimlane_id").annotate(
         open=Count("id"),
         overdue=Count("id", filter=overdue),

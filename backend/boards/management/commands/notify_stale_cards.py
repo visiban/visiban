@@ -10,8 +10,6 @@ Usage:
     python manage.py notify_stale_cards
     # Add to cron: 0 8 * * * docker compose run --rm backend python manage.py notify_stale_cards
 """
-import datetime
-from types import SimpleNamespace
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -20,7 +18,7 @@ from accounts.models import User
 from boards.models import Board, Card, Notification
 from boards.notifications_email import drain_email_on_exit
 from boards.serializers import _annotate_is_stale
-from boards.services.flow_metrics import stall_clock_start
+from boards.services.staleness import StaleRule, stale_age_start
 from boards.services.notifications import clip_text, create_notifications, quoted_card_verb
 from boards.utils import _get_effective_member_ids
 
@@ -82,7 +80,11 @@ class Command(BaseCommand):
                 buffer.clear()
 
         for board in iter_boards():
-            cutoff = now - datetime.timedelta(days=board.staleness_threshold_days)
+            # Each column's effective threshold (#2913 AC-4 e): a done or
+            # never-stale column has none, so its cards are never in a digest.
+            columns = list(board.columns.all())
+            rule = StaleRule.for_board(board, now, columns=columns, skip_done=True)
+            column_names = {c.pk: c.name for c in columns}
 
             # Finished work is never stale (#1845): the board UI shows no aging
             # tint or badge for Done-column cards (#1841), so a digest entry
@@ -97,7 +99,7 @@ class Command(BaseCommand):
                     Card.objects.filter(
                         board=board, archived_at__isnull=True, column__is_done=False
                     ),
-                    cutoff,
+                    rule,
                 ).filter(_is_stale_annotated=True)
             )
             if not stale_cards:
@@ -144,25 +146,27 @@ class Command(BaseCommand):
             )
 
             for card in stale_cards:
-                # A never-moved card falls back to its creation time, matching
-                # the SQL stale predicate.
-                # A released planned child counts from its release when later than
-                # its last move, the one rule Needs attention and the heatmap use
-                # (#2554), so the digest never shows a different day count.
-                stale_since = stall_clock_start(
-                    SimpleNamespace(
-                        planned_active=bool(getattr(card, "_planned_active", False)),
-                        planned_released_at=getattr(card, "_planned_released_at", None),
-                    ),
-                    card._last_moved_at or card.created_at,
+                # N counts from the stale age start (#2913 AC-3, AC-4 o): entry
+                # into the current column, else the last move, else creation,
+                # and a released planned child from its release when later.
+                # The same rule as the SQL filter above, so the text never
+                # shows a different day count from the one that triggered it.
+                stale_since = stale_age_start(
+                    column_entered_at=card._column_entered_at,
+                    last_moved_at=card._last_moved_at,
+                    created_at=card.created_at,
+                    planned_active=bool(card._planned_active),
+                    planned_released_at=card._planned_released_at,
                 )
                 days_stale = (now - stale_since).days
-                # Board name is clipped too: it is user-controlled (max 200+) and sits in
-                # the suffix, which would otherwise squeeze the title out.
+                day_word = "day" if days_stale == 1 else "days"
+                # Column and board names are clipped: both are user-controlled
+                # and sit in the suffix, which would otherwise squeeze the title out.
                 verb = quoted_card_verb(
                     "",
                     card.title,
-                    f" hasn't moved in {days_stale} days (board: {clip_text(board.name, 100)})",
+                    f" has been in {clip_text(column_names.get(card.column_id, ''), 60)} for "
+                    f"{days_stale} {day_word} (board: {clip_text(board.name, 100)})",
                 )
 
                 # Recipients: assignee + board admins, filtered to opted-in
