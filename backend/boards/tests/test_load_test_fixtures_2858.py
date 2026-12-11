@@ -34,14 +34,24 @@ class ComputedValuesFixtureTests(TestCase):
         self.assertEqual(fixtures.COMPUTED_VALUES_CARDS, 5000)
 
     def test_board_has_the_maximum_definitions_covering_every_aggregate_and_scope(self):
-        definitions = ComputedValueDefinition.objects.filter(board=self.board)
+        definitions = ComputedValueDefinition.objects.filter(board=self.board, placement="swimlane")
         self.assertEqual(definitions.count(), ComputedValueDefinition.MAX_PER_BOARD)
         self.assertEqual({d.aggregate for d in definitions}, set(ComputedValueDefinition.Aggregate.values))
         self.assertEqual({d.card_scope for d in definitions}, set(ComputedValueDefinition.CardScope.values))
 
+    def test_summary_widgets_cover_every_grouping(self):
+        # #2664: one Summary widget per grouping, read by computed_values_summary_results.
+        widgets = ComputedValueDefinition.objects.filter(board=self.board, placement="summary")
+        self.assertEqual(widgets.count(), fixtures.COMPUTED_VALUES_SUMMARY_WIDGETS)
+        self.assertEqual({w.group_by for w in widgets}, set(ComputedValueDefinition.GroupBy.values))
+
     def test_every_card_has_a_value_in_both_number_fields(self):
         self.assertEqual(Card.objects.filter(board=self.board).count(), CARDS)
-        self.assertEqual(CustomFieldValue.objects.filter(card__board=self.board).count(), CARDS * 2)
+        numbers = CustomFieldValue.objects.filter(card__board=self.board, field_definition__field_type="number")
+        self.assertEqual(numbers.count(), CARDS * 2)
+        # Every card but one in ten has a Region, so the "No value" group has cards.
+        regions = CustomFieldValue.objects.filter(card__board=self.board, field_definition__field_type="dropdown")
+        self.assertEqual(regions.count(), CARDS - CARDS // 10)
 
     def test_only_the_analytics_user_can_open_it(self):
         self.assertEqual(
@@ -54,10 +64,17 @@ class ComputedValuesFixtureTests(TestCase):
         client.force_authenticate(self.user)
         listed = client.get(f"/api/v1/boards/{self.board.pk}/computed-values/")
         self.assertEqual(listed.status_code, 200)
-        self.assertEqual(len(listed.json()), ComputedValueDefinition.MAX_PER_BOARD)
-        resp = client.get(f"/api/v1/boards/{self.board.pk}/computed-values/results/")
-        self.assertEqual(resp.status_code, 200, resp.content[:300])
-        self.assertTrue(resp.json())
+        self.assertEqual(
+            len(listed.json()), ComputedValueDefinition.MAX_PER_BOARD + fixtures.COMPUTED_VALUES_SUMMARY_WIDGETS,
+        )
+        for placement, count in (("swimlane", ComputedValueDefinition.MAX_PER_BOARD),
+                                 ("summary", fixtures.COMPUTED_VALUES_SUMMARY_WIDGETS)):
+            resp = client.get(f"/api/v1/boards/{self.board.pk}/computed-values/results/", {"placement": placement})
+            self.assertEqual(resp.status_code, 200, resp.content[:300])
+            self.assertEqual(len(resp.json()), count)
+        groups = {r["group_by"]: r["groups"] for r in resp.json()}
+        self.assertEqual([g["choice"] for g in groups["field"]][-1], None)
+        self.assertEqual(groups["field"][-1]["kind"], "none")
 
     def test_requires_scale(self):
         with self.assertRaises(CommandError):
