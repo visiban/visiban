@@ -129,7 +129,7 @@ const WRAPPED: Record<string, string[]> = {
   // Second #2883 pass: the remaining untitled clips on user-entered names outside the files above.
   'components/Board/BoardActivityDrawer.tsx': ['{primary}'],
   'components/Board/ImportBoardModal.tsx': ['{file.name}'],
-  'components/Board/LaneOrderControl.tsx': ['{l.name}'],
+  'components/Board/LaneOrderControl.tsx': ['{l.name}', '{label}'],
   'components/Board/LaneTeamAssignee.tsx': ['{name}'],
   'components/Board/SwimlaneDefaultTeamSection.tsx': ['{name}'],
   'components/Board/flowMetrics/AnalyticsFilterBar.tsx': ['{o.label}'],
