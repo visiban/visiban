@@ -11,15 +11,19 @@
  */
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "danger-outline" | "warning" | "icon";
 
-/** `md` is the default 36px control (44px on phones); `lg` is the Centered layout's 48px phone control. */
+/**
+ * `md` is the default 36px control (44px on phones); `lg` is the Centered layout's 48px phone control.
+ * Both are at least 44px wherever the primary pointer is coarse, at any width (#3040): `min-*`, not
+ * `h-*`, so the 48px phone size of `lg` is not shrunk.
+ */
 export type ButtonSize = "md" | "lg";
 
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded text-sm transition focus:outline-none focus:ring-2 disabled:opacity-40 disabled:cursor-not-allowed";
 
 const SIZE: Record<ButtonSize, string> = {
-  md: "h-9 max-sm:h-11",
-  lg: "h-9 max-sm:h-12",
+  md: "h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11",
+  lg: "h-9 max-sm:h-12 [@media(pointer:coarse)]:min-h-11",
 };
 
 export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -37,8 +41,8 @@ export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const ICON_SIZE: Record<ButtonSize, string> = {
-  md: "w-9 max-sm:w-11",
-  lg: "w-9 max-sm:w-12",
+  md: "w-9 max-sm:w-11 [@media(pointer:coarse)]:min-w-11",
+  lg: "w-9 max-sm:w-12 [@media(pointer:coarse)]:min-w-11",
 };
 
 export interface ButtonClassOptions {

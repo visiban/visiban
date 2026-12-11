@@ -213,6 +213,9 @@ export function recentTiles(recents: RecentBoardEntry[], boards: Board[]): Recen
 /** Side lists (Needs attention, Groups) show this many rows until "Show all" (#2487). */
 export const SIDE_LIST_CAP = 5;
 
+/** Needs attention's cap below lg, where it sits above All boards and must not push it far down (#3040). */
+export const STACKED_ATTENTION_CAP = 3;
+
 /** The rows a capped side list shows: the first `SIDE_LIST_CAP`, or every row once expanded. */
 export function capSideList<T>(items: readonly T[], expanded: boolean, cap: number = SIDE_LIST_CAP): T[] {
   return expanded ? items.slice() : items.slice(0, cap);

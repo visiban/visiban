@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -1015,5 +1015,106 @@ describe('Dashboard — tells the shell about board changes (#2473)', () => {
     await user.type(screen.getByPlaceholderText('Type "Sprint Board" to confirm'), 'Sprint Board')
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(removeBoard).toHaveBeenCalledWith(1))
+  })
+})
+
+describe('Dashboard — phones and tablets (#3040)', () => {
+  const originalMatchMedia = window.matchMedia
+  const viewport = (width: number) => {
+    window.matchMedia = ((query: string) => ({
+      matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? -1),
+      media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+  }
+  const board = (id: number, extra: Record<string, unknown> = {}) => ({
+    id, name: `Board ${id}`, description: '', owner: fakeUser, group: null, group_name: null, member_count: 1, created_at: '', updated_at: '', ...extra,
+  })
+  const flagged = (id: number) => board(id, { health_auto_enabled: true, health_computed_counts: { stale: id, blocked: 1 } })
+  const group = { id: 1, name: 'G', slug: 'g', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListGroups.mockResolvedValue([group])
+    window.matchMedia = originalMatchMedia
+  })
+  afterEach(() => { window.matchMedia = originalMatchMedia })
+
+  const precedes = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const attentionRows = () => within(screen.getByRole('region', { name: 'Needs attention' })).getAllByRole('listitem')
+
+  it.each([
+    ['stacked', 768, true],
+    ['two columns', 1280, false],
+  ])('places Needs attention for the %s layout', async (_label, width, aboveBoards) => {
+    viewport(width)
+    mockListBoards.mockResolvedValue([flagged(1)])
+    renderDashboard()
+    const attention = await screen.findByRole('region', { name: 'Needs attention' })
+    const boards = screen.getByRole('region', { name: 'All boards' })
+    const groups = screen.getByRole('region', { name: 'Groups' })
+    expect(precedes(attention, boards)).toBe(aboveBoards)
+    expect(precedes(boards, groups)).toBe(true)
+    expect(screen.getAllByRole('region', { name: 'Needs attention' })).toHaveLength(1)
+  })
+
+  it.each([
+    ['stacked', 768, 4, 3, true],
+    ['two columns', 1280, 4, 4, false],
+    ['two columns', 1280, 6, 5, true],
+  ])('caps the %s list of Needs attention (%i px, %i items)', async (_label, width, total, shown, toggled) => {
+    viewport(width)
+    mockListBoards.mockResolvedValue(Array.from({ length: total }, (_, i) => flagged(i + 1)))
+    const user = userEvent.setup()
+    renderDashboard()
+    await screen.findByRole('region', { name: 'Needs attention' })
+    expect(attentionRows()).toHaveLength(shown)
+    const toggle = screen.queryByRole('button', { name: `Show all ${total}` })
+    expect(toggle !== null).toBe(toggled)
+    if (toggle) {
+      await user.click(toggle)
+      expect(attentionRows()).toHaveLength(total)
+    }
+  })
+
+  it('shows the signals once on a phone row, between the name and the group', async () => {
+    viewport(390)
+    mockListBoards.mockResolvedValue([board(1, { group_name: 'Ops', health_auto_enabled: true, health_computed_counts: { stale: 5, blocked: 3 } })])
+    renderDashboard()
+    const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
+    const stale = within(row).getAllByText('5 stale')
+    expect(stale).toHaveLength(1)
+    expect(stale[0]).toHaveClass('whitespace-nowrap')
+    expect(stale[0].closest('button')?.textContent).toMatch(/Board 1.*5 stale.*3 blocked.*Ops/)
+  })
+
+  it('keeps the signals in their own column from sm up', async () => {
+    viewport(768)
+    mockListBoards.mockResolvedValue([flagged(1)])
+    renderDashboard()
+    const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
+    expect(within(row).getAllByText('1 stale')).toHaveLength(1)
+    expect(within(row).getByText('1 stale').closest('button')).toBeNull()
+  })
+
+  it('explains "no data" in text only when a listed row has none', async () => {
+    mockListBoards.mockResolvedValue([flagged(1), board(2)])
+    renderDashboard()
+    const note = await screen.findByText(/means auto health is off\. Turn it on in Board settings\./)
+    expect(note).toHaveClass('hidden', 'max-sm:block', '[@media(pointer:coarse)]:block')
+  })
+
+  it('leaves the "no data" note out when every row has counts', async () => {
+    mockListBoards.mockResolvedValue([flagged(1)])
+    renderDashboard()
+    await screen.findByRole('region', { name: 'All boards' })
+    expect(screen.queryByText(/means auto health is off/)).not.toBeInTheDocument()
+  })
+
+  it('gives the row controls a 44px hit area on touch screens', async () => {
+    mockListBoards.mockResolvedValue([board(1)])
+    renderDashboard()
+    for (const name of ['Star Board 1', 'More actions for Board 1']) {
+      expect(await screen.findByRole('button', { name })).toHaveClass('[@media(pointer:coarse)]:min-h-11', '[@media(pointer:coarse)]:min-w-11')
+    }
   })
 })

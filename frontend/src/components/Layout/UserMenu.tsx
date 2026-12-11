@@ -127,7 +127,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${avatarVisibleText(user) ? `${avatarVisibleText(user)}, ` : ""}Account menu for ${displayName}`}
-        className="flex items-center justify-center rounded-full p-0.5 max-sm:min-h-11 max-sm:min-w-11 transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="flex items-center justify-center rounded-full p-0.5 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >
         <Avatar user={user} size="trigger" />
       </button>

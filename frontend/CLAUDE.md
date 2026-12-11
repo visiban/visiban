@@ -36,7 +36,7 @@ This file is the always-loaded index of the frontend UI rules. The sections belo
 
 Design and check every UI change at 390px (320px for fit) and 768px with touch emulation, not only desktop.
 - Moving an action must not bury it: a column that stacks below the main list needs a stand-in at the top (`useIsStackedRail`).
-- Nothing depends on hover or a physical keyboard, and hit areas are at least 44px below `sm`.
+- Nothing depends on hover or a physical keyboard, and hit areas are at least 44px below `sm` and, at any width, wherever the pointer is coarse (`[@media(pointer:coarse)]:min-h-11`, #3040).
 - Check with realistic data (a dozen rows or more): one fixture row hides what scrolls out of reach.
 - A moved or new action gets an e2e assertion on its phone position.
 
@@ -63,7 +63,7 @@ Seven variants — use no others (#2475; Danger outline added in #2504). `compon
 | Icon-only | a glyph with an `aria-label` | `hover:bg-surface-hover` with icon content |
 
 - **Renamed in #2475: the old "Secondary" (bare text) is now Quiet; Secondary is the bordered style.** Nothing was restyled by the rename: a call site that spells out the bare-text classes is Quiet, one that spells out the bordered classes is Secondary. When an older rule below says "secondary variant" for a bare-text control (Mode indicator exit controls, a "Done" button), read Quiet.
-- **Shared-look size: 36px, 44px on phones** (`h-9 max-sm:h-11`; the Centered layout's auth controls are 48px on phones, `size: "lg"`). Older dense contexts keep `px-3 py-1.5 text-sm` until their page is redesigned.
+- **Shared-look size: 36px, 44px on phones and touch screens** (`h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11`; the Centered layout's auth controls are 48px on phones, `size: "lg"`). Older dense contexts keep `px-3 py-1.5 text-sm` until their page is redesigned.
 
 - Consistent sizing: `px-3 py-1.5 text-sm rounded` for most buttons
 - **Every Cancel button is the Quiet variant (#484, #2475)** — never the bordered Secondary — modal footers and inline Confirm/Cancel prompts alike: `text-fg-secondary hover:text-fg hover:bg-surface-hover` + `rounded`, never `text-fg-tertiary` and never without the hover fill. Sizing follows the context (`px-3 py-1.5 text-sm` in a footer; an inline prompt with no padding gets `px-1` so the fill does not clip the text). `src/test/cancelButtonHover.test.ts` scans every `.tsx` under `src/` (native `<button>`s, `className={buttonClasses("…")}` and the shared `<Button variant>`) and fails on a Cancel button that drifts, including one with a `border-line-strong` border (the three bordered Cancels in `WebhookDetail` moved to Quiet in #2475).

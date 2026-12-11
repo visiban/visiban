@@ -159,7 +159,7 @@ export function StatusControl({ tone, label, onClick, "aria-label": ariaLabel, "
 // ---------------------------------------------------------------------------
 
 /**
- * Identical to the board's Show chips (#2272): 34px pills, a count in every pill. `count` may be omitted only when the server cannot supply one (Admin → Board invites, #2476); never show a count the page did not load. Selected is a
+ * Identical to the board's Show chips (#2272): 34px pills (44px on phones and touch screens), a count in every pill. `count` may be omitted only when the server cannot supply one (Admin → Board invites, #2476); never show a count the page did not load. Selected is a
  * 22% primary tint with the selected (`info`) border and weight 650 plus `aria-pressed`, so the
  * state never rests on color alone; resting is the panel color with a `line-strong` border.
  */
@@ -169,7 +169,7 @@ export function FilterPill({ label, count, selected, onClick }: { label: string;
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 h-[34px] max-sm:h-11 px-3 rounded-full border text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`inline-flex items-center gap-1.5 h-[34px] max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-3 rounded-full border text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         selected ? "bg-primary/[0.22] border-info font-semibold" : "bg-surface border-line-strong font-medium hover:bg-surface-hover"
       }`}
     >

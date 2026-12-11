@@ -177,7 +177,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             aria-expanded={drawer.open}
             aria-keyshortcuts="["
             title="Menu  ["
-            className="inline-flex items-center gap-1.5 h-9 max-sm:h-11 max-sm:min-w-11 px-1.5 shrink-0 rounded-md border border-line-strong max-sm:border-transparent text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis justify-center"
+            className="inline-flex items-center gap-1.5 h-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 shrink-0 rounded-md border border-line-strong max-sm:border-transparent text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis justify-center"
           >
             <MenuIcon />
             <LogoTile className="w-[26px] h-[26px] max-sm:hidden" />
@@ -218,7 +218,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             );
           })}
         </nav>
-        <div className="flex-1 flex justify-center min-w-0 max-sm:flex-none">
+        <div className="flex-1 flex justify-center min-w-0 max-sm:flex-none [@media(pointer:coarse)]:min-w-12">
           {/* Global search entry (#852, #869). Dispatches visiban:open-palette
               which GlobalCommandPalette at the shell / board-page level
               listens for. The placeholder adapts per surface (see
@@ -229,7 +229,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             onClick={() => window.dispatchEvent(new CustomEvent("visiban:open-palette"))}
             aria-label={searchLabel.ariaLabel}
             title={searchLabel.title}
-            className="flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent"
+            className="flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent"
           >
             <span className="flex items-center gap-2 min-w-0">
               <SearchIcon />
@@ -237,7 +237,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             </span>
             {/* The space keeps the placeholder and shortcut as separate words in the button's text, which the aria-label must contain (#2467). */}
             {" "}
-            <kbd aria-hidden="true" className="max-sm:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted">{formatShortcut({ mod: true, key: "K" })}</kbd>
+            <kbd aria-hidden="true" className="max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted">{formatShortcut({ mod: true, key: "K" })}</kbd>
           </button>
         </div>
         <div className="flex items-center gap-3 max-sm:gap-0 shrink-0">
@@ -248,7 +248,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             <button
               type="button"
               onClick={openBell}
-              className="relative text-fg-secondary hover:text-fg transition p-1 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+              className="relative text-fg-secondary hover:text-fg transition p-1 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
               aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
               title={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
             >
@@ -256,7 +256,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
                 <path d="M10 2a6 6 0 00-6 6v3l-1.293 1.293A1 1 0 003 14h14a1 1 0 00.707-1.707L16 11V8a6 6 0 00-6-6zM8 17a2 2 0 004 0H8z" />
               </svg>
               {unreadCount > 0 && (
-                <span aria-hidden="true" className="absolute -top-1 -right-1 bg-danger-emphasis text-on-danger text-xs font-bold rounded-full min-w-[18px] h-[18px] px-0.5 flex items-center justify-center">
+                <span aria-hidden="true" className="absolute -top-1 -right-1 [@media(pointer:coarse)]:top-1.5 [@media(pointer:coarse)]:right-1.5 bg-danger-emphasis text-on-danger text-xs font-bold rounded-full min-w-[18px] h-[18px] px-0.5 flex items-center justify-center">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
@@ -264,7 +264,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             {/* Phones (#2333): anchored to the header, not the bell, so the panel spans the
                 header's width minus 1rem each side and opens just below it, whatever sits above. */}
             {showBell && (
-              <div className="absolute right-0 top-8 w-80 max-sm:top-full max-sm:mt-1 max-sm:inset-x-4 max-sm:w-auto bg-surface rounded-lg shadow-xl border border-line-strong z-50">
+              <div className="absolute right-0 top-8 sm:[@media(pointer:coarse)]:top-12 w-80 max-sm:top-full max-sm:mt-1 max-sm:inset-x-4 max-sm:w-auto bg-surface rounded-lg shadow-xl border border-line-strong z-50">
                 <div className="flex items-center justify-between px-3 py-2">
                   <span className="text-xs font-semibold text-fg-secondary">Notifications</span>
                   {/* Hosted demo (#1193): mark-read is refused by the server
