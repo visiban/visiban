@@ -399,6 +399,16 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(screen.queryByTestId('phone-column-stage-settings')).not.toBeInTheDocument()
   })
 
+  it('offers members Column details in place of Edit column (#2913)', async () => {
+    const user = userEvent.setup()
+    setup({ isAdmin: false, columns: [col(1, 'Prospect')], swimlanes: lanes })
+    await user.click(screen.getByRole('button', { name: 'Column details for Prospect' }))
+    const dialog = screen.getByRole('dialog', { name: 'Column details' })
+    expect(dialog).toHaveTextContent('Only board admins can change this.')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Column details' })).not.toBeInTheDocument()
+  })
+
   it('shows the weight budget when over it and the hard-limit glyph on an over hard limit', async () => {
     const user = userEvent.setup()
     setup({

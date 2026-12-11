@@ -382,10 +382,15 @@ describe('ColumnHeader — split stage (#2278)', () => {
     expect(await screen.findByTestId('stage-settings-panel')).toBeInTheDocument()
   })
 
-  it('renders no Stage settings… path for a non-admin', () => {
+  it('renders no Stage settings… path for a non-admin: the menu holds Column details only (#2913)', () => {
     renderHeader({ column: stage, isAdmin: false })
-    expect(document.querySelector('[aria-haspopup="menu"], [aria-haspopup="true"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Column details'])
     expect(screen.queryByText('Stage settings…')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Column details' }))
+    expect(screen.getByRole('dialog', { name: 'Column details' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Column details' })).not.toBeInTheDocument()
   })
 })
 

@@ -93,6 +93,10 @@ export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> 
   await page.route(`**/api/v1/boards/${board.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
   )
+  // Board settings → Rules & limits reads the last staleness change (#2913); same trap as below.
+  await page.route(/\/api\/v1\/boards\/\d+\/setting-changes\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }) }),
+  )
   // Opening a card reads its extension sections (#2212). Unmocked, the read leaves the page: in CI
   // nothing listens (refused, harmless), but locally the dev stack on :8000 answers 401 and the app
   // signs the test out (#2530, #2533). Stubbed here once. Playwright runs the most recently registered

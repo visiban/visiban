@@ -41,6 +41,8 @@ import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSetting
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
+import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
+import { EMPTY_STALENESS_DRAFT } from "../../utils/stalenessSettings";
 import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
 import { exportBoardCsv, exportBoardJson, patchColumn, previewEntryRequirements, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
 import type { BoardExportLogEntry, BoardExportMinRole, BoardMembership, WebhookChangedPayload } from "../../types";
@@ -443,7 +445,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [emailInviteAvailable, setEmailInviteAvailable] = useState(false);
   const emailFormRef = useRef<EmailInviteFormHandle>(null);
 
-  const [stalenessThreshold, setStalenessThreshold] = useState(board.staleness_threshold_days ?? 14);
+  // #2913: held here so a section switch keeps the unsaved thresholds.
+  const [stalenessDraft, setStalenessDraft] = useState(EMPTY_STALENESS_DRAFT);
   const [stalenessWarningPct, setStalenessWarningPct] = useState(board.stale_warning_pct ?? 50);
   const [cardAgingError, setCardAgingError] = useState<string | null>(null);
   const [healthAutoError, setHealthAutoError] = useState<string | null>(null);
@@ -452,7 +455,6 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // Tracks the last value actually persisted to the server, independent of the
   // (already-updated-on-keystroke) state above, so a failed save can revert to
   // the right value instead of the just-typed one.
-  const syncedStalenessThresholdRef = useRef(board.staleness_threshold_days ?? 14);
   const syncedStalenessWarningPctRef = useRef(board.stale_warning_pct ?? 50);
   // Inline confirmation before enabling hard WIP mode — mirrors the member-removal confirm pattern.
   const [pendingHardWip, setPendingHardWip] = useState(false);
@@ -1072,19 +1074,6 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     }
   };
 
-
-  const handleStalenessBlur = async () => {
-    const previous = syncedStalenessThresholdRef.current;
-    if (stalenessThreshold === previous) return;
-    setCardAgingError(null);
-    try {
-      await patchBoard(board.id, { staleness_threshold_days: stalenessThreshold });
-      syncedStalenessThresholdRef.current = stalenessThreshold;
-    } catch {
-      setStalenessThreshold(previous);
-      setCardAgingError("Failed to save stale card threshold. Please try again.");
-    }
-  };
 
   // #2244: not optimistic, because only the server can resolve the new
   // health_review_due_at (the clock may belong to an ancestor group).
@@ -2074,27 +2063,26 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 }}
               />
 
+              {/* #2913 — board default and per-column staleness */}
+              <BoardSettingsStalenessSection
+                board={board}
+                isAdmin={isAdmin}
+                draft={stalenessDraft}
+                onDraftChange={setStalenessDraft}
+                onSaveBoardDays={async (days) => {
+                  const updated = await patchBoard(board.id, { staleness_threshold_days: days });
+                  onMergeBoardFields?.({ staleness_threshold_days: updated.staleness_threshold_days });
+                }}
+                onSaveColumn={async (columnId, data) => {
+                  onColumnUpdated?.(await patchColumn(board.id, columnId, data));
+                }}
+              />
+
               {/* Card aging settings */}
               <section aria-labelledby="card-aging-heading">
-                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="card-aging-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Card aging settings</h3><HelpLink topic="board.stale" /></div>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="card-aging-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Card aging settings</h3></div>
                 {isAdmin ? (
                   <div className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2">
-                        <input
-                          id="staleness-threshold"
-                          aria-label="Stale card threshold"
-                          type="number"
-                          min="1"
-                          value={stalenessThreshold}
-                          onChange={(e) => setStalenessThreshold(Number(e.target.value))}
-                          onBlur={handleStalenessBlur}
-                          className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
-                        />
-                        <span className="text-sm text-fg-tertiary">days threshold</span>
-                      </div>
-                      <p className="text-xs text-fg-muted">Cards idle beyond this threshold are shown with a stale tint on the board, which deepens at 2× and 3× the threshold. Warning tint appears earlier (controlled by the % setting below).</p>
-                    </div>
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center gap-2">
                         <input
@@ -2119,7 +2107,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     </p>
                   </div>
                 ) : (
-                  <p className="text-sm text-fg-secondary">{board.staleness_threshold_days ?? 14} days · {board.stale_warning_pct ?? 50}% warning</p>
+                  <p className="text-sm text-fg-secondary">{board.stale_warning_pct ?? 50}% warning</p>
                 )}
               </section>
 

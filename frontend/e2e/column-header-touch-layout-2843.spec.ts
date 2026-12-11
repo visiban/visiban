@@ -151,10 +151,10 @@ for (const role of ['admin', 'member'] as const) {
 
 test.describe('touch column header layout, member kebab (#2843)', () => {
   test.use({ ...galaxyTab, viewport: { width: 1280, height: 800 } })
-  test('a member gets the kebab with only Collapse column on a column without a policy', async ({ page }) => {
+  test('a member gets Collapse column and Column details on a column without a policy', async ({ page }) => {
     await open(page, 'member')
     await page.getByRole('button', { name: 'Actions for column "Done"' }).click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Collapse column'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Collapse column', 'Column details'])
   })
 })
 

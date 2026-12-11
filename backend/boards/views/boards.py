@@ -967,7 +967,7 @@ class BoardViewSet(
         operation_id="api_v1_boards_setting_changes_list",
         description=(
             "Stable since 1.3 (#2913). Changes to the board's audited settings, newest first, paginated "
-            "(limit/offset). group=staleness (required) returns the board default staleness_threshold_days "
+            "(offset/page_size). group=staleness (required) returns the board default staleness_threshold_days "
             "and every column's staleness setting (setting column:<column uid>:staleness). changed_at is when "
             "the value took effect. Board admins and site admins only: other members get 403, non-members 404."
         ),

@@ -241,7 +241,7 @@ See [Change Feed](events.md) for the full contract, retention, and the reconnect
 
 ### `GET /api/v1/boards/{id}/setting-changes/`
 
-*(1.3+, #2913; stable)* The board's audited setting changes, newest first, paginated like other lists (`limit`, `offset`; `count`, `next`, `previous`, `results`). `group` is required and today takes one value, `staleness`: the board default `staleness_threshold_days` and every column's staleness setting. Any other or a missing `group` is `400` (`invalid_query_param`). Board admins and site admins only: other members get `403`, non-members `404`.
+*(1.3+, #2913; stable)* The board's audited setting changes, newest first, paginated like other lists (query params `offset` and `page_size`, default 50, max 200; response `{count, offset, page_size, results}`). `group` is required and today takes one value, `staleness`: the board default `staleness_threshold_days` and every column's staleness setting. Any other or a missing `group` is `400` (`invalid_query_param`). Board admins and site admins only: other members get `403`, non-members `404`.
 
 | Field | Type | Description |
 |---|---|---|

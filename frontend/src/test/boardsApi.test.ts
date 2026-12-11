@@ -68,6 +68,7 @@ import {
   updateSwimlaneCustomFieldDefinition,
   deleteSwimlaneCustomFieldDefinition,
   reorderSwimlaneCustomFields,
+  getStalenessChanges,
   getBoardExportHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields,
 } from '../api/boards'
 import { moveCard, createCard } from '../api/cards'
@@ -78,6 +79,12 @@ const mockClient = client as any
 describe('Board API wrappers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('getStalenessChanges asks for the newest row only, by page_size (#2919)', async () => {
+    mockClient.get.mockResolvedValue({ data: { count: 3, offset: 0, page_size: 1, results: [{ id: 9 }] } })
+    expect(await getStalenessChanges(4)).toEqual([{ id: 9 }])
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/4/setting-changes/', { params: { group: 'staleness', page_size: 1 } })
   })
 
   it('listBoards calls GET /api/boards/', async () => {

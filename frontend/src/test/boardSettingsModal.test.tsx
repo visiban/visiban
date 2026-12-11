@@ -26,6 +26,9 @@ vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
   patchBoard: vi.fn(),
+  patchColumn: vi.fn(),
+  // #2913 — the staleness section's "Last change" line.
+  getStalenessChanges: vi.fn().mockResolvedValue([]),
   recomputeBoardHealth: vi.fn(),
   deleteBoard: vi.fn(),
   enableBoardSharing: vi.fn(),
@@ -1527,72 +1530,44 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
     mockPatchBoard.mockResolvedValue({})
   })
 
-  it('shows staleness threshold input for admins in Rules tab', async () => {
+  it('shows the board default as a text field for admins (#2913)', async () => {
     const user = userEvent.setup()
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
     await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
 
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
-    expect(input).toBeInTheDocument()
-    expect(input).toHaveValue(7)
-  })
-
-  it('staleness threshold input is editable for admins', async () => {
-    const user = userEvent.setup()
-    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
-    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
-
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
-    expect(input).not.toHaveAttribute('readonly')
+    const input = screen.getByRole('textbox', { name: /stale card threshold/i })
+    expect(input).toHaveValue('7')
     expect(input).not.toBeDisabled()
   })
 
-  it('calls patchBoard on blur with updated staleness value', async () => {
+  it('saves the board default only on Save thresholds, not on blur', async () => {
+    mockPatchBoard.mockResolvedValue({ staleness_threshold_days: 21 })
     const user = userEvent.setup()
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
     await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
 
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
+    const input = screen.getByRole('textbox', { name: /stale card threshold/i })
     await user.clear(input)
     await user.type(input, '21')
-    await user.tab() // triggers blur
+    await user.tab()
+    expect(mockPatchBoard).not.toHaveBeenCalled()
 
+    await user.click(screen.getByRole('button', { name: 'Save thresholds' }))
     await waitFor(() => {
       expect(mockPatchBoard).toHaveBeenCalledWith(1, { staleness_threshold_days: 21 })
     })
   })
 
-  // #1373 — handleStalenessBlur's patchBoard() call used to be a floating
-  // promise: a rejection left the input showing the unsaved value with no
-  // error and no revert.
-  it('reverts the staleness threshold and shows an error when patchBoard rejects', async () => {
-    mockPatchBoard.mockRejectedValueOnce(new Error('network error'))
+  it('keeps the unsaved board default across a section switch', async () => {
     const user = userEvent.setup()
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
     await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
-
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
-    await user.clear(input)
-    await user.type(input, '21')
-    await user.tab()
-
-    expect(await screen.findByText('Failed to save stale card threshold. Please try again.')).toBeInTheDocument()
-    await waitFor(() => expect(input).toHaveValue(7))
-  })
-
-  // #1373 — handleStalenessBlur/handleStalenessWarningPctBlur now skip the
-  // patchBoard() call entirely when the blurred value matches what was last
-  // persisted, instead of always re-saving on every blur.
-  it('does not call patchBoard when the staleness threshold is blurred without a change', async () => {
-    const user = userEvent.setup()
-    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+    await user.clear(screen.getByRole('textbox', { name: /stale card threshold/i }))
+    await user.type(screen.getByRole('textbox', { name: /stale card threshold/i }), '21')
+    await user.click(screen.getByRole('tab', { name: /^Display/ }))
     await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
 
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
-    await user.click(input)
-    await user.tab()
-
-    expect(mockPatchBoard).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: /stale card threshold/i })).toHaveValue('21')
   })
 
   it('does not call patchBoard when the warning percentage is blurred without a change', async () => {
@@ -1614,7 +1589,8 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
 
     // Should show the values as plain text, not inputs
     expect(screen.queryByRole('spinbutton')).toBeNull()
-    expect(screen.getByText(/7 days.*50%/i)).toBeInTheDocument()
+    expect(screen.getByText('Board default: 7 days')).toBeInTheDocument()
+    expect(screen.getByText('50% warning')).toBeInTheDocument()
   })
 
   it('calls patchBoard on blur with updated stale_warning_pct value', async () => {
@@ -1656,7 +1632,7 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
     render(<BoardSettingsModal currentUserId={null} board={boardNoThreshold} isAdmin={false} onClose={vi.fn()} />)
     await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
 
-    expect(screen.getByText(/14 days/i)).toBeInTheDocument()
+    expect(screen.getByText('Board default: 14 days')).toBeInTheDocument()
   })
 })
 
@@ -3436,13 +3412,13 @@ describe('BoardSettingsModal — hosted demo (#1179)', () => {
     expect(region).toHaveAttribute('aria-disabled', 'true')
     expect(region).toHaveAttribute('aria-describedby', 'board-settings-demo-notice')
 
-    const input = screen.getByRole('spinbutton', { name: /stale card threshold/i })
+    const input = screen.getByRole('textbox', { name: /stale card threshold/i })
     expect(input).not.toBeDisabled()
     input.focus()
     expect(input).toHaveFocus()
     await user.type(input, '21')
     await user.tab()
-    expect(input).toHaveValue(7)
+    expect(input).toHaveValue('7')
     expect(mockPatchBoard).not.toHaveBeenCalled()
   })
 
@@ -4527,7 +4503,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
       await user.type(screen.getByRole('searchbox', { name: 'Find a setting' }), 'stale card')
       await user.keyboard('{Enter}')
       expect(screen.getByRole('tab', { name: /^Rules/ })).toHaveAttribute('aria-selected', 'true')
-      await waitFor(() => expect(screen.getByLabelText('Stale card threshold')).toHaveClass('ring-2'))
+      await waitFor(() => expect(screen.getByLabelText('Stale card threshold: Board default')).toHaveClass('ring-2'))
     })
 
     it('a result with no target lands on the panel top and focuses the panel', async () => {
@@ -4611,7 +4587,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
   // per-row or per-form actions); the ones worth finding have their own entries and direct tests.
   // A radio is covered by its group's legend.
   // Exempt: names that are this fixture's board data, not settings (a column and a lane).
-  const DATA_NAMES = new Set(['to do', 'lane', 'no field sets yet']) // the last is an empty-state title, not a setting
+  const DATA_NAMES = new Set(['to do', 'lane', 'no field sets yet', 'stale after, to do, days', 'never goes stale: to do']) // the last two are one column's row
   const textOf = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   const isHeading = (el: Element) => ['H3', 'H4', 'LEGEND'].includes(el.tagName)
   // `located` pairs each index entry with the element it resolves to in this panel, resolved once

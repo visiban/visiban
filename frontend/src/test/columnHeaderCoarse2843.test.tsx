@@ -97,20 +97,20 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(itemLabels()).toEqual(['Collapse column', 'Rename', 'Edit settings…', 'Add policy…', 'Stage settings…', 'Delete column'])
   })
 
-  it('coarse non-admin with a policy: Column policy and Collapse only', async () => {
+  it('coarse non-admin with a policy: Column policy, Collapse and Column details only', async () => {
     stubCoarse(true)
     const user = userEvent.setup()
     renderHeader({ isAdmin: false })
     await openKebab(user)
-    expect(itemLabels()).toEqual(['Column policy', 'Collapse column'])
+    expect(itemLabels()).toEqual(['Column policy', 'Collapse column', 'Column details'])
   })
 
-  it('coarse non-admin without a policy: Collapse only', async () => {
+  it('coarse non-admin without a policy: Collapse and Column details only', async () => {
     stubCoarse(true)
     const user = userEvent.setup()
     renderHeader({ isAdmin: false, column: makeColumn() })
     await openKebab(user)
-    expect(itemLabels()).toEqual(['Collapse column'])
+    expect(itemLabels()).toEqual(['Collapse column', 'Column details'])
   })
 
   it('Column policy opens the dialog; Escape closes it with focus on the kebab', async () => {

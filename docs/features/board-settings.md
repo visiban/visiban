@@ -26,6 +26,29 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 **Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board.md#column-stale-threshold)).
 
+## Stale card thresholds
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**Board settings → Rules & limits → Stale card threshold** holds the board default and one row per column. A card is stale once it has been in its column longer than the column's threshold. The clock restarts when a card enters a column; moving between swimlanes does not restart it.
+
+| Column | Meaning |
+|---|---|
+| Stale after | Days for this column. Empty uses the board default. |
+| Never goes stale | Cards here are never flagged. The days you typed are kept, so unchecking restores them. |
+| Uses | Board default, Custom, Never, or Done |
+| Stale now | How many cards in the column are stale with the values on screen, before you save. "was N" shows the saved count when it differs. |
+
+A done column has a locked row: cards there are never flagged stale on the board. A new column starts on the board default.
+
+- **Save thresholds** saves the board default and the edited columns together. **Discard** drops unsaved edits. Edits also stay while you move between settings sections, but closing Board settings drops them.
+- **Set all to board default** clears every column's days and never-stale switch (save to apply it).
+- **Keyboard:** Tab moves along a row; Enter or the Down arrow jumps to the next column's days field. On a phone, use the keyboard's Next key where it has one.
+- A value must be a whole number of days from 1 to 36500. An invalid value is reported under its field, and Save moves focus to the first one.
+- **Last change** shows the newest threshold change, with who made it. See the [setting-changes endpoint](../api/boards.md#get-apiv1boardsidsetting-changes).
+
+You can also set one column from its header menu: **Edit settings…**, then **Stale after** under the WIP limit. Members and viewers see the table as text, marked **View only**, and get **Column details** in the column menu instead.
+
 ## Board member management
 
 Admins manage board members from the board toolbar's **Members** button. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.

@@ -242,7 +242,7 @@ Each column heading shows its threshold (*Stale 14d* or *Never stale*), and both
 Color is never the only signal: each colored cell shows its marker next to the value, screen readers announce the level text ("OK", "Warning", "High") after the value, and a legend below the heatmap maps each marker and color to its level.
 
 !!! tip
-    Both `staleness_threshold_days` and `stale_warning_pct` are configurable per board in the board settings modal. Changes recolor the heatmap on the next analytics load.
+    Both `staleness_threshold_days` and `stale_warning_pct` are configurable per board in the board settings modal, and each column can set its own days or never go stale ([Stale card thresholds](board-settings.md#stale-card-thresholds)). Changes recolor the heatmap on the next analytics load.
 
 The heatmap follows the page's [filters](#filters): its period is the filter bar's date range, and the swimlane and label filters are sent with the request.
 

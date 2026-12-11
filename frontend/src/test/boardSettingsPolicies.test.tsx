@@ -14,6 +14,7 @@ vi.mock('../api/boards', () => ({
   getDefaultChildBoardOptions: vi.fn().mockResolvedValue({ boards: [] }),
   getBoardDeleteImpact: vi.fn().mockResolvedValue({ child_cards: 0, parent_boards: [], hidden_parent_boards: false, parent_cards: 0 }),
   patchColumn: vi.fn(),
+  getStalenessChanges: vi.fn().mockResolvedValue([]),
   setBoardMember: vi.fn(),
   removeBoardMember: vi.fn(),
   exportBoardCsv: vi.fn(),

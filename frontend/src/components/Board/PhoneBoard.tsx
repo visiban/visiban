@@ -10,6 +10,7 @@ import LaneTeamAssignee from "./LaneTeamAssignee";
 import { laneCaption, laneDefaultAssignee } from "../../utils/swimlaneDefaultTeam";
 import { limitBlockedMessage } from "./moveBlockedMessages";
 import EditSwimlaneModal from "./EditSwimlaneModal";
+import ColumnDetailsModal from "./ColumnDetailsModal";
 import EditColumnModal from "./EditColumnModal";
 import ActiveMark from "../Common/ActiveMark";
 import type { BoardColor } from "../../utils/boardColors";
@@ -240,6 +241,7 @@ export default function PhoneBoard({
   // #2384: admin controls rest behind one "Column actions" / "Lane actions" disclosure so a 390px
   // board shows cards, not rows of buttons. Lanes track their own open state.
   const [columnActionsOpen, setColumnActionsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [openLaneActions, setOpenLaneActions] = useState<Set<number>>(() => new Set());
   const toggleLaneActions = (laneId: number) => setOpenLaneActions((prev) => {
     const next = new Set(prev);
@@ -478,8 +480,7 @@ export default function PhoneBoard({
         </>
       )}
 
-      {(policy || isAdmin) && (
-        <div className="flex flex-wrap gap-2" data-testid="phone-column-actions-row">
+      <div className="flex flex-wrap gap-2" data-testid="phone-column-actions-row">
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}
           {policy && (
             <button
@@ -508,8 +509,13 @@ export default function PhoneBoard({
               Column actions
             </button>
           )}
-        </div>
-      )}
+          {/* #2913 AC-14: members read the column settings where admins edit them. */}
+          {!isAdmin && (
+            <button type="button" data-testid="phone-column-details" aria-label={`Column details for ${column.name}`} aria-haspopup="dialog" onClick={() => setDetailsOpen(true)} className={ACTION_BTN}>
+              Column details
+            </button>
+          )}
+      </div>
       {isAdmin && columnActionsOpen && (
         // Column actions: Edit column, and a direct way to Stage settings (#2368), the Edit column modal's Stage tab.
         <div id={`${uid}-column-actions`} className="flex flex-wrap gap-2" data-testid="phone-column-actions-menu">
@@ -825,8 +831,12 @@ export default function PhoneBoard({
           onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("policy"); } : undefined}
         />
       )}
+      {!isAdmin && detailsOpen && (
+        <ColumnDetailsModal column={column} boardDays={staleness_threshold_days} onClose={() => setDetailsOpen(false)} />
+      )}
       {isAdmin && editTab && onColumnUpdated && onRequestDeleteColumn && (
         <EditColumnModal
+          boardStaleDays={staleness_threshold_days}
           boardId={boardId}
           column={column}
           cardCount={count}
