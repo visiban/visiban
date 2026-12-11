@@ -384,7 +384,7 @@ None of these change in this ADR. #448 changes each one when it builds the servi
 | `analytics` current dwell (`age_avg_days_per_column`, `_last_col_entry_at`) | A swimlane-only move resets the entry time, because the subquery takes the latest row of any kind into the current column. | Use the start of the open visit, the same value as `column_entered_at`. |
 | `analytics` `avg_days_per_column` (clamped) and `deal_velocity_days` | Neither is a flow metric in this ADR. `deal_velocity_days` is the span from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the window, whether or not the card finished. | Frozen as old fields. No new consumer reads them, and the docs must not call them cycle time. |
 | Heatmap statistic (mean) | #459 uses the median. | The overlay uses the nearest-rank median of current dwell. The heatmap's existing mean fields stay as they are. |
-| `notify_stale_cards`, `last_moved_at`, stalled cards | Time since the last movement of any kind. | None: staleness is a separate signal, not a flow metric. |
+| `notify_stale_cards`, `last_moved_at`, stalled cards | Time in the card's current column against that column's stale threshold (1.3+, #2917; before 1.3, time since the last movement of any kind). | None: staleness is a separate signal, not a flow metric. |
 
 ### Changes handed to #448
 

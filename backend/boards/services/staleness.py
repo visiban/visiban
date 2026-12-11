@@ -230,11 +230,9 @@ class StaleRule:
     release) is the caller's choice; this class only owns the threshold.
     """
 
-    def __init__(self, *, cutoffs, default_cutoff, board_id=None, days=None):
+    def __init__(self, *, cutoffs, default_cutoff, board_id=None):
         # The board the rule was built for, so a reader can check a card is on it.
         self.board_id = board_id
-        # column id -> days, or None for "never stale" (the stale digest's text).
-        self.days = days or {}
         # column id -> aware datetime, or None for "never stale".
         self.cutoffs = cutoffs
         # For a card whose column is not on the board the rule was built for.
@@ -258,15 +256,13 @@ class StaleRule:
             columns = list(board.columns.all())
         resolve = effective_stale_threshold if skip_done else column_stale_days
         cutoffs = {}
-        days_by_column = {}
         for column in columns:
             # The board instance we were given, so no column re-reads it.
             column.board = board
             days = resolve(column)
-            days_by_column[column.pk] = days
             cutoffs[column.pk] = None if days is None else now - datetime.timedelta(days=days)
         default_cutoff = now - datetime.timedelta(days=board_stale_days(board))
-        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, board_id=board.pk, days=days_by_column)
+        return cls(cutoffs=cutoffs, default_cutoff=default_cutoff, board_id=board.pk)
 
     def cutoff_for(self, column_id):
         """The cutoff for a card in ``column_id`` (``None``: never stale)."""

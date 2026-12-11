@@ -17,7 +17,7 @@ curl -H "Authorization: Token $TOKEN" http://localhost:8000/api/v1/notifications
 - They are @mentioned in a comment or card description (`notif_mentioned`)
 - A card they own is moved to a different column or swimlane (`notif_card_moved`)
 - A card they own is due within 24 hours (`notif_due_soon`) — *added in 1.2*
-- A card they own has not moved within the configured staleness window (`notif_stale`) — *added in 1.2; previously gated on `notif_due_soon`*
+- A card they own has been in its column longer than that column's stale threshold (`notif_stale`) — *added in 1.2; previously gated on `notif_due_soon`*
 - They are invited to a board (`notif_board_invite`)
 - Someone else comments on a card they created or are assigned to (`notif_comment_added`) — *added in 1.2*; suppressed when the same comment @mentions them
 - A [webhook](webhooks.md) on a board they administer was turned off automatically (`webhook_disabled`) — *added in 1.3*. Sent to each active account that administers the board (its owner, an admin member, or an admin through a group), and to the webhook's owner (the account that last set it up) while that account still administers the board. Other site admins who only have instance-wide access are not notified. There is no preference to turn it off. The `verb` is `A webhook on "<board>" was turned off (webhook #<id>, <reason>)`, where the reason code is `failures`, `cursor_expired`, `creator_lost_access` or `secret_unavailable`; it never contains the webhook's URL. `card_id` is `null`.

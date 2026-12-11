@@ -27,7 +27,7 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 | **Blocked time** | the time cards spent blocked, reported as its own metric: total, per column and per reason. It is never subtracted from lead time, cycle time, dwell time or age. A block does not count while the card is in a done column: it counts again from a reopen, and a block set on a card in done counts from when the card leaves. |
 | **Needs attention** | the cards, not archived and not in a done column, that are blocked, have been in progress longer than the 85th percentile of cycle time, or have been in their current column longer than that column's stale threshold. |
 
-**Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its last move and its release.
+**Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its release and its column entry (else its last move, else its creation).
 
 ### Commitment point
 

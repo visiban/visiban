@@ -344,3 +344,39 @@ class BoardThresholdFloorTests(_Fixture, TestCase):
         body = self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/").json()
         self.assertEqual(body["staleness_threshold_days"], 0)
         self.assertEqual(body["column_stale_threshold_days"]["Todo"], 1)
+
+
+class OpenVisitClockParityTests(_Fixture, TestCase):
+    """Needs attention and the heatmap take the clock from the flow service's
+    open visit, a third implementation beside the SQL annotation and the
+    Python one. They must agree with ``is_stale`` where the visit and the
+    movement rows disagree."""
+
+    def _views(self, card):
+        base = f"/api/v1/boards/{self.board.pk}"
+        full = {c["id"]: c["is_stale"] for c in self.client.get(f"{base}/full/").json()["cards"]}
+        att = {i["card_uid"]: i for i in self.client.get(f"{base}/metrics/attention/").json()["items"]}
+        hm = self.client.get(f"{base}/analytics/").json()
+        stalled = {c["uid"]: c for sw in hm["swimlanes"] for c in sw["stalled_cards"]}
+        return full[card.pk], att.get(card.uid), stalled.get(card.uid)
+
+    def test_entry_older_than_window_with_recent_lane_move(self):
+        # Entered Doing 200 days ago (outside the 90-day window); a swimlane
+        # move 1 day ago must not reset the column clock.
+        card = self.entered(self.doing, 200, created_days_ago=300)
+        self.row(card, 1, src=self.doing, dst=self.doing, lane=self.lane2)
+        is_stale, att, stalled = self._views(card)
+        self.assertTrue(is_stale)
+        self.assertIsNotNone(att)
+        self.assertIn("stalled", att["reasons"])
+        self.assertAlmostEqual(att["column_age_days"], 200, places=0)
+        self.assertIsNotNone(stalled)
+        self.assertAlmostEqual(stalled["column_age_days"], 200, places=0)
+
+    def test_admin_column_change_without_movement(self):
+        # Column changed with no movement row (an admin edit): the clock falls
+        # back to the last move, and every surface must say the same.
+        card = self.entered(self.todo, 6, created_days_ago=6)
+        Card.objects.filter(pk=card.pk).update(column=self.doing)
+        is_stale, att, _stalled = self._views(card)
+        self.assertEqual(is_stale, att is not None and "stalled" in att["reasons"])

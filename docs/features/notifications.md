@@ -152,13 +152,13 @@ For now, you are watching a card when you **created it** or **are assigned to it
 
 ## Staleness notifications
 
-Cards that haven't moved between columns in a configurable number of days are **stale**. The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)).
+Cards that have been in their current column longer than that column's stale threshold are **stale** (before 1.3 it was any card with no movement for the board's number of days). The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)).
 
 The notification text is `"<card title>" has been in <column> for N days (board: <board name>)` *(1.3+; before 1.3 it read "hasn't moved in N days")*. N counts from when the card entered its current column, and each column's own stale threshold decides when a card is stale; a never-stale column sends none. Column names longer than 60 characters are shortened. Very long card titles are shortened with an ellipsis so the text always fits, and board names longer than 100 characters are shortened to 100 characters in this text.
 
 ### Staleness threshold
 
-Each board has a `staleness_threshold_days` setting (default: **7 days**). A card is stale when its last `CardMovement` record is older than this threshold, or when a card has never been moved and was created more than that many days ago.
+Each board has a `staleness_threshold_days` setting (default: **7 days**), and a column can set its own threshold or be marked never stale. A card is stale when its time in its current column is longer than that column's threshold (the board's when the column sets none). That time counts from when the card entered the column, else from its last movement, else from its creation. Before 1.3 it counted from the last movement of any kind, so a swimlane move reset it.
 
 ### Stale card indicator
 
@@ -168,7 +168,7 @@ Stale cards are tinted on the board, and the tint deepens from orange to red to 
 - **Meter:** where the status line is not stale, for example in the Compact card layout or on an overdue card, a one-to-three-bar meter at the start of the title marks the step.
 - **Never-moved cards** are measured from their creation date, as in the threshold rule above.
 - **Done columns:** cards there are never tinted or badged, and the `notify_stale_cards` digest skips them too, so you are never notified about finished work.
-- **API:** the card API's `is_stale` field is unchanged and still ignores columns; clients decide how to display it.
+- **API:** the card API's `is_stale` field uses the same rule: the card's time in its current column against that column's threshold.
 
 See [Card aging tint](card-history.md#card-aging-tint).
 
