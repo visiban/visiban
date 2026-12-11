@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import {
-  BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, BOARD_GRID_TRAILING_ACTION, boardGridMinWidth, boardGridTemplate,
+  BAND_MARGIN_RIGHT, BAND_MAX_WIDTH, BOARD_TRAILING_WIDTH_VAR, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, BOARD_GRID_TRAILING_ACTION, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
   startInsertGesture, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
@@ -408,8 +408,13 @@ describe('useBoardViewWidthVar (#2305)', () => {
     expect(getByTestId('scroll').style.getPropertyValue(BOARD_VIEW_WIDTH_VAR)).toBe('640px')
   })
 
-  it('caps a band at the visible width less both gutters, uncapped until published', () => {
-    expect(BAND_MAX_WIDTH).toBe('calc(var(--board-view-w, 100%) - 32px)')
+  it('caps a band at the visible width less both gutters and the trailing track, uncapped until published', () => {
+    expect(BAND_MAX_WIDTH).toBe('calc(var(--board-view-w, 100%) - 32px - var(--board-trailing-w, 0px))')
+  })
+
+  it('ends a band-wide block at the last column: right gutter plus the trailing track (#3025)', () => {
+    expect(BOARD_TRAILING_WIDTH_VAR).toBe('--board-trailing-w')
+    expect(BAND_MARGIN_RIGHT).toBe('calc(16px + var(--board-trailing-w, 0px))')
   })
 })
 

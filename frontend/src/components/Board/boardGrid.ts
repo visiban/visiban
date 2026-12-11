@@ -14,7 +14,10 @@ import { BAND_DEFAULT_COUNT, BAND_MAX_COUNT } from "../../utils/laneBand";
  * (not `column-gap`) because the separator under them is interactive: hover
  * highlights the line through every row and a click inserts a column there.
  * The 16px outer tracks are the board's gutters; the swimlane band's `mx-4`
- * spans exactly from the first to the last column because of them.
+ * spans exactly from the first to the last column because of them. An admin's
+ * grid adds one more track after the right gutter (#3025, `trailingAction`), so
+ * every band-wide block also subtracts `--board-trailing-w` on its right
+ * (`BAND_MARGIN_RIGHT`, `BAND_MAX_WIDTH`).
  */
 
 export const BOARD_GRID_GUTTER = 16;
@@ -25,6 +28,12 @@ export const BOARD_GRID_GAP = 8;
  * separator and, at a coarse pointer, the track itself is the 44px-wide touch target.
  */
 export const BOARD_GRID_TRAILING_ACTION = 44;
+/**
+ * CSS variable on `[data-testid="board-grid"]`: the trailing action track's width in px
+ * (`BOARD_GRID_TRAILING_ACTION` when it renders, else 0px). Band-wide blocks read it so they end
+ * at the last column, not over the empty trailing track below the header's button.
+ */
+export const BOARD_TRAILING_WIDTH_VAR = "--board-trailing-w";
 /** Below this board width the grid scrolls sideways inside its own box. */
 export const BOARD_GRID_MIN_WIDTH = 1240;
 /**
@@ -384,7 +393,14 @@ export function useTallestBandVar(el: HTMLElement | null, active: boolean, layou
 }
 
 /**
- * Max width of a swimlane band: the visible width less the two 16px gutters.
- * Falls back to 100% (no cap) before the variable is published.
+ * Max width of a swimlane band: the visible width less the two 16px gutters and the trailing
+ * action track (#3025; 0px when there is none). Falls back to 100% (no cap) before the view
+ * width is published.
  */
-export const BAND_MAX_WIDTH = `calc(var(${BOARD_VIEW_WIDTH_VAR}, 100%) - ${BOARD_GRID_GUTTER * 2}px)`;
+export const BAND_MAX_WIDTH = `calc(var(${BOARD_VIEW_WIDTH_VAR}, 100%) - ${BOARD_GRID_GUTTER * 2}px - var(${BOARD_TRAILING_WIDTH_VAR}, 0px))`;
+/**
+ * Right margin of a band-wide block (band, Details panel, notices, empty states): the right gutter
+ * plus the trailing action track (#3025), so it ends at the last column's right edge. Set inline,
+ * so it overrides the block's `mx-4` on the right only.
+ */
+export const BAND_MARGIN_RIGHT = `calc(${BOARD_GRID_GUTTER}px + var(${BOARD_TRAILING_WIDTH_VAR}, 0px))`;

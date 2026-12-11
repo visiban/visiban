@@ -4,7 +4,7 @@
  */
 import { Link } from "react-router-dom";
 import { emptyBoardSentence } from "./boardStateCopy";
-import { BAND_MAX_WIDTH } from "./boardGrid";
+import { BAND_MARGIN_RIGHT, BAND_MAX_WIDTH } from "./boardGrid";
 import { focusSurvivor } from "../../utils/focusSurvivor";
 
 const BLOCK = "bg-surface-hover rounded-lg animate-pulse motion-reduce:animate-none";
@@ -50,7 +50,7 @@ const SECONDARY_BTN =
 /** Empty board: renders below the column headers (zero counts), above the lanes. */
 export function BoardEmptyState({ firstColumnName, onAddCard, importHref }: EmptyProps) {
   return (
-    <div role="status" className="sticky left-4 mx-4 my-3 rounded-lg bg-canvas px-5 py-8 text-center" style={{ maxWidth: BAND_MAX_WIDTH }} data-testid="board-empty-state">
+    <div role="status" className="sticky left-4 mx-4 my-3 rounded-lg bg-canvas px-5 py-8 text-center" style={{ maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }} data-testid="board-empty-state">
       <h2 className="text-base font-semibold text-fg">No cards yet</h2>
       <p className="mt-2 mx-auto max-w-[44ch] text-sm text-fg-secondary break-words">
         {emptyBoardSentence(firstColumnName, !!onAddCard, !!importHref)}
@@ -88,7 +88,7 @@ export function BoardNoMatchState({ line, onShowAll, hiddenBarFilterCount = 0, o
 }) {
   const barHidden = hiddenBarFilterCount > 0 && onShowFilterBar !== undefined;
   return (
-    <div role="status" className="sticky left-4 mx-4 my-3 rounded-lg bg-canvas px-5 py-4 text-center" style={{ maxWidth: BAND_MAX_WIDTH }} data-testid="board-no-match">
+    <div role="status" className="sticky left-4 mx-4 my-3 rounded-lg bg-canvas px-5 py-4 text-center" style={{ maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }} data-testid="board-no-match">
       <p className="text-sm font-bold text-fg break-words">{line}</p>
       {barHidden && (
         <p className="mt-1 text-sm text-fg-secondary">

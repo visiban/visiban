@@ -57,7 +57,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, columnTrackLine, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MARGIN_RIGHT, BAND_MAX_WIDTH, BOARD_GRID_TRAILING_ACTION, BOARD_TRAILING_WIDTH_VAR, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, columnTrackLine, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -3238,7 +3238,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const valuesNotice = (
     <div role="status" data-testid="swimlane-values-notice">
       {showValuesFailed ? (
-        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }}>
           <span>Swimlane values didn't load. Cards and counts are up to date.</span>
           <button
             ref={valuesRetryRef}
@@ -3252,7 +3252,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           </button>
         </div>
       ) : showValuesUnfiltered ? (
-        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
+        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }}>
           Swimlane values that follow the filter are not shown: this board has too many cards to count only the shown ones. Clear the filter to see them. Whole-lane values still show.
         </p>
       ) : null}
@@ -5351,7 +5351,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (
-          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors}>
+          <div style={{ minWidth: gridMinWidth, [BOARD_TRAILING_WIDTH_VAR]: `${trailingAction ? BOARD_GRID_TRAILING_ACTION : 0}px` } as React.CSSProperties} data-testid="board-grid" data-track-floors={gridTrackFloors}>
           {/* Header row — sticky to the top of the scroll container */}
           <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}

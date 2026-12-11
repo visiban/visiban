@@ -24,7 +24,7 @@ import {
   type LaneSortOption,
 } from "../../utils/laneSort";
 import { CheckIcon } from "../Common/StatusIcons";
-import { BAND_MAX_WIDTH } from "./boardGrid";
+import { BAND_MARGIN_RIGHT, BAND_MAX_WIDTH } from "./boardGrid";
 
 /** Up to this many fields show as a plain list; more collapse to a searchable picker. */
 export const LANE_SORT_PLAIN_LIST_MAX = 8;
@@ -728,7 +728,7 @@ export function LaneLiveTag({ text, outlined }: { text: string; outlined?: boole
  */
 export function LaneNoValueDivider({ label }: { label: string }) {
   return (
-    <div className="sticky left-4 mx-4 mt-3 mb-1 flex items-center gap-3 text-xs font-semibold text-fg-secondary" data-testid="lane-no-value-divider" style={{ maxWidth: BAND_MAX_WIDTH }}>
+    <div className="sticky left-4 mx-4 mt-3 mb-1 flex items-center gap-3 text-xs font-semibold text-fg-secondary" data-testid="lane-no-value-divider" style={{ maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }}>
       <span className="min-w-0 break-words">{label}</span>
       <span aria-hidden="true" className="flex-1 border-t border-line" />
     </div>

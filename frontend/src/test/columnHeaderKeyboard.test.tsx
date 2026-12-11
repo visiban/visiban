@@ -532,6 +532,13 @@ describe('ColumnHeader — add column left/right (#3025)', () => {
     expect(onAddColumnAt).toHaveBeenLastCalledWith(3)
   })
 
+  it('omits both items when the column index is absent, rather than inserting at a guessed position', async () => {
+    const user = userEvent.setup()
+    renderHeader({ onAddColumnAt: vi.fn() })
+    await user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+    expect(screen.queryByRole('menuitem', { name: /Add column/ })).not.toBeInTheDocument()
+  })
+
   it('omits both items when the prop is absent', async () => {
     const user = userEvent.setup()
     renderHeader()

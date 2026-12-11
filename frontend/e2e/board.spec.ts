@@ -142,6 +142,29 @@ test.describe('board view', () => {
     await expect.poll(async () => Math.abs((await lastHeader.boundingBox())!.width - before)).toBeGreaterThan(5)
   })
 
+  // #3025: an admin's grid has a 44px trailing track after the right gutter; the band must still end
+  // at the last column, not overhang that empty track. A member has no track, and the same edge holds.
+  for (const role of ['admin', 'member'] as const) {
+    test(`the swimlane band ends at the last column's right edge for ${role === 'admin' ? 'an admin' : 'a member'} (#3025)`, async ({ page }) => {
+      if (role === 'member') {
+        await page.unroute(`**/api/v1/boards/${BOARD_FULL.id}/full/`)
+        await page.unroute(`**/api/v1/boards/${BOARD_FULL.id}/cards/`)
+        await routeBoard(page, { ...BOARD_FULL, current_user_role: 'member' as never })
+      }
+      await page.setViewportSize({ width: 1440, height: 800 })
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const band = page.getByTestId('swimlane-band').first()
+      await expect(band).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByTestId('add-column-end')).toHaveCount(role === 'admin' ? 1 : 0)
+      const lastHeader = page.getByTestId('board-header-row').getByTestId('column-name').last().locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
+      const [bandBox, headerBox] = [(await band.boundingBox())!, (await lastHeader.boundingBox())!]
+      expect(Math.abs(bandBox.x + bandBox.width - (headerBox.x + headerBox.width))).toBeLessThanOrEqual(1)
+      // And its left edge still meets the first column's.
+      const firstHeader = page.getByTestId('board-header-row').getByTestId('column-name').first().locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
+      expect(Math.abs(bandBox.x - (await firstHeader.boundingBox())!.x)).toBeLessThanOrEqual(1)
+    })
+  }
+
   test('column-header + asks which swimlane when the board has several (#2317)', async ({ page }) => {
     const mobile = { ...SWIMLANE, id: 2, uid: 'swim000002m', name: 'Mobile', position: 1, color: '#10B981' }
     await routeBoard(page, { ...BOARD_FULL, swimlanes: [SWIMLANE, mobile] })

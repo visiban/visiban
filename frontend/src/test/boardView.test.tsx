@@ -150,14 +150,15 @@ vi.mock('../components/Board/ColumnHeader', async () => {
     )
   }
   return {
-    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex = 0 }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
+    default: ({ column, collapsed, onColumnUpdated, isIntakeColumn, onAddCard, onAddColumnAt, columnIndex }: { onAddColumnAt?: (p: number) => void; columnIndex?: number; column: { id: number; name: string; is_done?: boolean }; collapsed: boolean; onColumnUpdated?: (c: unknown) => void; isIntakeColumn?: boolean; onAddCard?: (swimlaneId?: number) => void }) => {
       capturedColumnUpdated = onColumnUpdated
       return (
         <div data-testid={`col-${column.id}`} data-collapsed={String(collapsed)}>
           {column.name}
           {onAddCard && <button onClick={() => onAddCard()}>{`Header add ${column.name}`}</button>}
-          {onAddColumnAt && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
-          {onAddColumnAt && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
+          {/* As the real header: no index, no items (#3025). */}
+          {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex)}>{`Add left of ${column.name}`}</button>}
+          {onAddColumnAt && columnIndex !== undefined && <button onClick={() => onAddColumnAt(columnIndex + 1)}>{`Add right of ${column.name}`}</button>}
           {renderRealColumnModals && <SettingsToggle column={column} isIntakeColumn={isIntakeColumn} />}
         </div>
       )
@@ -2479,6 +2480,17 @@ describe('BoardView', () => {
       expect((await confirm(ctx)).indexOf(99)).toBe(1)
       await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${first.name}` }))
       expect((await confirm(ctx)).indexOf(99)).toBe(0)
+    })
+
+    it('the second column inserts at 1 (left) and 2 (right): each header gets its own index', async () => {
+      const ctx = setup()
+      const second = makeBoard().columns[1]
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add left of ${second.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(1)
+      await userEvent.setup().click(screen.getByRole('button', { name: `Add right of ${second.name}` }))
+      expect((await confirm(ctx)).indexOf(99)).toBe(2)
     })
 
     it('non-admins get neither entry point', async () => {

@@ -52,7 +52,7 @@ interface Props {
   isAdmin: boolean;
   /** #3025 — opens the add-column modal at `position` in the column order (this column's index to insert left, index + 1 for right). Admins only: the kebab offers "Add column left…/right…" when set. */
   onAddColumnAt?: (position: number) => void;
-  /** #3025 — this column's index in `board.columns`; `onAddColumnAt` receives it (left) or it plus one (right). */
+  /** #3025 — this column's index in `board.columns`; `onAddColumnAt` receives it (left) or it plus one (right). No default: without it the kebab offers neither item, never an insert at a guessed position. */
   columnIndex?: number;
   onColumnUpdated: (column: Column) => void;
   /** #1923: opens Board settings › Rules & limits › Entry requirements with this column selected. Admins only. */
@@ -93,7 +93,7 @@ interface Props {
   onOpenStalenessSetting?: () => void;
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex = 0, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -288,7 +288,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       // #1923: one editor, in Board settings (no EditColumnModal tab).
       ...(onOpenEntryRequirements ? [{ id: "entry-requirements", label: "Entry requirements…", onSelect: () => onOpenEntryRequirements(column.id) }] : []),
       // #3025: a keyboard path to insert a column next to this one (the hover separators are mouse-only).
-      ...(onAddColumnAt ? [
+      ...(onAddColumnAt && columnIndex !== undefined ? [
         { id: "add-column-left", label: "Add column left…", separatorBefore: true, onSelect: () => onAddColumnAt(columnIndex) },
         { id: "add-column-right", label: "Add column right…", onSelect: () => onAddColumnAt(columnIndex + 1) },
       ] : []),
