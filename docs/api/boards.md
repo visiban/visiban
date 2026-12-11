@@ -846,6 +846,13 @@ The response also carries the done band's rate *(added in 1.3, #2307)*:
 | `completed` | Cards whose first completion (first entry into a done column, the [throughput](../architecture/decisions.md#flow-metric-definitions) definition) falls in the same window as `entered`. A card that moves from one done column to another, or finishes again after a reopen, counts once, so this is not the sum of the done columns' `entered`. |
 | `completed_per_week` | `completed × 7 ÷ (days − 1)`, unrounded: a mean over the range, not throughput's weekly median. `null` with fewer than two whole days. |
 
+Only inside the [Overview](#flow-metric-overview-budget) with an integer `limit` *(added in 1.3, #2873)*, when `days` had to be thinned to keep the response under 1 MiB, the section also carries:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sampled` | boolean | `true`: `days` holds fewer, evenly spaced days, always including the first and last. Absent when nothing was thinned (and always absent from this endpoint's own response). |
+| `days_total` | integer | The number of days before the thinning. Present only with `sampled`. Every other figure in the section counts all of them. |
+
 <a id="flow-metric-day-cards"></a>
 Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by default), for the cards behind that day's counts instead. A later day returns `400` with `date must be a whole <zone> day before today.`, where `<zone>` is the board's `time_zone` or `UTC`:
 
@@ -1075,7 +1082,7 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 }
 ```
 
-- Each section is exactly the response its own endpoint returns for the same query string (shortened above), except that with an integer `limit` its card list can be shorter, with `sampled: true` (the 170 cap on `wip_age.samples` and the [size budget](#flow-metric-overview-budget)). `group_by` breaks down `cycle_time`, `throughput`, `wip_age` and `dwell`, and `period` buckets `throughput`; the other sections ignore both, as their endpoints do.
+- Each section is exactly the response its own endpoint returns for the same query string (shortened above), except that with an integer `limit` its card list can be shorter, with `sampled: true` (the 170 cap on `wip_age.samples` and the [size budget](#flow-metric-overview-budget)); `cumulative_flow.days` can likewise be thinned, with `sampled: true` and `days_total` on `cumulative_flow` (#2873). `group_by` breaks down `cycle_time`, `throughput`, `wip_age` and `dwell`, and `period` buckets `throughput`; the other sections ignore both, as their endpoints do.
 - The request succeeds or fails as a whole: there is no partial response.
 - `metrics/swimlanes` is not included; the Swimlanes view calls it on its own.
 
