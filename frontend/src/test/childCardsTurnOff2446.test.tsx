@@ -5,7 +5,7 @@ import { useState } from "react";
 import ChildCardsSettings from "../components/Board/ChildCardsSettings";
 import { turnOffBody } from "../components/Board/childCardsTurnOff";
 import { getChildrenSettingBlockers } from "../api/boards";
-import { announced } from "./confirmAnnouncer";
+import { announced, expectNoLiveRegionAncestor } from "./confirmAnnouncer";
 
 vi.mock("../api/boards", () => ({
   getChildrenSettingBlockers: vi.fn(),
@@ -47,6 +47,7 @@ describe("ChildCardsSettings turn-off confirm (#2446)", () => {
     expect(buttons).toEqual(["Keep it on", "Turn off"]);
     expect(screen.getByRole("button", { name: "Turn off" })).toHaveFocus();
     expect(announced()).toContain("Turn off children on Pipeline?");
+    expectNoLiveRegionAncestor(screen.getByText("Turn off children on Pipeline?"));
     expect(onUpdate).not.toHaveBeenCalled();
     // The switch stays mounted while the confirm is open.
     expect(sw).toBeInTheDocument();

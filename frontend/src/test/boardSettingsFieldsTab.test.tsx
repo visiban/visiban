@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition, User } from "../types";
 import * as boardsApi from "../api/boards";
-import { announced } from "./confirmAnnouncer";
+import { announced, expectNoLiveRegionAncestor } from "./confirmAnnouncer";
 
 vi.mock("../api/boards", () => ({
   createCustomFieldDefinition: vi.fn(),
@@ -618,6 +618,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       expect(screen.queryByText(LOCK_RE)).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: /# Number/ }));
       expect(announced()).toMatch(/^If cards already have values for this field, the save will be refused\./);
+      expectNoLiveRegionAncestor(screen.getByText(/^If cards already have values/));
       await user.click(screen.getByRole("button", { name: "Change type" }));
       await user.click(screen.getByRole("button", { name: "Save field" }));
       const reason = await screen.findByText(LOCK_RE);
