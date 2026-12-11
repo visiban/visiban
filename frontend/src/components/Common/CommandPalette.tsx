@@ -481,7 +481,7 @@ export default function CommandPalette({
 
             const entry = item.kind === "card-action" ? item.action!.entry : undefined;
             const reason = entry && !entry.enabled ? entry.reason : item.kind === "action" ? item.action!.disabledReason : undefined;
-            const disabled = reason !== undefined;
+            const disabled = (entry !== undefined && !entry.enabled) || (item.kind === "action" && item.action!.disabledReason !== undefined);
             const sublabel =
               // Each card command names its target, so the choice is explicit.
               item.kind === "card-action" && target

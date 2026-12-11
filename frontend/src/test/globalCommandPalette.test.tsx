@@ -255,13 +255,33 @@ describe("GlobalCommandPalette — page actions (#3024)", () => {
     expect(await screen.findByRole("option", { name: "New board" })).not.toHaveAttribute("aria-disabled", "true");
   });
 
-  it("drops them once the page withdraws them, and never offers them on a board", async () => {
+  it("drops them once the page withdraws them", async () => {
     publish({ id: "new-board", label: "New board", run: vi.fn() });
     renderOffBoard("/");
     openPalette();
     expect(await screen.findByRole("option", { name: "New board" })).toBeInTheDocument();
     act(() => withdraw.splice(0).forEach((fn) => fn()));
     expect(screen.queryByRole("option", { name: "New board" })).not.toBeInTheDocument();
+  });
+
+  it("never offers them on a board", async () => {
+    const { useBoard } = await import("../hooks/useBoard");
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), board: { id: 5, name: "Test Board", cards: [], columns: [], swimlanes: [], labels: [], memberships: [] } as unknown as BoardFull, getLastFullFetchAt: () => null });
+    publish({ id: "new-board", label: "New board", run: vi.fn() });
+    try {
+      render(
+        <MemoryRouter initialEntries={["/boards/5"]}>
+          <BoardProvider>
+            <GlobalCommandPalette />
+          </BoardProvider>
+        </MemoryRouter>
+      );
+      openPalette();
+      expect(screen.getByRole("option", { name: /Open board settings/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "New board" })).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(useBoard).mockImplementation(() => emptyBoardContext());
+    }
   });
 
   it("a page that publishes later keeps its actions when the earlier one unmounts", () => {

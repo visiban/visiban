@@ -16,16 +16,20 @@ test('the empty load and action error regions add no band under the greeting', a
   await expect(heading).toBeVisible()
   const gaps = await page.getByTestId('dashboard-action-error').evaluate((actionError) => {
     const column = actionError.parentElement as HTMLElement
-    const inFlow = Array.from(column.children).filter((el) => getComputedStyle(el).position !== 'absolute')
+    // Skip zero-height children too: an empty region left in the flow is itself first and flush with
+    // the top, and only the content after it shows the gap it adds.
+    const inFlow = Array.from(column.children).filter(
+      (el) => getComputedStyle(el).position !== 'absolute' && el.getBoundingClientRect().height > 0,
+    )
     return {
       first: inFlow[0].getBoundingClientRect().top - column.getBoundingClientRect().top,
       padding: parseFloat(getComputedStyle(column).paddingTop),
       regions: [actionError, actionError.previousElementSibling as Element].map((el) => getComputedStyle(el).position),
     }
   })
-  expect(gaps.regions).toEqual(['absolute', 'absolute'])
-  // The first in-flow child starts the column: nothing empty sits above it.
+  // The first visible in-flow child starts the column: no gap from an empty region sits above it.
   expect(Math.abs(gaps.first - gaps.padding)).toBeLessThanOrEqual(1)
+  expect(gaps.regions).toEqual(['absolute', 'absolute'])
 })
 
 for (const [command, dialog] of [['New board', 'New Board'], ['Import board', 'Import Board'], ['New group', 'New Group']] as const) {
