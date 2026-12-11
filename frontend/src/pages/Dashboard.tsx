@@ -29,8 +29,8 @@ import { isImeComposing } from "../utils/imeComposition";
 import { publishPageActions } from "../utils/pageActions";
 import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
-import { boardProvenanceCaption,
-  EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
+import {
+  EMPTY_COPY, boardProvenanceCaption, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
   SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
 } from "../components/Dashboard/homeModel";
@@ -86,10 +86,16 @@ function SignalsText({ board, className = "" }: { board: Board; className?: stri
 }
 
 /** Where the status came from ("set by hand"), as visible text: a tooltip or glyph is invisible on touch (#3028). */
-function ProvenanceCaption({ board, className = "" }: { board: Board; className?: string }) {
+function ProvenanceCaption({ board, className = "", separated = false }: { board: Board; className?: string; separated?: boolean }) {
   const text = boardProvenanceCaption(board);
   if (!text) return null;
-  return <span className={`text-xs ${className}`}>{text}</span>;
+  return (
+    <span className={`text-xs ${className}`}>
+      {/* Beside other stats it needs the separator SignalsText uses, or it reads as a third statistic. */}
+      {separated && <><span aria-hidden="true">· </span><span className="sr-only">, </span></>}
+      {text}
+    </span>
+  );
 }
 
 export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
@@ -628,7 +634,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-secondary">
                         <span className="tabular-nums">Cards {b.card_count}</span>
                         <SignalsText board={b} />
-                        <ProvenanceCaption board={b} />
+                        <ProvenanceCaption board={b} separated className="text-fg-tertiary" />
                       </span>
                       {openedAgo(entry.openedAt) && (
                         <span className="mt-1 block text-xs text-fg-tertiary">Opened {openedAgo(entry.openedAt)}</span>
