@@ -1,0 +1,63 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, renderHook } from "@testing-library/react";
+import StalenessPill from "../components/Board/StalenessPill";
+import { useStaleThresholdRefetch } from "../hooks/useStaleThresholdRefetch";
+import type { BoardFull, Column } from "../types";
+
+const open = () => fireEvent.click(screen.getByTestId("column-stale-pill"));
+
+describe("StalenessPill (#2918)", () => {
+  it("names a custom number, and offers admins both actions", () => {
+    const change = vi.fn();
+    const all = vi.fn();
+    render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={change} onEditAll={all} />);
+    expect(screen.getByRole("button", { name: "Review: stale after 14 days, custom" })).toHaveTextContent("Stale14d");
+    open();
+    expect(screen.getByRole("dialog", { name: "Stale after 14 days" })).toHaveTextContent("The board default is 7 days.");
+    fireEvent.click(screen.getByRole("button", { name: "Change for Review" }));
+    expect(change).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit all columns" }));
+    expect(all).toHaveBeenCalled();
+  });
+
+  it("tells a member only admins can change a never-stale column", () => {
+    render(<StalenessPill columnName="Parked" days={null} boardDays={7} isAdmin={false} />);
+    open();
+    expect(screen.getByRole("dialog", { name: "Never goes stale" })).toHaveTextContent("Only board admins can change this.");
+    expect(screen.queryByRole("button", { name: /Change for/ })).not.toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+const column = (over: Partial<Column>) => ({ id: 1, is_done: false, never_stale: false, staleness_threshold_days: null, ...over }) as Column;
+const board = (columns: Column[], days = 7, id = 1) => ({ id, columns, staleness_threshold_days: days }) as BoardFull;
+
+describe("useStaleThresholdRefetch (#2918)", () => {
+  const run = (first: BoardFull | null, next: BoardFull | null) => {
+    const reload = vi.fn();
+    const hook = renderHook(({ b }) => useStaleThresholdRefetch(b, reload), { initialProps: { b: first } });
+    hook.rerender({ b: next });
+    return reload;
+  };
+
+  it.each([
+    ["a column's days", board([column({})]), board([column({ staleness_threshold_days: 14 })])],
+    ["never stale", board([column({})]), board([column({ never_stale: true })])],
+    ["done", board([column({})]), board([column({ is_done: true })])],
+    ["the board default", board([column({})]), board([column({})], 10)],
+  ])("refetches when %s changes", (_name, a, b) => {
+    expect(run(a, b)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["nothing effective changed", board([column({ staleness_threshold_days: 14 })]), board([column({ staleness_threshold_days: 14 })], 10)],
+    ["a column was added", board([column({})]), board([column({}), column({ id: 2 })])],
+    ["the board switched", board([column({})]), board([column({ never_stale: true })], 7, 2)],
+    ["there was no board", null, board([column({})])],
+  ])("does not refetch when %s", (_name, a, b) => {
+    expect(run(a, b)).not.toHaveBeenCalled();
+  });
+});

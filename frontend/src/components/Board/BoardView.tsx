@@ -54,6 +54,7 @@ import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../.
 import PolicyConfirmModal from "./PolicyConfirmModal";
 import { useBoardContext } from "../../contexts/BoardContext";
 import ColumnHeader from "./ColumnHeader";
+import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
 import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
@@ -554,6 +555,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // Re-fetch board state when the user returns to a backgrounded tab.
   useBoardResync(silentReload);
+  // #2913: a changed threshold changes the server's `is_stale`.
+  useStaleThresholdRefetch(board, silentReload);
 
   // The member add/update response and events omit the site-admin flag unless
   // a site admin made the change (#1706), so a viewer who sees the lock (board
@@ -1781,6 +1784,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const openCommitmentSetting = useCallback(() => {
     setSettingsInitialTab("rules");
     setSettingsInitialSetting("Cycle time starts at");
+    setShowSettings(true);
+  }, []);
+  // #2913: "Edit all columns" and the heatmap's "Edit column thresholds".
+  const openStalenessSetting = useCallback(() => {
+    setSettingsInitialTab("rules");
+    setSettingsInitialSetting("Stale card threshold");
     setShowSettings(true);
   }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
@@ -5358,6 +5367,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isCommitmentPoint={col.id === commitmentColumnId}
                     commitmentInProgress={commitmentInProgress ?? 0}
                     onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
+                    boardStalenessDays={board.staleness_threshold_days ?? 14}
+                    onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}

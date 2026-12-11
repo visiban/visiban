@@ -19,6 +19,7 @@ import { columnStatSentence, columnTooltipLines } from "../../utils/columnToolti
 import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
+import StalenessPill from "./StalenessPill";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
@@ -81,9 +82,13 @@ interface Props {
   commitmentInProgress?: number;
   /** #2931 — opens Board settings › Rules & limits with "Cycle time starts at" highlighted. Admins only (`isAdmin && !demoMode`). */
   onOpenCommitmentSetting?: () => void;
+  /** #2913: the board default, named in the stale-threshold popover. Omitted: no pill. */
+  boardStalenessDays?: number;
+  /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
+  onOpenStalenessSetting?: () => void;
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -446,7 +451,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
         // #2926 — always compact: it fills the fixed-height header row (36px, 56px with a sub-column line),
         // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
-        className="relative min-w-0 box-border px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
+        className="relative min-w-0 box-border [container-type:inline-size] px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
         data-no-pan
         onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
       >
@@ -581,6 +586,16 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
+          {boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
+            <StalenessPill
+              columnName={column.name}
+              days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
+              boardDays={boardStalenessDays}
+              isAdmin={isAdmin}
+              onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
+              onEditAll={onOpenStalenessSetting}
+            />
+          )}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 [@media(pointer:coarse)]:shrink [@media(pointer:coarse)]:min-w-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
