@@ -26,8 +26,8 @@ import datetime
 import re
 
 from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
-from django.db.models.functions import Coalesce
-from django.db.models.lookups import GreaterThan, LessThan
+from django.db.models.functions import Coalesce, Greatest
+from django.db.models.lookups import LessThan
 
 # ``staleness_source`` values. Part of the public API and frozen at GA
 # (#2913 AC-5): add values, never rename or remove one.
@@ -35,6 +35,8 @@ SOURCE_DONE = "done"
 SOURCE_NEVER = "never"
 SOURCE_COLUMN = "column"
 SOURCE_BOARD = "board"
+# Older than any stored timestamp: stands in for "no release" in the SQL twin.
+_NO_RELEASE_FLOOR = datetime.datetime(1900, 1, 1, tzinfo=datetime.timezone.utc)
 STALENESS_SOURCES = (SOURCE_BOARD, SOURCE_COLUMN, SOURCE_NEVER, SOURCE_DONE)
 
 
@@ -149,16 +151,19 @@ def stale_age_start_expression():
     """SQL twin of :func:`stale_age_start`.
 
     Reads the ``_column_entered_at``, ``_last_moved_at``, ``_planned_active``
-    and ``_planned_released_at`` annotations. Each reference to
-    ``_column_entered_at`` re-inlines its correlated subquery, so this is for
-    filters and counts only (board health, the stale digest); the board and
-    share payloads compute ``is_stale`` in Python from the row's annotations.
+    and ``_planned_released_at`` annotations. Django inlines an annotation's
+    correlated subquery at every reference, so ``_column_entered_at`` is
+    referenced exactly once: "the later of base and the release" is a
+    ``GREATEST`` against a floor that any real timestamp beats, not a
+    ``CASE`` that repeats the base in its condition and its result (#2917).
     """
     base = Coalesce(F("_column_entered_at"), F("_last_moved_at"), F("created_at"), output_field=DateTimeField())
+    release_or_floor = Coalesce(
+        F("_planned_released_at"), Value(_NO_RELEASE_FLOOR, output_field=DateTimeField()), output_field=DateTimeField()
+    )
     return Case(
         When(_planned_active=True, then=Value(None, output_field=DateTimeField())),
-        When(GreaterThan(F("_planned_released_at"), base), then=F("_planned_released_at")),
-        default=base,
+        default=Greatest(base, release_or_floor, output_field=DateTimeField()),
         output_field=DateTimeField(),
     )
 

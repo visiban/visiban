@@ -152,6 +152,20 @@ class ClockTests(_Fixture, TestCase):
         # Doing 5d, Todo 20d, Done 9d (board value), no history 4d, the swimlane move.
         self.assertEqual(sum(sql[c.pk] for c in cards), 5)
 
+    def test_is_stale_sql_inlines_the_visit_subquery_once(self):
+        # Django inlines an annotation's correlated subquery at each reference;
+        # the stale clock must add exactly one copy of it, not two (#2917).
+        from boards.serializers import _annotate_column_entered_at, _annotate_last_move, _annotate_planned_clock
+
+        rule = StaleRule.for_board(self.board, timezone.now())
+        marker = 'FROM "card_movements" V0'
+        base = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(Card.objects.all())))
+        one_copy = str(_annotate_column_entered_at(Card.objects.all()).query).count(marker)
+        before = str(base.query).count(marker)
+        after = str(_annotate_is_stale(Card.objects.all(), rule).query).count(marker)
+        self.assertGreater(one_copy, 0)
+        self.assertEqual(after - before, one_copy)
+
 
 class ConsumerTests(_Fixture, TestCase):
     """AC-4: every backend consumer reads the column and the clock."""
@@ -277,6 +291,19 @@ class SettingChangesEndpointTests(_Fixture, TestCase):
     def test_member_403_non_member_404(self):
         self.assertEqual(self.as_user("member").get(self.url, {"group": "staleness"}).status_code, 403)
         self.assertEqual(self.as_user(None).get(self.url, {"group": "staleness"}).status_code, 404)
+
+    def test_viewer_403(self):
+        self.assertEqual(self.as_user("viewer").get(self.url, {"group": "staleness"}).status_code, 403)
+
+    def test_anonymous_401(self):
+        self.assertEqual(APIClient().get(self.url, {"group": "staleness"}).status_code, 401)
+
+    def test_site_admin_non_member_reads(self):
+        admin = User.objects.create_user(username="u-site-admin", password="x", can_access_all_content=True)
+        client = APIClient()
+        client.force_authenticate(admin)
+        res = client.get(self.url, {"group": "staleness"})
+        self.assertEqual(res.status_code, 200, res.content)
 
     def test_group_is_required_and_checked(self):
         self.assertEqual(self.client.get(self.url).status_code, 400)

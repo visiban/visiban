@@ -3793,9 +3793,9 @@ def _annotate_is_stale(qs, rule):
     column gives its cutoff, and the age starts at the card's entry into its
     current column (AC-3, :func:`~boards.services.staleness.stale_age_start`).
     Only where the database must filter or count (board health, the stale
-    digest): the expression references ``_column_entered_at`` more than once,
-    which re-inlines its correlated subquery, so the board and share payloads
-    compute ``is_stale`` in Python instead (:func:`_row_is_stale`).
+    digest): the board and share payloads compute ``is_stale`` in Python
+    instead (:func:`_row_is_stale`). The expression references the
+    ``_column_entered_at`` subquery once (#2917).
 
     The API's ``is_stale`` deliberately ignores ``column.is_done`` (#1845):
     build the rule with ``skip_done=False`` for it. The digest, health and

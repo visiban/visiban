@@ -55,7 +55,7 @@ class Command(BaseCommand):
         # owner_id and group_id.
         board_qs = Board.objects.only(
             "id", "name", "owner_id", "group_id", "staleness_threshold_days"
-        ).order_by("pk")
+        ).prefetch_related("columns").order_by("pk")
 
         def iter_boards():
             last_pk = 0
