@@ -19,6 +19,12 @@ import { BAND_DEFAULT_COUNT, BAND_MAX_COUNT } from "../../utils/laneBand";
 
 export const BOARD_GRID_GUTTER = 16;
 export const BOARD_GRID_GAP = 8;
+/**
+ * The optional trailing track after the last 16px gutter (#3025): a fixed 44px that holds the
+ * header row's "Add column" button as a normal grid item, so the button never overlaps the last
+ * separator and, at a coarse pointer, the track itself is the 44px-wide touch target.
+ */
+export const BOARD_GRID_TRAILING_ACTION = 44;
 /** Below this board width the grid scrolls sideways inside its own box. */
 export const BOARD_GRID_MIN_WIDTH = 1240;
 /**
@@ -103,13 +109,14 @@ export function trackFloor(track: BoardTrack): number {
 }
 
 /** `grid-template-columns` for the header row, lane rows and row separators. */
-export function boardGridTemplate(tracks: readonly BoardTrack[]): string {
+export function boardGridTemplate(tracks: readonly BoardTrack[], opts: { trailingAction?: boolean } = {}): string {
   if (tracks.length === 0) return `${BOARD_GRID_GUTTER}px`;
   const parts: string[] = [`${BOARD_GRID_GUTTER}px`];
   tracks.forEach((t, i) => {
     parts.push(trackSize(t));
     parts.push(`${i === tracks.length - 1 ? BOARD_GRID_GUTTER : BOARD_GRID_GAP}px`);
   });
+  if (opts.trailingAction) parts.push(`${BOARD_GRID_TRAILING_ACTION}px`);
   return parts.join(" ");
 }
 
@@ -124,9 +131,9 @@ export function boardGridTemplate(tracks: readonly BoardTrack[]): string {
  * `frSpace = sum(fr) * max(floor / fr)`. Every other track then renders above
  * its floor. For an unresized board of plain columns this is `160 * n`, as before.
  */
-export function boardGridMinWidth(tracks: readonly BoardTrack[]): number {
+export function boardGridMinWidth(tracks: readonly BoardTrack[], opts: { trailingAction?: boolean } = {}): number {
   if (tracks.length === 0) return BOARD_GRID_MIN_WIDTH;
-  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (tracks.length - 1);
+  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (tracks.length - 1) + (opts.trailingAction ? BOARD_GRID_TRAILING_ACTION : 0);
   let frSum = 0;
   let floorPerFr = 0;
   for (const t of tracks) {

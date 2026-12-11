@@ -57,7 +57,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, columnTrackLine, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -881,6 +881,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => !!boardRef.current?.cards.some((c) => c.parent),
     [],
   );
+  const handleAddColumnAt = useCallback((pos: number) => { setInsertPosition(pos); setShowAddColumn(true); }, []);
   const handleColumnUpdated = useCallback((column: Column) => {
     const wasDone = boardRef.current?.columns.find((c) => c.id === column.id)?.is_done;
     onColumnUpdated(column);
@@ -3735,7 +3736,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
   );
-  const gridTemplate = useMemo(() => boardGridTemplate(gridTracks), [gridTracks]);
+  // #3025 — admins get one extra fixed track after the last gutter for the header's "Add column" button.
+  const trailingAction = isAdmin && board.columns.length > 0;
+  const gridTemplate = useMemo(() => boardGridTemplate(gridTracks, { trailingAction }), [gridTracks, trailingAction]);
   // #2931 — the commitment point's edge bar sits in the separator LEFT of the commitment column,
   // whose index in the full column list is also that separator's index (0 = the outer gutter, so
   // the first column needs no special case). Resolved from the FULL `board.columns`, so a stale uid
@@ -3756,7 +3759,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => inProgressCount(board.columns, board.cards, board.commitment_column_uid),
     [board.columns, board.cards, board.commitment_column_uid],
   );
-  const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks), [gridTracks]);
+  const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks, { trailingAction }), [gridTracks, trailingAction]);
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
@@ -5377,7 +5380,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     customFieldSets={board.custom_field_sets}
                     isAdmin={isAdmin}
                     columnIndex={idx}
-                    onAddColumnAt={isAdmin ? (pos) => { setInsertPosition(pos); setShowAddColumn(true); } : undefined}
+                    onAddColumnAt={isAdmin ? handleAddColumnAt : undefined}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     isCommitmentPoint={col.id === commitmentColumnId}
@@ -5417,19 +5420,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
             {activeColumn && altHeldDuringColumnDrag && <ColumnTrashZone />}
 
-            {/* #3025 — the always-visible, focusable "add at end" control. It sits in the 16px trailing gutter
-                (absolutely positioned) so it adds no grid track and every lane keeps the same template. */}
-            {isAdmin && board.columns.length > 0 && (
-              <button
-                type="button"
-                data-testid="add-column-end"
-                aria-label="Add column"
-                title="Add column"
-                onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
-                className="absolute right-0 top-1/2 -translate-y-1/2 z-[3] w-4 h-6 flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis before:absolute before:-inset-x-1 before:-inset-y-0.5 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:-inset-x-3"
-              >
-                <span aria-hidden="true">+</span>
-              </button>
+            {/* #3025 — the always-visible, focusable "add at end" control. It is a normal grid item in the
+                trailing action track (after the last 16px separator), so it never covers a separator. */}
+            {trailingAction && (
+              <div className="flex items-center justify-center" style={{ gridColumn: columnTrackLine(board.columns.length) }}>
+                <button
+                  type="button"
+                  data-testid="add-column-end"
+                  aria-label="Add column"
+                  title="Add column"
+                  onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
+                  className="w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-full flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+                >
+                  <span aria-hidden="true">+</span>
+                </button>
+              </div>
             )}
           </div>
 

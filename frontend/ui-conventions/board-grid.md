@@ -486,6 +486,6 @@ The Board tab's Matrix layout (`DimensionMatrixView`, `DimensionMatrixPeek`, rul
 
 ## Add-column entry points (#3025)
 
-- The always-visible add control in the header row's 16px trailing gutter is one real `<button>` (admin only, `aria-label="Add column"`). It adds no grid track: it is absolutely positioned in the gutter so every lane keeps the same template.
-- A control in a 16px gutter extends its hit area (24px minimum, 44px at a coarse pointer) with a `before:` pseudo-element, never by widening the track, and its focus ring is `ring-inset` so the scroll box does not clip it.
+- The always-visible add control is one real `<button>` (admin only, `aria-label="Add column"`) in its own trailing grid track: `boardGridTemplate(tracks, { trailingAction: true })` appends one fixed `BOARD_GRID_TRAILING_ACTION` (44px) track after the last 16px gutter, and `boardGridMinWidth` adds it too. Header, lanes and row separators share that template, so they stay aligned; the track is empty below the header.
+- The button is a normal grid item, never absolutely positioned and never given an overflowing `before:` hit area: it must not cover the last column separator (resize drag, hover "+", #1990) or the last header (#2095, #2713). The track itself supplies the 44px coarse-pointer width.
 - The column kebab (admins) ends its edit group with "Add column left…" / "Add column right…" (separator before the pair, Delete keeps its own separator).

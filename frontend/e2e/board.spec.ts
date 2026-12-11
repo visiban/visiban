@@ -66,20 +66,80 @@ test.describe('board view', () => {
     await expect(page.getByText('New task').first()).toBeVisible({ timeout: 5_000 })
   })
 
-  test('an admin can open Add column from the header button and the column menu (#3025)', async ({ page }) => {
-    await page.goto(`/boards/${BOARD_FULL.id}`)
+  test('an admin adds a second column from the header button and from the column menu (#3025)', async ({ page }) => {
+    // A blank-template-style board: exactly one column.
+    const one = { ...BOARD_FULL, columns: [COLUMN_TODO], cards: [] }
+    await routeBoard(page, one)
+    let server = [COLUMN_TODO]
+    let nextId = 50
+    await page.route(`**/api/v1/boards/${one.id}/columns/`, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const name = JSON.parse(route.request().postData() ?? '{}').name as string
+      const col = { ...COLUMN_TODO, id: nextId, uid: `col00000${nextId}x`, name, position: server.length, wip_limit: null }
+      nextId += 1
+      server = [...server, col]
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(col) })
+    })
+    await page.route(`**/api/v1/boards/${one.id}/columns/reorder/`, async (route) => {
+      const order = JSON.parse(route.request().postData() ?? '{}').order as number[]
+      server = order.map((id, position) => ({ ...server.find((c) => c.id === id)!, position }))
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(server) })
+    })
+    const names = async () =>
+      (await page.getByRole('button', { name: /^Actions for column / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace(/^Actions for column "|"$/g, ''))))
+
+    await page.goto(`/boards/${one.id}`)
     const add = page.getByRole('button', { name: 'Add column', exact: true })
     await expect(add).toBeVisible({ timeout: 10_000 })
+    await expect.poll(names).toEqual([COLUMN_TODO.name])
     await add.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toBeHidden()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
+    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Review'])
+
     // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
     await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Add column right…' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await dialog.getByPlaceholder('e.g. In Progress').fill('Doing')
+    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    // Inserted right of "To Do", ahead of "Review".
+    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing', 'Review'])
+  })
+
+  // #3025: the add button lives in its own trailing track, so it never covers the last separator.
+  test('the Add column button leaves the last separator whole: it resizes, shows its +, and wins hit-testing (#3025, #1990)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const headerRow = page.getByTestId('board-header-row')
+    await expect(headerRow).toBeVisible({ timeout: 10_000 })
+    const seps = headerRow.getByTestId('column-separator')
+    const last = seps.last()
+    const lastBox = (await last.boundingBox())!
+    const cx = lastBox.x + lastBox.width / 2
+    const cy = lastBox.y + lastBox.height / 2
+    const btnBox = (await page.getByTestId('add-column-end').boundingBox())!
+    expect(btnBox.x).toBeGreaterThanOrEqual(lastBox.x + lastBox.width - 1)
+    expect(await last.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x as number, y as number)), [cx, cy])).toBe(true)
+
+    // Hover shows the "+".
+    await page.mouse.move(cx, cy)
+    await expect(last.getByText('+')).toBeVisible()
+
+    // Dragging it resizes the last column.
+    const lastHeader = page.getByRole('button', { name: `Actions for column "${COLUMN_DONE.name}"` }).locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
+    const before = (await lastHeader.boundingBox())!.width
+    await page.mouse.down()
+    await page.mouse.move(cx + 30, cy, { steps: 4 })
+    await page.mouse.move(cx + 60, cy, { steps: 4 })
+    await page.mouse.up()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(async () => Math.abs((await lastHeader.boundingBox())!.width - before)).toBeGreaterThan(5)
   })
 
   test('column-header + asks which swimlane when the board has several (#2317)', async ({ page }) => {

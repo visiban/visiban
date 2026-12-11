@@ -1043,7 +1043,7 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     const header = screen.getByTestId('board-header-row')
     const tpl = header.style.gridTemplateColumns
-    expect(tpl).toMatch(/^16px minmax\(0, 1fr\)( 8px minmax\(0, 1fr\))* 16px$/)
+    expect(tpl).toMatch(/^16px minmax\(0, 1fr\)( 8px minmax\(0, 1fr\))* 16px( 44px)?$/)
     const lanes = document.querySelectorAll('[data-grid-template]')
     expect(lanes.length).toBeGreaterThan(0)
     lanes.forEach((lane) => expect(lane.getAttribute('data-grid-template')).toBe(tpl))
@@ -5832,7 +5832,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ columns: cols, cards: [reviewCard(1, 0)] as never }) })
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     const tpl = screen.getByTestId('board-header-row').style.gridTemplateColumns
-    expect(tpl).toBe('16px minmax(0, 1fr) 8px minmax(0, 4fr) 8px minmax(0, 1fr) 16px')
+    expect(tpl).toBe('16px minmax(0, 1fr) 8px minmax(0, 4fr) 8px minmax(0, 1fr) 16px 44px')
     document.querySelectorAll('[data-grid-template]').forEach((lane) => expect(lane.getAttribute('data-grid-template')).toBe(tpl))
   })
 
