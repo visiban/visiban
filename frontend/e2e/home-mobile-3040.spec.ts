@@ -70,8 +70,9 @@ function controls(page: Page, width: number): Record<string, Locator> {
     overflow: row.getByRole('button', { name: /^More actions for/ }),
     boardName: row.getByRole('button', { name: /^Platform operations board/ }),
   }
+  // Below 640 New board is the floating button, outside the header.
+  found.newBoard = (width >= 640 ? banner : page).getByRole('button', { name: 'New board', exact: true })
   if (width >= 640) {
-    found.newBoard = banner.getByRole('button', { name: 'New board' })
     found.star = row.getByRole('button', { name: /^(Star|Unstar) / })
     found.filterPill = page.getByRole('button', { name: /^All \d+$/ })
   }
