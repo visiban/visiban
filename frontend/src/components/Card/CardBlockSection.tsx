@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useToast } from "../../contexts/useToast";
 import { blockCard, getCardBlocks, unblockCard } from "../../api/cards";
@@ -253,9 +254,7 @@ export default function CardBlockSection({
           className="bg-danger/10 border border-danger/60 text-danger-on-tint rounded px-3 py-2 flex flex-col gap-1 outline-none focus:ring-2 focus:ring-danger-emphasis"
         >
           <div className="flex items-start gap-2">
-            <svg className="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
-            </svg>
+            <BlockedFilledIcon className="mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">
                 Blocked for {formatBlockedDuration(blockedElapsedMs(card.blocked_at as string, now), 2)}

@@ -67,19 +67,20 @@ function walk(dir: string, out: string[] = []): string[] {
 // U+26A0 (9888), U+26D4 (9940), U+2713 (10003), plus the literal ℹ and 🔒 (#2998), written as the character itself or as a JS escape
 // (`\u26A0`, `\u{26D4}`), an HTML entity (`&#x26A0;`, `&#9940;`, `&check;`) or a `fromCharCode`/`fromCodePoint` call.
 const GLYPH_RE =
-  /[⛔⚠✓ℹ]|🔒|\\u\{?0*(?:26a0|26d4|2713|2139|1f512)\}?|&#x0*(?:26a0|26d4|2713|2139|1f512);?|&#0*(?:9888|9940|10003|8505|128274);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713|2139|1f512)|9888|9940|10003|8505|128274)\b/i
+  /[⛔⚠✓ℹⓘ]|🔒|\\u\{?0*(?:26a0|26d4|2713|2139|24d8|1f512)\}?|&#x0*(?:26a0|26d4|2713|2139|24d8|1f512);?|&#0*(?:9888|9940|10003|8505|9432|128274);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713|2139|24d8|1f512)|9888|9940|10003|8505|9432|128274)\b/i
 
 describe('the glyph matcher', () => {
   it.each([
     '⛔', '⚠', '✓', 'ℹ', '🔒', '"\\u26A0"', '"\\u{26D4}"', '"\\u2713"', '&#x26A0;', '&#X2713;', '&#9888;', '&#10003;', '&#9940;',
     '&check;', 'String.fromCharCode(0x2713)', 'String.fromCodePoint(0x26D4)', 'String.fromCharCode(9888)',
     '"\\u2139"', '"\\u{1F512}"', '&#x2139;', '&#8505;', '&#x1F512;', '&#128274;', 'String.fromCharCode(0x2139)', 'String.fromCodePoint(0x1F512)', 'String.fromCodePoint(128274)', 'String.fromCharCode(8505)',
+    'ⓘ', '"\\u24D8"', '&#x24D8;', '&#9432;', 'String.fromCharCode(0x24D8)',
   ])('catches %s', (sample) => {
     expect(GLYPH_RE.test(sample)).toBe(true)
   })
 
   it('leaves ordinary text and other code points alone', () => {
-    for (const ok of ['📅', '🔓', 'Checklist 3/7', '&#x41;', '&amp;', '\\u0041', 'String.fromCharCode(65)', '&#99999;', '\\u2138', '&#8504;', '&#x1F513;', 'String.fromCodePoint(128275)']) expect(GLYPH_RE.test(ok)).toBe(false)
+    for (const ok of ['📅', '🔓', 'Checklist 3/7', '&#x41;', '&amp;', '\\u0041', 'String.fromCharCode(65)', '&#99999;', '\\u2138', '&#8504;', '&#x1F513;', 'String.fromCodePoint(128275)', '&#9431;', '&#x24d7;']) expect(GLYPH_RE.test(ok)).toBe(false)
   })
 })
 
@@ -116,5 +117,20 @@ describe('no bespoke warning triangle outside StatusIcons (#2997)', () => {
     const { container } = render(<><WarningIcon size={12} /><BlockedIcon size={12} /><BlockedFilledIcon size={12} /></>)
     expect(container.querySelectorAll('svg[data-status-icon]')).toHaveLength(3)
     expect(container.querySelector('[data-status-icon="blocked-filled"] circle')).toHaveAttribute('fill', 'currentColor')
+  })
+})
+
+// #3021: the card-blocked filled circle (card face, detail banner, filter), the matrix padlock, the webhook info mark and the
+// settings "ⓘ" were folded onto StatusIcons; a new hand-drawn copy of the filled-circle path or a local LockIcon fails here.
+describe('no bespoke blocked circle or lock outside StatusIcons (#3021)', () => {
+  it('draws them only through the shared components', () => {
+    const offenders: string[] = []
+    for (const file of walk('src')) {
+      if (file === 'src/components/Common/StatusIcons.tsx') continue
+      const src = readFileSync(file, 'utf8')
+      if (src.includes('M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z')) offenders.push(`${file}: bespoke filled blocked circle`)
+      if (/(?:function|const) LockIcon\b/.test(src)) offenders.push(`${file}: local LockIcon`)
+    }
+    expect(offenders).toEqual([])
   })
 })

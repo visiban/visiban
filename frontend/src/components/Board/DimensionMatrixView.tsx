@@ -11,7 +11,7 @@ import {
   showingText, sortParam, toggleSeg, type MatrixGroup, type MatrixQuery,
 } from "../../utils/dimensionMatrix";
 import DimensionMatrixPeek, { PEEK_WIDTH_PX } from "./DimensionMatrixPeek";
-import { WarningIcon } from "../Common/StatusIcons";
+import { LockIcon, WarningIcon } from "../Common/StatusIcons";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
@@ -633,7 +633,7 @@ const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, thresho
       <p className={`flex items-center gap-1.5 text-sm flex-wrap ${cell.resolution === "open" ? "font-semibold text-fg" : muted ? "text-fg-muted" : "text-fg-secondary"}`}>
         <ResolutionMark res={cell.resolution} />
         <span className="min-w-0 break-words">{cellStateName(cell)}</span>
-        {lock && <LockIcon />}
+        {lock && <MatrixLock />}
       </p>
       <p className="text-xs flex items-center gap-2 mt-0.5">
         {cell.lane_rule ? (
@@ -663,12 +663,8 @@ function ResolutionMark({ res }: { res: DimensionMatrixResolution }) {
   return <span aria-hidden="true" className="w-3 h-3 shrink-0 rounded-full border-2 border-fg" />;
 }
 
-function LockIcon() {
-  return (
-    <svg aria-hidden="true" data-testid="matrix-lock" viewBox="0 0 16 16" className="w-3 h-3 shrink-0 text-fg-secondary" fill="currentColor">
-      <path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z" />
-    </svg>
-  );
+function MatrixLock() {
+  return <span data-testid="matrix-lock" className="inline-flex text-fg-secondary"><LockIcon size={12} /></span>;
 }
 
 function ClockIcon() {
@@ -689,7 +685,7 @@ function MatrixKey() {
       <span className={item}><ResolutionMark res="not_applicable" />Not applicable</span>
       <span className={item}><ResolutionMark res="not_set" />Not set</span>
       <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
-      <span className={item}><LockIcon />Required to enter the next column</span>
+      <span className={item}><MatrixLock />Required to enter the next column</span>
       <span className={item}>Unassigned: no plan owner</span>
     </div>
   );
