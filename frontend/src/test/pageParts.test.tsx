@@ -244,6 +244,14 @@ describe("SaveBar and InlineConfirm", () => {
     expect(ref.current?.tagName).toBe("H2");
   });
 
+  it("InlineConfirm is no live region: the question is announced by useConfirmAnnouncement only (#2232)", () => {
+    render(<InlineConfirm message="Revoke this link?" actionLabel="Revoke link" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    const box = screen.getByRole("group", { name: "Revoke link" });
+    expect(box.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(box.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(box.hasAttribute("role") && box.getAttribute("role") !== "group").toBe(false);
+  });
+
   it("InlineConfirm holds the sentence, Cancel (Quiet) and the Danger action", () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
