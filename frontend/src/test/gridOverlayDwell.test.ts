@@ -37,7 +37,7 @@ function makeCard(column: number, swimlane: number, days: number | null | undefi
 }
 
 function ctx(cards: Card[], overrides: Partial<GridOverlayContext> = {}): GridOverlayContext {
-  return { columns: [makeColumn(1), makeColumn(2)], swimlanes: [makeSwimlane(1), makeSwimlane(2)], cards, isFiltered: false, now: NOW, ...overrides }
+  return { columns: [makeColumn(1), makeColumn(2)], swimlanes: [makeSwimlane(1), makeSwimlane(2)], cards, isFiltered: false, now: NOW, staleness: { boardDays: 4 }, ...overrides }
 }
 
 const KEY = cellKey(1, 1)
@@ -62,7 +62,7 @@ describe('dwellOverlay', () => {
 
   it('reports the median in days, resisting an outlier as a mean would not', () => {
     const cells = dwellOverlay.compute(ctx([makeCard(1, 1, 2), makeCard(1, 1, 3), makeCard(1, 1, 300)]))
-    expect(cells.get(KEY)).toEqual({ value: 3, label: 'median dwell 3.0 days' })
+    expect(cells.get(KEY)).toMatchObject({ value: 3, label: 'median dwell 3.0 days' })
   })
 
   it('keeps cells apart: columns and swimlanes each have their own median', () => {
@@ -92,7 +92,7 @@ describe('dwellOverlay', () => {
 
   it('says so when a card in the cell could not be measured', () => {
     const cells = dwellOverlay.compute(ctx([makeCard(1, 1, 2), makeCard(1, 1, null)]))
-    expect(cells.get(KEY)).toEqual({ value: 2, label: 'median dwell 2.0 days, 1 of 2 cards measured' })
+    expect(cells.get(KEY)).toMatchObject({ value: 2, label: 'median dwell 2.0 days, 1 of 2 cards measured' })
   })
 
   it('says "matching cards" while a filter is active', () => {
@@ -169,8 +169,8 @@ describe('dwell through the slot', () => {
   const state = (cards: Card[], overrides: Partial<GridOverlayContext> = {}) =>
     buildGridOverlayState(dwellOverlay, ctx(cards, overrides))!
 
-  it('gives the hottest cell the strongest tint, stepping by fixed days', () => {
-    const s = state([makeCard(1, 1, 0.5), makeCard(2, 1, 2), makeCard(1, 2, 4), makeCard(2, 2, 12)])
+  it('gives the hottest cell the strongest tint, stepping by share of the threshold', () => {
+    const s = state([makeCard(1, 1, 0.5), makeCard(2, 1, 1.5), makeCard(1, 2, 3), makeCard(2, 2, 12)])
     expect(s.cells.get(cellKey(1, 1))!.encoding.tintClass).toBe('')
     expect(s.cells.get(cellKey(2, 1))!.encoding.tintClass).toBe('bg-primary-emphasis/10')
     expect(s.cells.get(cellKey(1, 2))!.encoding.tintClass).toBe('bg-primary-emphasis/20')
@@ -180,12 +180,18 @@ describe('dwell through the slot', () => {
   it.each([
     [0.96, '1.0d', 1],
     [2.96, '3.0d', 2],
-    [4.94, '4.9d', 2],
+    [4.94, '4.9d', 3],
     [7.96, '8.0d', 4],
   ])('steps %s days by the number it shows: %s is level %s', (days, display, level) => {
     const cell = state([makeCard(1, 1, days)]).cells.get(KEY)!
     expect(cell.display).toBe(display)
     expect(cell.encoding.level).toBe(level)
+  })
+
+  it('tints nothing without the board settings or in a never-stale column (#2918)', () => {
+    expect(state([makeCard(1, 1, 40)], { staleness: undefined }).cells.get(KEY)!.encoding.level).toBe(0)
+    const never = { ...makeColumn(1), effective_staleness_threshold_days: null }
+    expect(state([makeCard(1, 1, 40)], { columns: [never] }).cells.get(KEY)!.encoding.level).toBe(0)
   })
 
   it('hands the legend its note', () => {

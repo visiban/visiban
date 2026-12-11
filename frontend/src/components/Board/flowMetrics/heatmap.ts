@@ -101,6 +101,11 @@ export interface AnalyticsData {
   stalled_threshold_days: number;
   staleness_threshold_days: number;
   stale_warning_pct: number;
+  /** Column name to its effective stale threshold in days, `null` for a done or never-stale column (#2913). */
+  column_stale_threshold_days?: Record<string, number | null>;
+  /** Threshold changes inside the range for the board default and visible columns, newest first, at most 3 (#2913). */
+  threshold_changes?: ThresholdChange[];
+  threshold_changes_total?: number;
   /** Additive (#1149); absent from a server that predates it. */
   blocked?: BlockedSummary;
   /**
@@ -119,6 +124,38 @@ export interface AnalyticsData {
   sub_column_medians_truncated?: boolean;
   /** Only with `limit` (#2833): how many rows keep their sub-column medians. */
   sub_column_medians_row_limit?: number;
+}
+
+export interface ThresholdChange {
+  /** Null for the board default. */
+  column_name: string | null;
+  changed_at: string;
+  /** `""` board default, `"14"`, `"never"` or `"never:14"`. */
+  old_value: string;
+  new_value: string;
+}
+
+/** The threshold a column's cells are colored against; `null` means no color. Without the per-column map (older server) it is the board's. */
+export function columnThreshold(data: AnalyticsData, column: string): number | null {
+  const map = data.column_stale_threshold_days;
+  return map && column in map ? map[column] : data.staleness_threshold_days;
+}
+
+function thresholdValueWords(value: string): string {
+  if (value === "") return "board default";
+  return value.startsWith("never") ? "never" : `${value}d`;
+}
+
+/** The footnote naming threshold changes inside the range (#2913 AC-11); null when there are none. */
+export function thresholdChangesNote(data: AnalyticsData): string | null {
+  const changes = (data.threshold_changes ?? []).slice(0, 3);
+  if (changes.length === 0) return null;
+  const parts = changes.map((c) => {
+    const date = new Date(c.changed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return `${c.column_name ?? "Board default"} ${thresholdValueWords(c.old_value)} → ${thresholdValueWords(c.new_value)} on ${date}`;
+  });
+  const more = (data.threshold_changes_total ?? changes.length) - changes.length;
+  return `Thresholds changed in this range: ${parts.join("; ")}${more > 0 ? `; and ${more} more` : ""}. Colors use today's thresholds.`;
 }
 
 /** True when `limit` left some swimlane rows out of `swimlanes` (#2548). */

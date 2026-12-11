@@ -55,7 +55,7 @@ function stepsUsed(sample: Sample, importOffsetHours: number): number {
   // Dates shift by (import day noon - anchor noon), so "now" relative to the file is
   // the anchor plus the hours into the import day.
   const state = buildGridOverlayState(dwellOverlay, {
-    columns, swimlanes, cards, isFiltered: false, now: anchorNoon + importOffsetHours * HOUR,
+    columns, swimlanes, cards, isFiltered: false, now: anchorNoon + importOffsetHours * HOUR, staleness: { boardDays: 7 },
   })!
   return new Set([...state.cells.values()].map((cell) => cell.encoding.level)).size
 }

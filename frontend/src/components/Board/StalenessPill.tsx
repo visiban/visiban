@@ -119,7 +119,9 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
   const actionClass = "text-left text-sm text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
   // Portaled: the header is a size container, which would otherwise contain a `fixed` child.
+  // The wrapper keeps portal-bubbled clicks off the header's rename and double-click handlers.
   return createPortal(
+    <div role="presentation" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     <div
       ref={panelRef}
       role="dialog"
@@ -133,8 +135,6 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
         width: `min(${PANEL_WIDTH}px, calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px))`,
         visibility: top === null ? "hidden" : undefined,
       }}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
     >
       <h2 id={titleId} className="text-sm font-semibold text-fg">
         {days === null ? "Never goes stale" : `Stale after ${days} days`}
@@ -151,6 +151,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       ) : (
         <p className="text-xs text-fg-tertiary">Only board admins can change this.</p>
       )}
+    </div>
     </div>,
     document.body,
   );

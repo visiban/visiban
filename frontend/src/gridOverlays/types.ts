@@ -17,6 +17,8 @@ export interface GridOverlayCell {
    * that instead, because there 0 is a real reading (a card that just arrived).
    */
   value: number;
+  /** The scale step (0 to 4) when the overlay decides it itself, e.g. against a per-column number. */
+  level?: number;
   /** e.g. `"3 cards"` — already pluralized and localized by the overlay. */
   label: string;
 }
@@ -50,6 +52,8 @@ export interface GridOverlayContext {
    * so an overlay that does not read the time is never rebuilt because time passed.
    */
   now: number;
+  /** The board's aging settings (#2913), for an overlay that colors against column thresholds. */
+  staleness?: { boardDays: number };
 }
 
 /**

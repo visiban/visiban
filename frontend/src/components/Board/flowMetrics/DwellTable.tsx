@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
-import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote } from "./heatmap";
+import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, columnThreshold, thresholdChangesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 import { excludedNote } from "./flowFormat";
 
@@ -76,8 +76,8 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean }) {
-  const { staleness_threshold_days: threshold, stale_warning_pct: warningPct } = data;
+export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void }) {
+  const { stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
   const activeCols = data.columns.filter(c => !doneCols.has(c));
@@ -102,6 +102,9 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
   };
 
   const capNote = swimlanesNote(data, canExport);
+  const changesNote = thresholdChangesNote(data);
+  // An empty column (#2913 AC-15): in Current mode no swimlane has a card in it.
+  const isEmptyColumn = (col: string) => mode === "age" && data.column_stale_threshold_days !== undefined && data.swimlanes.every((sw) => getAvg(sw, col) === null);
 
   // Split columns the reader has opened into their sub-columns (#2764); closed by default.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -175,6 +178,11 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                           </svg>
                         </button>
                       ) : col}
+                      {data.column_stale_threshold_days && col in data.column_stale_threshold_days && (
+                        <span className="block normal-case tracking-normal font-normal" data-testid="dwell-column-threshold">
+                          {data.column_stale_threshold_days[col] === null ? "Never stale" : `Stale ${data.column_stale_threshold_days[col]}d`}
+                        </span>
+                      )}
                     </th>
                   );
                 })}
@@ -205,7 +213,8 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                   {activeCols.map(col => {
                     const avg = getAvg(sw, col);
                     const tooltip = getTooltip(sw, col);
-                    let tier = avg !== null ? heatLevel(avg, threshold, warningPct) : null;
+                    const limit = columnThreshold(data, col);
+                    let tier = avg !== null && limit !== null ? heatLevel(avg, limit, warningPct) : null;
                     // The served average is rounded (6.96 reads 7.0); the server's flags
                     // compare the unrounded one, so they decide the tier (#2297, #2306).
                     // The server mirrors agingStage's warning rule, so the two agree.
@@ -220,7 +229,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                       // At a threshold of 0 the server calls every cell an outlier (mean >= 0) while the
                       // ratio divides by max(1, 0), so there the flag may only confirm a red the
                       // rounded value already shows. From 1 up the flag is exact and decides.
-                      tier = warning ? "warning" : outlier && (tier === "high" || threshold >= 1) ? "high" : "ok";
+                      tier = warning ? "warning" : outlier && (tier === "high" || (limit ?? 0) >= 1) ? "high" : "ok";
                     } else if (tier === "high" && outlier === false) {
                       // A server older than the warning flag (#2306): only the top tier is exact.
                       // Under the threshold by the unrounded value: yellow only if a yellow band
@@ -242,7 +251,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
                           {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
-                          {avg !== null ? `${avg}d` : "—"}
+                          {avg !== null ? `${avg}d` : isEmptyColumn(col) ? "No cards" : "—"}
                           {level && <span className="sr-only"> {level.label}</span>}
                           {split && subs.length === 0 && (
                             <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
@@ -285,7 +294,13 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
         {mode === "age" && excludedNote(data.age_excluded_incomplete_history ?? 0) && (
           <p className="text-xs text-fg-tertiary" data-testid="dwell-age-excluded">{excludedNote(data.age_excluded_incomplete_history ?? 0)}</p>
         )}
+        {changesNote && <p className="text-xs text-fg-tertiary" data-testid="dwell-threshold-changes">{changesNote}</p>}
         <HeatmapLegend />
+        {onEditThresholds && (
+          <button type="button" onClick={onEditThresholds} className="self-start text-xs text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+            Edit column thresholds
+          </button>
+        )}
         {doneCols.size > 0 && (
           <p className="text-xs text-fg-tertiary">
             {doneCols.size} done {doneCols.size === 1 ? "column" : "columns"} not shown

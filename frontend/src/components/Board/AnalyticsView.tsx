@@ -21,6 +21,8 @@ interface Props {
   boardId: number;
   currentUserRole: string | null;
   /** Called with a card ID when the user opens a card from a panel. */
+  /** #2913: admins only, the heatmap\'s "Edit column thresholds". */
+  onEditThresholds?: () => void;
   onOpenCard?: (cardId: number) => void;
   /** The filter bar's options (#448). */
   swimlanes?: { id: number; name: string }[];
@@ -101,7 +103,7 @@ function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone
  * breakdown choice.
  */
 export default function AnalyticsView({
-  boardId, currentUserRole, onOpenCard, swimlanes = [], labels = [], columns = [], boardName, onGoToBoard, swimlaneFields = [], customFields, urlSource,
+  boardId, currentUserRole, onOpenCard, onEditThresholds, swimlanes = [], labels = [], columns = [], boardName, onGoToBoard, swimlaneFields = [], customFields, urlSource,
   timeZone, commitmentColumnName,
 }: Props) {
   const zone = resolveZone(timeZone || "UTC");
@@ -248,6 +250,7 @@ export default function AnalyticsView({
           onBreakdownChange={setBreakdown}
           currentUserRole={currentUserRole}
           onOpenCard={onOpenCard}
+          onEditThresholds={onEditThresholds}
           onGoToBoard={onGoToBoard}
           headingRef={headingRef}
           onFetchedFilters={reportFetched}

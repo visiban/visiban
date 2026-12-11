@@ -181,6 +181,7 @@ describe('BoardCell — grid overlay layer (#1147)', () => {
         cards: [{ ...makeCard(1), column_entered_at: new Date(NOW - days * 86_400_000).toISOString() }],
         isFiltered: false,
         now: NOW,
+        staleness: { boardDays: 8 },
       })!
       return { cell: state.cells.get(cellKey(column.id, swimlane.id)), label: state.label }
     }

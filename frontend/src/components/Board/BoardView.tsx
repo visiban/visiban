@@ -3524,8 +3524,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         cards: filteredCardIds ? board.cards.filter((c) => filteredCardIds.has(c.id)) : board.cards,
         isFiltered: filteredCardIds !== null,
         now: gridOverlayNow,
+        staleness: { boardDays: board.staleness_threshold_days ?? 14 },
       }),
-    [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds],
+    [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds, board.staleness_threshold_days],
   );
 
   // The intake column (#2298) comes from the full column list in array order, never a view-filtered one.
@@ -4566,6 +4567,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             boardId={board.id}
             urlSource={{ searchParams, setSearchParams }}
             currentUserRole={board.current_user_role}
+            onEditThresholds={isAdmin && !demoMode ? openStalenessSetting : undefined}
             onOpenCard={(cardId) => {
               const card = board.cards.find((c) => c.id === cardId);
               if (card) { clearSelection(); setSelectedCard(card); }

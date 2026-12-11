@@ -99,7 +99,7 @@ export function buildGridOverlayState(
   const { scale } = overlay;
   const formatValue = overlay.formatValue ?? formatOverlayValue;
   const raw = overlay.compute(ctx);
-  const visible: { key: string; value: number; label: string }[] = [];
+  const visible: { key: string; value: number; label: string; level?: number }[] = [];
   let max = 0;
   let min = Infinity;
   for (const column of ctx.columns) {
@@ -109,7 +109,7 @@ export function buildGridOverlayState(
       // On a relative scale 0 is "nothing to show". An absolute scale's overlay says
       // that by omitting the cell, so its 0 is a reading.
       if (!cell || !(scale ? cell.value >= 0 : cell.value > 0)) continue;
-      visible.push({ key, value: cell.value, label: cell.label });
+      visible.push({ key, value: cell.value, label: cell.label, level: cell.level });
       if (cell.value > max) max = cell.value;
       if (cell.value < min) min = cell.value;
     }
@@ -120,7 +120,7 @@ export function buildGridOverlayState(
   const cells = new Map<string, GridOverlayCellState>();
   for (const cell of visible) {
     const level = scale
-      ? overlayThresholdLevel(cell.value, scale.thresholds)
+      ? cell.level ?? overlayThresholdLevel(cell.value, scale.thresholds)
       : isFlat ? OVERLAY_FLAT_LEVEL : overlayLevel(cell.value, max);
     if (!scale && level <= 0) continue;
     const encoding = scale && level === 0 ? OVERLAY_BELOW_SCALE_ENCODING : encodeOverlayLevel(level);
