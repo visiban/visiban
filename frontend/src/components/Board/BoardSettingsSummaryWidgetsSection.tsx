@@ -27,7 +27,7 @@ interface Props {
   openAdd?: boolean;
   /** Open this widget's Edit form on mount (Summary's "Edit {label}"). */
   openEditId?: number;
-  onSelfRemove?: (id: number) => void;
+  onSelfRemove?: (id: number) => (() => void) | void;
 }
 
 /** Board settings → Summary widgets (#2664): the Summary tab's tables, an ordered list with its own cap. */

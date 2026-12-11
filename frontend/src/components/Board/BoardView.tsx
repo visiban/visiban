@@ -634,7 +634,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   computedDefinitionsRef.current = computedValues.definitions;
   const selfRemovedWidgetIds = useRef(new Set<number>());
   const [summaryWidgetRemoved, setSummaryWidgetRemoved] = useState<{ label: string; seq: number } | null>(null);
-  const onSummaryWidgetSelfRemove = useCallback((id: number) => { selfRemovedWidgetIds.current.add(id); }, []);
+  // Registered before the delete request (its socket frame can beat the response); the returned
+  // function forgets the id again when the request fails, so a later real removal is still named.
+  const onSummaryWidgetSelfRemove = useCallback((id: number) => {
+    selfRemovedWidgetIds.current.add(id);
+    return () => { selfRemovedWidgetIds.current.delete(id); };
+  }, []);
 
   // #1444 — arriving from a board invite (JoinPage / the OAuth return in
   // App.tsx) carries what happened in navigation state.
@@ -1299,7 +1304,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const gone = computedDefinitionsRef.current?.find((x) => x.id === removedId);
         if (removedId !== undefined && selfRemovedWidgetIds.current.delete(removedId)) {
           // Settings' status line already said it.
-        } else if (gone?.placement === "summary") {
+        } else if (gone?.placement === "summary" && viewRef.current === "summary") {
+          // Only while Summary is open: a removal seen on another tab is not news when Summary mounts later.
           setSummaryWidgetRemoved((prev) => ({ label: gone.label, seq: (prev?.seq ?? 0) + 1 }));
         }
       }
@@ -3199,7 +3205,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => computedValues.definitions?.filter((d) => d.placement === "swimlane") ?? null,
     [computedValues.definitions],
   );
-  const valueResults = useComputedValueResults(board.id, searchPending ? null : swimlaneValueDefinitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
+  // #2664 — the band's read is off while Summary is open (Summary shows no band), so Summary makes at
+  // most two computed-value reads; switching back re-enables it, which reads once.
+  const valueResults = useComputedValueResults(board.id, searchPending || view === "summary" ? null : swimlaneValueDefinitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
   // #2664 — Summary widgets: read only while the Summary tab is open (the Board tab makes no request).
   const summaryValueDefinitions = useMemo(
     () => computedValues.definitions?.filter((d) => d.placement === "summary") ?? null,
@@ -3282,6 +3290,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     summaryRetryClearedRef.current = true;
     if (summaryLoaded) setSummaryRetrying(false);
   }, [summaryRetrying, summaryFailed, summaryLoaded]);
+  // A removal line belongs to the Summary visit it happened in: leaving Summary forgets it, so the
+  // next visit does not name it again.
+  useEffect(() => { if (view !== "summary") setSummaryWidgetRemoved(null); }, [view]);
   const onRetrySummary = () => {
     if (summaryRetrying) return;
     summaryRetryClearedRef.current = false;

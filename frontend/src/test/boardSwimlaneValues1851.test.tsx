@@ -22,6 +22,7 @@ vi.mock('../api/computedValues', async (importOriginal) => ({
   getComputedValueResults: cv.results,
 }))
 import type { BoardContextType } from '../contexts/BoardContext'
+import { ToastProvider } from '../contexts/ToastContext'
 
 // ---------------------------------------------------------------------------
 // Capture onEvent from useBoardSocket so tests can dispatch events
@@ -132,15 +133,15 @@ vi.mock('../components/Card/CardDetail', () => ({
     <div data-testid="card-detail" data-refresh-signal={refreshSignal ?? 0} data-children-refresh-signal={childrenRefreshSignal ?? 0} />
   ),
 }))
-const settingsDeleteHooks: { deleting?: () => void; failed?: () => void } = {}
+const settingsDeleteHooks: { deleting?: () => void; failed?: () => void; selfRemove?: (id: number) => (() => void) | void } = {}
 vi.mock('../components/Board/AddColumnModal', () => ({ default: () => <div /> }))
 vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: ({ inviteReloadSignal, shareLinkIssuedAt, webhookChange, webhookReconnectSignal, onBoardDeleting, onBoardDeleteFailed }: { inviteReloadSignal?: number; shareLinkIssuedAt?: string | null; webhookChange?: { id: number; seq: number } | null; webhookReconnectSignal?: number; onBoardDeleting?: () => void; onBoardDeleteFailed?: () => void }) => (
+  default: ({ inviteReloadSignal, shareLinkIssuedAt, webhookChange, webhookReconnectSignal, onBoardDeleting, onBoardDeleteFailed, onSummaryWidgetSelfRemove }: { inviteReloadSignal?: number; shareLinkIssuedAt?: string | null; webhookChange?: { id: number; seq: number } | null; webhookReconnectSignal?: number; onBoardDeleting?: () => void; onBoardDeleteFailed?: () => void; onSummaryWidgetSelfRemove?: (id: number) => (() => void) | void }) => (
     <div
       data-testid="settings-modal"
       data-on-deleting={String(!!onBoardDeleting)}
-      ref={() => { settingsDeleteHooks.deleting = onBoardDeleting; settingsDeleteHooks.failed = onBoardDeleteFailed }}
+      ref={() => { settingsDeleteHooks.deleting = onBoardDeleting; settingsDeleteHooks.failed = onBoardDeleteFailed; settingsDeleteHooks.selfRemove = onSummaryWidgetSelfRemove }}
       data-invite-signal={inviteReloadSignal ?? 0}
       data-share-issued-at={shareLinkIssuedAt ?? ''}
       data-webhook-change={webhookChange ? `${webhookChange.id}:${webhookChange.seq}` : ''}
@@ -404,6 +405,101 @@ describe('BoardView — swimlane values (#1851)', () => {
       act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 2 } } as unknown as BoardEvent) })
       await waitFor(() => expect(screen.getByTestId('summary-widgets-status')).toHaveTextContent('By column was removed. An admin removed it, or deleted a field it used.'))
       expect(screen.queryByRole('table', { name: /By column/ })).not.toBeInTheDocument()
+    })
+    // Switch tabs the way the URL does: BoardView derives `view` from the search params.
+    const goTo = (view: string) => act(() => {
+      mockSearchParams = new URLSearchParams(view === 'board' ? '' : `view=${view}`)
+      liveParams.version += 1
+      liveParams.listeners.forEach((l) => l())
+    })
+    const removedLine = () => screen.queryByText(/was removed\. An admin removed it/)
+
+    it('does not name a widget this tab removed in Board settings, and names it again once that delete failed', async () => {
+      cv.list.mockResolvedValue([widget(), def(3, { label: 'By lane', placement: 'summary', group_by: 'swimlane' })])
+      cv.results.mockResolvedValue(widgetResult)
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await screen.findByRole('table', { name: /By column/ })
+      fireEvent.click(screen.getByRole('button', { name: 'Edit widgets' }))
+      await waitFor(() => expect(settingsDeleteHooks.selfRemove).toBeTypeOf('function'))
+      // The settings section registers the id before its delete; the socket echo is then silent.
+      act(() => { settingsDeleteHooks.selfRemove!(2) })
+      act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 2 } } as unknown as BoardEvent) })
+      await waitFor(() => expect(screen.queryByRole('table', { name: /By column/ })).not.toBeInTheDocument())
+      expect(removedLine()).not.toBeInTheDocument()
+      // A failed delete forgets the id: a later removal of it by someone else is named.
+      const forget = settingsDeleteHooks.selfRemove!(3)
+      act(() => { if (forget) forget() })
+      act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 3 } } as unknown as BoardEvent) })
+      await waitFor(() => expect(screen.getByTestId('summary-widgets-status')).toHaveTextContent('By lane was removed.'))
+    })
+
+    it('shows the Undo toast on Summary after Clear filter', async () => {
+      cv.list.mockResolvedValue([widget()])
+      cv.results.mockResolvedValue(widgetResult)
+      searchState.ids = new Set([1])
+      searchState.settled = 'x'
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<ToastProvider><BoardView /></ToastProvider>)
+      await screen.findByTestId('summary-filter-notice')
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+      expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
+      expect(screen.getAllByText(/filters? cleared/).length).toBeGreaterThan(0)
+    })
+
+    it('does not name a removal from another tab when Summary opens later', async () => {
+      cv.list.mockResolvedValue([widget(), def(3, { label: 'By lane', placement: 'summary', group_by: 'swimlane' })])
+      cv.results.mockResolvedValue(lanes(870))
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await waitFor(() => expect(cv.list).toHaveBeenCalled())
+      await waitFor(() => expect(screen.getByTestId('lane-20')).toBeInTheDocument())
+      act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 2 } } as unknown as BoardEvent) })
+      cv.results.mockResolvedValue(widgetResult)
+      goTo('summary')
+      await screen.findByRole('heading', { level: 2, name: 'Summary widgets' })
+      expect(removedLine()).not.toBeInTheDocument()
+    })
+
+    it('names a removal once: leaving Summary and coming back does not name it again', async () => {
+      cv.list.mockResolvedValue([widget(), def(3, { label: 'By lane', placement: 'summary', group_by: 'swimlane' })])
+      cv.results.mockResolvedValue(widgetResult)
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await screen.findByRole('table', { name: /By column/ })
+      act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 2 } } as unknown as BoardEvent) })
+      await waitFor(() => expect(removedLine()).toBeInTheDocument())
+      goTo('board')
+      await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Summary widgets' })).not.toBeInTheDocument())
+      goTo('summary')
+      await screen.findByRole('heading', { level: 2, name: 'Summary widgets' })
+      expect(removedLine()).not.toBeInTheDocument()
+    })
+
+    it('makes no band read while Summary is open, and one when the Board tab opens again', async () => {
+      cv.list.mockResolvedValue([def(1), widget()])
+      cv.results.mockImplementation((_b: number, _f: unknown, placement: string) => Promise.resolve(placement === 'summary' ? widgetResult : lanes(870)))
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      const table = await screen.findByRole('table', { name: /By column/ })
+      // The table shows placeholders until the read lands; wait for the number, so the event below is a second read.
+      await waitFor(() => expect(within(table).getAllByRole('row').map((r) => r.textContent)).toContain('To Do422'))
+      // A card event re-reads Summary's numbers only.
+      act(() => { getOnEvent.dispatch({ event: 'card.updated', data: makeCard({ id: 2, uid: 'crd002' }) as unknown as Record<string, unknown> } as unknown as BoardEvent) })
+      await waitFor(() => expect(cv.results.mock.calls.filter((c) => c[2] === 'summary').length).toBeGreaterThanOrEqual(2))
+      // At most two computed-value reads per Summary refresh: the definitions once, and Summary's results.
+      expect(cv.list).toHaveBeenCalledTimes(1)
+      expect(cv.results.mock.calls.filter((c) => c[2] === 'swimlane')).toHaveLength(0)
+      goTo('board')
+      await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
+      expect(cv.results.mock.calls.filter((c) => c[2] === 'swimlane')).toHaveLength(1)
+      const summaryReads = cv.results.mock.calls.filter((c) => c[2] === 'summary').length
+      await new Promise((r) => setTimeout(r, 300))
+      expect(cv.results.mock.calls.filter((c) => c[2] === 'summary')).toHaveLength(summaryReads)
     })
   })
 

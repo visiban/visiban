@@ -96,7 +96,7 @@ interface Props {
   /** #2664 — open this Summary widget's Edit form on mount (with `initialTab="summary-widgets"`). */
   summaryWidgetsEditId?: number;
   /** #2664 — the Summary widgets section is about to delete this widget, so Summary does not announce its echo. */
-  onSummaryWidgetSelfRemove?: (id: number) => void;
+  onSummaryWidgetSelfRemove?: (id: number) => (() => void) | void;
   /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
   bandSlots?: number;
   onClose: () => void;

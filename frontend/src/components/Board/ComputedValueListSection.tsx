@@ -69,8 +69,8 @@ interface Props {
   openAdd?: boolean;
   /** Open this definition's Edit form on mount (Summary's "Edit {label}", #2664). */
   openEditId?: number;
-  /** Called with a definition's id just before this list deletes it, so its socket echo is not announced again. */
-  onSelfRemove?: (id: number) => void;
+  /** Called with a definition's id just before this list deletes it, so its socket echo is not announced again; the function it may return is called if the delete fails. */
+  onSelfRemove?: (id: number) => (() => void) | void;
 }
 
 /**
@@ -186,8 +186,14 @@ export default function ComputedValueListSection({ board, isAdmin, values, place
 
   const remove = (def: ComputedValueDefinition, index: number) => {
     void write(async () => {
-      onSelfRemove?.(def.id);
-      await deleteComputedValue(board.id, def.id);
+      // Before the request, since its socket frame can arrive first; forgotten again if the delete fails.
+      const forget = onSelfRemove?.(def.id);
+      try {
+        await deleteComputedValue(board.id, def.id);
+      } catch (err) {
+        forget?.();
+        throw err;
+      }
       const neighbor = list[index + 1] ?? list[index - 1];
       apply(removeComputedValue(def.id));
       setRemoved({ def, index });

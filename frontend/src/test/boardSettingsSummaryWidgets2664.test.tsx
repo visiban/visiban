@@ -124,6 +124,28 @@ describe("Board settings: Summary widgets section (#2664)", () => {
     await waitFor(() => expect(post).toHaveBeenLastCalledWith("/api/v1/boards/7/computed-values/reorder/", { order: [9, 2] }));
   });
 
+  it("forgets the self-removal when the delete fails, so a later real removal is still named", async () => {
+    const forget = vi.fn();
+    onSelfRemove.mockReturnValueOnce(forget);
+    del.mockRejectedValueOnce(new Error("boom"));
+    render(<Harness initial={[def(1), def(2)]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Widget 1" }));
+    expect(onSelfRemove).toHaveBeenCalledWith(1);
+    await screen.findByText("Couldn't remove Widget 1.");
+    expect(forget).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Widget 1")).toBeInTheDocument();
+  });
+
+  it("keeps the self-removal when the delete succeeds", async () => {
+    const forget = vi.fn();
+    onSelfRemove.mockReturnValueOnce(forget);
+    del.mockResolvedValueOnce({});
+    render(<Harness initial={[def(1), def(2)]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Widget 1" }));
+    await screen.findByText("Removed Widget 1 from Summary.");
+    expect(forget).not.toHaveBeenCalled();
+  });
+
   it("opens the Add form on mount with the calculation focused", () => {
     render(<Harness initial={[]} openAdd />);
     expect(screen.getByRole("form", { name: "Add a Summary widget" })).toBeInTheDocument();
