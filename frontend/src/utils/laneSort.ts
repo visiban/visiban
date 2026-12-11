@@ -9,7 +9,7 @@
  * #2705) will add a server-side saved order; nothing here assumes there is none.
  */
 import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
-import { parseMultiSelect } from "./customFieldValue";
+import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
 
 /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>`, `sum:<card number field id>`. */
@@ -323,11 +323,27 @@ export function laneSortAccessibleName(sort: LaneSort | null, options: readonly 
 }
 
 /**
- * The value a lane is sorted on, as the band shows it while the sort is on
- * (#2698 "Sorted value on the band"). Only for keys the band does not already
- * show: Card count and Sum. Null when there is nothing to add.
+ * What a lane's band already shows, which decides what the sorted value must add (#2714).
+ * Without it (a caller that cannot tell) only Card count and Sum are shown.
  */
-export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext): string | null {
+export interface LaneBandView {
+  /** Lane field ids drawn on the band itself: not behind "+N" / Details, and not hidden from the viewer. */
+  fieldIds: ReadonlySet<number>;
+  /** The band draws a WIP line (a violated limit; a calm one folds into Details or away on collapse). */
+  wipShown: boolean;
+  fieldDefs?: readonly SwimlaneCustomFieldDefinition[];
+  userDateFormat?: string;
+}
+
+/**
+ * The value a lane is sorted on, as the band shows it while the sort is on
+ * (#2698 "Sorted value on the band"). Null when the band already shows it
+ * (the name, Health, a lane field on the band, the WIP line) or has no value
+ * to add. Card count and Sum are never on the band at rest, so they always show.
+ * A lane field hidden behind "+N" or in Details, and a calm WIP line, are shown
+ * once here (#2714), for as long as the sort is on.
+ */
+export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext, band?: LaneBandView): string | null {
   if (!opt) return null;
   if (opt.kind === "count") {
     const n = laneSortValue(lane, opt, ctx) as number;
@@ -338,7 +354,36 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
     const v = laneSortValue(lane, opt, ctx);
     return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${(v as number).toLocaleString()}`;
   }
+  if (!band) return null;
+  if (opt.kind === "wip") {
+    if (band.wipShown || !lane.wip_limit) return null;
+    return `WIP ${laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count} / ${lane.wip_limit}`;
+  }
+  if (opt.key.startsWith("f:")) {
+    const id = Number(opt.key.slice(2));
+    if (band.fieldIds.has(id)) return null;
+    const raw = laneFieldRaw(lane, id);
+    if (raw === null) return null;
+    const def = band.fieldDefs?.find((d) => d.id === id);
+    return `${opt.label}: ${def ? formatCustomFieldValue(def, raw, band.userDateFormat ?? "") : raw}`;
+  }
   return null;
+}
+
+/** The WIP meter a collapsed band shows while sorted by WIP usage; null for any other sort or a lane with no limit. */
+export function laneSortBandMeter(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext): { count: number; limit: number } | null {
+  if (!opt || opt.kind !== "wip" || !lane.wip_limit) return null;
+  return { count: laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count, limit: lane.wip_limit };
+}
+
+/**
+ * The no-value group's label (#2714): "No priority (2) · shown last". The field
+ * name is lower-cased as in the Save board order preview. Null for a key that
+ * always has a value, or when no lane lacks one.
+ */
+export function noValueGroupLabel(opt: LaneSortOption | undefined, count: number, emptyFirst: boolean): string | null {
+  if (!opt || opt.alwaysHasValue || count <= 0) return null;
+  return `No ${opt.label.toLowerCase()} (${count}) · shown ${emptyFirst ? "first" : "last"}`;
 }
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */

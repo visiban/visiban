@@ -38,8 +38,8 @@ import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf
 
 interface Props {
   swimlane: Swimlane;
-  /** #2698 — the lane sort's band slot (sorted value, Pinned tag, pin button); only while a sort is on. */
-  sortBand?: ReactNode;
+  /** #2698 — the lane sort's band slot (sorted value, Pinned tag, pin button); only while a sort is on. #2714: a function gets what the band already shows, so the sorted value is never drawn twice. */
+  sortBand?: ReactNode | ((band: { fieldIds: ReadonlySet<number>; wipShown: boolean; collapsed: boolean }) => ReactNode);
   /** Live lane order (#2700): the lane just moved, so its band carries the selection outline for 6 seconds. */
   outlined?: boolean;
   /**
@@ -255,6 +255,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // the toggle but is not counted.
   const moreCount = tiers.details.length + tiers.hidden.length;
   const bandFields = tiers.band;
+  const bandFieldIds = new Set(bandFields.map((f) => f.def.id));
   // #2926 — the band is one fixed-height line, so it can stick under the column headers. #2940: the
   // Band fields (as many as `bandSlots` fit) stay on it as `Label value` pairs that truncate; the ones
   // that did not fit are already first in `tiers.details`, so the Details panel never repeats the rest.
@@ -701,7 +702,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               folds away when collapsed, an over-limit one never does), then the number rollup
               (#2275). The band ends at the rollup, as in board-dark.png: no card count (#2328).
               Text always carries the state; color only reinforces it. */}
-          {sortBand}
+          {typeof sortBand === "function" ? sortBand({ fieldIds: bandFieldIds, wipShown: limitViolated, collapsed }) : sortBand}
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
