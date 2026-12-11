@@ -14,7 +14,7 @@ const CARDS = LANES.flatMap((lane, li) =>
   })),
 )
 
-async function openBoard(page: Page, columns: typeof BOARD_FULL.columns = BOARD_FULL.columns) {
+async function openBoard(page: Page, columns: typeof BOARD_FULL.columns = BOARD_FULL.columns, query = '') {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, columns, swimlanes: LANES, cards: CARDS }) }),
@@ -25,7 +25,7 @@ async function openBoard(page: Page, columns: typeof BOARD_FULL.columns = BOARD_
   await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
     ws.send(JSON.stringify({ event: 'connected', data: {} }))
   })
-  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await page.goto(`/boards/${BOARD_FULL.id}${query}`)
   await expect(page.getByText('Alpha card 1').first()).toBeVisible({ timeout: 10_000 })
 }
 
@@ -64,6 +64,21 @@ test.describe('board toolbar row (#2926)', () => {
     // Nothing scrolls sideways inside the row.
     expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
+
+  // #3025 (owner, 2026-12-11): when the end slot wraps to a second line, "+ Column" sits at that line's right end, under View.
+  for (const width of [1280, 1440]) {
+    test(`${width}px with a filter active: "+ Column" is at the right end of the toolbar, `, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openBoard(page, BOARD_FULL.columns, '?f_priorities=medium&f_search=card')
+      const controls = page.getByTestId('board-controls')
+      const add = controls.getByTestId('toolbar-add-column')
+      await expect(add).toBeVisible()
+      const a = await box(add)
+      const row = await box(controls)
+      // Right edge of the button is View's right edge .
+      expect(a.x + a.width).toBeGreaterThan(row.x + row.width - 24)
+    })
+  }
 
   test('390px: the toolbar never scrolls the page sideways (#2763)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 })

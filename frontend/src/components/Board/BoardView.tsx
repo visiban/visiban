@@ -4956,7 +4956,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // the view). It lives in the end slot phase 1 reserved, at most its 88px, so it adds no width: the row
                 // stays one line where it was one line, and Board ▾ takes the slot on collapse without a reflow (the
                 // action is then Board ▾'s "Add column"). Its text is sr-only below 1440px, like Go to lane's.
-                <div data-testid="board-toolbar-end-slot" className="min-[1280px]:w-[88px] flex justify-end shrink-0">
+                <div data-testid="board-toolbar-end-slot" className="min-[1280px]:w-[88px] ml-auto flex justify-end shrink-0">
                   <button
                     type="button"
                     data-testid="toolbar-add-column"
