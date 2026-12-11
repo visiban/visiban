@@ -177,8 +177,10 @@ describe("number display call sites", () => {
 describe("number value editor adornments", () => {
   it("renders exactly the plain input when there is no prefix or suffix", () => {
     const { container } = render(<CustomFieldValueInput definition={numDef({ number_decimals: 2, number_style: "plain" as const })} value="5" onCommit={vi.fn()} />);
-    const input = screen.getByRole("spinbutton");
-    expect(input.parentElement).toBe(container);
+    const input = screen.getByRole("textbox");
+    // Only the control and its reserved paste-error line (#3018).
+    expect(input.parentElement!.parentElement).toBe(container);
+    expect(input.nextElementSibling!.tagName).toBe("P");
     // Named after the field (#2571): a surface with no visible label for it (EntryResolveDialog) still names it.
     expect(input).toHaveAccessibleName("Budget");
     expect(input.className).toContain("border-line");
@@ -186,8 +188,8 @@ describe("number value editor adornments", () => {
 
   it("shows prefix and suffix as aria-hidden adornments and names the unit in the label", () => {
     render(<CustomFieldValueInput definition={numDef({ number_prefix: "$", number_suffix: " USD" })} value="5" onCommit={vi.fn()} />);
-    const input = screen.getByRole("spinbutton", { name: "Budget ($ USD)" });
-    expect(input).toHaveValue(5);
+    const input = screen.getByRole("textbox", { name: "Budget ($ USD)" });
+    expect(input).toHaveValue("5");
     const prefix = screen.getByText("$");
     const suffix = screen.getByText("USD", { exact: false });
     expect(prefix).toHaveAttribute("aria-hidden", "true");
@@ -200,7 +202,7 @@ describe("number value editor adornments", () => {
 
   it("does not squeeze the input with a 10-character prefix and suffix at size sm", () => {
     render(<CustomFieldValueInput definition={numDef({ number_prefix: "ABCDEFGHIJ", number_suffix: "KLMNOPQRST" })} value="5" size="sm" onCommit={vi.fn()} />);
-    const input = screen.getByRole("spinbutton", { name: "Budget (ABCDEFGHIJ KLMNOPQRST)" });
+    const input = screen.getByRole("textbox", { name: "Budget (ABCDEFGHIJ KLMNOPQRST)" });
     expect(input.className).toContain("min-w-[4rem]");
     expect(input.className).toContain("w-20");
     const wrapper = input.parentElement!;
@@ -215,7 +217,7 @@ describe("number value editor adornments", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     render(<CustomFieldValueInput definition={numDef({ number_suffix: "h" })} value="" onCommit={onCommit} />);
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Budget (h)" }), { target: { value: "42" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Budget (h)" }), { target: { value: "42" } });
     expect(onCommit).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(600); });
     expect(onCommit).toHaveBeenCalledWith("42");

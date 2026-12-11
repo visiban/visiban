@@ -1,12 +1,13 @@
 import { flushSync } from "react-dom";
 import { focusEnclosingDialog } from "../../utils/focusEnclosingDialog";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatDateStr } from "../../utils/date";
 import type { FieldDefinitionShape } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ToggleField } from "../Common/Toggle";
-import { CUSTOM_FIELD_VALUE_MAX, URL_ERROR_COPY, isValidForType, normalizeUrl } from "../../utils/customFieldValue";
+import { CUSTOM_FIELD_VALUE_MAX, URL_ERROR_COPY, isFormattedNumberField, isValidForType, normalizeUrl } from "../../utils/customFieldValue";
+import GroupedNumberInput from "../Common/GroupedNumberInput";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectValueInput from "./MultiSelectValueInput";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -86,6 +87,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   // to onCommit — so a blur right after an Enter does not save twice, and a
   // server error is shown only against the value it was about.
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const [lastCommitted, setLastCommitted] = useState(value ?? "");
   const slotId = useId();
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,6 +103,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
     setSyncedValue(value);
     setLocal(value ?? "");
     setUrlError(null);
+    setPasteError(null);
     setLastCommitted(value ?? "");
   }
 
@@ -303,41 +306,49 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       // number. Without either, the input renders exactly as before.
       const prefix = definition.number_prefix ?? "";
       const suffix = definition.number_suffix ?? "";
+      // #3018: a text box with live separators; only the plain string reaches
+      // the debounce. The slot below is reserved for a refused paste.
+      const numberProps = {
+        grouped: isFormattedNumberField(definition),
+        value: local,
+        onValueChange: debouncedCommit,
+        onPasteError: setPasteError,
+        "aria-describedby": ariaDescribedBy,
+        "aria-invalid": pasteError ? true : undefined,
+        disabled,
+        autoFocus,
+      };
+      const withPasteError = (control: ReactNode) => (
+        <div className={fullWidthOnPhone ? "max-sm:w-full" : undefined}>
+          {control}
+          <p className="text-xs min-h-4 mt-1 text-danger">{pasteError && <span role="alert">{pasteError}</span>}</p>
+        </div>
+      );
       if (prefix !== "" || suffix !== "") {
         const unit = [prefix, suffix].map((a) => a.trim()).filter(Boolean).join(" ");
         const adornment = `shrink-0 select-none whitespace-pre text-fg-muted ${size === "sm" ? "text-xs" : "text-sm"}`;
-        return (
+        return withPasteError(
           // Not fixed-width: the wrapper grows with the adornments (up to 10
           // characters each) so they never squeeze the number itself, which
           // keeps the plain input's width with a 4rem floor.
-          <div className={`${dashed} inline-flex w-auto min-w-28 max-w-full ${fullWidthOnPhone ? "max-sm:flex max-sm:w-full" : ""} items-center bg-surface border border-line rounded focus-within:ring-2 focus-within:ring-primary-emphasis focus-within:border-transparent`}>
+          <div className={`${dashed} inline-flex w-auto min-w-28 max-w-full ${fullWidthOnPhone ? "max-sm:flex max-sm:w-full" : ""} items-center bg-surface border ${pasteError ? "border-danger focus-within:ring-danger-emphasis" : "border-line focus-within:ring-primary-emphasis"} rounded focus-within:ring-2 focus-within:border-transparent`}>
             {prefix !== "" && <span className={`${adornment} ${size === "sm" ? "pl-1.5" : "pl-2"}`} aria-hidden="true">{prefix}</span>}
-            <input
-              type="number"
+            <GroupedNumberInput
+              {...numberProps}
               aria-label={unit ? `${definition.name} (${unit})` : definition.name}
-              aria-describedby={ariaDescribedBy}
               className={`bg-transparent text-fg-secondary focus:outline-none min-w-[4rem] flex-1 ${size === "sm" ? "w-20" : "w-32"} ${fullWidthOnPhone ? "max-sm:w-full" : ""} ${
                 size === "sm" ? "py-1 text-xs" : "py-1.5 text-sm"
               } ${prefix !== "" ? "pl-1" : size === "sm" ? "pl-2" : "pl-3"} ${suffix !== "" ? "pr-1" : size === "sm" ? "pr-2" : "pr-3"}`}
-              value={local}
-              disabled={disabled}
-              autoFocus={autoFocus}
-              onChange={(e) => debouncedCommit(e.target.value)}
             />
             {suffix !== "" && <span className={`${adornment} ${size === "sm" ? "pr-1.5" : "pr-2"}`} aria-hidden="true">{suffix}</span>}
           </div>
         );
       }
-      return (
-        <input
-          type="number"
-          className={`${inputClasses} ${size === "sm" ? "w-20" : "w-32"}${fullWidthOnPhone ? " max-sm:w-full" : ""}`}
+      return withPasteError(
+        <GroupedNumberInput
+          {...numberProps}
+          className={`${inputClasses} ${pasteError ? "!border-danger focus:ring-danger-emphasis" : ""} ${size === "sm" ? "w-20" : "w-32"}${fullWidthOnPhone ? " max-sm:w-full" : ""}`}
           aria-label={definition.name}
-          aria-describedby={ariaDescribedBy}
-          value={local}
-          disabled={disabled}
-          autoFocus={autoFocus}
-          onChange={(e) => debouncedCommit(e.target.value)}
         />
       );
     }

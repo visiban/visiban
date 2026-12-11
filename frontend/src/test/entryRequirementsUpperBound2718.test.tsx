@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -140,11 +140,20 @@ describe('editor operand box (#2718)', () => {
     expect(within(operator).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'is filled', 'is more than', 'is at least', 'is less than', 'is at most',
     ])
-    const box = screen.getByRole('spinbutton', { name: 'Condition 1 value' })
-    expect(box).toHaveValue(20)
+    const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
+    expect(box).toHaveValue('20')
     expect(screen.getByTestId('entry-operand-suffix')).toHaveTextContent('%')
     expect(screen.queryByTestId('entry-operand-prefix')).not.toBeInTheDocument()
     expect(box).toHaveAccessibleDescription('%')
+  })
+
+  it('says why a pasted non-number was refused, until the next edit (#3018)', () => {
+    setup({ initialColumnId: 2 })
+    const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
+    fireEvent.paste(box, { clipboardData: { getData: () => 'lots' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a number, like 1,234.50.')
+    fireEvent.change(box, { target: { value: '25' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows a prefix for a money field and nothing for a plain one, and none for min_count', async () => {
@@ -155,7 +164,7 @@ describe('editor operand box (#2718)', () => {
     expect(screen.getByTestId('entry-operand-prefix')).toHaveTextContent('$')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f3')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'lte')
-    expect(screen.getByRole('spinbutton', { name: 'Condition 1 value' })).not.toHaveAccessibleDescription()
+    expect(screen.getByRole('textbox', { name: 'Condition 1 value' })).not.toHaveAccessibleDescription()
     expect(screen.queryByTestId('entry-operand-prefix')).not.toBeInTheDocument()
     expect(screen.queryByTestId('entry-operand-suffix')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f4')

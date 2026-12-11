@@ -10,7 +10,7 @@ import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../type
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
 import { formatDateStr, todayInTimezone } from "./date";
-import { groupDigits, parseExact, toFixedExact, toPlainExact } from "./exactNumber";
+import { groupDigits, parseExact, parseFiniteExact, toFixedExact, toPlainExact } from "./exactNumber";
 
 /**
  * Deterministic string → palette color, same hashing technique as
@@ -129,7 +129,8 @@ export function isValidForType(definition: FieldDefinitionShape, value: string):
   if (value === "") return true; // empty is always valid — it means "no value", never "invalid value"
   switch (definition.field_type) {
     case "number":
-      return Number.isFinite(Number(value)) && value.trim() !== "";
+      // The strict parser of the sums (#3016): `0x10` is not a number.
+      return parseFiniteExact(value) !== null;
     case "date":
       return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
     case "checkbox":
@@ -425,6 +426,21 @@ export function formatNumberValue(raw: string, options: NumberFormatOptions = {}
     body = `${groupDigits(int)}${frac ? `.${frac}` : ""}`;
   }
   return `${negative ? "-" : ""}${prefix}${body}${suffix}`;
+}
+
+/**
+ * Whether a number field has any display format, which is what turns on
+ * thousands separators while typing (#3018). A plain field stays ungrouped, so
+ * a year or an id never becomes `2,026`.
+ */
+export function isFormattedNumberField(def: {
+  number_prefix?: string | null;
+  number_suffix?: string | null;
+  number_decimals?: number | null;
+  number_style?: NumberStyle | null;
+}): boolean {
+  return !!def.number_prefix || !!def.number_suffix || def.number_decimals != null
+    || (!!def.number_style && def.number_style !== "plain");
 }
 
 /** `1234567.891` → `1,234,567.891`; anything but a plain decimal is returned as is. */

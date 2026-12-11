@@ -857,7 +857,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
-  it.each([[22, 'spinbutton', '7'], [23, null, '2026-12-31']])('opens an editor for field %i with no value yet', async (id, role, typed) => {
+  it.each([[22, 'textbox', '7'], [23, null, '2026-12-31']])('opens an editor for field %i with no value yet', async (id, role, typed) => {
     updateCard.mockResolvedValue(fieldCard)
     setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId(`summary-edit-${id}`))

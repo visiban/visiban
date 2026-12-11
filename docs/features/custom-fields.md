@@ -157,7 +157,8 @@ The Number preset's options:
 
 A **Preview** line shows how `1234.5` will look. A decimals value outside 0–10 shows *Enter 0 to 10.* and blocks saving until fixed.
 
-- **Display only:** formatting changes how a value **looks** on the card face, in the card detail panel, in the hover peek, on swimlane row chips, and in the filter bar's active-filter chip. The stored value never changes: editing still uses a plain number box, with the prefix and suffix beside it as non-editable labels.
+- **Display only:** formatting changes how a value **looks** on the card face, in the card detail panel, in the hover peek, on swimlane row chips, and in the filter bar's active-filter chip. The stored value never changes: it stays the plain number, and the prefix and suffix sit beside the box as non-editable labels.
+- **Typing:** in a number field with a prefix, suffix, set decimals or a format preset, the box adds thousands separators as you type (`1,234,567`). Pasting `$1,234.50` or `25%` keeps the number; other text is refused with a short message. The Up and Down arrow keys step by 1 (10 with Shift). The number filter boxes and the entry-requirement value box work the same way. A field with no format option is never grouped while typing, so a year stays `2026`.
 - **Short form on the card face:** a pinned number of 1,000 or more shows with at most one decimal (`$33k`, `$1.2M`). Hover the chip for the full value (`Deal value: $33,000`); every other place shows it in full. A number field with no format option set shows as typed everywhere except the sorted lane value on a band, which is always grouped.
 - **Narrow chips:** only the field name shortens to make room. The number stays whole unless it alone is wider than the chip (a long prefix or suffix with many decimals), and then it ends in an ellipsis.
 - **Negative numbers:** the minus sign goes before the prefix (`-$5.00`, not `$-5.00`). A negative value that rounds to zero shows without a sign (`$0.00`).

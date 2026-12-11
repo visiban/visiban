@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
@@ -57,23 +57,31 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     const u = userEvent.setup()
     setup()
     await openEstimate(u)
-    const input = screen.getByRole('spinbutton', { name: 'Estimate' })
-    expect(input).toHaveAttribute('step', '0.01')
+    const input = screen.getByRole('textbox', { name: 'Estimate' })
+    expect(input).toHaveAttribute('inputmode', 'decimal')
     await u.click(screen.getByRole('button', { name: /^Estimate operator/ }))
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['equals', 'between', 'at least', 'at most', 'is empty', 'has a value'])
+  })
+
+  it('says why a pasted non-number was refused (#3018)', async () => {
+    const u = userEvent.setup()
+    setup()
+    await openEstimate(u)
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Estimate' }), { clipboardData: { getData: () => 'lots' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a number, like 1,234.50.')
   })
 
   it('carries the equals value into between and writes equals: ""', async () => {
     const u = userEvent.setup()
     const { last } = setup()
     await openEstimate(u)
-    await u.type(screen.getByRole('spinbutton', { name: 'Estimate' }), '3')
+    await u.type(screen.getByRole('textbox', { name: 'Estimate' }), '3')
     await pick(u, 'between')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '3', max: '' })
     expect(screen.getByRole('button', { name: /^Estimate operator/ })).toHaveFocus()
-    expect(screen.getByRole('spinbutton', { name: 'Estimate minimum' })).toHaveValue(3)
+    expect(screen.getByRole('textbox', { name: 'Estimate minimum' })).toHaveValue('3')
     expect(screen.getByText('and')).toBeInTheDocument()
-    await u.type(screen.getByRole('spinbutton', { name: 'Estimate maximum' }), '8')
+    await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '8')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '3', max: '8' })
     expect(screen.getByRole('button', { name: /^Estimate\b(?! operator)/ })).toHaveTextContent('3.00–8.00')
   })
@@ -83,13 +91,13 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     const { last } = setup()
     await openEstimate(u)
     await pick(u, 'at least')
-    expect(screen.getByRole('spinbutton', { name: 'Estimate minimum' })).toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton', { name: 'Estimate maximum' })).toBeNull()
-    await u.type(screen.getByRole('spinbutton', { name: 'Estimate minimum' }), '13')
+    expect(screen.getByRole('textbox', { name: 'Estimate minimum' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Estimate maximum' })).toBeNull()
+    await u.type(screen.getByRole('textbox', { name: 'Estimate minimum' }), '13')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '13', max: '' })
     await pick(u, 'at most')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '', max: '13' })
-    expect(screen.queryByRole('spinbutton', { name: 'Estimate minimum' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Estimate minimum' })).toBeNull()
     await pick(u, 'equals')
     expect(last()).toEqual({ kind: 'number', equals: '13' })
   })
@@ -100,7 +108,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     await openEstimate(u)
     await pick(u, 'between')
     for (const name of ['Estimate minimum', 'Estimate maximum']) {
-      const input = screen.getByRole('spinbutton', { name })
+      const input = screen.getByRole('textbox', { name })
       expect(input).toHaveClass('flex-1', 'min-w-0', 'max-sm:min-h-11')
     }
     expect(screen.getByRole('button', { name: /^Estimate operator/ })).toHaveClass('max-sm:min-h-11')
@@ -114,9 +122,9 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0)
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('menuitem')).toBeNull()
-    expect(screen.getByRole('spinbutton', { name: 'Estimate' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Estimate' })).toBeInTheDocument()
     await u.keyboard('{Escape}')
-    expect(screen.queryByRole('spinbutton', { name: 'Estimate' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Estimate' })).toBeNull()
   })
 
   it('is empty / has a value show a description instead of inputs', async () => {
@@ -126,7 +134,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     await pick(u, 'is empty')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'empty' })
     expect(screen.getByText('Matches cards where this field is empty.')).toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Estimate' })).toBeNull()
     await pick(u, 'has a value')
     expect(screen.getByText('Matches cards where this field has any value.')).toBeInTheDocument()
     await pick(u, 'equals')
@@ -138,21 +146,21 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     const { last } = setup({ ...EMPTY_FILTER, customFields: { 9: { kind: 'number', equals: '', op: 'between', min: '8', max: '9' } } })
     await openEstimate(u)
     // Clearing one bound of an open "between" keeps both inputs on screen.
-    await u.clear(screen.getByRole('spinbutton', { name: 'Estimate maximum' }))
-    expect(screen.getByRole('spinbutton', { name: 'Estimate maximum' })).toBeInTheDocument()
-    await u.type(screen.getByRole('spinbutton', { name: 'Estimate maximum' }), '3')
+    await u.clear(screen.getByRole('textbox', { name: 'Estimate maximum' }))
+    expect(screen.getByRole('textbox', { name: 'Estimate maximum' })).toBeInTheDocument()
+    await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '3')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '8', max: '3' })
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Minimum is greater than maximum, so no cards will match.')
     for (const name of ['Estimate minimum', 'Estimate maximum']) {
-      const input = screen.getByRole('spinbutton', { name })
+      const input = screen.getByRole('textbox', { name })
       expect(input).toHaveAttribute('aria-invalid', 'true')
       expect(input).toHaveAttribute('aria-describedby', alert.id)
       expect(input.className).toContain('border-danger')
     }
-    await u.clear(screen.getByRole('spinbutton', { name: 'Estimate maximum' }))
-    await u.type(screen.getByRole('spinbutton', { name: 'Estimate maximum' }), '9')
+    await u.clear(screen.getByRole('textbox', { name: 'Estimate maximum' }))
+    await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '9')
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('spinbutton', { name: 'Estimate minimum' })).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByRole('textbox', { name: 'Estimate minimum' })).not.toHaveAttribute('aria-invalid')
   })
 })

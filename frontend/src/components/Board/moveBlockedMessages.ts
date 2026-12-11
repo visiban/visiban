@@ -6,13 +6,14 @@
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { EntryUnmetItem } from "../../types";
 import { formatComparisonOperand, type OperandField } from "../../utils/entryRequirementsEditor";
+import { formatGroupedExact } from "../../utils/exactNumber";
 
 /** How many unmet requirements a "Needs:" line names before "and N more" (#1923 ux-design). */
 const NEEDS_LIST_MAX = 3;
 
 function formatOperand(operand: string | null): string {
-  const n = Number(operand);
-  return operand !== null && Number.isFinite(n) ? n.toLocaleString("en-US") : String(operand ?? "");
+  // Grouped en-US with exact rounding (#3016), as the settings editor shows it.
+  return formatGroupedExact(String(operand ?? ""), 6);
 }
 
 /** The board's field definitions, for operands shown in their field's number format (#2718). Optional everywhere: without them an operand reads as a plain number. */

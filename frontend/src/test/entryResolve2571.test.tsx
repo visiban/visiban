@@ -199,7 +199,7 @@ describe('EntryResolveDialog (#2571)', () => {
     return props
   }
   const fill = async (user: ReturnType<typeof userEvent.setup>, value: string) => {
-    const input = screen.getByRole('spinbutton')
+    const input = screen.getByRole('textbox')
     await user.clear(input)
     await user.type(input, value)
     await user.tab()
@@ -216,18 +216,18 @@ describe('EntryResolveDialog (#2571)', () => {
     setup({ unmet: [amountReq, ownerReq, stageReq], definitions: [amount, owner, stage] })
     const hintOf = (id: number) => document.getElementById(`entry-resolve-${id}-hint`)!.textContent!
     expect(hintOf(1)).not.toBe('')
-    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
     expect(screen.getByRole('textbox', { name: 'Owner' })).toHaveAccessibleDescription(hintOf(2))
     expect(screen.getByRole('button', { name: /^Stage: / })).toHaveAccessibleDescription(hintOf(5))
   })
 
   it('lets the number editor fill the phone sheet, with or without a unit (#2571)', () => {
     setup()
-    expect(screen.getByRole('spinbutton')).toHaveClass('w-32', 'max-sm:w-full')
+    expect(screen.getByRole('textbox')).toHaveClass('w-32', 'max-sm:w-full')
     cleanup()
     setup({ definitions: [{ ...amount, number_prefix: '$' }] })
-    expect(screen.getByRole('spinbutton')).toHaveClass('max-sm:w-full')
-    expect(screen.getByRole('spinbutton').parentElement).toHaveClass('max-sm:flex', 'max-sm:w-full')
+    expect(screen.getByRole('textbox')).toHaveClass('max-sm:w-full')
+    expect(screen.getByRole('textbox').parentElement).toHaveClass('max-sm:flex', 'max-sm:w-full')
   })
 
   it('shows one editor per unmet field with its rule', () => {
@@ -255,7 +255,7 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(await screen.findByText(/^Your values could not be saved/)).toBeInTheDocument()
     expect(props.retry).not.toHaveBeenCalled()
     expect(props.onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('spinbutton')).toHaveValue(60000)
+    expect((screen.getByRole('textbox') as HTMLInputElement).value.replace(/,/g, '')).toBe('60000')
   })
 
   it('refused again: "Still needed:" in place with the remaining requirements', async () => {

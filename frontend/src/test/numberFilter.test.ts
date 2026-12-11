@@ -5,7 +5,6 @@ import {
   isNumberRangeInverted,
   numberFilterDisplay,
   numberFilterMode,
-  numberInputStep,
   switchNumberFilterMode,
   type NumberFilterMode,
   type NumberFilterValue,
@@ -84,13 +83,5 @@ describe('numberFilter helpers (#2357)', () => {
     expect(numberFilterDisplay(range('3', '8'), fmt)).toBe('$3–$8')
     expect(numberFilterDisplay(range('abc', '8'), fmt)).toBe('≤ $8')
     expect(numberFilterDisplay(eq('4'), fmt)).toBe('$4')
-  })
-
-  it('derives the input step from number_decimals', () => {
-    expect(numberInputStep(2)).toBe('0.01')
-    expect(numberInputStep(1)).toBe('0.1')
-    expect(numberInputStep(0)).toBe('1')
-    expect(numberInputStep(null)).toBe('any')
-    expect(numberInputStep(undefined)).toBe('any')
   })
 })

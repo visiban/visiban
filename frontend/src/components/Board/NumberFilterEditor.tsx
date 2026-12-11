@@ -4,12 +4,13 @@
 import { useState } from "react";
 import type { CustomFieldDefinition } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import GroupedNumberInput from "../Common/GroupedNumberInput";
+import { isFormattedNumberField } from "../../utils/customFieldValue";
 import {
   NUMBER_FILTER_MODE_OPTIONS,
   displayedNumberFilterMode,
   numberFilterMode,
   isNumberRangeInverted,
-  numberInputStep,
   switchNumberFilterMode,
   type NumberFilterMode,
   type NumberFilterValue,
@@ -20,7 +21,8 @@ import {
 const OPERATOR_ESCAPE_PRIORITY = 28;
 
 interface Props {
-  definition: Pick<CustomFieldDefinition, "id" | "name" | "number_decimals">;
+  definition: Pick<CustomFieldDefinition, "id" | "name" | "number_decimals"> &
+    Partial<Pick<CustomFieldDefinition, "number_prefix" | "number_suffix" | "number_style">>;
   value: NumberFilterValue;
   onChange: (value: NumberFilterValue) => void;
   /** The panel's shared input styling. */
@@ -34,7 +36,8 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
   // "between" while typing does not flip the inputs to "at least"/"at most".
   const [picked, setPicked] = useState<NumberFilterMode | null>(() => numberFilterMode(value));
   const mode = displayedNumberFilterMode(value, picked);
-  const step = numberInputStep(def.number_decimals);
+  const grouped = isFormattedNumberField(def);
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const inverted = isNumberRangeInverted(value);
   const errorId = `${def.id}-range-error`;
   // Swap the border color rather than appending one: two border-color utilities
@@ -48,10 +51,10 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
     onChange({ kind: "number", equals: "", op: "between", min: nextMin, max: nextMax });
 
   const minInput = (
-    <input type="number" step={step} aria-label={`${def.name} minimum`} placeholder="Min" value={min} onChange={(e) => setBounds(e.target.value, max)} className={boundClass} {...invalidProps} />
+    <GroupedNumberInput grouped={grouped} onPasteError={setPasteError} aria-label={`${def.name} minimum`} placeholder="Min" value={min} onValueChange={(v) => setBounds(v, max)} className={boundClass} {...invalidProps} />
   );
   const maxInput = (
-    <input type="number" step={step} aria-label={`${def.name} maximum`} placeholder="Max" value={max} onChange={(e) => setBounds(min, e.target.value)} className={boundClass} {...invalidProps} />
+    <GroupedNumberInput grouped={grouped} onPasteError={setPasteError} aria-label={`${def.name} maximum`} placeholder="Max" value={max} onValueChange={(v) => setBounds(min, v)} className={boundClass} {...invalidProps} />
   );
 
   return (
@@ -71,12 +74,12 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
         }}
       />
       {mode === "eq" && (
-        <input
-          type="number"
-          step={step}
+        <GroupedNumberInput
+          grouped={grouped}
+          onPasteError={setPasteError}
           aria-label={def.name}
           value={value.equals}
-          onChange={(e) => onChange({ kind: "number", equals: e.target.value })}
+          onValueChange={(equals) => onChange({ kind: "number", equals })}
           className={`${inputClass} max-sm:min-h-11`}
         />
       )}
@@ -91,6 +94,7 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
       {mode === "lte" && <div className="flex">{maxInput}</div>}
       {mode === "empty" && <p className="text-xs text-fg-muted">Matches cards where this field is empty.</p>}
       {mode === "not_empty" && <p className="text-xs text-fg-muted">Matches cards where this field has any value.</p>}
+      {pasteError && <p role="alert" className="text-xs text-danger">{pasteError}</p>}
       {inverted && (
         <p id={errorId} role="alert" className="text-xs text-danger">
           Minimum is greater than maximum, so no cards will match.

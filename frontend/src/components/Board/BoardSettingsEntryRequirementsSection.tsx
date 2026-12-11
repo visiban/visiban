@@ -11,7 +11,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import HelpLink from "../Common/HelpLink";
 import { Toggle } from "../Common/Toggle";
-import { formatNumberValue } from "../../utils/customFieldValue";
+import { formatNumberValue, isFormattedNumberField } from "../../utils/customFieldValue";
+import GroupedNumberInput from "../Common/GroupedNumberInput";
 import { InlineConfirm } from "../Page";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { EntryRequirementsPreview } from "../../api/boards";
@@ -57,6 +58,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ index: number | null; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [pasteError, setPasteError] = useState<{ key: Draft["rows"][number]["key"]; message: string } | null>(null);
   const nextKey = useRef(100);
   const saveRef = useRef<HTMLButtonElement>(null);
   // #2649: the preview for one exact body (`key`), so a count never outlives the draft it was taken for.
@@ -443,16 +445,14 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                     return (
                       <span className="inline-flex items-center gap-1">
                         {prefix && <span id={prefixId} data-testid="entry-operand-prefix" className="text-sm text-fg-secondary">{prefix}</span>}
-                        <input
-                          type="number"
-                          inputMode="decimal"
+                        <GroupedNumberInput
+                          grouped={!!unitField && isFormattedNumberField(unitField)}
+                          onPasteError={(message) => setPasteError(message ? { key: r.key, message } : null)}
                           aria-label={`Condition ${n} value`}
                           aria-invalid={invalid ? true : undefined}
                           aria-describedby={describedBy || undefined}
-                          min={r.operator === "min_count" ? 1 : undefined}
-                          step={r.operator === "min_count" ? 1 : "any"}
                           value={r.operand}
-                          onChange={(e) => updateRow(r.key, { operand: e.target.value })}
+                          onValueChange={(operand) => updateRow(r.key, { operand })}
                           className="w-28 bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg min-h-11 sm:min-h-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                         />
                         {suffix && <span id={suffixId} data-testid="entry-operand-suffix" className="text-sm text-fg-secondary">{suffix}</span>}
@@ -468,6 +468,9 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                   >
                     <span aria-hidden="true">×</span>
                   </button>
+                  {pasteError?.key === r.key && (
+                    <p role="alert" className="basis-full ml-10 text-xs text-danger">{pasteError.message}</p>
+                  )}
                   {field?.is_dimension && r.operator === "satisfied" && (
                     <p className="basis-full ml-10 text-xs text-fg-tertiary">Not applicable in a lane counts as satisfied.</p>
                   )}

@@ -74,7 +74,7 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     expect(screen.getByText('Entering Proposal')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Requirements on' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: /^Block/, checked: true })).toBeInTheDocument()
-    expect(screen.getByRole('spinbutton', { name: 'Condition 1 value' })).toHaveValue(50000)
+    expect(screen.getByRole('textbox', { name: 'Condition 1 value' })).toHaveValue('50000')
     // Lane scope is derived and shown (Amount is in the lane-scoped MEDDIC set).
     expect(screen.getByText(/Applies in swimlanes where MEDDIC shows: Enterprise, Mid-market\. Cards created directly in Proposal are checked too\./)).toBeInTheDocument()
   })
@@ -112,7 +112,7 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ Field condition' }))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f4')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'min_count')
-    await userEvent.type(screen.getByRole('spinbutton', { name: 'Condition 1 value' }), '2')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Condition 1 value' }), '2')
     await userEvent.click(screen.getByRole('button', { name: '+ Whole field set complete' }))
     expect(screen.getByRole('combobox', { name: 'Condition 2 field set' })).toHaveValue('s9')
     // A new column's first requirements start on Warn, with the switch turned on.
@@ -234,7 +234,7 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove condition 1' }))
     expect(screen.getByText('No conditions yet.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('spinbutton', { name: 'Condition 1 value' })).toHaveValue(50000)
+    expect(screen.getByRole('textbox', { name: 'Condition 1 value' })).toHaveValue('50000')
   })
 
   it('non-admins read one sentence per column', () => {

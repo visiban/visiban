@@ -37,7 +37,7 @@ function setup(onPreview: (id: number, body: unknown) => Promise<EntryRequiremen
 }
 
 async function raiseOperand(to = '70000') {
-  const input = screen.getByRole('spinbutton', { name: 'Condition 1 value' })
+  const input = screen.getByRole('textbox', { name: 'Condition 1 value' })
   await userEvent.clear(input)
   await userEvent.type(input, to)
 }
@@ -127,7 +127,7 @@ describe('entry-requirements preview (#2649)', () => {
     await raiseOperand()
     await save()
     expect(await screen.findByText(/Save and block entry\?/)).toBeInTheDocument()
-    await userEvent.type(screen.getByRole('spinbutton', { name: 'Condition 1 value' }), '1')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Condition 1 value' }), '1')
     expect(screen.queryByText(/Save and block entry\?/)).not.toBeInTheDocument()
   })
 
