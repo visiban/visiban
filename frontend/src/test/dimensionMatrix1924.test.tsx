@@ -142,6 +142,7 @@ describe('dimensionMatrix utils (#1924)', () => {
     expect(rowHealth({ needs_attention: 1, sitting_days: 1 }, 14).text).toBe('1 needs attention')
     expect(rowHealth({ needs_attention: 0, sitting_days: 20 }, 14).text).toBe('Sitting 20 d')
     expect(rowHealth({ needs_attention: 0, sitting_days: null }, 14).text).toBe('Moving')
+    expect(rowHealth({ needs_attention: 0, sitting_days: 400 }, null).text).toBe('Moving')
     expect(entryText({ uid: 'f-sec' }, makeBoard().columns)).toBe('Entry to Demo')
     expect(entryText({ uid: 'f-fit' }, makeBoard().columns)).toBe('No entry requirement')
     const names = { column: (id: number) => (id === 2 ? 'Demo' : 'Build'), lane: () => 'APAC', field: () => 'Technical fit' }
@@ -184,6 +185,23 @@ describe('dimensionMatrix utils (#1924)', () => {
 })
 
 describe('DimensionMatrixView (#1924)', () => {
+  // Both fixture rows are in view; row 102 (column 2) has no open attention, so its health is the sitting rule.
+  it.each([
+    ['a 30-day column at day 14 is not sitting', { effective_staleness_threshold_days: 30 }, 14, 'Moving'],
+    ['a 30-day column at day 30 is sitting', { effective_staleness_threshold_days: 30 }, 30, 'Sitting 30 d'],
+    ['a never-stale column is never sitting', { effective_staleness_threshold_days: null }, 400, 'Moving'],
+    ['a done column reads the board value', { is_done: true, effective_staleness_threshold_days: null }, 14, 'Sitting 14 d'],
+    ['an unknown column is never sitting', { id: 99 }, 400, 'Moving'],
+  ])('judges "sitting" by the row\'s column: %s (#2918)', async (_name, over, days, text) => {
+    const data = page()
+    data.rows[1].sitting_days = days
+    getDimensionMatrix.mockResolvedValue(data)
+    const base = makeBoard()
+    renderMatrix({ board: makeBoard({ columns: [base.columns[0], { ...base.columns[1], ...over }] }) })
+    const title = await screen.findByText('Add SSO')
+    expect(title.closest('[role="row"]')).toHaveTextContent(text)
+  })
+
   it('re-reads in place when the set of dimensions changes (#2830)', async () => {
     const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
     const board = makeBoard()

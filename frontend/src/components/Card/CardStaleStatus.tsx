@@ -47,6 +47,7 @@ export default function CardStaleStatus({ card, column, boardStalenessDays, user
       {limit === null
         ? "This column never goes stale."
         : `${card.is_stale ? "Stale" : "Goes stale"} after ${limit} days (${staleSourceLabel(column.staleness_source)}).`}
+      {" Age counts from when the card entered the column."}
     </p>
   );
 }
