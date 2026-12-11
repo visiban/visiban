@@ -119,6 +119,23 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(page.getByRole('note')).toHaveCount(0)
   })
 
+  // #3025 — Board ▾ takes the toolbar end slot on collapse, so the admin's "+ Column" goes with it; the menu's
+  // "Add column" is the way to add a column while the row is collapsed.
+  test('the Board menu\'s Add column opens the add-column dialog while the row is collapsed (#3025)', async ({ page }) => {
+    await openBoard(page)
+    await expect(page.getByTestId('toolbar-add-column')).toBeVisible()
+    await wheel(page, 600)
+    await expect(boardMenu(page)).toBeVisible()
+    await expect(page.getByTestId('toolbar-add-column')).toHaveCount(0)
+    await boardMenu(page).click()
+    const menu = page.getByRole('menu', { name: 'Board' })
+    await menu.getByRole('menuitem', { name: 'Add column' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByPlaceholder('e.g. In Progress')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Add Column', exact: true })).toBeVisible()
+  })
+
   // Board ▾ unmounts whenever the row comes back. Focus on it, or in its open menu, goes to the current tab, never to
   // <body>, including when nothing the user did on the menu brought the row back.
   const currentTab = (page: Page) => page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]')
