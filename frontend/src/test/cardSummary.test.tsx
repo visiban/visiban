@@ -74,7 +74,7 @@ describe('CardSummary', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false')
     expect(screen.getByRole('heading', { name: 'Sakura Electronics' })).toBeInTheDocument()
     expect(screen.getByText('North America')).toBeInTheDocument()
-    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 39 days')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('In Qualified for 39 days')
     const strip = screen.getByTestId('card-summary-strip')
     expect(within(strip).getByText('Qualified').closest('[aria-current]')).toHaveAttribute('aria-current', 'step')
     expect(within(strip).getByText('Prospect')).toBeInTheDocument()

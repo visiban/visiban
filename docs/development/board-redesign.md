@@ -179,7 +179,7 @@ Shift+click, Shift+Enter or the card menu's Summary item opens the **editable su
 
 - lane name, close button;
 - title and subtitle;
-- status banner when overdue or stale ("No movement for 39 days", "Was due Nov 12");
+- status banner when overdue or stale ("In Review for 39 days", "Was due Nov 12");
 - **Status:** the previous stage, the current stage or sub-columns with the current one marked, and the next stage; then one row per track with its state;
 - **Fields:** every custom field, "Not set" in tertiary text for empty ones, and a note "2 of 8 pinned to the card";
 - pinned fields of every type edit in place (a checkbox as a switch, the others in a popover with **Save**, #2921); the per-column time and history moved to the opened card;
