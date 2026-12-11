@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getComputedValueResults, type ComputedValueFilterParams } from "../api/computedValues";
-import type { ComputedValueDefinition, ComputedValueResult } from "../types";
+import type { ComputedValueDefinition, ComputedValuePlacement, ComputedValueResult } from "../types";
+import { computedValueGroupKey } from "../utils/computedValues";
 
 /** Re-reads triggered within this window are coalesced into one request. */
 export const COMPUTED_VALUE_REFRESH_MS = 250;
@@ -17,13 +18,16 @@ const NO_CHANGES: ReadonlySet<string> = new Set();
 /** The key of one lane's value in `changed`. */
 export const computedValueKey = (definitionId: number, laneId: number) => `${definitionId}:${laneId}`;
 
+export { computedValueGroupKey };
+
 /**
  * What a definition's number depends on: everything but its label, position and placement.
+ * The grouping is part of it (#2664): a widget regrouped from column to swimlane is a new table.
  * A result carries only the definition id, so the hook stamps each read with these and shows
  * a number only under the content it was read for (a rename keeps the number on screen).
  */
 export function computedValueContentKey(def: ComputedValueDefinition): string {
-  return [def.aggregate, def.field, def.card_scope, def.scope_label, def.scope_column_ids.join(","), def.filter_mode].join("|");
+  return [def.aggregate, def.field, def.card_scope, def.scope_label, def.scope_column_ids.join(","), def.filter_mode, def.group_by, def.group_field ?? ""].join("|");
 }
 
 type Stamped = { key: string; byId: Map<number, ComputedValueResult>; content: Map<number, string> };
@@ -79,6 +83,8 @@ export function useComputedValueResults(
   filter: ComputedValueFilterParams | null | undefined,
   filterCriteria: string,
   trigger: unknown,
+  /** Which placement's definitions to read: the band's (default) or Summary's widgets (#2664). */
+  placement: ComputedValuePlacement = "swimlane",
 ): ComputedValueResultsState {
   const enabled = definitions !== null && definitions.length > 0;
   // One string, so the memo below and the stamp compare by value, not by array identity.
@@ -121,8 +127,8 @@ export function useComputedValueResults(
       const current = () => seq === latest.current && key === keyRef.current;
       // The content each definition had when the read was made: the server answers for that, or newer.
       const content = new Map(JSON.parse(contentRef.current) as [number, string][]);
-      // The band reads only swimlane values: a Summary widget never lands on a band (#2664).
-      getComputedValueResults(boardId, filterRef.current ?? undefined, "swimlane")
+      // Each instance reads one placement: a Summary widget never lands on a band, nor a band value on Summary (#2664).
+      getComputedValueResults(boardId, filterRef.current ?? undefined, placement)
         .then((list) => {
           if (!current()) return;
           const byId = new Map(list.map((r) => [r.id, r]));
@@ -135,6 +141,16 @@ export function useComputedValueResults(
               if (!old) continue;
               // An edited definition (Sum to Maximum, follow to whole lane) is a new number, not a change.
               if (prev.content.get(r.id) !== content.get(r.id)) { edited.add(r.id); continue; }
+              if (placement === "summary") {
+                // A widget's cells are its groups, keyed by kind and id or choice.
+                const oldByKey = new Map((old.groups ?? []).map((g) => [computedValueGroupKey(r.id, g), g]));
+                for (const g of r.groups ?? []) {
+                  const k = computedValueGroupKey(r.id, g);
+                  const before = oldByKey.get(k);
+                  if (before && before.value !== g.value) diff.add(k);
+                }
+                continue;
+              }
               for (const lane of r.lanes) {
                 const before = old.lanes.find((l) => l.swimlane_id === lane.swimlane_id);
                 if (before && before.value !== lane.value) diff.add(computedValueKey(r.id, lane.swimlane_id));
@@ -179,7 +195,7 @@ export function useComputedValueResults(
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [boardId, enabled, filterKey, filterIds, trigger, attempt]);
+  }, [boardId, enabled, filterKey, filterIds, trigger, attempt, placement]);
 
   useEffect(() => () => { if (changedTimer.current) clearTimeout(changedTimer.current); }, []);
 

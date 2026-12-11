@@ -112,7 +112,8 @@ vi.mock('../api/boards', () => ({
   // The Matrix layout (#1924) reads its own endpoint; it never answers here, so the matrix stays on its skeleton.
   getDimensionMatrix: vi.fn(() => new Promise(() => {})),
 }))
-vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
+// Renders its `before` slot so the Summary widgets (#2664) mount; the swimlane table itself is not under test here.
+vi.mock('../components/Board/SummaryView', () => ({ default: ({ before }: { before?: import('react').ReactNode }) => <div>{before}</div> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
   default: ({ column }: { column: { name: string } }) => <div>{column.name}</div>,
@@ -358,6 +359,52 @@ describe('BoardView — swimlane values (#1851)', () => {
     await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
     expect(within(screen.getByTestId('lane-20')).getAllByTestId('swimlane-value')).toHaveLength(1)
     expect(cv.results).toHaveBeenCalledWith(1, undefined, "swimlane")
+  })
+
+  describe('Summary widgets (#2664)', () => {
+    const widget = () => def(2, { label: 'By column', placement: 'summary', group_by: 'column' })
+    const widgetResult: ComputedValueResult[] = [
+      { id: 2, uid: 'cv2', shown_only: false, group_by: 'column', lanes: [], groups: [{ kind: 'column', id: 10, choice: null, value: 42, cards: 2, without_number: 0 }] },
+    ]
+    afterEach(() => { mockSearchParams = new URLSearchParams() })
+
+    it('reads the summary placement only on the Summary tab and renders the table', async () => {
+      cv.list.mockResolvedValue([def(1), widget()])
+      cv.results.mockImplementation((_b: number, _f: unknown, placement: string) => Promise.resolve(placement === 'summary' ? widgetResult : lanes(870)))
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      const table = await screen.findByRole('table', { name: /By column/ })
+      await waitFor(() => expect(within(table).getAllByRole('row').map((r) => r.textContent)).toContain('To Do422'))
+      expect(cv.results).toHaveBeenCalledWith(1, undefined, 'summary')
+      expect(screen.getByRole('button', { name: 'Edit widgets' })).toBeInTheDocument()
+    })
+
+    it('shows the filter notice with counts; Clear filter lands focus on the heading', async () => {
+      cv.list.mockResolvedValue([widget()])
+      cv.results.mockResolvedValue(widgetResult)
+      searchState.ids = new Set([1])
+      searchState.settled = 'x'
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      expect(await screen.findByTestId('summary-filter-notice')).toHaveTextContent('Board filter on: 1 of 2 cards shown.')
+      await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [1] }, 'summary'))
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+      await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Summary widgets' })).toHaveFocus())
+    })
+
+    it('names a widget a socket event removed, even the last one', async () => {
+      cv.list.mockResolvedValue([widget()])
+      cv.results.mockResolvedValue(widgetResult)
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      await screen.findByRole('table', { name: /By column/ })
+      act(() => { getOnEvent.dispatch({ event: 'computed_value.deleted', data: { id: 2 } } as unknown as BoardEvent) })
+      await waitFor(() => expect(screen.getByTestId('summary-widgets-status')).toHaveTextContent('By column was removed. An admin removed it, or deleted a field it used.'))
+      expect(screen.queryByRole('table', { name: /By column/ })).not.toBeInTheDocument()
+    })
   })
 
   describe('lane fields yield first on a wide board', () => {

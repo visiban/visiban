@@ -8,6 +8,13 @@ vi.mock('../api/boards', () => ({
   getPublicBoard: vi.fn(),
 }))
 
+const cvSpy = vi.hoisted(() => ({ list: vi.fn(() => Promise.resolve([])), results: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/computedValues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/computedValues')>()),
+  listComputedValues: cvSpy.list,
+  getComputedValueResults: cvSpy.results,
+}))
+
 import { getPublicBoard } from '../api/boards'
 const mockGetPublicBoard = getPublicBoard as ReturnType<typeof vi.fn>
 
@@ -65,6 +72,14 @@ describe('ShareBoardPage — valid token', () => {
     renderSharePage()
     await waitFor(() => expect(screen.getByTestId('share-board-page')).toBeInTheDocument())
     expect(screen.getByText('My Shared Board')).toBeInTheDocument()
+  })
+
+  it('never reads or shows Summary widgets: they are for signed-in members only (#2664)', async () => {
+    renderSharePage()
+    await waitFor(() => expect(screen.getByTestId('share-board-page')).toBeInTheDocument())
+    expect(cvSpy.list).not.toHaveBeenCalled()
+    expect(cvSpy.results).not.toHaveBeenCalled()
+    expect(screen.queryByText('Summary widgets')).not.toBeInTheDocument()
   })
 
   it('renders the "Shared view, read-only" pill', async () => {

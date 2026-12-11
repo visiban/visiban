@@ -1,9 +1,12 @@
 import { useId, useState } from "react";
 import type { ComputedValueInput } from "../../api/computedValues";
-import type { BoardFull, ComputedValueAggregate, ComputedValueCardScope, ComputedValueDefinition, ComputedValueFilterMode } from "../../types";
+import type {
+  BoardFull, ComputedValueAggregate, ComputedValueCardScope, ComputedValueDefinition, ComputedValueFilterMode,
+  ComputedValueGroupBy, ComputedValuePlacement,
+} from "../../types";
 import {
   AGGREGATE_LABELS, CARD_SCOPE_LABELS, COMPUTED_VALUE_LABEL_MAX, defaultComputedValueLabel,
-  formatComputedValue, previewComputedValue,
+  formatComputedValue, previewComputedValue, previewGroups,
 } from "../../utils/computedValues";
 import ActiveMark from "../Common/ActiveMark";
 import { segmentPadding } from "../Common/segmentPadding";
@@ -13,6 +16,17 @@ const FILTER_MODES: { value: ComputedValueFilterMode; label: string; description
   { value: "follow", label: "Follow the filter (default)", description: "Count only the cards people can see. Bands add “of shown” while a filter is on." },
   { value: "whole_lane", label: "Whole swimlane", description: "Always count every card in the lane. Bands add “whole lane” while a filter is on." },
 ];
+
+/** Summary widgets (#2664): the API value stays `whole_lane`, but a widget's "lane" is the whole board. */
+const SUMMARY_FILTER_MODES: typeof FILTER_MODES = [
+  { value: "follow", label: "Follow the filter (default)", description: "Count only the cards people can see. Summary adds “of shown” while a filter is on." },
+  { value: "whole_lane", label: "Whole board", description: "Always count every card on the board. Summary adds “whole board” while a filter is on." },
+];
+
+const GROUP_BY_LABELS: Record<ComputedValueGroupBy, string> = { column: "Column", swimlane: "Swimlane", field: "Dropdown field" };
+const GROUP_FIELD_GONE = "The field this widget grouped by is no longer a dropdown. Choose a dropdown field, or group by column or swimlane.";
+/** The server's own string for a field grouping with no field. */
+const GROUP_FIELD_MISSING = "Choose a dropdown field to group by.";
 
 const FIELD_GONE = "The field this value counted is no longer a number field. Choose a number field, or None to count every card.";
 
@@ -28,11 +42,20 @@ interface Props {
   onCancel: () => void;
   /** False inside the phone editor, whose dialog title already names the form. */
   showHeading?: boolean;
+  /** Which list the form belongs to: a swimlane value (default) or a Summary widget (#2664). Fixed by the section. */
+  placement?: ComputedValuePlacement;
 }
 
-/** Add or edit one swimlane value (#1851), with a preview on the board's first swimlane. */
-export default function ComputedValueForm({ board, initial, saving, error, onSave, onCancel, showHeading = true }: Props) {
+/**
+ * Add or edit one swimlane value (#1851), with a preview on the board's first swimlane, or one
+ * Summary widget (#2664), with a Group by control and a preview of its first groups.
+ */
+export default function ComputedValueForm({ board, initial, saving, error, onSave, onCancel, showHeading = true, placement = "swimlane" }: Props) {
   const id = useId();
+  const isSummary = placement === "summary";
+  const dropdownFields = (board.custom_field_definitions ?? []).filter((f) => f.field_type === "dropdown");
+  const [groupBy, setGroupBy] = useState<ComputedValueGroupBy>(isSummary ? initial?.group_by ?? "column" : "swimlane");
+  const [groupField, setGroupField] = useState<number | null>(initial?.group_field ?? null);
   const numberFields = (board.custom_field_definitions ?? []).filter((f) => f.field_type === "number");
   const [aggregate, setAggregate] = useState<ComputedValueAggregate>(initial?.aggregate ?? (numberFields.length > 0 ? "sum" : "count"));
   const [field, setField] = useState<number | null>(initial ? initial.field : numberFields[0]?.id ?? null);
@@ -65,25 +88,36 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
     scope_column_ids: scope === "columns" ? columnIds : [],
     filter_mode: filterMode,
   };
+  const selectedGroupField = dropdownFields.find((f) => f.id === groupField) ?? null;
+  // Edit, where the saved grouping field was deleted or is no longer a dropdown.
+  const groupFieldGone = isSummary && initial?.group_by === "field" && groupBy === "field" && groupField === initial.group_field && selectedGroupField === null;
+  if (isSummary) {
+    data.group_by = groupBy;
+    data.group_field = groupBy === "field" ? selectedGroupField?.id ?? null : null;
+    // Placement is fixed at create: an edit never sends it (the server refuses a change).
+    if (!initial) data.placement = "summary";
+  }
   const missing =
     aggregate === "count" && fieldGone ? FIELD_GONE
     : aggregate !== "count" && !selectedField ? "Choose a number field."
     : scope === "label" && scopeLabel === null ? "Choose a label."
     : scope === "columns" && columnIds.length === 0 ? "Choose at least one column."
+    : isSummary && groupBy === "field" && !selectedGroupField ? GROUP_FIELD_MISSING
     : null;
 
-  const lane = board.swimlanes[0];
+  const lane = isSummary ? undefined : board.swimlanes[0];
+  const groups = isSummary && !missing ? previewGroups({ ...data, group_by: groupBy, group_field: data.group_field ?? null }, board) : null;
   const preview = lane && !missing
     ? previewComputedValue(data, lane.id, board.cards, board.columns, board.custom_field_definitions ?? [])
     : null;
 
   return (
     <form
-      aria-label={initial ? `Edit ${initial.label}` : "Add a swimlane value"}
+      aria-label={initial ? `Edit ${initial.label}` : isSummary ? "Add a Summary widget" : "Add a swimlane value"}
       onSubmit={(e) => { e.preventDefault(); if (!missing && !saving) onSave(data); }}
       className="bg-sunken border border-primary-soft rounded-lg p-3 flex flex-col gap-3"
     >
-      {showHeading && <h4 className="text-sm font-semibold text-fg">{initial ? `Edit ${initial.label}` : "Add a swimlane value"}</h4>}
+      {showHeading && <h4 className="text-sm font-semibold text-fg">{initial ? `Edit ${initial.label}` : isSummary ? "Add a Summary widget" : "Add a swimlane value"}</h4>}
 
       <fieldset>
         <legend className={CAPTION}>Calculation</legend>
@@ -134,8 +168,56 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
         )}
       </div>
 
+      {isSummary && (
+        <fieldset>
+          <legend className={CAPTION}>Group by</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(GROUP_BY_LABELS) as ComputedValueGroupBy[]).map((g) => {
+              // No dropdown fields: the choice stays visible and says why it is blocked.
+              const blocked = g === "field" && dropdownFields.length === 0;
+              return (
+                <label
+                  key={g}
+                  className={`inline-flex items-center justify-center gap-1 min-h-9 max-sm:min-h-11 rounded-full border text-xs transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-emphasis ${segmentPadding(groupBy === g, "px-3")} ${
+                    blocked ? "opacity-40 cursor-not-allowed border-line-strong text-fg-secondary"
+                    : groupBy === g ? "cursor-pointer border-primary-emphasis bg-primary-emphasis/10 text-fg font-medium" : "cursor-pointer border-line-strong text-fg-secondary hover:bg-surface-hover/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`${id}-group`}
+                    className="sr-only"
+                    checked={groupBy === g}
+                    aria-disabled={blocked || undefined}
+                    aria-describedby={blocked ? `${id}-no-dropdowns` : undefined}
+                    onChange={() => { if (!blocked) setGroupBy(g); }}
+                  />
+                  {groupBy === g && <ActiveMark active />}
+                  {GROUP_BY_LABELS[g]}
+                </label>
+              );
+            })}
+          </div>
+          {dropdownFields.length === 0 && (
+            <p id={`${id}-no-dropdowns`} className="text-xs text-fg-muted mt-1">This board has no dropdown fields. Add one in Card fields to group by its values.</p>
+          )}
+          {groupBy === "field" && (
+            <SelectDropdown
+              size="sm"
+              className="mt-2"
+              ariaLabel="Dropdown field to group by"
+              value={selectedGroupField ? String(selectedGroupField.id) : ""}
+              placeholder="Choose a dropdown field"
+              onChange={(v) => setGroupField(v === "" ? null : Number(v))}
+              options={dropdownFields.map((f) => ({ value: String(f.id), label: f.name }))}
+            />
+          )}
+          {groupFieldGone && <p role="alert" className="text-xs text-warning-on-tint mt-1">{GROUP_FIELD_GONE}</p>}
+        </fieldset>
+      )}
+
       <div>
-        <label htmlFor={`${id}-label`} className={CAPTION}>Label on the band</label>
+        <label htmlFor={`${id}-label`} className={CAPTION}>{isSummary ? "Label on Summary" : "Label on the band"}</label>
         <input
           id={`${id}-label`}
           type="text"
@@ -188,7 +270,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
       <fieldset>
         <legend className={CAPTION}>When someone filters the board</legend>
         <div className="flex flex-col gap-1.5">
-          {FILTER_MODES.map((m) => (
+          {(isSummary ? SUMMARY_FILTER_MODES : FILTER_MODES).map((m) => (
             <label
               key={m.value}
               className={`block rounded-lg border px-3 py-2 cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-emphasis ${
@@ -216,6 +298,16 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
         </p>
       )}
 
+      {isSummary && (
+        <p data-testid="computed-value-preview" className="text-xs text-fg-tertiary">
+          {missing ? null : board.cards.length === 0 ? "Preview: no cards on this board yet." : groups && (() => {
+            const shown = groups.slice(0, 3).map((g) => `${g.name} ${formatComputedValue(g.value, aggregate, selectedField)}`);
+            const without = aggregate === "count" ? 0 : groups.reduce((n, g) => n + g.withoutNumber, 0);
+            return `Preview: ${shown.join(", ")}${groups.length > 3 ? `, and ${groups.length - 3} more` : ""}${without > 0 ? ` (${without} ${without === 1 ? "card has" : "cards have"} no number)` : ""}`;
+          })()}
+        </p>
+      )}
+
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {/* The preview already says what is missing; without a lane to preview on, say it here. */}
       {missing && !lane && <p id={`${id}-missing`} className="text-xs text-fg-muted">{missing}</p>}
@@ -226,7 +318,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           aria-describedby={missing ? `${id}-missing` : undefined}
           className="min-h-9 px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          Save value
+          {isSummary ? "Save widget" : "Save value"}
         </button>
         <button type="button" onClick={onCancel} className="min-h-9 px-3 py-1.5 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
           Cancel

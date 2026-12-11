@@ -15,6 +15,7 @@ import { resetTour } from "../../api/auth";
 import { getGroup } from "../../api/groups";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
+import SummaryWidgets from "./SummaryWidgets";
 import { useJoinedToast } from "../Common/useJoinedToast";
 import AnalyticsView from "./LazyAnalyticsView";
 import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
@@ -627,6 +628,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #1851 — card events carry no values: an event that can change a number re-reads them. A ref
   // (set where the results hook is), so the frame adds no render of its own.
   const refreshValuesRef = useRef<() => void>(() => {});
+  // #2664 — the definitions as of the last render, so a `computed_value.deleted` frame can name the
+  // Summary widget it removes; ids the Summary widgets section is deleting itself are not announced.
+  const computedDefinitionsRef = useRef(computedValues.definitions);
+  computedDefinitionsRef.current = computedValues.definitions;
+  const selfRemovedWidgetIds = useRef(new Set<number>());
+  const [summaryWidgetRemoved, setSummaryWidgetRemoved] = useState<{ label: string; seq: number } | null>(null);
+  const onSummaryWidgetSelfRemove = useCallback((id: number) => { selfRemovedWidgetIds.current.add(id); }, []);
 
   // #1444 — arriving from a board invite (JoinPage / the OAuth return in
   // App.tsx) carries what happened in navigation state.
@@ -1285,6 +1293,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       event.event === "computed_value.reordered"
     ) {
       // #1851: definitions only; the numbers are re-read from `results`.
+      if (event.event === "computed_value.deleted") {
+        // #2664: name a removed Summary widget on Summary, unless this tab's own settings removed it.
+        const removedId = (d as { id?: number }).id;
+        const gone = computedDefinitionsRef.current?.find((x) => x.id === removedId);
+        if (removedId !== undefined && selfRemovedWidgetIds.current.delete(removedId)) {
+          // Settings' status line already said it.
+        } else if (gone?.placement === "summary") {
+          setSummaryWidgetRemoved((prev) => ({ label: gone.label, seq: (prev?.seq ?? 0) + 1 }));
+        }
+      }
       const updater = computedValueEventUpdater(event.event, d);
       if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {
@@ -1771,7 +1789,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the lane menu's
   // "Change field order…" (#1458) and the lane details' manage link (#2439; the "N fields" grid's link went in #2658); every other opener
   // leaves it undefined so Board settings opens on Members as before.
-  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | undefined>(undefined);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | "summary-widgets" | undefined>(undefined);
+  // #2664: Summary's "Add a widget" and "Edit {label}" open the Summary widgets section with its form open.
+  const [summaryWidgetsOpen, setSummaryWidgetsOpen] = useState<{ openAdd?: boolean; editId?: number }>({});
+  const openSummaryWidgetSettings = useCallback((opts?: { openAdd?: boolean; editId?: number }) => {
+    setSettingsInitialTab("summary-widgets");
+    setSummaryWidgetsOpen(opts ?? {});
+    setShowSettings(true);
+  }, []);
   // #1923: the column ⋮ "Entry requirements…" item opens Rules & limits with that column selected.
   const [settingsEntryColumnId, setSettingsEntryColumnId] = useState<number | undefined>(undefined);
   const openEntryRequirements = useCallback((columnId: number) => {
@@ -1800,6 +1825,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsInitialTab(undefined);
     setSettingsEntryColumnId(undefined);
     setSettingsInitialSetting(undefined);
+    setSummaryWidgetsOpen({});
     setWebhookDeepLink(false);
   }, []);
   // #2388 — the View menu's "On the card: ... Change" opens Board settings on Card fields.
@@ -3174,7 +3200,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [computedValues.definitions],
   );
   const valueResults = useComputedValueResults(board.id, searchPending ? null : swimlaneValueDefinitions, valuesFilter, valuesFilterCriteria, valuesTrigger);
-  refreshValuesRef.current = valueResults.refresh;
+  // #2664 — Summary widgets: read only while the Summary tab is open (the Board tab makes no request).
+  const summaryValueDefinitions = useMemo(
+    () => computedValues.definitions?.filter((d) => d.placement === "summary") ?? null,
+    [computedValues.definitions],
+  );
+  const summaryResults = useComputedValueResults(
+    board.id, view === "summary" && !searchPending ? summaryValueDefinitions : null,
+    valuesFilter, valuesFilterCriteria, valuesTrigger, "summary",
+  );
+  refreshValuesRef.current = () => { valueResults.refresh(); summaryResults.refresh(); };
   const valuesFailed = computedValues.failed || valueResults.failed;
   const bandValueDefinitions = useMemo(() => {
     const defs = swimlaneValueDefinitions ?? [];
@@ -3233,6 +3268,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     retryValues();
   };
   const showValuesFailed = (valuesFailed || valuesRetrying) && (computedValues.failed || valuesRetrying || (swimlaneValueDefinitions?.length ?? 0) > 0);
+  // #2664 — Summary widgets' Retry: busy until the read lands, like the band's.
+  const summaryFailed = computedValues.failed || summaryResults.failed;
+  const [summaryRetrying, setSummaryRetrying] = useState(false);
+  const summaryRetryClearedRef = useRef(false);
+  const summaryLoaded = summaryValueDefinitions !== null && (summaryValueDefinitions.length === 0 || summaryResults.results !== null);
+  useEffect(() => {
+    if (!summaryRetrying) return;
+    if (summaryFailed) {
+      if (summaryRetryClearedRef.current) setSummaryRetrying(false);
+      return;
+    }
+    summaryRetryClearedRef.current = true;
+    if (summaryLoaded) setSummaryRetrying(false);
+  }, [summaryRetrying, summaryFailed, summaryLoaded]);
+  const onRetrySummary = () => {
+    if (summaryRetrying) return;
+    summaryRetryClearedRef.current = false;
+    setSummaryRetrying(true);
+    if (computedValues.failed) computedValues.reload(); else summaryResults.retry();
+  };
   const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (swimlaneValueDefinitions ?? []).some((d) => d.filter_mode === "follow");
   const valuesNoticeBox = "sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary";
   const valuesNotice = (
@@ -3491,8 +3546,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setBarAnnouncement(showFilters ? "Filter bar shown." : activeFilterCount > 0 ? `Filter bar hidden. ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} still on.` : "Filter bar hidden.");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
   }, [showFilters]);
-  const showAllCards = useCallback(() => {
-    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them,
+  // #2664 — Show all cards and Summary's Clear filter: the same clear and Undo toast, each landing focus on its own target.
+  const clearCardFilters = useCallback((focusTarget: () => HTMLElement | null) => {
+    // Lane rules and "hide unmatched" are lane settings, not card filters: clearing keeps them,
     // so the toast counts without them.
     const clearedCount = countActiveFilters({ ...effectiveFilters, laneFilter: undefined });
     changeWithUndo(
@@ -3500,15 +3556,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
     );
     setShowChips([]);
-    // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
-    // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
-    setTimeout(() => {
-      const target = document.querySelector<HTMLElement>('[data-testid="board-controls"] [data-filters-trigger]')
-        ?? document.querySelector<HTMLElement>("[data-show-chip]")
-        ?? document.querySelector<HTMLElement>("[data-board-scroll]");
-      target?.focus();
-    }, 0);
+    setTimeout(() => focusTarget()?.focus(), 0);
   }, [changeWithUndo, effectiveFilters, setShowChips, filters.laneFilter]);
+  // The button unmounts; land on the toolbar's Filters button (#2926: there is no All cards chip on
+  // desktop), else the first Show chip (a phone's All cards), else the board, never <body>.
+  const showAllCards = useCallback(() => clearCardFilters(() =>
+    document.querySelector<HTMLElement>('[data-testid="board-controls"] [data-filters-trigger]')
+      ?? document.querySelector<HTMLElement>("[data-show-chip]")
+      ?? document.querySelector<HTMLElement>("[data-board-scroll]")), [clearCardFilters]);
+  // Summary's notice unmounts with the filter: land on the widgets' heading, never <body>.
+  const clearSummaryFilter = useCallback(() => clearCardFilters(() =>
+    document.querySelector<HTMLElement>("[data-summary-widgets-heading]")), [clearCardFilters]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per
@@ -4388,6 +4446,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         board={board}
         isAdmin={isAdmin}
         computedValues={computedValues}
+        summaryWidgetsOpenAdd={summaryWidgetsOpen.openAdd}
+        summaryWidgetsEditId={summaryWidgetsOpen.editId}
+        onSummaryWidgetSelfRemove={onSummaryWidgetSelfRemove}
         bandSlots={laneBandSlots}
         onFieldSetsUpdated={onFieldSetsApplied}
         onClose={closeSettings}
@@ -4549,7 +4610,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return (
       tabShell(<>
         <SectionErrorBoundary section="Summary">
-          <SummaryView boardId={board.id} columns={board.columns.map((c) => c.name)} />
+          <SummaryView
+            boardId={board.id}
+            columns={board.columns.map((c) => c.name)}
+            before={
+              <SummaryWidgets
+                board={board}
+                definitions={summaryValueDefinitions}
+                definitionsFailed={computedValues.failed}
+                results={summaryResults.results}
+                resultsFailed={summaryResults.failed}
+                retrying={summaryRetrying}
+                onRetry={onRetrySummary}
+                changed={summaryResults.changed}
+                filterActive={valuesFilterActive}
+                filterUnavailable={valuesFilterUnavailable}
+                resultCount={filteredCardIds === null ? null : { shown: filteredCardIds.size, total: liveCardIds.length }}
+                onClearFilter={clearSummaryFilter}
+                isAdmin={isAdmin}
+                onOpenSettings={openSummaryWidgetSettings}
+                removed={summaryWidgetRemoved}
+              />
+            }
+          />
         </SectionErrorBoundary>
       </>, undefined, !isPhone)
     );

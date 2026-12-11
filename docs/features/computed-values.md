@@ -10,7 +10,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. The REST API and the [MCP server](mcp-server.md)'s `list_computed_values` tool serve the results, and a [JSON board export](board.md#export-import) carries the definitions.
 
-**By the numbers:** up to **8** computed values per board, labels up to **24** characters.
+**By the numbers:** up to **8** swimlane values and, separately, up to **8** [Summary widgets](#summary-widgets) per board; labels up to **24** characters.
 
 **Yes, but:** a value counts only the cards on one board, and the band shows two values per swimlane; the rest sit behind **+N**. Public share links do not show values yet.
 
@@ -66,6 +66,21 @@ Rules that apply to every value:
 - **Values of 10^15 or more**, and nonzero values smaller than 10^-30 (such as `1e-31`), are treated as "no number". The bound is ±10^15, exclusive: `9.9e14` counts, `1e15` does not. The bounds look at the number's leading digit only, so a value with many decimal places, such as `1.000…0001` with 40 decimals, still counts.
 - **Deleting the field** deletes the computed values that read it. Deleting the label of a `label` scope keeps the value, which then counts no cards until an admin picks another label.
 - The existing [swimlane rollup](board.md) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
+
+## Summary widgets
+
+<a id="summary-widgets"></a>
+
+A Summary widget is a computed value shown as a table on the board's **Summary** tab instead of on the swimlane bands. It breaks the number down by **column**, by **swimlane** or by the choices of a **dropdown field**: "Seats total by column", "Deals by Region".
+
+- **Set them up** in **Board settings → Summary widgets** (in the Fields group, after Swimlane values). **Add widget** opens the same form as a swimlane value, plus **Group by**: Column (the default), Swimlane or Dropdown field. A board with no dropdown fields shows Dropdown field as unavailable and says why.
+- **Their own limit:** up to **8** Summary widgets per board, separate from the 8 swimlane values.
+- **Where they show:** at the top of the Summary tab, above the swimlane table, in the order the list in Board settings sets. Each widget is a small table: one row per group, the value, the number of cards and a total row (Total, Lowest overall or Highest overall; an average has no total row, since an average of averages would be wrong).
+- **Groups:** columns and swimlanes in board order; dropdown choices in the field's order, then **Not a current choice** (cards whose stored value is no longer a choice) and **No value** (cards with nothing set), each only when it has cards.
+- **No numbers:** a sum, average, lowest or highest with no numbers shows a dash, never 0. A count of 0 is a real 0. Cards in scope that have no number are named under the table: "2 cards have no Seats number and are left out."
+- **Filters:** a widget follows the board filter (the Filter panel, Show chips and search) unless it is set to **Whole board**. While a filter is on, Summary says how many cards are shown, marks each widget **of shown** or **whole board**, and offers **Clear filter** (with Undo). The swimlane table under the widgets always counts every card. On a board with more than 1,000 shown and 1,000 hidden cards, widgets that follow the filter are not shown until the filter is cleared.
+- **Who sees them:** every board member, viewers included. Public share links do not show them. Only board admins add, edit, reorder or remove them; an admin with no widgets sees a short note on Summary with **Add a widget**.
+- **A dropdown field that changes type:** a widget grouped by a field that is no longer a dropdown says so on Summary and has nothing to group by until an admin regroups it.
 
 ## Who can do what
 

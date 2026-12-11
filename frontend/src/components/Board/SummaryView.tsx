@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getBoardSummary } from "../../api/boards";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../api/analyticsErrors";
 import type { AnalyticsErrorKind } from "../../api/analyticsErrors";
@@ -9,9 +9,14 @@ import ExtensionPanels from "./ExtensionPanels";
 interface Props {
   boardId: number;
   columns: string[];
+  /**
+   * Rendered first inside the scroll root, above the swimlane table (#2664: Summary widgets).
+   * The table's loading and error states render below it, so neither hides the other.
+   */
+  before?: ReactNode;
 }
 
-export default function SummaryView({ boardId, columns }: Props) {
+export default function SummaryView({ boardId, columns, before }: Props) {
   const [data, setData] = useState<BoardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AnalyticsErrorKind | null>(null);
@@ -36,16 +41,18 @@ export default function SummaryView({ boardId, columns }: Props) {
   // Hook sits above the early returns; the parser tolerates a missing key.
   const panels = useMemo(() => parseExtensionPanels(data?.extension_panels), [data]);
 
+  // One scroll root in every state: Retry focuses it, so focus survives the button unmounting (#2428),
+  // and `before` stays mounted while the table loads or fails.
+  let body: ReactNode;
   if (loading) {
-    return (
-      <div ref={regionRef} tabIndex={-1} className="flex-1 flex items-center justify-center bg-sunken text-fg-tertiary focus:outline-none">
+    body = (
+      <div className="py-12 flex items-center justify-center text-fg-tertiary">
         Loading summary…
       </div>
     );
-  }
-  if (error) {
-    return (
-      <div ref={regionRef} tabIndex={-1} className="flex-1 flex flex-col items-center justify-center gap-2 bg-sunken focus:outline-none">
+  } else if (error) {
+    body = (
+      <div className="py-12 flex flex-col items-center justify-center gap-2">
         <p role="alert" className="text-sm text-danger">
           {analyticsErrorMessage(error, { noPeriod: true }) ?? "Failed to load summary."}
         </p>
@@ -64,11 +71,9 @@ export default function SummaryView({ boardId, columns }: Props) {
         )}
       </div>
     );
-  }
-  if (!data) return null;
-
-  return (
-    <div ref={regionRef} tabIndex={-1} className="flex-1 overflow-auto p-4 bg-sunken focus:outline-none">
+  } else if (data) {
+    body = (
+      <>
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
@@ -156,6 +161,14 @@ export default function SummaryView({ boardId, columns }: Props) {
         </tbody>
       </table>
       <ExtensionPanels panels={panels} />
+      </>
+    );
+  }
+
+  return (
+    <div ref={regionRef} tabIndex={-1} className="flex-1 overflow-auto p-4 bg-sunken focus:outline-none">
+      {before}
+      {body}
     </div>
   );
 }

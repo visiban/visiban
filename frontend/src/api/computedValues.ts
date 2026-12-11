@@ -3,11 +3,15 @@
 import client from "./client";
 import type { ComputedValueDefinition, ComputedValuePlacement, ComputedValueResult } from "../types";
 
-/** The writable fields of `ComputedValueDefinitionSerializer`. */
+/**
+ * The writable fields of `ComputedValueDefinitionSerializer`. `placement` is set at create only
+ * (the server refuses a change, so an edit never sends it); `group_by` and `group_field` are a
+ * Summary widget's grouping (#2664). All three are optional: a swimlane value omits them.
+ */
 export type ComputedValueInput = Pick<
   ComputedValueDefinition,
   "label" | "aggregate" | "field" | "card_scope" | "scope_label" | "scope_column_ids" | "filter_mode"
->;
+> & Partial<Pick<ComputedValueDefinition, "placement" | "group_by" | "group_field">>;
 
 const base = (boardId: number) => `/api/v1/boards/${boardId}/computed-values/`;
 
