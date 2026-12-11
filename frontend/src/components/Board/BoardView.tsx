@@ -4897,7 +4897,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
         {!isPhone && (
           // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
-          // Filters and View, then the end slot: `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
+          // Filters and View, the admin's "+ Column" (#3025), then the end slot: `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
           <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 border-t border-line">
             {showModeControl}
             {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
