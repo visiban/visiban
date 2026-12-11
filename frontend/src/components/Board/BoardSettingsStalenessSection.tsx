@@ -72,7 +72,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const columnDirty = (c: Column) => {
     const v = valueOf(c);
     const base = baseOf(c);
-    return v.never !== base.never || (!v.never && v.days.trim() !== base.days);
+    return v.never !== base.never || v.days.trim() !== base.days;
   };
   const dirty = boardDirty || columns.some((c) => !c.is_done && columnDirty(c));
 
@@ -156,11 +156,14 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     const changed = columns.filter((c) => !c.is_done && columnDirty(c));
     for (const c of changed) {
       const v = valueOf(c);
-      const error = v.never ? null : parseStaleDays(v.days, true).error;
+      // Days typed before "Never goes stale" was checked are sent too (AC-7).
+      const unsent = v.never && v.days.trim() === baseOf(c).days;
+      const error = unsent ? null : parseStaleDays(v.days, true).error;
       if (error) found[c.id] = error;
     }
     setErrors(found);
-    const firstInvalid = order.find((key) => found[key]);
+    // Not `order`: that skips never-stale columns, which can hold an invalid value.
+    const firstInvalid = (["board", ...columns.map((c) => c.id)] as FieldKey[]).find((key) => found[key]);
     if (firstInvalid !== undefined) {
       inputs.current.get(firstInvalid)?.focus();
       return;
@@ -187,7 +190,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       const base = baseOf(c);
       const patch: Partial<Column> = {};
       if (v.never !== base.never) patch.never_stale = v.never;
-      if (!v.never && v.days.trim() !== base.days) patch.staleness_threshold_days = parseStaleDays(v.days, true).days;
+      if (v.days.trim() !== base.days) patch.staleness_threshold_days = parseStaleDays(v.days, true).days;
       try {
         await onSaveColumn(c.id, patch);
         onDraftChange((prev) => {
@@ -228,11 +231,11 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const daysInput = (c: Column) => {
     const v = valueOf(c);
     const errorId = `stale-error-${c.id}`;
-    const error = v.never ? undefined : errors[c.id];
+    const error = errors[c.id];
     return (
       <>
         <input
-          ref={register(c.id)}
+          ref={v.never ? undefined : register(c.id)}
           type="text"
           inputMode="numeric"
           enterKeyHint={editable[editable.length - 1]?.id === c.id ? "done" : "next"}
@@ -248,7 +251,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
           onKeyDown={onFieldKeyDown(c.id)}
           className={`${INPUT} ${error ? "border-danger" : "border-line"}`}
         />
-        {!v.never && errorText(c.id, errorId)}
+        {errorText(c.id, errorId)}
       </>
     );
   };
@@ -257,6 +260,9 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     const v = valueOf(c);
     return (
       <input
+        // The days field is disabled while checked, so an invalid value focuses this instead.
+        ref={v.never ? register(c.id) : undefined}
+        aria-describedby={v.never && errors[c.id] ? `stale-error-${c.id}` : undefined}
         type="checkbox"
         aria-label={`Never goes stale: ${c.name}`}
         checked={v.never}

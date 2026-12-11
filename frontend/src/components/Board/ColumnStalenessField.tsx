@@ -30,7 +30,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={inputId} className="text-xs text-fg-tertiary">Stale after</label>
         <input
-          ref={inputRef}
+          ref={never ? undefined : inputRef}
           id={inputId}
           type="text"
           inputMode="numeric"
@@ -49,7 +49,8 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       </div>
       {!isDone && (
         <label className="flex items-center gap-2 cursor-pointer select-none max-sm:min-h-11">
-          <input type="checkbox" checked={never} onChange={(e) => onNeverChange(e.target.checked)} className="w-4 h-4 rounded accent-primary" />
+          {/* The days field is disabled while checked, so an invalid value focuses this instead. */}
+          <input ref={never ? inputRef : undefined} aria-describedby={never && error ? errorId : undefined} type="checkbox" checked={never} onChange={(e) => onNeverChange(e.target.checked)} className="w-4 h-4 rounded accent-primary" />
           <span className="text-sm text-fg-secondary">Never goes stale</span>
         </label>
       )}

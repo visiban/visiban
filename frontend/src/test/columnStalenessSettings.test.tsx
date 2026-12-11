@@ -59,6 +59,7 @@ const board = {
     served(2, "Review"),
     served(3, "Parked", { never_stale: true, staleness_threshold_days: 5 }),
     served(4, "Done", { is_done: true }),
+    served(5, "Empty"),
   ],
   cards: [card(1, 1, 20), card(2, 2, 20), card(3, 2, 10), card(4, 3, 50), card(5, 4, 50)],
 } as unknown as BoardFull;
@@ -143,6 +144,8 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     expect(screen.getByTestId("stale-now-1")).toHaveTextContent("0");
     expect(screen.getByTestId("stale-now-2")).toHaveTextContent("1");
     expect(screen.getByTestId("stale-now-3")).toHaveTextContent("0");
+    // AC-15: an empty column reads a plain 0, with no "was".
+    expect(screen.getByTestId("stale-now-5").textContent).toBe("0");
     const done = screen.getByTestId("stale-row-4");
     expect(done).toHaveTextContent("Locked: done columns are never flagged stale.");
     expect(within(done).queryByRole("textbox")).toBeNull();
@@ -170,11 +173,15 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await user.keyboard("{ArrowDown}");
     expect(days("Review")).toHaveFocus();
     await user.keyboard("{Enter}");
-    expect(days("Review")).toHaveFocus();
+    expect(days("Empty")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(days("Empty")).toHaveFocus();
+    await user.click(days("Review"));
     await user.tab();
     expect(screen.getByRole("checkbox", { name: "Never goes stale: Review" })).toHaveFocus();
     expect(days("Discovery")).toHaveAttribute("enterkeyhint", "next");
-    expect(days("Review")).toHaveAttribute("enterkeyhint", "done");
+    expect(days("Review")).toHaveAttribute("enterkeyhint", "next");
+    expect(days("Empty")).toHaveAttribute("enterkeyhint", "done");
   });
 
   it("flags an invalid value on blur and, on Save, focuses it without writing", async () => {
@@ -203,7 +210,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(1, { never_stale: true }));
     expect(onSaveBoardDays).toHaveBeenCalledWith(10);
     expect(onSaveColumn).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status")).toHaveTextContent("Board default is now 10 days. Review follows it.");
+    expect(screen.getByRole("status")).toHaveTextContent("Board default is now 10 days. Review and Empty follow it.");
   });
 
   it("counts the custom columns that kept their own days", async () => {
@@ -212,7 +219,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await user.clear(boardField());
     await user.type(boardField(), "10");
     await user.click(save());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review follows it. 1 custom column kept its own."));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review and Empty follow it. 1 custom column kept its own."));
   });
 
   it("Set all to board default clears every column's days and never switch", async () => {
@@ -224,6 +231,48 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     expect(onSaveColumn).toHaveBeenCalledWith(1, { staleness_threshold_days: null });
     expect(onSaveColumn).toHaveBeenCalledWith(3, { never_stale: false, staleness_threshold_days: null });
     expect(screen.getByRole("status")).toHaveTextContent("Thresholds saved.");
+  });
+
+  it("sends days typed before Never was checked, along with never_stale", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(days("Review"), "7");
+    await user.click(screen.getByRole("checkbox", { name: "Never goes stale: Review" }));
+    expect(days("Review")).toBeDisabled();
+    await user.click(save());
+    await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(2, { never_stale: true, staleness_threshold_days: 7 }));
+  });
+
+  it("sends days retyped on an already never-stale column that was unchecked and rechecked", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const box = screen.getByRole("checkbox", { name: "Never goes stale: Parked" });
+    await user.click(box);
+    await user.clear(days("Parked"));
+    await user.type(days("Parked"), "9");
+    await user.click(box);
+    await user.click(save());
+    await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(3, { staleness_threshold_days: 9 }));
+  });
+
+  it.each([false, true])("rejects an invalid value typed before Never was checked (phone: %s)", async (isPhone) => {
+    phone.value = isPhone;
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(days("Review"), "1.5");
+    const box = screen.getByRole("checkbox", { name: "Never goes stale: Review" });
+    await user.click(box);
+    await user.click(save());
+    expect(onSaveColumn).not.toHaveBeenCalled();
+    expect(box).toHaveFocus();
+    expect(box).toHaveAccessibleDescription(M.partOfDay);
+    expect(days("Review")).toHaveAccessibleDescription(M.partOfDay);
+    // Unchecking unlocks the field so the value can be fixed.
+    await user.click(box);
+    await user.clear(days("Review"));
+    await user.type(days("Review"), "7");
+    await user.click(save());
+    await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(2, { staleness_threshold_days: 7 }));
   });
 
   it("keeps a failed column's draft and shows the server's message", async () => {
@@ -355,6 +404,33 @@ describe("Edit column › Settings: Stale after", () => {
     const sent = api.updateColumn.mock.calls[0][2];
     expect(sent.never_stale).toBe(true);
     expect(sent).not.toHaveProperty("staleness_threshold_days");
+  });
+
+  it("sends days typed before Never was checked, along with never_stale", async () => {
+    const user = userEvent.setup();
+    open(column(1, "Discovery", { staleness_threshold_days: 42 }));
+    await user.clear(field());
+    await user.type(field(), "9");
+    await user.click(screen.getByRole("checkbox", { name: "Never goes stale" }));
+    await user.click(saveColumn());
+    expect(api.updateColumn.mock.calls[0][2]).toMatchObject({ never_stale: true, staleness_threshold_days: 9 });
+  });
+
+  it("rejects an invalid value typed before Never was checked and focuses the box", async () => {
+    const user = userEvent.setup();
+    open(column(1, "Discovery"));
+    await user.type(field(), "0");
+    const box = screen.getByRole("checkbox", { name: "Never goes stale" });
+    await user.click(box);
+    await user.click(saveColumn());
+    expect(api.updateColumn).not.toHaveBeenCalled();
+    expect(box).toHaveFocus();
+    expect(box).toHaveAccessibleDescription(M.zero);
+    expect(field()).toHaveAccessibleDescription(expect.stringContaining(M.zero));
+    // Unchecking hands focus targeting back to the field.
+    await user.click(box);
+    await user.click(saveColumn());
+    expect(field()).toHaveFocus();
   });
 
   it("sends no staleness field when nothing about it changed", async () => {

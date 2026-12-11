@@ -190,7 +190,7 @@ export const patchColumn = (boardId: number, colId: number, data: Partial<Column
 /** Staleness setting changes, newest first (#2913). Board admins only (403 otherwise). */
 export const getStalenessChanges = (boardId: number) =>
   client
-    .get<{ results: BoardSettingChange[] }>(`/api/v1/boards/${boardId}/setting-changes/`, { params: { group: "staleness", limit: 1 } })
+    .get<{ results: BoardSettingChange[] }>(`/api/v1/boards/${boardId}/setting-changes/`, { params: { group: "staleness", page_size: 1 } })
     .then((r) => r.data.results);
 
 /** One row of an entry-requirements save (#1923): exactly one of `field_uid` / `field_set_uid`. */

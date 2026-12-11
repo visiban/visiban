@@ -79,9 +79,9 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   const staleInputRef = useRef<HTMLInputElement>(null);
   const [focusStale, setFocusStale] = useState(0);
   const staleDirty = staleDays.trim() !== savedStale.days || neverStale !== savedStale.never;
-  // A disabled field (never, or done) is not validated: its value is not sent.
-  const staleLocked = neverStale || isDone;
-  const validateStale = () => (staleLocked ? null : parseStaleDays(staleDays, true).error);
+  // A done column's field is not validated: its value is not sent. A never-stale
+  // column's is: days typed before checking the box are kept (AC-7).
+  const validateStale = () => (isDone ? null : parseStaleDays(staleDays, true).error);
   // Policy drafts (#1101): seeded once at mount, as the other fields are; the
   // modal is mounted fresh for each edit. Save sends `policy` only when dirty,
   // so a rename never overwrites a policy another admin changed meanwhile.
@@ -175,7 +175,7 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
     }
     const stalePatch: Partial<Column> = {};
     if (neverStale !== savedStale.never) stalePatch.never_stale = neverStale;
-    if (!staleLocked && staleDays.trim() !== savedStale.days) stalePatch.staleness_threshold_days = parseStaleDays(staleDays, true).days;
+    if (!isDone && staleDays.trim() !== savedStale.days) stalePatch.staleness_threshold_days = parseStaleDays(staleDays, true).days;
     setSaving(true);
     setError(null);
     try {
@@ -307,7 +307,7 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
                 never={neverStale}
                 isDone={isDone}
                 boardDays={boardStaleDays}
-                error={staleLocked ? null : staleError}
+                error={isDone ? null : staleError}
                 onDaysChange={(v) => { setStaleDays(v); setStaleError(null); }}
                 onNeverChange={(v) => { setNeverStale(v); setStaleError(null); }}
                 onBlur={() => setStaleError(staleDays.trim() === savedStale.days ? null : validateStale())}
