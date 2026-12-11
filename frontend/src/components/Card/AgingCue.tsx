@@ -27,7 +27,7 @@ import { staleBadgeToneClass, type AgingStage } from "../../utils/agingTint";
  * line box and never changes card height. Do not wrap it in `inline-flex`:
  * that moves the line's baseline onto the SVG and shifts the title.
  *
- * The aria-label states age and multiple, never "Stale": the stage is
+ * The aria-label states age and multiple (and, with a column, its threshold, #2913), never "Stale": the stage is
  * client-computed and the server's `is_stale` can disagree by a day at the
  * edge (see formatAgingTooltip). No `title` attribute — the card's tooltip
  * already opens on hover and keyboard focus with the same information.
@@ -46,27 +46,33 @@ const BARS = [
   { x: 9, y: 0, h: 12 },
 ] as const;
 
-function cueLabel(stage: AgingStage, idleDays: number): string {
+function cueLabel(stage: AgingStage, idleDays: number, thresholdDays?: number, columnName?: string): string {
   const days = idleDays === 1 ? "1 day" : `${idleDays} days`;
+  const threshold = thresholdDays !== undefined && columnName !== undefined
+    ? `the ${thresholdDays}-day stale threshold for ${columnName}`
+    : "the stale threshold";
   // "times", not "×": screen readers read "×" as "multiplication sign".
-  if (stage === "stale3x") return `Idle ${days}, at least 3 times the stale threshold`;
-  if (stage === "stale2x") return `Idle ${days}, at least 2 times the stale threshold`;
-  if (stage === "warning") return `Idle ${days}, approaching the stale threshold`;
-  return `Idle ${days}, past the stale threshold`;
+  if (stage === "stale3x") return `Idle ${days}, at least 3 times ${threshold}`;
+  if (stage === "stale2x") return `Idle ${days}, at least 2 times ${threshold}`;
+  if (stage === "warning") return `Idle ${days}, approaching ${threshold}`;
+  return `Idle ${days}, past ${threshold}`;
 }
 
 interface AgingCueProps {
   stage: AgingStage;
   idleDays: number;
+  /** The column's effective threshold and name, for the accessible name (#2913). */
+  thresholdDays?: number;
+  columnName?: string;
 }
 
-export default function AgingCue({ stage, idleDays }: AgingCueProps) {
+export default function AgingCue({ stage, idleDays, thresholdDays, columnName }: AgingCueProps) {
   const solid = SOLID_BARS[stage];
   if (solid === undefined) return null;
   return (
     <svg
       role="img"
-      aria-label={cueLabel(stage, idleDays)}
+      aria-label={cueLabel(stage, idleDays, thresholdDays, columnName)}
       data-aging-cue={stage}
       viewBox="0 0 12 12"
       // Same on-tint tone as the badge (#1550): measured >= 4.55:1 on every

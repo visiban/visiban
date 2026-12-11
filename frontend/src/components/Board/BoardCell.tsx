@@ -249,6 +249,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         compact={compact}
         staleness_threshold_days={staleness_threshold_days}
         stale_warning_pct={stale_warning_pct}
+        staleColumn={column}
         inDoneColumn={column.is_done}
         customFieldDefinitions={customFieldDefinitions}
         boardId={boardId}

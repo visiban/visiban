@@ -78,15 +78,16 @@ export const AGING_STAGE_CLASSES: Record<AgingStage, { overlayClass: string | nu
 };
 
 /**
- * The timestamp a card ages from: its last movement, or — for a card with no
- * movement at all (for example one imported from Trello or CSV) — its
- * creation time. This mirrors the server's `is_stale` fallback
- * (`_annotate_is_stale`), so an imported board's never-moved cards get the
- * same ramp, tooltip and stale status line as moved ones (#1841, #2272).
+ * The timestamp a card ages from: when it entered its current column, else its
+ * last movement, else (a card imported with no movement at all) its creation
+ * time. This mirrors the server's stale clock (#2913), so a swimlane or
+ * sub-column move does not reset the age and re-entering a column does. Done
+ * columns send no `column_entered_at`, and their cards show no aging anyway.
  * A planned child has none while planned and, after its release, ages from
  * the later of that and its release (#2371).
  */
 export function agingReference(card: {
+  column_entered_at?: string | null;
   last_moved_at: string | null;
   created_at: string;
   planned?: boolean;
@@ -94,8 +95,8 @@ export function agingReference(card: {
 }): string | null {
   // A planned child (#2371) is not idle, it is waiting for its parent: no reference, so no tint or clock.
   if (card.planned === true) return null;
-  const base = card.last_moved_at ?? card.created_at ?? null;
-  // Once released, it ages from the later of its last move and its release, as the server's is_stale does.
+  const base = card.column_entered_at ?? card.last_moved_at ?? card.created_at ?? null;
+  // Once released, it ages from the later of that and its release, as the server's is_stale does.
   const released = card.planned_released_at ?? null;
   if (released && (!base || Date.parse(released) > Date.parse(base))) return released;
   return base;
@@ -149,7 +150,9 @@ export function formatAgingTooltip(
   blockerCount: number,
   // #1149: the blocked note covers the manual + relation union, like the
   // card-face indicator. Optional so existing callers keep their output.
-  manuallyBlocked = false
+  manuallyBlocked = false,
+  // #2913: names the column whose number applies and where it comes from.
+  column?: { name: string; sourceLabel: string }
 ): string | null {
   if (aging.stage === "none") return null;
   const thresh = Math.max(1, thresholdDays);
@@ -166,6 +169,7 @@ export function formatAgingTooltip(
   } else {
     parts.push(`Idle ${aging.idleDays}d`, `stale at ${thresh}d`);
   }
+  if (column) parts.push(`${column.name}: ${column.sourceLabel}`, "age counts from entering the column");
   if (isStaleStage(aging.stage) && (blockerCount > 0 || manuallyBlocked)) {
     const byCards = blockerCount === 1 ? "1 card" : `${blockerCount} cards`;
     parts.push(

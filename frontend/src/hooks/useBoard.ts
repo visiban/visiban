@@ -618,6 +618,7 @@ function rollbackMovedCard(cards: Card[], before: Card | undefined): Card[] {
     swimlane: before.swimlane,
     position: before.position,
     column_entered_at: before.column_entered_at,
+    is_stale: before.is_stale,
   };
   return next;
 }
@@ -637,7 +638,8 @@ function placeCardOptimistically(
   const placed = { ...card, column: columnId, swimlane: swimlaneId, position };
   if (columnId === card.column) return placed;
   const isDone = columns.find((c) => c.id === columnId)?.is_done ?? false;
-  return { ...placed, column_entered_at: isDone ? null : now };
+  // #2913: the new visit starts the stale clock again, so the card is not stale until the server says so.
+  return { ...placed, column_entered_at: isDone ? null : now, is_stale: false };
 }
 
 /**

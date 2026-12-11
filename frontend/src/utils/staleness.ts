@@ -22,3 +22,8 @@ export function effectiveStaleDays(
   }
   return column.is_done ? null : boardStalenessDays;
 }
+
+/** Where a column's number comes from, in words ("custom threshold" / "board default"). */
+export function staleSourceLabel(source: Column["staleness_source"]): string {
+  return source === "column" ? "custom threshold" : "board default";
+}

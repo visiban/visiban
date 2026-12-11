@@ -232,3 +232,27 @@ describe('AgingCue component', () => {
     expect(hollowBars(screen.getByRole('img'))).toHaveLength(0)
   })
 })
+
+describe('CardItem — per-column threshold (#2918)', () => {
+  const col = (days: number | null, source: 'column' | 'board' | 'never' = 'column') =>
+    ({ name: 'Review', is_done: false, effective_staleness_threshold_days: days, staleness_source: source })
+  const renderIn = (column: ReturnType<typeof col>, idle: number) => {
+    const card = makeCard({ column_entered_at: daysAgo(idle), is_stale: column.effective_staleness_threshold_days !== null })
+    return render(<CardItem card={card} density="dense" compact staleness_threshold_days={7} staleColumn={column} />)
+  }
+
+  it("judges the card against its column's number and names it", () => {
+    renderIn(col(30), 40)
+    expect(screen.getByRole('img', { name: 'Idle 40 days, past the 30-day stale threshold for Review' })).toBeInTheDocument()
+  })
+
+  it('shows no aging inside the column number, though past the board default', () => {
+    renderIn(col(90), 20)
+    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+  })
+
+  it('shows no aging at all in a never-stale column', () => {
+    renderIn(col(null, 'never'), 400)
+    expect(screen.queryByRole('img', { name: /stale threshold/ })).not.toBeInTheDocument()
+  })
+})
