@@ -24,6 +24,8 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 
+**Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board.md#column-stale-threshold)).
+
 ## Board member management
 
 Admins manage board members from the board toolbar's **Members** button. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.

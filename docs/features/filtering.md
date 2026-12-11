@@ -169,7 +169,7 @@ The choice is remembered per board in `localStorage` under `board:{boardId}:grid
 
 ### How a cell is shaded
 
-Every overlay shades on the same four levels. By default they are measured against the largest value currently visible on the board; [Dwell time](#dwell-time) uses fixed steps in days instead.
+Every overlay shades on the same four levels. By default they are measured against the largest value currently visible on the board; [Dwell time](#dwell-time) measures them against each column's stale threshold instead.
 
 On the default scale:
 
@@ -199,17 +199,17 @@ Because the overlay reads the cards that are currently *visible*, narrowing the 
 
 The **Dwell time** overlay shows where work has stopped moving while you are looking at the board. Each cell shows the median of how long its visible cards have been in their current column, for example `4.0d`. It answers "where is the queue?" without opening a report, and it uses the median so that one forgotten card does not repaint a whole cell.
 
-The steps are fixed, so the same shade means the same thing on every board:
+*(1.3+)* The steps are a share of each column's [stale threshold](board.md#column-stale-threshold), so a long stay in a slow stage does not look like the same stay in a fast one:
 
-| Median in the cell | Tint and bottom bar |
+| Median in the cell, against the column's threshold | Tint and bottom bar |
 |---|---|
-| Under 1 day | None, just the value |
-| 1 to 3 days | Lightest, 1px bar |
-| 3 to 5 days | 2px bar |
-| 5 to 8 days | 3px bar |
-| 8 days or more | Darkest, 4px bar |
+| Under a quarter, or a column that never goes stale | None, just the value |
+| A quarter to half | Lightest, 1px bar |
+| Half to the threshold | 2px bar |
+| At the threshold, up to twice it | 3px bar |
+| Twice the threshold or more | Darkest, 4px bar |
 
-A step includes its lower bound, and the step follows the number shown, so a cell reading `3.0d` is always in "3 to 5 days". The shade is one color that deepens, not a warning color: a long dwell is something to look at, not a verdict, and a column of waiting work can be doing its job.
+A step includes its lower bound, and the step follows the number shown, so a cell reading `7.0d` in a 7-day column is always in the threshold step. The shade is one color that deepens, not a warning color: a long dwell is something to look at, not a verdict, and a column of waiting work can be doing its job.
 
 What counts:
 
@@ -334,4 +334,4 @@ Archive and restore events **are included** in the board History view by default
 
 ## Quick filters in the board toolbar
 
-The board toolbar has three quick filters: **Overdue**, **Stale** and **Due soon**. They work with the Filters panel (both apply). You can turn on more than one (1.3+): **Overdue** and **Stale** together show every card that is overdue or stale. While any is on, the toolbar reads **Showing X of N** (X cards drawn, N cards on the board; a collapsed lane, and a column that is collapsed or hidden through **View**, still show their cards as squares or a count, so those cards are counted in X, while cards in a lane hidden through **View** or the lane filter are not) with **Clear**, which turns every quick filter off without changing the Filters panel. Quick filters travel in the page address (`?show=overdue`, or `?show=overdue,stale` for several; the browser may show the comma as `%2C`, and links with a single value keep working) but are not saved. Screen readers hear which quick filters are on when you change them, for example "Showing 9 of 114 cards, overdue or stale". As you scroll, each lane's band stays pinned under the column headers, so you can tell which lane the matching cards are in.
+The board toolbar has three quick filters: **Overdue**, **Stale** and **Due soon**. **Stale** means past the stale threshold of the card's own column. They work with the Filters panel (both apply). You can turn on more than one (1.3+): **Overdue** and **Stale** together show every card that is overdue or stale. While any is on, the toolbar reads **Showing X of N** (X cards drawn, N cards on the board; a collapsed lane, and a column that is collapsed or hidden through **View**, still show their cards as squares or a count, so those cards are counted in X, while cards in a lane hidden through **View** or the lane filter are not) with **Clear**, which turns every quick filter off without changing the Filters panel. Quick filters travel in the page address (`?show=overdue`, or `?show=overdue,stale` for several; the browser may show the comma as `%2C`, and links with a single value keep working) but are not saved. Screen readers hear which quick filters are on when you change them, for example "Showing 9 of 114 cards, overdue or stale". As you scroll, each lane's band stays pinned under the column headers, so you can tell which lane the matching cards are in.
