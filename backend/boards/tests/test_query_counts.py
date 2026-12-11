@@ -1265,9 +1265,9 @@ class SummaryQueryCountTests(TestCase):
 class IsStaleAnnotationQueryCountTests(TestCase):
     """GET /api/boards/{id}/full/ must not call timezone.now() per card.
 
-    is_stale is annotated at the queryset level by _card_queryset(stale_cutoff=...)
-    so get_is_stale() reads a pre-computed boolean rather than re-computing the
-    cutoff and accessing obj.movements per row (#669).  This test verifies that
+    is_stale is computed from the row's annotations with one StaleRule the
+    board serializer builds per request (#2913), so get_is_stale() never
+    re-computes the cutoff or accesses obj.movements per row (#669).  This test verifies that
     the full/ query count does not grow when is_stale-affecting cards are added.
     """
 
