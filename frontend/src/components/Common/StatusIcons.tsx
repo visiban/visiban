@@ -52,8 +52,8 @@ export function BlockedIcon(props: IconProps) {
 export function BlockedFilledIcon(props: IconProps) {
   return (
     <Svg {...props} name="blocked-filled">
-      <circle cx="8" cy="8" r="7" fill="currentColor" stroke="none" />
-      <path d="M4.5 8h7" stroke="rgb(var(--surface))" strokeWidth={2} />
+      {/* The bar is a true hole (evenodd), not a surface-colored stroke, so it reads on tinted and sunken backgrounds too. */}
+      <path fillRule="evenodd" fill="currentColor" stroke="none" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM5.25 7.25h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Z" />
     </Svg>
   );
 }

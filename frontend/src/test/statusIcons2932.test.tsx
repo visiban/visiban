@@ -116,7 +116,7 @@ describe('no bespoke warning triangle outside StatusIcons (#2997)', () => {
   it('the shared icons expose data-status-icon', () => {
     const { container } = render(<><WarningIcon size={12} /><BlockedIcon size={12} /><BlockedFilledIcon size={12} /></>)
     expect(container.querySelectorAll('svg[data-status-icon]')).toHaveLength(3)
-    expect(container.querySelector('[data-status-icon="blocked-filled"] circle')).toHaveAttribute('fill', 'currentColor')
+    expect(container.querySelector('[data-status-icon="blocked-filled"] path')).toHaveAttribute('fill-rule', 'evenodd')
   })
 })
 
