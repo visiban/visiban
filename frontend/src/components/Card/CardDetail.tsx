@@ -62,6 +62,7 @@ import CardExtensionSections from "./CardExtensionSections";
 import SectionSkeleton from "./SectionSkeleton";
 import CardSectionChips, { type SectionChip } from "./CardSectionChips";
 import CardTimePerStage from "./CardTimePerStage";
+import CardStaleStatus from "./CardStaleStatus";
 import type { CardTabSectionKey } from "./cardTabSections";
 import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
@@ -179,6 +180,8 @@ interface Props {
   /** On a parent: the child the Children tab focuses when it opens (the child's Back link returns here). */
   focusChildId?: number | null;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
+  /** #2913: bumped by the card menu's "Why is this stale?"; focuses the Status row. */
+  whyStaleRequest?: number;
 }
 
 /**
@@ -249,7 +252,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, whyStaleRequest, tabRequest, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -1602,6 +1605,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setTab("details");
     setBlockFormMode(blockFormRequest.mode);
   }, [blockFormRequest, canBlock, manuallyBlocked]);
+  // #2913: "Why is this stale?" lands on the Details tab; the request is dropped once the row takes focus.
+  const [staleFocus, setStaleFocus] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!whyStaleRequest) return;
+    setTab("details");
+    setStaleFocus(whyStaleRequest);
+  }, [whyStaleRequest]);
+  const clearStaleFocus = useCallback(() => setStaleFocus(undefined), []);
   useEffect(() => {
     if (!manuallyBlocked && focusBlockButtonNext.current) {
       focusBlockButtonNext.current = false;
@@ -2912,6 +2923,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
+              <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} focusRequest={staleFocus} onFocused={clearStaleFocus} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} />
               </section>
 

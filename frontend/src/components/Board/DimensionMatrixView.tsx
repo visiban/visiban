@@ -13,6 +13,7 @@ import {
 import DimensionMatrixPeek, { PEEK_WIDTH_PX } from "./DimensionMatrixPeek";
 import { LockIcon, WarningIcon } from "../Common/StatusIcons";
 import { todayInTimezone } from "../../utils/date";
+import { effectiveStaleDays } from "../../utils/staleness";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
 
@@ -95,6 +96,11 @@ export default function DimensionMatrixView({
   const today = todayInTimezone(instanceTimezone(), new Date(now));
   const threshold = board.staleness_threshold_days ?? 14;
 
+  // "Sitting" is judged against the row's column (#2918): null never sits, a done or unknown column included.
+  const sittingAfter = useCallback((id: number) => {
+    const column = board.columns.find((c) => c.id === id);
+    return column ? effectiveStaleDays(column, threshold) : null;
+  }, [board.columns, threshold]);
   const columnName = useCallback((id: number) => board.columns.find((c) => c.id === id)?.name ?? "Unknown column", [board.columns]);
   const laneName = useCallback((id: number) => board.swimlanes.find((s) => s.id === id)?.name ?? "Unknown lane", [board.swimlanes]);
   const fieldName = useCallback((id: number) => allDims.find((d) => d.id === id)?.name ?? "Unknown dimension", [allDims]);
@@ -381,6 +387,7 @@ export default function DimensionMatrixView({
                   focusCol={focus.row === ri ? focus.col : -1}
                   now={now}
                   threshold={threshold}
+                  sittingAfter={sittingAfter(row.column)}
                   columnName={columnName}
                   ownerInitials={ownerInitials}
                   ownerName={ownerName}
@@ -518,7 +525,7 @@ function DimensionHeader({ def, entry, counts, busy, active, sortBy, onSort, onS
   );
 }
 
-const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focusCol, now, threshold, columnName, ownerInitials, ownerName, onOpen, peekOpen }: {
+const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focusCol, now, threshold, sittingAfter, columnName, ownerInitials, ownerName, onOpen, peekOpen }: {
   row: DimensionMatrixRow;
   rowIndex: number;
   dims: CustomFieldDefinition[];
@@ -527,13 +534,14 @@ const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focus
   focusCol: number;
   now: number;
   threshold: number;
+  sittingAfter: number | null;
   columnName: (id: number) => string;
   ownerInitials: (id: number | null) => string | null;
   ownerName: (id: number | null) => string | null;
   onOpen: (row: number, col: number) => void;
   peekOpen: boolean;
 }) {
-  const health = rowHealth(row, threshold);
+  const health = rowHealth(row, sittingAfter);
   const tab = (c: number) => (focusCol === c ? 0 : -1);
   return (
     <div role="row" aria-rowindex={rowIndex + 2} data-testid="matrix-row" className={`grid border-b border-line-subtle ${peekOpen ? "outline outline-2 outline-primary-emphasis -outline-offset-2" : ""}`} style={{ gridTemplateColumns: template }}>

@@ -61,7 +61,7 @@ async function openBoard(page: Page, theme: 'light' | 'dark', search = '') {
     const id = Number(route.request().url().match(/cards\/(\d+)\/movements/)?.[1])
     const card = REDESIGN_BOARD.cards.find((c) => c.id === id)
     // The card's last move is the one that put it in its column, so the history agrees with the
-    // "No movement for N days" banner and the time in each column instead of reading "3 h ago".
+    // stale banner ("In <column> for N days") and the time in each column instead of reading "3 h ago".
     const history = REDESIGN_MOVEMENTS.filter((m) => m.card_uid === card?.uid).map((m) => ({
       ...m,
       moved_at: card?.column_entered_at ?? m.moved_at,

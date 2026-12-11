@@ -1,6 +1,7 @@
 import type { Card } from "../../types";
 import type { GridOverlay, GridOverlayCell } from "../types";
 import { cellKey } from "../types";
+import { effectiveStaleDays } from "../../utils/staleness";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -10,6 +11,9 @@ const MS_PER_DAY = 86_400_000;
  * A socket event or a move recomputes sooner than this anyway.
  */
 const DWELL_REFRESH_MS = 5 * 60_000;
+
+/** Step lower bounds as multiples of the column's stale threshold: 25%, 50%, 1x (stale), 2x. */
+const RATIO_STEPS = [0.25, 0.5, 1, 2] as const;
 
 /**
  * The nearest-rank median of the *Flow metric definitions* ADR: rank `(50n + 99) // 100`,
@@ -49,16 +53,18 @@ function enteredAtMs(card: Card): number | null {
  * A done column is also checked here rather than trusting the field alone, because a
  * column can be marked done over the socket while its cards still hold a time.
  *
- * Absolute steps, not relative to the board's maximum: on a board where everything is
- * two hours old, the worst cell is not a bottleneck, and the scale must not say it is.
+ * The step is the median as a share of the column's effective stale threshold (#2913):
+ * not relative to the board's maximum, so on a board where everything is two hours old the
+ * worst cell is not called a bottleneck. Without the board's settings no cell is tinted.
  */
 export const dwellOverlay: GridOverlay = {
   id: "dwell",
   label: "Dwell time",
   description: "Median days the cards in each cell have been in their column.",
   scale: {
+    // Unused for the level (each cell sets its own, against its column's threshold, #2913).
     thresholds: [1, 3, 5, 8],
-    stepLabels: ["Under 1d", "1–3d", "3–5d", "5–8d", "8d+"],
+    stepLabels: ["Under ¼ of limit, or no limit", "¼–½ of limit", "½ to limit", "Stale (1–2×)", "2× or more"],
   },
   formatValue: (value) => `${value.toFixed(1)}d`,
   refreshMs: DWELL_REFRESH_MS,
@@ -80,6 +86,7 @@ export const dwellOverlay: GridOverlay = {
     }
 
     const cells = new Map<string, GridOverlayCell>();
+    const columnsById = new Map(ctx.columns.map((c) => [c.id, c]));
     for (const [key, { days, total }] of byCell) {
       if (days.length === 0) continue;
       days.sort((a, b) => a - b);
@@ -91,7 +98,10 @@ export const dwellOverlay: GridOverlay = {
       const scope = days.length < total
         ? `, ${days.length} of ${total} ${noun} measured`
         : ctx.isFiltered ? ` across ${noun}` : "";
-      cells.set(key, { value, label: `median dwell ${value.toFixed(1)} days${scope}` });
+      const column = columnsById.get(Number(key.split(":")[0]));
+      const limit = column && ctx.staleness ? effectiveStaleDays(column, ctx.staleness.boardDays) : null;
+      const level = limit === null ? 0 : RATIO_STEPS.filter((r) => value / Math.max(1, limit) >= r).length;
+      cells.set(key, { value, level, label: `median dwell ${value.toFixed(1)} days${scope}` });
     }
     return cells;
   },

@@ -141,9 +141,9 @@ A card is stale when its time in its current column (from when it entered, else 
 
 > **Changed in 1.2**
 
-The tint deepens with idle time, in multiples of the board's threshold:
+The tint deepens with the card's age in its column *(1.3+; swimlane and sub-column moves do not reset it)*, in multiples of that column's stale threshold (the board default unless the column has its own; a never-stale column is never tinted). The tooltip names the column and where its number comes from. The opened card has a **Status** line (how long, since when, against which number), and the card menu offers **Why is this stale?** on stale and near-stale cards:
 
-| Idle time (multiples of the threshold) | Tint |
+| Time in the column (multiples of the threshold) | Tint |
 |---|---|
 | Below the warning point | None |
 | Warning point up to 1× | Faint yellow |
@@ -151,7 +151,7 @@ The tint deepens with idle time, in multiples of the board's threshold:
 | 2× up to 3× | Red |
 | 3× and beyond | Deep red (no outline: only an overdue card has a red border) |
 
-- **Idle time** counts from the last move, or from creation for a card that never moved (such as a Trello or CSV import).
+- **Age** counts from when the card entered its column *(1.3+)*, else its last move, else creation (such as a Trello or CSV import).
 - **Edges:** each step starts exactly at its edge. With a 14-day threshold, a card idle exactly 28 days is red.
 - **Fixed multiples:** 1×, 2×, and 3× are not settings.
 - **Stale and something more urgent:** from 2× the threshold, a card whose status line is Overdue, Due soon or Blocked adds the idle days to that line, for example *Due in 2 days · Stale 43d* (at Dense, *Due soon · 43d*).

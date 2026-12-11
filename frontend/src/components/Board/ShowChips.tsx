@@ -1,8 +1,12 @@
 import CommitmentGlyph from "./CommitmentGlyph";
+import Tooltip from "../Common/Tooltip";
 import { useEffect, useRef, useState } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
 import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, showChipWords, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
+
+/** #2913 AC-12: the label and count are unchanged; the meaning is per column. In a Tooltip, not `title`, so keyboard and touch focus reach it. */
+const STALE_CHIP_TOOLTIP = "Past the stale threshold of the card's column";
 
 /**
  * Swatches reuse the collapsed-lane square colors (#2271): the chips are the
@@ -64,7 +68,7 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
       {SHOW_CHIP_ORDER.map((key) => {
         const pressed = key === "all" ? on.length === 0 : on.includes(key);
         const swatch = SWATCH_STATUS[key];
-        return (
+        const chip = (
           <button
             key={key}
             type="button"
@@ -86,6 +90,7 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
             <span className="sr-only">{counts[key] === 1 ? "card" : "cards"}</span>
           </button>
         );
+        return key === "stale" ? <Tooltip key={key} content={STALE_CHIP_TOOLTIP}>{chip}</Tooltip> : chip;
       })}
       <div className="flex-1" />
       <span className="sr-only" role="status" data-testid="show-chip-status">
@@ -125,7 +130,7 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
         const on = list.includes(key);
         const swatch = SWATCH_STATUS[key];
         const n = counts[key] ?? 0;
-        return (
+        const chip = (
           <button
             key={key}
             type="button"
@@ -147,6 +152,7 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
             <span className="sr-only">{n === 1 ? "card" : "cards"}</span>
           </button>
         );
+        return key === "stale" ? <Tooltip key={key} content={STALE_CHIP_TOOLTIP}>{chip}</Tooltip> : chip;
       })}
     </div>
   );

@@ -54,6 +54,7 @@ import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../.
 import PolicyConfirmModal from "./PolicyConfirmModal";
 import { useBoardContext } from "../../contexts/BoardContext";
 import ColumnHeader from "./ColumnHeader";
+import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
 import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
@@ -554,6 +555,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // Re-fetch board state when the user returns to a backgrounded tab.
   useBoardResync(silentReload);
+  // #2913: a changed threshold changes the server's `is_stale`.
+  useStaleThresholdRefetch(board, silentReload);
 
   // The member add/update response and events omit the site-admin flag unless
   // a site admin made the change (#1706), so a viewer who sees the lock (board
@@ -1783,6 +1786,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsInitialSetting("Cycle time starts at");
     setShowSettings(true);
   }, []);
+  // #2913: "Edit all columns" and the heatmap's "Edit column thresholds".
+  const openStalenessSetting = useCallback(() => {
+    setSettingsInitialTab("rules");
+    setSettingsInitialSetting("Stale card threshold");
+    setShowSettings(true);
+  }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
   const closeSettings = useCallback(() => {
@@ -2177,6 +2186,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
+  const [whyStaleRequest, setWhyStaleRequest] = useState<number | undefined>(undefined);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   // Outcome of a menu/palette action (#2059, #2107). A failure is a `danger`
   // toast (persists until dismissed, WCAG 2.2.1); a `shown` success is a
@@ -2283,6 +2293,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     demoMode,
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
+    columns: board.columns,
+    stalenessDays: board.staleness_threshold_days ?? 14,
+    staleWarningPct: board.stale_warning_pct ?? 50,
   };
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
@@ -2340,13 +2353,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     };
     switch (action) {
       case "open":
+      case "why-stale":
       case "block":
       case "unblock": {
         clearSelection();
         setSelectedCard(cards[0]);
         // Only the board and analytics views render the card sheet.
         if (viewRef.current !== "board" && viewRef.current !== "analytics") setView("board");
-        if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
+        if (action === "why-stale") setWhyStaleRequest(Date.now());
+        else if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
         return;
       }
       case "summary": {
@@ -2492,7 +2507,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     else document.querySelector<HTMLElement>("[data-board-scroll]")?.focus();
   }, [drawerOpen, selectedCard]);
   // A sheet closing ends its block-form request.
-  useEffect(() => { if (!selectedCard) setBlockFormRequest(null); }, [selectedCard]);
+  useEffect(() => { if (!selectedCard) { setBlockFormRequest(null); setWhyStaleRequest(undefined); } }, [selectedCard]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -3509,8 +3524,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         cards: filteredCardIds ? board.cards.filter((c) => filteredCardIds.has(c.id)) : board.cards,
         isFiltered: filteredCardIds !== null,
         now: gridOverlayNow,
+        staleness: { boardDays: board.staleness_threshold_days ?? 14 },
       }),
-    [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds],
+    [gridOverlay, gridOverlayNow, board.columns, board.swimlanes, board.cards, hiddenColumnIds, renderHiddenSwimlaneIds, filteredCardIds, board.staleness_threshold_days],
   );
 
   // The intake column (#2298) comes from the full column list in array order, never a view-filtered one.
@@ -4551,6 +4567,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             boardId={board.id}
             urlSource={{ searchParams, setSearchParams }}
             currentUserRole={board.current_user_role}
+            onEditThresholds={isAdmin && !demoMode ? openStalenessSetting : undefined}
             onOpenCard={(cardId) => {
               const card = board.cards.find((c) => c.id === cardId);
               if (card) { clearSelection(); setSelectedCard(card); }
@@ -4602,6 +4619,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
+            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
@@ -5358,6 +5376,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isCommitmentPoint={col.id === commitmentColumnId}
                     commitmentInProgress={commitmentInProgress ?? 0}
                     onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
+                    boardStalenessDays={board.staleness_threshold_days ?? 14}
+                    onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
@@ -5594,7 +5614,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>{/* end flex-row wrapper */}
 
         <DragOverlay>
-          {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} />}
+          {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} />}
           {activeColumn && (
             // No width of its own: DragOverlay sizes its wrapper from the dragged header
             // cell's rect, and a saved width is a track weight, not px (#2300).
@@ -5766,6 +5786,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
+            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}

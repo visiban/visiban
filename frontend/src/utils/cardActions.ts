@@ -9,6 +9,8 @@
  * stays the authority, and a refused write still reports through the bulk
  * partial-failure wording (`failureReason`).
  */
+import { agingReference, agingTint } from "./agingTint";
+import { effectiveStaleDays } from "./staleness";
 import { archiveCard, moveCard, updateCard } from "../api/cards";
 import type { BoardFull, Card, Column, Priority } from "../types";
 import { userDisplayName } from "../types";
@@ -20,8 +22,9 @@ import { entryRefusal } from "../components/Board/moveBlockedMessages";
 import { isAssignableMember } from "./assignableMembers";
 import { stageSubColumns } from "./stages";
 
-/** Every card action. `open`, `summary` and `delete` are menu-only (`PALETTE_CARD_ACTIONS` omits them); the palette offers the rest. */
+/** Every card action. `open`, `summary`, `why-stale` and `delete` are menu-only (`PALETTE_CARD_ACTIONS` omits them); the palette offers the rest. */
 export type CardActionId =
+  | "why-stale"
   | "open"
   | "summary"
   | "copy-link"
@@ -136,6 +139,19 @@ export interface CardActionContext {
    * Optional: surfaces without a socket (the palette's tests, older callers) never pause.
    */
   movesPaused?: boolean;
+  /** #2913: the board's columns and aging settings; without them there is no "Why is this stale?". */
+  columns?: Column[];
+  stalenessDays?: number;
+  staleWarningPct?: number;
+}
+
+/** Whether a card is stale or near-stale (the aging ramp's warning stage or later), as its face shows it. */
+function isStaleOrNear(card: Card, ctx: CardActionContext): boolean {
+  const column = ctx.columns?.find((c) => c.id === card.column);
+  if (!column || column.is_done) return false;
+  const days = effectiveStaleDays(column, ctx.stalenessDays ?? 14);
+  if (days === null) return false;
+  return card.is_stale || agingTint(agingReference(card), days, ctx.staleWarningPct ?? 50).stage !== "none";
 }
 
 export const SELECT_ONE_REASON = "Select one card";
@@ -147,7 +163,7 @@ export const MOVE_ASSIGNED_REASON = "Assigned to someone else: only its creator,
 export const MOVES_PAUSED_REASON = "Moves are paused while the board is offline";
 
 const VERB: Record<CardActionId, string> = {
-  open: "open", summary: "show the summary of", "copy-link": "copy links to", move: "move", assign: "assign",
+  open: "open", "why-stale": "open", summary: "show the summary of", "copy-link": "copy links to", move: "move", assign: "assign",
   priority: "change the priority of", block: "block", unblock: "unblock", archive: "archive", delete: "delete",
 };
 
@@ -254,6 +270,7 @@ export function cardActionEntries(cards: Card[], ctx: CardActionContext): CardAc
   return [
     entry("open", "Open card", single ? undefined : SELECT_ONE_REASON),
     entry("summary", "Summary", single ? undefined : SELECT_ONE_REASON),
+    ...(single && isStaleOrNear(single, ctx) ? [entry("why-stale", "Why is this stale?")] : []),
     entry("copy-link", "Copy link to card", single ? undefined : SELECT_ONE_REASON),
     // The server refuses a move only for a card assigned to someone else that
     // the user did not create (backend move_card); disabled only when every
@@ -273,7 +290,7 @@ export function cardActionEntries(cards: Card[], ctx: CardActionContext): CardAc
 
 /** Menu groups (one divider between groups), by action id. */
 export const CARD_MENU_GROUPS: CardActionId[][] = [
-  ["open", "summary", "copy-link"],
+  ["open", "summary", "why-stale", "copy-link"],
   ["move", "assign", "priority"],
   ["block", "unblock"],
   ["archive", "delete"],

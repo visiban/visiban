@@ -80,9 +80,8 @@ test.describe('dwell time overlay', () => {
     await selectDwell(page)
 
     const hot = cellOf(page, 'Older task')
-    await expect(hot.getByRole('img', { name: 'Dwell time: median dwell 12.0 days, level 4 of 4' })).toHaveText('12.0d')
-    await expect(hot.locator('.bg-primary-emphasis\\/40')).toHaveCount(1)
-    await expect(hot.locator('.h-1')).toHaveCount(1)
+    await expect(hot.getByRole('img', { name: 'Dwell time: median dwell 12.0 days, level 3 of 4' })).toHaveText('12.0d')
+    await expect(hot.locator('.bg-primary-emphasis\\/30')).toHaveCount(1)
 
     const fresh = cellOf(page, 'Fresh task')
     await expect(fresh.getByRole('img', { name: 'Dwell time: median dwell 0.4 days, below level 1' })).toHaveText('0.4d')
@@ -93,9 +92,9 @@ test.describe('dwell time overlay', () => {
     await expect(done.locator('[class*="bg-primary-emphasis/"]')).toHaveCount(0)
 
     const legend = page.getByRole('group', { name: 'Dwell time overlay scale' })
-    await expect(legend).toContainText('8d+')
+    await expect(legend).toContainText('2× or more')
     await expect(legend).toContainText('12.0d')
-    await expect(legend).toContainText('Under 1d')
+    await expect(legend).toContainText('Under ¼ of limit')
     await expect(legend).toContainText('—')
   })
 
@@ -219,7 +218,7 @@ test.describe('dwell time overlay', () => {
     sendFrame({ event: 'card.updated', data: { ...card(11, COLUMN_TODO.id, 'Fresh task', 6), version: 2 } })
 
     await expect(fresh.getByRole('img', { name: /Dwell time/ })).toHaveText('6.0d')
-    await expect(fresh.locator('.bg-primary-emphasis\\/30')).toHaveCount(1)
+    await expect(fresh.locator('.bg-primary-emphasis\\/20')).toHaveCount(1)
   })
 
   test('says no values when no card has a measured visit', async ({ page }) => {

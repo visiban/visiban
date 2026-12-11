@@ -769,6 +769,7 @@ export default function PhoneBoard({
                         userDateFormat={userDateFormat}
                         staleness_threshold_days={staleness_threshold_days}
                         stale_warning_pct={stale_warning_pct}
+                        staleColumn={column}
                         inDoneColumn={column.is_done}
                         customFieldDefinitions={customFieldDefinitions}
                         boardId={boardId}

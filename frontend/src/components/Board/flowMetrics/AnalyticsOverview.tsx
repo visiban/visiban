@@ -44,6 +44,8 @@ interface Props {
   /** `id` and `sub_columns` (optional) name a split stage's sub-columns in the drawer's moves (#2753). */
   columns?: (Pick<Column, "uid" | "wip_limit"> & Partial<Pick<Column, "id" | "sub_columns">> & { name?: string })[];
   currentUserRole?: string | null;
+  /** #2913: admins only, the heatmap's "Edit column thresholds". */
+  onEditThresholds?: () => void;
   onOpenCard?: (cardId: number) => void;
   onGoToBoard?: () => void;
   /** Where focus goes when Retry is pressed, so it does not drop to <body>. */
@@ -145,7 +147,7 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
  */
 export default function AnalyticsOverview({
   boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
-  onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone, commitmentColumnName,
+  onOpenCard: onOpenCardProp, onEditThresholds, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone, commitmentColumnName,
   parents = { status: "loading" }, onParentRejected, drillLink = null, onDrillLinkChange, onCopyDrillLink,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
@@ -528,6 +530,8 @@ export default function AnalyticsOverview({
                 isolated={isolated}
                 breakdownNoun={noun}
                 canExport={canExport}
+                onEditThresholds={canExport ? onEditThresholds : undefined}
+                timeZone={zone}
               />
             </RegionSlot>
             <ChartRow>

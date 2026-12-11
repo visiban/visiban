@@ -221,6 +221,8 @@ The rightmost column, **Days first to last move** (labeled **Velocity** before 1
 
 Cells are colored from each column's effective stale threshold *(1.3+, #2913: the column's own days, else the board's `staleness_threshold_days`; a never-stale column is not colored)* and the board's `stale_warning_pct`. The warning boundary is `threshold * stale_warning_pct / 100`, the share of the threshold a card has used.
 
+Each column heading shows its threshold (*Stale 14d* or *Never stale*), and both modes use today's thresholds. When a threshold for a shown column changed inside the date range, a footnote lists up to three changes, newest first, then how many more. A column with no card in any swimlane reads **No cards** in Current mode. Board admins get **Edit column thresholds** under the table. CSV export keeps raw days.
+
 - With the defaults (7 days, 50%), the boundary is 3.5 days. With 75%, it is 5.25 days.
 - A value of `0` turns the yellow band off, so cells are green until the threshold.
 - The card [aging tint](card-history.md#card-aging-tint) uses the same boundary.

@@ -3778,6 +3778,17 @@ describe('useBoard — column_entered_at across a move (#459)', () => {
     expect(result.current.board!.cards[0].column_entered_at).toBe(ENTERED)
   })
 
+  it('clears is_stale on a column change but not on a swimlane move, and restores it on rollback (#2918)', async () => {
+    const { result } = await renderCard()
+    const { id, column, swimlane } = result.current.board!.cards[0]
+    act(() => { result.current.board!.cards[0].is_stale = true })
+    mockMoveCard.mockRejectedValueOnce(new Error('network'))
+    await act(async () => { await result.current.moveCard(id, 11, swimlane, 0) })
+    expect(result.current.board!.cards[0].is_stale).toBe(true)
+    expect(moveAndHold(result, column, 99).is_stale).toBe(true)
+    expect(moveAndHold(result, 11, swimlane).is_stale).toBe(false)
+  })
+
   it('takes the server value from the move response', async () => {
     const { result } = await renderCard()
     const card = result.current.board!.cards[0]

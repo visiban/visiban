@@ -7,7 +7,8 @@ import { LINKED_CARD_HIDDEN } from "./cardParent";
 import { checklistFaceSuffix, checklistToday } from "../../utils/checklistFaceSuffix";
 import { createPortal } from "react-dom";
 import { useDraggable } from "@dnd-kit/core";
-import type { Card, CardDensity, CustomFieldDefinition } from "../../types";
+import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../types";
+import { effectiveStaleDays, staleSourceLabel } from "../../utils/staleness";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
@@ -89,6 +90,10 @@ interface Props {
   compact?: boolean;
   staleness_threshold_days?: number;
   stale_warning_pct?: number;
+  /** The card's column (#2913): its effective threshold drives the aging ramp, and its name and source are
+   *  named in the tooltip. Omitted: the board's `staleness_threshold_days` applies (still used by the child
+   *  rollup's idle line either way). */
+  staleColumn?: Pick<Column, "name" | "is_done" | "effective_staleness_threshold_days" | "staleness_source">;
   /** The card sits in a done column (`column.is_done`): it is finished, so it
    *  gets no aging tint, no aging tooltip and no "Stale" badge (#1841). */
   inDoneColumn?: boolean;
@@ -239,6 +244,11 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.compact === next.compact &&
     prev.staleness_threshold_days === next.staleness_threshold_days &&
     prev.stale_warning_pct === next.stale_warning_pct &&
+    prev.staleColumn?.name === next.staleColumn?.name &&
+    prev.staleColumn?.is_done === next.staleColumn?.is_done &&
+    prev.staleColumn?.effective_staleness_threshold_days === next.staleColumn?.effective_staleness_threshold_days &&
+    prev.staleColumn?.staleness_source === next.staleColumn?.staleness_source &&
+    prev.card.column_entered_at === next.card.column_entered_at &&
     prev.inDoneColumn === next.inDoneColumn &&
     prev.customFieldDefinitions === next.customFieldDefinitions &&
     prev.boardId === next.boardId &&
@@ -295,7 +305,7 @@ const LONG_PRESS_CLICK_GUARD_MS = 700;
 const longPressPeekPending = { id: 0, at: 0 };
 const LONG_PRESS_REMOUNT_WINDOW_MS = 1200;
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
+const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -537,10 +547,14 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // the idle days and the tint classes — never recompute the ratio here.
   // A card in a done column is finished, not idle: no tint, tooltip or Stale
   // badge, whatever the server's is_stale says (it does not look at columns).
-  const aging = agingTint(inDoneColumn ? null : agingReference(card), staleness_threshold_days, stale_warning_pct);
+  // #2913: the column's own number (null = never stale), else the board default.
+  const columnDays = staleColumn ? effectiveStaleDays(staleColumn, staleness_threshold_days) : staleness_threshold_days;
+  const thresholdDays = columnDays ?? staleness_threshold_days;
+  const aging = agingTint(inDoneColumn || columnDays === null ? null : agingReference(card), thresholdDays, stale_warning_pct);
   const { overlayClass, bodyOpacityClass, metaClass } = aging;
   const agingTooltip = overlayClass !== null
-    ? formatAgingTooltip(aging, staleness_threshold_days, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card))
+    ? formatAgingTooltip(aging, thresholdDays, stale_warning_pct, card.is_stale, card.blocker_count, isManuallyBlocked(card),
+        staleColumn && { name: staleColumn.name, sourceLabel: staleSourceLabel(staleColumn.staleness_source) })
     : null;
 
   // #2891: Due date off hides the date itself; Overdue and Due soon still derive from the stored date.
@@ -1461,7 +1475,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
         }${oneRow ? "" : selectionPad}`}>
-          {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} />}
+          {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} thresholdDays={staleColumn && thresholdDays} columnName={staleColumn?.name} />}
           {!compact ? (splitTitle ? splitTitle.head : card.title) : card.title}
         </p>
 

@@ -394,7 +394,7 @@ describe('BoardView — grid overlay slot (#1147)', () => {
       expect(screen.getByTestId('swim-20')).toHaveAttribute('data-overlay-label', 'Dwell time')
       expect(screen.getByTestId('swim-20')).toHaveAttribute('data-overlay-cells', '1')
       const legend = screen.getByRole('group', { name: 'Dwell time overlay scale' })
-      expect(legend).toHaveTextContent('3–5d')
+      expect(legend).toHaveTextContent('½ to limit')
       expect(legend).toHaveTextContent('4.0d')
     })
 

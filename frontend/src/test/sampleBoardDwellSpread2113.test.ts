@@ -1,5 +1,5 @@
 /**
- * #2113: the dwell overlay's fixed steps (#459) must tell cells apart on the shipped
+ * #2113: the dwell overlay's steps (#459; shares of the column threshold since #2918) must tell cells apart on the shipped
  * sample boards. A sample board is often the first place someone sees the overlay; a
  * sample whose measured cells all land on one step reads as a uniform grid.
  *
@@ -55,7 +55,7 @@ function stepsUsed(sample: Sample, importOffsetHours: number): number {
   // Dates shift by (import day noon - anchor noon), so "now" relative to the file is
   // the anchor plus the hours into the import day.
   const state = buildGridOverlayState(dwellOverlay, {
-    columns, swimlanes, cards, isFiltered: false, now: anchorNoon + importOffsetHours * HOUR,
+    columns, swimlanes, cards, isFiltered: false, now: anchorNoon + importOffsetHours * HOUR, staleness: { boardDays: 7 },
   })!
   return new Set([...state.cells.values()].map((cell) => cell.encoding.level)).size
 }

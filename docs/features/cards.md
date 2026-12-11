@@ -53,7 +53,7 @@ Empty cells show a dashed border to indicate they are valid drop targets even wh
 Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its editable **summary** (it replaced the 1.2 peek sheet). A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Summary** in the card's [actions menu](#card-actions-menu), the touch path. The summary is a 400 px sheet that does not trap focus: every pinned field edits in place (a checkbox toggles; a dropdown lists its choices; text, number, date, URL and multi-select open a small editor with **Save** and **Cancel**, and **Escape** closes just that editor and keeps the summary open; if the card's value for that field changed while the editor was open, the editor keeps what you typed, says what the value is now, and a second **Save** replaces it), **Move to…** moves the card, and **Open card** opens the detail panel. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
 
 - the swimlane name and a **Close** button, then the title and a short description;
-- a banner when the card is overdue (**Was due Nov 12**) or stale (**No movement for 39 days**);
+- a banner when the card is overdue (**Was due Nov 12**) or stale (**In Review for 39 days**);
 - **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
 - **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move to…** (a column and swimlane picker; shown to people who can edit the card).
@@ -246,6 +246,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | Item | One card | Several cards |
 |---|---|---|
 | **Open card** | Opens the card detail panel | Select one card |
+| **Why is this stale?** *(1.3+)* | Opens the card at its **Status** line, which says how long it has been in its column and against which [stale threshold](board.md#column-stale-threshold). Listed only on a stale or near-stale card | Not shown |
 | **Copy link to card** | Copies a link that opens this card | Select one card |
 | **Move to… ▸** | Moves to a column (the card keeps its swimlane), or one place earlier or later in its cell | Moves each card to a column |
 | **Assign to… ▸** | Sets or clears the assignee | Same, for each card |
@@ -254,7 +255,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 | **Archive card** | Archives the card | Same, for each card |
 | **Delete card…** | Asks first, then deletes | Same, for each card |
 
-- Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice), so you know why. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed with the demo notice; the card detail panel does not offer them there at all.
+- Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice), so you know why. **Why is this stale?** is the exception: it is left out unless you act on one stale or near-stale card. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed with the demo notice; the card detail panel does not offer them there at all.
 - Copy link and Delete confirm what they did in a notification, because nothing else on the board shows it. Move, Assign and Priority change the board in view, so on the board they are only announced to screen readers; from the Summary, History, Analytics or Lens views they show a notification too. Archive shows the "Card archived" notification.
 - Use <kbd>↑</kbd> / <kbd>↓</kbd> to move, <kbd>→</kbd> to open a submenu, <kbd>←</kbd> to close it, and a letter to jump to the item that starts with it. <kbd>Esc</kbd> closes a submenu, then the menu, and returns you to the card.
 - The menu is not offered while a card detail panel is open; use the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette) to act on the open card.

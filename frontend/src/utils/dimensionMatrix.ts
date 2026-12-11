@@ -163,12 +163,12 @@ export function cellLabel({ dimension, cell, days, stale, owner, blocksColumn, c
 
 export type RowHealth = { tone: "warning"; text: string } | { tone: "sitting"; text: string } | { tone: "moving"; text: string };
 
-/** The card column's health: needs attention, else sitting past the board's threshold, else moving. */
-export function rowHealth(row: Pick<DimensionMatrixRow, "needs_attention" | "sitting_days">, threshold: number): RowHealth {
+/** The card column's health: needs attention, else sitting for `threshold` days or more (null: never), else moving. */
+export function rowHealth(row: Pick<DimensionMatrixRow, "needs_attention" | "sitting_days">, threshold: number | null): RowHealth {
   if (row.needs_attention > 0) {
     return { tone: "warning", text: `${row.needs_attention} ${row.needs_attention === 1 ? "needs" : "need"} attention` };
   }
-  if (row.sitting_days != null && row.sitting_days >= threshold) return { tone: "sitting", text: `Sitting ${row.sitting_days} d` };
+  if (threshold != null && row.sitting_days != null && row.sitting_days >= threshold) return { tone: "sitting", text: `Sitting ${row.sitting_days} d` };
   return { tone: "moving", text: "Moving" };
 }
 

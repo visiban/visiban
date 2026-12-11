@@ -74,7 +74,7 @@ describe('CardSummary', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'false')
     expect(screen.getByRole('heading', { name: 'Sakura Electronics' })).toBeInTheDocument()
     expect(screen.getByText('North America')).toBeInTheDocument()
-    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 39 days')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('In Qualified for 39 days')
     const strip = screen.getByTestId('card-summary-strip')
     expect(within(strip).getByText('Qualified').closest('[aria-current]')).toHaveAttribute('aria-current', 'step')
     expect(within(strip).getByText('Prospect')).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('CardSummary', () => {
   it('a released child counts its idle days from the release (#2371)', () => {
     const released = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString()
     setup({ card: { ...card, due_date: null, is_stale: true, last_moved_at: '2020-01-01T00:00:00Z', planned_released_at: released } })
-    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 3 days')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('In Qualified for 3 days')
   })
 
 
