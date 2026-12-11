@@ -335,6 +335,25 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('button', { name: 'New group' })).not.toBeInTheDocument()
   })
 
+  it('puts New group in the page heading, once, where the side column stacks under the boards (#3024)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 1023px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockListBoards.mockResolvedValue([sprint])
+      const user = userEvent.setup()
+      renderDashboard()
+      const button = await screen.findByRole('button', { name: 'New group' })
+      expect(screen.getByRole('region', { name: 'Groups' })).not.toContainElement(button)
+      expect(screen.getAllByRole('button', { name: 'New group' })).toHaveLength(1)
+      await user.click(button)
+      expect(screen.getByText('New Group')).toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('moves focus to New group once the first group replaces the empty state (#3024)', async () => {
     mockListBoards.mockResolvedValue([sprint])
     vi.mocked(createGroup).mockResolvedValue({ id: 3, name: 'Ops', slug: 'ops', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never)

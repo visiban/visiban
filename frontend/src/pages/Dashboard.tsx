@@ -27,6 +27,7 @@ import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
 import { isImeComposing } from "../utils/imeComposition";
 import { publishPageActions } from "../utils/pageActions";
+import { useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
 import {
   EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
@@ -124,6 +125,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // The All boards section is the stable focus target after a retry recovers or a delete
   // confirms (#2204 class): the opener unmounts, so focus must not fall to <body>.
   const allBoardsRef = useRef<HTMLElement>(null);
+  // Below lg the Groups card sits under every board, so New group moves to the page heading (#3024).
+  const stackedRail = useIsStackedRail();
   // Takes focus when the Groups empty state, and the button that opened the dialog, are gone (#3024).
   const newGroupButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -407,9 +410,15 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     </div>
   );
 
+  // One button, in one of two places.
+  const newGroupButton = (
+    <Button variant="secondary" buttonRef={newGroupButtonRef} onClick={requestNewGroup} {...demoNewGroup}>New group</Button>
+  );
+
   const heading = isEmpty || !isLoaded ? undefined : (
     <PageHeading
       title={greeting(user)}
+      actions={stackedRail ? newGroupButton : undefined}
       description={
         isLoaded && !loadFailed ? (
           <>
@@ -431,9 +440,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
         <div className="flex items-center justify-between gap-2">
           <CardHeading as="h2" id="home-groups-heading">Groups</CardHeading>
           {/* The empty state carries its own button, so this one waits for a list (or a failed load). */}
-          {!loadingGroups && (listedGroups.length > 0 || loadFailed) && (
-            <Button variant="secondary" buttonRef={newGroupButtonRef} onClick={requestNewGroup} {...demoNewGroup}>New group</Button>
-          )}
+          {!stackedRail && !loadingGroups && (listedGroups.length > 0 || loadFailed) && newGroupButton}
         </div>
         {loadingGroups ? (
           <div className="mt-3 h-16 rounded-lg bg-surface-hover animate-pulse" aria-hidden="true" />

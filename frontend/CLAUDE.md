@@ -32,6 +32,14 @@ This file is the always-loaded index of the frontend UI rules. The sections belo
 - **A badge inside a control whose fill changes with state carries its own opaque fill (#2236).** The Analytics tab's Beta badge (removed in 1.3, #2647; the rule stands for any future in-tab badge) was `bg-warning/30` (active) / `bg-warning/20` (inactive) with `text-warning-on-tint`, so its contrast came from the tab underneath: 1.17:1 light / 2.71 dark on the active `bg-primary`, and on the hover `bg-surface-active` 3.55 dark / 4.50 light. In dark mode even unfilled `warning-on-tint` is 4.49:1 on `bg-surface-active`, so no translucent amber fill can work there. It was made one static class in every tab state (removed in #2647): `bg-surface text-warning-on-tint ring-1 ring-inset ring-warning/40` (the ring is the amber cue and the chip edge on the light track; it carries no text), 8.67:1 dark / 7.31 light whatever the tab does. Never put a translucent `bg-<hue>/N` badge inside a tab, toggle or selected row that switches between `bg-surface-hover`, `bg-surface-active` and `bg-primary`, and never compute a badge's ratio against only the rest state. The pins went with the badge (#2647).
 - **`success-on-tint` and `info-on-tint` as toast text (#2060).** Measured from `index.css` with the WCAG formula (pinned in `onTintTokens.test.ts`). On `bg-surface`: `success-on-tint` 10.42:1 dark / 7.14:1 light, `info-on-tint` 8.11 / 8.72. On `bg-primary/15` over `bg-surface` (the `info` toast shell): `success-on-tint` 9.11 / 5.78, `info-on-tint` 7.09 / 7.07. All clear AA (4.5:1); no new token. `warning-on-tint` (8.67 / 7.31) and `danger-on-tint` (7.71 / 8.31) on `surface` are recorded in § System signals departure 2.
 
+## Phones and tablets are near first class (#3024)
+
+Design and check every UI change at 390px (320px for fit) and 768px with touch emulation, not only desktop.
+- Moving an action must not bury it: a column that stacks below the main list needs a stand-in at the top (`useIsStackedRail`).
+- Nothing depends on hover or a physical keyboard, and hit areas are at least 44px below `sm`.
+- Check with realistic data (a dozen rows or more): one fixture row hides what scrolls out of reach.
+- A moved or new action gets an e2e assertion on its phone position.
+
 ## Section header actions
 
 When a section header (e.g. "My Boards", "Groups") carries action buttons:

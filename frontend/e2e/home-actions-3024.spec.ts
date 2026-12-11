@@ -48,6 +48,22 @@ for (const [command, dialog] of [['New board', 'New Board'], ['Import board', 'I
   })
 }
 
+for (const [width, height] of [[320, 640], [390, 844], [768, 1024]] as const) {
+  test(`at ${width}px New group sits above the board list, not under it`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    const boards = page.getByRole('heading', { name: 'All boards' })
+    await expect(boards).toBeVisible()
+    const button = page.getByRole('button', { name: 'New group', exact: true })
+    const box = (await button.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual((await boards.boundingBox())!.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    if (width < 640) expect(box.height).toBeGreaterThanOrEqual(44)
+    await button.click()
+    await expect(page.getByRole('dialog', { name: 'New Group' })).toBeVisible()
+  })
+}
+
 test('the header controls fit a 320px phone with Import still there', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/')
