@@ -260,7 +260,7 @@ Neither mode measures [throughput](flow-metrics.md#flow-metric-definitions) (car
 Under **Why is it stuck?**, next to the block reasons, one list shows each card that is blocked now, has been in its current column longer than that column's stale threshold *(1.3+; swimlane moves and reorders do not reset this, leaving and re-entering the column does)*, or is older than the 85th percentile of cycle time. A card with no movement history, such as an imported one, counts days without movement from when it was created. A [planned child](child-cards.md#planned-children) is never listed as stalled while it is planned, and once released it counts days without movement from its release if that is later than its last move, the same rule as the Stale flag on the board. It can still be listed as blocked. A card appears once; cards in progress come first, by age, then the rest by days without movement. Each row shows the title, then its column, swimlane and reason, with its age in days on the right: red past the 85th percentile, orange otherwise. <span class="vb-version" title="Added in 1.3">1.3+</span> A card in progress that has spent time blocked shows its blocked days under its age in neutral text, for example "62.0d" over "41.0d blocked", so the red or orange stays the age's; a card that was never blocked, or has no age, shows the number alone. A [manually blocked](blocked-cards.md) card names its block's reason, as in "blocked: waiting on security review", after any other reasons so a long one does not hide them; the line is cut to fit the row, and hovering it or opening the card shows it in full. A card blocked only by another card shows just "blocked". Five rows show at first; **All N cards** expands the list in place, 25 per page (on a very large board it reads **Show first 300 cards**). On a very large board the page loads only the first 300 cards in this order, so a long-unmoved card that is not in progress can be left out before a younger one that is; the expanded list then says, above the rows, "Showing the first 300 of N cards, in progress first" *(new in 1.3)*. Select a row, with the mouse or the keyboard, to open the card.
 
 - **Default threshold:** each column's effective stale threshold (1.3+), else the board's `staleness_threshold_days`.
-- **Override:** none. This list always uses the board's threshold. The `stalled_days` query parameter applies only to the analytics endpoint's own stalled list, not to this list or to the heatmap coloring.
+- **Override:** none. Each item uses its column's effective threshold. The `stalled_days` query parameter applies only to the analytics endpoint's own stalled list, not to this list or to the heatmap coloring.
 - **Filters:** the list follows the page's [filters](#filters); it is built from `GET /api/v1/boards/{id}/metrics/attention/`.
 - **Excluded:** archived cards and cards in done columns, since they are no longer in flight and flagging them would mislead.
 
@@ -309,13 +309,13 @@ Click **Export CSV**, at the right of the filter bar, to download the heatmap da
 | `swimlane_id` | integer | None | Optional, 1.3+. Narrows every section to one swimlane. Returns `400` if malformed or not a swimlane on this board. |
 | `label_id` | integer | None | Optional, 1.3+. Narrows every section to cards with this label. Returns `400` if malformed or not a label on this board. Combined with `swimlane_id`, both must match. |
 
-The response includes two threshold fields:
+The response includes these threshold fields:
 
 | Field | Meaning |
 |---|---|
 | `staleness_threshold_days` | The board's configured threshold. Always reflects the board setting regardless of any `stalled_days` override. |
 | `column_stale_threshold_days` | *(1.3+)* Column name to its effective stale threshold in days, `null` for a done or never-stale column; used for each column's cell coloring. |
 | `threshold_changes`, `threshold_changes_total` | *(1.3+)* Up to three threshold changes inside the range (`column_name` or `null` for the board default, `changed_at`, `old_value`, `new_value`; no actor), and how many there were. |
-| `stalled_threshold_days` | The effective threshold used for the stalled cards list. Equals the board setting by default, or the `stalled_days` query parameter value when provided. |
+| `stalled_threshold_days` | An echo of the board setting, or of the `stalled_days` query parameter value when provided. Stalled cards use each column's effective threshold, or `stalled_days` when given. |
 | `stale_warning_pct` | The board's warning percentage (0--100). Controls the yellow/green boundary in the heatmap. |
 | `done_columns` | List of column names excluded from the heatmap because they are marked as done. |

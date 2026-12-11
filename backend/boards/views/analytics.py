@@ -2426,11 +2426,11 @@ class BoardAnalyticsMixin:
         label_filter = filters.get("label_id")
         parent_filter = filters.get("parent_id")
         now = timezone.now()
-        # Stall threshold is a board-level setting, independent of the period selector.
-        # The period controls the dwell-time analysis window; staleness is how long a
-        # card must sit unmoved before it is considered stuck — these are separate concepts.
-        # The stalled_days query param overrides the board setting for this request when
-        # explicitly provided; omit it to use board.staleness_threshold_days.
+        # Stall thresholds are independent of the period selector. The period controls
+        # the dwell-time analysis window; staleness is how long a card has sat in its
+        # current column — these are separate concepts. Each column uses its effective
+        # threshold (the board's where it sets none). The stalled_days query param
+        # overrides that for this request when explicitly provided.
         if "stalled_days" in request.query_params:
             try:
                 stalled_days_param = int(request.query_params["stalled_days"])

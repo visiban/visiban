@@ -145,7 +145,7 @@ Color follows [Chart colors](#chart-colors). Shape and position still carry ever
 
 One list that replaces the stalled-cards table.
 
-- **Membership:** a card is listed once if it is blocked now, has not moved for longer than the stalled threshold, or is older than the 85th percentile.
+- **Membership:** a card is listed once if it is blocked now, has been in its column longer than that column's stalled threshold, or is older than the 85th percentile.
 - **Order:** oldest first.
 - Membership and order come from one backend service, so the attention queue (#1358) can reuse it.
 - **Row:** card title, then column, swimlane and the reason; age in days on the right. Selecting a row opens the card.
