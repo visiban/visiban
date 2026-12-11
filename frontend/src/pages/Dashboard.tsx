@@ -289,24 +289,23 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const demoCreateGroup = demoMode ? { ...demoNewGroup, "aria-label": `Create a group. ${DEMO_NEW_GROUP_REASON}` } : demoNewGroup;
   const demoImport = demoMode ? { "aria-disabled": true as const, "aria-label": `Import. ${DEMO_IMPORT_REASON}`, title: DEMO_IMPORT_REASON, className: "opacity-40 cursor-not-allowed" } : {};
 
-  // #3024: the same three actions in ⌘K. A command does nothing while a Home dialog is open,
-  // so the palette never stacks a second one on it.
-  const modalOpenRef = useRef(false);
-  modalOpenRef.current = creatingBoard || importingBoard || trelloImporting || showCreateGroup
+  // #3024: the same three actions in ⌘K. While a Home dialog is open they are listed disabled
+  // with the reason, so the palette never stacks a second one on it.
+  const modalOpen = creatingBoard || importingBoard || trelloImporting || showCreateGroup
     || joiningGroup || movingBoard !== null || confirmDeleteId !== null;
   useEffect(() => {
     const action = (id: string, label: string, reason: string, open: (value: boolean) => void) => ({
       id,
       label,
-      disabledReason: demoMode ? reason : undefined,
-      run: () => { if (!demoMode && !modalOpenRef.current) open(true); },
+      disabledReason: demoMode ? reason : modalOpen ? "Close the open dialog first" : undefined,
+      run: () => { if (!demoMode && !modalOpen) open(true); },
     });
     return publishPageActions([
       action("new-board", "New board", DEMO_NEW_BOARD_REASON, setCreatingBoard),
       action("import-board", "Import board", DEMO_IMPORT_REASON, setImportingBoard),
       action("new-group", "New group", DEMO_NEW_GROUP_REASON, setShowCreateGroup),
     ]);
-  }, [demoMode]);
+  }, [demoMode, modalOpen]);
 
   const handleJoinSubmit = () => {
     const raw = joinToken.trim();
@@ -379,8 +378,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     );
   };
 
-  // First run keeps Import in onboarding only, so it is not offered twice (#3024).
-  const showImport = isLoaded && (boards.length > 0 || groups.length > 0);
+  // First run keeps Import in onboarding only, so it is not offered twice (#3024). A failed
+  // load is not first run, so Import stays there.
+  const showImport = isLoaded && !isEmpty;
   // One Import at every width; on phones New board is the floating button instead.
   const headerActions = (
     <div className="flex items-center gap-2 max-sm:mr-1">

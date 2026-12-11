@@ -357,9 +357,13 @@ describe('Dashboard', () => {
     ])
     act(() => getPageActions()[2].run())
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    // With a dialog open every command says why it cannot run.
+    expect(getPageActions().map((a) => a.disabledReason)).toEqual(Array(3).fill('Close the open dialog first'))
     // A second command never stacks a dialog on an open one.
     act(() => { getPageActions()[0].run(); getPageActions()[1].run() })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await userEvent.setup().keyboard('{Escape}')
+    await waitFor(() => expect(getPageActions().map((a) => a.disabledReason)).toEqual([undefined, undefined, undefined]))
     unmount()
     expect(getPageActions()).toEqual([])
   })
@@ -381,8 +385,9 @@ describe('Dashboard', () => {
     await waitFor(() => expect(loadError).toHaveTextContent('Failed to load boards.'))
     expect(loadError).not.toHaveClass('sr-only')
     expect(loadError.parentElement).not.toHaveClass('sr-only')
-    // A failed load keeps New group beside the Groups heading.
+    // A failed load keeps New group beside the Groups heading, and Import in the header.
     expect(await screen.findByRole('button', { name: 'New group' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Import' })).toBeInTheDocument()
   })
 
   it('clamps a description to one line and keeps the full text available (#3024)', async () => {
