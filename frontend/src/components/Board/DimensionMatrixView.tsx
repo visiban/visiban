@@ -96,12 +96,10 @@ export default function DimensionMatrixView({
   const today = todayInTimezone(instanceTimezone(), new Date(now));
   const threshold = board.staleness_threshold_days ?? 14;
 
-  // "Sitting" is judged against the row's column (#2918): null never sits, an unknown column included. A done
-  // column reads the board value, which `effectiveStaleDays` alone would turn into "never".
+  // "Sitting" is judged against the row's column (#2918): null never sits, a done or unknown column included.
   const sittingAfter = useCallback((id: number) => {
     const column = board.columns.find((c) => c.id === id);
-    if (!column) return null;
-    return column.is_done ? threshold : effectiveStaleDays(column, threshold);
+    return column ? effectiveStaleDays(column, threshold) : null;
   }, [board.columns, threshold]);
   const columnName = useCallback((id: number) => board.columns.find((c) => c.id === id)?.name ?? "Unknown column", [board.columns]);
   const laneName = useCallback((id: number) => board.swimlanes.find((s) => s.id === id)?.name ?? "Unknown lane", [board.swimlanes]);

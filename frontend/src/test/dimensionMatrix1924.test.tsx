@@ -190,7 +190,7 @@ describe('DimensionMatrixView (#1924)', () => {
     ['a 30-day column at day 14 is not sitting', { effective_staleness_threshold_days: 30 }, 14, 'Moving'],
     ['a 30-day column at day 30 is sitting', { effective_staleness_threshold_days: 30 }, 30, 'Sitting 30 d'],
     ['a never-stale column is never sitting', { effective_staleness_threshold_days: null }, 400, 'Moving'],
-    ['a done column reads the board value', { is_done: true, effective_staleness_threshold_days: null }, 14, 'Sitting 14 d'],
+    ['a done column is never sitting', { is_done: true, effective_staleness_threshold_days: null }, 400, 'Moving'],
     ['an unknown column is never sitting', { id: 99 }, 400, 'Moving'],
   ])('judges "sitting" by the row\'s column: %s (#2918)', async (_name, over, days, text) => {
     const data = page()
