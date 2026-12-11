@@ -11,6 +11,7 @@ import {
   countStaleNow, describeStalenessChange, fieldMessage, parseStaleDays, resolveDraftDays,
   daysText, savedColumnStaleness, staleTag, EMPTY_STALENESS_DRAFT, type StalenessDraft,
 } from "../../utils/stalenessSettings";
+import { boardStaleDays, effectiveStaleDays } from "../../utils/staleness";
 
 type FieldKey = "board" | number;
 
@@ -60,7 +61,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   }, [board.id, isAdmin, changeVersion]);
 
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
-  const savedBoard = board.staleness_threshold_days ?? 14;
+  const savedBoard = boardStaleDays(board.staleness_threshold_days ?? 14);
   const boardText = draft.board ?? String(savedBoard);
   const boardParsed = parseStaleDays(boardText, false);
   const valueOf = (c: Column) => draft.columns[c.id] ?? savedColumnStaleness(c);
@@ -77,8 +78,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
 
   /** Draft and saved "Stale now"; the draft is null while a value is invalid. */
   const counts = (c: Column) => {
-    const saved = savedColumnStaleness(c);
-    const before = countStaleNow(board.cards, c.id, resolveDraftDays(saved.never, c.staleness_threshold_days ?? null, savedBoard), now);
+    const before = countStaleNow(board.cards, c.id, effectiveStaleDays(c, savedBoard), now);
     const v = valueOf(c);
     const parsed = parseStaleDays(v.days, true);
     const boardDays = boardParsed.days;
@@ -285,8 +285,8 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   };
 
   const textValue = (c: Column) => {
-    if (c.never_stale) return "Never";
-    return daysText(c.staleness_threshold_days ?? savedBoard);
+    const days = effectiveStaleDays(c, savedBoard);
+    return days === null ? "Never" : daysText(days);
   };
 
   const lockedNote = "Locked: done columns are never flagged stale.";

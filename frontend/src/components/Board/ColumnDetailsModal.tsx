@@ -2,7 +2,8 @@
 // "Column details" where an admin gets the edit items.
 import ModalWrapper from "../shared/ModalWrapper";
 import type { Column } from "../../types";
-import { resolveDraftDays, staleTag } from "../../utils/stalenessSettings";
+import { staleTag } from "../../utils/stalenessSettings";
+import { boardStaleDays, effectiveStaleDays } from "../../utils/staleness";
 
 interface Props {
   column: Column;
@@ -12,7 +13,10 @@ interface Props {
 
 export default function ColumnDetailsModal({ column, boardDays, onClose }: Props) {
   const never = column.never_stale ?? false;
-  const days = resolveDraftDays(never, column.staleness_threshold_days ?? null, boardDays ?? null);
+  // With neither the server's answer nor the board value there is no number to show.
+  const days = column.effective_staleness_threshold_days === undefined && boardDays === undefined
+    ? null
+    : effectiveStaleDays(column, boardStaleDays(boardDays ?? 1));
   const stale = column.is_done
     ? "Not flagged stale (done column)"
     : never

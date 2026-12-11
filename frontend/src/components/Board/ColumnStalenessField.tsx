@@ -1,6 +1,7 @@
 // "Stale after [ ] days" on Edit column › Settings (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
-import { staleTag } from "../../utils/stalenessSettings";
+import { daysText, staleTag } from "../../utils/stalenessSettings";
+import { boardStaleDays } from "../../utils/staleness";
 
 interface Props {
   idPrefix: string;
@@ -18,7 +19,8 @@ interface Props {
   inputRef: React.Ref<HTMLInputElement>;
 }
 
-export default function ColumnStalenessField({ idPrefix, days, never, onDaysChange, onNeverChange, onBlur, onEnter, error, boardDays, isDone, inputRef }: Props) {
+export default function ColumnStalenessField({ idPrefix, days, never, onDaysChange, onNeverChange, onBlur, onEnter, error, boardDays: storedBoardDays, isDone, inputRef }: Props) {
+  const boardDays = storedBoardDays === undefined ? undefined : boardStaleDays(storedBoardDays);
   const inputId = `${idPrefix}-stale-days`;
   const hintId = `${idPrefix}-stale-hint`;
   const errorId = `${idPrefix}-stale-error`;
@@ -68,7 +70,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
           }}
           className="self-start text-xs text-info underline rounded max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          {boardDays === undefined ? "Use board default" : `Use board default (${boardDays} days)`}
+          {boardDays === undefined ? "Use board default" : `Use board default (${daysText(boardDays)})`}
         </button>
       )}
     </div>

@@ -8,7 +8,7 @@ import BoardSettingsStalenessSection from "../components/Board/BoardSettingsStal
 import EditColumnModal from "../components/Board/EditColumnModal";
 import ColumnDetailsModal from "../components/Board/ColumnDetailsModal";
 import {
-  countStaleNow, describeStalenessChange, EMPTY_STALENESS_DRAFT, fieldMessage, parseStaleDays, STALE_DAYS_MESSAGES as M,
+  countStaleNow, describeStalenessChange, EMPTY_STALENESS_DRAFT, fieldMessage, parseStaleDays,
 } from "../utils/stalenessSettings";
 import type { BoardFull, BoardSettingChange, Card, Column } from "../types";
 
@@ -21,11 +21,30 @@ vi.mock("../api/boards", () => api);
 const phone = vi.hoisted(() => ({ value: false }));
 vi.mock("../hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => phone.value }));
 
+// Literal copies of `backend/boards/services/staleness.py`, not the frontend's
+// constants, so a reword on either side fails here.
+const M = {
+  required: "Enter a number of days.",
+  zero: "Enter 1 day or more.",
+  negative: "Days can't be negative. Enter 1 day or more.",
+  tooMany: "Enter 36500 days or fewer.",
+  notANumber: "Enter whole days as a number, like 14.",
+  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+};
+
 const column = (id: number, name: string, extra: Partial<Column> = {}) => ({
   id, uid: `uid-${id}`, name, position: id, color: "#123456", wip_limit: null, weight_limit: null,
   allow_card_creation: true, is_done: false, policy: null,
   staleness_threshold_days: null, never_stale: false, ...extra,
 }) as Column;
+
+/** A column with the server's answer for it under a 14-day board default. */
+const served = (id: number, name: string, extra: Partial<Column> = {}) => {
+  const c = column(id, name, extra);
+  const source = c.is_done ? "done" : c.never_stale ? "never" : c.staleness_threshold_days !== null ? "column" : "board";
+  const effective = source === "column" ? c.staleness_threshold_days : source === "board" ? 14 : null;
+  return { ...c, staleness_source: source, effective_staleness_threshold_days: effective } as Column;
+};
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000 - 60_000).toISOString();
 const card = (id: number, col: number, entered: number, extra: Partial<Card> = {}) => ({
@@ -36,10 +55,10 @@ const board = {
   id: 1,
   staleness_threshold_days: 14,
   columns: [
-    column(1, "Discovery", { staleness_threshold_days: 42 }),
-    column(2, "Review"),
-    column(3, "Parked", { never_stale: true, staleness_threshold_days: 5 }),
-    column(4, "Done", { is_done: true }),
+    served(1, "Discovery", { staleness_threshold_days: 42 }),
+    served(2, "Review"),
+    served(3, "Parked", { never_stale: true, staleness_threshold_days: 5 }),
+    served(4, "Done", { is_done: true }),
   ],
   cards: [card(1, 1, 20), card(2, 2, 20), card(3, 2, 10), card(4, 3, 50), card(5, 4, 50)],
 } as unknown as BoardFull;
@@ -47,10 +66,10 @@ const board = {
 const onSaveBoardDays = vi.fn();
 const onSaveColumn = vi.fn();
 
-function Harness({ isAdmin = true }: { isAdmin?: boolean }) {
+function Harness({ isAdmin = true, data = board }: { isAdmin?: boolean; data?: BoardFull }) {
   const [draft, setDraft] = useState(EMPTY_STALENESS_DRAFT);
   return (
-    <BoardSettingsStalenessSection board={board} isAdmin={isAdmin} draft={draft} onDraftChange={setDraft}
+    <BoardSettingsStalenessSection board={data} isAdmin={isAdmin} draft={draft} onDraftChange={setDraft}
       onSaveBoardDays={onSaveBoardDays} onSaveColumn={onSaveColumn} />
   );
 }
@@ -87,8 +106,11 @@ describe("parseStaleDays: the AC-13 messages, as the server words them", () => {
 
 describe("countStaleNow", () => {
   it("ages from column entry, not the last move, and skips planned cards", () => {
-    const cards = [card(1, 1, 20), card(2, 1, 2, { last_moved_at: daysAgo(30) }), card(3, 1, 20, { planned: true })];
-    expect(countStaleNow(cards, 1, 14, Date.now())).toBe(1);
+    const cards = [
+      card(1, 1, 20), card(2, 1, 2, { last_moved_at: daysAgo(30) }), card(3, 1, 20, { planned: true }),
+      card(4, 1, 20),
+    ];
+    expect(countStaleNow(cards, 1, 14, Date.now())).toBe(2);
   });
 
   it("counts nothing for a never-stale column", () => {
@@ -255,6 +277,36 @@ describe("BoardSettingsStalenessSection (member)", () => {
   });
 });
 
+describe("a board default of 0 stored before 1.3 counts as 1", () => {
+  // The server's answer for an inheriting column is already 1.
+  const zero = {
+    ...board,
+    staleness_threshold_days: 0,
+    columns: [{ ...served(2, "Review"), effective_staleness_threshold_days: 1 }],
+  } as BoardFull;
+
+  it("shows 1 in the board field and counts the inheriting column", () => {
+    render(<Harness data={zero} />);
+    expect(boardField()).toHaveValue("1");
+    expect(days("Review")).toHaveAttribute("placeholder", "1");
+    expect(screen.getByTestId("stale-now-2")).toHaveTextContent("2");
+  });
+
+  it("says 1 day to a member and in Column details", () => {
+    const { unmount } = render(<Harness data={zero} isAdmin={false} />);
+    expect(screen.getByText("Board default: 1 day")).toBeInTheDocument();
+    expect(screen.getByTestId("stale-row-2")).toHaveTextContent("1 day");
+    unmount();
+    render(<ColumnDetailsModal column={column(2, "Review")} boardDays={0} onClose={vi.fn()} />);
+    expect(screen.getByText("1 day · Board default")).toBeInTheDocument();
+  });
+
+  it("offers 1 day in Edit column", () => {
+    render(<EditColumnModal boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} cardCount={0} boardStaleDays={0} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Use board default (1 day)" })).toBeInTheDocument();
+  });
+});
+
 describe("concurrent changes by another admin", () => {
   it("a rename does not send back the staleness values the modal opened with", async () => {
     const user = userEvent.setup();
@@ -345,7 +397,7 @@ describe("Edit column › Settings: Stale after", () => {
 describe("ColumnDetailsModal", () => {
   it.each([
     [column(1, "A"), "14 days · Board default"],
-    [column(1, "A", { staleness_threshold_days: 1 }), "1 day · Custom"],
+    [served(1, "A", { staleness_threshold_days: 1 }), "1 day · Custom"],
     [column(1, "A", { never_stale: true }), "Never"],
     [column(1, "A", { is_done: true, staleness_threshold_days: 3 }), "Not flagged stale (done column)"],
   ])("reads the setting as text", (col, text) => {

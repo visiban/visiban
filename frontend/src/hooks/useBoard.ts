@@ -1,6 +1,7 @@
 import { clearBoardSeed, peekBoardSeed } from "./boardSeed";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { pruneSetFields, pruneSetLane } from "../utils/fieldSets";
+import { withBoardStaleDays } from "../utils/staleness";
 import { useParams } from "react-router-dom";
 import { getBoardFull, patchBoard as apiPatchBoard, reorderColumns as apiReorderColumns, reorderSwimlanes as apiReorderSwimlanes, deleteSwimlane as apiDeleteSwimlane, deleteColumn as apiDeleteColumn } from "../api/boards";
 import { moveCard as apiMoveCard, getArchivedCards } from "../api/cards";
@@ -1792,6 +1793,9 @@ export function useBoard() {
     const { archived_card_count: _ignored, ...rest } = patch;
     writeBoard((b) => {
       const next = dropEmptyRollupsOnChildCardsOff(b, { ...b, ...rest });
+      if (next.staleness_threshold_days !== b.staleness_threshold_days && next.staleness_threshold_days !== undefined) {
+        next.columns = withBoardStaleDays(next.columns, next.staleness_threshold_days);
+      }
       if (!('current_user_role' in rest)) return next;
       return { ...next, swimlanes: next.swimlanes.map((s) => swimlaneForRole(s, next)) };
     });

@@ -27,3 +27,23 @@ export function effectiveStaleDays(
 export function staleSourceLabel(source: Column["staleness_source"]): string {
   return source === "column" ? "custom threshold" : "board default";
 }
+
+/** A saved board default as the server applies it: a 0 stored before 1.3 reads
+ *  back as 0 and counts as 1 (`board_stale_days`, #3022). */
+export function boardStaleDays(stored: number): number {
+  return Math.max(1, stored);
+}
+
+/**
+ * Columns after the board default changed. A board PATCH or `board.updated`
+ * carries no columns, so the ones following the board (`staleness_source`)
+ * would otherwise keep the previous default until the next full read.
+ */
+export function withBoardStaleDays(columns: Column[], stored: number): Column[] {
+  const days = boardStaleDays(stored);
+  return columns.map((c) =>
+    c.staleness_source === "board" && c.effective_staleness_threshold_days !== days
+      ? { ...c, effective_staleness_threshold_days: days }
+      : c,
+  );
+}

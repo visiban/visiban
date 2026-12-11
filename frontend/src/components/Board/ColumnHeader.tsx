@@ -668,7 +668,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {/* Column overflow kebab — discoverable surface for Rename, Edit settings,
               and Delete. Replaces the prior `✎` icon button (per #965): the kebab is
               the keyboard-reachable, name-typed-confirm path, while column drag-to-
-              trash now requires holding ⌥. Non-admins get no affordance at all per
+              trash now requires holding ⌥. Non-admins get a kebab holding only
+              "Column details" (#2913 AC-14); no admin item is rendered for them, per
               the conditional-admin-only-elements rule — never a greyed-out control. */}
           {onAddCard && addCardLanes && addCardLanes.length > 1 ? (
             // Several lanes: ask which one (#2317). The wrapper keeps clicks off the header's

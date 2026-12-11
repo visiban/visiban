@@ -403,6 +403,18 @@ describe('useBoard', () => {
     expect(result.current.board!.archived_card_count).toBe(0)
   })
 
+  it('a board default change moves the columns that follow it (#2919)', async () => {
+    const base = makeBoard()
+    mockGetBoardFull.mockResolvedValue(makeBoard({
+      columns: [{ ...base.columns[0], staleness_source: 'board', effective_staleness_threshold_days: 14 }],
+    }))
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+
+    act(() => { result.current.mergeBoardState({ staleness_threshold_days: 9 }) })
+    expect(result.current.board!.columns[0].effective_staleness_threshold_days).toBe(9)
+  })
+
   it('addColumn adds new column', async () => {
     mockGetBoardFull.mockResolvedValue(makeBoard())
     const { result } = renderHook(() => useBoard())
