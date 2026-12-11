@@ -16,19 +16,15 @@ import type {
 } from "../types";
 import { ENTRY_MODE_LABEL } from "./entryRequirementsEditor";
 import { ownResolution } from "./choiceResolution";
+import { compareExact, parseFiniteExact, type Exact } from "./exactNumber";
 
 /** Field types a set-complete requirement ignores: a checkbox has no "unfilled" state. */
 const SET_COMPLETE_IGNORED_TYPES = new Set(["checkbox"]);
 
-/** Python `Decimal(str(value).strip())` syntax: no hex, no blank, no Infinity/NaN. */
-const DECIMAL_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-
-function toNumber(value: unknown): number | null {
+/** The value as an exact decimal, as the server's `Decimal` reads it: no float, no hex, no blank, no Infinity/NaN. */
+function toNumber(value: unknown): Exact | null {
   if (value === null || value === undefined) return null;
-  const text = String(value).trim();
-  if (!DECIMAL_RE.test(text)) return null;
-  const n = Number(text);
-  return Number.isFinite(n) ? n : null;
+  return parseFiniteExact(String(value));
 }
 
 function choiceCount(value: string): number {
@@ -49,11 +45,11 @@ export function isFilled(fieldType: string | null | undefined, value: string | n
   return true;
 }
 
-const COMPARISONS: Record<string, (n: number, t: number) => boolean> = {
-  gt: (n, t) => n > t,
-  gte: (n, t) => n >= t,
-  lt: (n, t) => n < t,
-  lte: (n, t) => n <= t,
+const COMPARISONS: Record<string, (n: Exact, t: Exact) => boolean> = {
+  gt: (n, t) => compareExact(n, t) > 0,
+  gte: (n, t) => compareExact(n, t) >= 0,
+  lt: (n, t) => compareExact(n, t) < 0,
+  lte: (n, t) => compareExact(n, t) <= 0,
 };
 
 export interface ConditionInput {
@@ -75,7 +71,8 @@ export function conditionMet({
   if (operator === "filled") return isFilled(field_type, value);
   if (operator === "min_count") {
     const threshold = toNumber(operand);
-    return value !== null && value !== undefined && threshold !== null && choiceCount(value) >= threshold;
+    return value !== null && value !== undefined && threshold !== null
+      && compareExact({ units: BigInt(choiceCount(value)), scale: 0 }, threshold) >= 0;
   }
   const compare = COMPARISONS[operator];
   if (compare) {

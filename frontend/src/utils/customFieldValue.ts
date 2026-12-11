@@ -10,6 +10,7 @@ import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../type
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
 import { formatDateStr, todayInTimezone } from "./date";
+import { groupDigits, parseExact, parseFiniteExact, toFixedExact, toPlainExact } from "./exactNumber";
 
 /**
  * Deterministic string → palette color, same hashing technique as
@@ -128,7 +129,8 @@ export function isValidForType(definition: FieldDefinitionShape, value: string):
   if (value === "") return true; // empty is always valid — it means "no value", never "invalid value"
   switch (definition.field_type) {
     case "number":
-      return Number.isFinite(Number(value)) && value.trim() !== "";
+      // The strict parser of the sums (#3016): `0x10` is not a number.
+      return parseFiniteExact(value) !== null;
     case "date":
       return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
     case "checkbox":
@@ -412,15 +414,33 @@ export function formatNumberValue(raw: string, options: NumberFormatOptions = {}
     body = groupTypedDecimal(negative ? trimmed.slice(1) : trimmed);
   } else {
     const places = Math.min(Math.max(Math.trunc(decimals), 0), NUMBER_DECIMALS_MAX);
-    const magnitude = Math.abs(n);
-    negative = n < 0 && Number(magnitude.toFixed(places)) !== 0;
-    body = new Intl.NumberFormat(NUMBER_LOCALE, {
-      minimumFractionDigits: places,
-      maximumFractionDigits: places,
-      useGrouping: true,
-    }).format(magnitude);
+    // Exact decimal rounding (#3016): the canonical string, never a float, so
+    // 1.005 at 2 places is 1.01 and digits beyond 2^53 survive. A string that
+    // is finite to JS but not a plain decimal (`0x10`) is shown as typed.
+    const exact = parseExact(trimmed);
+    if (!exact) return raw;
+    const fixed = toFixedExact(exact, places);
+    // Rounding to zero drops the sign: -0.004 at 2 places shows 0.00.
+    negative = fixed.startsWith("-");
+    const [int, frac] = (negative ? fixed.slice(1) : fixed).split(".");
+    body = `${groupDigits(int)}${frac ? `.${frac}` : ""}`;
   }
   return `${negative ? "-" : ""}${prefix}${body}${suffix}`;
+}
+
+/**
+ * Whether a number field has any display format, which is what turns on
+ * thousands separators while typing (#3018). A plain field stays ungrouped, so
+ * a year or an id never becomes `2,026`.
+ */
+export function isFormattedNumberField(def: {
+  number_prefix?: string | null;
+  number_suffix?: string | null;
+  number_decimals?: number | null;
+  number_style?: NumberStyle | null;
+}): boolean {
+  return !!def.number_prefix || !!def.number_suffix || def.number_decimals != null
+    || (!!def.number_style && def.number_style !== "plain");
 }
 
 /** `1234567.891` → `1,234,567.891`; anything but a plain decimal is returned as is. */
@@ -442,9 +462,12 @@ export function formatNumberCompact(raw: string, options: NumberFormatOptions = 
   const prefix = options.prefix ?? "";
   const suffix = options.suffix ?? "";
   const decimals = options.decimals ?? null;
-  const n = Number(raw.trim());
+  // Strict parse (#3016): a form that is not a plain decimal (`0x1000`) takes
+  // the same path as the full text instead of being abbreviated.
+  const exact = parseExact(raw);
+  const n = exact ? Number(toPlainExact(exact)) : NaN;
   const unformatted = prefix === "" && suffix === "" && decimals === null;
-  if (raw.trim() === "" || !Number.isFinite(n) || Math.abs(n) < 1000 || unformatted) {
+  if (!exact || !Number.isFinite(n) || Math.abs(n) < 1000 || unformatted) {
     return formatNumberValue(raw, options);
   }
   const body = new Intl.NumberFormat(NUMBER_LOCALE, {

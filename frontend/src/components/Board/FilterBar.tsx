@@ -18,7 +18,8 @@ import type { DimensionFilterKeys } from "../../utils/dimensionFilter";
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { resolveCardSections } from "./cardSections";
-import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../utils/customFieldValue";
+import { choiceColor, explicitChoiceColor, formatCustomFieldValue, isFormattedNumberField } from "../../utils/customFieldValue";
+import GroupedNumberInput from "../Common/GroupedNumberInput";
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
@@ -37,7 +38,7 @@ import {
   type LaneFieldKey,
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
-import { isNumberFilterActive, numberFilterDisplay, numberInputStep, type NumberFilterValue } from "../../utils/numberFilter";
+import { isNumberFilterActive, numberFilterDisplay, type NumberFilterValue } from "../../utils/numberFilter";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
 // FilterState.customFields. Date is equality-only. Number (#2357) adds
@@ -875,17 +876,29 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
     );
   }
 
-  if ((definition.field_type === "number" || definition.field_type === "date") && (value.kind === "number" || value.kind === "date")) {
+  const boxClass = "bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0";
+
+  if (definition.field_type === "number" && value.kind === "number") {
+    return (
+      <GroupedNumberInput
+        grouped={isFormattedNumberField(definition)}
+        value={value.equals}
+        onValueChange={(equals) => onChange({ kind: "number", equals })}
+        title={definition.name}
+        aria-label={definition.name}
+        className={`${boxClass} w-24`}
+      />
+    );
+  }
+
+  if (definition.field_type === "date" && value.kind === "date") {
     return (
       <input
-        type={definition.field_type === "number" ? "number" : "date"}
+        type="date"
         value={value.equals}
-        step={definition.field_type === "number" ? numberInputStep(definition.number_decimals) : undefined}
-        onChange={(e) => onChange(value.kind === "number" ? { kind: "number", equals: e.target.value } : { kind: "date", equals: e.target.value })}
+        onChange={(e) => onChange({ kind: "date", equals: e.target.value })}
         title={definition.name}
-        className={`bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0 ${
-          definition.field_type === "number" ? "w-24" : "w-32"
-        }`}
+        className={`${boxClass} w-32`}
       />
     );
   }

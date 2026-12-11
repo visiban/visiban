@@ -327,9 +327,9 @@ describe('LaneFilterPopover', () => {
     const user = userEvent.setup()
     render(<Harness initial={{ items: [rule(1, 2, 'between')] }} />)
     const dialog = await openPopover(user)
-    const from = within(dialog).getByRole('spinbutton', { name: 'Filter 1 Deal value from' })
+    const from = within(dialog).getByRole('textbox', { name: 'Filter 1 Deal value from' })
     expect(from).toHaveAttribute('placeholder', 'Any')
-    await user.type(within(dialog).getByRole('spinbutton', { name: 'Filter 1 Deal value to' }), '900')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Filter 1 Deal value to' }), '900')
     expect(screen.getByText('Reads as: Deal value up to 900')).toBeInTheDocument()
   })
 
@@ -775,7 +775,7 @@ describe('LaneFilterPopover keeps its side as rules are added (#3005)', () => {
     const dialog = await openAt(user, 680)
     const opened = edges(dialog)
     expect(opened.bottom).toBe(676)
-    await user.type(within(dialog).getByRole('spinbutton', { name: 'Filter 1 Deal value to' }), '123456789')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Filter 1 Deal value to' }), '123456789')
     const readsAs = dialog.querySelector('[id$="-reads-as"]') as HTMLElement
     expect(readsAs.textContent).toMatch(/^Reads as: Deal value .*5.*123,?456,?789$/)
     // Reads-as now wraps to more lines than it opened with: the panel is taller, its top

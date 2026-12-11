@@ -740,20 +740,21 @@ describe('FilterBar — number operator entries (#2357)', () => {
     const box = screen.getByRole('textbox', { name: 'Estimate filter' })
     expect(box).toHaveValue('3–8')
     expect(box).toHaveAttribute('readonly')
-    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Estimate' })).toBeNull()
   })
 
-  it.each([[0, '1'], [2, '0.01'], [null, 'any']])('number box step for decimals %s is %s', (decimals, step) => {
+  it.each([[0, '1,234'], [2, '1,234'], [null, '1234']])('number box with decimals %s shows 1234 as %s', (decimals, shown) => {
     const board = numberBoard()
     board.custom_field_definitions[0].number_decimals = decimals as number | null
     render(
       <FilterBar
         board={board}
-        filters={{ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [9], customFields: { 9: { kind: 'number', equals: '' } } }}
+        filters={{ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [9], customFields: { 9: { kind: 'number', equals: '1234' } } }}
         onChange={vi.fn()}
       />
     )
-    expect(screen.getByRole('spinbutton')).toHaveAttribute('step', step)
+    expect(screen.getByRole('textbox', { name: 'Estimate' })).toHaveValue(shown)
+    expect(screen.getByRole('textbox', { name: 'Estimate' })).toHaveAttribute('inputmode', 'decimal')
   })
 
   it('keeps an inactive blank range as an editable box', () => {
@@ -764,7 +765,7 @@ describe('FilterBar — number operator entries (#2357)', () => {
         onChange={vi.fn()}
       />
     )
-    expect(screen.getByRole('spinbutton')).not.toHaveAttribute('readonly')
+    expect(screen.getByRole('textbox', { name: 'Estimate' })).not.toHaveAttribute('readonly')
     expect(screen.queryByRole('textbox', { name: 'Estimate filter' })).toBeNull()
   })
 
@@ -791,7 +792,7 @@ describe('FilterBar — number operator entries (#2357)', () => {
         onChange={onChange}
       />
     )
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Estimate' }), { target: { value: '5' } })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ customFields: { 9: { kind: 'number', equals: '5' } } }))
   })
 })

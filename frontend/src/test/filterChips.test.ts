@@ -58,6 +58,8 @@ describe('makeLaneValueFormatter', () => {
   it('groups thousands for a plain number and passes unknown fields through', () => {
     const fmt = makeLaneValueFormatter(defs, 'MM/DD/YYYY')
     expect(fmt(field, '50000')).toBe('50,000')
+    expect(fmt(field, '1.00000000005')).toBe('1.0000000001') // exact half-away rounding (#3016)
+    expect(fmt(field, '-1234.5')).toBe('-1,234.5')
     expect(fmt({ id: 4 } as never, 'raw')).toBe('raw')
     expect(makeLaneValueFormatter(undefined, 'MM/DD/YYYY')(field, 'a')).toBe('a')
   })

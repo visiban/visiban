@@ -3992,6 +3992,7 @@ frontend-test:
         # and reads this file itself, hence the first entry.
         - .gitlab-ci.yml
         - backend/accounts/registration_tokens.py
+        - backend/boards/tests/fixtures/decimal_math_vectors.json
         - backend/boards/sample_boards/**/*
         - backend/boards/tests/fixtures/lane_field_tiers.json
         - backend/boards/tests/fixtures/overdue_rule_cases.json

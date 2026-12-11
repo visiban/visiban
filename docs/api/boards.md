@@ -3041,8 +3041,11 @@ Three optional, **display-only** settings on a `"number"` definition, on card an
   shown with its digits **as typed**, plus thousands grouping for a plain decimal
   (`"33000"` → `$33,000`; *changed in 1.3*, #2387); a `+`-signed or exponent form stays
   as typed (`"+5"` → `$+5`, `"1e3"` → `$1e3`). With it set, round
-  to that many places with thousands grouping (`1e3` → `1,000`); values beyond 2^53 lose
-  precision in the **display only** — the stored value is untouched. Then add the prefix
+  to that many places, half away from zero, with thousands grouping (`1e3` → `1,000`,
+  `"1.005"` at 2 → `1.01`). Round the decimal string itself, not a binary float: the web
+  UI keeps every digit, including beyond 2^53 (*changed in 1.3*, #3016). Computed values
+  are a different case: the API returns them as a JSON number, so a total beyond 2^53
+  reaches a JavaScript client already rounded. Then add the prefix
   and suffix verbatim, with a minus sign **before** the prefix (`-$5.00`).
 - **Export.** The JSON export's `custom_fields` and `swimlane_custom_fields` entries carry
   the three keys (additive — `schema_version` is unchanged); card and swimlane values stay

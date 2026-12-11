@@ -69,6 +69,24 @@ describe('laneRollup', () => {
     expect(r.fieldName).toBe('Amount')
   })
 
+  it('sums exactly, with no float noise, stored forms and an empty lane (#3016)', () => {
+    const sum = (...v: string[]) => laneRollup(20, def({ number_decimals: 2 }), columns, v.map((x) => card(20, 1, x)))!
+    expect(sum('0.1', '0.2')).toMatchObject({ total: 0.3, text: '0.30' })
+    expect(sum('1e3', '+5').total).toBe(1005)
+    expect(sum('-0.5', '0.5').total).toBe(0)
+    expect(Object.is(sum('-0.5', '0.5').total, -0)).toBe(false)
+    expect(sum('0x10', 'abc')).toMatchObject({ total: 0, count: 0 })
+  })
+
+  it('sums values of 10^15 and above exactly, digits past 2^53 included; skips only 1e400 (#3016)', () => {
+    const cards = ['9007199254740993', '2e15', '1e400', '5'].map((x) => card(20, 1, x))
+    const r = laneRollup(20, def(), columns, cards)!
+    // On floats this read 11007199254740996; 1e400 was not finite then either.
+    expect(r).toMatchObject({ text: '11007199254740998', count: 3, total: 11007199254740998 })
+    expect(laneRollup(20, def({ number_prefix: '$' }), columns, cards)!.text).toBe('$11,007,199,254,740,998')
+    expect(laneRollup(20, def(), columns, [card(20, 1, '1e400'), card(20, 1, '5')])).toMatchObject({ text: '5', count: 1 })
+  })
+
   it('skips missing, blank and non-numeric values rather than hiding the total', () => {
     const cards = [card(20, 1, null), card(20, 1, ''), card(20, 1, '  '), card(20, 1, 'abc'), card(20, 1, '4')]
     expect(laneRollup(20, def(), columns, cards)).toMatchObject({ total: 4, count: 1 })

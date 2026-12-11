@@ -108,7 +108,7 @@ describe('CustomFieldValueInput', () => {
       const onCommit = vi.fn()
       render(<CustomFieldValueInput definition={numberDef()} value="" onCommit={onCommit} />)
       act(() => {
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '42' } })
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '42' } })
         vi.advanceTimersByTime(599)
       })
       expect(onCommit).not.toHaveBeenCalled()
@@ -119,7 +119,7 @@ describe('CustomFieldValueInput', () => {
       const onCommit = vi.fn()
       render(<CustomFieldValueInput definition={numberDef()} value="" onCommit={onCommit} />)
       act(() => {
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '42' } })
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '42' } })
         vi.advanceTimersByTime(600)
       })
       expect(onCommit).toHaveBeenCalledTimes(1)
@@ -131,7 +131,7 @@ describe('CustomFieldValueInput', () => {
       const onCommit = vi.fn()
       render(<CustomFieldValueInput definition={numberDef()} value="" onCommit={onCommit} debounceMs={0} />)
       act(() => {
-        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '42' } })
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '42' } })
       })
       expect(onCommit).toHaveBeenCalledTimes(1)
       expect(onCommit).toHaveBeenCalledWith('42')

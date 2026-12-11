@@ -194,7 +194,7 @@ describe('FilterPanel (#2301)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, customFields: { 8: { kind: 'text', query: 'x' } } })
 
     await u.click(screen.getByRole('button', { name: /^Budget/ }))
-    await u.type(screen.getByRole('spinbutton', { name: 'Budget' }), '5')
+    await u.type(screen.getByRole('textbox', { name: 'Budget' }), '5')
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, customFields: { 9: { kind: 'number', equals: '5' } } })
 
     await u.click(screen.getByRole('button', { name: /^Go live/ }))

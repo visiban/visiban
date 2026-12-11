@@ -327,6 +327,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
 - **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; Group settings layout. → `frontend/ui-conventions/controls-and-settings.md`
 - **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
+- **Formatted number inputs (#3014, #3018)** — Number value boxes use `GroupedNumberInput`, never `type="number"`; grouped only for formatted fields. → `frontend/ui-conventions/controls-and-settings.md`
 
 ### Analytics, charts and history — `frontend/ui-conventions/analytics-and-history.md`
 

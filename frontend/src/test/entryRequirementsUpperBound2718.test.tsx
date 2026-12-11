@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -73,6 +73,7 @@ describe('formatComparisonOperand', () => {
     expect(unmetRequirementLabel(item({ operand: '19.5', field_uid: 'f6' }), [pct0])).toBe('Win probability at most 19.5%')
     expect(formatComparisonOperand('0.12345', plain)).toBe('0.12345')
     expect(formatComparisonOperand('0.1235', plain)).toBe('0.1235')
+    expect(formatComparisonOperand('1.0000005', plain)).toBe('1.000001') // exact half-away (#3016)
     // A negative bound reads like the field: sign before the prefix, as describeRow shows it.
     expect(formatComparisonOperand('-50', amount)).toBe('-$50')
     expect(unmetRequirementLabel(item({ operand: '-50', field_uid: 'f2', field_name: 'Amount' }), fields)).toBe('Amount at most -$50')
@@ -139,11 +140,20 @@ describe('editor operand box (#2718)', () => {
     expect(within(operator).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'is filled', 'is more than', 'is at least', 'is less than', 'is at most',
     ])
-    const box = screen.getByRole('spinbutton', { name: 'Condition 1 value' })
-    expect(box).toHaveValue(20)
+    const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
+    expect(box).toHaveValue('20')
     expect(screen.getByTestId('entry-operand-suffix')).toHaveTextContent('%')
     expect(screen.queryByTestId('entry-operand-prefix')).not.toBeInTheDocument()
     expect(box).toHaveAccessibleDescription('%')
+  })
+
+  it('says why a pasted non-number was refused, until the next edit (#3018)', () => {
+    setup({ initialColumnId: 2 })
+    const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
+    fireEvent.paste(box, { clipboardData: { getData: () => 'lots' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a number, like 1,234.50.')
+    fireEvent.change(box, { target: { value: '25' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows a prefix for a money field and nothing for a plain one, and none for min_count', async () => {
@@ -154,7 +164,7 @@ describe('editor operand box (#2718)', () => {
     expect(screen.getByTestId('entry-operand-prefix')).toHaveTextContent('$')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f3')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 operator' }), 'lte')
-    expect(screen.getByRole('spinbutton', { name: 'Condition 1 value' })).not.toHaveAccessibleDescription()
+    expect(screen.getByRole('textbox', { name: 'Condition 1 value' })).not.toHaveAccessibleDescription()
     expect(screen.queryByTestId('entry-operand-prefix')).not.toBeInTheDocument()
     expect(screen.queryByTestId('entry-operand-suffix')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Condition 1 field' }), 'f4')

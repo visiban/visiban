@@ -4,6 +4,8 @@ import type { SwimlaneCustomFieldDefinition } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import CheckboxDropdown from "../Common/CheckboxDropdown";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
+import GroupedNumberInput from "../Common/GroupedNumberInput";
+import { isFormattedNumberField } from "../../utils/customFieldValue";
 import ActiveMark from "../Common/ActiveMark";
 import { segmentPadding } from "../Common/segmentPadding";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
@@ -506,24 +508,45 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
             )}
           </div>
         )}
-        {(t === "number" || t === "date") && def && (
+        {t === "number" && def && (
+          <div className="flex items-center gap-2 flex-1 min-w-[12rem]">
+            <GroupedNumberInput
+              grouped={"number_style" in def && isFormattedNumberField(def)}
+              value={r.min ?? ""}
+              placeholder="Any"
+              aria-label={`Filter ${n} ${def.name} from`}
+              onValueChange={(min) => updateRule(r.id, { min })}
+              className={`${INPUT_CLS} w-24`}
+            />
+            <span className="text-xs text-fg-tertiary">to</span>
+            <GroupedNumberInput
+              grouped={"number_style" in def && isFormattedNumberField(def)}
+              value={r.max ?? ""}
+              placeholder="Any"
+              aria-label={`Filter ${n} ${def.name} to`}
+              onValueChange={(max) => updateRule(r.id, { max })}
+              className={`${INPUT_CLS} w-24`}
+            />
+          </div>
+        )}
+        {t === "date" && def && (
           <div className="flex items-center gap-2 flex-1 min-w-[12rem]">
             <input
-              type={t}
+              type="date"
               value={r.min ?? ""}
               placeholder="Any"
               aria-label={`Filter ${n} ${def.name} from`}
               onChange={(e) => updateRule(r.id, { min: e.target.value })}
-              className={`${INPUT_CLS} ${t === "number" ? "w-24" : "w-36"}`}
+              className={`${INPUT_CLS} w-36`}
             />
             <span className="text-xs text-fg-tertiary">to</span>
             <input
-              type={t}
+              type="date"
               value={r.max ?? ""}
               placeholder="Any"
               aria-label={`Filter ${n} ${def.name} to`}
               onChange={(e) => updateRule(r.id, { max: e.target.value })}
-              className={`${INPUT_CLS} ${t === "number" ? "w-24" : "w-36"}`}
+              className={`${INPUT_CLS} w-36`}
             />
           </div>
         )}

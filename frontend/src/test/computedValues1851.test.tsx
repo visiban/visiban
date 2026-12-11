@@ -65,6 +65,14 @@ beforeEach(() => {
 });
 
 describe("computed value utilities", () => {
+  it("formats an average or sum with exact rounding (#3016)", () => {
+    const two = { number_prefix: "", number_suffix: "", number_decimals: 2 };
+    expect(formatComputedValue(1.005, "sum", two)).toBe("1.01");
+    expect(formatComputedValue(0.30000000000000004, "sum", two)).toBe("0.30");
+    expect(formatComputedValue(1.005, "average", { ...two, number_decimals: null })).toBe("1.01");
+    expect(formatComputedValue(-0.004, "sum", two)).toBe("0.00");
+  });
+
   const preview = (extra: Partial<ComputedValueDefinition>) =>
     previewComputedValue(def(1, "x", extra), 1, board.cards, board.columns, board.custom_field_definitions);
 

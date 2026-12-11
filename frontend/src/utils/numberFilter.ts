@@ -1,4 +1,5 @@
 import type { FilterState } from "../components/Board/FilterBar";
+import { compareExact, parseFiniteExact, toPlainExact } from "./exactNumber";
 
 // #2357 — number custom-field card filter: equals (the original #371 shape),
 // between (either bound optional, inclusive), is empty, and has a value.
@@ -39,14 +40,15 @@ export const NUMBER_FILTER_MODE_OPTIONS: { value: NumberFilterMode; label: strin
 ];
 
 /**
- * A bound as a number, or null when it is blank or not a finite number. A
- * non-finite bound (only reachable through a hand-edited saved filter or
- * localStorage entry — a number input yields "" for unparseable text) is
+ * A bound as a number, or null when it is blank or not a plain decimal
+ * (`0x10` is not, #3016). Such a bound (only reachable through a hand-edited
+ * saved filter or localStorage entry — the number box never commits it) is
  * treated as absent, so it can never make a range match nothing by accident.
  */
 export function finiteBound(s: string | undefined): number | null {
-  if (s === undefined || s.trim() === "") return null;
-  const n = Number(s);
+  const exact = parseFiniteExact(s ?? "");
+  if (!exact) return null;
+  const n = Number(toPlainExact(exact));
   return Number.isFinite(n) ? n : null;
 }
 
@@ -100,15 +102,16 @@ export function matchesNumberFilter(v: NumberFilterValue, cardValue: string | un
   const hasValue = cardValue !== undefined && cardValue.trim() !== "";
   if (op === "empty") return !hasValue;
   if (op === "not_empty") return hasValue;
-  const a = hasValue ? Number(cardValue) : NaN;
-  if (!Number.isFinite(a)) return false;
+  // Exact comparison (#3016): two values that differ past 2^53 are not equal.
+  const a = hasValue ? parseFiniteExact(cardValue) : null;
+  if (!a) return false;
   if (op === "between") {
-    const lo = finiteBound(v.min);
-    const hi = finiteBound(v.max);
-    return (lo === null || a >= lo) && (hi === null || a <= hi);
+    const lo = parseFiniteExact(v.min ?? "");
+    const hi = parseFiniteExact(v.max ?? "");
+    return (!lo || compareExact(a, lo) >= 0) && (!hi || compareExact(a, hi) <= 0);
   }
-  const b = Number(v.equals);
-  return Number.isFinite(b) && a === b;
+  const b = parseFiniteExact(v.equals);
+  return b !== null && compareExact(a, b) === 0;
 }
 
 /**
@@ -149,11 +152,6 @@ export function numberFilterDisplay(v: NumberFilterValue, format: (raw: string) 
   if (lo !== null) return `≥ ${lo}`;
   // Only reachable with a bound; an entry with neither is inactive and never shown.
   return `≤ ${hi as string}`;
-}
-
-/** Input step: 10^-decimals when the field sets decimals, else "any". */
-export function numberInputStep(decimals: number | null | undefined): string {
-  return decimals == null ? "any" : (1 / 10 ** decimals).toFixed(decimals);
 }
 
 /** Validates a stored number entry (localStorage or a saved filter's state_json). */
