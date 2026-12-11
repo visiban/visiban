@@ -356,14 +356,15 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             )}
             {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
           </button>
-          {/* Fixed widths from sm up, so these columns line up between rows (#3024). */}
-          <SignalsText board={b} className="max-sm:hidden shrink-0 w-[150px] text-right text-xs" />
+          {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
+              keep their natural widths: fixed ones squeeze the name to a few characters. */}
+          <SignalsText board={b} className="max-sm:hidden shrink-0 xl:w-[150px] xl:text-right text-xs" />
           {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec).
-              The wrapper holds the column when a board has no stage bar. */}
-          <div className="max-sm:hidden shrink-0 w-32">
-            <StageBar board={b} />
+              From xl the wrapper holds the column when a board has no stage bar. */}
+          <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
+            <StageBar board={b} className="w-32" />
           </div>
-          <div className="flex flex-col items-end gap-1 shrink-0 sm:w-36 sm:whitespace-nowrap">
+          <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>

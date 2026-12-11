@@ -58,6 +58,41 @@ test('the header controls fit a 320px phone with Import still there', async ({ p
   expect(outside).toEqual([])
 })
 
+for (const [overlay, open, name] of [['shortcuts overlay', 'Shift+?', 'Keyboard shortcuts'], ['navigation drawer', '[', 'Main navigation']] as const) {
+  test(`⌘K over the ${overlay} does not stack a dialog on it`, async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'All boards' })).toBeVisible()
+    await page.keyboard.press(open)
+    await expect(page.getByRole('dialog', { name })).toBeVisible()
+    await page.keyboard.press(`${modifier}+k`)
+    const input = page.getByRole('combobox', { name: 'Command palette search' })
+    await input.fill('New board')
+    const option = page.getByRole('option', { name: /New board/ })
+    await expect(option).toHaveAttribute('aria-disabled', 'true')
+    await expect(option).toHaveAccessibleDescription('Close the open dialog first')
+    await page.keyboard.press('Enter')
+    await expect(input).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'New Board' })).toHaveCount(0)
+  })
+}
+
+// The floors are the name column's width on main with the same board (#3024).
+for (const [width, floor] of [[640, 60], [1024, 100]] as const) {
+  test(`at ${width} the board name column is no narrower than before`, async ({ page }) => {
+    const board = {
+      ...BOARD_LIST_ITEM, id: 1, name: 'Sales Pipeline Roadmap', description: 'A long description of this board. '.repeat(8),
+      updated_at: '2025-09-28T12:00:00Z', stage_counts: [{ uid: 'a', name: 'To do', color: '#3b82f6', card_count: 3 }],
+    }
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill({ json: { count: 1, results: [board] } }))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More actions for / }) })
+    await expect(row.getByTestId('stage-bar')).toBeVisible()
+    const nameWidth = await row.getByRole('button', { name: /^Sales Pipeline Roadmap/ }).evaluate((el) => el.getBoundingClientRect().width)
+    expect(Math.round(nameWidth)).toBeGreaterThanOrEqual(floor)
+  })
+}
+
 test('All boards columns line up between rows, with or without a stage bar', async ({ page }) => {
   const boards = [
     {

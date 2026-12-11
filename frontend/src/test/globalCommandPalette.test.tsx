@@ -232,6 +232,29 @@ describe("GlobalCommandPalette — page actions (#3024)", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("disables them when opened over a dialog the page does not own, and not once it is gone", async () => {
+    const run = vi.fn();
+    publish({ id: "new-board", label: "New board", run }, { id: "new-group", label: "New group", disabledReason: "Not in the demo.", run });
+    renderOffBoard("/");
+    const overlay = document.body.appendChild(document.createElement("div"));
+    overlay.setAttribute("aria-modal", "true");
+    openPalette();
+    const option = await screen.findByRole("option", { name: /New board/ });
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveAccessibleDescription("Close the open dialog first");
+    // The page's own reason wins.
+    expect(screen.getByRole("option", { name: /New group/ })).toHaveAccessibleDescription("Not in the demo.");
+    // A repeat open event must not re-read the DOM, which now holds the palette too.
+    fireEvent(window, new Event("visiban:open-palette"));
+    fireEvent.click(option);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(run).not.toHaveBeenCalled();
+    overlay.remove();
+    openPalette();
+    openPalette();
+    expect(await screen.findByRole("option", { name: "New board" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("drops them once the page withdraws them, and never offers them on a board", async () => {
     publish({ id: "new-board", label: "New board", run: vi.fn() });
     renderOffBoard("/");

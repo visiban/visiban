@@ -41,6 +41,9 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   // opens, while the card that had keyboard focus still has it. Hover is
   // never a target.
   const [cardTarget, setCardTarget] = useState<CardTargetInfo | null>(null);
+  // #3024: opened over another dialog, a page command would stack a second one on it.
+  // Recorded at open, before the palette's own aria-modal element exists.
+  const [overDialog, setOverDialog] = useState(false);
   const { pathname } = useLocation();
   const boardCtx = useOptionalBoardContext();
 
@@ -55,6 +58,8 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   // for bare-key shortcuts like `f` / `/` / `?`.
   const openPalette = useCallback(() => {
     const focusedCardId = focusedCardFaceId(document.activeElement);
+    // A repeat open event must not count the palette itself.
+    if (!openRef.current) setOverDialog(document.querySelector('[aria-modal="true"]') !== null);
     setCardTarget(inBoardRoute ? queryCardTarget({ focusedCardId }) : null);
     setOpen(true);
   }, [inBoardRoute]);
@@ -104,8 +109,12 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   // #3024: the current page's commands (Home publishes New board, Import board, New group).
   const pageActions = usePageActions();
   const pageStaticActions = useMemo(
-    (): StaticAction[] => pageActions.map((a) => ({ id: `${PAGE_ACTION_PREFIX}${a.id}`, label: a.label, disabledReason: a.disabledReason })),
-    [pageActions],
+    (): StaticAction[] => pageActions.map((a) => ({
+      id: `${PAGE_ACTION_PREFIX}${a.id}`,
+      label: a.label,
+      disabledReason: a.disabledReason ?? (overDialog ? "Close the open dialog first" : undefined),
+    })),
+    [pageActions, overDialog],
   );
 
   const handleClose = useCallback(() => setOpen(false), []);
