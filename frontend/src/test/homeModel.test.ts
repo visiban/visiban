@@ -111,6 +111,26 @@ describe('needsAttention', () => {
     expect(items[2].meta).toMatch(/^Health status not reviewed in \d+ days$/)
   })
 
+  it.each([
+    ['manual', null, '2 stale · On track (set by hand)'],
+    ['inherited', { id: 9, name: 'Platform', changed_at: null }, '2 stale · On track (inherited from Platform)'],
+    ['inherited', null, '2 stale · On track (inherited)'],
+    ['computed', null, '2 stale · On track'],
+    [null, null, '2 stale · On track'],
+  ])('says where a %s status beside counts came from (#3024)', (origin, source, meta) => {
+    const [item] = needsAttention([board(1, { ...auto(2, 0), effective_health_status: 'on_track', health_status_origin: origin, health_status_source: source } as Partial<Board>)], [], now)
+    expect(item.meta).toBe(meta)
+  })
+
+  it('adds no provenance without a status, or on a cue-only row (#3024)', () => {
+    const items = needsAttention(
+      [board(1, { ...auto(2, 0), health_status_origin: 'manual' } as Partial<Board>), board(2, { name: 'Cue', ...overdue(10) })],
+      [],
+      now,
+    )
+    expect(items.map((i) => i.meta)).toEqual(['2 stale', expect.stringMatching(/^Health status not reviewed in \d+ days$/)])
+  })
+
   it('includes overdue subgroups but not top-level groups or navigation-only ones', () => {
     const g = (id: number, parent: number | null, extra: Record<string, unknown> = {}) => group(id, {
       parent, effective_health_status: 'at_risk', health_status: 'at_risk', health_status_source: null,
@@ -122,7 +142,7 @@ describe('needsAttention', () => {
 
   it('adds the review cue after counts when a board has both', () => {
     const [item] = needsAttention([board(1, { ...auto(1, 0), ...overdue(10) })], [], now)
-    expect(item.meta).toMatch(/^1 stale · At risk · not reviewed in \d+ days$/)
+    expect(item.meta).toMatch(/^1 stale · At risk \(set by hand\) · not reviewed in \d+ days$/)
   })
 })
 

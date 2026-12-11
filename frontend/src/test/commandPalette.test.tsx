@@ -374,6 +374,16 @@ describe("CommandPalette — card actions (#2059)", () => {
     expect(onCardAction).not.toHaveBeenCalled();
   });
 
+  it("draws a disabled command as disabled even when it carries no reason (#3024)", () => {
+    const onCardAction = vi.fn();
+    renderPalette({ cardTarget: target({ unblock: { enabled: false } }), onCardAction });
+    fireEvent.change(input(), { target: { value: "unbl" } });
+    const row = screen.getByRole("option", { name: /Unblock card/ });
+    expect(row).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onCardAction).not.toHaveBeenCalled();
+  });
+
   it("hides a disabled command on an empty query, lists it with its reason when typed, and Enter only re-announces", () => {
     const onCardAction = vi.fn();
     renderPalette({ cardTarget: target({ unblock: { enabled: false, reason: "Viewers can't unblock cards" } }), onCardAction });

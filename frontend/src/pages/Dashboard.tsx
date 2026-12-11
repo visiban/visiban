@@ -26,6 +26,8 @@ import { useShellNavData } from "../contexts/ShellNavContext";
 import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
 import { isImeComposing } from "../utils/imeComposition";
+import { publishPageActions } from "../utils/pageActions";
+import { useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
 import {
   EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
@@ -123,6 +125,10 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // The All boards section is the stable focus target after a retry recovers or a delete
   // confirms (#2204 class): the opener unmounts, so focus must not fall to <body>.
   const allBoardsRef = useRef<HTMLElement>(null);
+  // Below lg the Groups card sits under every board, so New group moves to the page heading (#3024).
+  const stackedRail = useIsStackedRail();
+  // Takes focus when the Groups empty state, and the button that opened the dialog, are gone (#3024).
+  const newGroupButtonRef = useRef<HTMLButtonElement>(null);
 
   // The All boards section, or the first-run heading when nothing is listed (deleting the last
   // board lands there): focus always has somewhere stable to go.
@@ -283,7 +289,26 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const requestNewGroup = () => { if (!demoMode) setShowCreateGroup(true); };
   const demoNewGroup = demoMode ? { "aria-disabled": true as const, "aria-label": `New group. ${DEMO_NEW_GROUP_REASON}`, title: DEMO_NEW_GROUP_REASON, className: "opacity-40 cursor-not-allowed" } : {};
   const demoNew = demoMode ? { "aria-disabled": true as const, "aria-label": `New board. ${DEMO_NEW_BOARD_REASON}`, title: DEMO_NEW_BOARD_REASON, className: "opacity-40 cursor-not-allowed" } : {};
+  const demoCreateGroup = demoMode ? { ...demoNewGroup, "aria-label": `Create a group. ${DEMO_NEW_GROUP_REASON}` } : demoNewGroup;
   const demoImport = demoMode ? { "aria-disabled": true as const, "aria-label": `Import. ${DEMO_IMPORT_REASON}`, title: DEMO_IMPORT_REASON, className: "opacity-40 cursor-not-allowed" } : {};
+
+  // #3024: the same three actions in ⌘K. While a Home dialog is open they are listed disabled
+  // with the reason, so the palette never stacks a second one on it.
+  const modalOpen = creatingBoard || importingBoard || trelloImporting || showCreateGroup
+    || joiningGroup || movingBoard !== null || confirmDeleteId !== null;
+  useEffect(() => {
+    const action = (id: string, label: string, reason: string, open: (value: boolean) => void) => ({
+      id,
+      label,
+      disabledReason: demoMode ? reason : modalOpen ? "Close the open dialog first" : undefined,
+      run: () => { if (!demoMode && !modalOpen) open(true); },
+    });
+    return publishPageActions([
+      action("new-board", "New board", DEMO_NEW_BOARD_REASON, setCreatingBoard),
+      action("import-board", "Import board", DEMO_IMPORT_REASON, setImportingBoard),
+      action("new-group", "New group", DEMO_NEW_GROUP_REASON, setShowCreateGroup),
+    ]);
+  }, [demoMode, modalOpen]);
 
   const handleJoinSubmit = () => {
     const raw = joinToken.trim();
@@ -302,7 +327,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     const group = b.group_name ?? null;
     return (
       <ListRow key={b.id} as="li" interactive>
-        <div className="flex items-center gap-2 min-w-0">
+        {/* ListRow is itself a flex row: without flex-1 this one is only as wide as its text. */}
+        <div className="flex items-center gap-2 min-w-0 sm:flex-1">
           {/* The star is a row control on desktop; on phones it moves into the ⋯ menu. */}
           <button
             type="button"
@@ -320,17 +346,28 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           <button
             type="button"
             onClick={() => navigate(`/boards/${b.id}`)}
-            className="flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
             {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
-            {b.description && <span className="block break-words text-xs text-fg-tertiary max-sm:hidden">{b.description}</span>}
+            {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
+                a touch screen has neither, so there it wraps (#3024, #2747). */}
+            {b.description && (
+              <span className="block text-xs text-fg-tertiary max-sm:hidden">
+                <span title={b.description} className="break-words [@media(pointer:fine)]:line-clamp-1 [@media(pointer:fine)]:group-focus-visible/name:line-clamp-none">{b.description}</span>
+              </span>
+            )}
             {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
           </button>
-          <SignalsText board={b} className="max-sm:hidden shrink-0 text-xs" />
-          {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec). */}
-          <StageBar board={b} className="max-sm:hidden shrink-0 w-32" />
-          <div className="flex flex-col items-end gap-1 shrink-0">
+          {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
+              keep their natural widths: fixed ones squeeze the name to a few characters. */}
+          <SignalsText board={b} className="max-sm:hidden shrink-0 xl:w-[150px] xl:text-right text-xs" />
+          {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec).
+              From xl the wrapper holds the column when a board has no stage bar. */}
+          <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
+            <StageBar board={b} className="w-32" />
+          </div>
+          <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>
@@ -350,10 +387,17 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     );
   };
 
-  const newBoardAction = (
-    <Button variant="primary" onClick={requestNewBoard} {...demoNew} className={`max-sm:hidden ${demoMode ? demoNew.className : ""}`}>
-      New board
-    </Button>
+  // First run keeps Import in onboarding only, so it is not offered twice (#3024). A failed
+  // load is not first run, so Import stays there.
+  const showImport = isLoaded && !isEmpty;
+  // One Import at every width; on phones New board is the floating button instead.
+  const headerActions = (
+    <div className="flex items-center gap-2 max-sm:mr-1">
+      {showImport && <Button variant="secondary" onClick={requestImport} {...demoImport}>Import</Button>}
+      <Button variant="primary" onClick={requestNewBoard} {...demoNew} className={`max-sm:hidden ${demoMode ? demoNew.className : ""}`}>
+        New board
+      </Button>
+    </div>
   );
 
   const skeleton = (
@@ -366,9 +410,15 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     </div>
   );
 
+  // One button, in one of two places.
+  const newGroupButton = (
+    <Button variant="secondary" buttonRef={newGroupButtonRef} onClick={requestNewGroup} {...demoNewGroup}>New group</Button>
+  );
+
   const heading = isEmpty || !isLoaded ? undefined : (
     <PageHeading
       title={greeting(user)}
+      actions={stackedRail ? newGroupButton : undefined}
       description={
         isLoaded && !loadFailed ? (
           <>
@@ -381,23 +431,26 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </>
         ) : undefined
       }
-      actions={
-        <>
-          <Button variant="secondary" onClick={requestImport} {...demoImport}>Import</Button>
-          <Button variant="secondary" onClick={requestNewGroup} {...demoNewGroup}>New group</Button>
-        </>
-      }
     />
   );
 
   const aside = isEmpty ? undefined : (
     <>
       <section aria-labelledby="home-groups-heading" className="bg-surface border border-line rounded-[10px] p-[18px] ">
-        <CardHeading as="h2" id="home-groups-heading">Groups</CardHeading>
+        <div className="flex items-center justify-between gap-2">
+          <CardHeading as="h2" id="home-groups-heading">Groups</CardHeading>
+          {/* The empty state carries its own button, so this one waits for a list (or a failed load). */}
+          {!stackedRail && !loadingGroups && (listedGroups.length > 0 || loadFailed) && newGroupButton}
+        </div>
         {loadingGroups ? (
           <div className="mt-3 h-16 rounded-lg bg-surface-hover animate-pulse" aria-hidden="true" />
         ) : listedGroups.length === 0 ? (
-          loadFailed ? <p className="mt-2 text-sm text-fg-secondary">Couldn't load groups.</p> : <p data-testid="groups-empty" className="mt-2 text-sm text-fg-secondary">No groups yet. Create one to collaborate with others.</p>
+          loadFailed ? <p className="mt-2 text-sm text-fg-secondary">Couldn't load groups.</p> : (
+            <>
+              <p data-testid="groups-empty" className="mt-2 text-sm text-fg-secondary">No groups yet. Create one to collaborate with others.</p>
+              <Button variant="secondary" onClick={requestNewGroup} {...demoCreateGroup} className={`mt-3 ${demoCreateGroup.className ?? ""}`}>Create a group</Button>
+            </>
+          )
         ) : (
           <>
           <ul id="home-groups-list" className="mt-3 flex flex-col gap-2">
@@ -449,7 +502,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                   <span aria-hidden="true" data-severity={a.severity} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "danger" ? "bg-danger" : "bg-warning"}`} />
                   <span className="min-w-0">
                     <span className="block break-words text-sm font-medium text-fg">{a.name}</span>
-                    <span className="block text-xs text-fg-secondary">{a.meta}</span>
+                    <span className="block break-words text-xs text-fg-secondary">{a.meta}</span>
                   </span>
                 </button>
               </li>
@@ -463,18 +516,19 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
 
   return (
     <div className="h-full bg-sunken flex flex-col">
-      <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} primaryAction={newBoardAction} />
+      <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} primaryAction={headerActions} />
 
       <main className="flex-1 overflow-y-auto max-sm:pb-24">
         <OverviewLayout heading={heading} aside={aside}>
           {/* The alert is always mounted and only its text changes: a region that mounts together
-              with its text is not reliably announced (#1435, #1437). Empty, it takes no height. */}
-          <div className={loadFailed ? "flex flex-wrap items-center gap-3" : undefined}>
+              with its text is not reliably announced (#1435, #1437). Empty, it is `sr-only`: still in
+              the accessibility tree, out of the flow, so the column gap adds no blank band (#3024). */}
+          <div className={loadFailed ? "flex flex-wrap items-center gap-3" : "sr-only"}>
             <p
               id="dashboard-load-error"
               role="alert"
               aria-atomic="true"
-              className="text-sm text-danger"
+              className={loadError ? "text-sm text-danger" : "sr-only"}
               data-testid="dashboard-load-error"
             >
               {loadError}
@@ -495,7 +549,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
 
           {/* Always mounted so a failed star or delete is announced (#1435). */}
-          <p role="status" aria-live="assertive" aria-atomic="true" className="text-sm text-danger" data-testid="dashboard-action-error">{actionError}</p>
+          <p role="status" aria-live="assertive" aria-atomic="true" className={actionError ? "text-sm text-danger" : "sr-only"} data-testid="dashboard-action-error">{actionError}</p>
 
           {!isLoaded && skeleton}
 
@@ -637,6 +691,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
         <CreateGroupModal
           onCreated={(g) => { setGroups((prev) => [g, ...prev]); shellAddGroup(g); }}
           onClose={() => setShowCreateGroup(false)}
+          restoreFocusTo={() => newGroupButtonRef.current}
         />
       )}
 

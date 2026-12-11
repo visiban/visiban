@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../pages/Dashboard'
@@ -37,6 +37,7 @@ vi.mock('../api/boards', () => ({
 
 vi.mock('../api/groups', () => ({
   listGroups: vi.fn(),
+  createGroup: vi.fn(),
 }))
 
 vi.mock('../api/notifications', () => ({
@@ -51,7 +52,8 @@ vi.mock('../api/auth', () => ({
 }))
 
 import { listBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'
-import { listGroups } from '../api/groups'
+import { listGroups, createGroup } from '../api/groups'
+import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
 import { flagsWrapper } from './instanceFlagsWrapper'
 
@@ -302,12 +304,119 @@ describe('Dashboard', () => {
     expect(screen.getByText('Group Board')).toBeInTheDocument()
   })
 
-  it('shows new board and import buttons beside the heading', async () => {
+  it('puts Import then New board in the header, and neither in the page heading (#3024)', async () => {
     mockListBoards.mockResolvedValue([sprint])
     renderDashboard()
-    expect((await screen.findAllByRole('button', { name: 'New board' })).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New group' })).toBeInTheDocument()
+    const importButton = await screen.findByRole('button', { name: 'Import' })
+    const banner = within(screen.getByRole('banner'))
+    expect(banner.getByRole('button', { name: 'Import' })).toBe(importButton)
+    const newBoard = banner.getByRole('button', { name: 'New board' })
+    expect(importButton.compareDocumentPosition(newBoard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // One Import at every width; only New board gives way to the floating button on phones.
+    expect(screen.getAllByRole('button', { name: 'Import' })).toHaveLength(1)
+    expect(importButton.className).not.toContain('max-sm:hidden')
+    expect(newBoard.className).toContain('max-sm:hidden')
+    const main = within(screen.getByRole('main'))
+    expect(main.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument()
+  })
+
+  it('first run has no header Import: onboarding keeps its own actions (#3024)', async () => {
+    renderDashboard()
+    await screen.findByRole('button', { name: /^Import a board/ })
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /^Import/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /invite link/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Create a board/ })).toBeInTheDocument()
+  })
+
+  it('offers New group beside the Groups heading, and in the empty state (#3024)', async () => {
+    mockListBoards.mockResolvedValue([sprint])
+    renderDashboard()
+    expect(await screen.findByRole('button', { name: 'Create a group' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New group' })).not.toBeInTheDocument()
+  })
+
+  it('puts New group in the page heading, once, where the side column stacks under the boards (#3024)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 1023px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockListBoards.mockResolvedValue([sprint])
+      const user = userEvent.setup()
+      renderDashboard()
+      const button = await screen.findByRole('button', { name: 'New group' })
+      expect(screen.getByRole('region', { name: 'Groups' })).not.toContainElement(button)
+      expect(screen.getAllByRole('button', { name: 'New group' })).toHaveLength(1)
+      await user.click(button)
+      expect(screen.getByText('New Group')).toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('moves focus to New group once the first group replaces the empty state (#3024)', async () => {
+    mockListBoards.mockResolvedValue([sprint])
+    vi.mocked(createGroup).mockResolvedValue({ id: 3, name: 'Ops', slug: 'ops', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never)
+    const user = userEvent.setup()
+    renderDashboard()
+    await user.click(await screen.findByRole('button', { name: 'Create a group' }))
+    await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Ops')
+    await user.click(screen.getByRole('button', { name: 'Create Group' }))
+    await screen.findByText('Ops created')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New group' })).toHaveFocus())
+  })
+
+  it('publishes its create actions for the command palette and withdraws them on unmount (#3024)', async () => {
+    mockListBoards.mockResolvedValue([sprint])
+    const { unmount } = renderDashboard()
+    await screen.findByRole('button', { name: 'Import' })
+    expect(getPageActions().map((a) => [a.label, a.disabledReason])).toEqual([
+      ['New board', undefined], ['Import board', undefined], ['New group', undefined],
+    ])
+    act(() => getPageActions()[2].run())
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    // With a dialog open every command says why it cannot run.
+    expect(getPageActions().map((a) => a.disabledReason)).toEqual(Array(3).fill('Close the open dialog first'))
+    // A second command never stacks a dialog on an open one.
+    act(() => { getPageActions()[0].run(); getPageActions()[1].run() })
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await userEvent.setup().keyboard('{Escape}')
+    await waitFor(() => expect(getPageActions().map((a) => a.disabledReason)).toEqual([undefined, undefined, undefined]))
+    unmount()
+    expect(getPageActions()).toEqual([])
+  })
+
+  it('keeps the empty live regions out of the layout but mounted (#3024)', async () => {
+    mockListBoards.mockResolvedValue([sprint])
+    renderDashboard()
+    await screen.findByText('Sprint Board')
+    const loadError = screen.getByTestId('dashboard-load-error')
+    expect(loadError).toHaveClass('sr-only')
+    expect(loadError.parentElement).toHaveClass('sr-only')
+    expect(screen.getByTestId('dashboard-action-error')).toHaveClass('sr-only')
+  })
+
+  it('gives the live regions their text classes when they fill (#3024)', async () => {
+    mockListBoards.mockRejectedValue(new Error('down'))
+    renderDashboard()
+    const loadError = screen.getByTestId('dashboard-load-error')
+    await waitFor(() => expect(loadError).toHaveTextContent('Failed to load boards.'))
+    expect(loadError).not.toHaveClass('sr-only')
+    expect(loadError.parentElement).not.toHaveClass('sr-only')
+    // A failed load keeps New group beside the Groups heading, and Import in the header.
+    expect(await screen.findByRole('button', { name: 'New group' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Import' })).toBeInTheDocument()
+  })
+
+  it('clamps a description to one line and keeps the full text available (#3024)', async () => {
+    mockListBoards.mockResolvedValue([sprint])
+    renderDashboard()
+    const description = await screen.findByText('Current sprint')
+    expect(description).toHaveAttribute('title', 'Current sprint')
+    expect(description.className).toContain('[@media(pointer:fine)]:line-clamp-1')
+    expect(description.className).toContain('group-focus-visible/name:line-clamp-none')
+    expect(description.closest('button')?.className).toContain('group/name')
   })
 
   it('opens create board modal on new board click', async () => {
@@ -341,8 +450,7 @@ describe('Dashboard', () => {
     mockListBoards.mockResolvedValue([sprint])
     const user = userEvent.setup()
     renderDashboard()
-    await screen.findByRole('button', { name: 'New group' })
-    await user.click(screen.getByRole('button', { name: 'New group' }))
+    await user.click(await screen.findByRole('button', { name: 'Create a group' }))
     expect(screen.getByText('New Group')).toBeInTheDocument()
   })
 
@@ -815,7 +923,26 @@ describe('Dashboard — hosted demo, group and star controls (#2474 AC8)', () =>
   beforeEach(() => {
     vi.clearAllMocks()
     mockListBoards.mockResolvedValue([starBoardFixture])
+    mockListGroups.mockResolvedValue([{ id: 1, name: 'G', slug: 'g', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never])
+  })
+
+  it('in demo mode the empty Groups state button and the published commands carry the reason (#3024)', async () => {
     mockListGroups.mockResolvedValue([])
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter><Dashboard user={fakeUser} onLogout={vi.fn()} onUserUpdated={vi.fn()} /></MemoryRouter>,
+      { wrapper: flagsWrapper({ demo_mode: true }) }
+    )
+    const create = await screen.findByRole('button', { name: "Create a group. This is a shared demo — groups can't be created here." })
+    expect(create).toHaveAttribute('aria-disabled', 'true')
+    await user.click(create)
+    expect(getPageActions().map((a) => a.disabledReason)).toEqual([
+      "This is a shared demo — boards can't be created here.",
+      "This is a shared demo — boards can't be imported here.",
+      "This is a shared demo — groups can't be created here.",
+    ])
+    act(() => getPageActions().forEach((a) => a.run()))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('in demo mode New group and the Home star are aria-disabled with their reasons and do nothing', async () => {

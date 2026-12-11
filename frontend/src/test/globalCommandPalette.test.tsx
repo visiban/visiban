@@ -1,7 +1,8 @@
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import GlobalCommandPalette from "../components/Common/GlobalCommandPalette";
+import { publishPageActions } from "../utils/pageActions";
 import { BoardProvider } from "../contexts/BoardContext";
 import type { BoardFull } from "../types";
 
@@ -192,6 +193,104 @@ describe("GlobalCommandPalette — off-board mode (no BoardProvider)", () => {
     await waitFor(() => {
       expect(screen.getByText("Show keyboard shortcuts")).toBeInTheDocument();
     });
+  });
+});
+
+describe("GlobalCommandPalette — page actions (#3024)", () => {
+  const withdraw: Array<() => void> = [];
+  afterEach(() => { act(() => withdraw.splice(0).forEach((fn) => fn())); });
+  const publish = (...actions: Parameters<typeof publishPageActions>[0]) => {
+    act(() => { withdraw.push(publishPageActions(actions)); });
+  };
+  const openPalette = () => fireEvent.keyDown(document, { key: "k", metaKey: true });
+  const optionNames = () => screen.getAllByRole("option").map((o) => o.textContent);
+
+  it("lists them first under Actions on an empty query, and runs the chosen one after closing", async () => {
+    const run = vi.fn();
+    publish({ id: "new-board", label: "New board", run }, { id: "import-board", label: "Import board", run: vi.fn() });
+    renderOffBoard("/");
+    openPalette();
+    await screen.findByText("Q2 Roadmap");
+    expect(optionNames().slice(2)).toEqual(["New board", "Import board", "Show keyboard shortcuts?"]);
+    fireEvent.click(screen.getByRole("option", { name: "New board" }));
+    expect(screen.queryByLabelText("Command palette search")).not.toBeInTheDocument();
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps the palette open on a disabled action and announces why", async () => {
+    const run = vi.fn();
+    publish({ id: "new-group", label: "New group", disabledReason: "Not in the demo.", run });
+    renderOffBoard("/");
+    openPalette();
+    const option = await screen.findByRole("option", { name: /New group/ });
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveAccessibleDescription("Not in the demo.");
+    fireEvent.click(option);
+    expect(screen.getByLabelText("Command palette search")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Not in the demo.");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("disables them when opened over a dialog the page does not own, and not once it is gone", async () => {
+    const run = vi.fn();
+    publish({ id: "new-board", label: "New board", run }, { id: "new-group", label: "New group", disabledReason: "Not in the demo.", run });
+    renderOffBoard("/");
+    const overlay = document.body.appendChild(document.createElement("div"));
+    overlay.setAttribute("aria-modal", "true");
+    openPalette();
+    const option = await screen.findByRole("option", { name: /New board/ });
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveAccessibleDescription("Close the open dialog first");
+    // The page's own reason wins.
+    expect(screen.getByRole("option", { name: /New group/ })).toHaveAccessibleDescription("Not in the demo.");
+    // A repeat open event must not re-read the DOM, which now holds the palette too.
+    fireEvent(window, new Event("visiban:open-palette"));
+    fireEvent.click(option);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(run).not.toHaveBeenCalled();
+    overlay.remove();
+    openPalette();
+    openPalette();
+    expect(await screen.findByRole("option", { name: "New board" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("drops them once the page withdraws them", async () => {
+    publish({ id: "new-board", label: "New board", run: vi.fn() });
+    renderOffBoard("/");
+    openPalette();
+    expect(await screen.findByRole("option", { name: "New board" })).toBeInTheDocument();
+    act(() => withdraw.splice(0).forEach((fn) => fn()));
+    expect(screen.queryByRole("option", { name: "New board" })).not.toBeInTheDocument();
+  });
+
+  it("never offers them on a board", async () => {
+    const { useBoard } = await import("../hooks/useBoard");
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: { id: 5, name: "Test Board", cards: [], columns: [], swimlanes: [], labels: [], memberships: [] } as unknown as BoardFull, getLastFullFetchAt: () => null });
+    publish({ id: "new-board", label: "New board", run: vi.fn() });
+    try {
+      render(
+        <MemoryRouter initialEntries={["/boards/5"]}>
+          <BoardProvider>
+            <GlobalCommandPalette />
+          </BoardProvider>
+        </MemoryRouter>
+      );
+      openPalette();
+      expect(screen.getByRole("option", { name: /Open full history/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "New board" })).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(useBoard).mockImplementation(() => ({ ...emptyBoardContext(), unavailable: false, getLastFullFetchAt: () => null }));
+    }
+  });
+
+  it("a page that publishes later keeps its actions when the earlier one unmounts", () => {
+    publish({ id: "a", label: "Earlier", run: vi.fn() });
+    publish({ id: "b", label: "Later", run: vi.fn() });
+    act(() => { withdraw.shift()!(); });
+    renderOffBoard("/");
+    openPalette();
+    expect(screen.getByRole("option", { name: "Later" })).toBeInTheDocument();
   });
 });
 
