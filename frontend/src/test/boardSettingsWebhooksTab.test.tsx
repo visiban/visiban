@@ -22,7 +22,7 @@ import {
   getWebhookStatus, listWebhooks, createWebhook, updateWebhook, deleteWebhook,
   disableWebhook, reenableWebhook, rotateWebhookSecret, testWebhook,
 } from '../api/webhooks'
-import { announced } from './confirmAnnouncer'
+import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 
 const m = {
   status: getWebhookStatus as ReturnType<typeof vi.fn>,
@@ -506,12 +506,21 @@ describe('Webhooks tab — detail', () => {
     const pw = screen.getByLabelText('Current password')
     expect(pw).toHaveFocus()
     expect(screen.getByText(/Take it over: it will send as you/)).toBeInTheDocument()
+    // The help line mounts with its text, so it is no live region; the sr-only alert slot opens empty (#2232).
+    const help = screen.getByText("Confirms it's you before you take over.")
+    expectNoLiveRegionAncestor(help)
+    expect(pw).toHaveAttribute('aria-describedby', help.id)
+    const slot = screen.getAllByRole('alert').find((el) => el.previousElementSibling === help)!
+    expect(slot).toBeEmptyDOMElement()
     await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
-    expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
+    expect(slot).toHaveTextContent('Enter your current password.')
+    expect(help).toHaveTextContent('Enter your current password.')
     expect(m.reenable).not.toHaveBeenCalled()
     await user.type(pw, 'wrong')
     await user.click(screen.getByRole('button', { name: 'Take over and turn on' }))
-    expect(await screen.findByText("That password isn't right.")).toBeInTheDocument()
+    await waitFor(() => expect(slot).toHaveTextContent("That password isn't right."))
+    expect(slot).toBeInTheDocument()
+    expect(help).toHaveTextContent("That password isn't right.")
     expect(pw).toHaveAttribute('aria-invalid', 'true')
     expect(pw).toHaveValue('')
     await user.type(pw, 'right')
