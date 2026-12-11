@@ -6,8 +6,17 @@ export const PASTE_NUMBER_ERROR = "Paste a number, like 1,234.50.";
 
 /** What the user can be in the middle of typing, and so what may be grouped. */
 const TYPED = /^-?\d*(\.\d*)?$/;
-/** A pasted number once currency, percent, commas and spaces are gone. No exponents. */
-const PASTED = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+/**
+ * A pasted number once currency, percent and spaces are gone. No exponents, and
+ * a comma only as a US thousands separator: `1,5` or `1.234,50` is refused
+ * rather than silently read as a number many times larger.
+ */
+const PASTED = /^[+-]?((\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+)$/;
+
+/** Whether this browser's own number keys produce a decimal comma. */
+function localeUsesDecimalComma(): boolean {
+  return new Intl.NumberFormat().format(1.1).includes(",");
+}
 
 /** Digits, one '.', and a leading '-'; everything else is dropped. */
 export function sanitizeTypedNumber(text: string): string {
@@ -97,8 +106,13 @@ export function useGroupedNumberInput({ value, onValueChange, grouped, onPasteEr
   };
 
   const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const typed = e.target.value;
+    let typed = e.target.value;
     const at = e.target.selectionStart ?? typed.length;
+    // A decimal-comma keypad may have no '.', so the comma the user just typed
+    // is their decimal point. Commas already on screen are separators.
+    if ((e.nativeEvent as InputEvent).data === "," && typed[at - 1] === "," && localeUsesDecimalComma()) {
+      typed = `${typed.slice(0, at - 1)}.${typed.slice(at)}`;
+    }
     accept(sanitizeTypedNumber(typed), sanitizeTypedNumber(typed.slice(0, at)).length);
   };
 
@@ -106,13 +120,13 @@ export function useGroupedNumberInput({ value, onValueChange, grouped, onPasteEr
     const el = e.currentTarget;
     if (el.readOnly || el.disabled) return;
     e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/[$%,\s]/g, "");
+    const pasted = e.clipboardData.getData("text").replace(/[$%\s]/g, "");
     if (!PASTED.test(pasted)) {
       onPasteError?.(PASTE_NUMBER_ERROR);
       return;
     }
     const shown = el.value;
-    const head = shown.slice(0, el.selectionStart ?? shown.length) + pasted.replace(/^\+/, "");
+    const head = shown.slice(0, el.selectionStart ?? shown.length) + pasted.replace(/^\+|,/g, "");
     const tail = shown.slice(el.selectionEnd ?? shown.length);
     accept(sanitizeTypedNumber(head + tail), sanitizeTypedNumber(head).length);
   };

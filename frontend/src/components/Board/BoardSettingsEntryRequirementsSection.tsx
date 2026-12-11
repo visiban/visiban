@@ -235,8 +235,10 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   };
 
   const edit = (next: Draft) => { setError(null); setDraft(next); };
-  const updateRow = (key: number, patch: Partial<Row>) =>
+  const updateRow = (key: number, patch: Partial<Row>) => {
+    setPasteError(null);
     edit({ ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) });
+  };
   const atCap = draft.rows.length >= ENTRY_REQUIREMENTS_CAP;
   const capId = `${idBase}-cap`;
   const statusId = `${idBase}-status`;

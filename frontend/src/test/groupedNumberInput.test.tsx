@@ -126,7 +126,7 @@ describe("GroupedNumberInput (#3018)", () => {
     expect(box()).toHaveValue(shown);
   });
 
-  it.each(["abc", "1e3", "0x10", ""])("refuses a pasted %j and says why", (text) => {
+  it.each(["abc", "1e3", "0x10", "", "1,5", "1.234,50"])("refuses a pasted %j and says why", (text) => {
     const onValue = vi.fn();
     const onPasteError = vi.fn();
     render(<Harness initial="5" onValue={onValue} onPasteError={onPasteError} />);
@@ -145,6 +145,30 @@ describe("GroupedNumberInput (#3018)", () => {
     expect(box()).toHaveValue("1,000.10");
     await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
     expect(onValue).toHaveBeenLastCalledWith("990.10");
+  });
+
+  it("reads a typed comma as the decimal point in a decimal-comma locale only", () => {
+    const type = () => fireEvent.input(box(), { target: { value: "1," }, data: ",", inputType: "insertText" });
+    const { unmount } = render(<Harness initial="1" />);
+    type();
+    expect(box()).toHaveValue("1");
+    unmount();
+    const format = vi.spyOn(Intl, "NumberFormat").mockImplementation(function () {
+      return { format: () => "1,1" } as unknown as Intl.NumberFormat;
+    });
+    render(<Harness initial="1" />);
+    type();
+    expect(box()).toHaveValue("1.");
+    format.mockRestore();
+  });
+
+  it("marks the box itself when a paste is refused and no host shows a line", () => {
+    render(<Harness initial="5" />);
+    paste("1,5");
+    expect(box()).toHaveAttribute("aria-invalid", "true");
+    expect(box()).toHaveAttribute("title", PASTE_NUMBER_ERROR);
+    fireEvent.change(box(), { target: { value: "6" } });
+    expect(box()).not.toHaveAttribute("aria-invalid");
   });
 
   it("steps from empty to -1", async () => {

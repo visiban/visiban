@@ -70,6 +70,7 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
         onChange={(m) => {
           if (!m || m === mode) return;
           setPicked(m);
+          setPasteError(null);
           onChange(switchNumberFilterMode(value, m, mode));
         }}
       />

@@ -88,6 +88,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   // server error is shown only against the value it was about.
   const [urlError, setUrlError] = useState<string | null>(null);
   const [pasteError, setPasteError] = useState<string | null>(null);
+  const pasteErrorId = useId();
   const [lastCommitted, setLastCommitted] = useState(value ?? "");
   const slotId = useId();
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -313,15 +314,14 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         value: local,
         onValueChange: debouncedCommit,
         onPasteError: setPasteError,
-        "aria-describedby": ariaDescribedBy,
-        "aria-invalid": pasteError ? true : undefined,
+        "aria-describedby": [ariaDescribedBy, pasteError ? pasteErrorId : ""].filter(Boolean).join(" ") || undefined,
         disabled,
         autoFocus,
       };
       const withPasteError = (control: ReactNode) => (
         <div className={fullWidthOnPhone ? "max-sm:w-full" : undefined}>
           {control}
-          <p className="text-xs min-h-4 mt-1 text-danger">{pasteError && <span role="alert">{pasteError}</span>}</p>
+          <p className="text-xs min-h-4 mt-1 text-danger">{pasteError && <span id={pasteErrorId} role="alert">{pasteError}</span>}</p>
         </div>
       );
       if (prefix !== "" || suffix !== "") {
@@ -347,7 +347,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       return withPasteError(
         <GroupedNumberInput
           {...numberProps}
-          className={`${inputClasses} ${pasteError ? "!border-danger focus:ring-danger-emphasis" : ""} ${size === "sm" ? "w-20" : "w-32"}${fullWidthOnPhone ? " max-sm:w-full" : ""}`}
+          className={`${inputClasses} ${pasteError ? "focus:ring-danger-emphasis" : ""} ${size === "sm" ? "w-20" : "w-32"}${fullWidthOnPhone ? " max-sm:w-full" : ""}`}
           aria-label={definition.name}
         />
       );
