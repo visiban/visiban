@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
@@ -132,6 +132,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // Phone rows carry the stale and blocked text on their second line, desktop rows in a column (#3040).
   const isPhone = useIsPhoneViewport();
   const attentionCap = stackedRail ? STACKED_ATTENTION_CAP : SIDE_LIST_CAP;
+  // Which Needs attention control has focus, as a selector. A removed node fires no React blur, so
+  // this survives the section moving between columns.
+  const attentionFocusRef = useRef<string | null>(null);
   // Takes focus when the Groups empty state, and the button that opened the dialog, are gone (#3024).
   const newGroupButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -189,6 +192,17 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       focusAnchor()?.focus();
     }
   });
+
+  // Crossing lg (a tablet rotating) remounts Needs attention in the other column: put focus back on
+  // the same row, else on its toggle (the shorter cap can drop the row), never leave it on <body>.
+  useLayoutEffect(() => {
+    const selector = attentionFocusRef.current;
+    if (!selector) return;
+    const target = document.querySelector<HTMLElement>(selector)
+      ?? document.querySelector<HTMLElement>('[aria-controls="home-attention-list"]')
+      ?? focusAnchor();
+    target?.focus();
+  }, [stackedRail]);
 
   const handleRetry = () => {
     if (retrying) return;
@@ -443,7 +457,15 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // One section, two places: the side column from lg, above All boards below it (#3040). A move in
   // the DOM, not CSS `order`, so reading and focus order match what is on screen.
   const attentionSection = isLoaded && !loadFailed && attention.length > 0 && (
-    <section aria-labelledby="home-attention-heading" className="bg-surface border border-line rounded-[10px] p-[18px] ">
+    <section
+      aria-labelledby="home-attention-heading"
+      className="bg-surface border border-line rounded-[10px] p-[18px] "
+      onFocus={(e) => {
+        const key = e.target.getAttribute("data-attention-key");
+        attentionFocusRef.current = key ? `[data-attention-key="${key}"]` : '[aria-controls="home-attention-list"]';
+      }}
+      onBlur={() => { attentionFocusRef.current = null; }}
+    >
       <CardHeading as="h2" id="home-attention-heading">Needs attention</CardHeading>
       <p className="mt-1 text-xs text-fg-secondary">Boards and subgroups with stale or blocked cards, or overdue for review, worst first</p>
       <ul id="home-attention-list" className="mt-3 flex flex-col gap-1">
@@ -451,6 +473,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           <li key={`${a.kind}-${a.id}`}>
             <button
               type="button"
+              data-attention-key={`${a.kind}-${a.id}`}
               onClick={() => navigate(a.kind === "board" ? `/boards/${a.id}` : `/groups/${a.id}`)}
               className="w-full flex items-start gap-2 text-left rounded-lg px-2 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >

@@ -1076,6 +1076,25 @@ describe('Dashboard — phones and tablets (#3040)', () => {
     }
   })
 
+  it.each([
+    ['the same row', /Board 5/, /Board 5/],
+    ['the toggle when the shorter cap drops the row', /Board 2/, /^Show all 5$/],
+  ])('keeps focus when the section changes column: %s', async (_label, from, to) => {
+    let width = 1280
+    const listeners = new Set<() => void>()
+    window.matchMedia = ((query: string) => ({
+      get matches() { return width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? -1) },
+      media: query, addEventListener: (_: string, l: () => void) => listeners.add(l), removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    })) as unknown as typeof window.matchMedia
+    mockListBoards.mockResolvedValue([1, 2, 3, 4, 5].map((id) => flagged(id)))
+    renderDashboard()
+    const section = () => within(screen.getByRole('region', { name: 'Needs attention' }))
+    await screen.findByRole('region', { name: 'Needs attention' })
+    act(() => section().getByRole('button', { name: from }).focus())
+    act(() => { width = 768; listeners.forEach((l) => l()) })
+    expect(section().getByRole('button', { name: to })).toHaveFocus()
+  })
+
   it('shows the signals once on a phone row, between the name and the group', async () => {
     viewport(390)
     mockListBoards.mockResolvedValue([board(1, { group_name: 'Ops', health_auto_enabled: true, health_computed_counts: { stale: 5, blocked: 3 } })])
