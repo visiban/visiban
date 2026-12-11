@@ -117,7 +117,7 @@ describe('Home status page (#2474)', () => {
     const staged = rows.find((r) => r.textContent?.includes('Staged'))!
     const bare = rows.find((r) => r.textContent?.includes('Bare'))!
     const bar = within(staged).getByTestId('stage-bar')
-    expect(bar).toHaveClass('max-sm:hidden')
+    expect(bar.parentElement).toHaveClass('max-sm:hidden')
     expect(within(bar).getByRole('img')).toHaveAccessibleName('Cards by stage: Todo 1, Shipped 1')
     expect(within(bar).getByRole('img')).toHaveAttribute('title', 'Cards by stage: Todo 1, Shipped 1')
     expect(bar).toHaveTextContent('Todo')
