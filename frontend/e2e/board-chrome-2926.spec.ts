@@ -53,6 +53,8 @@ test.describe('board toolbar row (#2926)', () => {
     expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)
     await expect(controls.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeVisible()
     await expect(controls.getByTestId('board-count')).toHaveText(`${CARDS.length} cards · 3 lanes`)
+    // #3025: the admin's "+ Column" after View is shown, and never pushes Filters off the chips' line.
+    await expect(controls.getByRole('button', { name: 'Add column', exact: true })).toBeVisible()
 
     await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX - 1, height: 800 })
     const second = page.getByTestId('board-toolbar-second-line')

@@ -66,7 +66,7 @@ test.describe('board view', () => {
     await expect(page.getByText('New task').first()).toBeVisible({ timeout: 5_000 })
   })
 
-  test('an admin adds a column from the column menu with the keyboard (#3025)', async ({ page }) => {
+  test('an admin adds columns from the toolbar "+ Column" and the column menu with the keyboard (#3025)', async ({ page }) => {
     // A blank-template-style board: exactly one column.
     const one = { ...BOARD_FULL, columns: [COLUMN_TODO], cards: [] }
     await routeBoard(page, one)
@@ -90,7 +90,17 @@ test.describe('board view', () => {
 
     await page.goto(`/boards/${one.id}`)
     await expect.poll(names).toEqual([COLUMN_TODO.name])
+    // The toolbar's "+ Column" (tier 2, after View), from the keyboard: it appends.
+    const add = page.getByTestId('board-controls').getByRole('button', { name: 'Add column', exact: true })
+    await expect(add).toBeVisible()
+    await add.focus()
+    await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
+    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Review'])
 
     // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
     await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
@@ -99,7 +109,8 @@ test.describe('board view', () => {
     await dialog.getByPlaceholder('e.g. In Progress').fill('Doing')
     await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
     await expect(dialog).toBeHidden()
-    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing'])
+    // Inserted right of "To Do", ahead of "Review".
+    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing', 'Review'])
   })
 
   // #1990: the last header separator (the one before the right gutter) resizes the last column too.

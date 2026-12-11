@@ -2456,6 +2456,72 @@ describe('BoardView', () => {
       return vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
     }
 
+    it('the toolbar "+ Column" button is a real button that appends', async () => {
+      const ctx = setup()
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      const btn = screen.getByRole('button', { name: 'Add column' })
+      expect(btn).toHaveAttribute('type', 'button')
+      expect(btn).toHaveAttribute('title', 'Add column')
+      expect(btn).toHaveTextContent('+Column')
+      // In tier 2 of the board toolbar, after View, never in the column grid.
+      expect(screen.getByTestId('board-controls')).toContainElement(btn)
+      expect(screen.getByTestId('board-header-row')).not.toContainElement(btn)
+      const user = userEvent.setup()
+      await user.click(btn)
+      // Append (insertPosition null) is the no-reorder path: the API already places it last.
+      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+      await user.click(screen.getByText('Confirm Add'))
+      expect(ctx.reorderColumns).not.toHaveBeenCalled()
+    })
+
+    it('the toolbar button is hidden in Matrix mode', async () => {
+      setup()
+      mockSearchParams = new URLSearchParams('layout=matrix')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+    })
+
+    it('the toolbar button is hidden in Children mode', async () => {
+      setup({ cards_can_have_children: true })
+      mockSearchParams = new URLSearchParams('show=children')
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+    })
+
+    it('a board with no columns keeps only the empty state\'s "+ Add column"', async () => {
+      setup({ columns: [] })
+      render(<BoardView {...defaultProps()} />)
+      await act(async () => {})
+      expect(screen.getByRole('button', { name: '+ Add column' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+    })
+
+    it('the toolbar button is hidden while maintenance mode makes the board read-only', async () => {
+      setup()
+      render(<BoardView currentUser={{ ...fakeUser, is_site_admin: false }} />, { wrapper: flagsWrapper({ maintenance_mode: true }) })
+      await act(async () => {})
+      expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+    })
+
+    it('the toolbar button is not drawn on a phone (PhoneBoard has its own)', async () => {
+      setup()
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+      })
+      try {
+        render(<BoardView {...defaultProps()} />)
+        await act(async () => {})
+        expect(screen.queryByRole('button', { name: 'Add column' })).not.toBeInTheDocument()
+      } finally {
+        Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+      }
+    })
+
     it('each column header passes insert-left and insert-right positions to the modal', async () => {
       const ctx = setup()
       const first = makeBoard().columns[0]

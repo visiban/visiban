@@ -4848,6 +4848,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
   // #2926 — the desktop toolbar's quick filters; hidden in Children and Matrix modes, as the Show row was.
   const quickFiltersShown = board.columns.length > 0 && !childrenMode && !matrixMode;
+  // #3025 — the always-visible, keyboard-reachable way to add a column to a board that has columns (the
+  // separators' "+" is mouse-only). Admins who can write, on the desktop grid only: PhoneBoard has its own,
+  // Matrix and Children modes draw no column grid, a 0-column board has the empty state's "+ Add column",
+  // and maintenance mode (canEdit false) makes the toolbar read-only. It appends, as that empty state does.
+  const addColumnShown = view === "board" && !isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
   const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
   const toolbarCount = (
@@ -4922,6 +4927,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
               {filtersAndView}
             </div>
+            {/* #3025 — the toolbar's create action, after View (it changes the board; the controls before it change the
+                view). Its own row item, not in the group above, so when the row is out of room only it wraps to the
+                next line and Filters / View stay on the chips' line (#2926). Its text is sr-only below 1440px. */}
+            {addColumnShown && (
+              <button
+                type="button"
+                data-testid="toolbar-add-column"
+                aria-label="Add column"
+                title="Add column"
+                onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 [@media(pointer:coarse)]:min-h-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                <span aria-hidden="true">+</span>
+                <span className="max-[1439px]:sr-only">Column</span>
+              </button>
+            )}
             {/* `min-[1280px]` must stay a literal for Tailwind; keep it equal to BOARD_TOOLBAR_WIDE_PX. */}
             {/* #2927: while tier 1 is collapsed the slot holds `● Board ▾`, the last element of the first line at every
                 width (DOM order is tab order); otherwise it is the empty 88px spacer phase 1 reserved. */}
