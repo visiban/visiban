@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { BoardFull, ComputedValueDefinition, ComputedValueResult } from "../../types";
 import { InfoIcon } from "../Common/StatusIcons";
 import SummaryWidgetTable from "./SummaryWidgetTable";
@@ -52,26 +52,19 @@ export default function SummaryWidgets({
     ? <p className="mb-3 text-sm text-fg-secondary">{removedLabel} was removed. An admin removed it, or deleted a field it used.</p>
     : null;
 
-  if (!failed) {
-    if (definitions === null) return null;
-    if (list.length === 0) {
-      // The last widget's removal is still said, in a status line with no box and no heading.
-      const status = removedLine ? <div role="status" data-testid="summary-widgets-status">{removedLine}</div> : null;
-      if (!isAdmin) return status;
-      return (
-        <>
-          {status}
-          <div role="note" className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-sunken px-3 py-3 text-sm text-fg-secondary">
-            <InfoIcon className="w-4 h-4 shrink-0 text-fg-tertiary" aria-hidden />
-            <span>No Summary widgets yet. Add a table of totals by column, swimlane or dropdown value.</span>
-            <button type="button" data-summary-widgets-add onClick={() => onOpenSettings({ openAdd: true })} className={SECONDARY}>
-              Add a widget
-            </button>
-          </div>
-        </>
-      );
-    }
-  }
+  // Retry unmounts with the failure box when the read lands: if it had focus, land on the heading
+  // (or the admin's Add a widget), never <body>.
+  const retryHadFocus = useRef(false);
+  useEffect(() => {
+    if (failed || !retryHadFocus.current) return;
+    retryHadFocus.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (document.querySelector<HTMLElement>("[data-summary-widgets-heading]")
+      ?? document.querySelector<HTMLElement>("[data-summary-widgets-add]"))?.focus();
+  }, [failed]);
+
+  if (!failed && definitions === null) return null;
+  const empty = !failed && list.length === 0;
 
   const anyFollow = list.some((d) => d.filter_mode === "follow");
   const showUnavailable = !failed && filterActive && filterUnavailable && anyFollow;
@@ -84,29 +77,9 @@ export default function SummaryWidgets({
     : "";
 
   return (
-    <section aria-labelledby={headingId} className="mb-6" data-testid="summary-widgets">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2
-          id={headingId}
-          tabIndex={-1}
-          data-summary-widgets-heading
-          className="text-sm font-medium text-fg-tertiary uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
-        >
-          Summary widgets
-        </h2>
-        {isAdmin && list.length > 0 && (
-          <button
-            type="button"
-            data-summary-widgets-edit
-            onClick={() => onOpenSettings()}
-            className="min-h-9 max-sm:min-h-11 px-3 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            Edit widgets
-          </button>
-        )}
-      </div>
-      {/* Always mounted, so each notice is announced when it arrives. One notice at a time:
-          failed > unavailable > filter on > removed. */}
+    <>
+      {/* First and always mounted (same node in every branch, the empty one included), so each notice
+          is announced when it arrives. One notice at a time: failed > unavailable > filter on > removed. */}
       <div role="status" data-testid="summary-widgets-status">
         {failed ? (
           <div data-testid="summary-widgets-failed" className={`${NOTICE_BOX} border-line bg-surface`}>
@@ -114,11 +87,13 @@ export default function SummaryWidgets({
             <button
               type="button"
               onClick={() => { if (!retrying) onRetry(); }}
+              onFocus={() => { retryHadFocus.current = true; }}
+              onBlur={() => { retryHadFocus.current = false; }}
               aria-disabled={retrying || undefined}
               aria-busy={retrying || undefined}
               className="inline-flex items-center min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 rounded text-sm font-semibold text-info-on-tint hover:underline aria-disabled:cursor-wait aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              {retrying ? "Retrying…" : "Retry"}
+              {retrying ? "Retrying\u2026" : "Retry"}
             </button>
           </div>
         ) : showUnavailable ? (
@@ -133,31 +108,66 @@ export default function SummaryWidgets({
             <span>
               Board filter on: {shownText}.{" "}
               {anyFollow
-                ? "Widgets marked “of shown” count only those cards; the swimlane table below counts every card."
+                ? "Widgets marked \u201cof shown\u201d count only those cards; the swimlane table below counts every card."
                 : "These widgets count the whole board; the swimlane table below counts every card."}
             </span>
             {clear}
           </div>
         ) : removedLine}
       </div>
-      {!failed && (
-        <ul role="list" className="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]">
-          {list.map((def) => (
-            <li key={def.id}>
-              <SummaryWidgetTable
-                board={board}
-                definition={def}
-                result={results?.get(def.id) ?? null}
-                filterActive={filterActive}
-                filterUnavailable={filterUnavailable}
-                changed={changed}
-                isAdmin={isAdmin}
-                onEdit={() => onOpenSettings({ editId: def.id })}
-              />
-            </li>
-          ))}
-        </ul>
+      {empty ? (
+        // No widgets: nothing for a member (no heading, no space); a short note for an admin.
+        isAdmin && (
+          <div role="note" className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-sunken px-3 py-3 text-sm text-fg-secondary">
+            <InfoIcon className="w-4 h-4 shrink-0 text-fg-tertiary" aria-hidden />
+            <span>No Summary widgets yet. Add a table of totals by column, swimlane or dropdown value.</span>
+            <button type="button" data-summary-widgets-add onClick={() => onOpenSettings({ openAdd: true })} className={SECONDARY}>
+              Add a widget
+            </button>
+          </div>
+        )
+      ) : (
+        <section aria-labelledby={headingId} className="mb-6" data-testid="summary-widgets">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h2
+              id={headingId}
+              tabIndex={-1}
+              data-summary-widgets-heading
+              className="text-sm font-medium text-fg-tertiary uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+            >
+              Summary widgets
+            </h2>
+            {isAdmin && list.length > 0 && (
+              <button
+                type="button"
+                data-summary-widgets-edit
+                onClick={() => onOpenSettings()}
+                className="min-h-9 max-sm:min-h-11 px-3 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                Edit widgets
+              </button>
+            )}
+          </div>
+          {!failed && (
+            <ul role="list" className="grid gap-4 items-start grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]">
+              {list.map((def) => (
+                <li key={def.id}>
+                  <SummaryWidgetTable
+                    board={board}
+                    definition={def}
+                    result={results?.get(def.id) ?? null}
+                    filterActive={filterActive}
+                    filterUnavailable={filterUnavailable}
+                    changed={changed}
+                    isAdmin={isAdmin}
+                    onEdit={() => onOpenSettings({ editId: def.id })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
-    </section>
+    </>
   );
 }

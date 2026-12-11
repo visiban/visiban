@@ -121,6 +121,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "swimlane-values", label: "Values, in band order", keywords: "reorder computed lane values", target: "Values, in band order" },
   { section: "swimlane-values", label: "Add swimlane value", keywords: "new computed total average create", target: "Add value" },
   { section: "summary-widgets", label: "Summary widgets", keywords: "widget table totals report group by column swimlane dropdown computed values", target: "Summary widgets" },
+  { section: "summary-widgets", label: "Widgets, in Summary order", keywords: "reorder summary widgets order", target: "Widgets, in Summary order" },
   { section: "summary-widgets", label: "Add widget", keywords: "new summary widget", target: "Add widget" },
   { section: "members", label: "Members and roles", keywords: "invite people role access link", target: undefined },
   { section: "members", label: "Role descriptions", keywords: "roles permissions viewer member admin", target: "Role descriptions" },

@@ -12,6 +12,7 @@ const COPY: ComputedValueListCopy = {
   listHeading: "Values, in band order",
   empty: "No swimlane values yet.",
   removed: (label) => `Removed ${label} from every band.`,
+  saveFailed: "Couldn't save this value.",
   reorderFailed: "Couldn't reorder the values.",
   helper: "Reorder with the arrow buttons or drag a row. The first two show on every band.",
   addButton: "Add value",

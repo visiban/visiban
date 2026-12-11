@@ -220,7 +220,8 @@ describe("SummaryWidgets states (#2664)", () => {
     const { container, rerender } = render(<SummaryWidgets {...widgetsProps({ definitions: null })} />);
     expect(container).toBeEmptyDOMElement();
     rerender(<SummaryWidgets {...widgetsProps({ definitions: [] })} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container).toHaveTextContent("");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
 
   it("shows admins an empty note with Add a widget", async () => {
@@ -256,6 +257,20 @@ describe("SummaryWidgets states (#2664)", () => {
     expect(busy).toHaveFocus();
     await userEvent.click(busy);
     expect(props.onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus from Retry to the heading when the read lands", () => {
+    const props = widgetsProps({ resultsFailed: true });
+    const { rerender } = render(<SummaryWidgets {...props} retrying />);
+    screen.getByRole("button", { name: "Retrying…" }).focus();
+    rerender(<SummaryWidgets {...props} resultsFailed={false} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Summary widgets" })).toHaveFocus();
+  });
+
+  it("does not call an empty dropdown's groups a lost grouping", () => {
+    render(<SummaryWidgetTable board={board} definition={def(1, { group_by: "field", group_field: 6 })} result={res(1, [], "field")} filterActive={false} filterUnavailable={false} changed={new Set()} isAdmin onEdit={vi.fn()} />);
+    expect(screen.queryByText(/no longer a dropdown/)).not.toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
   it("a definitions failure also shows the notice, and it wins over the filter notice", () => {

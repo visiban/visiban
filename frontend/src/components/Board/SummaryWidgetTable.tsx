@@ -46,10 +46,10 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
   const notShown = filterUnavailable && def.filter_mode === "follow";
 
   // A field grouping whose field is no longer a dropdown has nothing to group by: the server sends no groups.
-  const groupingGone = def.group_by === "field" && (
-    (result !== null && result.groups.length === 0)
-    || (result === null && groupField?.field_type !== "dropdown")
-  );
+  // A dropdown with no choices and no cards can also send no groups: only a field that is no longer
+  // a dropdown (or is gone) counts as a lost grouping.
+  const groupingGone = def.group_by === "field" && groupField?.field_type !== "dropdown"
+    && (result === null || result.groups.length === 0);
 
   let rows: Row[];
   if (result) {
@@ -101,7 +101,7 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
         <>
           <p className="mt-3 text-sm text-fg-muted">{groupField?.name ?? "The grouping field"} is no longer a dropdown field, so this widget has nothing to group by.</p>
           {isAdmin && (
-            <button type="button" onClick={onEdit} className="mt-1 text-sm font-medium text-fg-secondary hover:text-fg underline-offset-2 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+            <button type="button" onClick={onEdit} className="mt-1 inline-flex items-center min-h-9 max-sm:min-h-11 px-1 -mx-1 text-sm font-medium text-fg-secondary hover:text-fg underline-offset-2 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
               Edit {def.label}
             </button>
           )}

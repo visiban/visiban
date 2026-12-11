@@ -62,7 +62,7 @@ describe("Board settings: Summary widgets section (#2664)", () => {
   it("sits in the Fields group after Swimlane values, and is in Find a setting", () => {
     expect(SECTION_GROUPS.find((x) => x.label === "Fields")?.sections).toEqual(["fields", "field-sets", "swimlane-fields", "swimlane-values", "summary-widgets"]);
     expect(SECTION_LABELS["summary-widgets"]).toBe("Summary widgets");
-    expect(SETTINGS_INDEX.filter((e) => e.section === "summary-widgets").map((e) => e.target)).toEqual(["Summary widgets", "Add widget"]);
+    expect(SETTINGS_INDEX.filter((e) => e.section === "summary-widgets").map((e) => e.target)).toEqual(["Summary widgets", "Widgets, in Summary order", "Add widget"]);
   });
 
   it("lists only Summary widgets with their meta, and its own count", () => {

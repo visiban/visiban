@@ -11,6 +11,7 @@ const COPY: ComputedValueListCopy = {
   listHeading: "Widgets, in Summary order",
   empty: "No Summary widgets yet.",
   removed: (label) => `Removed ${label} from Summary.`,
+  saveFailed: "Couldn't save this widget.",
   reorderFailed: "Couldn't reorder the widgets.",
   helper: "Reorder with the arrow buttons or drag a row. Summary shows widgets in this order.",
   addButton: "Add widget",

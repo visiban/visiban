@@ -47,6 +47,8 @@ export interface ComputedValueListCopy {
   empty: string;
   removed: (label: string) => string;
   reorderFailed: string;
+  /** The save failure when the server sends no reason. */
+  saveFailed: string;
   helper: string;
   addButton: string;
   atLimit: (cap: number) => string;
@@ -150,7 +152,7 @@ export default function ComputedValueListSection({ board, isAdmin, values, place
       apply(upsertComputedValue(saved));
       closeForm();
     } catch (err) {
-      setFormError(errorText(err, "Couldn't save this value."));
+      setFormError(errorText(err, copy.saveFailed));
     } finally {
       setSaving(false);
     }
