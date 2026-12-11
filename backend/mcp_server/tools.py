@@ -909,6 +909,9 @@ def list_computed_values(*, board_id):
     ``boards.services.computed_values.evaluate``, so no number is computed
     here. MCP has no board filter, so every definition counts every
     unarchived card in its scope, as ``results/`` does with no card list.
+    ``groups`` (#2664) also comes from ``evaluate``: values per swimlane,
+    column or dropdown choice, as the definition's ``group_by`` says; the
+    definition keys already carry ``group_by`` and ``group_field``.
     """
     user = get_current_user()
     try:
@@ -917,11 +920,15 @@ def list_computed_values(*, board_id):
         return _error_payload(exc)
     definitions = list(
         ComputedValueDefinition.objects.filter(board=board)
-        .select_related("field").order_by("position", "id")
+        .select_related("field", "group_field").order_by("position", "id")
     )
-    lanes = {r["id"]: r["lanes"] for r in computed_values.evaluate(board, definitions)}
+    results = {r["id"]: r for r in computed_values.evaluate(board, definitions)}
     return [
-        {**ComputedValueDefinitionSerializer(d).data, "lanes": lanes[d.id]}
+        {
+            **ComputedValueDefinitionSerializer(d).data,
+            "lanes": results[d.id]["lanes"],
+            "groups": results[d.id]["groups"],
+        }
         for d in definitions
     ]
 

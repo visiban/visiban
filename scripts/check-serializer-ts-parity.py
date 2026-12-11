@@ -344,6 +344,11 @@ COMPONENT_MAP = {
     "CardChecklist": "CardChecklistItem",
     "CardComment": "CardComment",
     "CardMovement": "CardMovement",
+    # Computed values (#1851) and their Summary-widget groups (#2664).
+    "ComputedValueDefinition": "ComputedValueDefinition",
+    "ComputedValueLaneResult": "ComputedValueLaneResult",
+    "ComputedValueResult": "ComputedValueResult",
+    "ComputedValueGroupResult": "ComputedValueGroupResult",
     "CardRelation": "CardRelation",
     "CardTimelineEntry": "CardTimelineEntry",
     "Column": "Column",

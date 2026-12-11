@@ -16,7 +16,7 @@ Role boundary, which differs per action and is the whole point of the split:
 """
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from rest_framework import serializers as drf_serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -264,10 +264,12 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             # keeping orphans would resurrect them if a field of the same name
             # were recreated.
             # The delete also CASCADEs the computed values that read this
-            # field (#1851); read them first so each gets its own frame.
+            # field (#1851) or group by it (#2664); read them first so each
+            # gets its own frame.
             computed_rows = list(
-                ComputedValueDefinition.objects.filter(field_id=instance.pk)
-                .values_list("id", "uid")
+                ComputedValueDefinition.objects.filter(
+                    Q(field_id=instance.pk) | Q(group_field_id=instance.pk)
+                ).values_list("id", "uid")
             )
             instance.delete()
             # record_board_event, not a bare on_commit broadcast: it persists a

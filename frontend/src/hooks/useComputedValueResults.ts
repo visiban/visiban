@@ -121,7 +121,8 @@ export function useComputedValueResults(
       const current = () => seq === latest.current && key === keyRef.current;
       // The content each definition had when the read was made: the server answers for that, or newer.
       const content = new Map(JSON.parse(contentRef.current) as [number, string][]);
-      getComputedValueResults(boardId, filterRef.current ?? undefined)
+      // The band reads only swimlane values: a Summary widget never lands on a band (#2664).
+      getComputedValueResults(boardId, filterRef.current ?? undefined, "swimlane")
         .then((list) => {
           if (!current()) return;
           const byId = new Map(list.map((r) => [r.id, r]));

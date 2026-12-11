@@ -1,7 +1,7 @@
 // Computed value definitions and results (#1851). Its own module so board code
 // that mocks `api/boards` is unaffected.
 import client from "./client";
-import type { ComputedValueDefinition, ComputedValueResult } from "../types";
+import type { ComputedValueDefinition, ComputedValuePlacement, ComputedValueResult } from "../types";
 
 /** The writable fields of `ComputedValueDefinitionSerializer`. */
 export type ComputedValueInput = Pick<
@@ -47,12 +47,20 @@ export function computedValueFilterParams(
   return Math.min(shown.length, hidden.length) <= COMPUTED_VALUE_MAX_CARD_IDS ? params : null;
 }
 
-/** Omit `filter` when no board filter is on. An empty `cards` list means "nothing is shown". */
-export const getComputedValueResults = (boardId: number, filter?: ComputedValueFilterParams) => {
-  const params = !filter
+/**
+ * Omit `filter` when no board filter is on. An empty `cards` list means "nothing is shown".
+ * `placement` narrows the read to one placement's definitions (#2664); omitted reads every one.
+ */
+export const getComputedValueResults = (
+  boardId: number,
+  filter?: ComputedValueFilterParams,
+  placement?: ComputedValuePlacement,
+) => {
+  const filterParams = !filter
     ? undefined
     : "cards" in filter
       ? { cards: filter.cards.join(",") }
       : { hidden: filter.hidden.join(",") };
+  const params = placement ? { ...filterParams, placement } : filterParams;
   return client.get<ComputedValueResult[]>(`${base(boardId)}results/`, { params }).then((r) => r.data);
 };

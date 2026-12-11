@@ -24,7 +24,7 @@ const LABELS = ['Seats total', 'Average deal', 'Largest deal', 'Smallest deal', 
 const AGGREGATES = ['sum', 'average', 'max', 'min', 'sum', 'count', 'sum', 'sum'] as const
 const DEFINITIONS = LABELS.map((label, i) => ({
   id: i + 1, uid: `cv${i + 1}`, position: i, label, aggregate: AGGREGATES[i], field: AGGREGATES[i] === 'count' ? null : 5,
-  card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane',
+  card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
 }))
 
@@ -34,7 +34,7 @@ const LANES = Array.from({ length: 3 }, (_, i) => ({
 }))
 
 const RESULTS = DEFINITIONS.map((d, i) => ({
-  id: d.id, uid: d.uid, shown_only: true,
+  id: d.id, uid: d.uid, shown_only: true, group_by: 'swimlane' as const, groups: [],
   lanes: LANES.map((l) => ({ swimlane_id: l.id, value: 1234567 + i * 1111, cards: 1, without_number: 0 })),
 }))
 

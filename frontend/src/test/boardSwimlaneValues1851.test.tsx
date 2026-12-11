@@ -302,13 +302,13 @@ const seatsField = { id: 5, uid: 'cf5', name: 'Seats', field_type: 'number', num
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: 'Seats total', aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null,
-    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', position: id,
+    scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, position: id,
     ...overrides,
   } as ComputedValueDefinition
 }
 
 const lanes = (value: number | null): ComputedValueResult[] => [
-  { id: 1, uid: 'cv1', shown_only: false, lanes: [{ swimlane_id: 20, value, cards: 2, without_number: 0 }] },
+  { id: 1, uid: 'cv1', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value, cards: 2, without_number: 0 }] },
 ]
 
 const twoCards = () => makeBoard({
@@ -335,9 +335,29 @@ describe('BoardView — swimlane values (#1851)', () => {
     render(<BoardView />)
     await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
     expect(cv.list).toHaveBeenCalledWith(1)
-    expect(cv.results).toHaveBeenCalledWith(1, undefined)
+    expect(cv.results).toHaveBeenCalledWith(1, undefined, "swimlane")
     // Lane fields yield first: one band slot per visible value comes off K (never below two).
     expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '2')
+  })
+
+  it('never renders a Summary widget on a band (#2664)', async () => {
+    cv.list.mockResolvedValue([def(2, { label: 'By column', placement: 'summary', group_by: 'column' })])
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    await waitFor(() => expect(cv.list).toHaveBeenCalledWith(1))
+    expect(within(screen.getByTestId('lane-20')).queryByTestId('swimlane-value')).not.toBeInTheDocument()
+    // No band values: nothing to read, and no band slot given up.
+    expect(cv.results).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lane-20')).toHaveAttribute('data-band-slots', '2')
+  })
+
+  it('shows only the swimlane values when Summary widgets share the list (#2664)', async () => {
+    cv.list.mockResolvedValue([def(1), def(2, { label: 'By column', placement: 'summary', group_by: 'column' })])
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    render(<BoardView />)
+    await waitFor(() => expect(within(screen.getByTestId('lane-20')).getByTestId('swimlane-value')).toHaveTextContent('Seats total 870'))
+    expect(within(screen.getByTestId('lane-20')).getAllByTestId('swimlane-value')).toHaveLength(1)
+    expect(cv.results).toHaveBeenCalledWith(1, undefined, "swimlane")
   })
 
   describe('lane fields yield first on a wide board', () => {
@@ -451,7 +471,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     first.unmount()
     searchState.ids = new Set()
     render(<BoardView />)
-    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [] }))
+    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [] }, "swimlane"))
     await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
     expect(screen.queryByTestId('phone-lane-values')).toBeNull()
   })
@@ -469,7 +489,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     searchState.ids = new Set([1])
     mockBoardContextValue = makeContext({ board: twoCards() })
     const first = render(<BoardView />)
-    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [1] }))
+    await waitFor(() => expect(cv.results).toHaveBeenCalledWith(1, { cards: [1] }, "swimlane"))
     await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 870 of shown'))
     expect(screen.getAllByTestId('swimlane-values-filter-note')[0]).toHaveTextContent('Swimlane values now count shown cards only, marked “of shown”.')
     first.unmount()
@@ -501,7 +521,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     view.rerender(<BoardView />)
     await waitFor(() => expect(screen.getByTestId('swimlane-value-number')).toHaveTextContent('12'))
     expect(cv.results).toHaveBeenCalledTimes(1)
-    expect(cv.results).toHaveBeenCalledWith(1, { cards: [2] })
+    expect(cv.results).toHaveBeenCalledWith(1, { cards: [2] }, "swimlane")
     expect(screen.getByTestId('swimlane-value-number')).not.toHaveAttribute('data-changed')
     expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Seats total 12 of shown')
   })
@@ -510,7 +530,7 @@ describe('BoardView — swimlane values (#1851)', () => {
     cv.list.mockResolvedValue([def(1), def(2, { label: 'Largest', aggregate: 'max', filter_mode: 'whole_lane' })])
     cv.results.mockResolvedValue([
       ...lanes(870),
-      { id: 2, uid: 'cv2', shown_only: false, lanes: [{ swimlane_id: 20, value: 40, cards: 2, without_number: 0 }] },
+      { id: 2, uid: 'cv2', shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 20, value: 40, cards: 2, without_number: 0 }] },
     ])
     const cards = Array.from({ length: 2004 }, (_, i) => makeCard({ id: i + 1, uid: `c${i + 1}` }))
     searchState.ids = new Set(cards.slice(0, 1002).map((c) => c.id))
@@ -519,8 +539,8 @@ describe('BoardView — swimlane values (#1851)', () => {
     expect(await screen.findByTestId('swimlane-values-unfiltered')).toHaveTextContent('too many cards to count only the shown ones')
     await waitFor(() => expect(screen.getByTestId('swimlane-value')).toHaveTextContent('Largest 40 whole lane'))
     expect(screen.getAllByTestId('swimlane-value')).toHaveLength(1)
-    expect(cv.results).toHaveBeenCalledWith(1, undefined)
-    expect(cv.results).not.toHaveBeenCalledWith(1, expect.objectContaining({ cards: expect.anything() }))
+    expect(cv.results).toHaveBeenCalledWith(1, undefined, "swimlane")
+    expect(cv.results).not.toHaveBeenCalledWith(1, expect.objectContaining({ cards: expect.anything() }), "swimlane")
   })
 
   it('shows read-only members the same values', async () => {

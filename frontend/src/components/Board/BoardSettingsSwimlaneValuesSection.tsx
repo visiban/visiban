@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -73,7 +73,8 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
     setFocusTarget(null);
   }, [focusTarget, definitions]);
 
-  const list = definitions ?? [];
+  // Only the band's values: Summary widgets (#2664) share the list but neither show nor count here.
+  const list = useMemo(() => (definitions ?? []).filter((d) => d.placement === "swimlane"), [definitions]);
   const fields = board.custom_field_definitions ?? [];
   const drag = useSortableFieldDrag(list.map((d) => ({ id: d.id, name: d.label })), "value");
   const atLimit = list.length >= COMPUTED_VALUE_MAX_PER_BOARD;

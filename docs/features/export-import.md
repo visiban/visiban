@@ -35,7 +35,7 @@ This per-board export log is a data-exfiltration safeguard scoped to individual 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. If you leave **Labels** out of an import, a computed value scoped to a label is kept but counts no cards until an admin picks a label, and the import notice says so. CSV carries none. Field details: [Boards API](../api/boards.md#export-import).
+A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. Summary widgets (computed values grouped by swimlane, column or a dropdown field's choices) are carried too, with the dropdown field by name; a widget whose dropdown field is not in the file, or is not a dropdown there, is skipped and the import notice says so. A file from before widgets existed imports its values as swimlane values. An import may hold at most 8 swimlane values and 8 Summary widgets. If you leave **Labels** out of an import, a computed value scoped to a label is kept but counts no cards until an admin picks a label, and the import notice says so. CSV carries none. Field details: [Boards API](../api/boards.md#export-import).
 
 #### Board settings in a JSON export
 

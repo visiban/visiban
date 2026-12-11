@@ -85,7 +85,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 | `POST /` | Add one (admin). `400` with "This board has 8 of 8 swimlane values…" at the cap |
 | `GET /{id}/`, `PATCH /{id}/`, `PUT /{id}/`, `DELETE /{id}/` | Read, change (admin) or remove (admin) one |
 | `POST /reorder/` | `{"order": [<id>, ...]}` (admin). Ids the body leaves out keep their order after the listed ones |
-| `GET /results/` | Every definition's value for every swimlane |
+| `GET /results/` | Every definition's value for every swimlane, and its `groups` (#2664) |
 
 `GET /results/` returns one entry per definition:
 

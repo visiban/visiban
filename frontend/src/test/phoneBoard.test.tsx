@@ -1034,9 +1034,9 @@ describe('PhoneBoard — swimlane values (#1851)', () => {
   const computedValues = {
     definitions: [1, 2, 3].map((id) => ({
       id, uid: `cv${id}`, label: `Value ${id}`, aggregate: 'count' as const, field: null, card_scope: 'all' as const, scope_label: null,
-      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, position: id,
+      scope_column_ids: [], filter_mode: 'follow' as const, placement: 'swimlane' as const, group_by: 'swimlane' as const, group_field: null, position: id,
     })) as unknown as import('../types').ComputedValueDefinition[],
-    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, lanes: [{ swimlane_id: 1, value: id, cards: id, without_number: 0 }, { swimlane_id: 2, value: id * 2, cards: id, without_number: 0 }] }])),
+    results: new Map([1, 2, 3].map((id) => [id, { id, uid: `cv${id}`, shown_only: false, group_by: 'swimlane' as const, groups: [], lanes: [{ swimlane_id: 1, value: id, cards: id, without_number: 0 }, { swimlane_id: 2, value: id * 2, cards: id, without_number: 0 }] }])),
     filterActive: false,
     changed: new Set<string>(),
     fields: [],

@@ -47,12 +47,45 @@ class ListComputedValuesTests(TestCase):
         client.force_authenticate(self.owner)
         base = f"/api/v1/boards/{self.board.pk}/computed-values/"
         definition = client.get(base).json()[0]
-        lanes = client.get(f"{base}results/").json()[0]["lanes"]
+        rest = client.get(f"{base}results/").json()[0]
 
         result = self.call(self.owner, self.board.pk)
 
-        self.assertEqual(result, [{**definition, "lanes": lanes}])
+        self.assertEqual(
+            result, [{**definition, "lanes": rest["lanes"], "groups": rest["groups"]}]
+        )
         self.assertEqual(result[0]["lanes"][0]["value"], 12)
+
+    def test_summary_widget_groups_match_rest(self):
+        # #2664: a Summary widget grouped by a dropdown field carries the same
+        # group_by, group_field and groups as REST.
+        stage = CustomFieldDefinition.objects.create(
+            board=self.board, name="Stage", field_type="dropdown", position=1,
+            choices_json=["Won", "Lost"],
+        )
+        card = Card.objects.filter(board=self.board).first()
+        CustomFieldValue.objects.create(card=card, field_definition=stage, value="Won")
+        ComputedValueDefinition.objects.create(
+            board=self.board, label="By stage", aggregate="count", position=1,
+            placement="summary", group_by="field", group_field=stage,
+        )
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        base = f"/api/v1/boards/{self.board.pk}/computed-values/"
+        definitions = client.get(base).json()
+        rest = client.get(f"{base}results/").json()
+
+        result = self.call(self.owner, self.board.pk)
+
+        self.assertEqual(result, [
+            {**d, "lanes": r["lanes"], "groups": r["groups"]} for d, r in zip(definitions, rest)
+        ])
+        widget = result[1]
+        self.assertEqual((widget["group_by"], widget["group_field"]), ("field", stage.pk))
+        self.assertEqual(
+            [(g["kind"], g["choice"], g["cards"]) for g in widget["groups"]],
+            [("choice", "Won", 1), ("choice", "Lost", 0), ("none", None, 1)],
+        )
 
     def test_every_board_role_may_read(self):
         for role in ("admin", "member", "collaborator", "viewer"):

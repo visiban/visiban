@@ -578,7 +578,7 @@ The board's [computed values](../features/computed-values.md) with their numbers
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array in band order, at most 8 entries and `[]` when the board has none. Each entry is the [REST definition object](boards.md#computed-values-since-13) (`{id, uid, position, label, aggregate, field, card_scope, scope_label, scope_column_ids, filter_mode, placement, created_at, updated_at}`) plus `lanes`: one `{swimlane_id, value, cards, without_number}` per swimlane, as `GET /boards/{id}/computed-values/results/` returns them.
+**Returns:** an array in position order, at most 8 entries per placement and `[]` when the board has none. Each entry is the [REST definition object](boards.md#computed-values-since-13) (`{id, uid, position, label, aggregate, field, card_scope, scope_label, scope_column_ids, filter_mode, placement, group_by, group_field, created_at, updated_at}`) plus `lanes`: one `{swimlane_id, value, cards, without_number}` per swimlane, and *(since #2664)* `groups`: one `{kind, id, choice, value, cards, without_number}` per group of the definition's `group_by`, both as `GET /boards/{id}/computed-values/results/` returns them. `placement` is `"swimlane"` or `"summary"` (a Summary widget). Added in 1.3; follows the 1.0+ compatibility rules from 1.3.0 GA.
 
 There is no filter argument: every definition counts every unarchived card in its scope, whatever its `filter_mode`. `value` is `null` when no card in scope has a number (a count is never `null`). `field`, `scope_label` and `scope_column_ids` are integer ids; use `label` to name a value, and `list_swimlanes` / `list_columns` to name the lanes and columns.
 

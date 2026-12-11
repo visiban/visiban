@@ -24,13 +24,13 @@ const deal = { id: 6, name: "Deal", field_type: "number", number_prefix: "$", nu
 function def(id: number, overrides: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition {
   return {
     id, uid: `cv${id}`, label: `Value ${id}`, aggregate: "sum", field: 5, card_scope: "all", scope_label: null,
-    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", position: id,
+    scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null, position: id,
     ...overrides,
   } as ComputedValueDefinition;
 }
 
 function result(id: number, value: number | null, laneId = 20, withoutNumber = 0): ComputedValueResult {
-  return { id, uid: `cv${id}`, shown_only: false, lanes: [{ swimlane_id: laneId, value, cards: 3, without_number: withoutNumber }] };
+  return { id, uid: `cv${id}`, shown_only: false, group_by: "swimlane" as const, groups: [], lanes: [{ swimlane_id: laneId, value, cards: 3, without_number: withoutNumber }] };
 }
 
 function values(defs: ComputedValueDefinition[], results: ComputedValueResult[] | null, extra: Partial<BandComputedValues> = {}): BandComputedValues {
@@ -169,7 +169,7 @@ describe("useComputedValueResults (#1851)", () => {
     rerender({ t: 2 });
     await waitFor(() => expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5));
     expect(getResults).toHaveBeenCalledTimes(1);
-    expect(getResults).toHaveBeenCalledWith(1, undefined);
+    expect(getResults).toHaveBeenCalledWith(1, undefined, "swimlane");
   });
 
   it("never lets an older response overwrite a newer one", async () => {
@@ -205,7 +205,7 @@ describe("useComputedValueResults (#1851)", () => {
     getResults.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
     rerender({ f: { cards: [7] } });
     expect(hook.current.results).toBeNull();
-    await waitFor(() => expect(getResults).toHaveBeenLastCalledWith(1, { cards: [7] }));
+    await waitFor(() => expect(getResults).toHaveBeenLastCalledWith(1, { cards: [7] }, "swimlane"));
     await act(async () => { resolve([result(1, 2)]); });
     expect(hook.current.results?.get(1)?.lanes[0].value).toBe(2);
     // A filter change is not a live change: no underline.
@@ -215,7 +215,7 @@ describe("useComputedValueResults (#1851)", () => {
   it("reads unfiltered numbers when the filtered read is impossible", async () => {
     getResults.mockResolvedValue([]);
     renderHook(() => useComputedValueResults(1, DEFS, null, "", 0));
-    await waitFor(() => expect(getResults).toHaveBeenCalledWith(1, undefined));
+    await waitFor(() => expect(getResults).toHaveBeenCalledWith(1, undefined, "swimlane"));
   });
 
   it("reports a failure and reads again on retry", async () => {
@@ -238,7 +238,7 @@ describe("useComputedValueResults (#1851)", () => {
     // A card created under the same filter: a new id list, the same criteria.
     rerender({ f: { cards: [7, 8] } });
     expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5);
-    await waitFor(() => expect(getResults).toHaveBeenLastCalledWith(1, { cards: [7, 8] }));
+    await waitFor(() => expect(getResults).toHaveBeenLastCalledWith(1, { cards: [7, 8] }, "swimlane"));
     expect(hook.current.results?.get(1)?.lanes[0].value).toBe(5);
     await act(async () => { resolve([result(1, 9)]); });
     expect(hook.current.results?.get(1)?.lanes[0].value).toBe(9);

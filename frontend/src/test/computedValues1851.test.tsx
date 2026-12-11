@@ -38,7 +38,7 @@ const board = {
 
 const def = (id: number, label: string, extra: Partial<ComputedValueDefinition> = {}): ComputedValueDefinition => ({
   id, uid: `uid${id}`, position: id - 1, label, aggregate: "sum", field: 5, card_scope: "all",
-  scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "swimlane",
+  scope_label: null, scope_column_ids: [], filter_mode: "follow", placement: "swimlane", group_by: "swimlane", group_field: null,
   created_at: "", updated_at: "", ...extra,
 });
 
@@ -134,7 +134,12 @@ describe("computed value API", () => {
     await api.getComputedValueResults(7);
     await api.getComputedValueResults(7, { cards: [1, 2] });
     await api.getComputedValueResults(7, { hidden: [3] });
-    expect(get.mock.calls.map((c) => c[1])).toEqual([{ params: undefined }, { params: { cards: "1,2" } }, { params: { hidden: "3" } }]);
+    await api.getComputedValueResults(7, undefined, "swimlane");
+    await api.getComputedValueResults(7, { cards: [1] }, "summary");
+    expect(get.mock.calls.map((c) => c[1])).toEqual([
+      { params: undefined }, { params: { cards: "1,2" } }, { params: { hidden: "3" } },
+      { params: { placement: "swimlane" } }, { params: { cards: "1", placement: "summary" } },
+    ]);
     await api.updateComputedValue(7, 2, { label: "a" });
     expect(patch).toHaveBeenCalledWith("/api/v1/boards/7/computed-values/2/", { label: "a" });
   });
@@ -191,6 +196,15 @@ describe("Swimlane values section", () => {
     expect(screen.getByRole("note")).toHaveTextContent("Only board admins can change swimlane values.");
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("neither lists nor counts Summary widgets (#2664)", () => {
+    const summary = Array.from({ length: 8 }, (_, i) => def(10 + i, `W${i}`, { placement: "summary", group_by: "column" }));
+    render(<Harness initial={[...three, ...summary]} />);
+    expect(screen.getByTestId("computed-value-count")).toHaveTextContent("3 of 8");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText("W0")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add value" })).not.toBeDisabled();
   });
 
   it("disables Add at the limit and says why", () => {
