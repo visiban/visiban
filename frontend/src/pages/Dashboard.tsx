@@ -324,7 +324,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     const group = b.group_name ?? null;
     return (
       <ListRow key={b.id} as="li" interactive>
-        <div className="flex items-center gap-2 min-w-0">
+        {/* ListRow is itself a flex row: without flex-1 this one is only as wide as its text. */}
+        <div className="flex items-center gap-2 min-w-0 sm:flex-1">
           {/* The star is a row control on desktop; on phones it moves into the ⋯ menu. */}
           <button
             type="button"
@@ -355,10 +356,14 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             )}
             {cue && <span className="block text-xs text-warning-on-tint">{cue.text}</span>}
           </button>
-          <SignalsText board={b} className="max-sm:hidden shrink-0 text-xs" />
-          {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec). */}
-          <StageBar board={b} className="max-sm:hidden shrink-0 w-32" />
-          <div className="flex flex-col items-end gap-1 shrink-0">
+          {/* Fixed widths from sm up, so these columns line up between rows (#3024). */}
+          <SignalsText board={b} className="max-sm:hidden shrink-0 w-[150px] text-right text-xs" />
+          {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec).
+              The wrapper holds the column when a board has no stage bar. */}
+          <div className="max-sm:hidden shrink-0 w-32">
+            <StageBar board={b} />
+          </div>
+          <div className="flex flex-col items-end gap-1 shrink-0 sm:w-36 sm:whitespace-nowrap">
             <BoardStatusPill board={b} />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>

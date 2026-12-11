@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/test'
+import { BOARD_LIST_ITEM } from './fixtures/board'
 import { routeAuth } from './helpers'
 
 // #3024: Home's create actions, ⌘K to their dialogs, and the empty live regions.
@@ -55,4 +56,43 @@ test('the header controls fit a 320px phone with Import still there', async ({ p
     .filter(({ box }) => box.width > 0 && (box.left < -0.5 || box.right > window.innerWidth + 0.5))
     .map(({ name }) => name))
   expect(outside).toEqual([])
+})
+
+test('All boards columns line up between rows, with or without a stage bar', async ({ page }) => {
+  const boards = [
+    {
+      ...BOARD_LIST_ITEM, id: 1, name: 'Short', updated_at: new Date().toISOString(),
+      stage_counts: [{ uid: 'a', name: 'To do', color: '#3b82f6', card_count: 3 }],
+    },
+    {
+      ...BOARD_LIST_ITEM, id: 2, name: 'A much longer board name', description: 'A long description. '.repeat(20),
+      updated_at: '2025-09-28T12:00:00Z', stage_counts: [],
+    },
+  ]
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: boards.length, results: boards }) }),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const rows = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More actions for / }) })
+  await expect(rows).toHaveCount(2)
+  const columns = await rows.evaluateAll((items) => items.map((row) => {
+    const updated = Array.from(row.querySelectorAll('span')).find((el) => el.textContent?.startsWith('Updated '))!
+    const signals = Array.from(row.querySelectorAll('span')).find((el) => /stale/i.test(el.textContent ?? ''))!
+    return {
+      signalsRight: signals.getBoundingClientRect().right,
+      statusRight: updated.parentElement!.getBoundingClientRect().right,
+      statusLeft: updated.parentElement!.getBoundingClientRect().left,
+      // One line of text-xs, and it stays inside its column.
+      updatedHeight: updated.getBoundingClientRect().height,
+      overflow: updated.getBoundingClientRect().width - updated.parentElement!.getBoundingClientRect().width,
+    }
+  }))
+  expect(columns[1].signalsRight).toBeCloseTo(columns[0].signalsRight, 0)
+  expect(columns[1].statusLeft).toBeCloseTo(columns[0].statusLeft, 0)
+  expect(columns[1].statusRight).toBeCloseTo(columns[0].statusRight, 0)
+  for (const c of columns) {
+    expect(c.updatedHeight).toBeLessThan(20)
+    expect(c.overflow).toBeLessThanOrEqual(0)
+  }
 })
