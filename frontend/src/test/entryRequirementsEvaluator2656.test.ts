@@ -129,6 +129,16 @@ describe('helpers', () => {
     expect(conditionMet({ operator: 'min_count', operand: '1', value: null })).toBe(false)
   })
 
+  it('compares exactly above 2^53, as the server\'s Decimal does (#3016)', () => {
+    // Both strings are the same float: 9007199254740992.
+    const low = '9007199254740992'
+    const high = '9007199254740993'
+    expect(conditionMet({ operator: 'gt', operand: low, value: high })).toBe(true)
+    expect(conditionMet({ operator: 'gte', operand: high, value: low })).toBe(false)
+    expect(conditionMet({ operator: 'lt', operand: high, value: low })).toBe(true)
+    expect(conditionMet({ operator: 'lte', operand: low, value: high })).toBe(false)
+  })
+
   it('isForwardMove: only into a column further right', () => {
     const cols = [{ id: 1, position: 0 }, { id: 2, position: 1 }]
     expect(isForwardMove(cols, 1, cols[1])).toBe(true)
