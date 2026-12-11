@@ -9,7 +9,7 @@ import type { ChartPanelView, ChartTableColumn } from "../../Common/Chart";
 import CumulativeFlowChart from "./CumulativeFlowChart";
 import CycleTimeChart from "./CycleTimeChart";
 import {
-  ageMarkColor, ageMarkLabel, bandKey, bandName, cumulativeFlowSummary, cycleTimeSummary, excludedNote, formatDate, formatDays,
+  ageMarkColor, ageMarkLabel, bandKey, bandName, cumulativeFlowSampledNote, cumulativeFlowSummary, cycleTimeSummary, excludedNote, formatDate, formatDays,
   sampledNote, sparseNote, throughputSummary, wipAgeSummary,
 } from "./flowFormat";
 import { colorOfGroup, groupNamesOf } from "./breakdown";
@@ -233,7 +233,7 @@ export const CumulativeFlowPanel = memo(function CumulativeFlowPanel({
       help="analytics.cumulative-flow"
       summary={cumulativeFlowSummary(data)}
       definition={`Cumulative flow: ${data.definition}`}
-      notes={compact([data.bottleneck_column_uid ? "The hatched band is the bottleneck." : null])}
+      notes={compact([data.bottleneck_column_uid ? "The hatched band is the bottleneck." : null, cumulativeFlowSampledNote(data)])}
       testId="flow-cumulative"
       table={<ChartTable label="Cards per column per day" columns={columns} rows={data.days} rowKey={(day) => day.date} />}
     >

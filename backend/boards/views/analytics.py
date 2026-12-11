@@ -1424,6 +1424,13 @@ _CUMULATIVE_FLOW_RESPONSE = inline_serializer(
             },
         ),
         "bottleneck_column_uid": serializers.CharField(allow_null=True),
+        "sampled": serializers.BooleanField(
+            required=False,
+            help_text="Only in the Overview with `limit` (#2873): true when `days` was thinned to keep the response under 1 MiB.",
+        ),
+        "days_total": serializers.IntegerField(
+            required=False, help_text="Only with `sampled` (#2873): the whole days before the thinning; every other figure counts all of them.",
+        ),
         "completed": serializers.IntegerField(
             help_text="First completions after the first day, up to the end of the last (#2307).",
         ),
@@ -1874,16 +1881,23 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # ASCII characters) a row is a few hundred bytes and nothing is cut.
 # The margin covers the section keys and braces of the outer object and the ~1.3 KB a CI run
 # measured above a local one (#2848).
-# What it does NOT hold: a board whose aggregate sections alone pass 1 MiB (hundreds of columns
-# over a year). Those sections grow with columns x days, not with card content, and are not cut;
-# when they alone fill the budget the card lists are left as ``limit`` cut them, not emptied.
-# Tracked in #2873 (needs a trim, or an owner decision raising the budget).
+# The one aggregate section that grows with columns x days is ``cumulative_flow.days`` (one count
+# per column per day, up to 366 days). When the sections do not fit, ``_thin_cumulative_flow``
+# first keeps fewer, evenly spaced days (always the first and last, so the chart's start and end,
+# the bottleneck and every ``columns`` figure, computed before the cut, still agree), and says so
+# with ``sampled: true`` and ``days_total`` on ``cumulative_flow`` (#2873). It leaves the card
+# lists at least ``_OVERVIEW_LIST_RESERVE`` bytes, and takes the rest of the room.
+# What it still does NOT hold: a board whose COLUMNS alone pass 1 MiB (``columns`` of the
+# three aggregate sections, ~1 KB per column with its two-day cumulative flow). Nothing caps a
+# board's column count, and no field of a column can be dropped without removing a response field;
+# when the columns alone fill the budget, the lists are left as ``limit`` cut them, not emptied.
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
 # Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
 # added, removed or retyped; every count and percentile is still computed before the cut.
 OVERVIEW_BYTE_BUDGET = 1024 * 1024
 _OVERVIEW_BYTE_MARGIN = 16 * 1024
+_OVERVIEW_LIST_RESERVE = 256 * 1024
 _OVERVIEW_SECTION_SHARES = {"wip_age": 0.40, "cycle_time": 0.25, "throughput": 0.20, "attention": 0.15}
 
 
@@ -1948,12 +1962,40 @@ def _downsampled(samples, n):
     return flow_metrics.downsample(samples, n)[0] if n else []
 
 
+def _thin_cumulative_flow(sections, media_type=None):
+    """Keep fewer, evenly spaced days of ``cumulative_flow`` when the Overview cannot fit (#2873).
+
+    The days section is columns x days, so it is what a wide, long board overflows with. The days
+    kept always include the first and last, never fewer than two. ``columns``, ``bottleneck_column_uid``
+    and ``completed`` were computed from every day, so they do not change; the section gains
+    ``sampled: true`` and ``days_total`` (additive, present only when days were dropped). The card
+    lists keep at least ``_OVERVIEW_LIST_RESERVE`` bytes (or what they use, when less).
+    """
+    cfd = sections["cumulative_flow"]
+    days = cfd["days"]
+    if len(days) <= 2:
+        return
+    others = sum(_json_bytes(sections[name], media_type) for name in ("dwell", "blocked"))
+    lists = sum(_json_bytes(sections[name], media_type) for name in _OVERVIEW_SECTION_SHARES)
+    budget = OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - others - min(lists, _OVERVIEW_LIST_RESERVE)
+    last = len(days) - 1
+
+    def apply(n):
+        keep = max(n, 2)
+        cfd["days"] = [days[round(i * last / (keep - 1))] for i in range(keep)]
+
+    if _fit_rows(cfd, budget, len(days), apply, media_type):
+        cfd["sampled"] = True
+        cfd["days_total"] = len(days)
+
+
 def _fit_overview_sections(sections, flow, media_type=None):
     """Cut the Overview's four per-card lists to their byte budgets (#2854), see the comment above.
 
     ``sections`` is the Overview built with an integer ``limit``, so every list already carries its
     ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
     """
+    _thin_cumulative_flow(sections, media_type)
     fixed = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked"))
     if fixed >= OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
         # The uncut sections alone fill the budget, so no cut can hold it: keep the lists as the
