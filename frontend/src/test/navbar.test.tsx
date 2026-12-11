@@ -249,6 +249,8 @@ describe('Navbar — global search entry (#852 / #869)', () => {
     expect(btn.className).toMatch(/h-\[38px\]/)
     expect(btn.className).toMatch(/max-sm:w-11/)
     expect(btn.className).toMatch(/max-sm:h-11/)
+    // The flexing wrapper keeps room for the 44px field on touch screens (#3040).
+    expect(btn.parentElement).toHaveClass('[@media(pointer:coarse)]:min-w-12')
   })
 
   it('clicking the button dispatches visiban:open-palette', async () => {

@@ -21,7 +21,7 @@ interface Props {
   onLogout: () => void;
 }
 
-const ITEM = `w-full flex items-center gap-2.5 text-left px-3 min-h-10 max-sm:min-h-11 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:bg-surface-hover focus:text-fg ${MENU_ITEM_FOCUS_RING}`;
+const ITEM = `w-full flex items-center gap-2.5 text-left px-3 min-h-10 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:bg-surface-hover focus:text-fg ${MENU_ITEM_FOCUS_RING}`;
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
   { value: "dark", label: "Dark", icon: <MoonIcon /> },
@@ -127,7 +127,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${avatarVisibleText(user) ? `${avatarVisibleText(user)}, ` : ""}Account menu for ${displayName}`}
-        className="flex items-center justify-center rounded-full p-0.5 max-sm:min-h-11 max-sm:min-w-11 transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="flex items-center justify-center rounded-full p-0.5 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >
         <Avatar user={user} size="trigger" />
       </button>
@@ -184,7 +184,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
             <ExternalIcon className="w-3.5 h-3.5 text-fg-tertiary" />
           </a>
 
-          <div role="group" aria-label="Theme" className="flex items-center gap-2 px-3 min-h-10 max-sm:min-h-11">
+          <div role="group" aria-label="Theme" className="flex items-center gap-2 px-3 min-h-10 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
             <span aria-hidden="true" className="flex-1 text-sm text-fg-secondary">Theme</span>
             {THEME_OPTIONS.map((t, ti) => (
               <button
@@ -196,7 +196,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
                 aria-label={t.label}
                 title={t.label}
                 onClick={() => setPreference(t.value)}
-                className={`inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-md transition ${MENU_ITEM_FOCUS_RING} ${
+                className={`inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded-md transition ${MENU_ITEM_FOCUS_RING} ${
                   preference === t.value
                     ? "bg-surface-active text-fg ring-1 ring-inset ring-line-emphasis"
                     : "text-fg-tertiary hover:bg-surface-hover hover:text-fg"

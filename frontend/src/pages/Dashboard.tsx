@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
@@ -27,12 +27,12 @@ import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
 import { isImeComposing } from "../utils/imeComposition";
 import { publishPageActions } from "../utils/pageActions";
-import { useIsStackedRail } from "../hooks/useIsPhoneViewport";
+import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
 import {
   EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
-  SIDE_LIST_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
+  SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
 } from "../components/Dashboard/homeModel";
 
 interface Props {
@@ -47,8 +47,8 @@ interface Props {
  * "Show all N" / "Show fewer" under a capped side list (#2487). Rendered only when the list is
  * longer than the cap. The toggle stays mounted in both states, so focus never drops.
  */
-function SideListToggle({ total, expanded, onToggle, controls, headingId }: { total: number; expanded: boolean; onToggle: () => void; controls: string; headingId: string }) {
-  if (total <= SIDE_LIST_CAP) return null;
+function SideListToggle({ total, expanded, onToggle, controls, headingId, cap = SIDE_LIST_CAP }: { total: number; expanded: boolean; onToggle: () => void; controls: string; headingId: string; cap?: number }) {
+  if (total <= cap) return null;
   // The section heading is the description, so the two toggles are told apart ("Show all 7", Groups).
   return (
     <Button variant="quiet" className="mt-2 w-full" aria-expanded={expanded} aria-controls={controls} aria-describedby={headingId} onClick={onToggle}>
@@ -79,7 +79,8 @@ function SignalsText({ board, className = "" }: { board: Board; className?: stri
   }
   return (
     <span className={`text-fg-secondary tabular-nums ${className}`}>
-      {s.stale} stale<span aria-hidden="true"> · </span><span className="sr-only">, </span>{s.blocked} blocked
+      {/* Each count wraps whole, so a narrow phone breaks between them, never inside one. */}
+      <span className="whitespace-nowrap">{s.stale} stale</span><span aria-hidden="true"> · </span><span className="sr-only">, </span><span className="whitespace-nowrap">{s.blocked} blocked</span>
     </span>
   );
 }
@@ -126,7 +127,14 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   // confirms (#2204 class): the opener unmounts, so focus must not fall to <body>.
   const allBoardsRef = useRef<HTMLElement>(null);
   // Below lg the Groups card sits under every board, so New group moves to the page heading (#3024).
+  // Needs attention also moves above All boards there (#3040).
   const stackedRail = useIsStackedRail();
+  // Phone rows carry the stale and blocked text on their second line, desktop rows in a column (#3040).
+  const isPhone = useIsPhoneViewport();
+  const attentionCap = stackedRail ? STACKED_ATTENTION_CAP : SIDE_LIST_CAP;
+  // Which Needs attention control has focus, as a selector. A removed node fires no React blur, so
+  // this survives the section moving between columns.
+  const attentionFocusRef = useRef<string | null>(null);
   // Takes focus when the Groups empty state, and the button that opened the dialog, are gone (#3024).
   const newGroupButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -184,6 +192,17 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       focusAnchor()?.focus();
     }
   });
+
+  // Crossing lg (a tablet rotating) remounts Needs attention in the other column: put focus back on
+  // the same row, else on its toggle (the shorter cap can drop the row), never leave it on <body>.
+  useLayoutEffect(() => {
+    const selector = attentionFocusRef.current;
+    if (!selector) return;
+    const target = document.querySelector<HTMLElement>(selector)
+      ?? document.querySelector<HTMLElement>('[aria-controls="home-attention-list"]')
+      ?? focusAnchor();
+    target?.focus();
+  }, [stackedRail]);
 
   const handleRetry = () => {
     if (retrying) return;
@@ -337,7 +356,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             aria-disabled={demoMode ? true : undefined}
             title={demoMode ? DEMO_STAR_REASON : undefined}
             onClick={() => { if (!demoMode) void handleToggleStar(b); }}
-            className={`${demoMode ? "opacity-40 cursor-not-allowed " : ""}max-sm:hidden shrink-0 h-9 w-9 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${demoMode ? "opacity-40 cursor-not-allowed " : ""}max-sm:hidden shrink-0 h-9 w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
           >
             <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 20 20" fill={b.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5">
               <path d="M10 2.5l2.3 4.7 5.2.8-3.8 3.6.9 5.1L10 14.2l-4.6 2.5.9-5.1L2.5 8l5.2-.8L10 2.5z" strokeLinejoin="round" />
@@ -346,9 +365,10 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           <button
             type="button"
             onClick={() => navigate(`/boards/${b.id}`)}
-            className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="group/name flex-1 min-w-0 text-left rounded px-1 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <span className="block break-words text-sm font-medium text-fg">{b.name}</span>
+            {isPhone && <SignalsText board={b} className="block text-xs" />}
             {group && <span className="block break-words text-xs text-fg-tertiary">{group}</span>}
             {/* One line where hover can show the rest (title) and keyboard focus unclamps it;
                 a touch screen has neither, so there it wraps (#3024, #2747). */}
@@ -361,8 +381,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </button>
           {/* Fixed widths from xl up, so these columns line up between rows (#3024). Below xl they
               keep their natural widths: fixed ones squeeze the name to a few characters. */}
-          <SignalsText board={b} className="max-sm:hidden shrink-0 xl:w-[150px] xl:text-right text-xs" />
-          {/* Desktop only: phone rows show name, status and updated time (#2474 phone spec).
+          {!isPhone && <SignalsText board={b} className="shrink-0 xl:w-[150px] xl:text-right text-xs" />}
+          {/* The stage bar is desktop only; phone rows show the counts under the name (#3040).
               From xl the wrapper holds the column when a board has no stage bar. */}
           <div className="max-sm:hidden max-xl:empty:hidden shrink-0 xl:w-32">
             <StageBar board={b} className="w-32" />
@@ -373,7 +393,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
           <OverflowMenu
             ariaLabel={`More actions for ${b.name}`}
-            triggerClassName="shrink-0 h-9 w-9 max-sm:h-11 max-sm:w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            triggerClassName="shrink-0 h-9 w-9 max-sm:h-11 max-sm:w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             items={[
               { id: "star", label: b.is_starred ? "Unstar" : "Star", onSelect: () => { if (!demoMode) void handleToggleStar(b); }, ...(demoMode ? { disabled: true, disabledReason: DEMO_STAR_REASON } : {}) },
               { id: "move", label: "Move to group", onSelect: () => setMovingBoard(b) },
@@ -434,6 +454,43 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     />
   );
 
+  // One section, two places: the side column from lg, above All boards below it (#3040). A move in
+  // the DOM, not CSS `order`, so reading and focus order match what is on screen.
+  const attentionSection = isLoaded && !loadFailed && attention.length > 0 && (
+    <section
+      aria-labelledby="home-attention-heading"
+      className="bg-surface border border-line rounded-[10px] p-[18px] "
+      onFocus={(e) => {
+        const key = e.target.getAttribute("data-attention-key");
+        attentionFocusRef.current = key ? `[data-attention-key="${key}"]` : '[aria-controls="home-attention-list"]';
+      }}
+      onBlur={() => { attentionFocusRef.current = null; }}
+    >
+      <CardHeading as="h2" id="home-attention-heading">Needs attention</CardHeading>
+      <p className="mt-1 text-xs text-fg-secondary">Boards and subgroups with stale or blocked cards, or overdue for review, worst first</p>
+      <ul id="home-attention-list" className="mt-3 flex flex-col gap-1">
+        {capSideList(attention, showAllAttention, attentionCap).map((a) => (
+          <li key={`${a.kind}-${a.id}`}>
+            <button
+              type="button"
+              data-attention-key={`${a.kind}-${a.id}`}
+              onClick={() => navigate(a.kind === "board" ? `/boards/${a.id}` : `/groups/${a.id}`)}
+              className="w-full flex items-start gap-2 text-left rounded-lg px-2 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              {/* Severity, not health status: decorative, the meta line carries the words. */}
+              <span aria-hidden="true" data-severity={a.severity} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "danger" ? "bg-danger" : "bg-warning"}`} />
+              <span className="min-w-0">
+                <span className="block break-words text-sm font-medium text-fg">{a.name}</span>
+                <span className="block break-words text-xs text-fg-secondary">{a.meta}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <SideListToggle cap={attentionCap} total={attention.length} expanded={showAllAttention} onToggle={() => setShowAllAttention((v) => !v)} controls="home-attention-list" headingId="home-attention-heading" />
+    </section>
+  );
+
   const aside = isEmpty ? undefined : (
     <>
       <section aria-labelledby="home-groups-heading" className="bg-surface border border-line rounded-[10px] p-[18px] ">
@@ -486,31 +543,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
         )}
       </section>
 
-      {isLoaded && !loadFailed && attention.length > 0 && (
-        <section aria-labelledby="home-attention-heading" className="bg-surface border border-line rounded-[10px] p-[18px] ">
-          <CardHeading as="h2" id="home-attention-heading">Needs attention</CardHeading>
-          <p className="mt-1 text-xs text-fg-secondary">Boards and subgroups with stale or blocked cards, or overdue for review, worst first</p>
-          <ul id="home-attention-list" className="mt-3 flex flex-col gap-1">
-            {capSideList(attention, showAllAttention).map((a) => (
-              <li key={`${a.kind}-${a.id}`}>
-                <button
-                  type="button"
-                  onClick={() => navigate(a.kind === "board" ? `/boards/${a.id}` : `/groups/${a.id}`)}
-                  className="w-full flex items-start gap-2 text-left rounded-lg px-2 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {/* Severity, not health status: decorative, the meta line carries the words. */}
-                  <span aria-hidden="true" data-severity={a.severity} className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "danger" ? "bg-danger" : "bg-warning"}`} />
-                  <span className="min-w-0">
-                    <span className="block break-words text-sm font-medium text-fg">{a.name}</span>
-                    <span className="block break-words text-xs text-fg-secondary">{a.meta}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <SideListToggle total={attention.length} expanded={showAllAttention} onToggle={() => setShowAllAttention((v) => !v)} controls="home-attention-list" headingId="home-attention-heading" />
-        </section>
-      )}
+      {!stackedRail && attentionSection}
     </>
   );
 
@@ -598,6 +631,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             </section>
           )}
 
+          {stackedRail && attentionSection}
+
           {isLoaded && !isEmpty && (
             <section ref={allBoardsRef} tabIndex={-1} aria-labelledby="home-boards-heading" className="focus:outline-none">
               <CardHeading as="h2" id="home-boards-heading">All boards</CardHeading>
@@ -624,7 +659,15 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                     {EMPTY_COPY[filter]}
                   </p>
                 ) : (
-                  <ListWell as="ul">{visibleBoards.map((visibleBoard) => renderBoardRow(visibleBoard))}</ListWell>
+                  <>
+                    <ListWell as="ul">{visibleBoards.map((visibleBoard) => renderBoardRow(visibleBoard))}</ListWell>
+                    {/* The "no data" title needs hover: phones and touch screens get the reason in text (#3040). */}
+                    {visibleBoards.some((b) => !boardSignals(b)) && (
+                      <p className="mt-2 text-xs text-fg-tertiary hidden max-sm:block [@media(pointer:coarse)]:block">
+                        Stale, blocked: no data means auto health is off. Turn it on in Board settings.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             </section>

@@ -120,6 +120,20 @@ describe("status pills", () => {
   });
 });
 
+describe("touch hit area (#3040)", () => {
+  const coarse = (c: string) => `[@media(pointer:coarse)]:${c}`;
+  it.each(["md", "lg"] as const)("%s buttons are at least 44px on a coarse pointer, without a fixed height", (size) => {
+    const text = buttonClasses("primary", { size }).split(" ");
+    expect(text).toContain(coarse("min-h-11"));
+    expect(text).not.toContain(coarse("h-11"));
+    expect(buttonClasses("icon", { size }).split(" ")).toEqual(expect.arrayContaining([coarse("min-h-11"), coarse("min-w-11")]));
+  });
+
+  it("keeps the 48px phone size of lg", () => {
+    expect(buttonClasses("primary", { size: "lg" }).split(" ")).toContain("max-sm:h-12");
+  });
+});
+
 describe("FilterPill", () => {
   it("marks the selected pill with tint, border, weight and aria-pressed, with a count in every pill", () => {
     const onClick = vi.fn();
@@ -131,6 +145,7 @@ describe("FilterPill", () => {
     expect(mine).toHaveAttribute("aria-pressed", "false");
     expect(mine.className).toContain("bg-surface border-line-strong font-medium");
     expect(mine.className).toContain("h-[34px]");
+    expect(mine).toHaveClass("[@media(pointer:coarse)]:min-h-11", "[@media(pointer:coarse)]:min-w-11");
     fireEvent.click(mine);
     expect(onClick).toHaveBeenCalledTimes(1);
   });

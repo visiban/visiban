@@ -1,0 +1,182 @@
+import type { Page, Locator } from '@playwright/test'
+import { test, expect } from './fixtures/test'
+import { BOARD_LIST_ITEM } from './fixtures/board'
+import { routeAuth } from './helpers'
+
+// #3040: phones and tablets are near first class on Home. Order of the sections, signals on
+// phone rows and 44px hit areas wherever the pointer is coarse; a fine pointer is unchanged.
+
+const BOARDS = Array.from({ length: 14 }, (_, i) => ({
+  ...BOARD_LIST_ITEM,
+  id: i + 1,
+  uid: `board${String(i + 1).padStart(5, '0')}x`,
+  name: `Platform operations board ${i + 1}`,
+  // Boards 1-6 are flagged (more than either cap); the rest have auto health off.
+  health_auto_enabled: i < 6,
+  health_computed_counts: i < 6 ? { stale: 12 + i, blocked: 3, overdue: 0 } : null,
+}))
+
+const GROUPS = Array.from({ length: 6 }, (_, i) => ({
+  id: i + 1,
+  name: `Group ${i + 1}`,
+  slug: `group-${i + 1}`,
+  parent: null,
+  parent_name: null,
+  owner: BOARD_LIST_ITEM.owner,
+  member_preview: [BOARD_LIST_ITEM.owner],
+  member_count: 1,
+  board_count: 1,
+  subgroup_count: 0,
+  navigation_only: false,
+  is_starred: false,
+}))
+
+const list = (results: unknown[]) => ({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ count: results.length, next: null, previous: null, results }),
+})
+
+test.beforeEach(async ({ page }) => {
+  await routeAuth(page)
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(BOARDS)))
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (route) => route.fulfill(list(GROUPS)))
+  await page.addInitScript(() => {
+    localStorage.setItem('user:prefs:recent-boards:1', JSON.stringify([{ id: 1, name: 'Platform operations board 1' }]))
+  })
+})
+
+async function openHome(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'All boards' }).getByRole('listitem')).toHaveCount(BOARDS.length)
+  await expect(page.getByRole('region', { name: 'Groups' }).getByRole('listitem')).toHaveCount(5)
+}
+
+const box = async (locator: Locator) => (await locator.boundingBox())!
+
+/** Every control the issue names, keyed by a name for the failure message. */
+function controls(page: Page, width: number): Record<string, Locator> {
+  const banner = page.getByRole('banner')
+  const row = page.getByRole('region', { name: 'All boards' }).getByRole('listitem').first()
+  const found: Record<string, Locator> = {
+    menu: banner.getByRole('button', { name: 'Open navigation' }),
+    search: banner.getByRole('button', { name: /^Jump to a board/ }),
+    import: banner.getByRole('button', { name: 'Import' }),
+    bell: banner.getByRole('button', { name: /^Notifications/ }),
+    account: banner.getByRole('button', { name: /Account menu/ }),
+    newGroup: page.getByRole('button', { name: 'New group', exact: true }),
+    showAllAttention: page.getByRole('button', { name: 'Show all 6' }).first(),
+    showAllGroups: page.getByRole('button', { name: 'Show all 6' }).last(),
+    overflow: row.getByRole('button', { name: /^More actions for/ }),
+    boardName: row.getByRole('button', { name: /^Platform operations board/ }),
+  }
+  // Below 640 New board is the floating button, outside the header.
+  found.newBoard = (width >= 640 ? banner : page).getByRole('button', { name: 'New board', exact: true })
+  if (width >= 640) {
+    found.star = row.getByRole('button', { name: /^(Star|Unstar) / })
+    found.filterPill = page.getByRole('button', { name: /^All \d+$/ })
+  }
+  return found
+}
+
+for (const [width, height] of [[390, 844], [768, 1024]] as const) {
+  test.describe(`touch at ${width}px`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+
+    test('lists Needs attention above All boards, capped at three', async ({ page }) => {
+      await openHome(page)
+      const tops: number[] = []
+      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Groups']) {
+        tops.push((await box(page.getByRole('region', { name }))).y)
+      }
+      expect((await box(page.getByRole('heading', { name: /^Good / }))).y).toBeLessThan(tops[0])
+      expect(tops).toEqual([...tops].sort((a, b) => a - b))
+      await expect(page.getByRole('region', { name: 'Needs attention' }).getByRole('listitem')).toHaveCount(3)
+    })
+
+    test('gives every control a 44px hit area', async ({ page }) => {
+      await openHome(page)
+      for (const [name, control] of Object.entries(controls(page, width))) {
+        const size = await box(control)
+        expect.soft(size.width, `${name} width`).toBeGreaterThanOrEqual(44)
+        expect.soft(size.height, `${name} height`).toBeGreaterThanOrEqual(44)
+      }
+    })
+
+    test('gives the header panels 44px rows', async ({ page }) => {
+      await openHome(page)
+      const banner = page.getByRole('banner')
+      await banner.getByRole('button', { name: /^Notifications/ }).tap()
+      expect((await box(page.getByRole('button', { name: 'Mark all read' }))).height).toBeGreaterThanOrEqual(44)
+      await banner.getByRole('button', { name: /Account menu/ }).tap()
+      for (const item of [page.getByRole('menuitem').first(), page.getByRole('menuitemradio').first()]) {
+        expect((await box(item)).height).toBeGreaterThanOrEqual(44)
+      }
+    })
+
+    test('opens the notifications panel clear of the bell', async ({ page }) => {
+      await openHome(page)
+      const bell = page.getByRole('banner').getByRole('button', { name: /^Notifications/ })
+      await bell.tap()
+      const panel = page.getByRole('button', { name: 'Mark all read' })
+      const bellBox = await box(bell)
+      expect((await box(panel)).y).toBeGreaterThanOrEqual(bellBox.y + bellBox.height)
+    })
+  })
+}
+
+test.describe('phone rows', () => {
+  test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true })
+
+  test('show the stale and blocked counts, and why a row has none', async ({ page }) => {
+    await openHome(page)
+    const rows = page.getByRole('region', { name: 'All boards' }).getByRole('listitem')
+    await expect(rows.filter({ hasText: 'Platform operations board 1' }).first()).toContainText('12 stale')
+    await expect(rows.filter({ hasText: 'Platform operations board 14' })).toContainText('Stale, blocked: no data')
+    await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeVisible()
+  })
+})
+
+for (const width of [320, 640]) {
+  test.describe(`touch at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true })
+
+    test('keeps every control inside the screen', async ({ page }) => {
+      await openHome(page)
+      // The shell clips overflow, so a page scrollWidth check cannot fail: measure each box.
+      const outside = await page.locator('header[role="banner"], main').evaluateAll((roots) => roots
+        .flatMap((root) => Array.from(root.querySelectorAll('button, a, select, li, li span')))
+        // Jump back in is a sideways scroller on phones, by design.
+        .filter((el) => !el.closest('[aria-labelledby="home-jump-heading"]'))
+        .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent ?? '', box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5))
+        .map(({ name }) => name))
+      expect(outside).toEqual([])
+      const search = page.getByRole('banner').getByRole('button', { name: /^Jump to a board/ })
+      expect((await box(search)).width).toBeGreaterThanOrEqual(44)
+    })
+  })
+}
+
+test.describe('fine pointer at 1280px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('keeps the desktop sizes and the side column', async ({ page }) => {
+    await openHome(page)
+    const found = controls(page, 1280)
+    // The page heading has no New group from lg: it sits in the Groups card.
+    const heights: Record<string, number> = { menu: 36, search: 38, import: 36, newBoard: 36, bell: 24, account: 32, newGroup: 36, showAllAttention: 36, showAllGroups: 36, overflow: 36, star: 36, filterPill: 34 }
+    found.showAllAttention = page.getByRole('region', { name: 'Needs attention' }).getByRole('button', { name: 'Show all 6' })
+    for (const [name, height] of Object.entries(heights)) {
+      expect.soft((await box(found[name])).height, `${name} height`).toBe(height)
+    }
+    for (const [name, width] of Object.entries({ bell: 24, account: 32, overflow: 36, star: 36 })) {
+      expect.soft((await box(found[name])).width, `${name} width`).toBe(width)
+    }
+    const boards = await box(page.getByRole('region', { name: 'All boards' }))
+    const attention = await box(page.getByRole('region', { name: 'Needs attention' }))
+    expect(attention.x).toBeGreaterThanOrEqual(boards.x + boards.width)
+    await expect(page.getByRole('region', { name: 'Needs attention' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeHidden()
+  })
+})
