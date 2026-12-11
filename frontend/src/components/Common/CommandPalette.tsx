@@ -40,6 +40,8 @@ export interface StaticAction {
    * by the card-action rows built from `paletteCardActions()`, which dispatch
    * `visiban:card-action` instead of `onAction`. */
   cardTarget?: boolean;
+  /** Set: listed disabled with this reason; activating it announces the reason (#3024). */
+  disabledReason?: string;
 }
 
 const STATIC_ACTIONS: StaticAction[] = [
@@ -95,6 +97,9 @@ interface Props {
    * per board by the shell-level owner, which knows the active preset. Listed after
    * the static actions and dispatched through `onAction` like them. */
   presetActions?: StaticAction[];
+  /** #3024 — the current page's commands, listed first under "Actions" and dispatched
+   * through `onAction`. */
+  pageActions?: StaticAction[];
 }
 
 export default function CommandPalette({
@@ -112,6 +117,7 @@ export default function CommandPalette({
   resolveCardActions,
   onCardAction,
   presetActions,
+  pageActions,
 }: Props) {
   const boardMode = Array.isArray(boardCards) && Array.isArray(columns);
   const cardsForMode: Card[] = useMemo(
@@ -257,7 +263,7 @@ export default function CommandPalette({
     }
 
     // Actions — match label; filter settings to admins; drop board-only actions off-board.
-    const actionMatches = STATIC_ACTIONS.filter((a) => {
+    const actionMatches = [...(pageActions ?? []), ...STATIC_ACTIONS].filter((a) => {
       if (a.boardOnly && !boardMode) return false;
       if (a.id === "settings" && !isAdmin) return false;
       return a.label.toLowerCase().includes(q);
@@ -346,6 +352,12 @@ export default function CommandPalette({
       onClose();
       onCardAction?.({ cardIds: target.cardIds, action: sub, value: item.choice.value });
     } else if (item.kind === "action" && item.action) {
+      const reason = item.action.disabledReason;
+      if (reason) {
+        // The palette stays open and re-announces why, as a disabled card command does.
+        setAnnounce((prev) => (prev === reason ? `${reason}\u00a0` : reason));
+        return;
+      }
       onClose();
       onAction(item.action.id);
     }
@@ -468,7 +480,8 @@ export default function CommandPalette({
               : item.action!.label;
 
             const entry = item.kind === "card-action" ? item.action!.entry : undefined;
-            const disabled = entry !== undefined && !entry.enabled;
+            const reason = entry && !entry.enabled ? entry.reason : item.kind === "action" ? item.action!.disabledReason : undefined;
+            const disabled = reason !== undefined;
             const sublabel =
               // Each card command names its target, so the choice is explicit.
               item.kind === "card-action" && target
@@ -524,7 +537,7 @@ export default function CommandPalette({
                   {disabled ? (
                     <span className="flex flex-col min-w-0">
                       <span className="text-sm break-words text-fg-tertiary">{label}</span>
-                      <span id={`palette-reason-${item.key}`} className="text-xs text-fg-tertiary">{entry?.reason}</span>
+                      <span id={`palette-reason-${item.key}`} className="text-xs text-fg-tertiary">{reason}</span>
                     </span>
                   ) : (
                     <span className={`min-w-[8ch] text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>

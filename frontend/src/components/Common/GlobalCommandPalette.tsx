@@ -9,6 +9,7 @@ import {
   CARD_ACTION_EVENT, CARD_TARGET_QUERY_EVENT, focusedCardFaceId,
   type CardActionDetail, type CardTargetInfo, type CardTargetQueryDetail,
 } from "../../utils/cardActions";
+import { getPageActions, usePageActions } from "../../utils/pageActions";
 
 /** Asks the board (BoardView) for a card target over the window-event contract (#2059). */
 function queryCardTarget(detail: CardTargetQueryDetail): CardTargetInfo | null {
@@ -19,6 +20,8 @@ function queryCardTarget(detail: CardTargetQueryDetail): CardTargetInfo | null {
 /** Action-id prefix for "Apply preset: …" (#1146); the preset id follows the colon. */
 const PRESET_APPLY_PREFIX = "preset-apply:";
 const PRESET_RESET_ID = "preset-reset";
+/** Action-id prefix for a page's own commands (#3024); the page action id follows the colon. */
+const PAGE_ACTION_PREFIX = "page:";
 
 // Shell-level owner for the ⌘K command palette. Hoisted from BoardView
 // (#869) so the shortcut fires on every authenticated route and the palette
@@ -98,6 +101,13 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
     return actions;
   }, [board, activePreset]);
 
+  // #3024: the current page's commands (Home publishes New board, Import board, New group).
+  const pageActions = usePageActions();
+  const pageStaticActions = useMemo(
+    (): StaticAction[] => pageActions.map((a) => ({ id: `${PAGE_ACTION_PREFIX}${a.id}`, label: a.label, disabledReason: a.disabledReason })),
+    [pageActions],
+  );
+
   const handleClose = useCallback(() => setOpen(false), []);
 
   const handleOpenCard = useCallback((card: Card) => {
@@ -110,6 +120,13 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   }, []);
 
   const handleAction = useCallback((actionId: string) => {
+    if (actionId.startsWith(PAGE_ACTION_PREFIX)) {
+      const action = getPageActions().find((a) => `${PAGE_ACTION_PREFIX}${a.id}` === actionId);
+      // A tick later: the palette has closed and handed focus back, so the dialog the
+      // action opens takes focus itself and returns it to a control that still exists.
+      if (action) setTimeout(action.run, 0);
+      return;
+    }
     if (actionId === "shortcuts") {
       window.dispatchEvent(new Event("visiban:open-shortcuts"));
       return;
@@ -166,6 +183,7 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
       placeholder={placeholder}
       onClose={handleClose}
       onAction={handleAction}
+      pageActions={pageStaticActions}
     />
   );
 }

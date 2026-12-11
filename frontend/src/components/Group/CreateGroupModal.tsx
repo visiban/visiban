@@ -12,11 +12,13 @@ interface Props {
   parentGroup?: Group;
   onCreated: (group: Group) => void;
   onClose: () => void;
+  /** Where focus goes on close if the opener is gone (ModalWrapper `restoreFocusTo`). */
+  restoreFocusTo?: () => HTMLElement | null;
 }
 
 type Phase = "creating" | "post-creation";
 
-export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Props) {
+export default function CreateGroupModal({ parentGroup, onCreated, onClose, restoreFocusTo }: Props) {
   const [phase, setPhase] = useState<Phase>("creating");
   const [createdGroup, setCreatedGroup] = useState<Group | null>(null);
   const [createdSubgroups, setCreatedSubgroups] = useState<Group[]>([]);
@@ -103,6 +105,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Pr
   if (phase === "post-creation" && createdGroup) {
     return (
       <ModalWrapper
+        restoreFocusTo={restoreFocusTo}
         open={true}
         onClose={onClose}
         title={`${createdGroup.name} created`}
@@ -184,7 +187,9 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Pr
   const title = parentGroup ? `New subgroup of "${parentGroup.name}"` : "New Group";
 
   return (
-    <ModalWrapper open={true} onClose={onClose} title={title} maxWidth="max-w-sm">
+    <ModalWrapper
+        restoreFocusTo={restoreFocusTo}
+        open={true} onClose={onClose} title={title} maxWidth="max-w-sm">
       <div className="flex flex-col gap-3">
         <div>
           <label className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">Name *</label>

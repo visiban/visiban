@@ -1236,7 +1236,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
     start: '/',
     setup: async (page) => { await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ json: { count: 0, results: [] } })) },
   }, async (page) => { await page.getByRole('button', { name: /invite link/i }).first().dispatchEvent('click') }],
-  ['Create group', 'New Group', { start: '/' }, async (page) => { await page.getByRole('button', { name: 'New group' }).first().dispatchEvent('click') }],
+  ['Create group', 'New Group', { start: '/' }, async (page) => { await page.getByRole('button', { name: 'Create a group' }).dispatchEvent('click') }],
   ['Move board', 'Move board', { start: '/' }, async (page) => {
     await page.getByRole('button', { name: /^More actions for / }).first().dispatchEvent('click')
     await page.getByRole('menuitem', { name: 'Move to group' }).dispatchEvent('click')
@@ -1289,7 +1289,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
     start: '/',
     setup: async (page) => { await page.route('**/api/v1/groups/', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { ...GROUP_2407, id: 8, name: 'Ops' } }) : r.fallback()) },
   }, async (page) => {
-    await page.getByRole('button', { name: 'New group' }).first().dispatchEvent('click')
+    await page.getByRole('button', { name: 'Create a group' }).dispatchEvent('click')
     await page.getByPlaceholder('e.g. Engineering').fill('Ops')
     await page.getByRole('button', { name: 'Create Group' }).dispatchEvent('click')
   }],

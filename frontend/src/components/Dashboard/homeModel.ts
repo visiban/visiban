@@ -140,6 +140,14 @@ export interface AttentionItem {
   overdueDays: number;
 }
 
+/** Where a status that was not computed came from, or "" (#3024). */
+function statusProvenance(board: Board): string {
+  if (board.health_status_origin === "manual") return " (set by hand)";
+  if (board.health_status_origin !== "inherited") return "";
+  const source = board.health_status_source?.name;
+  return source ? ` (inherited from ${source})` : " (inherited)";
+}
+
 /**
  * Boards and subgroups with stale or blocked cards, or overdue for a health review, worst
  * first: blocked count, then stale count, then days overdue, each highest first. Board- and
@@ -155,7 +163,7 @@ export function needsAttention(boards: Board[], groups: Group[], now: number = D
     const blocked = s?.blocked ?? 0;
     if (stale === 0 && blocked === 0 && !cue) continue;
     const counts = [stale > 0 ? `${stale} stale` : null, blocked > 0 ? `${blocked} blocked` : null].filter(Boolean).join(", ");
-    const status = b.effective_health_status ? HEALTH_STATUS_LABELS[b.effective_health_status] : null;
+    const status = b.effective_health_status ? `${HEALTH_STATUS_LABELS[b.effective_health_status]}${statusProvenance(b)}` : null;
     let meta: string;
     if (counts) {
       meta = [counts, status].filter(Boolean).join(" · ");

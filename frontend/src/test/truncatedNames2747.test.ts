@@ -76,6 +76,7 @@ const ALLOWED: Record<string, number> = {
   'components/Common/HealthStatusControl.tsx': 1, // opens the popover, which wraps
   'components/Group/InviteLinkPanel.tsx': 2, // link URL, copy button
   'pages/AdminPage.tsx': 1, // link URL, copy button
+  'pages/Dashboard.tsx': 1, // board row description (#3024): one line for a fine pointer, unclamped while the row has keyboard focus; touch wraps
   'components/Layout/UserMenu.tsx': 2, // the viewer's own name and email, also in Profile
   // Clips only in one state.
   'components/Board/ColumnHeader.tsx': 1, // sub-column cells (sr sentence); the name has the tooltip only, no native title beside it (#2939)
@@ -120,7 +121,7 @@ const WRAPPED: Record<string, string[]> = {
   // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
   'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
   'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}'],
-  'pages/Dashboard.tsx': ['{b.name}', '{g.name}', '{a.name}', '{group}', '{b.description}'],
+  'pages/Dashboard.tsx': ['{b.name}', '{g.name}', '{a.name}', '{group}'],
   'components/Board/FilterPanel.tsx': ['{hl(h.name, nameNeedle)}', '{t.value}'],
   'components/Board/DimensionMatrixView.tsx': ['{def.name}', '{entry}', '{row.title}'],
   'components/Board/MovementHistoryView.tsx': ['{movement.card_title}'],
