@@ -117,6 +117,8 @@ export function useComputedValueResults(
     if (!enabled) {
       schedule.current = () => {};
       pendingSince.current = null;
+      // A read still in flight from before this must not land after a quick re-enable (#2664).
+      latest.current++;
       // Turned off (the other tab is open, or nothing to show): drop the cached numbers, so returning
       // shows placeholders until the one re-read lands and nothing is underlined as if it just changed.
       last.current = null;

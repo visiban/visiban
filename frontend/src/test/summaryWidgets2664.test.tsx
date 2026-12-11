@@ -390,4 +390,28 @@ describe("useComputedValueResults placement (#2664)", () => {
     await waitFor(() => expect(result.current.results?.get(1)).toBeDefined());
     expect(result.current.changed.size).toBe(0);
   });
+
+  it.each([["resolves", false], ["rejects", true]])(
+    "discards a read started before the hook was turned off when it %s after a quick re-enable",
+    async (_n, rejects) => {
+      getResults.mockReset();
+      let settle: (v?: ComputedValueResult[]) => void = () => {};
+      getResults.mockImplementationOnce(() => new Promise((res, rej) => { settle = rejects ? () => rej(new Error("x")) : res as never; }));
+      const { result, rerender } = renderHook(({ d }) => useComputedValueResults(1, d, undefined, "", 0, "summary"), {
+        initialProps: { d: [def(1)] as ComputedValueDefinition[] | null },
+      });
+      await waitFor(() => expect(getResults).toHaveBeenCalledTimes(1));
+      rerender({ d: null });
+      rerender({ d: [def(1)] });
+      // Re-enabled inside the debounce window: the new read has not started yet.
+      expect(getResults).toHaveBeenCalledTimes(1);
+      await act(async () => { settle(rejects ? undefined : [res(1, [g("column", 10, 5)])]); });
+      expect(result.current.results).toBeNull();
+      expect(result.current.failed).toBe(false);
+      getResults.mockResolvedValueOnce([res(1, [g("column", 10, 9)])]);
+      await waitFor(() => expect(result.current.results?.get(1)).toBeDefined());
+      expect(result.current.changed.size).toBe(0);
+      expect(result.current.failed).toBe(false);
+    },
+  );
 });
