@@ -165,7 +165,7 @@ Color is never the only signal:
 - A stale card's status line reads `Stale 41d` (`41d` at Dense; screen readers hear "Stale 41d"). Hovering a tinted card shows the idle days and threshold; a stale card adds the multiple and blockers: `Stale · 41d · 2.9× the 14d threshold · blocked by 2 cards`.
 - Where no stale status shows (Compact layout, or a status line showing an overdue or due-soon date), a bar meter starts the card title. One, two, or three solid bars mean 1×, 2×, or 3× and beyond, and it is hidden whenever the status line says Stale. The yellow step shows a short outlined bar, in every layout and density. Screen readers hear, for example, "Idle 41 days, at least 2 times the stale threshold" or "Idle 9 days, approaching the stale threshold". The meter never makes a card taller; a long title is shortened a little sooner.
 
-The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set both in **Board Settings → Rules & limits → Card aging settings**. The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
+The **warning point** is `stale_warning_pct`, the percentage of the threshold used before the yellow tint appears: at 75% of 14 days, 10.5 days. `0` turns the yellow step off, and `100` puts it at the threshold. Set the warning point in **Board Settings → Rules & limits → Card aging settings**, and the thresholds in [Stale card threshold](board-settings.md#stale-card-thresholds). The [analytics heatmap](analytics.md#color-coding) uses the same warning point.
 
 ## API access
 

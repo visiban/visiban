@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -186,6 +186,12 @@ export const updateColumn = (boardId: number, colId: number, data: Partial<Colum
  *  edit to another field (#2156). */
 export const patchColumn = (boardId: number, colId: number, data: Partial<Column>) =>
   client.patch<Column>(`/api/v1/boards/${boardId}/columns/${colId}/`, data).then((r) => r.data);
+
+/** Staleness setting changes, newest first (#2913). Board admins only (403 otherwise). */
+export const getStalenessChanges = (boardId: number) =>
+  client
+    .get<{ results: BoardSettingChange[] }>(`/api/v1/boards/${boardId}/setting-changes/`, { params: { group: "staleness", limit: 1 } })
+    .then((r) => r.data.results);
 
 /** One row of an entry-requirements save (#1923): exactly one of `field_uid` / `field_set_uid`. */
 export interface EntryRequirementWrite {

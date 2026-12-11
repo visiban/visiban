@@ -85,6 +85,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "rules", label: "Limit enforcement", keywords: "wip weight limits enforce block", target: "Limit enforcement" },
   { section: "rules", label: "Swimlane rollup", keywords: "lane rollup total number field", target: "Swimlane rollup" },
   { section: "rules", label: "Stale card threshold", keywords: "stale aging days old", target: "Stale card threshold" },
+  { section: "rules", label: "Stale threshold by column", keywords: "column stale after never goes stale per column", target: "By column" },
   { section: "rules", label: "Card aging", keywords: "stale heatmap age", target: "Card aging settings" },
   { section: "rules", label: "Heatmap warning percentage", keywords: "heatmap aging warning", target: "Heatmap warning percentage" },
   { section: "rules", label: "Flow metrics: cycle time starts at", keywords: "cycle time commitment point column lead time", target: "Cycle time starts at" },

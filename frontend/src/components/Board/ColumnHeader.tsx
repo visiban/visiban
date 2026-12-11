@@ -7,6 +7,8 @@ import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } fr
 import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequirements";
 import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
 import EditColumnModal, { type EditColumnTab } from "./EditColumnModal";
+import ColumnDetailsModal from "./ColumnDetailsModal";
+import { useOptionalBoardContext } from "../../contexts/BoardContext";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
@@ -269,6 +271,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lanesKey is the serialized content of addCardLanes
     [lanesKey],
   );
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const boardStaleDays = useOptionalBoardContext()?.board?.staleness_threshold_days;
   const kebabItems = useMemo<OverflowItem[]>(
     () => {
       const adminItems: OverflowItem[] = [
@@ -289,7 +293,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         onSelect: () => onRequestDelete(column),
       },
       ];
-      if (!coarse) return adminItems;
+      // #2913 AC-14: a member's column menu holds the read-only details.
+      const memberItems: OverflowItem[] = [{ id: "details", label: "Column details", onSelect: () => setDetailsOpen(true) }];
+      if (!coarse) return isAdmin ? adminItems : memberItems;
       // Touch (#2843): the Policy button and the collapse chevron leave the row and become items, for every role.
       const head: OverflowItem[] = [
         ...(hasPolicy ? [{
@@ -304,7 +310,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         }] : []),
         { id: "collapse", label: "Collapse column", onSelect: () => collapseColumnRef.current() },
       ];
-      return [...head, ...(isAdmin ? [{ ...adminItems[0], separatorBefore: true }, ...adminItems.slice(1)] : [])];
+      const [first, ...rest] = isAdmin ? adminItems : memberItems;
+      return [...head, { ...first, separatorBefore: true }, ...rest];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
     [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements, coarse, isAdmin],
@@ -576,13 +583,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           )}
           {/* #2926 ux-review: the hover-reveal kebab anchors to the END OF THE NAME (a zero-width anchor between
               the name and the stats), so revealing it covers only the truncatable name, never the stats. */}
-          {isAdmin && !coarse && (
+          {!coarse && (
             <div className="relative w-0 h-full shrink-0">
-          {isAdmin && (
               <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
                 <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
               </div>
-            )}
             </div>
           )}
           {isCommitmentPoint && commitmentButton(false)}
@@ -780,6 +785,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
 
       {commitmentPopover}
 
+      {!isAdmin && detailsOpen && (
+        <ColumnDetailsModal column={column} boardDays={boardStaleDays} onClose={() => setDetailsOpen(false)} />
+      )}
       {isAdmin && editTab && (
         <EditColumnModal
           boardId={boardId}

@@ -110,7 +110,7 @@ Phones show no threshold pill. A stale card still carries its **Stale** badge, a
 **Managing a column:**
 
 - Drag a column header left or right to reorder it.
-- Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. It offers **Rename**, **Edit settings…**, **Add policy…** (only on a column without a policy), **Delete column**. Double-click the column name to rename directly.
+- Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. It offers **Rename**, **Edit settings…**, **Add policy…** (only on a column without a policy), **Delete column**. Double-click the column name to rename directly. <span class="vb-version" title="Added in 1.3">1.3+</span> **Edit settings…** includes **Stale after** (with **Never goes stale**); members and viewers get a kebab with **Column details**, a read-only view of the column's settings. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
 - The kebab is the keyboard-accessible path; mouse users can also drag a column onto the trash zone (see *Column trash zone* below) for the same delete confirmation.
 
 ### Adding columns and swimlanes

@@ -373,6 +373,20 @@ export interface Column {
   staleness_source?: StalenessSource;
 }
 
+/** One row of `GET /boards/{id}/setting-changes/` (#2913). `old_value`/`new_value`:
+ *  a board row is the days; a column row is `""` (board default), `"14"`,
+ *  `"never"` or `"never:14"`. Board admins only. */
+export interface BoardSettingChange {
+  id: number;
+  setting: string;
+  column_uid: string | null;
+  column_name: string | null;
+  old_value: string;
+  new_value: string;
+  changed_at: string;
+  changed_by: { id: number; username: string; display_name: string; avatar_url: string | null } | null;
+}
+
 /** Which rule sets a column's effective staleness threshold (#2913). Frozen at GA. */
 export type StalenessSource = "board" | "column" | "never" | "done";
 

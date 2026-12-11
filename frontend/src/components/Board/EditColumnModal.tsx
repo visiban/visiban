@@ -14,6 +14,8 @@ import HelpLink from "../Common/HelpLink";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useColumnPolicyDraft } from "../../hooks/useColumnPolicyDraft";
 import { isImeComposing } from "../../utils/imeComposition";
+import ColumnStalenessField from "./ColumnStalenessField";
+import { fieldMessage, parseStaleDays, savedColumnStaleness } from "../../utils/stalenessSettings";
 import type { StageRemap } from "../../hooks/useBoard";
 
 export type EditColumnTab = "settings" | "policy" | "stage";
@@ -65,6 +67,18 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   const [weightLimit, setWeightLimit] = useState(column.weight_limit?.toString() ?? "");
   const [allowCardCreation, setAllowCardCreation] = useState(column.allow_card_creation);
   const [isDone, setIsDone] = useState(column.is_done);
+  // Staleness (#2913): seeded once, sent only when changed, as `policy` is.
+  const savedStale = savedColumnStaleness(column);
+  const [staleDays, setStaleDays] = useState(savedStale.days);
+  const [neverStale, setNeverStale] = useState(savedStale.never);
+  const [staleError, setStaleError] = useState<string | null>(null);
+  const staleInputRef = useRef<HTMLInputElement>(null);
+  const [focusStale, setFocusStale] = useState(0);
+  const boardStaleDays = useOptionalBoardContext()?.board?.staleness_threshold_days;
+  const staleDirty = staleDays.trim() !== savedStale.days || neverStale !== savedStale.never;
+  // A disabled field (never, or done) is not validated: its value is not sent.
+  const staleLocked = neverStale || isDone;
+  const validateStale = () => (staleLocked ? null : parseStaleDays(staleDays, true).error);
   // Policy drafts (#1101): seeded once at mount, as the other fields are; the
   // modal is mounted fresh for each edit. Save sends `policy` only when dirty,
   // so a rename never overwrites a policy another admin changed meanwhile.
@@ -81,7 +95,7 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   // Save stage closes the modal only when no Settings or Policy edit is unsaved.
   const otherTabsDirty = name !== column.name || color !== column.color
     || wipLimit !== (column.wip_limit?.toString() ?? "") || weightLimit !== (column.weight_limit?.toString() ?? "")
-    || allowCardCreation !== column.allow_card_creation || isDone !== column.is_done || policyChanged;
+    || allowCardCreation !== column.allow_card_creation || isDone !== column.is_done || policyChanged || staleDirty;
 
   // The Name field takes focus when the modal opens on Settings, never when
   // the user arrows back to the Settings tab: that would pull focus off the
@@ -149,6 +163,16 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
 
   const handleSave = async () => {
     if (!name.trim()) return;
+    const invalid = staleDays.trim() === savedStale.days ? null : validateStale();
+    if (invalid) {
+      setStaleError(invalid);
+      setTab("settings");
+      setFocusStale((n) => n + 1);
+      return;
+    }
+    const stalePatch: Partial<Column> = {};
+    if (neverStale !== savedStale.never) stalePatch.never_stale = neverStale;
+    if (!staleLocked && staleDays.trim() !== savedStale.days) stalePatch.staleness_threshold_days = parseStaleDays(staleDays, true).days;
     setSaving(true);
     setError(null);
     try {
@@ -160,16 +184,29 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
         allow_card_creation: allowCardCreation,
         is_done: isDone,
         ...(policyChanged ? { policy: toPolicy() } : {}),
+        ...stalePatch,
       });
       // The PATCH response already carries the saved stage; keep its remap.
       onUpdated(pendingStage ? { ...updated, remapped: pendingStage.remapped } : updated);
       onClose();
-    } catch {
-      setError("Failed to save column. Please try again.");
+    } catch (err) {
+      const serverMessage = fieldMessage(err, "staleness_threshold_days");
+      if (serverMessage) {
+        setStaleError(serverMessage);
+        setTab("settings");
+        setFocusStale((n) => n + 1);
+      } else {
+        setError("Failed to save column. Please try again.");
+      }
     } finally {
       setSaving(false);
     }
   };
+
+  // After the Settings tab is showing, so the field exists.
+  useEffect(() => {
+    if (focusStale > 0) staleInputRef.current?.focus();
+  }, [focusStale]);
 
   return (
     <ModalWrapper
@@ -259,6 +296,20 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
                   />
                 </div>
               </div>
+
+              <ColumnStalenessField
+                idPrefix={tabsId}
+                inputRef={staleInputRef}
+                days={staleDays}
+                never={neverStale}
+                isDone={isDone}
+                boardDays={boardStaleDays}
+                error={staleLocked ? null : staleError}
+                onDaysChange={(v) => { setStaleDays(v); setStaleError(null); }}
+                onNeverChange={(v) => { setNeverStale(v); setStaleError(null); }}
+                onBlur={() => setStaleError(staleDays.trim() === savedStale.days ? null : validateStale())}
+                onEnter={() => void handleSave()}
+              />
 
               <div>
                 <label className="text-xs text-fg-tertiary mb-1 block">Color</label>

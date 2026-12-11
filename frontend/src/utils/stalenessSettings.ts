@@ -1,0 +1,105 @@
+// Settings-side staleness helpers (#2913 MR-D): input validation, draft
+// resolution and the "Stale now" preview. The board face reads a saved
+// column's threshold through `utils/staleness.ts`; these cover values the
+// server has not seen yet.
+import type { BoardSettingChange, Card, Column } from "../types";
+import { agingReference, agingTint } from "./agingTint";
+
+export const MAX_STALE_DAYS = 36500;
+
+/** The exact AC-13 messages, identical to `boards/services/staleness.py`. */
+export const STALE_DAYS_MESSAGES = {
+  required: "Enter a number of days.",
+  zero: "Enter 1 day or more.",
+  negative: "Days can't be negative. Enter 1 day or more.",
+  tooMany: `Enter ${MAX_STALE_DAYS} days or fewer.`,
+  notANumber: "Enter whole days as a number, like 14.",
+  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+} as const;
+
+export type ParsedStaleDays = { days: number | null; error: null } | { days: null; error: string };
+
+/** Mirrors the server's `parse_staleness_days`, check order included. Empty is
+ *  `null` when `allowEmpty` (a column following the board), else an error. */
+export function parseStaleDays(raw: string, allowEmpty: boolean): ParsedStaleDays {
+  const fail = (error: string): ParsedStaleDays => ({ days: null, error });
+  const value = raw.trim();
+  if (value === "") return allowEmpty ? { days: null, error: null } : fail(STALE_DAYS_MESSAGES.required);
+  let n: number;
+  if (/^[+-]?\d+$/.test(value)) n = Number(value);
+  else if (/^[+-]?(\d+\.\d*|\.\d+)$/.test(value)) {
+    n = Number(value);
+    if (!Number.isInteger(n)) return fail(STALE_DAYS_MESSAGES.partOfDay);
+  } else return fail(STALE_DAYS_MESSAGES.notANumber);
+  if (n < 0) return fail(STALE_DAYS_MESSAGES.negative);
+  if (n === 0) return fail(STALE_DAYS_MESSAGES.zero);
+  if (n > MAX_STALE_DAYS) return fail(STALE_DAYS_MESSAGES.tooMany);
+  return { days: n, error: null };
+}
+
+export type StaleTag = "Board default" | "Custom" | "Never";
+
+export function staleTag(days: number | string | null | undefined, never: boolean | undefined): StaleTag {
+  if (never) return "Never";
+  return days === null || days === undefined || String(days).trim() === "" ? "Board default" : "Custom";
+}
+
+/**
+ * Cards in one column that the board face would draw as stale at `days`,
+ * using the face's own helpers (`agingReference` + `agingTint`) on the column
+ * entry time (AC-3). `days === null` (never stale) counts nothing.
+ */
+export function countStaleNow(cards: readonly Card[], columnId: number, days: number | null, now: number): number {
+  if (days === null) return 0;
+  let count = 0;
+  for (const card of cards) {
+    if (card.column !== columnId) continue;
+    const since = agingReference({ ...card, last_moved_at: card.column_entered_at ?? card.last_moved_at });
+    if (since && agingTint(since, days, 0, now).ratio >= 1) count += 1;
+  }
+  return count;
+}
+
+/** The days a not-done column would use with these (possibly unsaved) values. */
+export function resolveDraftDays(never: boolean, days: number | null, boardDays: number | null): number | null {
+  if (never) return null;
+  return days ?? boardDays;
+}
+
+/** A stored column value of the audit encoding (AC-6) in words. */
+function describeValue(value: string, isColumn: boolean): string {
+  if (isColumn && value === "") return "the board default";
+  if (value.startsWith("never")) return "never stale";
+  return value === "1" ? "1 day" : `${value} days`;
+}
+
+/** The "Last change" line for the newest `group=staleness` row. */
+export function describeStalenessChange(change: BoardSettingChange, formatDate: (iso: string) => string): string {
+  const isColumn = change.setting !== "staleness_threshold_days";
+  const subject = isColumn ? change.column_name ?? "A deleted column" : "Board default";
+  const who = change.changed_by ? ` by ${change.changed_by.display_name || change.changed_by.username}` : "";
+  return `Last change: ${subject} from ${describeValue(change.old_value, isColumn)} to ${describeValue(change.new_value, isColumn)}${who}, ${formatDate(change.changed_at)}.`;
+}
+
+/** A column's saved settings as the strings and flags the forms edit. */
+export function savedColumnStaleness(column: Pick<Column, "staleness_threshold_days" | "never_stale">): { days: string; never: boolean } {
+  return { days: column.staleness_threshold_days?.toString() ?? "", never: column.never_stale ?? false };
+}
+
+/** The first server validation message for `field` in a DRF 400, or null. */
+export function fieldMessage(err: unknown, field: string): string | null {
+  const data = (err as { response?: { status?: number; data?: unknown } } | null)?.response;
+  if (data?.status !== 400 || typeof data.data !== "object" || data.data === null) return null;
+  const value = (data.data as Record<string, unknown>)[field];
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === "string" ? first : null;
+}
+
+export interface StalenessDraft {
+  /** The board default as typed; absent while unedited. */
+  board?: string;
+  /** Edited columns only, so another admin's change to the rest still shows. */
+  columns: Record<number, { days: string; never: boolean }>;
+}
+
+export const EMPTY_STALENESS_DRAFT: StalenessDraft = { columns: {} };

@@ -111,7 +111,7 @@ The lane status is the lane's **manual** status: a value an admin pins. Like eve
 
 A status set by hand drifts when nobody revisits it. A board admin can have Visiban calculate it instead: **Board Settings** → **Health status** → **Calculate health status automatically**. It is off by default, so existing boards behave exactly as before.
 
-**The rule.** Each night, every lane is rated from its own open cards (cards in a done column and archived cards are left out). A card is **flagged** when it is overdue, stale (in its current column longer than that column's stale threshold, or the board's in **Board Settings** → **Card aging settings** when the column sets none), or blocked. A card counts once even when it is overdue, stale and blocked at the same time.
+**The rule.** Each night, every lane is rated from its own open cards (cards in a done column and archived cards are left out). A card is **flagged** when it is overdue, stale (in its current column longer than that column's stale threshold, or the board's in **Board Settings** → **Stale card threshold** when the column sets none), or blocked. A card counts once even when it is overdue, stale and blocked at the same time.
 
 - No flagged cards: **On track**.
 - 1 or more flagged cards: **At risk**.
