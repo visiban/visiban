@@ -836,6 +836,7 @@ export default function PhoneBoard({
       )}
       {isAdmin && editTab && onColumnUpdated && onRequestDeleteColumn && (
         <EditColumnModal
+          boardStaleDays={staleness_threshold_days}
           boardId={boardId}
           column={column}
           cardCount={count}

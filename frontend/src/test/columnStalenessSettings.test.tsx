@@ -257,7 +257,7 @@ describe("BoardSettingsStalenessSection (member)", () => {
 
 describe("Edit column › Settings: Stale after", () => {
   const open = (col: Column) =>
-    render(<EditColumnModal boardId={1} column={col} cardCount={0} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} />);
+    render(<EditColumnModal boardId={1} column={col} cardCount={0} boardStaleDays={14} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} />);
   const field = () => screen.getByRole("textbox", { name: "Stale after" });
   const saveColumn = () => screen.getByRole("button", { name: "Save" });
 
@@ -265,7 +265,7 @@ describe("Edit column › Settings: Stale after", () => {
     const user = userEvent.setup();
     open(column(1, "Discovery", { staleness_threshold_days: 42 }));
     expect(screen.getByTestId("column-staleness-tag")).toHaveTextContent("Custom");
-    await user.click(screen.getByRole("button", { name: /Use board default/ }));
+    await user.click(screen.getByRole("button", { name: "Use board default (14 days)" }));
     expect(screen.getByTestId("column-staleness-tag")).toHaveTextContent("Board default");
     await user.click(saveColumn());
     expect(api.updateColumn.mock.calls[0][2]).toMatchObject({ staleness_threshold_days: null });

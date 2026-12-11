@@ -46,6 +46,9 @@ interface Props {
   customFieldDefinitions?: CustomFieldDefinition[];
   /** This column's cards, for the Stage tab's "N cards will move" summary. */
   cards?: Pick<Card, "column" | "gates_passed">[];
+  /** The board's default staleness days (#2913), shown for a column with none of
+   *  its own. Absent, the field simply names no number. */
+  boardStaleDays?: number;
 }
 
 const TABS: { id: EditColumnTab; label: string }[] = [
@@ -55,7 +58,7 @@ const TABS: { id: EditColumnTab; label: string }[] = [
   { id: "stage", label: "Stage" },
 ];
 
-export default function EditColumnModal({ boardId, column, cardCount, onUpdated, onRequestDelete, onClose, initialTab, boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, cards }: Props) {
+export default function EditColumnModal({ boardId, column, cardCount, onUpdated, onRequestDelete, onClose, initialTab, boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, cards, boardStaleDays }: Props) {
   const [tab, setTab] = useState<EditColumnTab>(initialTab ?? "settings");
   // The Stage tab mounts on first visit and then stays mounted (hidden) so its drafts survive tab switches.
   const [stageMounted, setStageMounted] = useState(tab === "stage");
@@ -74,7 +77,6 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
   const [staleError, setStaleError] = useState<string | null>(null);
   const staleInputRef = useRef<HTMLInputElement>(null);
   const [focusStale, setFocusStale] = useState(0);
-  const boardStaleDays = useOptionalBoardContext()?.board?.staleness_threshold_days;
   const staleDirty = staleDays.trim() !== savedStale.days || neverStale !== savedStale.never;
   // A disabled field (never, or done) is not validated: its value is not sent.
   const staleLocked = neverStale || isDone;

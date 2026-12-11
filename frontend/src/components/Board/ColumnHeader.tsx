@@ -8,7 +8,6 @@ import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequire
 import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
 import EditColumnModal, { type EditColumnTab } from "./EditColumnModal";
 import ColumnDetailsModal from "./ColumnDetailsModal";
-import { useOptionalBoardContext } from "../../contexts/BoardContext";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
@@ -84,7 +83,7 @@ interface Props {
   commitmentInProgress?: number;
   /** #2931 — opens Board settings › Rules & limits with "Cycle time starts at" highlighted. Admins only (`isAdmin && !demoMode`). */
   onOpenCommitmentSetting?: () => void;
-  /** #2913: the board default, named in the stale-threshold popover. Omitted: no pill. */
+  /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Edit column and Column details. */
   boardStalenessDays?: number;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
   onOpenStalenessSetting?: () => void;
@@ -272,7 +271,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [lanesKey],
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const boardStaleDays = useOptionalBoardContext()?.board?.staleness_threshold_days;
   const kebabItems = useMemo<OverflowItem[]>(
     () => {
       const adminItems: OverflowItem[] = [
@@ -786,10 +784,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       {commitmentPopover}
 
       {!isAdmin && detailsOpen && (
-        <ColumnDetailsModal column={column} boardDays={boardStaleDays} onClose={() => setDetailsOpen(false)} />
+        <ColumnDetailsModal column={column} boardDays={boardStalenessDays} onClose={() => setDetailsOpen(false)} />
       )}
       {isAdmin && editTab && (
         <EditColumnModal
+          boardStaleDays={boardStalenessDays}
           boardId={boardId}
           column={column}
           cardCount={cardCount}

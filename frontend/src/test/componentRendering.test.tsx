@@ -758,7 +758,7 @@ describe('ColumnHeader', () => {
     ).toBeInTheDocument()
   })
 
-  it('does not render the kebab trigger button for non-admins', () => {
+  it('gives non-admins a kebab holding only Column details (#2913)', () => {
     render(
       <ColumnHeader
         column={makeColumn({ name: 'Doing' })}
@@ -771,9 +771,8 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(
-      screen.queryByRole('button', { name: 'Actions for column "Doing"' }),
-    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for column "Doing"' }))
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Column details'])
   })
 
   it('opens the kebab menu and exposes Rename, Edit settings, Delete column items', async () => {
