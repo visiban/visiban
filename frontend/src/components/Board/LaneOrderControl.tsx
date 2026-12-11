@@ -729,7 +729,7 @@ export function LaneLiveTag({ text, outlined }: { text: string; outlined?: boole
 export function LaneNoValueDivider({ label }: { label: string }) {
   return (
     <div className="sticky left-4 mx-4 mt-3 mb-1 flex items-center gap-3 text-xs font-semibold text-fg-secondary" data-testid="lane-no-value-divider" style={{ maxWidth: BAND_MAX_WIDTH }}>
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="truncate min-w-0" title={label}>{label}</span>
       <span aria-hidden="true" className="flex-1 border-t border-line" />
     </div>
   );
@@ -750,7 +750,7 @@ export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, ou
   return (
     <span className="flex items-center gap-2 shrink-0" data-testid="lane-sort-band">
       {position && (
-        <span className="text-xs font-semibold text-fg-tertiary tabular-nums whitespace-nowrap" data-testid="lane-sort-position">
+        <span className="text-xs font-semibold text-fg-secondary tabular-nums whitespace-nowrap" data-testid="lane-sort-position">
           <span aria-hidden="true">{position.n}</span>
           <span className="sr-only">Lane {position.n} of {position.total} in this view</span>
         </span>
