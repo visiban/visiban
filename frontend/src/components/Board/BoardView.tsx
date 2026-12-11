@@ -2186,6 +2186,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
   const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
+  const [whyStaleRequest, setWhyStaleRequest] = useState<number | undefined>(undefined);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   // Outcome of a menu/palette action (#2059, #2107). A failure is a `danger`
   // toast (persists until dismissed, WCAG 2.2.1); a `shown` success is a
@@ -2292,6 +2293,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     demoMode,
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
+    columns: board.columns,
+    stalenessDays: board.staleness_threshold_days ?? 14,
+    staleWarningPct: board.stale_warning_pct ?? 50,
   };
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
@@ -2349,13 +2353,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     };
     switch (action) {
       case "open":
+      case "why-stale":
       case "block":
       case "unblock": {
         clearSelection();
         setSelectedCard(cards[0]);
         // Only the board and analytics views render the card sheet.
         if (viewRef.current !== "board" && viewRef.current !== "analytics") setView("board");
-        if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
+        if (action === "why-stale") setWhyStaleRequest(Date.now());
+        else if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
         return;
       }
       case "summary": {
@@ -2501,7 +2507,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     else document.querySelector<HTMLElement>("[data-board-scroll]")?.focus();
   }, [drawerOpen, selectedCard]);
   // A sheet closing ends its block-form request.
-  useEffect(() => { if (!selectedCard) setBlockFormRequest(null); }, [selectedCard]);
+  useEffect(() => { if (!selectedCard) { setBlockFormRequest(null); setWhyStaleRequest(undefined); } }, [selectedCard]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -4611,6 +4617,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
+            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
@@ -5777,6 +5784,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
             blockFormRequest={blockFormRequest}
+            whyStaleRequest={whyStaleRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
             backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}

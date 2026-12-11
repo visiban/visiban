@@ -99,7 +99,7 @@ describe('CardSummary', () => {
   it('a released child counts its idle days from the release (#2371)', () => {
     const released = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString()
     setup({ card: { ...card, due_date: null, is_stale: true, last_moved_at: '2020-01-01T00:00:00Z', planned_released_at: released } })
-    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('No movement for 3 days')
+    expect(screen.getByTestId('card-summary-banner')).toHaveTextContent('In Qualified for 3 days')
   })
 
 

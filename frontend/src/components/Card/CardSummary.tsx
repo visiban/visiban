@@ -359,7 +359,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const banner = overdue && card.due_date
     ? (sections.due_date ? `Was due ${formatDateStr(card.due_date, userDateFormat)}` : "Overdue")
     : card.is_stale
-      ? `No movement for ${idleDays} days`
+      ? `In ${board.columns.find((c) => c.id === card.column)?.name ?? "this column"} for ${idleDays} days`
       : null;
 
   // Names the column or swimlane for limit refusals (the 409 body carries it).
