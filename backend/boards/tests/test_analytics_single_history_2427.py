@@ -90,6 +90,19 @@ class AnalyticsSingleHistoryTests(_Shape):
             for lane in body["swimlanes"]:
                 self.assertEqual(lane.pop("age_sub_column_medians"), {})
                 self.assertEqual(lane.pop("throughput_sub_column_medians"), {})
+        # Additive (#2917), not in the 2427 pin: per-column thresholds, the threshold
+        # change list, and each stalled card's age in its column. Every stalled card
+        # here last moved into its current column, so that age is the unmoved age.
+        stalled_seen = 0
+        for body in got.values():
+            self.assertEqual(body.pop("column_stale_threshold_days"), {"To Do": 7, "Doing": 7, "Done": None})
+            self.assertEqual(body.pop("threshold_changes"), [])
+            self.assertEqual(body.pop("threshold_changes_total"), 0)
+            for lane in body["swimlanes"]:
+                for card in lane["stalled_cards"]:
+                    self.assertEqual(card.pop("column_age_days"), card["days_since_move_exact"])
+                    stalled_seen += 1
+        self.assertGreater(stalled_seen, 0, "fixture has no stalled card")
         with open(os.path.join(os.path.dirname(__file__), "fixtures", "analytics_2427_pinned.json")) as fh:
             self.assertEqual(got, json.load(fh))
 
