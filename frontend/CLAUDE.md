@@ -216,6 +216,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Commitment point (#2931)** — A 2px `bg-primary` bar in the separator left of the commitment column, every row, never interactive. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
+- **Add-column entry points (#3025)** — Admin "+ Column" in the board toolbar (after View; never a grid track) and the kebab's "Add column left… / right…". → `frontend/ui-conventions/board-grid.md`
 
 ### Card face — `frontend/ui-conventions/cards.md`
 

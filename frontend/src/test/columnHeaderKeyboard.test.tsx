@@ -517,3 +517,32 @@ describe('ColumnHeader kebab reveal (#2926 ux-review)', () => {
     expect(reveal.className).toContain('right-0')
   })
 })
+
+// #3025 — keyboard path to insert a column next to this one
+describe('ColumnHeader — add column left/right (#3025)', () => {
+  it('kebab offers Add column left/right and reports the insert positions', async () => {
+    const user = userEvent.setup()
+    const onAddColumnAt = vi.fn()
+    renderHeader({ onAddColumnAt, columnIndex: 2 })
+    await user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add column left…' }))
+    expect(onAddColumnAt).toHaveBeenLastCalledWith(2)
+    await user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add column right…' }))
+    expect(onAddColumnAt).toHaveBeenLastCalledWith(3)
+  })
+
+  it('omits both items when the column index is absent, rather than inserting at a guessed position', async () => {
+    const user = userEvent.setup()
+    renderHeader({ onAddColumnAt: vi.fn() })
+    await user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+    expect(screen.queryByRole('menuitem', { name: /Add column/ })).not.toBeInTheDocument()
+  })
+
+  it('omits both items when the prop is absent', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByRole('button', { name: 'Actions for column "Backlog"' }))
+    expect(screen.queryByRole('menuitem', { name: /Add column/ })).not.toBeInTheDocument()
+  })
+})

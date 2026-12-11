@@ -53,6 +53,20 @@ describe("BoardChromeMenu (#2927)", () => {
     expect(onView).toHaveBeenCalledWith("analytics");
   });
 
+  it("offers Add column after Settings only when given onAddColumn (#3025)", () => {
+    const onAddColumn = vi.fn();
+    const { unmount } = render(<Harness onAddColumn={onAddColumn} />);
+    fireEvent.click(trigger());
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items.indexOf("Add column")).toBe(items.indexOf("Settings") + 1);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add column" }));
+    expect(onAddColumn).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<Harness />);
+    fireEvent.click(trigger());
+    expect(screen.queryByRole("menuitem", { name: "Add column" })).toBeNull();
+  });
+
   it("drops Export and Settings for viewers who cannot use them, and adds Lens when connected", () => {
     render(<Harness canExport={false} isAdmin={false} showLens />);
     fireEvent.click(trigger());
