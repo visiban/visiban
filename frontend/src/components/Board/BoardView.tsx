@@ -5426,7 +5426,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 aria-label="Add column"
                 title="Add column"
                 onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
-                className="absolute right-0 top-1/2 -translate-y-1/2 z-[2] w-4 h-6 flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="absolute right-0 top-1/2 -translate-y-1/2 z-[3] w-4 h-6 flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis before:absolute before:-inset-x-1 before:-inset-y-0.5 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:-inset-x-3"
               >
                 <span aria-hidden="true">+</span>
               </button>
