@@ -266,7 +266,7 @@ describe("GlobalCommandPalette — page actions (#3024)", () => {
 
   it("never offers them on a board", async () => {
     const { useBoard } = await import("../hooks/useBoard");
-    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), board: { id: 5, name: "Test Board", cards: [], columns: [], swimlanes: [], labels: [], memberships: [] } as unknown as BoardFull, getLastFullFetchAt: () => null });
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: { id: 5, name: "Test Board", cards: [], columns: [], swimlanes: [], labels: [], memberships: [] } as unknown as BoardFull, getLastFullFetchAt: () => null });
     publish({ id: "new-board", label: "New board", run: vi.fn() });
     try {
       render(
@@ -277,10 +277,10 @@ describe("GlobalCommandPalette — page actions (#3024)", () => {
         </MemoryRouter>
       );
       openPalette();
-      expect(screen.getByRole("option", { name: /Open board settings/ })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: /Open full history/ })).toBeInTheDocument();
       expect(screen.queryByRole("option", { name: "New board" })).not.toBeInTheDocument();
     } finally {
-      vi.mocked(useBoard).mockImplementation(() => emptyBoardContext());
+      vi.mocked(useBoard).mockImplementation(() => ({ ...emptyBoardContext(), unavailable: false, getLastFullFetchAt: () => null }));
     }
   });
 
