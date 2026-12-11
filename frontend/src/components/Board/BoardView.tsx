@@ -4852,6 +4852,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // separators' "+" is mouse-only). Admins who can write, on the desktop grid only: PhoneBoard has its own,
   // Matrix and Children modes draw no column grid, a 0-column board has the empty state's "+ Add column",
   // and maintenance mode (canEdit false) makes the toolbar read-only. It appends, as that empty state does.
+  const openAddColumnAtEnd = () => { setInsertPosition(null); setShowAddColumn(true); };
   const addColumnShown = view === "board" && !isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
   const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
@@ -4897,7 +4898,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
         {!isPhone && (
           // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
-          // Filters and View, the admin's "+ Column" (#3025), then the end slot: `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
+          // Filters and View, then the end slot: the admin's "+ Column" (#3025) or `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
           <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 border-t border-line">
             {showModeControl}
             {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
@@ -4927,22 +4928,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
               {filtersAndView}
             </div>
-            {/* #3025 — the toolbar's create action, after View (it changes the board; the controls before it change the
-                view). Its own row item, not in the group above, so when the row is out of room only it wraps to the
-                next line and Filters / View stay on the chips' line (#2926). Its text is sr-only below 1440px. */}
-            {addColumnShown && (
-              <button
-                type="button"
-                data-testid="toolbar-add-column"
-                aria-label="Add column"
-                title="Add column"
-                onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 [@media(pointer:coarse)]:min-h-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                <span aria-hidden="true">+</span>
-                <span className="max-[1439px]:sr-only">Column</span>
-              </button>
-            )}
             {/* `min-[1280px]` must stay a literal for Tailwind; keep it equal to BOARD_TOOLBAR_WIDE_PX. */}
             {/* #2927: while tier 1 is collapsed the slot holds `● Board ▾`, the last element of the first line at every
                 width (DOM order is tab order); otherwise it is the empty 88px spacer phase 1 reserved. */}
@@ -4960,12 +4945,33 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   onExport={() => setShowExport(true)}
                   onSettings={() => setShowSettings(true)}
                   onShortcuts={() => setShowShortcuts(true)}
+                  onAddColumn={addColumnShown ? openAddColumnAtEnd : undefined}
                   onShowTabs={() => { chromeCollapse.expand(); focusCurrentTabSoon(); }}
                   onUnmountWithFocus={focusCurrentTabSoon}
                 />
               </div>
             ) : (
-              <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
+              addColumnShown ? (
+                // #3025 — the toolbar's create action, after View (it changes the board; the controls before it change
+                // the view). It lives in the end slot phase 1 reserved, at most its 88px, so it adds no width: the row
+                // stays one line where it was one line, and Board ▾ takes the slot on collapse without a reflow (the
+                // action is then Board ▾'s "Add column"). Its text is sr-only below 1440px, like Go to lane's.
+                <div data-testid="board-toolbar-end-slot" className="min-[1280px]:w-[88px] flex justify-end shrink-0">
+                  <button
+                    type="button"
+                    data-testid="toolbar-add-column"
+                    aria-label="Add column"
+                    title="Add column"
+                    onClick={openAddColumnAtEnd}
+                    className="inline-flex items-center justify-center gap-1 h-9 px-2.5 max-w-[88px] [@media(pointer:coarse)]:min-h-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    <span aria-hidden="true">+</span>
+                    <span className="max-[1439px]:sr-only">Column</span>
+                  </button>
+                </div>
+              ) : (
+                <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
+              )
             )}
             {!toolbarWide && quickFiltersShown && (
               <div data-testid="board-toolbar-second-line" className="basis-full flex items-center gap-2 flex-wrap">

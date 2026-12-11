@@ -124,7 +124,7 @@ Both handle types highlight in blue when hovered and the "+" affordance is visib
 
 Separators are mouse-only, so admins also have two keyboard-reachable ways to add a column:
 
-- **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**.
+- **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**. While the tabs row is tucked away after you scroll down the board, the same action is **Add column** in the **Board** menu.
 - **Add column left… / Add column right…** in a column's `⋮` kebab menu insert a column on that side of it.
 
 The far-left separator (before the first board column) follows the same design. There is no swimlane sidebar to resize, so it only inserts a column at the first position on click.

@@ -321,6 +321,17 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(screen.queryByRole('button', { name: 'Board menu' })).not.toBeInTheDocument()
   })
 
+  it('"+ Column" holds the end slot while expanded; collapsed, Board ▾ takes the slot and its menu offers Add column (#3025)', async () => {
+    const { unmount } = render(<BoardView />)
+    expect(screen.queryByTestId('toolbar-add-column')).not.toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('menuitem', { name: 'Add column' })).toBeInTheDocument()
+    unmount()
+    chrome.collapsed = false
+    render(<BoardView />)
+    expect(screen.getByTestId('board-toolbar-end-slot')).toContainElement(screen.getByRole('button', { name: 'Add column' }))
+  })
+
   it('Summary switches the tab and hands focus to the current tab a frame later', async () => {
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
     render(<BoardView />)
