@@ -1,5 +1,5 @@
 import HelpLink from "../../Common/HelpLink";
-import { WarningIcon } from "../../Common/StatusIcons";
+import { InfoIcon, WarningIcon } from "../../Common/StatusIcons";
 
 /** Feature off: no button that implies a board admin can turn it on (spec Part 8). */
 export function WebhooksOffNotice() {
@@ -10,10 +10,7 @@ export function WebhooksOffNotice() {
         <HelpLink topic="webhooks" />
       </div>
       <div role="note" className="flex gap-3 rounded-lg border border-line bg-sunken px-3 py-3 text-sm text-fg-secondary">
-        <svg viewBox="0 0 16 16" className="w-5 h-5 shrink-0 text-fg-tertiary" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M8 4.5v4M8 11v.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <InfoIcon className="mt-0.5 text-fg-tertiary" />
         <div className="flex flex-col gap-1.5">
           <p className="font-medium text-fg">Webhooks are turned off on this Visiban server</p>
           <p>
@@ -40,7 +37,7 @@ export function DispatcherStaleNotice({ lastRunLabel }: { lastRunLabel: string |
       aria-labelledby="webhooks-dispatcher-stale"
       className="rounded-lg border border-warning/60 bg-warning/15 px-3 py-2.5 flex gap-2 text-sm text-warning-on-tint"
     >
-      <WarningIcon />
+      <WarningIcon className="mt-0.5" />
       <p id="webhooks-dispatcher-stale">
         {lastRunLabel === null
           ? "The webhook dispatcher has never run on this server, so no events are being delivered. Ask whoever runs this server to start it."

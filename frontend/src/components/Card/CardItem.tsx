@@ -43,7 +43,7 @@ import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET
 import { measureTextPx } from "../../utils/textWidth";
 import { useContentWidth } from "../../hooks/useContentWidth";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
-import { CheckIcon } from "../Common/StatusIcons";
+import { BlockedFilledIcon, CheckIcon } from "../Common/StatusIcons";
 
 
 
@@ -815,9 +815,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       data-testid="card-blocked-indicator"
       className="inline-flex items-start gap-1 text-xs font-semibold text-danger min-w-0 break-words"
     >
-      <svg className="w-3 h-3 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
-      </svg>
+      <BlockedFilledIcon size={12} className="mt-0.5" />
       <span className="min-w-0">{oneRow ? lead.shortText : lead.text}</span>
     </span>
   ) : null;
@@ -851,7 +849,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     if (!sig) return null;
     return (
       <span key={`sec-${kind}`} className="inline-flex items-center shrink-0" data-testid={`card-secondary-${kind}`} title={kind === "stale" ? agingTooltip ?? undefined : undefined}>
-        {kind === "entry" ? <LockGlyph className="w-3 h-3" /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? urgencyBadgeToneClass("danger", aging.stage) : ""}`} />}
+        {kind === "entry" ? <LockGlyph /> : <UrgencyGlyph kind={kind === "overdue" ? "overdue" : kind === "due-soon" ? "due-soon-flag" : "stale"} className={`w-3 h-3 shrink-0 ${kind === "overdue" ? urgencyBadgeToneClass("danger", aging.stage) : ""}`} />}
         {withSr && <span className="sr-only">{secondaryLabel(sig)}</span>}
       </span>
     );
@@ -1447,7 +1445,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           }`}>
             {card.parent.hidden ? (
               <>
-                <LockGlyph className="inline-block w-3 h-3 mr-1 align-[-0.125em]" />
+                <LockGlyph className="mr-1" />
                 {LINKED_CARD_HIDDEN}
               </>
             ) : (

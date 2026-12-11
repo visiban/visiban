@@ -119,6 +119,8 @@ describe('CardBlockSection (#1149)', () => {
     expect(onUpdated).toHaveBeenCalledWith(blockedCard)
     expect(screen.queryByTestId('card-block-form')).not.toBeInTheDocument()
     const banner = await screen.findByTestId('card-blocked-banner')
+    // #3021: the banner draws the shared filled circle
+    expect(banner.querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull()
     expect(banner).toHaveAttribute('role', 'note')
     expect(banner).toHaveTextContent('Blocked for 3d 5h')
     expect(banner).toHaveTextContent('Waiting on customer')

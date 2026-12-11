@@ -844,14 +844,15 @@ describe('child text tones on a resting bg-surface-hover track (#2030)', () => {
   const editor = readFileSync('src/components/Card/RichTextEditor.tsx', 'utf8')
 
   it('ViewToggle: every tab rests at fg-secondary on the toolbar surface, with no bg-surface-hover track (#2269)', () => {
-    const toggle = view.slice(view.indexOf('const btn = '), view.indexOf('Tooltip content="Analytics (A)"') + 1200)
+    const toggle = view.slice(view.indexOf('const btn = '), view.indexOf('{btn("Analytics"'))
     expect(toggle).not.toContain('bg-surface-hover rounded p-0.5')
     expect(toggle).toContain('border-b-2')
     const rest = [...toggle.matchAll(/: muted\s*\? "([^"]*)"\s*: "([^"]*)"|: "(text-fg-[a-z]+ [^"]*)"/g)]
-    expect(rest.length).toBeGreaterThanOrEqual(2)
+    expect(rest.length).toBeGreaterThanOrEqual(1)
     expect(toggle).not.toMatch(/"text-fg-(tertiary|muted|faint)[ "]/)
     expect(toggle).not.toMatch(/"text-fg-(tertiary|muted|faint) italic/)
-    expect(toggle.match(/"text-fg-secondary[ "]/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+    // One shared btn() renders every tab since #2648 (the Analytics tab no longer has a copy of its own): muted + resting.
+    expect(toggle.match(/"text-fg-secondary[ "]/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
 
   it('RichTextEditor: toolbar glyph buttons rest at fg-secondary on the bg-surface-hover toolbar', () => {

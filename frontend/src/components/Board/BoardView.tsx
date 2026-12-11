@@ -342,20 +342,7 @@ export function ViewToggle({
       {btn("Board", "board", "b", undefined, showLens && deemphasizeBoard)}
       {showLens && btn("Lens", "lens", "l")}
       {btn("Summary", "summary", "s")}
-      <Tooltip content="Analytics (A)">
-        <button
-          onClick={() => onChange("analytics")}
-          className={`text-sm px-3 h-10 max-sm:h-11 border-b-2 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
-            view === "analytics"
-              ? "text-fg font-bold border-primary"
-              : "text-fg-secondary border-transparent hover:text-fg"
-          }`}
-          aria-current={view === "analytics" ? "page" : undefined}
-          aria-keyshortcuts="A"
-        >
-          Analytics
-        </button>
-      </Tooltip>
+      {btn("Analytics", "analytics", "a")}
       {/* #2763: History is not a tab any more (Full history lives in Activity and the ⋮ menu), but its URL and
           `h` still open it. While it is open this marker says where you are: styled like the current tab, after
           the tabs so none of them moves, not a button, and absent on every other view. */}

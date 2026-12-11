@@ -666,6 +666,8 @@ describe('FilterBar — MyCardsButton', () => {
     const idle = render(<FilterBar board={makeBoard()} filters={EMPTY_FILTER} onChange={vi.fn()} currentUser={fakeUser} />)
     const my = screen.getByText('My cards').closest('button') as HTMLElement
     const blocked = screen.getByRole('button', { name: /^Blocked only/ })
+    // #3021: the Blocked only button draws the shared filled circle
+    expect(blocked.querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull()
     for (const b of [my, blocked]) {
       expect(within(b).queryByTestId('active-mark')).toBeNull()
       expect(b.className).toContain('px-[1.0625rem]')

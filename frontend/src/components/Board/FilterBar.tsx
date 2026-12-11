@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { dueRangeLabel, isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
@@ -240,9 +241,7 @@ function BlockedOnlyButton({ filters, onChange, blockedCount }: BlockedOnlyButto
       }`}
     >
       {isActive && <ActiveMark active />}
-      <svg className="w-3 h-3 shrink-0 text-danger" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
-      </svg>
+      <BlockedFilledIcon size={12} className="text-danger" />
       Blocked only{" "}
       <span aria-hidden="true" className="text-xs text-fg-tertiary tabular-nums">{blockedCount}</span>
     </button>
