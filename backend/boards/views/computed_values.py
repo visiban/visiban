@@ -131,7 +131,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         TokenHasScope,
     ]
     serializer_class = ComputedValueDefinitionSerializer
-    # At most eight rows: a page envelope would only get in the way.
+    # At most sixteen rows (eight per placement): a page envelope would only get in the way.
     pagination_class = None
     # Always band order: no ?ordering= (the global OrderingFilter would
     # otherwise publish and honor one on the list).

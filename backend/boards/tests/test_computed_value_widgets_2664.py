@@ -264,6 +264,21 @@ class WriteValidationTests(WidgetTestBase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertIsNone(response.data["group_field"])
 
+    def test_label_only_patch_never_clears_the_group_field(self):
+        # A label-only PATCH validated while the widget grouped by column
+        # must not null the field a concurrent regroup set before the lock.
+        d = self.widget(A.SUM, group_by=G.COLUMN)
+        serializer = ComputedValueDefinitionSerializer(
+            d, data={"label": "Renamed"}, partial=True, context={"board": self.board},
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertNotIn("group_field", serializer.validated_data)
+        ComputedValueDefinition.objects.filter(pk=d.pk).update(group_by=G.FIELD, group_field=self.stage)
+        d.refresh_from_db()
+        serializer.save()
+        d.refresh_from_db()
+        self.assertEqual((d.group_by, d.group_field_id), (G.FIELD, self.stage.pk))
+
     def test_retyped_field_keeps_widget_until_field_is_sent(self):
         d = self.widget(A.SUM, group_by=G.FIELD)
         self.stage.field_type = F.TEXT

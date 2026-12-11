@@ -8515,7 +8515,11 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"group_field": "Only dropdown fields can group values."}
                 )
-        else:
+        elif "group_by" in attrs or "group_field" in attrs:
+            # Only a request that touches the grouping clears the field: a
+            # label-only PATCH validated before a concurrent regroup commits
+            # must not null the field that regroup set (it saves after
+            # ``refresh_from_db`` under the lock).
             attrs["group_field"] = None
 
 

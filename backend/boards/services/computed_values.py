@@ -328,7 +328,7 @@ def record_cascade_deleted(board_id, rows, actor_id):
 
     ``rows`` is ``[(id, uid), ...]`` read before the delete. Call inside the
     deleting transaction: ``record_board_event`` defers the publish to commit.
-    At most eight rows per board, so this is never a storm.
+    At most sixteen rows per board (eight per placement), so this is never a storm.
     """
     from .. import broadcast as _broadcast
 

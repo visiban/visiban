@@ -146,7 +146,7 @@ export default function BoardSettingsSwimlaneValuesSection({ board, isAdmin, val
     void write(async () => {
       // Optimistic: renumber so the band-order sort keeps the new arrangement.
       const next = arrayMove(list, from, to).map((d, position) => ({ ...d, position }));
-      apply(() => next);
+      apply((prev) => [...next, ...(prev ?? []).filter((d) => d.placement !== "swimlane")]);
       const saved = await reorderComputedValues(board.id, next.map((d) => d.id));
       apply(() => saved);
     }, "Couldn't reorder the values.");
