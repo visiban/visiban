@@ -33,7 +33,7 @@ const CARD_WARNING = {
   last_moved_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
 }
 
-const WARNING_CUE_NAME = 'Idle 5 days, approaching the stale threshold'
+const WARNING_CUE_NAME = /^Idle 5 days, approaching the 7-day stale threshold for /
 
 const CARDS = [CARD, CARD_STALE, CARD_STALE_1X, CARD_WARNING]
 
@@ -81,8 +81,8 @@ test.describe('card aging cue where no stale status line is shown', () => {
     await expect(severe).toBeVisible({ timeout: 10_000 })
 
     // CARD_STALE last moved 2026-04-01 against a 7-day threshold: far past 3x.
-    await expect(severe.getByRole('img', { name: /^Idle \d+ days, at least 3 times the stale threshold$/ })).toBeVisible()
-    await expect(aging.getByRole('img', { name: 'Idle 10 days, past the stale threshold' })).toBeVisible()
+    await expect(severe.getByRole('img', { name: /^Idle \d+ days, at least 3 times the 7-day stale threshold for / })).toBeVisible()
+    await expect(aging.getByRole('img', { name: /^Idle 10 days, past the 7-day stale threshold for / })).toBeVisible()
     // Compact has no status line; the glyph is the at-a-glance cue.
     await expect(page.getByTestId('card-status-line')).toHaveCount(0)
     await expect(fresh.locator('svg[data-aging-cue]')).toHaveCount(0)

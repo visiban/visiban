@@ -55,7 +55,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
       >
         <ClockGlyph never={never} />
         <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>
-        <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{never ? "" : `${days}d`}</span>
+        {!never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
         {never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
       </button>
       {rect && (

@@ -12,28 +12,29 @@ interface Props {
   userDateFormat: string;
   /** Bumped by "Why is this stale?": the row scrolls into view and takes focus. */
   focusRequest?: number;
+  /** The request was honored: the owner drops it, so a tab switch back does not take focus again. */
+  onFocused?: () => void;
 }
 
 /**
  * The opened card's Status row (#2913 AC-10): how long it has been in its column, since when,
  * and against which number. Nothing for a done column, a planned card or an unknown column.
  */
-export default function CardStaleStatus({ card, column, boardStalenessDays, userDateFormat, focusRequest }: Props) {
+export default function CardStaleStatus({ card, column, boardStalenessDays, userDateFormat, focusRequest, onFocused }: Props) {
   const ref = useRef<HTMLParagraphElement>(null);
-  const handled = useRef(0);
   const since = column && !column.is_done ? agingReference(card) : null;
   const shown = since !== null;
 
   useEffect(() => {
-    if (!focusRequest || focusRequest === handled.current || !shown) return;
-    handled.current = focusRequest;
+    if (!focusRequest || !shown) return;
     // After the sheet's own initial focus has run.
     const t = setTimeout(() => {
       ref.current?.scrollIntoView?.({ block: "center" });
       ref.current?.focus();
+      onFocused?.();
     }, 0);
     return () => clearTimeout(t);
-  }, [focusRequest, shown]);
+  }, [focusRequest, shown, onFocused]);
 
   if (!column || since === null) return null;
   const days = Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 86_400_000));

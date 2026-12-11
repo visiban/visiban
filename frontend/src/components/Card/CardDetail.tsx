@@ -1605,6 +1605,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setTab("details");
     setBlockFormMode(blockFormRequest.mode);
   }, [blockFormRequest, canBlock, manuallyBlocked]);
+  // #2913: "Why is this stale?" lands on the Details tab; the request is dropped once the row takes focus.
+  const [staleFocus, setStaleFocus] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!whyStaleRequest) return;
+    setTab("details");
+    setStaleFocus(whyStaleRequest);
+  }, [whyStaleRequest]);
+  const clearStaleFocus = useCallback(() => setStaleFocus(undefined), []);
   useEffect(() => {
     if (!manuallyBlocked && focusBlockButtonNext.current) {
       focusBlockButtonNext.current = false;
@@ -2915,7 +2923,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Time per stage (#2905): took over from the removed peek sheet's per-column time (#2892). */}
-              <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} focusRequest={whyStaleRequest} />
+              <CardStaleStatus card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} focusRequest={staleFocus} onFocused={clearStaleFocus} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} />
               </section>
 

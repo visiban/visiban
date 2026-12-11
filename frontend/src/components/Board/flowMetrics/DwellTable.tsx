@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
-import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, columnThreshold, thresholdChangesNote } from "./heatmap";
+import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, rowsCapped, columnThreshold, thresholdChangesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 import { excludedNote } from "./flowFormat";
 
@@ -104,7 +104,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
   const capNote = swimlanesNote(data, canExport);
   const changesNote = thresholdChangesNote(data);
   // An empty column (#2913 AC-15): in Current mode no swimlane has a card in it.
-  const isEmptyColumn = (col: string) => mode === "age" && data.column_stale_threshold_days !== undefined && data.swimlanes.every((sw) => getAvg(sw, col) === null);
+  const isEmptyColumn = (col: string) => mode === "age" && data.column_stale_threshold_days !== undefined && !rowsCapped(data) && !data.age_excluded_incomplete_history && data.swimlanes.every((sw) => getAvg(sw, col) === null);
 
   // Split columns the reader has opened into their sub-columns (#2764); closed by default.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
