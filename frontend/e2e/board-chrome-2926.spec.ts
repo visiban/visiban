@@ -67,7 +67,7 @@ test.describe('board toolbar row (#2926)', () => {
 
   // #3025 (owner, 2026-12-11): when the end slot wraps to a second line, "+ Column" sits at that line's right end, under View.
   for (const width of [1280, 1440]) {
-    test(`${width}px with a filter active: "+ Column" is at the right end of the toolbar, `, async ({ page }) => {
+    test(`${width}px with a filter active: "+ Column" is at the right end of the toolbar row`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await openBoard(page, BOARD_FULL.columns, '?f_priorities=medium&f_search=card')
       const controls = page.getByTestId('board-controls')
@@ -75,7 +75,7 @@ test.describe('board toolbar row (#2926)', () => {
       await expect(add).toBeVisible()
       const a = await box(add)
       const row = await box(controls)
-      // Right edge of the button is View's right edge .
+      // Wrapped to the second line or not, the button's right edge is the toolbar row's right end.
       expect(a.x + a.width).toBeGreaterThan(row.x + row.width - 24)
     })
   }
