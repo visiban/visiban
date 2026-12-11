@@ -117,6 +117,13 @@ export function useComputedValueResults(
     if (!enabled) {
       schedule.current = () => {};
       pendingSince.current = null;
+      // Turned off (the other tab is open, or nothing to show): drop the cached numbers, so returning
+      // shows placeholders until the one re-read lands and nothing is underlined as if it just changed.
+      last.current = null;
+      if (changedTimer.current) clearTimeout(changedTimer.current);
+      setState(null);
+      setFailed(false);
+      setChanged(NO_CHANGES);
       return;
     }
     const run = () => {

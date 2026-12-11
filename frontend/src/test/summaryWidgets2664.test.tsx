@@ -371,4 +371,23 @@ describe("useComputedValueResults placement (#2664)", () => {
     await act(async () => { resolve([res(1, [g("swimlane", 1, 2)], "swimlane")]); });
     await waitFor(() => expect(result.current.results?.get(1)?.group_by).toBe("swimlane"));
   });
+
+  it("drops cached numbers when turned off: on return placeholders show and nothing is underlined", async () => {
+    getResults.mockReset();
+    getResults.mockResolvedValueOnce([res(1, [g("column", 10, 5)])]);
+    const { result, rerender } = renderHook(({ d }) => useComputedValueResults(1, d, undefined, "", 0, "summary"), {
+      initialProps: { d: [def(1)] as ComputedValueDefinition[] | null },
+    });
+    await waitFor(() => expect(result.current.results?.get(1)).toBeDefined());
+    rerender({ d: null });
+    await waitFor(() => expect(result.current.results).toBeNull());
+    let resolve: (v: ComputedValueResult[]) => void = () => {};
+    getResults.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+    rerender({ d: [def(1)] });
+    expect(result.current.results).toBeNull();
+    await waitFor(() => expect(getResults).toHaveBeenCalledTimes(2));
+    await act(async () => { resolve([res(1, [g("column", 10, 9)])]); });
+    await waitFor(() => expect(result.current.results?.get(1)).toBeDefined());
+    expect(result.current.changed.size).toBe(0);
+  });
 });

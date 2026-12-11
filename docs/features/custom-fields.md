@@ -321,7 +321,7 @@ This page covers the UI. For the wire format:
 | No date range filtering | Date filters match an exact value only |
 | Number formatting ignores the Number format preference | Formatted numbers always use US separators (`1,234.50`) |
 | Swimlane fields don't filter cards | They only hide whole lanes |
-| One total in the lane band | The band shows one [rollup](swimlanes.md#swimlane-rollup) field. More totals, averages and counts are [computed values](computed-values.md), read through the API only in 1.3 |
+| One total in the lane band | The band shows one [rollup](swimlanes.md#swimlane-rollup) field. More totals, averages and counts are [computed values](computed-values.md), defined in Board settings |
 
 **Yes, but:**
 

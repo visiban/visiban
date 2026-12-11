@@ -479,6 +479,28 @@ describe('BoardView — swimlane values (#1851)', () => {
       expect(removedLine()).not.toBeInTheDocument()
     })
 
+    it('shows placeholders, not the old numbers, when Summary opens again, and underlines nothing', async () => {
+      cv.list.mockResolvedValue([widget()])
+      cv.results.mockResolvedValueOnce(widgetResult)
+      mockSearchParams = new URLSearchParams('view=summary')
+      mockBoardContextValue = makeContext({ board: twoCards() })
+      render(<BoardView />)
+      const table = await screen.findByRole('table', { name: /By column/ })
+      await waitFor(() => expect(within(table).getAllByRole('row').map((r) => r.textContent)).toContain('To Do422'))
+      goTo('board')
+      await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Summary widgets' })).not.toBeInTheDocument())
+      let resolve: (v: ComputedValueResult[]) => void = () => {}
+      cv.results.mockImplementation(() => new Promise((r) => { resolve = r }))
+      goTo('summary')
+      const again = await screen.findByRole('table', { name: /By column/ })
+      expect(again).toHaveAttribute('aria-busy', 'true')
+      expect(again.textContent).not.toContain('42')
+      await waitFor(() => expect(cv.results.mock.calls.filter((c) => c[2] === 'summary')).toHaveLength(2))
+      await act(async () => { resolve([{ ...widgetResult[0], groups: [{ ...widgetResult[0].groups[0], value: 50 }] }]) })
+      await waitFor(() => expect(within(again).getAllByRole('row').map((r) => r.textContent)).toContain('To Do502'))
+      expect(again.querySelector('.decoration-primary-emphasis')).toBeNull()
+    })
+
     it('makes no band read while Summary is open, and one when the Board tab opens again', async () => {
       cv.list.mockResolvedValue([def(1), widget()])
       cv.results.mockImplementation((_b: number, _f: unknown, placement: string) => Promise.resolve(placement === 'summary' ? widgetResult : lanes(870)))
