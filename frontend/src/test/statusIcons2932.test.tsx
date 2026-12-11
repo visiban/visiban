@@ -64,7 +64,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-// U+26A0 (9888), U+26D4 (9940), U+2713 (10003), plus the literal ℹ and 🔒 (#2998), written as the character itself or as a JS escape
+// U+26A0 (9888), U+26D4 (9940), U+2713 (10003), plus the literal ℹ, ⓘ and 🔒 (#2998), written as the character itself or as a JS escape
 // (`\u26A0`, `\u{26D4}`), an HTML entity (`&#x26A0;`, `&#9940;`, `&check;`) or a `fromCharCode`/`fromCodePoint` call.
 const GLYPH_RE =
   /[⛔⚠✓ℹⓘ]|🔒|\\u\{?0*(?:26a0|26d4|2713|2139|24d8|1f512)\}?|&#x0*(?:26a0|26d4|2713|2139|24d8|1f512);?|&#0*(?:9888|9940|10003|8505|9432|128274);?|&check(?:mark)?;|from(?:Char|Code)(?:Code|Point)\(\s*(?:0x0*(?:26a0|26d4|2713|2139|24d8|1f512)|9888|9940|10003|8505|9432|128274)\b/i
@@ -85,7 +85,7 @@ describe('the glyph matcher', () => {
 })
 
 describe('no status-glyph literals in UI chrome (#2932)', () => {
-  it('has no ⛔ ⚠ ✓ ℹ 🔒 in a non-test .tsx outside comments and the allowlist', () => {
+  it('has no ⛔ ⚠ ✓ ℹ ⓘ 🔒 in a non-test .tsx outside comments and the allowlist', () => {
     const offenders: string[] = []
     for (const file of walk('src')) {
       if (ALLOWLIST[file]) continue

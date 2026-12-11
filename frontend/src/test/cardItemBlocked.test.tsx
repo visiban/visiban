@@ -51,6 +51,8 @@ describe('CardItem — blocked indicator (#1149)', () => {
     render(<CardItem card={makeCard(manual)} density={density} />)
     // #2892: the lead reads `Blocked · <reason>`; the one-row Dense face keeps the short word.
     expect(screen.getByTestId('card-blocked-indicator')).toHaveTextContent(density === 'dense' ? /^Blocked$/ : 'Blocked · Waiting on customer')
+    // #3021: the mark is the shared filled circle, not a bespoke path
+    expect(screen.getByTestId('card-blocked-indicator').querySelector('[data-status-icon="blocked-filled"]')).not.toBeNull()
   })
 
   it('renders in the compact layout too, as the short word with the full label in its name (#2906)', () => {
