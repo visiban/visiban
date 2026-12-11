@@ -329,7 +329,7 @@ export function laneSortAccessibleName(sort: LaneSort | null, options: readonly 
 export interface LaneBandView {
   /** Lane field ids drawn on the band itself: not behind "+N" / Details, and not hidden from the viewer. */
   fieldIds: ReadonlySet<number>;
-  /** The band draws a WIP line (a violated limit; a calm one folds into Details or away on collapse). */
+  /** The band draws a WIP usage line (a violated WIP limit; a calm one folds into Details or away on collapse, and an over-weight line is not the WIP reading). */
   wipShown: boolean;
   fieldDefs?: readonly SwimlaneCustomFieldDefinition[];
   userDateFormat?: string;
@@ -377,13 +377,35 @@ export function laneSortBandMeter(lane: Swimlane, opt: LaneSortOption | undefine
 }
 
 /**
- * The no-value group's label (#2714): "No priority (2) · shown last". The field
- * name is lower-cased as in the Save board order preview. Null for a key that
- * always has a value, or when no lane lacks one.
+ * The no-value group's label (#2714): "No priority (2) · shown last". A lane field
+ * is lower-cased as in the Save board order preview; the computed and Health keys
+ * get explicit copy, since "No wip usage" and "No sum of budget" read as nonsense.
+ * Null for a key that always has a value, or when no lane lacks one.
  */
 export function noValueGroupLabel(opt: LaneSortOption | undefined, count: number, emptyFirst: boolean): string | null {
   if (!opt || opt.alwaysHasValue || count <= 0) return null;
-  return `No ${opt.label.toLowerCase()} (${count}) · shown ${emptyFirst ? "first" : "last"}`;
+  let what: string;
+  if (opt.kind === "wip") what = "WIP limit";
+  else if (opt.kind === "sum") what = `${opt.label.replace(/^Sum of /, "")} values`;
+  else if (opt.kind === "health") what = "health status";
+  else what = opt.label.toLowerCase();
+  return `No ${what} (${count}) · shown ${emptyFirst ? "first" : "last"}`;
+}
+
+/**
+ * Where the no-value group sits in the lanes on screen (#2714): the index of its
+ * first lane and its size, or null when there is none or it is split (a frozen
+ * or held order, #2700, can leave other lanes between its members, and a label
+ * above a split group would be wrong). Pinned lanes ignore the sort, so they are
+ * not in the group. Sets are built once, so this is O(n).
+ */
+export function noValueGroupPlacement(visibleIds: readonly number[], noValueIds: ReadonlySet<number>, pins: readonly number[]): { firstIdx: number; count: number } | null {
+  const pinned = new Set(pins);
+  const run = visibleIds.filter((id) => noValueIds.has(id) && !pinned.has(id));
+  if (run.length === 0) return null;
+  const firstIdx = visibleIds.indexOf(run[0]);
+  const runSet = new Set(run);
+  return visibleIds.slice(firstIdx, firstIdx + run.length).every((id) => runSet.has(id)) ? { firstIdx, count: run.length } : null;
 }
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */

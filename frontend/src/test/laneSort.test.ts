@@ -5,6 +5,7 @@ import {
   laneSortBandMeter,
   laneSortBandValue,
   noValueGroupLabel,
+  noValueGroupPlacement,
   laneSortOptions,
   laneSortRuleText,
   laneSortSummary,
@@ -236,6 +237,12 @@ describe('sorted value on the band, and the no-value group label (#2714)', () =>
     expect(laneSortBandValue(lane(2, 'B'), opt('wip'), cs, band())).toBeNull()
   })
 
+  it('still shows the WIP usage reading on a lane whose band line is the over-weight one', () => {
+    // SwimlaneRow reports wipShown only for a violated WIP metric, so an over-weight lane arrives with false.
+    const l = lane(1, 'A', { wip_limit: 5 })
+    expect(laneSortBandValue(l, opt('wip'), ctx([card(1, 1)]), band([], false))).toBe('WIP 1 / 5')
+  })
+
   it('builds the WIP meter only for a WIP sort and a limited lane', () => {
     const l = lane(1, 'A', { wip_limit: 4 })
     expect(laneSortBandMeter(l, opt('wip'), ctx([card(1, 1)]))).toEqual({ count: 1, limit: 4 })
@@ -247,6 +254,20 @@ describe('sorted value on the band, and the no-value group label (#2714)', () =>
   it('words the no-value group as "No [field] (N) · shown last / first"', () => {
     expect(noValueGroupLabel(opt('f:13'), 2, false)).toBe('No priority (2) · shown last')
     expect(noValueGroupLabel(opt('f:13'), 1, true)).toBe('No priority (1) · shown first')
+  })
+
+  it('uses explicit copy for WIP usage, a Sum and Health, never a lower-cased option label', () => {
+    expect(noValueGroupLabel(opt('wip'), 2, false)).toBe('No WIP limit (2) · shown last')
+    expect(noValueGroupLabel(opt('sum:30'), 2, false)).toBe('No Points values (2) · shown last')
+    expect(noValueGroupLabel(opt('health'), 3, true)).toBe('No health status (3) · shown first')
+  })
+
+  it('places the no-value group, skipping pinned lanes, and returns null when it is split or empty', () => {
+    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([3, 4]), [])).toEqual({ firstIdx: 2, count: 2 })
+    expect(noValueGroupPlacement([1, 2, 3, 4], new Set([1, 3, 4]), [1])).toEqual({ firstIdx: 2, count: 2 })
+    // A frozen order left lane 2 between group members 1 and 3: no label rather than a wrong one.
+    expect(noValueGroupPlacement([1, 2, 3], new Set([1, 3]), [])).toBeNull()
+    expect(noValueGroupPlacement([1, 2], new Set(), [])).toBeNull()
   })
 
   it('has no group label for a key that always has a value, no lanes without one, or no option', () => {

@@ -93,7 +93,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneSortBandMeter, laneSortBandValue, noValueGroupLabel, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneSortBandMeter, laneSortBandValue, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -5421,11 +5421,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // #2714 — the no-value group's label, above its first lane. Pinned lanes ignore the
                 // sort, so they are not in the group; and a frozen or held order (#2700) can leave the
                 // group split, in which case no label is drawn rather than a wrong one.
-                const noValueRun = laneSort.sort ? visible.filter((s) => laneSort.noValueIds.has(s.id) && !laneSort.sort!.pins.includes(s.id)) : [];
-                const noValueFirstIdx = noValueRun.length ? visible.indexOf(noValueRun[0]) : -1;
-                const noValueLabel = noValueFirstIdx >= 0 && visible.slice(noValueFirstIdx, noValueFirstIdx + noValueRun.length).every((s) => noValueRun.includes(s))
-                  ? noValueGroupLabel(laneSortOption, noValueRun.length, laneSort.sort!.emptyFirst)
-                  : null;
+                const noValuePlace = laneSort.sort ? noValueGroupPlacement(visible.map((s) => s.id), laneSort.noValueIds, laneSort.sort.pins) : null;
+                const noValueFirstIdx = noValuePlace ? noValuePlace.firstIdx : -1;
+                const noValueLabel = noValuePlace ? noValueGroupLabel(laneSortOption, noValuePlace.count, laneSort.sort!.emptyFirst) : null;
                 return visible.map((swimlane, idx) => (
                   <React.Fragment key={swimlane.id}>
                     {idx === noValueFirstIdx && noValueLabel && <LaneNoValueDivider label={noValueLabel} />}

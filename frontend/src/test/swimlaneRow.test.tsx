@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SwimlaneRow from '../components/Board/SwimlaneRow'
+import { laneSortOptions, laneSortBandValue } from '../utils/laneSort'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import type { Card, Column, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import { cellKey } from '../gridOverlays/types'
@@ -1305,5 +1306,45 @@ describe('SwimlaneRow — height resize handle (#1900)', () => {
     setH.mockClear()
     fireEvent.mouseMove(window, { clientY: 200 })
     expect(setH).not.toHaveBeenCalled()
+  })
+})
+
+// #2714 — the real band tells the lane sort what it draws; nothing here mocks that wiring.
+describe('SwimlaneRow — sortBand wiring (#2714)', () => {
+  const defs = [1, 2, 3].map((id) => ({
+    id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
+    show_on_row: false, is_admin_only: false, band_visibility: id === 3 ? 'details' : 'band',
+  })) as unknown as SwimlaneCustomFieldDefinition[]
+  const lane = { ...swimlane, custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `value ${d.id}` })) }
+  const probe = (key: string) => (band: { fieldIds: ReadonlySet<number>; wipShown: boolean; collapsed: boolean }) => {
+    const o = laneSortOptions(defs, [], true).find((x) => x.key === key)
+    const ctx = { cards: [] as Card[], columns, shownCardIds: null }
+    return <span data-testid="probe" data-collapsed={String(band.collapsed)} data-wip-shown={String(band.wipShown)}>{laneSortBandValue(lane, o, ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, fieldDefs: defs }) ?? 'none'}</span>
+  }
+
+  it('shows a Details-tier field once, and nothing for a field the band draws', () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} sortBand={probe('f:3')} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('Field 3: value 3')
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} sortBand={probe('f:1')} />)
+    expect(screen.getByTestId('probe')).toHaveTextContent('none')
+  })
+
+  it('reports collapsed only for a collapsed lane', () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} sortBand={probe('f:3')} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-collapsed', 'false')
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} collapsed sortBand={probe('f:3')} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-collapsed', 'true')
+  })
+
+  it('reports a WIP line only for a violated WIP limit, not an over-weight one', () => {
+    const heavy = [makeCard({ id: 1, weight: 9 })]
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, wip_limit: 5, weight_limit: 3 }} cards={heavy} sortBand={probe('f:3')} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-wip-shown', 'false')
+    unmount()
+    const two = [makeCard({ id: 1 }), makeCard({ id: 2, uid: 'carduid00002' })]
+    render(<SwimlaneRow {...defaultProps()} swimlane={{ ...lane, wip_limit: 1 }} cards={two} sortBand={probe('f:3')} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-wip-shown', 'true')
   })
 })

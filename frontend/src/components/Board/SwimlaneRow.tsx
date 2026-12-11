@@ -702,7 +702,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               folds away when collapsed, an over-limit one never does), then the number rollup
               (#2275). The band ends at the rollup, as in board-dark.png: no card count (#2328).
               Text always carries the state; color only reinforces it. */}
-          {typeof sortBand === "function" ? sortBand({ fieldIds: bandFieldIds, wipShown: limitViolated, collapsed }) : sortBand}
+          {typeof sortBand === "function" ? sortBand({ fieldIds: bandFieldIds, wipShown: limitViolated && limit?.reading.metric === "wip", collapsed }) : sortBand}
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
