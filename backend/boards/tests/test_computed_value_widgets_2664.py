@@ -18,6 +18,7 @@ from boards.models import (
 )
 from boards.serializers import ComputedValueDefinitionSerializer
 from boards.services import computed_values
+from boards.views import computed_values as views
 from boards.tests.conftest import (
     _make_board, _make_column, _make_membership, _make_swimlane, _make_user,
 )
@@ -276,6 +277,36 @@ class WriteValidationTests(WidgetTestBase):
         ComputedValueDefinition.objects.filter(pk=d.pk).update(group_by=G.FIELD, group_field=self.stage)
         d.refresh_from_db()
         serializer.save()
+        d.refresh_from_db()
+        self.assertEqual((d.group_by, d.group_field_id), (G.FIELD, self.stage.pk))
+
+    def patch_after_regroup_to_column(self, definition, body):
+        """PATCH ``body``; a regroup to column commits after validation, before the lock."""
+        real = views.lock_board_and_row_or_404
+
+        def regroup_then_lock(*args, **kwargs):
+            ComputedValueDefinition.objects.filter(pk=definition.pk).update(
+                group_by=G.COLUMN, group_field=None,
+            )
+            return real(*args, **kwargs)
+
+        with patch.object(views, "lock_board_and_row_or_404", side_effect=regroup_then_lock):
+            return self.client.patch(f"{self.base}{definition.id}/", body, format="json")
+
+    def test_group_field_patch_never_lands_on_a_regrouped_widget(self):
+        d = self.widget(A.SUM, group_by=G.FIELD)
+        response = self.patch_after_regroup_to_column(d, {"group_field": self.stage.pk})
+        self.assertEqual(response.status_code, 200, response.data)
+        d.refresh_from_db()
+        self.assertEqual((d.group_by, d.group_field_id), (G.COLUMN, None))
+
+    def test_group_by_field_patch_is_400_when_the_field_was_cleared(self):
+        d = self.widget(A.SUM, group_by=G.FIELD)
+        response = self.patch_after_regroup_to_column(d, {"group_by": "field"})
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("group_field", response.data)
+        # The stand-in regroup shares the request's transaction, so the 400
+        # rolls it back too; what matters is that no field-less pair is stored.
         d.refresh_from_db()
         self.assertEqual((d.group_by, d.group_field_id), (G.FIELD, self.stage.pk))
 

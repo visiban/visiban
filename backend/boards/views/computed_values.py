@@ -120,6 +120,23 @@ def _recheck_references_under_lock(serializer, board):
             raise ValidationError({name: [message.format(pk_value=obj.pk)]})
 
 
+def _save_with_consistent_grouping(serializer):
+    """Save an update, holding the grouping pair against the reloaded row.
+
+    The serializer validated ``group_by`` and ``group_field`` against the row
+    as it was before the lock; a concurrent update can have changed one of
+    them since, and the body may carry only the other.
+    """
+    attrs, row = serializer.validated_data, serializer.instance
+    if attrs.get("group_by", row.group_by) != ComputedValueDefinition.GroupBy.FIELD:
+        # A leftover field would CASCADE-delete this widget when it is deleted.
+        return serializer.save(group_field=None)
+    group_field = attrs["group_field"] if "group_field" in attrs else row.group_field_id
+    if group_field is None:
+        raise ValidationError({"group_field": ["Choose a dropdown field to group by."]})
+    return serializer.save()
+
+
 class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
     """CRUD for a board's computed value definitions; writes need admin."""
 
@@ -223,7 +240,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
             # queued ahead of this update must keep its new position.
             serializer.instance.refresh_from_db()
             _recheck_references_under_lock(serializer, board)
-            definition = serializer.save()
+            definition = _save_with_consistent_grouping(serializer)
             _broadcast.record_board_event(
                 board.id,
                 _broadcast.EVT_COMPUTED_VALUE_UPDATED,
@@ -250,7 +267,11 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Reorder computed value definitions",
-        description="Admin only. Send every definition id for this board in band order.",
+        description=(
+            "Admin only. Send definition ids in the order wanted. A subset is "
+            "accepted: definitions left out follow, in their current order. "
+            "Both placements share one position space."
+        ),
         request=inline_serializer(
             name="ComputedValueReorder",
             fields={"order": drf_serializers.ListField(child=drf_serializers.IntegerField())},

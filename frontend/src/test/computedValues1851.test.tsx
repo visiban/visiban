@@ -224,6 +224,19 @@ describe("Swimlane values section", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("keeps the Summary widgets in the shared list while reordering optimistically", async () => {
+    const shared = [def(1, "Seats total"), def(2, "Top"), def(3, "Widget", { placement: "summary" })];
+    const apply = vi.fn();
+    post.mockReturnValue(new Promise(() => {}));
+    render(
+      <BoardSettingsSwimlaneValuesSection board={board} isAdmin onOpenRollupSetting={openRollup}
+        values={{ definitions: shared, failed: false, reload, apply }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Move Seats total down" }));
+    const next: ComputedValueDefinition[] = apply.mock.calls[0][0](shared);
+    expect(next.map((d) => d.id)).toEqual([2, 1, 3]);
+  });
+
   it("reorders with the arrows, and reloads when the server refuses", async () => {
     post.mockResolvedValueOnce({ data: [def(2, "Open seats", { position: 0 }), def(1, "Seats total", { position: 1 })] });
     render(<Harness initial={three.slice(0, 2)} />);
