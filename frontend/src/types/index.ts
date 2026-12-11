@@ -3260,6 +3260,12 @@ export interface FlowCumulativeFlow {
   days: { date: string; counts: Record<string, number> }[];
   bottleneck_column_uid: string | null;
   /**
+   * Only in the Overview with `limit` (#2873): `days` was thinned to keep the response under
+   * 1 MiB. `days_total` is how many whole days there were; every other figure counts all of them.
+   */
+  sampled?: boolean;
+  days_total?: number;
+  /**
    * First completions in the `entered` window (#2307): a card moving between done columns
    * or finishing again after a reopen counts once. Absent from a server older than #2307.
    */

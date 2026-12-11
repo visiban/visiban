@@ -319,3 +319,13 @@ export function sampledNote(
   if (!data.sampled || data.samples_total === undefined) return null;
   return `Showing ${data.samples.length} of ${data.samples_total} cards, the ${kept} always included.`;
 }
+
+/**
+ * The Overview thinned the cumulative-flow days to keep its response under 1 MiB (#2873): the
+ * chart and table show an even spread of them, the first and last always included, while every
+ * figure (start, end, entered, left, bottleneck) counts all of them.
+ */
+export function cumulativeFlowSampledNote(data: { sampled?: boolean; days: unknown[]; days_total?: number }): string | null {
+  if (!data.sampled || data.days_total === undefined) return null;
+  return `Showing ${data.days.length} of ${data.days_total} days, the first and last always included.`;
+}
