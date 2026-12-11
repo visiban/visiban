@@ -346,9 +346,11 @@ export default function WebhookDetail(props: Props) {
                     aria-describedby={`${uid}-pw-help`}
                     className={`max-w-[280px] bg-surface border rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 ${passwordError ? "border-danger focus:ring-danger-emphasis" : "border-line focus:ring-primary-emphasis focus:border-transparent"}`}
                   />
-                  <p id={`${uid}-pw-help`} role="status" aria-live="polite" aria-atomic="true" className={`text-xs min-h-4 ${passwordError ? "text-danger" : "text-fg-tertiary"}`}>
+                  <p id={`${uid}-pw-help`} className={`text-xs min-h-4 ${passwordError ? "text-danger" : "text-fg-tertiary"}`}>
                     {passwordError ?? "Confirms it's you before you take over."}
                   </p>
+                  {/* Failure slot only (#2232): the help line mounts with its text, so it is not a live region. */}
+                  <p role="alert" className="sr-only">{passwordError}</p>
                 </div>
               )}
               {takeOver && !currentUserHasPassword && (

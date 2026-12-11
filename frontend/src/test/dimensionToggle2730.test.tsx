@@ -5,7 +5,7 @@ import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition } from "../types";
 import * as boardsApi from "../api/boards";
 import { ownResolution } from "../utils/choiceResolution";
-import { announced } from "./confirmAnnouncer";
+import { announced, expectNoLiveRegionAncestor } from "./confirmAnnouncer";
 
 vi.mock("../api/boards", () => ({
   createCustomFieldDefinition: vi.fn(),
@@ -161,6 +161,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(confirm).toHaveTextContent("delete every card's dimension plan (owner, next action, target date) for Security, with no history entry. Card values are kept.");
     expect(confirm).not.toHaveTextContent("Entry requirements");
     await waitFor(() => expect(announced()).toContain("Turn off dimension?"));
+    expectNoLiveRegionAncestor(screen.getByText(/Turn off dimension\?/));
     expect(document.activeElement).toHaveTextContent("Cancel");
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();

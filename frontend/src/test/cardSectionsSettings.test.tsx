@@ -9,6 +9,7 @@ import {
   ALL_SECTIONS_ON, CardSectionsContext, dimensionsLockReason, useResolvedCardSections, matchSetup, resolveCardSections, setupPatch, CARD_SECTION_SETUPS,
 } from '../components/Board/cardSections'
 import { SETTINGS_INDEX, SECTION_GROUPS, SECTION_LABELS } from '../components/Board/boardSettingsSections'
+import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 import type { Board, BoardFull, Card, CardSections, CustomFieldDefinition, Swimlane, WeightLimitItem } from '../types'
 import { applyWeightLimits, getWeightLimits } from '../api/boards'
 import { outcomeMessage, switchSummary } from '../components/Board/weightLimitsCopy'
@@ -442,7 +443,7 @@ describe('Weight off with weight limits (#2894)', () => {
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={vi.fn()} onMergeBoardFields={onMerge} />)
     fireEvent.click(sw('weight'))
     fireEvent.click(await screen.findByRole('button', { name: 'Switch these limits to card counts' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now limit by card count (6, 4 and 12).')
+    expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now limit by card count (6, 4 and 12).')
     expect(applyWeightLimits).toHaveBeenCalledWith(7, 'card_counts')
     const patch = onMerge.mock.calls[0][0]
     expect(patch).toMatchObject({ enforce_weight_limits: false, weight_limits_suspended: true })
@@ -461,7 +462,7 @@ describe('Weight off with weight limits (#2894)', () => {
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={vi.fn()} onMergeBoardFields={onMerge} />)
     fireEvent.click(sw('weight'))
     fireEvent.click(await screen.findByRole('button', { name: 'Remove these limits' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Those 3 limits were removed; other limits are unchanged.')
+    expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is off. Those 3 limits were removed; other limits are unchanged.')
     expect(onMerge.mock.calls[0][0].columns.map((c: { weight_limit: number | null }) => c.weight_limit)).toEqual([null, null])
   })
 
@@ -470,7 +471,10 @@ describe('Weight off with weight limits (#2894)', () => {
     render(<CardSectionsSettings board={limitedBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
     fireEvent.click(await screen.findByRole('button', { name: 'Keep weight on' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Weight stays on.')
+    expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight stays on.')
+    expect(announced()).toBe('Weight stays on. The weight limits are unchanged.')
+    // The announcer speaks the outcome; the visible line is no second live region (#2232).
+    expectNoLiveRegionAncestor(screen.getByTestId('weight-limits-status'))
     fireEvent.click(sw('weight'))
     await screen.findByRole('group', { name: 'This board limits work by weight' })
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -529,7 +533,7 @@ describe('Weight off with weight limits (#2894)', () => {
       fireEvent.click(sw('weight'))
       await screen.findByRole('group', { name: 'Restore the 3 weight limits?' })
       fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
-      expect(await screen.findByRole('status')).toHaveTextContent('Weight is on. The 3 weight limits are back.')
+      expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is on. The 3 weight limits are back.')
       expect(applyWeightLimits).toHaveBeenCalledWith(7, 'restore')
     })
 
@@ -537,9 +541,14 @@ describe('Weight off with weight limits (#2894)', () => {
       const onUpdate = vi.fn().mockResolvedValue(null)
       render(<CardSectionsSettings board={switched()} isAdmin onUpdate={onUpdate} />)
       fireEvent.click(sw('weight'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Keep card counts' }))
+      const keep = await screen.findByRole('button', { name: 'Keep card counts' })
+      expect(announced()).toBe('Restore the 3 weight limits?')
+      const group = screen.getByTestId('weight-restore-prompt')
+      expect(within(group).getByRole('alert')).toBeEmptyDOMElement()
+      expectNoLiveRegionAncestor(within(group).getByText('Restore the 3 weight limits?'))
+      fireEvent.click(keep)
       await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: true } }))
-      expect(await screen.findByRole('status')).toHaveTextContent('Weight is on. The limits stay as card counts.')
+      expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is on. The limits stay as card counts.')
       expect(applyWeightLimits).not.toHaveBeenCalled()
     })
 
@@ -549,8 +558,9 @@ describe('Weight off with weight limits (#2894)', () => {
       fireEvent.click(sw('weight'))
       fireEvent.click(await screen.findByRole('button', { name: 'Keep card counts' }))
       const group = screen.getByRole('group', { name: 'Restore the 3 weight limits?' })
-      expect(await within(group).findByRole('alert')).toHaveTextContent('Board is gone.')
-      expect(screen.queryByRole('status')).toBeNull()
+      const slot = within(group).getByRole('alert')
+      await waitFor(() => expect(slot).toHaveTextContent('Board is gone.'))
+      expect(screen.queryByTestId('weight-limits-status')).toBeNull()
       expect(sw('weight')).toHaveAttribute('aria-checked', 'false')
     })
 
@@ -577,9 +587,22 @@ describe('Weight off with weight limits (#2894)', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('group', { name: 'This board limits work by weight' })).toBeInTheDocument()
     expect(applyWeightLimits).toHaveBeenCalledTimes(1)
+    // The failure slot is mounted with the prompt, empty; the same element then takes the text (#2232).
+    const slot = within(screen.getByTestId('weight-off-prompt')).getByRole('alert')
+    expect(slot).toBeEmptyDOMElement()
+    expect(announced()).toBe('This board limits work by weight.')
+    expectNoLiveRegionAncestor(screen.getByText('This board limits work by weight'))
     reject(new Error('500'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to change the weight limits. Please try again.')
+    await waitFor(() => expect(slot).toHaveTextContent('Failed to change the weight limits. Please try again.'))
     expect(screen.getByRole('button', { name: 'Remove these limits' })).toHaveAttribute('aria-disabled', 'false')
+    // A retry empties the slot, so an identical second failure is announced again.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove these limits' }))
+    await waitFor(() => expect(slot).toBeEmptyDOMElement())
+    reject(new Error('500'))
+    await waitFor(() => expect(slot).toHaveTextContent('Failed to change the weight limits. Please try again.'))
+    // Dismissing the choice does not carry the failure over to the section.
+    fireEvent.click(screen.getByRole('button', { name: 'Keep weight on' }))
+    expect(screen.queryByText('Failed to change the weight limits. Please try again.')).toBeNull()
   })
 
   it('copy helpers handle one limit and the no-weight fallback', () => {
@@ -603,7 +626,7 @@ describe('Weight off with weight limits (#2894)', () => {
     expect(group).toHaveTextContent('Ready 12 → 6 cards (current average weight 2; not enforced while WIP limits are off), In progress 8 → keeps its 4 cards (not enforced while WIP limits are off)')
     expect(group).toHaveTextContent('WIP limits are off on this board, so a card count marked not enforced is informational: it refuses no move.')
     fireEvent.click(screen.getByRole('button', { name: 'Switch these limits to card counts' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now have card counts (6, 4 and 12), but WIP limits are off on this board, so nothing enforces them.')
+    expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now have card counts (6, 4 and 12), but WIP limits are off on this board, so nothing enforces them.')
   })
 
   it('the status line separates enforced and informational card counts, and names the hard ones', () => {
@@ -631,7 +654,7 @@ describe('Weight off with weight limits (#2894)', () => {
     const group = await screen.findByRole('group', { name: 'This board limits work by weight' })
     expect(group).toHaveTextContent('In progress 8 → keeps its 4 cards (hard: an admin cannot override it)')
     fireEvent.click(screen.getByRole('button', { name: 'Switch these limits to card counts' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now limit by card count (6, 4 and 12). The card counts of Ready, In progress and the Platform lane are hard: an admin cannot override them.')
+    expect(await screen.findByTestId('weight-limits-status')).toHaveTextContent('Weight is off. Ready, In progress and the Platform lane now limit by card count (6, 4 and 12). The card counts of Ready, In progress and the Platform lane are hard: an admin cannot override them.')
   })
 
   it('swimlaneLimitModes turns a lane-chosen weight mode off while suspended (mirrors the server)', () => {

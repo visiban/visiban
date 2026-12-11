@@ -120,7 +120,7 @@ vi.mock('../api/auth', () => ({
 import { getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel } from '../api/groups'
 import { importBoard } from '../api/boards'
 import { getSiteConfig } from '../api/auth'
-import { announced } from './confirmAnnouncer'
+import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 
 const mockGetGroup = getGroup as ReturnType<typeof vi.fn>
 const mockGetGroupMembers = getGroupMembers as ReturnType<typeof vi.fn>
@@ -872,6 +872,7 @@ describe('GroupDetail', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Remove Design from group' }))
     expect(announced()).toBe('Remove Design from this group?')
+    expectNoLiveRegionAncestor(screen.getByRole('group', { name: 'Remove' }))
     await user.click(screen.getByRole('button', { name: 'Remove' }))
     // The prompt closed, so the trigger is back while the DELETE is pending.
     await user.click(screen.getByRole('button', { name: 'Remove Design from group' }))
@@ -2446,6 +2447,7 @@ describe('GroupDetail', () => {
 
       expect(screen.getByText(/from this group\?/).textContent).toBe('Remove Alice Smith from this group? They lose access to its boards.')
       expect(announced()).toBe('Remove Alice Smith from this group?')
+      expectNoLiveRegionAncestor(screen.getByRole('group', { name: 'Remove' }))
       expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
 

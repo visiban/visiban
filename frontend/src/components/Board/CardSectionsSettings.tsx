@@ -84,6 +84,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const closeWeightPrompt = (status: string | null) => {
     setWeightPrompt(null);
     setWeightStatus(status);
+    // A failure belongs to the closed choice; it must not resurface as the section's error.
+    setError(null);
     // Focus returns to the switch that opened the choice.
     requestAnimationFrame(() => document.getElementById(weightSwitchId)?.focus());
   };
@@ -116,6 +118,8 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
   const chooseWeight = async (action: WeightLimitsAction) => {
     if (!weightPrompt || weightBusy) return;
     setWeightBusy(action);
+    // Emptying the slot first lets an identical second failure be announced again.
+    setError(null);
     try {
       const result = await applyWeightLimits(board.id, action);
       const nextSections = resolveCardSections(result.board.card_sections);
@@ -292,7 +296,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                     />
                   )}
                   {row.key === "weight" && !weightPrompt && weightStatus && (
-                    <p role="status" className="basis-full text-sm text-fg-secondary" data-testid="weight-limits-status">{weightStatus}</p>
+                    <p className="basis-full text-sm text-fg-secondary" data-testid="weight-limits-status">{weightStatus}</p>
                   )}
                 </li>
               );
@@ -370,7 +374,8 @@ function WeightPrompt({ prompt, busy, error, primaryRef, titleId, switchDescId, 
         <p id={switchDescId} className="mt-1 text-fg-secondary">
           Restore turns weight limits back on: {joinNames(prompt.limits.map((l) => `${limitName(l)} ${l.weight_limit}`))}. The card-count limits stay; change them in column and lane settings.
         </p>
-        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+        {/* Always-mounted failure slot (#2232): only the text changes. */}
+        <p role="alert" className={error ? "mt-2 text-sm text-danger" : "sr-only"}>{error ?? ""}</p>
         <div className="mt-3 flex flex-wrap justify-end gap-2">
           <button type="button" aria-disabled={busy !== null} onClick={onKeepCounts} className={buttonClasses("quiet")}>
             {busy === "keep_counts" ? "Keeping…" : "Keep card counts"}
@@ -389,7 +394,7 @@ function WeightPrompt({ prompt, busy, error, primaryRef, titleId, switchDescId, 
       <p id={removeDescId} className="mt-1 text-fg-secondary">
         Remove: the {n} weight {n === 1 ? "limit is" : "limits are"} deleted and cannot be restored. Card weights are kept either way.
       </p>
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      <p role="alert" className={error ? "mt-2 text-sm text-danger" : "sr-only"}>{error ?? ""}</p>
       {/* #2054 order: Cancel (Quiet), the outcome that can break something (Danger), the one that can't (Primary, focused). */}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <button type="button" aria-disabled={busy !== null} onClick={onKeepWeight} className={buttonClasses("quiet")}>Keep weight on</button>

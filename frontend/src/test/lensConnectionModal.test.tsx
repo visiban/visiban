@@ -10,7 +10,7 @@ vi.mock('../api/gitLens', () => ({
 }))
 
 import { putLensConnection, deleteLensConnection } from '../api/gitLens'
-import { announced } from './confirmAnnouncer'
+import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
 
 const mockPut = putLensConnection as ReturnType<typeof vi.fn>
 const mockDelete = deleteLensConnection as ReturnType<typeof vi.fn>
@@ -126,6 +126,7 @@ describe('LensConnectionModal', () => {
     expect(mockDelete).not.toHaveBeenCalled()
     expect(screen.getByText('Remove this connection?')).toBeInTheDocument()
     expect(announced()).toBe('Remove this connection?')
+    expectNoLiveRegionAncestor(screen.getByText('Remove this connection?'))
 
     // Confirm commits the removal.
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
