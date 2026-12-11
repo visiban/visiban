@@ -24,6 +24,7 @@ import {
   type LaneSortOption,
 } from "../../utils/laneSort";
 import { CheckIcon } from "../Common/StatusIcons";
+import { BAND_MAX_WIDTH } from "./boardGrid";
 
 /** Up to this many fields show as a plain list; more collapse to a searchable picker. */
 export const LANE_SORT_PLAIN_LIST_MAX = 8;
@@ -721,9 +722,26 @@ export function LaneLiveTag({ text, outlined }: { text: string; outlined?: boole
   );
 }
 
-export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, outlined }: {
+/**
+ * The no-value group's label above the lanes with no value (#2714): "No priority (2) · shown last".
+ * Plain text and a rule, never color alone; it labels the group and is not a control.
+ */
+export function LaneNoValueDivider({ label }: { label: string }) {
+  return (
+    <div className="sticky left-4 mx-4 mt-3 mb-1 flex items-center gap-3 text-xs font-semibold text-fg-secondary" data-testid="lane-no-value-divider" style={{ maxWidth: BAND_MAX_WIDTH }}>
+      <span className="min-w-0 break-words">{label}</span>
+      <span aria-hidden="true" className="flex-1 border-t border-line" />
+    </div>
+  );
+}
+
+export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, outlined, position, meter }: {
   lane: Swimlane;
   value: string | null;
+  /** #2714 — a collapsed band's place in this view (never a stored position). */
+  position?: { n: number; total: number };
+  /** #2714 — a collapsed band sorted by WIP usage: the lane's count against its limit. */
+  meter?: { count: number; limit: number };
   pinned: boolean;
   onTogglePin: () => void;
   liveTag?: string;
@@ -731,6 +749,26 @@ export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, ou
 }) {
   return (
     <span className="flex items-center gap-2 shrink-0" data-testid="lane-sort-band">
+      {position && (
+        <span className="text-xs font-semibold text-fg-secondary tabular-nums whitespace-nowrap" data-testid="lane-sort-position">
+          <span aria-hidden="true">{position.n}</span>
+          <span className="sr-only">Lane {position.n} of {position.total} in this view</span>
+        </span>
+      )}
+      {meter && (
+        <span
+          role="meter"
+          aria-label={`WIP in ${lane.name}`}
+          aria-valuemin={0}
+          aria-valuemax={meter.limit}
+          aria-valuenow={Math.min(meter.count, meter.limit)}
+          aria-valuetext={`${meter.count} of ${meter.limit}`}
+          className="w-12 h-[3px] rounded-full bg-surface-active overflow-hidden"
+          data-testid="lane-sort-meter"
+        >
+          <span className={`block h-full rounded-full ${meter.count > meter.limit ? "bg-warning" : "bg-primary-emphasis"}`} style={{ width: `${Math.min(100, (meter.count / meter.limit) * 100)}%` }} />
+        </span>
+      )}
       {liveTag && <LaneLiveTag text={liveTag} outlined={outlined} />}
       {pinned && <span className="text-xs font-semibold text-fg-secondary bg-surface-hover rounded-full px-2 py-0.5">Pinned</span>}
       {value && <span className="text-sm font-semibold text-fg whitespace-nowrap tabular-nums" data-testid="lane-sort-value">{value}</span>}

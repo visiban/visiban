@@ -83,7 +83,7 @@ import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
-import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
+import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
 import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
@@ -93,7 +93,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneSortBandValue, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneSortBandMeter, laneSortBandValue, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -5418,8 +5418,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={fixedRowsStrategy}>
               {(() => {
                 const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                // #2714 — the no-value group's label, above its first lane. Pinned lanes ignore the
+                // sort, so they are not in the group; and a frozen or held order (#2700) can leave the
+                // group split, in which case no label is drawn rather than a wrong one.
+                const noValuePlace = laneSort.sort ? noValueGroupPlacement(visible.map((s) => s.id), laneSort.noValueIds, laneSort.sort.pins, laneSort.sort.emptyFirst) : null;
+                const noValueFirstIdx = noValuePlace ? noValuePlace.firstIdx : -1;
+                const noValueLabel = noValuePlace ? noValueGroupLabel(laneSortOption, noValuePlace.count, laneSort.sort!.emptyFirst) : null;
                 return visible.map((swimlane, idx) => (
                   <React.Fragment key={swimlane.id}>
+                    {idx === noValueFirstIdx && noValueLabel && <LaneNoValueDivider label={noValueLabel} />}
                     <RowSeparator
                       isAdmin={isAdmin}
                       // #2698 — idx indexes the viewer's (sorted, filtered) list; the insert
@@ -5444,11 +5451,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                         onPress: (anchor) => laneReorder.onHandlePress(swimlane, anchor),
                         onBlur: () => laneReorder.onHandleBlur(swimlane),
                       }}
-                      sortBand={laneSort.sort ? (
+                      sortBand={laneSort.sort ? (band) => (
                         <LaneSortBandSlot
                           lane={swimlane}
-                          value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx)}
-                          pinned={laneSort.sort.pins.includes(swimlane.id)}
+                          value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx, { fieldIds: band.fieldIds, wipShown: band.wipShown, valueKeysShown: band.valueKeysShown, healthWordShown: band.healthWordShown, fieldDefs: board.swimlane_custom_field_definitions, userDateFormat })}
+                          position={band.collapsed ? { n: idx + 1, total: visible.length } : undefined}
+                          meter={band.collapsed ? laneSortBandMeter(swimlane, laneSortOption, laneSort.ctx) ?? undefined : undefined}
+                          pinned={laneSort.sort!.pins.includes(swimlane.id)}
                           onTogglePin={() => laneSort.togglePin(swimlane)}
                           liveTag={liveLanes.tags.get(swimlane.id)}
                           outlined={liveLanes.outlined.has(swimlane.id)}

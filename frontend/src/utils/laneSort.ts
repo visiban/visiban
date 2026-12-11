@@ -9,7 +9,8 @@
  * #2705) will add a server-side saved order; nothing here assumes there is none.
  */
 import type { Card, Column, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
-import { parseMultiSelect } from "./customFieldValue";
+import { healthLabel } from "../constants/healthStatus";
+import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
 import { laneUsage } from "./placementLimits";
 
 /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>`, `sum:<card number field id>`. */
@@ -323,22 +324,104 @@ export function laneSortAccessibleName(sort: LaneSort | null, options: readonly 
 }
 
 /**
- * The value a lane is sorted on, as the band shows it while the sort is on
- * (#2698 "Sorted value on the band"). Only for keys the band does not already
- * show: Card count and Sum. Null when there is nothing to add.
+ * What a lane's band already shows, which decides what the sorted value must add (#2714).
+ * Without it (a caller that cannot tell) only Card count and Sum are shown.
  */
-export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext): string | null {
+export interface LaneBandView {
+  /** Lane field ids drawn on the band itself: not behind "+N" / Details, and not hidden from the viewer. */
+  fieldIds: ReadonlySet<number>;
+  /** The band draws a WIP usage line (a violated WIP limit; a calm one folds into Details or away on collapse, and an over-weight line is not the WIP reading). */
+  wipShown: boolean;
+  /** Sort keys the expanded band already draws as a swimlane value (#1851): `card_count`, `sum:<field id>`. A collapsed band folds them away, so it reports none. */
+  valueKeysShown?: ReadonlySet<string>;
+  /** The band writes the health status word (an expanded band); a collapsed one draws the shape only. */
+  healthWordShown?: boolean;
+  fieldDefs?: readonly SwimlaneCustomFieldDefinition[];
+  userDateFormat?: string;
+}
+
+/**
+ * The value a lane is sorted on, as the band shows it while the sort is on
+ * (#2698 "Sorted value on the band"). Null when the band already shows it
+ * (the name, Health's word, a lane field on the band, the WIP line, a swimlane
+ * value of #1851 that is the same count or sum) or has no value to add. Without
+ * a band view (a caller that cannot tell) Card count and Sum always show.
+ * A lane field hidden behind "+N" or in Details, and a calm WIP line, are shown
+ * once here (#2714), for as long as the sort is on.
+ */
+export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext, band?: LaneBandView): string | null {
   if (!opt) return null;
   if (opt.kind === "count") {
+    if (band?.valueKeysShown?.has(opt.key)) return null;
     const n = laneSortValue(lane, opt, ctx) as number;
     const noun = n === 1 ? "card" : "cards";
     return ctx.shownCardIds === null ? `${n} ${noun}` : `${n} ${noun} shown`;
   }
   if (opt.kind === "sum") {
+    if (band?.valueKeysShown?.has(opt.key)) return null;
     const v = laneSortValue(lane, opt, ctx);
     return v === null ? null : `${opt.label.replace(/^Sum of /, "")}: ${(v as number).toLocaleString()}`;
   }
+  if (!band) return null;
+  if (opt.kind === "health") {
+    // A collapsed band draws the shape only (#2698: a value folded away is shown once).
+    return band.healthWordShown === false && lane.effective_health_status ? `Health: ${healthLabel(lane.effective_health_status)}` : null;
+  }
+  if (opt.kind === "wip") {
+    if (band.wipShown || !lane.wip_limit) return null;
+    return `WIP ${laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count} / ${lane.wip_limit}`;
+  }
+  if (opt.key.startsWith("f:")) {
+    const id = Number(opt.key.slice(2));
+    if (band.fieldIds.has(id)) return null;
+    const raw = laneFieldRaw(lane, id);
+    if (raw === null) return null;
+    const def = band.fieldDefs?.find((d) => d.id === id);
+    return `${opt.label}: ${def ? formatCustomFieldValue(def, raw, band.userDateFormat ?? "") : raw}`;
+  }
   return null;
+}
+
+/** The WIP meter a collapsed band shows while sorted by WIP usage; null for any other sort or a lane with no limit. */
+export function laneSortBandMeter(lane: Swimlane, opt: LaneSortOption | undefined, ctx: LaneSortContext): { count: number; limit: number } | null {
+  if (!opt || opt.kind !== "wip" || !lane.wip_limit) return null;
+  return { count: laneUsage(lane, ctx.columns as Column[], ctx.cards as Card[]).count, limit: lane.wip_limit };
+}
+
+/**
+ * The no-value group's label (#2714): "No priority (2) · shown last". A lane field
+ * is lower-cased as in the Save board order preview; the computed and Health keys
+ * get explicit copy, since "No wip usage" and "No sum of budget" read as nonsense.
+ * Null for a key that always has a value, or when no lane lacks one.
+ */
+export function noValueGroupLabel(opt: LaneSortOption | undefined, count: number, emptyFirst: boolean): string | null {
+  if (!opt || opt.alwaysHasValue || count <= 0) return null;
+  let what: string;
+  if (opt.kind === "wip") what = "WIP limit";
+  else if (opt.kind === "sum") what = `${opt.label.replace(/^Sum of /, "")} values`;
+  else if (opt.kind === "health") what = "health status";
+  else what = opt.label.toLowerCase();
+  return `No ${what} (${count}) · shown ${emptyFirst ? "first" : "last"}`;
+}
+
+/**
+ * Where the no-value group sits in the lanes on screen (#2714): the index of its
+ * first lane and its size, or null when there is none, it is split, or it is not
+ * where the label says (a frozen or held order, #2700, can leave other lanes
+ * between its members or put it above valued lanes, and the label would be wrong). Pinned lanes ignore the sort, so they are
+ * not in the group. Sets are built once, so this is O(n).
+ */
+export function noValueGroupPlacement(visibleIds: readonly number[], noValueIds: ReadonlySet<number>, pins: readonly number[], emptyFirst: boolean): { firstIdx: number; count: number } | null {
+  const pinned = new Set(pins);
+  const run = visibleIds.filter((id) => noValueIds.has(id) && !pinned.has(id));
+  if (run.length === 0) return null;
+  const firstIdx = visibleIds.indexOf(run[0]);
+  const runSet = new Set(run);
+  if (!visibleIds.slice(firstIdx, firstIdx + run.length).every((id) => runSet.has(id))) return null;
+  // A frozen or held order can also leave the group in the wrong place: "shown last" means
+  // it ends the list, "shown first" means only pinned lanes (which ignore the sort) precede it.
+  if (emptyFirst ? !visibleIds.slice(0, firstIdx).every((id) => pinned.has(id)) : firstIdx + run.length !== visibleIds.length) return null;
+  return { firstIdx, count: run.length };
 }
 
 /** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */
