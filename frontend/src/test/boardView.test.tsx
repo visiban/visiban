@@ -1044,7 +1044,7 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     const header = screen.getByTestId('board-header-row')
     const tpl = header.style.gridTemplateColumns
-    expect(tpl).toMatch(/^16px minmax\(0, 1fr\)( 8px minmax\(0, 1fr\))* 16px( 44px)?$/)
+    expect(tpl).toMatch(/^16px minmax\(0, 1fr\)( 8px minmax\(0, 1fr\))* 16px$/)
     const lanes = document.querySelectorAll('[data-grid-template]')
     expect(lanes.length).toBeGreaterThan(0)
     lanes.forEach((lane) => expect(lane.getAttribute('data-grid-template')).toBe(tpl))
@@ -2455,21 +2455,6 @@ describe('BoardView', () => {
       await userEvent.setup().click(screen.getByText('Confirm Add'))
       return vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
     }
-
-    it('the trailing "Add column" button is a real button that appends', async () => {
-      const ctx = setup()
-      render(<BoardView {...defaultProps()} />)
-      await act(async () => {})
-      const btn = screen.getByRole('button', { name: 'Add column' })
-      expect(btn).toHaveAttribute('type', 'button')
-      expect(btn).toHaveAttribute('title', 'Add column')
-      const user = userEvent.setup()
-      await user.click(btn)
-      // Append (insertPosition null) is the no-reorder path: the API already places it last.
-      expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
-      await user.click(screen.getByText('Confirm Add'))
-      expect(ctx.reorderColumns).not.toHaveBeenCalled()
-    })
 
     it('each column header passes insert-left and insert-right positions to the modal', async () => {
       const ctx = setup()
@@ -5844,7 +5829,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ columns: cols, cards: [reviewCard(1, 0)] as never }) })
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     const tpl = screen.getByTestId('board-header-row').style.gridTemplateColumns
-    expect(tpl).toBe('16px minmax(0, 1fr) 8px minmax(0, 4fr) 8px minmax(0, 1fr) 16px 44px')
+    expect(tpl).toBe('16px minmax(0, 1fr) 8px minmax(0, 4fr) 8px minmax(0, 1fr) 16px')
     document.querySelectorAll('[data-grid-template]').forEach((lane) => expect(lane.getAttribute('data-grid-template')).toBe(tpl))
   })
 

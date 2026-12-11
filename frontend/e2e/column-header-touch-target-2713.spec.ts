@@ -141,21 +141,4 @@ test.describe('column header chevron touch target (#2713)', () => {
     expect(result.addWins, 'the "+" keeps its taps').toBe(true)
     expect(result.clearOfAdd).toBe(true)
   })
-
-  // #3025: the trailing Add column button sits in its own track; it never covers the last separator
-  // or spills onto the last column header, and a tap on the separator's center reaches the separator.
-  test('the Add column button does not cover the last separator or the last header (#3025)', async ({ page }) => {
-    const r = await page.evaluate(() => {
-      const seps = Array.from(document.querySelectorAll('[data-testid="board-header-row"] [data-testid="column-separator"]'))
-      const sep = seps[seps.length - 1].getBoundingClientRect()
-      const btn = document.querySelector('[data-testid="add-column-end"]')!.getBoundingClientRect()
-      const hit = document.elementFromPoint(sep.left + sep.width / 2, sep.top + sep.height / 2)
-      const lastHeader = document.querySelector('button[aria-label=\'Actions for column "Done"\']')!.closest('.group\\/col')!.getBoundingClientRect()
-      return { sepHit: !!hit?.closest('[data-testid="column-separator"]'), btnLeft: btn.left, sepRight: sep.right, headerRight: lastHeader.right, btnW: btn.width }
-    })
-    expect(r.sepHit).toBe(true)
-    expect(r.btnLeft).toBeGreaterThanOrEqual(r.sepRight - 1)
-    expect(r.btnLeft).toBeGreaterThanOrEqual(r.headerRight)
-    expect(r.btnW).toBeGreaterThanOrEqual(44)
-  })
 })

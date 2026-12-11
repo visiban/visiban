@@ -57,7 +57,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MARGIN_RIGHT, BAND_MAX_WIDTH, BOARD_GRID_TRAILING_ACTION, BOARD_TRAILING_WIDTH_VAR, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, columnTrackLine, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -3238,7 +3238,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const valuesNotice = (
     <div role="status" data-testid="swimlane-values-notice">
       {showValuesFailed ? (
-        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }}>
+        <div data-testid="swimlane-values-failed" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
           <span>Swimlane values didn't load. Cards and counts are up to date.</span>
           <button
             ref={valuesRetryRef}
@@ -3252,7 +3252,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           </button>
         </div>
       ) : showValuesUnfiltered ? (
-        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT }}>
+        <p data-testid="swimlane-values-unfiltered" className={valuesNoticeBox} style={isPhone ? undefined : { maxWidth: BAND_MAX_WIDTH }}>
           Swimlane values that follow the filter are not shown: this board has too many cards to count only the shown ones. Clear the filter to see them. Whole-lane values still show.
         </p>
       ) : null}
@@ -3736,9 +3736,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => board.columns.map((col) => (isNarrowColumn(col.id) ? "narrow" : columnTrack(colWidths.get(col.id), showSubColumns && isGatedStage(col) ? stageSubColumns(col).length : false))),
     [board.columns, isNarrowColumn, colWidths, showSubColumns],
   );
-  // #3025 — admins get one extra fixed track after the last gutter for the header's "Add column" button.
-  const trailingAction = isAdmin && board.columns.length > 0;
-  const gridTemplate = useMemo(() => boardGridTemplate(gridTracks, { trailingAction }), [gridTracks, trailingAction]);
+  const gridTemplate = useMemo(() => boardGridTemplate(gridTracks), [gridTracks]);
   // #2931 — the commitment point's edge bar sits in the separator LEFT of the commitment column,
   // whose index in the full column list is also that separator's index (0 = the outer gutter, so
   // the first column needs no special case). Resolved from the FULL `board.columns`, so a stale uid
@@ -3759,7 +3757,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => inProgressCount(board.columns, board.cards, board.commitment_column_uid),
     [board.columns, board.cards, board.commitment_column_uid],
   );
-  const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks, { trailingAction }), [gridTracks, trailingAction]);
+  const gridMinWidth = useMemo(() => boardGridMinWidth(gridTracks), [gridTracks]);
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
@@ -5351,7 +5349,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               hideRowChipFieldNames={board.show_row_chip_field_names === false}
             />
           ) : (
-          <div style={{ minWidth: gridMinWidth, [BOARD_TRAILING_WIDTH_VAR]: `${trailingAction ? BOARD_GRID_TRAILING_ACTION : 0}px` } as React.CSSProperties} data-testid="board-grid" data-track-floors={gridTrackFloors}>
+          <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors}>
           {/* Header row — sticky to the top of the scroll container */}
           <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
@@ -5419,23 +5417,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </SortableContext>
 
             {activeColumn && altHeldDuringColumnDrag && <ColumnTrashZone />}
-
-            {/* #3025 — the always-visible, focusable "add at end" control. It is a normal grid item in the
-                trailing action track (after the last 16px separator), so it never covers a separator. */}
-            {trailingAction && (
-              <div className="flex items-center justify-center" style={{ gridColumn: columnTrackLine(board.columns.length) }}>
-                <button
-                  type="button"
-                  data-testid="add-column-end"
-                  aria-label="Add column"
-                  title="Add column"
-                  onClick={() => { setInsertPosition(null); setShowAddColumn(true); }}
-                  className="w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-full flex items-center justify-center rounded text-sm leading-none text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
-                >
-                  <span aria-hidden="true">+</span>
-                </button>
-              </div>
-            )}
           </div>
 
           {/* #2324 — the empty board's panel sits below the column headers, above the lanes. */}

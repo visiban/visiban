@@ -34,7 +34,7 @@ import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFi
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
-import { BAND_MARGIN_RIGHT, BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
 export interface LaneBandReport {
@@ -473,7 +473,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         <div
           ref={setBandEl}
           className={`group sticky left-4 top-[calc(var(--board-header-h)-1px)] z-[21] focus-within:z-[22] has-[[aria-expanded=true]]:z-[22] mx-4 ${hasBandValues ? "min-h-[var(--board-band-h,38px)] py-1" : "h-[var(--board-band-h,38px)]"} box-border flex flex-nowrap items-center gap-x-3 rounded-lg border px-3 ${detailsOpen ? "rounded-b-none" : ""} ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
-          style={{ maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT, ...bandTint }}
+          style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
           data-lane-outlined={outlined || undefined}
@@ -755,7 +755,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             id={extraFieldsId}
             data-testid="swimlane-details"
             className={`sticky left-4 top-[calc(var(--board-header-h)-1px+var(--lane-band-h,var(--board-band-h,38px)))] z-[21] max-h-[calc(100dvh-var(--board-header-h)-var(--lane-band-h,var(--board-band-h,38px))-16px)] overflow-y-auto mx-4 -mt-px box-border rounded-b-lg border border-t-0 px-3 py-2 flex flex-col gap-2 ${color ? "" : "bg-surface border-line"}`}
-            style={{ maxWidth: BAND_MAX_WIDTH, marginRight: BAND_MARGIN_RIGHT, ...bandTint, ...(bandHeight !== null ? { "--lane-band-h": `${bandHeight}px` } as React.CSSProperties : {}) }}
+            style={{ maxWidth: BAND_MAX_WIDTH, ...bandTint, ...(bandHeight !== null ? { "--lane-band-h": `${bandHeight}px` } as React.CSSProperties : {}) }}
             data-no-pan
           >
             {teamNames.length > 0 && (

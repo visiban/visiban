@@ -66,7 +66,7 @@ test.describe('board view', () => {
     await expect(page.getByText('New task').first()).toBeVisible({ timeout: 5_000 })
   })
 
-  test('an admin adds a second column from the header button and from the column menu (#3025)', async ({ page }) => {
+  test('an admin adds a column from the column menu with the keyboard (#3025)', async ({ page }) => {
     // A blank-template-style board: exactly one column.
     const one = { ...BOARD_FULL, columns: [COLUMN_TODO], cards: [] }
     await routeBoard(page, one)
@@ -89,17 +89,8 @@ test.describe('board view', () => {
       (await page.getByRole('button', { name: /^Actions for column / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace(/^Actions for column "|"$/g, ''))))
 
     await page.goto(`/boards/${one.id}`)
-    const add = page.getByRole('button', { name: 'Add column', exact: true })
-    await expect(add).toBeVisible({ timeout: 10_000 })
     await expect.poll(names).toEqual([COLUMN_TODO.name])
-    await add.focus()
-    await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await dialog.getByPlaceholder('e.g. In Progress').fill('Review')
-    await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
-    await expect(dialog).toBeHidden()
-    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Review'])
 
     // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
     await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
@@ -108,32 +99,21 @@ test.describe('board view', () => {
     await dialog.getByPlaceholder('e.g. In Progress').fill('Doing')
     await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
     await expect(dialog).toBeHidden()
-    // Inserted right of "To Do", ahead of "Review".
-    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing', 'Review'])
+    await expect.poll(names).toEqual([COLUMN_TODO.name, 'Doing'])
   })
 
-  // #3025: the add button lives in its own trailing track, so it never covers the last separator.
-  test('the Add column button leaves the last separator whole: it resizes, shows its +, and wins hit-testing (#3025, #1990)', async ({ page }) => {
+  // #1990: the last header separator (the one before the right gutter) resizes the last column too.
+  test('dragging the last column separator resizes the last column (#1990)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const headerRow = page.getByTestId('board-header-row')
     await expect(headerRow).toBeVisible({ timeout: 10_000 })
-    const seps = headerRow.getByTestId('column-separator')
-    const last = seps.last()
-    const lastBox = (await last.boundingBox())!
+    const lastBox = (await headerRow.getByTestId('column-separator').last().boundingBox())!
     const cx = lastBox.x + lastBox.width / 2
     const cy = lastBox.y + lastBox.height / 2
-    const btnBox = (await page.getByTestId('add-column-end').boundingBox())!
-    expect(btnBox.x).toBeGreaterThanOrEqual(lastBox.x + lastBox.width - 1)
-    expect(await last.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x as number, y as number)), [cx, cy])).toBe(true)
-
-    // Hover shows the "+".
-    await page.mouse.move(cx, cy)
-    await expect(last.getByText('+')).toBeVisible()
-
-    // Dragging it resizes the last column.
     const lastHeader = page.getByRole('button', { name: `Actions for column "${COLUMN_DONE.name}"` }).locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
     const before = (await lastHeader.boundingBox())!.width
+    await page.mouse.move(cx, cy)
     await page.mouse.down()
     await page.mouse.move(cx + 30, cy, { steps: 4 })
     await page.mouse.move(cx + 60, cy, { steps: 4 })
@@ -141,29 +121,6 @@ test.describe('board view', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect.poll(async () => Math.abs((await lastHeader.boundingBox())!.width - before)).toBeGreaterThan(5)
   })
-
-  // #3025: an admin's grid has a 44px trailing track after the right gutter; the band must still end
-  // at the last column, not overhang that empty track. A member has no track, and the same edge holds.
-  for (const role of ['admin', 'member'] as const) {
-    test(`the swimlane band ends at the last column's right edge for ${role === 'admin' ? 'an admin' : 'a member'} (#3025)`, async ({ page }) => {
-      if (role === 'member') {
-        await page.unroute(`**/api/v1/boards/${BOARD_FULL.id}/full/`)
-        await page.unroute(`**/api/v1/boards/${BOARD_FULL.id}/cards/`)
-        await routeBoard(page, { ...BOARD_FULL, current_user_role: 'member' as never })
-      }
-      await page.setViewportSize({ width: 1440, height: 800 })
-      await page.goto(`/boards/${BOARD_FULL.id}`)
-      const band = page.getByTestId('swimlane-band').first()
-      await expect(band).toBeVisible({ timeout: 10_000 })
-      await expect(page.getByTestId('add-column-end')).toHaveCount(role === 'admin' ? 1 : 0)
-      const lastHeader = page.getByTestId('board-header-row').getByTestId('column-name').last().locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
-      const [bandBox, headerBox] = [(await band.boundingBox())!, (await lastHeader.boundingBox())!]
-      expect(Math.abs(bandBox.x + bandBox.width - (headerBox.x + headerBox.width))).toBeLessThanOrEqual(1)
-      // And its left edge still meets the first column's.
-      const firstHeader = page.getByTestId('board-header-row').getByTestId('column-name').first().locator('xpath=ancestor::*[contains(@class,"group/col")][1]')
-      expect(Math.abs(bandBox.x - (await firstHeader.boundingBox())!.x)).toBeLessThanOrEqual(1)
-    })
-  }
 
   test('column-header + asks which swimlane when the board has several (#2317)', async ({ page }) => {
     const mobile = { ...SWIMLANE, id: 2, uid: 'swim000002m', name: 'Mobile', position: 1, color: '#10B981' }

@@ -14,26 +14,11 @@ import { BAND_DEFAULT_COUNT, BAND_MAX_COUNT } from "../../utils/laneBand";
  * (not `column-gap`) because the separator under them is interactive: hover
  * highlights the line through every row and a click inserts a column there.
  * The 16px outer tracks are the board's gutters; the swimlane band's `mx-4`
- * spans exactly from the first to the last column because of them. An admin's
- * grid adds one more track after the right gutter (#3025, `trailingAction`), so
- * every band-wide block also subtracts `--board-trailing-w` on its right
- * (`BAND_MARGIN_RIGHT`, `BAND_MAX_WIDTH`).
+ * spans exactly from the first to the last column because of them.
  */
 
 export const BOARD_GRID_GUTTER = 16;
 export const BOARD_GRID_GAP = 8;
-/**
- * The optional trailing track after the last 16px gutter (#3025): a fixed 44px that holds the
- * header row's "Add column" button as a normal grid item, so the button never overlaps the last
- * separator and, at a coarse pointer, the track itself is the 44px-wide touch target.
- */
-export const BOARD_GRID_TRAILING_ACTION = 44;
-/**
- * CSS variable on `[data-testid="board-grid"]`: the trailing action track's width in px
- * (`BOARD_GRID_TRAILING_ACTION` when it renders, else 0px). Band-wide blocks read it so they end
- * at the last column, not over the empty trailing track below the header's button.
- */
-export const BOARD_TRAILING_WIDTH_VAR = "--board-trailing-w";
 /** Below this board width the grid scrolls sideways inside its own box. */
 export const BOARD_GRID_MIN_WIDTH = 1240;
 /**
@@ -118,14 +103,13 @@ export function trackFloor(track: BoardTrack): number {
 }
 
 /** `grid-template-columns` for the header row, lane rows and row separators. */
-export function boardGridTemplate(tracks: readonly BoardTrack[], opts: { trailingAction?: boolean } = {}): string {
+export function boardGridTemplate(tracks: readonly BoardTrack[]): string {
   if (tracks.length === 0) return `${BOARD_GRID_GUTTER}px`;
   const parts: string[] = [`${BOARD_GRID_GUTTER}px`];
   tracks.forEach((t, i) => {
     parts.push(trackSize(t));
     parts.push(`${i === tracks.length - 1 ? BOARD_GRID_GUTTER : BOARD_GRID_GAP}px`);
   });
-  if (opts.trailingAction) parts.push(`${BOARD_GRID_TRAILING_ACTION}px`);
   return parts.join(" ");
 }
 
@@ -140,9 +124,9 @@ export function boardGridTemplate(tracks: readonly BoardTrack[], opts: { trailin
  * `frSpace = sum(fr) * max(floor / fr)`. Every other track then renders above
  * its floor. For an unresized board of plain columns this is `160 * n`, as before.
  */
-export function boardGridMinWidth(tracks: readonly BoardTrack[], opts: { trailingAction?: boolean } = {}): number {
+export function boardGridMinWidth(tracks: readonly BoardTrack[]): number {
   if (tracks.length === 0) return BOARD_GRID_MIN_WIDTH;
-  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (tracks.length - 1) + (opts.trailingAction ? BOARD_GRID_TRAILING_ACTION : 0);
+  let fixed = BOARD_GRID_GUTTER * 2 + BOARD_GRID_GAP * (tracks.length - 1);
   let frSum = 0;
   let floorPerFr = 0;
   for (const t of tracks) {
@@ -393,14 +377,7 @@ export function useTallestBandVar(el: HTMLElement | null, active: boolean, layou
 }
 
 /**
- * Max width of a swimlane band: the visible width less the two 16px gutters and the trailing
- * action track (#3025; 0px when there is none). Falls back to 100% (no cap) before the view
- * width is published.
+ * Max width of a swimlane band: the visible width less the two 16px gutters.
+ * Falls back to 100% (no cap) before the variable is published.
  */
-export const BAND_MAX_WIDTH = `calc(var(${BOARD_VIEW_WIDTH_VAR}, 100%) - ${BOARD_GRID_GUTTER * 2}px - var(${BOARD_TRAILING_WIDTH_VAR}, 0px))`;
-/**
- * Right margin of a band-wide block (band, Details panel, notices, empty states): the right gutter
- * plus the trailing action track (#3025), so it ends at the last column's right edge. Set inline,
- * so it overrides the block's `mx-4` on the right only.
- */
-export const BAND_MARGIN_RIGHT = `calc(${BOARD_GRID_GUTTER}px + var(${BOARD_TRAILING_WIDTH_VAR}, 0px))`;
+export const BAND_MAX_WIDTH = `calc(var(${BOARD_VIEW_WIDTH_VAR}, 100%) - ${BOARD_GRID_GUTTER * 2}px)`;

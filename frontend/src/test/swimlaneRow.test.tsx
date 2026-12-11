@@ -235,9 +235,7 @@ describe('SwimlaneRow', () => {
     const band = screen.getByTestId('swimlane-band')
     expect(band.className).toContain('sticky')
     expect(band.className).toContain('left-4')
-    expect(band.getAttribute('style')).toContain('max-width: calc(var(--board-view-w, 100%) - 32px - var(--board-trailing-w, 0px))')
-    // #3025 — it ends at the last column, not over an admin's trailing "Add column" track.
-    expect(band.getAttribute('style')).toContain('margin-right: calc(16px + var(--board-trailing-w, 0px))')
+    expect(band.getAttribute('style')).toContain('max-width: calc(var(--board-view-w, 100%) - 32px)')
     // The stats live inside the pinned band, so they move with it.
     expect(within(band).getByTestId('swimlane-band-stats')).toBeInTheDocument()
   })

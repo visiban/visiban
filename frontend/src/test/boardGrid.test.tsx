@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import {
-  BAND_MARGIN_RIGHT, BAND_MAX_WIDTH, BOARD_TRAILING_WIDTH_VAR, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, BOARD_GRID_TRAILING_ACTION, boardGridMinWidth, boardGridTemplate,
+  BAND_MAX_WIDTH, BOARD_GRID_MIN_WIDTH, BOARD_VIEW_WIDTH_VAR, bandSlotsFor, boardGridMinWidth, boardGridTemplate,
   clampColumnWidth, columnTrack, columnTrackLine, measureTrackLeftOf, resizedColumnWidth, separatorTrackLine,
   startInsertGesture, trackFloor, useBoardViewWidthVar, useTallestBandVar, BOARD_BAND_SCROLL_VAR, type BoardTrack, type TrackResizeMeasure,
 } from '../components/Board/boardGrid'
@@ -17,19 +17,6 @@ describe('boardGridTemplate', () => {
 
   it('gives a two-way split stage a 2fr track and a hidden or collapsed column a 40px stub', () => {
     expect(boardGridTemplate(['split', 'narrow'])).toBe('16px minmax(0, 2fr) 8px 40px 16px')
-  })
-
-  it('appends one fixed trailing action track only when asked (#3025)', () => {
-    expect(boardGridTemplate(['column', 'narrow'], { trailingAction: true })).toBe(
-      `16px minmax(0, 1fr) 8px 40px 16px ${BOARD_GRID_TRAILING_ACTION}px`,
-    )
-    expect(boardGridTemplate(['column', 'narrow'], { trailingAction: false })).toBe(boardGridTemplate(['column', 'narrow']))
-  })
-
-  it('widens the min width by the trailing track and leaves the default alone (#3025)', () => {
-    const tracks = Array(10).fill('column') as BoardTrack[]
-    expect(boardGridMinWidth(tracks, { trailingAction: true })).toBe(boardGridMinWidth(tracks) + BOARD_GRID_TRAILING_ACTION)
-    expect(boardGridMinWidth(tracks, { trailingAction: false })).toBe(boardGridMinWidth(tracks))
   })
 
   it('is just the gutter with no columns', () => {
@@ -408,13 +395,8 @@ describe('useBoardViewWidthVar (#2305)', () => {
     expect(getByTestId('scroll').style.getPropertyValue(BOARD_VIEW_WIDTH_VAR)).toBe('640px')
   })
 
-  it('caps a band at the visible width less both gutters and the trailing track, uncapped until published', () => {
-    expect(BAND_MAX_WIDTH).toBe('calc(var(--board-view-w, 100%) - 32px - var(--board-trailing-w, 0px))')
-  })
-
-  it('ends a band-wide block at the last column: right gutter plus the trailing track (#3025)', () => {
-    expect(BOARD_TRAILING_WIDTH_VAR).toBe('--board-trailing-w')
-    expect(BAND_MARGIN_RIGHT).toBe('calc(16px + var(--board-trailing-w, 0px))')
+  it('caps a band at the visible width less both gutters, uncapped until published', () => {
+    expect(BAND_MAX_WIDTH).toBe('calc(var(--board-view-w, 100%) - 32px)')
   })
 })
 
