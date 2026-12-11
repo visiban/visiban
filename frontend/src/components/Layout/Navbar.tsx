@@ -194,7 +194,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             ) : item.href && !isLast ? (
               <Link
                 to={item.href}
-                className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem]"
+                className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:leading-[2.75rem] [@media(pointer:coarse)]:min-w-11"
                 title={item.label}
               >
                 {item.label}
@@ -275,7 +275,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
                     aria-disabled={demoMode ? true : undefined}
                     aria-label={demoMode ? `Mark all read. ${DEMO_MARK_READ_REASON}` : undefined}
                     title={demoMode ? `Mark all read. ${DEMO_MARK_READ_REASON}` : undefined}
-                    className={`text-xs max-sm:min-h-11 max-sm:px-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded ${
+                    className={`text-xs max-sm:min-h-11 max-sm:px-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded ${
                       demoMode ? "text-fg-muted opacity-40 cursor-not-allowed" : "text-info hover:text-info"
                     }`}
                   >

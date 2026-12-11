@@ -102,6 +102,17 @@ for (const [width, height] of [[390, 844], [768, 1024]] as const) {
       }
     })
 
+    test('gives the header panels 44px rows', async ({ page }) => {
+      await openHome(page)
+      const banner = page.getByRole('banner')
+      await banner.getByRole('button', { name: /^Notifications/ }).tap()
+      expect((await box(page.getByRole('button', { name: 'Mark all read' }))).height).toBeGreaterThanOrEqual(44)
+      await banner.getByRole('button', { name: /Account menu/ }).tap()
+      for (const item of [page.getByRole('menuitem').first(), page.getByRole('menuitemradio').first()]) {
+        expect((await box(item)).height).toBeGreaterThanOrEqual(44)
+      }
+    })
+
     test('opens the notifications panel clear of the bell', async ({ page }) => {
       await openHome(page)
       const bell = page.getByRole('banner').getByRole('button', { name: /^Notifications/ })
