@@ -45,7 +45,7 @@ from .models import (
     group_access_resolver, group_admin_resolver, group_role_resolver,
 )
 from .serializers import (
-    GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer,
+    GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer, direct_member_frame,
     HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
@@ -1420,7 +1420,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 revoke_lapsed_share_links(enabler=target_user)
             # Pre-build the payload before registering the on_commit callback
             # so the closure carries plain data, not an ORM instance (#998).
-            membership_data = GroupMembershipSerializer(membership).data
+            membership_data = direct_member_frame(membership)
             group_id = group.pk
 
             def _broadcast_membership_updated(gid=group_id, data=membership_data, uid=target_user.pk):
@@ -2970,7 +2970,7 @@ class JoinGroupView(APIView):
             # member.* mirrors the board channel's member.added/updated/removed
             # naming so a single frontend socket layer handles both channels.
             if created:
-                membership_data = GroupMembershipSerializer(membership).data
+                membership_data = direct_member_frame(membership)
                 joined_gid = link.group_id
 
                 def _broadcast_member_added(gid=joined_gid, data=membership_data, uid=request.user.pk):

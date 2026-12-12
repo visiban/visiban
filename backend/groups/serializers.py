@@ -47,6 +47,24 @@ def member_row_source_fields(*, source, inherited_role):
     }
 
 
+def direct_member_frame(membership):
+    """The ``member.added`` / ``member.updated`` payload of a direct membership (#3034).
+
+    The serializer's row plus the source keys the members list carries, from
+    the same ``member_row_source_fields`` builder, so another admin's open
+    Access tab merges the frame without a stale "raised here" note.
+    """
+    from .services import nearest_inherited_role
+
+    return {
+        **GroupMembershipSerializer(membership).data,
+        **member_row_source_fields(
+            source=None,
+            inherited_role=nearest_inherited_role(membership.group_id, membership.user_id),
+        ),
+    }
+
+
 _ANCESTOR_LIST_SCHEMA = {
     "type": "array",
     "items": {

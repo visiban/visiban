@@ -129,6 +129,41 @@ class RoleBelowInheritedAdminTests(_Tree):
             _grant_membership(link, self.alice)
         self.assertFalse(GroupMembership.objects.filter(group=self.eng, user=self.alice).exists())
 
+    def test_confirmation_grant_below_inherited_admin_rolls_back_and_keeps_the_invite(self):
+        # The emailed-invite grant runs after the invite is claimed, in one
+        # transaction: the refusal must undo the claim, not strand a used invite.
+        from datetime import timedelta
+
+        from allauth.account.models import EmailAddress
+        from django.utils import timezone
+
+        from groups.invite_registration import redeem_reserved_group_invites
+        from boards.tests.invite_fixtures import generate_invite
+
+        # A site admin's emailed invite is the kind registration honors.
+        User.objects.filter(pk=self.owner.pk).update(is_site_admin=True)
+        email = "alice3034@example.org"
+        self.alice.email = email
+        self.alice.save(update_fields=["email"])
+        address = EmailAddress.objects.create(user=self.alice, email=email, verified=True, primary=True)
+        link, _raw = generate_invite(
+            GroupInviteLink, group=self.eng, created_by=self.owner, role=Role.VIEWER,
+            expires_at=timezone.now() + timedelta(days=7), single_use=True,
+            delivery=GroupInviteLink.Delivery.EMAIL, recipient_email=email,
+        )
+        GroupInviteLink.objects.filter(pk=link.pk).update(reserved_for=self.alice)
+
+        # The grant raises the floor refusal after the claim; the receiver logs it.
+        with self.assertLogs("groups.invite_registration", level="ERROR") as logs:
+            granted = redeem_reserved_group_invites(self.alice, address)
+
+        self.assertIn("cannot be lower than admin", "\n".join(logs.output))
+        self.assertEqual(granted, 0)
+        self.assertFalse(GroupMembership.objects.filter(group=self.eng, user=self.alice).exists())
+        link.refresh_from_db()
+        self.assertIsNone(link.used_at)
+        self.assertEqual(link.reserved_for_id, self.alice.pk)
+
     def test_admin_role_is_never_refused(self):
         refuse_role_below_inherited_admin(self.team.pk, self.alice.pk, Role.ADMIN)
 
@@ -197,6 +232,27 @@ class MemberRowSourceFieldTests(_Tree):
         self.assertEqual(len(sent), 1)
         self.assertEqual(set(sent[0]), set(rest_row))
         self.assertEqual(sent[0]["inherited_from_group"], rest_row["inherited_from_group"])
+
+    def test_websocket_direct_frames_have_the_rest_keys(self):
+        # member.added / the role-change member.updated build a direct row; it
+        # carries the same keys and the same inherited_role as the REST row.
+        from groups.serializers import direct_member_frame
+
+        mine = GroupMembership.objects.get(group=self.team, user=self.alice)
+        rest_row = self._rows(f"/api/v1/groups/{self.team.pk}/members/")[self.alice.pk]
+        frame = direct_member_frame(mine)
+        admin_only = {"has_all_content_access", "is_site_admin"}
+        self.assertEqual(set(frame) - admin_only, set(rest_row) - admin_only)
+        self.assertEqual(frame["inherited_role"], Role.VIEWER)  # nearest: Engineering
+        self.assertEqual(frame["inherited_role"], rest_row["inherited_role"])
+        self.assertIsNone(frame["inherited_from_group"])
+        self.assertFalse(frame["is_inherited"])
+
+    def test_websocket_direct_frame_with_nothing_inherited(self):
+        from groups.serializers import direct_member_frame
+
+        frame = direct_member_frame(GroupMembership.objects.get(group=self.root, user=self.owner))
+        self.assertIsNone(frame["inherited_role"])
 
 
 class CustomDirectCountTests(_Tree):

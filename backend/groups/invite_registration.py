@@ -301,9 +301,9 @@ def _grant_membership(link: GroupInviteLink, user) -> None:
 
         revoke_lapsed_share_links(enabler=user)
 
-        from .serializers import GroupMembershipSerializer
+        from .serializers import direct_member_frame
 
-        data = dict(GroupMembershipSerializer(membership).data)
+        data = dict(direct_member_frame(membership))
         gid = link.group_id
         uid = user.pk
 

@@ -307,6 +307,26 @@ def inherited_admin_source(group_id, user_id):
     return None
 
 
+def nearest_inherited_role(group_id, user_id):
+    """The role ``user_id`` holds on the nearest ancestor that lists them, or ``None`` (#3034).
+
+    What a direct row's ``inherited_role`` reports; only roles that grant
+    access count, like the members list.
+    """
+    ancestor_ids = ancestor_chain_ids(group_id)
+    if not ancestor_ids:
+        return None
+    roles = dict(
+        GroupMembership.objects.filter(
+            group_id__in=ancestor_ids, user_id=user_id, role__in=GroupMembership.Role.values,
+        ).values_list("group_id", "role")
+    )
+    for ancestor_id in ancestor_ids:
+        if ancestor_id in roles:
+            return roles[ancestor_id]
+    return None
+
+
 def refuse_role_below_inherited_admin(group_id, user_id, role):
     """Raise ``MembershipChangeRefused`` when ``role`` on ``group_id`` is below an inherited admin.
 
