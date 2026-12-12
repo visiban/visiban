@@ -216,8 +216,9 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
       const following = live.filter((c) => stored(c).days.trim() === "").map((c) => c.name);
       const custom = live.length - following.length;
       setNotice([
-        `Board default is now ${daysText(savedDefault)}.`,
-        following.length === 0 ? "No column follows it." : `${joinNames(following)} ${following.length === 1 ? "follows" : "follow"} it.`,
+        following.length === 0
+          ? `Board default is now ${daysText(savedDefault)}. No column follows it.`
+          : `${joinNames(following)} now ${following.length === 1 ? "uses" : "use"} ${daysText(savedDefault)}.`,
         custom > 0 ? `${custom} custom ${custom === 1 ? "column kept its own" : "columns kept their own"}.` : "",
       ].filter(Boolean).join(" "));
     } else if (failed.length === 0) {

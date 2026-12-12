@@ -4,6 +4,7 @@
 // server has not seen yet.
 import type { BoardSettingChange, Card, Column } from "../types";
 import { agingReference, agingTint } from "./agingTint";
+import { boardStaleDays } from "./staleness";
 
 export const MAX_STALE_DAYS = 36500;
 
@@ -105,3 +106,9 @@ export interface StalenessDraft {
 export const EMPTY_STALENESS_DRAFT: StalenessDraft = { columns: {} };
 
 export const daysText = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+/** True while the draft holds a threshold edit that differs from what the board saved (#3056: closing asks first). */
+export function isStalenessDraftDirty(draft: StalenessDraft, savedBoardDays: number | undefined): boolean {
+  if (draft.board !== undefined && draft.board.trim() !== String(boardStaleDays(savedBoardDays ?? 14))) return true;
+  return Object.values(draft.columns).some((v) => v.never !== v.base.never || v.days.trim() !== v.base.days);
+}
