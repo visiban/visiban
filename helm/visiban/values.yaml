@@ -115,6 +115,10 @@ backend:
     # container applies them on rollout.
     mcpServerEnabled: false
     gitLensEnabled: false
+    # PAT_REFUSE_LEGACY_TOKENS (#1571): true refuses personal access tokens
+    # created before 1.2 (no scopes) with a 401. null (default) renders nothing,
+    # so the backend default applies: off in 1.3, planned to turn on in 1.4.0.
+    patRefuseLegacyTokens: null
     # GIT_LENS_MAX_PAGES (#1580): pages of 100 issues one lens refresh may load,
     # 1-10. null (default) renders nothing, so the backend default of 3 (300
     # issues) applies. The frontend nginx's /api/ read timeout is fixed

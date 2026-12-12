@@ -502,7 +502,7 @@ def _credential_ref_is_live(credential: dict, user) -> bool:
     """True if the credential itself (ignoring the password check) is live."""
     from rest_framework.authtoken.models import Token
 
-    from .authentication import pat_is_expired
+    from .authentication import legacy_tokens_refused, pat_is_expired
 
     from .models import PersonalAccessToken
 
@@ -519,10 +519,15 @@ def _credential_ref_is_live(credential: dict, user) -> bool:
         # (finalize_password_change), so it lands here too.
         pat = (
             PersonalAccessToken.objects.filter(pk=ref, user_id=user.pk)
-            .only("pk", "expires_at")
+            .only("pk", "expires_at", "scopes")
             .first()
         )
-        return pat is not None and not pat_is_expired(pat)
+        if pat is None or pat_is_expired(pat):
+            return False
+        # Legacy token cutoff (#1571): a socket opened with a pre-1.2 token
+        # closes at its next re-check once PAT_REFUSE_LEGACY_TOKENS is on,
+        # matching resolve_personal_access_token on REST and MCP.
+        return not (pat.scopes is None and legacy_tokens_refused())
     if kind == CREDENTIAL_TOKEN:
         # OneToOne per user: a logout deletes it (dj-rest-auth), and a
         # re-issued token has a different key, so compare digests.

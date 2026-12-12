@@ -50,3 +50,27 @@ class OAuthInviteTokenMiddleware:
             and parts[0] == "accounts"
             and parts[2] == "login"
         )
+
+
+class LegacyTokenDeprecationMiddleware:
+    """Mark REST responses to a legacy personal access token as deprecated (#1571).
+
+    ``PATAuthentication`` flags the request when the token predates scopes
+    (``scopes IS NULL``); this adds ``Deprecation: true`` and a
+    ``Link: <docs>; rel="deprecation"`` header to the response, so a client
+    sees the notice before the cutoff refuses the token. No ``Sunset`` header:
+    the cutoff is a release, not a date. A request without the flag (any
+    other credential, or none) is untouched.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if getattr(request, "_legacy_pat_used", False):
+            from .authentication import LEGACY_TOKEN_DOCS_URL
+
+            response["Deprecation"] = "true"
+            response["Link"] = f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"'
+        return response

@@ -9,7 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -55,6 +55,7 @@ from .models import (
     DOCS_BASE_URL_MAX_LENGTH,
     InviteLink,
     MAINTENANCE_MESSAGE_MAX_LENGTH,
+    PersonalAccessToken,
     MAX_ACTIVE_INVITE_LINKS,
     MAX_PENDING_EMAILED_INVITE_LINKS,
     PAT_HARD_MAX_LIFETIME_DAYS,
@@ -617,6 +618,32 @@ class AdminEmailTestView(APIView):
         return Response({"success": True, "code": None, "sent_to": recipient})
 
 
+class AdminLegacyTokenOwnerSerializer(drf_serializers.Serializer):
+    id = drf_serializers.IntegerField()
+    username = drf_serializers.CharField()
+
+
+class AdminLegacyTokenSerializer(drf_serializers.ModelSerializer):
+    """Read-only row of the legacy token list (#1571).
+
+    The owner is a username, not an email: the admin needs to know whom to ask
+    to rotate, and nothing more. ``prefix`` is the non-secret display prefix the
+    owner sees in their own token list; the hash is never exposed.
+    """
+
+    owner = AdminLegacyTokenOwnerSerializer(source="user", read_only=True)
+
+    class Meta:
+        model = PersonalAccessToken
+        fields = ["id", "name", "prefix", "owner", "created_at", "last_used_at", "expires_at"]
+        read_only_fields = fields
+
+
+class AdminLegacyTokenPagination(OffsetCountPagination):
+    default_limit = 50
+    max_limit = 200
+
+
 class AdminActionLogSerializer(drf_serializers.ModelSerializer):
     """Read-only payload for the admin action log (#1126).
 
@@ -1047,6 +1074,71 @@ class AdminActionLogView(APIView):
         page = paginator.paginate_queryset(qs, request)
         return paginator.get_paginated_response(
             AdminActionLogSerializer(page, many=True).data
+        )
+
+
+def legacy_token_queryset():
+    """Unexpired personal access tokens created before 1.2 (#1571).
+
+    ``scopes__isnull=True`` is the ORM form of ``PersonalAccessToken.is_legacy``
+    (``scopes is None``): an empty scope list is an explicit grant of nothing,
+    not a legacy token, and is not listed. A test pins the two to each other.
+    An expired token is excluded because it can no longer authenticate.
+    """
+    now = timezone.now()
+    return (
+        PersonalAccessToken.objects.filter(scopes__isnull=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+        .select_related("user")
+        .order_by(F("last_used_at").desc(nulls_last=True), "-id")
+    )
+
+
+class AdminLegacyTokenListView(APIView):
+    """GET /api/v1/admin/legacy-tokens/ — unexpired pre-1.2 tokens, for rotation (#1571).
+
+    Read-only: revoking another user's token from here is out of scope. Site
+    admins only, like every endpoint in this module; a token needs the
+    ``admin`` and ``read`` scopes (the path baseline). Lists every owner's
+    tokens because the point is to find whom to ask to rotate before
+    ``PAT_REFUSE_LEGACY_TOKENS`` is turned on.
+    """
+
+    permission_classes = _ADMIN_PERMISSIONS
+    pagination_class = AdminLegacyTokenPagination
+
+    @extend_schema(
+        operation_id="api_v1_admin_legacy_tokens_list",
+        parameters=[
+            OpenApiParameter(
+                "offset", int, required=False,
+                description="Zero-based row offset (default 0).",
+            ),
+            OpenApiParameter(
+                "page_size", int, required=False,
+                description=(
+                    f"Rows per page (default {AdminLegacyTokenPagination.default_limit}, "
+                    f"max {AdminLegacyTokenPagination.max_limit})."
+                ),
+            ),
+        ],
+        responses={
+            200: inline_serializer(
+                name="AdminLegacyTokenList",
+                fields={
+                    "count": drf_serializers.IntegerField(),
+                    "offset": drf_serializers.IntegerField(),
+                    "page_size": drf_serializers.IntegerField(),
+                    "results": AdminLegacyTokenSerializer(many=True),
+                },
+            ),
+        },
+    )
+    def get(self, request):
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(legacy_token_queryset(), request)
+        return paginator.get_paginated_response(
+            AdminLegacyTokenSerializer(page, many=True).data
         )
 
 

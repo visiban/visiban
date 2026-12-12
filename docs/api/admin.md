@@ -11,7 +11,7 @@ Changes take effect within about 60 seconds, with no restart.
 
 **Why it matters:** every endpoint here changes the whole instance, so a non-admin call fails with `403 Forbidden`.
 
-**Go deeper:** [Site settings](#site-settings), [Action log](#action-log), [Email settings](#email-settings), [Maintenance mode](#maintenance-mode), [Users](#users), [Invite links](#invite-links), [Board invites](#board-invites).
+**Go deeper:** [Site settings](#site-settings), [Action log](#action-log), [Email settings](#email-settings), [Maintenance mode](#maintenance-mode), [Users](#users), [Invite links](#invite-links), [Board invites](#board-invites), [Legacy tokens](#legacy-tokens).
 
 **The big picture:** site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
@@ -254,6 +254,57 @@ opaque string rather than failing on it.
     setting either from the shell, a data migration or any other raw ORM write is not recorded.
     That includes a superuser regaining a flag someone cleared in the database:
     the next save of the account restores it (for example at sign-in), and unless that save came through a route above it writes no entry. A flag restored this way during a `PATCH /api/v1/admin/users/{id}/` is logged under that request's actor.
+
+---
+
+## Legacy tokens
+
+### `GET /api/v1/admin/legacy-tokens/`
+
+> **Added in 1.3** (#1571)
+
+List every unexpired personal access token created before 1.2 (no scopes recorded), across all
+users, so an administrator can ask each owner to replace theirs before
+`PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](authentication.md#legacy-tokens)).
+Read-only: an administrator cannot revoke another user's token here.
+
+Site-admin only. A personal access token needs the `admin` and `read` scopes. Anonymous requests
+get `401`; a user who is not a site admin, or a token without the `admin` scope, gets `403`.
+
+A token with an empty scope list (`[]`) is not a legacy token and is not listed. Expired tokens are
+not listed, since they can no longer authenticate. Ordered by `last_used_at`, most recent first,
+never-used tokens last.
+
+**Query parameters**
+
+| Param | Description |
+|---|---|
+| `offset` / `page_size` | Standard pagination (default 50, max 200). |
+
+**Response `200 OK`**
+
+```json
+{
+  "count": 1,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 17,
+      "name": "ci-deploy",
+      "prefix": "vbn_3f9a",
+      "owner": {"id": 42, "username": "jordan"},
+      "created_at": "2026-03-02T10:15:00Z",
+      "last_used_at": "2026-12-10T08:01:12Z",
+      "expires_at": null
+    }
+  ]
+}
+```
+
+`prefix` is the same non-secret display prefix the owner sees in their own token list.
+`last_used_at` and `expires_at` are `null` for a token never used or that never expires. The owner's
+email address is not included.
 
 ---
 

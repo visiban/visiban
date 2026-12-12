@@ -1,6 +1,11 @@
 import hashlib
+import logging
+import threading
+import time
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
@@ -40,6 +45,55 @@ PAT_MANAGEMENT_PREFIX = "/api/v1/auth/tokens/"
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 LEGACY_SCOPE_LABEL = "legacy"
+
+logger = logging.getLogger(__name__)
+
+# Legacy (pre-1.2, scopes IS NULL) token sunset (#1571). 1.3 is the notice
+# release: legacy tokens still work, each use is logged and REST responses carry
+# a Deprecation header. PAT_REFUSE_LEGACY_TOKENS refuses them; its default is
+# planned to flip to on in 1.4.0, with the opt-out kept until 2.0.
+LEGACY_TOKEN_REFUSED_MESSAGE = (
+    "This token was created before scoped tokens and is no longer accepted. "
+    "Create a new token with scopes."
+)
+LEGACY_TOKEN_DOCS_URL = (
+    "https://docs.visiban.com/features/personal-access-tokens/#tokens-created-before-12"
+)
+# One pat.legacy_token_used line per token per hour, so a polling client does
+# not write a log line per request.
+LEGACY_TOKEN_LOG_INTERVAL_SECONDS = 3600
+_legacy_logged_at: dict = {}
+_legacy_logged_lock = threading.Lock()
+
+
+def legacy_tokens_refused() -> bool:
+    """True when the operator has turned on ``PAT_REFUSE_LEGACY_TOKENS`` (#1571)."""
+    return bool(getattr(settings, "PAT_REFUSE_LEGACY_TOKENS", False))
+
+
+def note_legacy_token_use(pat) -> None:
+    """Log ``pat.legacy_token_used`` for *pat*, at most once per token per hour.
+
+    Only the token and user ids are logged, never the token value, its prefix,
+    the token's name or the user's name or email. The hourly limit is held per
+    process first (no cache round trip on the hot path) and then across
+    processes with ``cache.add``; a cache outage must not fail the request, so
+    it falls back to the per-process limit alone.
+    """
+    now = time.monotonic()
+    with _legacy_logged_lock:
+        last = _legacy_logged_at.get(pat.pk)
+        if last is not None and now - last < LEGACY_TOKEN_LOG_INTERVAL_SECONDS:
+            return
+        _legacy_logged_at[pat.pk] = now
+    try:
+        first = cache.add(
+            f"pat:legacy_used:{pat.pk}", 1, timeout=LEGACY_TOKEN_LOG_INTERVAL_SECONDS
+        )
+    except Exception:  # noqa: BLE001 - a cache outage must not fail authentication
+        first = True
+    if first:
+        logger.warning("pat.legacy_token_used pat_id=%d user_id=%d", pat.pk, pat.user_id)
 
 
 def baseline_scopes_for(path: str, method: str):
@@ -139,6 +193,14 @@ def resolve_personal_access_token(raw_token):
     # WebSocket and MCP entry points apply.
     if INACTIVE.blocks(pat.user):
         raise InvalidPersonalAccessToken(INACTIVE.message)
+
+    # Legacy token sunset (#1571): here, not in PATAuthentication, so the REST
+    # Token scheme and the MCP Bearer scheme log and refuse alike. After the
+    # expiry and inactive checks, so those keep their own messages.
+    if pat.scopes is None:
+        note_legacy_token_use(pat)
+        if legacy_tokens_refused():
+            raise InvalidPersonalAccessToken(LEGACY_TOKEN_REFUSED_MESSAGE)
 
     return pat
 
@@ -287,6 +349,12 @@ class PATAuthentication(BaseAuthentication):
             pat = resolve_personal_access_token(raw_token)
         except InvalidPersonalAccessToken as exc:
             raise AuthenticationFailed(exc.detail)
+        if pat.scopes is None:
+            # Read by LegacyTokenDeprecationMiddleware, which adds the
+            # Deprecation and Link headers to the response (#1571). Set on the
+            # Django request: DRF's Request wraps it and is not what the
+            # middleware sees.
+            getattr(request, "_request", request)._legacy_pat_used = True
 
         # The token is valid; the question from here is authority, not identity,
         # so failures are 403 (PermissionDenied) and never 401 — a client that
@@ -352,8 +420,12 @@ __all__ = [
     "LEGACY_SCOPE_LABEL",
     "MCP_SCOPES",
     "PAT_MANAGEMENT_PREFIX",
+    "LEGACY_TOKEN_DOCS_URL",
+    "LEGACY_TOKEN_REFUSED_MESSAGE",
     "PATAuthentication",
     "baseline_scopes_for",
+    "legacy_tokens_refused",
+    "note_legacy_token_use",
     "enforce_mcp_scope",
     "record_token_usage",
     "resolve_personal_access_token",

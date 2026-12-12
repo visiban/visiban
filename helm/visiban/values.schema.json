@@ -113,6 +113,10 @@
               "description": "MCP_SERVER_ENABLED (#1835). true mounts the MCP server at /mcp; false (default) leaves the variable unset, so /mcp returns 404.",
               "type": "boolean"
             },
+            "patRefuseLegacyTokens": {
+              "description": "PAT_REFUSE_LEGACY_TOKENS (#1571). true refuses pre-1.2 (unscoped) personal access tokens with 401; false keeps accepting them; null (default) renders nothing, so the backend default applies.",
+              "type": ["boolean", "null"]
+            },
             "gitLensEnabled": {
               "description": "GIT_LENS_ENABLED (#1835). true enables the Issue Board Lens (adds the git_lens app and its tables); false (default) leaves the variable unset.",
               "type": "boolean"
