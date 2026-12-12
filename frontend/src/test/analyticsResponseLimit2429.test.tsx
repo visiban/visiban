@@ -85,7 +85,7 @@ describe('capped analytics responses (#2429)', () => {
 
   it('Needs attention names the whole count and says the list is the oldest part of it', async () => {
     const item = (n: number): FlowAttentionItem => ({
-      card_uid: `uid-${n}`, column_uid: 'c', swimlane_id: 1, age_days: 100 - n, unmoved_days: null, reasons: ['past_p85'], block_reason: null,
+      card_uid: `uid-${n}`, column_uid: 'c', swimlane_id: 1, age_days: 100 - n, unmoved_days: null, column_age_days: null, stale_threshold_days: null, reasons: ['past_p85'], block_reason: null,
     })
     const items = Array.from({ length: 8 }, (_, i) => item(i + 1))
     const data: FlowAttention = {
