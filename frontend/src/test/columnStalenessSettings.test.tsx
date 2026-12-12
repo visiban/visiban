@@ -25,11 +25,11 @@ vi.mock("../hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => phone.
 // constants, so a reword on either side fails here.
 const M = {
   required: "Enter a number of days.",
-  zero: "Enter 1 day or more.",
-  negative: "Days can't be negative. Enter 1 day or more.",
-  tooMany: "Enter 36500 days or fewer.",
-  notANumber: "Enter whole days as a number, like 14.",
-  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+  zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  negative: "Enter a whole number of days, like 14.",
+  tooMany: "At most 36500 days (100 years).",
+  notANumber: "Enter a whole number of days, like 14.",
+  partOfDay: "Whole days only.",
 };
 
 const column = (id: number, name: string, extra: Partial<Column> = {}) => ({

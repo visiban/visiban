@@ -31,6 +31,7 @@ import type { HealthStatus } from "../../constants/healthStatus";
 import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/healthStatus";
 import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from "../../api/boards";
 import { stepOrder } from "../../utils/phoneReorder";
+import StalenessPill from "./StalenessPill";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -122,6 +123,10 @@ interface Props {
   commitmentInProgress?: number | null;
   /** Admin only: opens Board settings > Rules & limits with the select highlighted. Omitted for everyone else. */
   onOpenCommitmentSetting?: () => void;
+  /** #3056: admin only, opens Board settings > Rules & limits at the stale threshold. */
+  onOpenStalenessSetting?: () => void;
+  /** #3056: the column pill's "Show stale cards". */
+  onShowStale?: () => void;
 }
 
 const NO_FLAGS: LimitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false };
@@ -215,7 +220,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
-  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting,
+  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onShowStale,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -491,6 +496,19 @@ export default function PhoneBoard({
       )}
 
       <div className="flex flex-wrap gap-2" data-testid="phone-column-actions-row">
+          {/* #3056: the column's own threshold, icon only; the 24px pill sits in a 44px hit area. */}
+          {staleness_threshold_days !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
+            <StalenessPill
+              phone
+              columnName={column.name}
+              days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
+              boardDays={staleness_threshold_days}
+              isAdmin={isAdmin}
+              onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
+              onEditAll={onOpenStalenessSetting}
+              onShowStale={onShowStale}
+            />
+          )}
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}
           {policy && (
             <button

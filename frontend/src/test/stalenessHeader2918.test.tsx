@@ -13,13 +13,28 @@ describe("StalenessPill (#2918)", () => {
     render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={change} onEditAll={all} />);
     expect(screen.getByRole("button", { name: "Review: stale after 14 days, custom" })).toHaveTextContent("Stale14d");
     open();
-    expect(screen.getByRole("dialog", { name: "Stale after 14 days" })).toHaveTextContent("The board default is 7 days.");
+    expect(screen.getByRole("dialog", { name: "Stale after 14 days" })).toHaveTextContent("Set on this column. Board default is 7 days.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("The clock starts when a card enters Review. Moving it to another swimlane or sub-column doesn't restart it.");
     fireEvent.click(screen.getByRole("button", { name: "Change for Review" }));
     expect(change).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit all columns" }));
     expect(all).toHaveBeenCalled();
+  });
+
+  it("offers every reader Show stale cards, and the phone pill is icon only with a 44px hit area", () => {
+    const show = vi.fn();
+    render(<StalenessPill phone columnName="Review" days={14} boardDays={7} isAdmin={false} onShowStale={show} />);
+    const pill = screen.getByTestId("column-stale-pill");
+    expect(pill).toHaveTextContent("");
+    expect(pill.className).toContain("w-11");
+    expect(pill.className).toContain("h-11");
+    expect(screen.getByTestId("column-stale-pill-drawn").className).toContain("w-6");
+    open();
+    expect(screen.queryByRole("button", { name: /Change for/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show stale cards" }));
+    expect(show).toHaveBeenCalled();
   });
 
   it("tells a member only admins can change a never-stale column", () => {

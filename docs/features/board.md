@@ -103,7 +103,7 @@ Columns represent pipeline stages. Each column has:
 
 ### Column stale threshold
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then: **Stale 14d** (clock) or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the word goes first, then the number, and the icon stays. Select the pill to read what it means. Board admins get **Change for** the column and **Edit all columns**; other members read that only board admins can change it. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock.
+<span class="vb-version" title="Added in 1.3">1.3+</span> A column can have its own number of days before its cards are stale, or never go stale. Its header shows a pill only then: **Stale 14d** (clock) or **Never stale** (crossed clock); a column on the board default shows nothing. On a narrow header the word goes first, then the number, and the icon stays. Select the pill to read what it means. Everyone gets **Show stale cards**, which turns the Stale chip on. Board admins also get **Change for** the column and **Edit all columns**; other members read that only board admins can change it. Hover the pill for a one-line summary, such as "Stale after 14 days (set on this column)". On a phone the pill shows the icon only, in the column's action row, with a 44 by 44 pixel touch target. Age counts from when a card entered its column, so moving it between swimlanes or sub-columns does not restart the clock.
 
 Phones show no threshold pill. A stale card still carries its **Stale** badge, and the opened card's **Status** line names the number of days it is measured against.
 
@@ -429,7 +429,7 @@ Under the view tabs, the Board tab has one toolbar row. From left to right:
 
 - **Cards / Children / Matrix** switches what the board shows (when the board offers more than one).
 - **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning.
-- **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. One can be on at a time; click it again to turn it off.
+- **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
 - The count reads **N cards · L lanes**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
 - **Collapse all** (or **Expand all**), **Filters** and **View**.
 
