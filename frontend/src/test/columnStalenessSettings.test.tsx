@@ -210,7 +210,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(1, { never_stale: true }));
     expect(onSaveBoardDays).toHaveBeenCalledWith(10);
     expect(onSaveColumn).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status")).toHaveTextContent("Board default is now 10 days. Review and Empty follow it.");
+    expect(screen.getByRole("status")).toHaveTextContent("Review and Empty now use 10 days.");
   });
 
   it("counts the custom columns that kept their own days", async () => {
@@ -219,7 +219,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await user.clear(boardField());
     await user.type(boardField(), "10");
     await user.click(save());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review and Empty follow it. 1 custom column kept its own."));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review and Empty now use 10 days. 1 custom column kept its own."));
   });
 
   it("Set all to board default clears every column's days and never switch", async () => {

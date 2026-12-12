@@ -43,7 +43,8 @@ import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
 import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
-import { EMPTY_STALENESS_DRAFT } from "../../utils/stalenessSettings";
+import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
+import { InlineConfirm } from "../Page";
 import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
 import { exportBoardCsv, exportBoardJson, patchColumn, previewEntryRequirements, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
 import type { BoardExportLogEntry, BoardExportMinRole, BoardMembership, WebhookChangedPayload } from "../../types";
@@ -322,11 +323,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const registerFieldSetGuard = useCallback((guard: FieldSetCloseGuard | null) => {
     fieldSetGuardRef.current = guard;
   }, []);
+  // #3056: closing with an unsaved stale-threshold draft asks first (the draft survives section switches, so only Close,
+  // Escape and the backdrop are guarded).
+  const [stalenessDraft, setStalenessDraft] = useState(EMPTY_STALENESS_DRAFT);
+  const [confirmDiscardStaleness, setConfirmDiscardStaleness] = useState(false);
+  const stalenessDirty = isStalenessDraftDirty(stalenessDraft, board.staleness_threshold_days);
   const guardedClose = useCallback(() => {
     if (webhookCloseGuardRef.current?.(onClose)) return;
     if (fieldSetGuardRef.current?.(onClose)) return;
+    if (stalenessDirty) { setConfirmDiscardStaleness(true); return; }
     onClose();
-  }, [onClose]);
+  }, [onClose, stalenessDirty]);
   const selectTab = (next: Tab, afterSwitch?: () => void) => {
     if (next === tab) {
       afterSwitch?.();
@@ -453,7 +460,6 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const emailFormRef = useRef<EmailInviteFormHandle>(null);
 
   // #2913: held here so a section switch keeps the unsaved thresholds.
-  const [stalenessDraft, setStalenessDraft] = useState(EMPTY_STALENESS_DRAFT);
   const [stalenessWarningPct, setStalenessWarningPct] = useState(board.stale_warning_pct ?? 50);
   const [cardAgingError, setCardAgingError] = useState<string | null>(null);
   const [healthAutoError, setHealthAutoError] = useState<string | null>(null);
@@ -1325,6 +1331,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         {/* Grouped sidebar (#2436): a vertical tablist that switches panels in place.
             #2404: at max-sm every control in the modal is lifted to 44px by the panel container rule
             (ModalWrapper), so a new control here needs no lift of its own. */}
+        {confirmDiscardStaleness && stalenessDirty && (
+          <div className="px-4 pt-3">
+            <InlineConfirm
+              tone="warning"
+              message="Discard your unsaved stale threshold changes?"
+              actionLabel="Discard"
+              onCancel={() => setConfirmDiscardStaleness(false)}
+              onConfirm={onClose}
+            />
+          </div>
+        )}
         <div className="flex flex-1 min-h-0">
         {!isPhone && (
         <div className="w-[232px] shrink-0 border-r border-line overflow-y-auto py-3 px-3">

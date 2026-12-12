@@ -1540,6 +1540,33 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
     expect(input).not.toBeDisabled()
   })
 
+  it('asks before closing with an unsaved threshold draft (#3056)', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
+    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
+    const input = screen.getByRole('textbox', { name: /stale card threshold/i })
+    await user.clear(input)
+    await user.type(input, '21')
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('Discard your unsaved stale threshold changes?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    await user.click(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Discard' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes without asking when the threshold draft is unchanged (#3056)', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
+    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('saves the board default only on Save thresholds, not on blur', async () => {
     mockPatchBoard.mockResolvedValue({ staleness_threshold_days: 21 })
     const user = userEvent.setup()
