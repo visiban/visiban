@@ -281,6 +281,13 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "record_board_event() defers each publish with on_commit. Bounded by "
         "the columns that required the one deleted set."
     ),
+    "backend/groups/moves.py::_restore_unassigned_cards": (
+        "One card.updated per card an undone move restored its previous assignee "
+        "on (#3032), each with that card's own payload, to the card's board "
+        "channel, so they cannot be collapsed into one. _broadcast_after_commit() "
+        "defers each publish with on_commit. Bounded by the cards the one undone "
+        "move unassigned."
+    ),
     "backend/groups/views.py::_announce": (
         "One invite_link.revoked per revoked link, fired from the commit hook in "
         "_revoke_lapsed_admin_invite_links. A lapsed creator's links span groups "
