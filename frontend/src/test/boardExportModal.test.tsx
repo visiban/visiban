@@ -40,6 +40,14 @@ describe('BoardExportModal', () => {
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
   })
 
+  it('CSV option says it carries per-card movement history but no deleted-card history (#2414)', () => {
+    render(<BoardExportModal {...defaultProps} />)
+    expect(
+      screen.getByText("Card data and each card's own movement history; no deleted-card history"),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
+  })
+
   it('JSON radio is selected by default', () => {
     render(<BoardExportModal {...defaultProps} />)
     expect(screen.getByRole('radio', { name: /json/i })).toBeChecked()

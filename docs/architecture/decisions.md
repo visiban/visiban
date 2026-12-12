@@ -541,7 +541,10 @@ Why A over B:
 
 ## Deleted-card history in the CSV export
 
-**Status:** Proposed, owner decision pending (#2414). This record proposes and decides nothing. Until the owner rules, the CSV export stays as it is today: it carries no deleted-card history. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Proposed, implemented as recommended (option A), owner sign-off pending (#2414). The CSV export carries no deleted-card history, as before; the docs now say so as a proposal awaiting sign-off. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**Notes:**
+- 2026-12-12: implemented as recommended (option A) on branch `feat/2414-audit-trail-decide-whether-the-csv-expor`; owner sign-off pending in #2414. Docs, the `import_export.py` docstring, the two export-format pickers ("Card data only, no history" became a description of the `Movement History` column) and a changelog fragment were updated. If the owner chooses B instead, those lines are reworded again.
 
 **The question:** since 1.3 (#1796) the JSON export carries the retained history of hard-deleted cards in `deleted_card_history`. The CSV export does not. Should it, and if so in what form?
 

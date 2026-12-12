@@ -111,7 +111,7 @@ The **activity trail** (field changes with old and new values, checklist and blo
 **Yes, but:**
 
 - The activity trail is not in the board's History view.
-- CSV export carries no deleted-card history, because a CSV row is a card. Whether it should is [still open](../architecture/decisions.md#csv-deleted-card-history).
+- CSV export carries no deleted-card history, by proposal pending owner sign-off (#2414): a CSV row is a card, and the CSV importer creates a card from every row. Use the JSON export, or the board's **History** view for movements. See the [decision record](../architecture/decisions.md#csv-deleted-card-history).
 - In the Django admin (`/admin/`), movement and activity records are read-only. Its list shows and searches the card UID and the title as recorded at each move. Moving a card to another board there keeps its history with the card.
 
 [Card History Retention](../administration/card-history-retention.md) covers who can read this history, the admin and export views, the purge command, and other places a deleted card's title can remain.

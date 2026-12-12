@@ -1494,6 +1494,17 @@ describe('BoardSettingsModal — Export section', () => {
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })
 
+  it('Export tab CSV option says per-card movement history, no deleted-card history (#2414)', async () => {
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    expect(
+      screen.getByText("Card data and each card's own movement history; no deleted-card history"),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
+  })
+
   it('JSON is pre-selected and Export JSON calls exportBoardJson and onClose', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()

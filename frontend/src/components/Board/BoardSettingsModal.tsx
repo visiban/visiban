@@ -2492,7 +2492,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         <p className="text-xs text-fg-muted mt-0.5">
                           {fmt === "json"
                             ? "Full history: movements, activity log, and assignees"
-                            : "Card data only, no history"}
+                            : "Card data and each card's own movement history; no deleted-card history"}
                         </p>
                       </div>
                     </label>
