@@ -72,13 +72,13 @@ interface EditorProps<V> {
 
 export function DateFilterEditor({ definition: def, value, onChange, inputClass, portalMenu }: EditorProps<DateFilterValue>) {
   const op = value.op ?? "eq";
-  const input = (label: string, v: string, set: (next: string) => void) => (
-    <input type="date" aria-label={label} value={v} onChange={(e) => set(e.target.value)} className={`${inputClass} flex-1 min-w-0 max-sm:min-h-11`} />
-  );
   const min = value.min ?? "";
   const max = value.max ?? "";
   const inverted = op === "between" && min !== "" && max !== "" && min > max;
   const errorId = `${def.id}-date-range-error`;
+  const input = (label: string, v: string, set: (next: string) => void) => (
+    <input type="date" aria-label={label} value={v} onChange={(e) => set(e.target.value)} className={`${inputClass} flex-1 min-w-0 max-sm:min-h-11`} {...(inverted ? { "aria-invalid": true as const, "aria-describedby": errorId } : {})} />
+  );
   return (
     <div className="space-y-2">
       <OperatorMenu<DateFilterOp> name={def.name} options={DATE_FILTER_OP_OPTIONS} selected={op} portalMenu={portalMenu} onChange={(next) => onChange(switchDateFilterOp(value, next))} />
@@ -86,7 +86,7 @@ export function DateFilterEditor({ definition: def, value, onChange, inputClass,
       {op === "before" && <div className="flex">{input(`${def.name} before`, max, (v) => onChange({ kind: "date", equals: "", op, max: v }))}</div>}
       {op === "after" && <div className="flex">{input(`${def.name} after`, min, (v) => onChange({ kind: "date", equals: "", op, min: v }))}</div>}
       {op === "between" && (
-        <div className="flex gap-2" {...(inverted ? { "aria-describedby": errorId } : {})}>
+        <div className="flex gap-2">
           {input(`${def.name} from`, min, (v) => onChange({ kind: "date", equals: "", op, min: v, max }))}
           <span className="text-xs text-fg-muted self-center">and</span>
           {input(`${def.name} to`, max, (v) => onChange({ kind: "date", equals: "", op, min, max: v }))}

@@ -39,7 +39,7 @@ import {
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
 import type { NumberFilterValue } from "../../utils/numberFilter";
-import { customFieldFilterText, hasChoiceOperator, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
+import { customFieldFilterText, hasChoiceOperator, isLegacyOp, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
 import { cardJoinDimensionCount } from "../../utils/filterCards";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
@@ -874,7 +874,7 @@ interface CustomFieldFilterControlProps {
 function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
   return (
     <label className="inline-flex items-center gap-1 shrink-0">
-      <span className="text-xs text-fg-muted max-w-[12ch] truncate" title={name}>{name}</span>
+      <span className="text-xs text-fg-muted max-w-[12ch] truncate max-sm:sr-only" title={name}>{name}</span>
       {children}
     </label>
   );
@@ -897,7 +897,7 @@ function CustomFieldFilterControl({ definition, value, onChange, justAdded = fal
   // silently drop the operator. An inactive entry stays an editable control,
   // since there is no filter to hide. A dimension's Resolution / Unassigned /
   // Stale (#2653) are shown the same way, below.
-  if (value.op !== undefined && !["eq", "contains", "in", "any"].includes(value.op) && isCustomFieldFilterActive(value)) {
+  if (!isLegacyOp(value) && isCustomFieldFilterActive(value)) {
     const text = customFieldFilterText(definition, value, "");
     return (
       <FieldLabel name={definition.name}>

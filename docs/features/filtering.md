@@ -163,7 +163,7 @@ By default a card must match **every** active filter. Once two or more are activ
 - Each filter counts once: one custom field, Assignee, Label, Priority, Due date (a preset and a Custom range are one filter), Blocked, Planned, Entry requirements, Sub-column, Track state, Parent and Parent lane. Within one filter nothing changes: two checked labels still need both, and two checked assignees still need either.
 - **Search and lane filters always narrow.** Search text keeps only cards that match it, and lane filter rules keep hiding lanes, whatever **Match** says.
 - While **Or** applies, the filter bar shows a **Matching any** chip first, so the board never looks like an ordinary all-filters view. Remove the chip to go back to **And**. With fewer than two filters the setting has no effect, and neither the switch nor the chip shows.
-- **Clear all** resets it to **And**. It is kept with the board's filters in your browser and in saved filters, but not in the page address, so a shared link always opens as **And**. A saved filter from before 1.3 is **And**.
+- **Clear all** resets it to **And**. It is kept with the board's filters in your browser and in saved filters, but not in the page address. A saved filter from before 1.3 is **And**.
 
 ## Grid overlays
 

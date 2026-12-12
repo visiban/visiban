@@ -116,6 +116,14 @@ export function addDays(iso: string, days: number): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
+// The relative-preset window ends, computed once per "today" rather than per
+// card (filterCards calls the matcher for every card with the same today).
+let windowCache: { today: string; next7End: string; last30Start: string } | null = null;
+function windowBounds(today: string) {
+  if (windowCache?.today !== today) windowCache = { today, next7End: addDays(today, 6), last30Start: addDays(today, -29) };
+  return windowCache;
+}
+
 /** A bound that is not a real YYYY-MM-DD (only reachable by hand-editing) is absent, never match-nothing. */
 function dateBound(s: string | undefined): string | null {
   return isIsoDate(s) ? s : null;
@@ -160,9 +168,9 @@ export function matchesDateFilter(v: DateFilterValue, cardValue: string | undefi
         case "overdue": return cardValue < todayStr;
         case "today": return cardValue === todayStr;
         // The built-in "Due this week" window: today and the next six days.
-        case "next_7": return cardValue >= todayStr && cardValue <= addDays(todayStr, 6);
+        case "next_7": return cardValue >= todayStr && cardValue <= windowBounds(todayStr).next7End;
         // Thirty days including today.
-        case "last_30": return cardValue >= addDays(todayStr, -29) && cardValue <= todayStr;
+        case "last_30": return cardValue >= windowBounds(todayStr).last30Start && cardValue <= todayStr;
         default: return false;
       }
   }
@@ -191,6 +199,14 @@ export function matchesTextFilter(v: TextFilterValue, cardValue: string | undefi
 }
 
 type ChoiceValue = { kind: "choice"; values: string[] } & ChoiceFilterOpKeys;
+
+/**
+ * Whether an entry's op is its kind's legacy default (absent, or the default
+ * spelled out): the one meaning the filter bar's own control can edit.
+ */
+export function isLegacyOp(v: CustomFieldFilterValue): boolean {
+  return v.op === undefined || v.op === { number: "eq", date: "eq", text: "contains", choice: "in", multi_choice: "any" }[v.kind];
+}
 
 /** Whether the entry uses a #1847 operator rather than the legacy "is any of" (and its #2653 dimension keys). */
 export function hasChoiceOperator(v: ChoiceFilterOpKeys): boolean {
