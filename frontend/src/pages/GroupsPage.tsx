@@ -208,7 +208,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                       aria-label={`Add subgroup to ${row.node.group.name}`}
                       title="Add subgroup (n)"
                       onClick={(e) => { e.stopPropagation(); setSelectedId(row.node.group.id); inlineAdd.start(row.node.group); }}
-                      className="ml-2 w-6 h-6 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center rounded border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className="ml-2 w-6 h-6 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center rounded border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(hover:none)]:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
                       <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true" focusable="false"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                     </button>
