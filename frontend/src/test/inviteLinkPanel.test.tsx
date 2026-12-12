@@ -563,7 +563,7 @@ describe('InviteLinkPanel', () => {
     render(<InviteLinkPanel scope={{ kind: "group", id: 7 }} />)
     await screen.findByRole('textbox', { name: 'Email address' })
     // The email form's picker is a SingleSelectDropdown button, not a combobox.
-    await user.click(screen.getByRole('button', { name: 'Role: Member' }))
+    await user.click(screen.getByRole('button', { name: 'Member, Role' }))
     expect(await screen.findByText('Collaborator')).toBeInTheDocument()
     expect(screen.queryByText('Admin')).not.toBeInTheDocument()
   })

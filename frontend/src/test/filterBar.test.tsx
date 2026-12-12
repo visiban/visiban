@@ -896,3 +896,69 @@ describe('FilterBar — Escape in the search input (#1860)', () => {
     expect(onLower).toHaveBeenCalled()
   })
 })
+
+// #3050 — the toolbar's read-only box for a filter it cannot edit opens that filter's editor, and the
+// "Matching any" chip opens the Filter panel at the And/Or switch; the chip's × still removes it.
+describe('FilterBar — read-only boxes and the Matching any chip open their editors (#3050)', () => {
+  const defs = () => [
+    { id: 9, uid: 'cfuid009', name: 'Estimate', field_type: 'number', choices: [], position: 0, show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '' },
+    { id: 4, uid: 'cfuid004', name: 'Security', field_type: 'dropdown', choices: ['A'], position: 1, show_on_card: false, is_dimension: true },
+  ]
+  const boardWith = () => ({ ...makeBoard(), custom_field_definitions: defs() }) as unknown as BoardFull
+  const filters = (extra: Partial<typeof EMPTY_FILTER> = {}) => ({
+    ...EMPTY_FILTER,
+    visibleCustomFieldFilterIds: [9, 4],
+    customFields: { 9: { kind: 'number' as const, equals: '', op: 'between' as const, min: '3', max: '8' }, 4: { kind: 'choice' as const, values: [], unassigned: true } },
+    ...extra,
+  })
+
+  it('the number-operator box is a button named from its visible text that opens the field editor', async () => {
+    const onEditChip = vi.fn()
+    render(<FilterBar board={boardWith()} filters={filters()} onChange={vi.fn()} onEditChip={onEditChip} />)
+    const box = screen.getByRole('button', { name: '3–8, Estimate filter' })
+    expect(box).toHaveTextContent('3–8')
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    expect(box.className).toContain('max-sm:min-h-11')
+    await userEvent.setup().click(box)
+    expect(onEditChip).toHaveBeenCalledWith('cf:9', box, 'cf:9')
+  })
+
+  it('the dimension box shows its field label, opens its editor from the keyboard, and reports it expanded', async () => {
+    const onEditChip = vi.fn()
+    render(<FilterBar board={boardWith()} filters={filters()} onChange={vi.fn()} onEditChip={onEditChip} editingChipKey="cf:4" />)
+    const box = screen.getByRole('button', { name: /, Security filter$/ })
+    expect(screen.getAllByText('Security').length).toBeGreaterThan(0)
+    expect(box).toHaveAttribute('aria-expanded', 'true')
+    box.focus()
+    await userEvent.setup().keyboard('{Enter}')
+    expect(onEditChip).toHaveBeenCalledWith('cf:4', box, 'cf:4')
+  })
+
+  it('without an editor the box stays a read-only input', () => {
+    render(<FilterBar board={boardWith()} filters={filters()} onChange={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Estimate filter' })).toHaveAttribute('readonly')
+    expect(screen.getByRole('textbox', { name: 'Security filter' })).toHaveAttribute('readonly')
+  })
+
+  const joined = { ...EMPTY_FILTER, priorities: ['high'], dueDate: 'overdue', cardJoin: 'or' as const } as typeof EMPTY_FILTER
+
+  it('clicking the Matching any chip body asks to open the join switch; its x still removes it', async () => {
+    const onOpenJoin = vi.fn()
+    const onChange = vi.fn()
+    render(<FilterBar board={makeBoard()} filters={joined} onChange={onChange} onOpenJoin={onOpenJoin} />)
+    const chip = screen.getByRole('button', { name: /^Matching any/ })
+    await userEvent.setup().click(chip)
+    expect(onOpenJoin).toHaveBeenCalledWith(chip)
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(chip.querySelector('[data-chip-remove]') as HTMLElement)
+    expect(onChange).toHaveBeenCalledWith(expect.not.objectContaining({ cardJoin: 'or' }))
+    expect(onOpenJoin).toHaveBeenCalledTimes(1)
+  })
+
+  it('without an opener the Matching any chip keeps its remove-only behavior', async () => {
+    const onChange = vi.fn()
+    render(<FilterBar board={makeBoard()} filters={joined} onChange={onChange} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /Matching any/ }))
+    expect(onChange).toHaveBeenCalledWith(expect.not.objectContaining({ cardJoin: 'or' }))
+  })
+})

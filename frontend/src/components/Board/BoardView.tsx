@@ -5156,6 +5156,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onChangeUndoable={changeWithUndo}
               onEditChip={editChip}
               editingChipKey={chipEditor?.chipKey ?? null}
+              onOpenJoin={(from) => requestPanel("join", "join", from)}
               onShowMoreChips={(rowId, from) => requestPanel("active", rowId, from)}
               searchRef={searchRef}
               isSearching={isSearching}

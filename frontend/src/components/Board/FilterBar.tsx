@@ -214,6 +214,8 @@ interface Props {
   onEditChip?: (rowId: string, from: HTMLElement, chipKey: string) => void;
   /** #2741 — the chip whose anchored editor is open. */
   editingChipKey?: string | null;
+  /** #3050 — click or Enter on the "Matching any" chip: open the Filter panel on its And/Or switch. */
+  onOpenJoin?: (from: HTMLElement) => void;
   /** #2696 — "+N more": open the Filter panel on the Active section, focusing the first row the bar does not show. */
   onShowMoreChips?: (rowId: string, from: HTMLElement) => void;
 }
@@ -303,7 +305,7 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "blocked", label: "Blocked" },
 ];
 
-export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null }: Props) {
+export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null, onOpenJoin }: Props) {
   const activeCount = countActiveFilters(filters);
   // #2205 — the swimlane fields this viewer may rule on. Admin-only fields are
   // offered to admins only: their values are never sent to other roles.
@@ -472,6 +474,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             <FilterChip
               label="Matching any"
               field="Match"
+              onEdit={onOpenJoin}
               onDismiss={() => dismissWithUndo("Matching any removed", () => { const { cardJoin: _drop, ...rest } = filters; onChange(rest); })}
             />
           ),
@@ -760,6 +763,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               onChange={(v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: v } })}
               justAdded={justAddedFieldId === def.id}
               userDateFormat={userDateFormat}
+              onEdit={onEditChip ? (el) => onEditChip(`cf:${def.id}`, el, `cf:${def.id}`) : undefined}
+              editing={editingChipKey === `cf:${def.id}`}
             />
           ))}
 
@@ -867,6 +872,41 @@ interface CustomFieldFilterControlProps {
   justAdded?: boolean;
   /** The user's date format, for the read-only summary of a non-default operator. */
   userDateFormat?: string;
+  /** #3050 — open this field's editor (the chip popover, or the Filters panel on a phone) from the read-only summary. */
+  onEdit?: (from: HTMLElement) => void;
+  /** #3050 — this field's chip editor is open. */
+  editing?: boolean;
+}
+
+/**
+ * #3050 — the toolbar's read-only summary of a filter the toolbar cannot edit (a custom-field operator, or a
+ * dimension's Resolution / Unassigned / Stale). With `onEdit` it is a button that opens the field's editor; its
+ * accessible name begins with the visible summary (WCAG 2.5.3, #3049). Without one (isolated renders) it stays a
+ * read-only box with the old title hint.
+ */
+function ReadOnlyFilterBox({ definition, text, onEdit, editing = false }: { definition: CustomFieldDefinition; text: string; onEdit?: (from: HTMLElement) => void; editing?: boolean }) {
+  const width = { width: `${Math.max(6, text.length + 2)}ch` };
+  // The summary can be long; the box caps at 24ch and the title carries the full text.
+  const title = `${definition.name}: ${text}. ${onEdit ? "Click to change this filter" : "Change this filter in the Filter panel"}`;
+  const box = "bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0";
+  if (!onEdit) {
+    return <input type="text" readOnly aria-label={`${definition.name} filter`} value={text} title={title} className={`${box} text-ellipsis cursor-default`} style={width} />;
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`${text}, ${definition.name} filter`}
+      aria-haspopup="dialog"
+      aria-expanded={editing}
+      data-chip-field={definition.name}
+      title={title}
+      onClick={(e) => onEdit(e.currentTarget)}
+      className={`${box} max-sm:min-h-11 truncate text-left cursor-pointer hover:border-line-emphasis focus-visible:ring-offset-1 focus-visible:ring-offset-sunken`}
+      style={width}
+    >
+      {text}
+    </button>
+  );
 }
 
 /**
@@ -892,7 +932,7 @@ function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
  * its `base` swatch when one is set, else the same deterministic hash dot as
  * the card-face chip. Multi-select options carry no dot.
  */
-function CustomFieldFilterControl({ definition, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY" }: CustomFieldFilterControlProps) {
+function CustomFieldFilterControl({ definition, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY", onEdit, editing = false }: CustomFieldFilterControlProps) {
   // #2357, #1847 — the toolbar edits the legacy default operator only. With
   // another operator active (set in the Filter panel or a loaded saved filter)
   // it shows the filter read-only, from the same formatter as the chip: a
@@ -904,16 +944,7 @@ function CustomFieldFilterControl({ definition, value, onChange, justAdded = fal
     const text = customFieldFilterText(definition, value, userDateFormat);
     return (
       <FieldLabel name={definition.name}>
-        <input
-          type="text"
-          readOnly
-          aria-label={`${definition.name} filter`}
-          value={text}
-          // The summary can be long; the box caps at 24ch and the title carries the full text.
-          title={`${definition.name}: ${text}. Change this filter in the Filter panel`}
-          className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] text-ellipsis cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
-          style={{ width: `${Math.max(6, text.length + 2)}ch` }}
-        />
+        <ReadOnlyFilterBox definition={definition} text={text} onEdit={onEdit} editing={editing} />
       </FieldLabel>
     );
   }
@@ -992,16 +1023,9 @@ function CustomFieldFilterControl({ definition, value, onChange, justAdded = fal
   if (value.kind === "choice" && isDimensionFilterActive(value)) {
     const text = dimensionFilterSummary(value);
     return (
-      <input
-        type="text"
-        readOnly
-        aria-label={`${definition.name} filter`}
-        value={text}
-        // The summary can be long; the box caps at 24ch and the title carries the full text.
-        title={`${definition.name}: ${text}. Change this filter in the Filter panel`}
-        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] text-ellipsis cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
-        style={{ width: `${Math.max(6, text.length + 2)}ch` }}
-      />
+      <FieldLabel name={definition.name}>
+        <ReadOnlyFilterBox definition={definition} text={text} onEdit={onEdit} editing={editing} />
+      </FieldLabel>
     );
   }
 

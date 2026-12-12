@@ -60,8 +60,8 @@ describe('Swimlanes view', () => {
     expect(within(nav).getByRole('link', { name: 'Swimlanes' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Swimlane/ })).toBeNull() // no Swimlane filter
-    await user.click(screen.getByRole('button', { name: /^Date range/ }))
+    expect(screen.queryByRole('button', { name: /, Swimlane$/ })).toBeNull() // no Swimlane filter
+    await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(within(nav).getByRole('link', { name: 'Overview' }))
@@ -70,7 +70,7 @@ describe('Swimlanes view', () => {
 
   it('carries the Label over in both directions', async () => {
     const user = await openSwimlanes()
-    await user.click(screen.getByRole('button', { name: /^Label/ }))
+    await user.click(screen.getByRole('button', { name: /, Label$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Urgent' }))
     await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(screen.getByRole('link', { name: 'Overview' }))
@@ -137,7 +137,7 @@ describe('Swimlanes view', () => {
       const m: Record<string, number> = { Platform: 14.5, Growth: 11.2, Ops: 9, Legal: 8, Support: 7.5, Design: -1 }
       return m[b] - m[a]
     }))
-    await user.click(screen.getByRole('button', { name: /^Sort/ }))
+    await user.click(screen.getByRole('button', { name: /, Sort$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Name' }))
     expect(names()).toEqual(['Design', 'Growth', 'Legal', 'Ops', 'Platform', 'Support'])
   })
@@ -151,9 +151,9 @@ describe('Swimlanes view', () => {
 
   it('shows the Sort and Group lanes by prefixes and checks None by default', async () => {
     const user = await openSwimlanes()
-    expect(screen.getByRole('button', { name: /^Group lanes by/ })).toHaveTextContent('Group lanes by:')
-    expect(screen.getByRole('button', { name: /^Sort/ })).toHaveTextContent('Sort:')
-    await user.click(screen.getByRole('button', { name: /^Group lanes by/ }))
+    expect(screen.getByRole('button', { name: /, Group lanes by$/ })).toHaveTextContent('Group lanes by:')
+    expect(screen.getByRole('button', { name: /, Sort$/ })).toHaveTextContent('Sort:')
+    await user.click(screen.getByRole('button', { name: /, Group lanes by$/ }))
     expect(screen.getByRole('menuitem', { name: 'None' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('menuitem', { name: 'Team' })).not.toHaveAttribute('aria-current')
   })
@@ -174,7 +174,7 @@ describe('Swimlanes view', () => {
       [row({ id: 1, name: 'A', group: 'x' }), row({ id: 2, name: 'B', group: null })],
       { field_id: 8, field_name: 'Team', field_type: 'dropdown', groups: [{ key: 'x', name: 'Team X' }] },
     ))
-    await user.click(screen.getByRole('button', { name: /^Group lanes by/ }))
+    await user.click(screen.getByRole('button', { name: /, Group lanes by$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Team' }))
     expect(await screen.findByRole('heading', { name: 'Team X' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No Team' })).toBeInTheDocument()
@@ -220,7 +220,7 @@ describe('Swimlanes view', () => {
   it('explains a refused refetch and keeps the old numbers without a Retry (#2428)', async () => {
     const user = await openSwimlanes()
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
-    await user.click(screen.getByRole('button', { name: /^Date range/ }))
+    await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('This board has more history than this server is set up to analyze. Try a shorter period')
@@ -243,7 +243,7 @@ describe('Swimlanes view', () => {
   it('keeps keyboard focus on the view when the refresh Retry unmounts itself (#2428)', async () => {
     const user = await openSwimlanes()
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('x'))
-    await user.click(screen.getByRole('button', { name: /^Date range/ }))
+    await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     const alert = await screen.findByRole('alert')
     await user.click(within(alert).getByRole('button', { name: 'Retry' }))
@@ -255,7 +255,7 @@ describe('Swimlanes view', () => {
     const user = await openSwimlanes()
     expect(screen.getByTestId('swimlanes-legend')).toBeInTheDocument()
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('x'))
-    await user.click(screen.getByRole('button', { name: /^Date range/ }))
+    await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Could not refresh swimlanes')

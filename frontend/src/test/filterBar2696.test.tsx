@@ -249,6 +249,14 @@ describe('Filters button count and panel hand-off (#2696)', () => {
     expect(screen.getByRole('heading', { name: /Active/ })).toBeInTheDocument()
   })
 
+  it('a "join" request (the Matching any chip, #3050) opens the panel on the pressed And/Or button', async () => {
+    const f: FilterState = { ...labelFilter(1), priorities: ['high'], cardJoin: 'or' }
+    render(<Harness initial={f} request={{ seq: 1, target: 'join', rowId: 'join', returnTo: null }} />)
+    const group = await screen.findByRole('group', { name: 'Match filters with' })
+    expect(within(group).getByRole('button', { name: 'Or' })).toHaveFocus()
+    expect(within(group).getByRole('button', { name: 'Or' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('removing an Active row and Clear all raise the undo callback and name the change in the panel', async () => {
     const u = userEvent.setup()
     const undoable = vi.fn()

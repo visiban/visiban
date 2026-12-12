@@ -433,10 +433,10 @@ describe('DimensionMatrixView (#1924)', () => {
   it('changes sort and group from the toolbar', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
-    fireEvent.click(screen.getByRole('button', { name: /^Group/ }))
+    fireEvent.click(screen.getByRole('button', { name: /, Group$/ }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Swimlane' }))
     await waitFor(() => expect(qs()).toContain('group=lane'))
-    fireEvent.click(screen.getByRole('button', { name: /^Sort(?! by)/ }))
+    fireEvent.click(screen.getByRole('button', { name: /, Sort$/ }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Needs attention first' }))
     await waitFor(() => expect(qs()).toContain('sort=attention'))
   })

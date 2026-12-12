@@ -7,14 +7,14 @@ import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
 const OPTIONS = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]
 
 describe('SingleSelectDropdown ariaLabel', () => {
-  it('names the trigger "<ariaLabel>: <selected>" when passed', () => {
+  it('names the trigger "<selected>, <ariaLabel>" when passed', () => {
     render(<SingleSelectDropdown label="Pick" ariaLabel="Letter" options={OPTIONS} selected="b" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Letter: Beta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beta, Letter' })).toBeInTheDocument()
   })
 
   it('uses the placeholder label when nothing is selected', () => {
     render(<SingleSelectDropdown label="Pick" ariaLabel="Letter" options={OPTIONS} selected={null} onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Letter: Pick' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pick, Letter' })).toBeInTheDocument()
   })
 
   it('leaves existing callers unchanged: no aria-label, text is the name', () => {

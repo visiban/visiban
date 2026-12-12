@@ -48,7 +48,7 @@ async function openEstimate(u: ReturnType<typeof userEvent.setup>) {
 }
 
 async function pick(u: ReturnType<typeof userEvent.setup>, label: string) {
-  await u.click(screen.getByRole('button', { name: /^Estimate operator/ }))
+  await u.click(screen.getByRole('button', { name: /, Estimate operator$/ }))
   await u.click(screen.getByRole('menuitem', { name: label }))
 }
 
@@ -59,7 +59,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     await openEstimate(u)
     const input = screen.getByRole('textbox', { name: 'Estimate' })
     expect(input).toHaveAttribute('inputmode', 'decimal')
-    await u.click(screen.getByRole('button', { name: /^Estimate operator/ }))
+    await u.click(screen.getByRole('button', { name: /, Estimate operator$/ }))
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['equals', 'between', 'at least', 'at most', 'is empty', 'has a value'])
   })
 
@@ -78,7 +78,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     await u.type(screen.getByRole('textbox', { name: 'Estimate' }), '3')
     await pick(u, 'between')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '3', max: '' })
-    expect(screen.getByRole('button', { name: /^Estimate operator/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /, Estimate operator$/ })).toHaveFocus()
     expect(screen.getByRole('textbox', { name: 'Estimate minimum' })).toHaveValue('3')
     expect(screen.getByText('and')).toBeInTheDocument()
     await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '8')
@@ -111,14 +111,14 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
       const input = screen.getByRole('textbox', { name })
       expect(input).toHaveClass('flex-1', 'min-w-0', 'max-sm:min-h-11')
     }
-    expect(screen.getByRole('button', { name: /^Estimate operator/ })).toHaveClass('max-sm:min-h-11')
+    expect(screen.getByRole('button', { name: /, Estimate operator$/ })).toHaveClass('max-sm:min-h-11')
   })
 
   it('Escape closes the operator menu first, then the panel (priority 28)', async () => {
     const u = userEvent.setup()
     setup()
     await openEstimate(u)
-    await u.click(screen.getByRole('button', { name: /^Estimate operator/ }))
+    await u.click(screen.getByRole('button', { name: /, Estimate operator$/ }))
     expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0)
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('menuitem')).toBeNull()

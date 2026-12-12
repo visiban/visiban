@@ -103,7 +103,7 @@ test.describe('board redesign baseline', () => {
 
     test('a ?preset=classic link loads the redesigned board', async ({ page }) => {
       await openBoard(page, 'light', '?preset=classic')
-      await expect(page.getByRole('button', { name: /^Preset: Classic/ })).toHaveCount(0) // picker lives in the View menu
+      await expect(page.getByRole('button', { name: /^Classic, Preset/ })).toHaveCount(0) // picker lives in the View menu
       await expect(page.getByTestId('board-header-row')).toBeVisible()
       await expect(page.locator('[data-card-id]').first()).toBeVisible()
     })

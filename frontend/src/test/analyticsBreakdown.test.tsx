@@ -475,7 +475,7 @@ describe('isolation follows the groups on screen (#2268)', () => {
     await userEvent.click(chips[1])
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true')
     mockEndpoints([group('9', 'Other team'), ...THREE])
-    await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
+    await userEvent.click(screen.getByRole('button', { name: /, Date range$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     await screen.findByRole('button', { name: 'Other team' })
     // The refetch lands after the filter debounce (#2776), outside act, so the reset effect may follow the paint.

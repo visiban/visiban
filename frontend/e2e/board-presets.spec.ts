@@ -29,7 +29,7 @@ function toolbar(page: Page) {
 }
 
 function presetTrigger(page: Page) {
-  return page.getByTestId('view-menu-panel').getByRole('button', { name: /^Preset(:|$)/ })
+  return page.getByTestId('view-menu-panel').getByRole('button', { name: /(^|, )Preset$/ })
 }
 
 function stored(page: Page, key: string) {
@@ -50,7 +50,7 @@ test('choosing a preset applies it, links it, and can be undone', async ({ page 
   await menu.getByRole('menuitemradio', { name: /^Default/ }).click()
 
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Default')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Default, Preset')
   await expect(page).toHaveURL(/[?&]preset=default/)
   expect(await stored(page, DENSITY_KEY)).toBe('standard')
   const notice = page.getByTestId('preset-notice')
@@ -69,11 +69,11 @@ test('changing the overlay marks the preset Modified, and Reset restores it', as
   await presetTrigger(page).click()
   await page.getByRole('menuitemradio', { name: /^Default/ }).click()
 
-  await page.getByTestId('view-menu-panel').getByRole('button', { name: /^Overlay: / }).click()
+  await page.getByTestId('view-menu-panel').getByRole('button', { name: /, Overlay$/ }).click()
   await page.getByRole('menuitem', { name: 'Card count' }).click()
 
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Default, modified')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Default, modified, Preset')
   await expect(page.getByTestId('preset-modified-tag')).toBeVisible()
   await expect(page).not.toHaveURL(/preset=/)
 
@@ -83,7 +83,7 @@ test('changing the overlay marks the preset Modified, and Reset restores it', as
   await page.getByRole('menuitem', { name: 'Reset to “Default”' }).click()
 
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Default')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Default, Preset')
   await expect(page.getByTestId('preset-modified-tag')).toHaveCount(0)
   await expect(page.getByTestId('preset-notice')).toContainText('Reset to “Default”')
   expect(await stored(page, OVERLAY_KEY)).toBe('none')
@@ -100,7 +100,7 @@ test('a ?preset= link overrides the member’s own settings', async ({ page }) =
   }, [DENSITY_KEY, OVERLAY_KEY])
   await openBoard(page, '?preset=classic')
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Classic')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Classic, Preset')
   await expect.poll(() => stored(page, OVERLAY_KEY)).toBe('none')
   expect(await stored(page, DENSITY_KEY)).toBeNull()
   // No overlay legend: Classic shows no overlay.
@@ -118,7 +118,7 @@ test('the picker is reachable by keyboard and its menu roves with the arrow keys
   await expect(page.getByRole('menuitemradio', { name: /^Default/ })).toBeFocused()
   await page.keyboard.press('Enter')
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Default')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Default, Preset')
   await openViewMenu(page)
   await expect(presetTrigger(page)).toBeFocused()
 })
@@ -149,7 +149,7 @@ test('the command palette applies a preset with the same Undo notice', async ({ 
   await input.fill('apply preset: default')
   await page.keyboard.press('Enter')
   await openViewMenu(page)
-  await expect(presetTrigger(page)).toHaveAccessibleName('Preset: Default')
+  await expect(presetTrigger(page)).toHaveAccessibleName('Default, Preset')
   await expect(page.getByTestId('preset-notice')).toContainText('Applied “Default”')
   expect(await stored(page, DENSITY_KEY)).toBe('standard')
 })

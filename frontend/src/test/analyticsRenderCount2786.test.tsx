@@ -54,7 +54,7 @@ describe('a board update does not redraw unchanged charts (#2786)', () => {
     expect(getFlowCycleTime).toHaveBeenCalledTimes(1)
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /^Date range/ }))
+    await user.click(screen.getByRole('button', { name: /, Date range$/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     await waitFor(() => expect(renders.cycle).toBeGreaterThan(before.cycle))
     expect(renders.throughput).toBeGreaterThan(before.throughput)
