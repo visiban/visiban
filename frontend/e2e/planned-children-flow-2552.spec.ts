@@ -92,7 +92,15 @@ for (const width of [390, 1280]) {
       await needed.scrollIntoViewIfNeeded()
       await needed.click()
       await expect(page.getByRole('option', { name: 'Now' })).toBeVisible()
-      if (width < 640) await expect(page.locator('[data-sheet="true"]')).toBeVisible()
+      if (width < 640) {
+        const sheet = page.locator('[data-sheet="true"]')
+        await expect(sheet).toBeVisible()
+        // #2725: portaled into the card sheet (its aria-modal dialog), and still pinned full width to the viewport bottom.
+        expect(await sheet.evaluate((el) => el.closest('[aria-modal="true"]')?.getAttribute('data-testid'))).toBe('card-detail-dialog')
+        const box = (await sheet.boundingBox())!
+        const vp = page.viewportSize()!
+        expect([box.x, Math.round(box.width), Math.round(box.y + box.height)]).toEqual([0, vp.width, vp.height])
+      }
     })
   }
 }
@@ -170,6 +178,13 @@ for (const scheme of ['light', 'dark'] as const) {
     const sheet = page.getByRole('dialog', { name: 'Needed' })
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('listbox', { name: 'Needed' })).toBeVisible()
+    // #2725: portaled into the Add child dialog (aria-modal), so a screen reader that prunes outside it still reaches
+    // the sheet, and still pinned full width to the viewport bottom (the dialog has no transform at rest).
+    const addChildHost = await dialog.elementHandle()
+    expect(await sheet.evaluate((el, host) => el.closest('[aria-modal="true"]') === host, addChildHost)).toBe(true)
+    expect(await dialog.evaluate((el) => el.contains(el.ownerDocument.querySelector('[data-testid="select-sheet-scrim"]')))).toBe(true)
+    const sheetBox = (await sheet.boundingBox())!
+    expect([sheetBox.x, Math.round(sheetBox.width), Math.round(sheetBox.y + sheetBox.height)]).toEqual([0, 390, 844])
     expect((await sheet.getByRole('button', { name: 'Close' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     // Focus is trapped (#2642): Tab and Shift+Tab alternate between the trigger and Close, never reaching the page behind.
     const closeBtn = sheet.getByRole('button', { name: 'Close' })
