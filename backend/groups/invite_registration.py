@@ -281,6 +281,16 @@ def _grant_membership(link: GroupInviteLink, user) -> None:
     commit, so an admin watching GroupDetail sees the new member appear (#998),
     and the same ``member.updated`` to the subgroups that inherit it (#2235).
     """
+    # Security invariants Rule 25: a new direct membership may not sit below
+    # an inherited admin role. A registering account has no memberships yet,
+    # so this cannot fire there; the confirmation grant shares this function.
+    from .services import MembershipChangeRefused, refuse_role_below_inherited_admin
+
+    if not GroupMembership.objects.filter(group_id=link.group_id, user=user).exists():
+        try:
+            refuse_role_below_inherited_admin(link.group_id, user.pk, link.role)
+        except MembershipChangeRefused as exc:
+            raise InviteTokenError(exc.code, str(exc)) from None
     membership, created = GroupMembership.objects.get_or_create(
         group_id=link.group_id, user=user, defaults={"role": link.role},
     )

@@ -1,0 +1,306 @@
+"""Direct vs inherited group roles (#3034).
+
+- Security invariants Rule 25: a direct group role may not be written below an
+  admin role inherited from an ancestor, on every writer of
+  ``GroupMembership.role`` (member role change, invite redemption by join and
+  by the registration grant), and the shared check denies when an input is
+  absent.
+- The members rows carry ``inherited_from_group`` and ``inherited_role`` on
+  both REST lists and the inherited ``member.updated`` frame, with one key set.
+- ``GroupSerializer.custom_direct_count`` counts only direct rows that raise a
+  person above what they inherit from the nearest ancestor membership.
+"""
+
+import ast
+from pathlib import Path
+from unittest import mock
+
+from django.test import SimpleTestCase, TestCase
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from groups import broadcast as group_broadcast
+from groups.invite_registration import InviteTokenError, _grant_membership
+from groups.models import Group, GroupInviteLink, GroupMembership
+from groups.moves import SYSTEM
+from groups.services import (
+    BELOW_INHERITED_ADMIN_CODE,
+    MembershipChangeRefused,
+    refuse_role_below_inherited_admin,
+    set_member_role,
+)
+
+Role = GroupMembership.Role
+
+
+class _Tree(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner3034", password="x")
+        self.alice = User.objects.create_user(username="alice3034", password="x")
+        self.bob = User.objects.create_user(username="bob3034", password="x")
+        self.root = Group.objects.create(name="Acme 3034", owner=self.owner)
+        self.eng = Group.objects.create(name="Engineering 3034", owner=self.owner, parent=self.root)
+        self.team = Group.objects.create(name="Platform 3034", owner=self.owner, parent=self.eng)
+        GroupMembership.objects.create(group=self.root, user=self.owner, role=Role.ADMIN)
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+
+    def _role(self, group, user):
+        return GroupMembership.objects.get(group=group, user=user).role
+
+
+class RoleBelowInheritedAdminTests(_Tree):
+    """Rule 25 on each writer."""
+
+    def setUp(self):
+        super().setUp()
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.ADMIN)
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.ADMIN)
+        # A second admin on Platform, so the last-admin rule never answers first.
+        GroupMembership.objects.create(group=self.team, user=self.owner, role=Role.ADMIN)
+
+    def _patch(self, group, user, role):
+        return self.client.patch(
+            f"/api/v1/groups/{group.pk}/members/{user.pk}/", {"role": role}, format="json",
+        )
+
+    def test_member_patch_below_inherited_admin_is_refused(self):
+        response = self._patch(self.team, self.alice, Role.VIEWER)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["code"], BELOW_INHERITED_ADMIN_CODE)
+        self.assertIn("Acme 3034", response.json()["detail"])
+        self.assertEqual(self._role(self.team, self.alice), Role.ADMIN)
+
+    def test_grandparent_admin_counts(self):
+        # The nearest admin may be any ancestor, not only the parent.
+        GroupMembership.objects.create(group=self.eng, user=self.bob, role=Role.VIEWER)
+        GroupMembership.objects.create(group=self.root, user=self.bob, role=Role.ADMIN)
+        GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.ADMIN)
+        response = self._patch(self.team, self.bob, Role.MEMBER)
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_lowering_below_a_non_admin_inherited_role_is_allowed(self):
+        # Nearest-wins lowering stays possible below member, collaborator or viewer.
+        GroupMembership.objects.create(group=self.root, user=self.bob, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.MEMBER)
+        response = self._patch(self.team, self.bob, Role.VIEWER)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self._role(self.team, self.bob), Role.VIEWER)
+
+    def test_set_member_role_refuses_and_writes_nothing(self):
+        membership = GroupMembership.objects.get(group=self.team, user=self.alice)
+        with self.assertRaises(MembershipChangeRefused) as ctx:
+            set_member_role(membership, Role.MEMBER, actor=SYSTEM, source="api")
+        self.assertEqual(ctx.exception.code, BELOW_INHERITED_ADMIN_CODE)
+        self.assertEqual(self._role(self.team, self.alice), Role.ADMIN)
+
+    def test_unchanged_legacy_row_can_be_saved(self):
+        # Existing rows are left as they are: re-saving the same role is not a write.
+        legacy = GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.VIEWER)
+        set_member_role(legacy, Role.VIEWER, actor=SYSTEM, source="api")
+        self.assertEqual(self._role(self.eng, self.alice), Role.VIEWER)
+
+    def test_join_below_inherited_admin_is_refused_and_leaves_invite_unconsumed(self):
+        link, token = GroupInviteLink.generate(
+            group=self.eng, created_by=self.owner, role=Role.MEMBER, single_use=True,
+        )
+        client = APIClient()
+        client.force_authenticate(self.alice)
+        response = client.post(f"/api/v1/groups/join/{token}/")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["code"], BELOW_INHERITED_ADMIN_CODE)
+        self.assertFalse(GroupMembership.objects.filter(group=self.eng, user=self.alice).exists())
+        link.refresh_from_db()
+        self.assertIsNone(link.used_at)
+
+    def test_join_without_inherited_admin_still_works(self):
+        _link, token = GroupInviteLink.generate(group=self.eng, created_by=self.owner, role=Role.MEMBER)
+        client = APIClient()
+        client.force_authenticate(self.bob)
+        response = client.post(f"/api/v1/groups/join/{token}/")
+        self.assertIn(response.status_code, (200, 201), response.content)
+        self.assertEqual(self._role(self.eng, self.bob), Role.MEMBER)
+
+    def test_registration_grant_below_inherited_admin_is_refused(self):
+        link, _token = GroupInviteLink.generate(group=self.eng, created_by=self.owner, role=Role.VIEWER)
+        with self.assertRaises(InviteTokenError):
+            _grant_membership(link, self.alice)
+        self.assertFalse(GroupMembership.objects.filter(group=self.eng, user=self.alice).exists())
+
+    def test_admin_role_is_never_refused(self):
+        refuse_role_below_inherited_admin(self.team.pk, self.alice.pk, Role.ADMIN)
+
+    def test_absent_input_denies(self):
+        # #1075: a missing group, user or role raises instead of passing.
+        for args in (
+            (None, self.alice.pk, Role.VIEWER),
+            (self.team.pk, None, Role.VIEWER),
+            (self.team.pk, self.alice.pk, None),
+            (self.team.pk, self.alice.pk, ""),
+        ):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                refuse_role_below_inherited_admin(*args)
+
+
+class MemberRowSourceFieldTests(_Tree):
+    def setUp(self):
+        super().setUp()
+        # Alice: viewer on Engineering, direct member on Platform (raised here).
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.VIEWER)
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
+        # Bob: member on Engineering, direct viewer on Platform (lowered here).
+        GroupMembership.objects.create(group=self.eng, user=self.bob, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.VIEWER)
+
+    def _rows(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        rows = body["results"] if isinstance(body, dict) else body
+        return {r["user"]["id"]: r for r in rows}
+
+    def _check(self, rows):
+        alice, bob, owner = rows[self.alice.pk], rows[self.bob.pk], rows[self.owner.pk]
+        self.assertEqual((alice["role"], alice["inherited_role"]), (Role.MEMBER, Role.VIEWER))
+        self.assertIsNone(alice["inherited_from_group"])
+        self.assertEqual((bob["role"], bob["inherited_role"]), (Role.VIEWER, Role.MEMBER))
+        self.assertTrue(owner["is_inherited"])
+        self.assertEqual(owner["inherited_from"], "Acme 3034")
+        self.assertEqual(owner["inherited_from_group"], {"id": self.root.pk, "name": "Acme 3034"})
+        self.assertIsNone(owner["inherited_role"])
+
+    def test_members_list(self):
+        self._check(self._rows(f"/api/v1/groups/{self.team.pk}/members/"))
+
+    def test_members_paged(self):
+        self._check(self._rows(f"/api/v1/groups/{self.team.pk}/members/paged/"))
+
+    def test_direct_row_with_nothing_inherited_has_null_inherited_role(self):
+        rows = self._rows(f"/api/v1/groups/{self.root.pk}/members/")
+        self.assertIsNone(rows[self.owner.pk]["inherited_role"])
+
+    def test_websocket_inherited_row_has_the_rest_keys(self):
+        # Read as a non-admin, whose REST row has no admin-only keys, the same
+        # audience as the broadcast frame.
+        self.client.force_authenticate(self.alice)
+        rest_row = self._rows(f"/api/v1/groups/{self.team.pk}/members/")[self.owner.pk]
+        sent = []
+        with mock.patch.object(
+            group_broadcast, "broadcast_group_event", side_effect=lambda gid, evt, row, **kw: sent.append(row),
+        ):
+            group_broadcast._send_inherited_rows(
+                self.root.pk, self.owner.pk, [(self.team.pk, self.root.pk, "Acme 3034")],
+                {self.root.pk: (Role.ADMIN, None)},
+            )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(set(sent[0]), set(rest_row))
+        self.assertEqual(sent[0]["inherited_from_group"], rest_row["inherited_from_group"])
+
+
+class CustomDirectCountTests(_Tree):
+    def _counts(self):
+        response = self.client.get("/api/v1/groups/")
+        self.assertEqual(response.status_code, 200, response.content)
+        return {g["id"]: g["custom_direct_count"] for g in response.json()["results"]}
+
+    def test_repeating_rows_do_not_count(self):
+        # The owner's direct admin row on a subgroup repeats an inherited admin.
+        GroupMembership.objects.create(group=self.eng, user=self.owner, role=Role.ADMIN)
+        self.assertEqual(self._counts()[self.eng.pk], 0)
+
+    def test_only_raising_rows_count(self):
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.VIEWER)
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.MEMBER)  # raises
+        GroupMembership.objects.create(group=self.root, user=self.bob, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.eng, user=self.bob, role=Role.VIEWER)  # lowers
+        carol = User.objects.create_user(username="carol3034", password="x")
+        GroupMembership.objects.create(group=self.eng, user=carol, role=Role.VIEWER)  # nothing inherited
+        counts = self._counts()
+        self.assertEqual(counts[self.eng.pk], 2)
+        self.assertEqual(counts[self.team.pk], 0)
+
+    def test_nearest_ancestor_decides(self):
+        # Grandparent admin, parent viewer: a direct member on the leaf raises
+        # over the nearest (viewer) membership, which is what boards inherit.
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.ADMIN)
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.VIEWER)
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
+        self.assertEqual(self._counts()[self.team.pk], 1)
+
+    def test_retrieve_and_fallback_agree(self):
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.MEMBER)
+        response = self.client.get(f"/api/v1/groups/{self.eng.pk}/")
+        self.assertEqual(response.json()["custom_direct_count"], 1)
+        from groups.serializers import GroupSerializer, full_group_access
+        data = GroupSerializer(self.eng, context={"group_access": full_group_access}).data
+        self.assertEqual(data["custom_direct_count"], 1)
+
+    def test_navigation_only_group_reports_zero(self):
+        GroupMembership.objects.create(group=self.eng, user=self.bob, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.root, user=User.objects.create_user(
+            username="dave3034", password="x"), role=Role.VIEWER)
+        self.client.force_authenticate(self.bob)
+        # Bob sees Acme only to navigate to Engineering.
+        self.assertEqual(self._counts()[self.root.pk], 0)
+
+
+BACKEND = Path(__file__).resolve().parents[2]
+_CREATE_METHODS = {"create", "get_or_create", "update_or_create"}
+# Every function that creates a GroupMembership with a role. Each either writes
+# admin (never below an inherited admin) or calls
+# ``refuse_role_below_inherited_admin`` first (Rule 25).
+KNOWN_MEMBERSHIP_CREATORS = {
+    "groups/views.py:perform_create": "the creator's admin row",
+    "groups/views.py:post": "JoinGroupView: checked before get_or_create",
+    "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
+    "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
+    "boards/management/commands/seed_demo_data.py:_create_demo_group": "demo data on a fresh tree",
+    "factories.py:_add_owner_membership": "test factory: the owner's admin row",
+}
+CHECKED = {
+    "groups/views.py:post",
+    "groups/invite_registration.py:_grant_membership",
+}
+
+
+def _membership_creators():
+    found = {}
+    for path in BACKEND.rglob("*.py"):
+        rel = path.relative_to(BACKEND).as_posix()
+        if "/tests/" in f"/{rel}" or "/migrations/" in rel or rel.startswith(("venv", ".venv")):
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "GroupMembership" not in text:
+            continue
+        tree = ast.parse(text)
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            src = ast.get_source_segment(text, fn) or ""
+            for node in ast.walk(fn):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in _CREATE_METHODS
+                    and "GroupMembership" in ast.unparse(node.func.value)
+                    and ("role" in {k.arg for k in node.keywords} or "'role'" in ast.unparse(node))
+                ):
+                    found[f"{rel}:{fn.name}"] = src
+    return found
+
+
+class MembershipCreatorScanTests(SimpleTestCase):
+    """A new writer that creates a membership with a role must be added here on purpose."""
+
+    def test_creators_are_known(self):
+        found = _membership_creators()
+        self.assertEqual(sorted(set(found) - set(KNOWN_MEMBERSHIP_CREATORS)), [],
+                         "a new GroupMembership role writer must call refuse_role_below_inherited_admin")
+        self.assertEqual(sorted(set(KNOWN_MEMBERSHIP_CREATORS) - set(found)), [], "stale entry")
+
+    def test_checked_creators_call_the_guard(self):
+        found = _membership_creators()
+        for key in CHECKED:
+            with self.subTest(key=key):
+                self.assertIn("refuse_role_below_inherited_admin(", found[key])

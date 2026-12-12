@@ -406,6 +406,8 @@ def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None
         from accounts.models import User
         from accounts.serializers import BoardUserSerializer
 
+        from .serializers import member_row_source_fields
+
         user_data = BoardUserSerializer(User.objects.get(pk=user_id)).data
     except Exception as exc:  # noqa: BLE001 — best-effort, see the callers' docstrings
         logger.warning(
@@ -421,7 +423,8 @@ def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None
             "user": user_data,
             "role": role,
             "joined_at": joined_at,
-            "is_inherited": True,
-            "inherited_from": source_name,
+            # Same builder as GroupViewSet.members (#3034), so the frame and
+            # the REST row carry the same source keys.
+            **member_row_source_fields(source=(source_id, source_name), inherited_role=None),
         }
         broadcast_group_event(gid, EVT_MEMBER_UPDATED, row, actor_id=actor_id)

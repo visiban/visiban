@@ -12,7 +12,7 @@ filters applied afterwards (``id__in`` access scoping, ``favorites__user``) are
 row-preserving for one user, so the old distinct counts were already true totals;
 the subquery counts return the same numbers.
 """
-from django.db.models import Count, F, IntegerField, OuterRef, Prefetch, Subquery, Window
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Prefetch, Q, Subquery, Value, When, Window
 from django.db.models.functions import Coalesce, RowNumber
 
 #: How many members ``GroupSerializer.member_preview`` carries per group (#2487).
@@ -31,7 +31,7 @@ def _count(rows, key):
 
 
 def annotate_group_counts(qs):
-    """Annotate ``_member_count`` / ``_board_count`` / ``_subgroup_count``."""
+    """Annotate ``_member_count`` / ``_board_count`` / ``_subgroup_count`` / ``_custom_direct_count``."""
     from boards.models import Board
 
     from .models import Group, GroupMembership
@@ -44,6 +44,54 @@ def annotate_group_counts(qs):
         _subgroup_count=_count(
             Group.objects.filter(parent=OuterRef("pk")), "parent"
         ),
+        _custom_direct_count=_count(raising_direct_memberships(), "group"),
+    )
+
+
+def _role_rank(field):
+    """A ``Case`` mapping a group role column to ``GROUP_ROLE_RANK``; 0 for none or out of set."""
+    from .services import GROUP_ROLE_RANK
+
+    return Case(
+        *[When(**{field: role}, then=Value(rank)) for role, rank in GROUP_ROLE_RANK.items()],
+        default=Value(0),
+        output_field=IntegerField(),
+    )
+
+
+def raising_direct_memberships():
+    """Direct memberships of ``OuterRef("pk")`` that raise a person above what they inherit (#3034).
+
+    The owner's definition of a "custom" group: a direct row counts only when
+    its role ranks above the role of the user's nearest membership in an
+    ancestor (within the capped walk), or when there is no such membership. A
+    row that repeats or lowers an inherited role does not count, so the
+    owner's and a subgroup creator's admin rows count only where they add
+    something. One correlated subquery per group through the fixed-width
+    parent columns, so no extra queries for a list.
+    """
+    from .models import _GROUP_TRAVERSAL_MAX_DEPTH, GroupMembership
+
+    # The direct row's own group chain (``group__parent_id``...), so the joins
+    # stay inside this subquery and the outer Group query gains none.
+    parents = ["group__" + "__".join(["parent"] * d) + "_id" for d in range(1, _GROUP_TRAVERSAL_MAX_DEPTH)]
+    valid = GroupMembership.Role.values
+    in_chain = Q()
+    for path in parents:
+        in_chain |= Q(group_id=OuterRef(path))
+    depth = Case(
+        *[When(group_id=OuterRef(path), then=Value(i)) for i, path in enumerate(parents, 1)],
+        output_field=IntegerField(),
+    )
+    nearest_inherited = (
+        GroupMembership.objects.filter(in_chain, user_id=OuterRef("user_id"), role__in=valid)
+        .annotate(_depth=depth).order_by("_depth").values("role")[:1]
+    )
+    return (
+        GroupMembership.objects.filter(group=OuterRef("pk"), role__in=valid)
+        .annotate(_inherited=Subquery(nearest_inherited))
+        .annotate(_own_rank=_role_rank("role"), _inherited_rank=_role_rank("_inherited"))
+        .filter(_own_rank__gt=F("_inherited_rank"))
     )
 
 

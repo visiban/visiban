@@ -261,6 +261,82 @@ def transfer_group_ownership(
         return group
 
 
+#: Group role order, lowest first (#3034). Same order as the board roles in
+#: ``boards.invites.ROLE_RANK``; a role outside the enum ranks 0 and grants nothing.
+GROUP_ROLE_RANK = {
+    GroupMembership.Role.VIEWER: 1,
+    GroupMembership.Role.COLLABORATOR: 2,
+    GroupMembership.Role.MEMBER: 3,
+    GroupMembership.Role.ADMIN: 4,
+}
+
+BELOW_INHERITED_ADMIN_CODE = "below_inherited_admin"
+
+
+def ancestor_chain_ids(group_id):
+    """Ids of ``group_id``'s ancestors, nearest first, within the capped walk.
+
+    One query: the same fixed-width ``parent__parent...`` read as
+    ``get_accessible_group_ids``, so a parent cycle cannot loop.
+    """
+    from .models import _GROUP_TRAVERSAL_MAX_DEPTH
+
+    paths = ["__".join(["parent"] * d) for d in range(1, _GROUP_TRAVERSAL_MAX_DEPTH)]
+    row = Group.objects.filter(pk=group_id).values_list(*paths).first()
+    ids = []
+    for ancestor_id in row or ():
+        if ancestor_id is None:
+            break
+        ids.append(ancestor_id)
+    return ids
+
+
+def inherited_admin_source(group_id, user_id):
+    """The nearest ancestor ``Group`` on which ``user_id`` holds the admin role, or ``None``."""
+    ancestor_ids = ancestor_chain_ids(group_id)
+    if not ancestor_ids:
+        return None
+    admin_ids = set(
+        GroupMembership.objects.filter(
+            group_id__in=ancestor_ids, user_id=user_id, role=GroupMembership.Role.ADMIN,
+        ).values_list("group_id", flat=True)
+    )
+    for ancestor_id in ancestor_ids:
+        if ancestor_id in admin_ids:
+            return Group.objects.only("id", "name").get(pk=ancestor_id)
+    return None
+
+
+def refuse_role_below_inherited_admin(group_id, user_id, role):
+    """Raise ``MembershipChangeRefused`` when ``role`` on ``group_id`` is below an inherited admin.
+
+    Security invariants Rule 25 (#3034): a direct group role may not be lower
+    than an admin role the user inherits from an ancestor group. Why: group
+    admin rights count an admin role anywhere in the chain, but board roles
+    are nearest-wins, so such a row would leave the person administering the
+    group while seeing its boards with less. Every writer of
+    ``GroupMembership.role`` calls this before writing: ``set_member_role``
+    (member role change, ownership transfer) and the invite redemptions that
+    create a membership (``JoinGroupView``, ``invite_registration._grant_membership``).
+
+    Denies when an input is absent (#1075): a missing group, user or role
+    raises ``ValueError`` rather than passing. Not applied to a move: a
+    re-parent can leave a direct role below a newly inherited admin, which is
+    tolerated because the rule governs role writes, not their later context.
+    """
+    if group_id is None or user_id is None or not role:
+        raise ValueError("refuse_role_below_inherited_admin needs a group, a user and a role.")
+    if role == GroupMembership.Role.ADMIN:
+        return
+    source = inherited_admin_source(group_id, user_id)
+    if source is not None:
+        raise MembershipChangeRefused(
+            f"This person is an admin of {source.name}, which this group inherits. "
+            "A direct role here cannot be lower than admin.",
+            BELOW_INHERITED_ADMIN_CODE,
+        )
+
+
 def set_member_role(membership, new_role, *, actor, source):
     """Write ``membership.role`` and, when it changed, send ``group_member_role_changed`` on commit.
 
@@ -282,6 +358,12 @@ def set_member_role(membership, new_role, *, actor, source):
     if new_role not in GroupMembership.Role.values:
         raise ValueError("set_member_role: not a GroupMembership role.")
     old_role = membership.role
+    if new_role != old_role:
+        # Security invariants Rule 25: a direct role may not be written below
+        # an admin role inherited from an ancestor. An unchanged role is not a
+        # write, so a legacy row (or one a move left below a new inherited
+        # admin) can still be saved as it is.
+        refuse_role_below_inherited_admin(membership.group_id, membership.user_id, new_role)
     membership.role = new_role
     membership.save(update_fields=["role"])
     if old_role != new_role:

@@ -10,6 +10,7 @@ from visiban.invite_email import InviteEmailField
 from visiban.query_fallbacks import fk_chain_loaded, note_fallback
 from . import hooks as _group_hooks
 from .counts import MEMBER_PREVIEW_LIMIT
+
 from .managed_by import resolve_managed_by
 from .moves import SYSTEM
 from .models import (
@@ -25,6 +26,27 @@ from .health import (
 # Schema for the root-first ancestor breadcrumb returned by
 # GroupDetailSerializer.get_ancestors (#1119) — a plain list-of-``{id, name}`` dict, not
 # the `string` drf-spectacular defaults an unhinted SerializerMethodField to.
+
+def _count_raising():
+    from .counts import _count, raising_direct_memberships
+    return _count(raising_direct_memberships(), "group")
+
+
+def member_row_source_fields(*, source, inherited_role):
+    """The source keys of a members-list row (#3034), shared by REST and the WebSocket.
+
+    ``source`` is ``(group_id, group_name)`` for an inherited row and ``None``
+    for a direct one. One builder, so the ``members`` list, its paged sibling
+    and the inherited ``member.updated`` frames cannot disagree on these keys.
+    """
+    return {
+        "is_inherited": source is not None,
+        "inherited_from": None if source is None else source[1],
+        "inherited_from_group": None if source is None else {"id": source[0], "name": source[1]},
+        "inherited_role": None if source is not None else inherited_role,
+    }
+
+
 _ANCESTOR_LIST_SCHEMA = {
     "type": "array",
     "items": {
@@ -715,6 +737,15 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             "for site_admin, and when there is none."
         ),
     )
+    custom_direct_count = serializers.SerializerMethodField(
+        help_text=(
+            "How many direct memberships on this group raise a person above the "
+            "role they inherit from the nearest ancestor membership (#3034). "
+            "0 means the group inherits its access; a direct row that repeats "
+            "or lowers an inherited role does not count. 0 on a "
+            "navigation-only group."
+        ),
+    )
     # Schema-only declaration — see AllowedPrioritiesField. Mirrors the kwargs
     # DRF derives for the model field (it has a default, so it is not required),
     # so the runtime field behaves exactly as the auto-generated one did.
@@ -750,11 +781,13 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             *HEALTH_HISTORY_FIELDS, *HEALTH_REVIEW_FIELDS, "managed_by",
             # #3029: the viewer's role here and the group it comes from.
             "current_user_role", "current_user_role_source",
+            # #3034: direct rows that raise access here ("Custom").
+            "custom_direct_count",
         ]
         read_only_fields = [
             "owner", "created_at", "shared_labels", "is_starred", "navigation_only",
             "can_place_boards", "member_preview", "managed_by",
-            "current_user_role", "current_user_role_source",
+            "current_user_role", "current_user_role_source", "custom_direct_count",
         ]
         list_serializer_class = HealthStatusListSerializer
         # Schema-only (#1077): see visiban/field_enforcement.py.
@@ -818,6 +851,8 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         # these are null anyway; listed so the guarantee does not rest on that.
         "current_user_role": None,
         "current_user_role_source": None,
+        # #3034: who holds a direct role on a group the viewer cannot see is withheld.
+        "custom_direct_count": 0,
     }
 
     def _is_navigation_only(self, obj) -> bool:
@@ -996,6 +1031,15 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         note_fallback(self, "get_board_count")
         return obj.boards.count()
 
+    def get_custom_direct_count(self, obj) -> int:
+        if hasattr(obj, "_custom_direct_count"):
+            return obj._custom_direct_count
+        note_fallback(self, "get_custom_direct_count")
+        return (
+            type(obj).objects.filter(pk=obj.pk)
+            .annotate(_c=_count_raising()).values_list("_c", flat=True).first() or 0
+        )
+
     def get_subgroup_count(self, obj) -> int:
         if hasattr(obj, "_subgroup_count"):
             return obj._subgroup_count
@@ -1157,6 +1201,21 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
     # drf-spectacular generates an accurate schema for the members endpoint.
     is_inherited = serializers.BooleanField(read_only=True, required=False)
     inherited_from = serializers.CharField(read_only=True, required=False, allow_null=True)
+    # #3034: set by the members actions and the inherited-row broadcast. Not
+    # read_only, so the schema does not promise them on the role-change and
+    # member.added rows, which are built from the membership alone.
+    inherited_from_group = GroupRoleSourceSerializer(
+        required=False, allow_null=True,
+        help_text="The ancestor group ({id, name}) an inherited row comes from; "
+                  "null on a direct row. Same group as inherited_from, with its id.",
+    )
+    inherited_role = serializers.ChoiceField(
+        choices=GroupMembership.Role.choices, required=False, allow_null=True,
+        help_text="On a direct row, the role the person would hold from their "
+                  "nearest ancestor membership without this row (null when they "
+                  "inherit nothing); compare it with role to tell a raised from a "
+                  "lowered row. Null on an inherited row.",
+    )
     # An inherited row (see is_inherited above) has no real membership behind
     # it, so the members action sets id=None for those entries (#1294). The
     # auto-generated PK field is otherwise non-nullable, which would
@@ -1192,7 +1251,7 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
         model = GroupMembership
         fields = [
             "id", "user", "role", "joined_at", "is_inherited", "inherited_from", "has_all_content_access",
-            "is_site_admin",
+            "is_site_admin", "inherited_from_group", "inherited_role",
         ]
 
 
