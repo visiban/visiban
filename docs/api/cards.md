@@ -2014,7 +2014,7 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 
 ## Needs reassignment queue (since 1.3, #3033)
 
-Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access, or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
+Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access (or their account was deactivated), or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
 
 Both endpoints are scoped to the boards where **your current role is board admin or site admin**, across every board you administer. A scoped token follows the usual scopes (`read` for `GET`, `write` for `POST`). Anonymous requests get `401`.
 
@@ -2059,7 +2059,7 @@ A non-integer `board`, `group` or `page` answers `400` with the field name as th
 | `results[].card` | object | `id` and `title` |
 | `results[].board` | object | `id` and `name` |
 | `results[].assignee` | object | The current assignee, in the same slim user shape as a card's `assignee` (no email) |
-| `results[].reason` | string | `no_access` (assignee has no access to the board) or `view_only` (assignee can see the board but not edit). The set may grow; treat an unrecognized value as a generic reason. |
+| `results[].reason` | string | `no_access` (assignee has no access to the board, or their account is deactivated while still holding a board role) or `view_only` (assignee can see the board but not edit). The set may grow; treat an unrecognized value as a generic reason. |
 | `boards` | array | Per-board facet `{id, name, count}`, sorted by name. Counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected. |
 
 Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered, or a token without the `read` scope), `404` (`board` not accessible).
