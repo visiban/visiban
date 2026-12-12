@@ -179,7 +179,13 @@ describe('GroupsPage (#3029)', () => {
     expect(items[1]).toHaveAttribute('tabindex', '-1')
     const nav = items.find((i) => i.textContent?.includes('Northwind'))!
     expect(nav).toHaveTextContent('Navigation only')
-    expect(nav).toHaveAccessibleDescription(/You belong to a subgroup of Northwind/)
+    expect(within(nav).getByText(/You belong to a subgroup of Northwind/)).toHaveClass('sr-only')
+    // The tip opens on keyboard focus too, not only on hover.
+    vi.useFakeTimers()
+    act(() => { nav.focus() })
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/You belong to a subgroup of Northwind/)
+    vi.useRealTimers()
     expect(within(items[5]).getByText('No status')).toHaveClass('sr-only')
     expect(items[5].querySelector('[data-health-shape]')).toBeNull()
     expect(items[1].querySelector('[data-health-inherited="true"]')).not.toBeNull()
@@ -207,6 +213,14 @@ describe('GroupsPage (#3029)', () => {
     expect(within(panel).queryByRole('link', { name: 'New board' })).toBeNull()
     expect(within(panel).queryByRole('link', { name: 'Settings' })).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'New subgroup' })).toBeNull()
+  })
+
+  it('Settings follows the group page isAdmin test: an all-content viewer with no admin row gets no link', () => {
+    const own = g(1, 'Acme', null, { current_user_role: 'site_admin' as Group['current_user_role'], can_place_boards: true })
+    renderPage([own])
+    const panel = screen.getByRole('complementary', { name: 'Acme details' })
+    expect(within(panel).queryByRole('link', { name: 'Settings' })).toBeNull()
+    expect(within(panel).getByRole('link', { name: 'New board' })).toBeInTheDocument()
   })
 
   it('while filtering, Left on a context row moves focus to its parent and the chevron is not a control', async () => {

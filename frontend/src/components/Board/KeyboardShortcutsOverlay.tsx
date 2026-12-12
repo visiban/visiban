@@ -185,9 +185,11 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "/", description: "Search groups" },
         { key: "↑ ↓", description: "Move between groups" },
         { key: "→ ←", description: "Expand or collapse a group, or go to its first subgroup or its parent" },
+        { key: "Home / End", description: "First or last group" },
         { key: "Enter", description: "Open the selected group" },
         { key: "S", description: "Star or unstar the selected group" },
         { key: "N", description: "Start a subgroup under the selected group" },
+        { key: "Esc", description: "In the search box, clear the search" },
       ],
     },
   ];

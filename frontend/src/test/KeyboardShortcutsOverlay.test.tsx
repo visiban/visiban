@@ -62,6 +62,10 @@ describe('KeyboardShortcutsOverlay', () => {
       '⌘Enter | In the override reason box, submit the reason',
       '⌘Enter | In the bulk-add checklist box, add the items',
     ]))
+    expect(rows('Groups page')).toEqual(expect.arrayContaining([
+      'Home / End | First or last group',
+      'Esc | In the search box, clear the search',
+    ]))
     expect(rows('Command palette')).toContain('⌘Enter | Open a board result in a new tab')
     expect(rows('Children mode')).toEqual([
       '↑ ↓ ← → | Move between parents and children',

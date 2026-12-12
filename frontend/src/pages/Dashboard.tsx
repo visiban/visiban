@@ -586,7 +586,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             </ul>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-[18px] py-2">
               <span className="text-xs text-fg-secondary">{groups.length} {groups.length === 1 ? "group" : "groups"} you can see</span>
-              <Link to="/groups" className="inline-flex min-h-11 items-center gap-1 text-sm text-link underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+              <Link to="/groups" className="inline-flex min-h-11 items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
                 Browse all groups
                 <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </Link>

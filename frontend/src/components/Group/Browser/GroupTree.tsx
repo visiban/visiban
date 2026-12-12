@@ -1,8 +1,9 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { Group } from "../../../types";
 import HealthStatusShape from "../../Common/HealthStatusShape";
 import { LockIcon } from "../../Common/StatusIcons";
 import { NO_STATUS_LABEL, healthLabel } from "../../../constants/healthStatus";
+import Tooltip from "../../Common/Tooltip";
 import { adminBadgeFor, navigationOnlyTip, rollupBelow, type VisibleRow } from "../../../utils/groupsBrowser";
 import AccessBadge from "./AccessBadge";
 
@@ -151,8 +152,7 @@ export default function GroupTree({
         const inherited = !!group.health_status_source;
         const badge = adminBadgeFor(group);
         const rollup = row.hasChildren && !row.expanded && !row.context ? rollupBelow(row.node) : null;
-        const tipId = navOnly ? `group-tip-${group.id}` : undefined;
-        return (
+        const rowEl = (
           <div
             key={group.id}
             role="treeitem"
@@ -160,10 +160,8 @@ export default function GroupTree({
             aria-level={depth + 1}
             aria-expanded={row.hasChildren ? row.expanded : undefined}
             aria-selected={selected}
-            aria-describedby={tipId}
             aria-keyshortcuts={navOnly ? undefined : "s"}
             tabIndex={group.id === tabId ? 0 : -1}
-            title={navOnly ? navigationOnlyTip(group) : undefined}
             onClick={() => onSelect(group.id)}
             onDoubleClick={() => onOpen(group.id)}
             onKeyDown={(e) => onKeyDown(e, index)}
@@ -214,7 +212,7 @@ export default function GroupTree({
                 <LockIcon className="w-3.5 h-3.5" />
                 {/* Phones keep the lock only, so the name keeps its width; the sr-only tip still names it. */}
                 <span className="max-sm:hidden">Navigation only</span>
-                <span id={tipId} className="sr-only">{navigationOnlyTip(group)}</span>
+                <span className="sr-only">{navigationOnlyTip(group)}</span>
               </span>
             ) : (
               <>
@@ -247,6 +245,9 @@ export default function GroupTree({
             )}
           </div>
         );
+        // Tooltip opens on hover and on focus. It replaces the row's aria-describedby when it
+        // clones the row, so the tip text also sits sr-only inside the row (it names the lock).
+        return navOnly ? <Tooltip key={group.id} content={navigationOnlyTip(group)} position="top">{rowEl}</Tooltip> : <Fragment key={group.id}>{rowEl}</Fragment>;
       })}
     </div>
   );

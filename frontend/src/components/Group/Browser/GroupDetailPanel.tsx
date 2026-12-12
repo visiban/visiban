@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { Board, Group } from "../../../types";
+import type { Board, Group, User } from "../../../types";
 import { getGroupBoards } from "../../../api/groups";
 import { HealthListingPill } from "../../Common/HealthStatusPill";
 import Avatar from "../../Common/Avatar";
@@ -36,7 +36,8 @@ const BOARD = "M2 2.5h8v7H2zM6 2.5v7";
  * does not fire a request per row, and never for a navigation-only group
  * (the server would answer 403).
  */
-export default function GroupDetailPanel({ group, path, subgroups, onStar, onStartSubgroup, onSelect }: {
+export default function GroupDetailPanel({ user, group, path, subgroups, onStar, onStartSubgroup, onSelect }: {
+  user: User;
   group: Group;
   path: Group[];
   subgroups: Group[];
@@ -65,7 +66,9 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
   const healthSource = group.health_status_source;
   const reviewed = healthSource ? null : reviewedWords(group.health_status_changed_at);
   // Settings is admin-only on the group page; placing boards is its own right.
-  const canSettings = group.current_user_role === "admin" || group.current_user_role === "site_admin";
+  // Same test as the group page's `isAdmin`, which decides whether the settings tab opens. The
+  // "site_admin" role (can_access_all_content) does not pass it, so it gets no dead link.
+  const canSettings = user.is_site_admin || group.current_user_role === "admin";
 
   return (
     <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
@@ -75,7 +78,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
             {path.map((p, i) => (
               <span key={p.id}>
                 {i > 0 && <span aria-hidden="true"> › </span>}
-                <button type="button" onClick={() => onSelect(p.id)} className="hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>
+                <button type="button" onClick={() => onSelect(p.id)} className="inline-flex items-center [@media(pointer:coarse)]:min-h-11 hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>
               </span>
             ))}
           </nav>
@@ -115,21 +118,21 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
           )}
           <div className="flex flex-wrap gap-2">
             <Link to={`/groups/${group.id}`} className={buttonClasses("primary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}>Open group<Glyph d={CHEVRON} /></Link>
-            {group.can_place_boards && (
-              <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}><Glyph d={PLUS} />New board</Link>
-            )}
             {group.can_place_boards && onStartSubgroup && (
               <Button variant="secondary" className="gap-1.5 [@media(pointer:coarse)]:min-h-11" onClick={() => onStartSubgroup(group)}><Glyph d={PLUS} />New subgroup</Button>
             )}
+            {group.can_place_boards && (
+              <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: "[@media(pointer:coarse)]:min-h-11" })}>New board</Link>
+            )}
             {canSettings && (
-              <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses("secondary", { className: "[@media(pointer:coarse)]:min-h-11" })}>Settings</Link>
+              <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses("quiet", { className: "[@media(pointer:coarse)]:min-h-11" })}>Settings</Link>
             )}
           </div>
 
           <section aria-labelledby={`members-${group.id}`} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <SectionLabel id={`members-${group.id}`}>Members · {group.member_count}</SectionLabel>
-              <Link to={`/groups/${group.id}`} className={`text-xs text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center [@media(pointer:coarse)]:min-h-11`}>View all</Link>
+              <Link to={`/groups/${group.id}`} className={`text-xs text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center [@media(pointer:coarse)]:min-h-11`}>View all</Link>
             </div>
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">

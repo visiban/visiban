@@ -206,6 +206,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           </section>
           {selected && (
             <GroupDetailPanel
+              user={user}
               group={selected}
               path={groupPath(selected, byId)}
               subgroups={groups.filter((g) => g.parent === selected.id).sort((a, b) => a.name.localeCompare(b.name))}
