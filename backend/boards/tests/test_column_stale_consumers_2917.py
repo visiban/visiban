@@ -27,6 +27,7 @@ from boards.services import health_compute
 from boards.services.staleness import (
     MSG_ZERO, StaleRule, board_stale_days, stale_age_start,
 )
+from groups.models import Group, GroupMembership
 
 
 class _Fixture:
@@ -304,6 +305,80 @@ class SettingChangesEndpointTests(_Fixture, TestCase):
         client.force_authenticate(admin)
         res = client.get(self.url, {"group": "staleness"})
         self.assertEqual(res.status_code, 200, res.content)
+
+    def _group_user(self, group, role, name):
+        user = User.objects.create_user(username=name, password="x")
+        GroupMembership.objects.create(group=group, user=user, role=role)
+        client = APIClient()
+        client.force_authenticate(user)
+        return user, client
+
+    def _grouped_board(self):
+        parent = Group.objects.create(name="Parent", owner=self.user)
+        child = Group.objects.create(name="Child", owner=self.user, parent=parent)
+        self.board.group = child
+        self.board.save(update_fields=["group"])
+        return parent, child
+
+    def test_group_inherited_admin_reads_group_member_is_403(self):
+        # No BoardMembership for either user: access comes only through the group.
+        _, child = self._grouped_board()
+        _, admin_client = self._group_user(child, GroupMembership.Role.ADMIN, "g-admin")
+        _, member_client = self._group_user(child, GroupMembership.Role.MEMBER, "g-member")
+        res = admin_client.get(self.url, {"group": "staleness"})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["count"], 2)
+        self.assertEqual(member_client.get(self.url, {"group": "staleness"}).status_code, 403)
+
+    def test_ancestor_group_admin_reads(self):
+        parent, _ = self._grouped_board()
+        _, client = self._group_user(parent, GroupMembership.Role.ADMIN, "anc-admin")
+        self.assertEqual(client.get(self.url, {"group": "staleness"}).status_code, 200)
+
+    def test_admin_of_unrelated_group_is_404(self):
+        self._grouped_board()
+        other = Group.objects.create(name="Other", owner=self.user)
+        _, client = self._group_user(other, GroupMembership.Role.ADMIN, "other-admin")
+        self.assertEqual(client.get(self.url, {"group": "staleness"}).status_code, 404)
+
+    def test_removed_group_role_loses_access(self):
+        _, child = self._grouped_board()
+        admin, admin_client = self._group_user(child, GroupMembership.Role.ADMIN, "g-gone-admin")
+        member, member_client = self._group_user(child, GroupMembership.Role.MEMBER, "g-gone-member")
+        self.assertEqual(admin_client.get(self.url, {"group": "staleness"}).status_code, 200)
+        self.assertEqual(member_client.get(self.url, {"group": "staleness"}).status_code, 403)
+        GroupMembership.objects.filter(group=child, user__in=[admin, member]).delete()
+        # With the group role gone neither can read the board at all: 404, not 403.
+        self.assertEqual(admin_client.get(self.url, {"group": "staleness"}).status_code, 404)
+        self.assertEqual(member_client.get(self.url, {"group": "staleness"}).status_code, 404)
+
+    def test_group_admin_demoted_to_member_is_403(self):
+        _, child = self._grouped_board()
+        admin, client = self._group_user(child, GroupMembership.Role.ADMIN, "g-demoted")
+        GroupMembership.objects.filter(group=child, user=admin).update(role=GroupMembership.Role.MEMBER)
+        self.assertEqual(client.get(self.url, {"group": "staleness"}).status_code, 403)
+
+    def test_staleness_pagination_honors_page_size_and_offset(self):
+        BoardSettingChange.objects.filter(board=self.board).delete()
+        rows = [
+            BoardSettingChange.objects.create(
+                board=self.board, actor=self.user, setting="staleness_threshold_days",
+                old_value=str(i), new_value=str(i + 1),
+            )
+            for i in range(3)
+        ]
+        # An off-group row must not count toward the page.
+        BoardSettingChange.objects.create(
+            board=self.board, actor=self.user, setting="enforce_wip_limits", old_value="false", new_value="true",
+        )
+        for age, row in zip((3, 2, 1), rows):
+            BoardSettingChange.objects.filter(pk=row.pk).update(created_at=self.ago(age))
+        first = self.client.get(self.url, {"group": "staleness", "page_size": 1}).json()
+        self.assertEqual((len(first["results"]), first["count"], first["page_size"]), (1, 3, 1))
+        self.assertEqual(first["results"][0]["id"], rows[2].pk)
+        second = self.client.get(self.url, {"group": "staleness", "page_size": 1, "offset": 1}).json()
+        self.assertEqual([r["id"] for r in second["results"]], [rows[1].pk])
+        self.assertEqual((second["count"], second["offset"]), (3, 1))
 
     def test_group_is_required_and_checked(self):
         self.assertEqual(self.client.get(self.url).status_code, 400)
