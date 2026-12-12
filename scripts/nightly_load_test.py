@@ -576,8 +576,44 @@ _ANALYTICS_USER_SCENARIOS = (
 )
 
 
+# Public share-link reads are throttled per IP (ShareLinkThrottle, "share_link": 120/hour in
+# backend settings.py, no DEBUG bypass) and per token (240/hour). One run sends the fixture read,
+# the warmup and the timed requests from one IP.
+SHARE_LINK_IP_LIMIT_PER_HOUR = 120
+
+
+def _check_share_throttle_headroom(iterations, warmup, limit=SHARE_LINK_IP_LIMIT_PER_HOUR):
+    """Refuse a request count that the per-IP share-link throttle would 429 (#3054)."""
+    requests_sent = 1 + warmup + iterations
+    if requests_sent >= limit:
+        raise RuntimeError(
+            f"share_link_board sends {requests_sent} requests (1 fixture read + {warmup} warmup + "
+            f"{iterations} timed), which reaches ShareLinkThrottle's {limit}/hour per-IP limit and "
+            f"would 429. Lower --iterations/--warmup (LOAD_TEST_ITERATIONS) so the total stays under {limit}."
+        )
+
+
+def _share_revoker(session, base_url, board_id):
+    """A cleanup callback that revokes the board's share link; warns, never raises (#3054)."""
+    def revoke():
+        resp = session.delete(f"{base_url}/api/v1/boards/{board_id}/share/", timeout=30)
+        if resp.status_code >= 400:
+            print(f"WARNING: revoking the share link of board {board_id} returned {resp.status_code}; "
+                  "the nightly database is throwaway, but check the endpoint.", file=sys.stderr)
+    return revoke
+
+
+def _run_cleanups(cleanups):
+    """Run each cleanup callback in reverse order; a failing one is a warning, never an exception."""
+    for callback in reversed(cleanups):
+        try:
+            callback()
+        except Exception as exc:  # noqa: BLE001 - cleanup must never mask the run's own outcome
+            print(f"WARNING: cleanup failed: {exc}", file=sys.stderr)
+
+
 def _check_analytics_measured(analytics_session, budgets):
-    """The 18 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The 20 loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):
@@ -1388,6 +1424,34 @@ def _self_test():
         failures.append("_share_link_endpoints and _SHARE_LINK_SCENARIOS disagree")
     if not set(_SHARE_LINK_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
         failures.append("the share-link scenario must be measured as the analytics user")
+    # #3054 ordering: the re-measure re-runs the share sampler, so the token must outlive it.
+    _share_state = {"revoked": False}
+
+    def _share_sample():
+        if _share_state["revoked"]:
+            raise RuntimeError("404: share link revoked")
+        return {"p50_ms": 1.0, "p95_ms": 1.0, "p99_ms": 1.0, "host_load": {}}, 1.0
+
+    _cleanups = [lambda: _share_state.update(revoked=True)]
+    _res = {"share_link_board": {}}
+    _msg = _remeasure_one("share_link_board", {"share_link_board": (_share_sample, 5, 1)}, _res,
+                          {"share_link_board": {"budget_p95_ms": 600}}, lambda sample: sample())
+    if _msg is not None or _res["share_link_board"].get("remeasure_outcome") != "recovered":
+        failures.append(f"the share sampler must survive until the second pass: {_msg}")
+    _run_cleanups(_cleanups)
+    if not _share_state["revoked"]:
+        failures.append("_run_cleanups must run the registered callbacks")
+    _run_cleanups([lambda: 1 / 0, lambda: _share_state.update(again=True)])
+    if not _share_state.get("again"):
+        failures.append("_run_cleanups must keep going and not raise when a callback fails")
+    if ".delete(" in inspect.getsource(_run_measurements) or "_run_cleanups" in inspect.getsource(_run_measurements):
+        failures.append("_run_measurements must not revoke the share link itself: run() does, after the second pass")
+    _run_src = inspect.getsource(run)
+    if "finally" not in _run_src or "_run_cleanups(cleanups)" not in _run_src or "_second_pass" in _run_src:
+        failures.append("run() must call _run_cleanups in a finally around the whole run")
+    for _it, _wu, _ok in ((40, 5, True), (113, 5, True), (114, 5, False), (200, 5, False)):
+        if bool(_raises(_check_share_throttle_headroom, _it, _wu)) == _ok:
+            failures.append(f"_check_share_throttle_headroom({_it}, {_wu}) must {'pass' if _ok else 'raise'}")
     for _body, _ok in (({"cards": [{}] * SHARE_LINK_MIN_CARDS}, True),
                        ({"cards": [{}] * (SHARE_LINK_MIN_CARDS - 1)}, False),
                        ({"detail": "Not found."}, False), ([], False)):
@@ -2442,7 +2506,7 @@ def _self_test():
             failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
 
     # run() itself needs a live server, so its wiring is checked on its syntax tree.
-    _nodes = list(ast.walk(ast.parse(inspect.getsource(run))))
+    _nodes = list(ast.walk(ast.parse(inspect.getsource(_run_measurements))))
     _state = ["p95_violations", "memory_violations", "samplers"]
 
     def _args_of(call):
@@ -3814,6 +3878,15 @@ def run_exit(args):
 
 
 def run(args):
+    """Run the measurements, then the cleanups, whatever happened in between (#3054)."""
+    cleanups = []
+    try:
+        return _run_measurements(args, cleanups)
+    finally:
+        _run_cleanups(cleanups)
+
+
+def _run_measurements(args, cleanups):
     with open(resolve_within(cli_roots(), args.token_file), encoding="utf-8") as fh:
         token = fh.read().strip()
 
@@ -4009,27 +4082,6 @@ def run(args):
         values_defs.raise_for_status()
         _check_computed_values_fixture(values_defs.json())
         fixture["computed_values_board_id"] = values_board["id"]
-        # #3054: issue a share link as the board's admin through the real endpoint, read it with no
-        # credentials, and revoke it after the timed requests. SHARE_BOARD_CACHE_TTL_SECONDS=0 is
-        # set on the CI job, so each request builds the body.
-        share_board = _find_board(analytics_session, base_url, args.share_link_board_name)
-        issued = analytics_session.post(f"{base_url}/api/v1/boards/{share_board['id']}/share/", json={}, timeout=30)
-        issued.raise_for_status()
-        share_token = issued.json().get("share_token")
-        if not share_token:
-            raise RuntimeError("POST boards/{id}/share/ returned no share_token (#3054).")
-        public_session = requests.Session()
-        try:
-            _share_urls = _share_link_endpoints(base_url, share_token)
-            first = public_session.get(next(iter(_share_urls.values())), timeout=60)
-            first.raise_for_status()
-            _check_share_link_fixture(first.json())
-            fixture["share_link_board_id"] = share_board["id"]
-            for name, url in _share_urls.items():
-                measure(name, lambda url=url: _time_requests(public_session, url, args.iterations, args.warmup),
-                        args.iterations, args.warmup)
-        finally:
-            analytics_session.delete(f"{base_url}/api/v1/boards/{share_board['id']}/share/", timeout=30)
         fixture["aged_board_id"] = aged_board["id"]
         fixture["aged_archived_cards"] = archived_count
         fixture["linked_board_id"] = linked_board["id"]
@@ -4066,6 +4118,29 @@ def run(args):
                                      args.fanout_iterations, args.fanout_warmup),
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
+        # #3054: issue a share link as the board's admin through the real endpoint and read it with
+        # no credentials. SHARE_BOARD_CACHE_TTL_SECONDS=0 is set on the CI job, so each request
+        # builds the body. After the aged scenarios so their committed peak-RSS budgets see no extra
+        # server heap (the #2785 rule). The revoke is a cleanup callback run by run() after the
+        # second pass: the #2726 re-measure re-runs this sampler with the same token, so revoking
+        # here would turn every re-measure into a 404 (a guaranteed second breach).
+        _check_share_throttle_headroom(args.iterations, args.warmup)
+        share_board = _find_board(analytics_session, base_url, args.share_link_board_name)
+        issued = analytics_session.post(f"{base_url}/api/v1/boards/{share_board['id']}/share/", json={}, timeout=30)
+        issued.raise_for_status()
+        share_token = issued.json().get("share_token")
+        if not share_token:
+            raise RuntimeError("POST boards/{id}/share/ returned no share_token (#3054).")
+        cleanups.append(_share_revoker(analytics_session, base_url, share_board["id"]))
+        public_session = requests.Session()
+        _share_urls = _share_link_endpoints(base_url, share_token)
+        first = public_session.get(next(iter(_share_urls.values())), timeout=60)
+        first.raise_for_status()
+        _check_share_link_fixture(first.json())
+        fixture["share_link_board_id"] = share_board["id"]
+        for name, url in _share_urls.items():
+            measure(name, lambda url=url: _time_requests(public_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
 
     # #2785: parameter variants on the load-test board, as the plain member. LAST, so no
     # earlier scenario's server heap (and so peak RSS) changes. The analytics ones take the
