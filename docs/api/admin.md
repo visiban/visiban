@@ -616,6 +616,8 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 
 Deactivate a user account and transfer ownership of any boards they own to other members.
 
+*(1.3+)* An actual deactivation is recorded in the [action log](#action-log) as `user.deactivated` (with `site_invite_links_revoked`), in the same transaction.
+
 **Watch out:** Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](boards.md#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](boards.md#board-sharing) the user enabled, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2.md), #1939).
 
 *(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websockets.md#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](websockets.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
@@ -768,6 +770,8 @@ links were left out (`false` otherwise).
 
 Create a new invite link.
 
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.created` (`delivery` `link`).
+
 **Permission:** `IsSiteAdmin`.
 
 **Request body** — all fields are optional.
@@ -816,6 +820,8 @@ The response includes a one-time `raw_token` field. Note that the [group](groups
 
 Email a single-use registration invite to one address.
 
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.created` (`delivery` `email`); the recipient address is not stored. If the email cannot be sent the link is revoked and an `invite_link.revoked` entry with `reason` `email_failed` follows.
+
 **Permission:** `IsSiteAdmin`.
 
 **Request body**
@@ -854,6 +860,8 @@ The server mints a link with `single_use: true` and `delivery: "email"` and send
 ### `DELETE /api/v1/admin/invite-links/{id}/`
 
 Revoke an invite link immediately. The link can no longer be used for registration.
+
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.revoked` (`reason` `admin`).
 
 !!! note "Differs from the other revoke endpoints"
     This route deliberately keeps its 1.1 contract: `200 OK` with the revoked link and `400` on a repeat revoke. The board-scoped, group-scoped and [`admin/board-invite-links`](#delete-apiv1adminboard-invite-linksid) revokes answer `204` with no body, `404` on a repeat revoke and `400` for a used invite. The two conventions stay different for all of 1.x because changing a shipped status code would break 1.1 clients (#1912).

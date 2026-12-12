@@ -1191,6 +1191,30 @@ real `requests` handshake, the adapter, Git Lens and SMTP),
 additive to certifi, unrelated root and wrong hostname refused, unset pool
 kwargs unchanged).
 
+## Rule 23: Account-state changes and site invite links are recorded on every admin route
+
+*Since 1.3 (#1129).* Every actual change of a user's `is_active` and every site
+invite link an administrator creates, emails or revokes writes an
+`AdminActionLog` row in the transaction that makes the change, through
+`accounts/models.py` `record_account_state_change`, `record_invite_link_created`
+and `record_invite_link_revoked`. A resubmitted `is_active` value writes no row.
+A deactivation's revocation of the account's pending site invite links is
+counted in that row's `site_invite_links_revoked`, not logged link by link.
+The metadata names the account by id and username and a link by id; it never
+holds a token, a token prefix or an emailed link's recipient address. Why: a
+deactivation locks someone out and an invite link lets anyone who holds it
+join, so both must be attributable after the fact, and a log that stored the
+token would itself be a way to redeem it.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Admin API | `accounts/admin_views.py` deactivate endpoint, `AdminUserDetailView.patch`; site invite create, send and revoke views | The helper runs in the request's transaction with source `admin_api`; a failed log write rolls the change back. The revoke locks the link row (`select_for_update`) so two requests log one revocation |
+| Django admin | `accounts/admin.py` `VisibanUserAdmin.save_model` | `record_account_state_change` with source `django_admin`, diffed against the `is_active` read under the row lock |
+| Management commands | none write `is_active` | Outside the threat model as for Rule 16 |
+| MCP, WebSocket | `mcp_server/tools.py`, `accounts/ws_auth.py` | Write neither `is_active` nor an invite link |
+
+Coverage: `accounts/tests/test_privilege_audit_1129.py`.
+
 ## How to add a rule
 
 1. Write the rule as a statement of behavior, not an implementation: what must
