@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
 import { daysText } from "../../utils/stalenessSettings";
+import { boardStaleDays } from "../../utils/staleness";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -21,6 +22,8 @@ interface Props {
   phone?: boolean;
   /** Cards in this column; 0 adds the "No cards in <column> right now." line. */
   cardCount?: number;
+  /** Cards in this column that are stale now; a custom pill adds the "N cards in <column> are stale now." line. */
+  staleCount?: number;
 }
 
 const PANEL_WIDTH = 280;
@@ -40,7 +43,7 @@ function ClockGlyph({ never }: { never: boolean }) {
  * column. The word drops first on a narrow header, then the number; the icon stays (container
  * queries on the header). Non-modal anchored popover, the pattern of `CommitmentPopover`.
  */
-export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount }: Props) {
+export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount, staleCount }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const never = days === null;
@@ -86,6 +89,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           onEditAll={onEditAll}
           onShowStale={onShowStale}
           cardCount={cardCount}
+          staleCount={staleCount}
         />
       )}
     </>
@@ -98,7 +102,7 @@ interface PopoverProps extends Props {
   onDismiss: () => void;
 }
 
-function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale, cardCount }: PopoverProps) {
+function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale, cardCount, staleCount }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const top = useAnchoredPlacement(panelRef, {
@@ -157,16 +161,21 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
         {days === null ? "Never goes stale" : `Stale after ${daysText(days)}`}
       </h2>
       {days === null ? (
-        <p className="text-xs text-fg-secondary">Cards in {columnName} show no Stale callout or aging cue, however long they wait. Board default is {daysText(boardDays)}.</p>
+        <p className="text-xs text-fg-secondary">Cards in {columnName} show no Stale callout or aging cue, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>
       ) : (
         <>
-          <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardDays)}.</p>
+          <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardStaleDays(boardDays))}.</p>
           <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
+          {staleCount !== undefined && (
+            <p className="text-xs text-fg-secondary" data-testid="column-stale-count">
+              {staleCount === 1 ? `1 card in ${columnName} is stale now.` : `${staleCount} cards in ${columnName} are stale now.`}
+            </p>
+          )}
           {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
         </>
       )}
       <div className="flex flex-col">
-        {onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
+        {days !== null && onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
         {isAdmin && onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}
         {isAdmin && onEditAll && <button type="button" className={actionClass} onClick={run(onEditAll)}>Edit all columns</button>}
       </div>

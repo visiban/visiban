@@ -310,7 +310,7 @@ export default function EditColumnModal({ boardId, column, cardCount, onUpdated,
                 error={isDone ? null : staleError}
                 onDaysChange={(v) => { setStaleDays(v); setStaleError(null); }}
                 onNeverChange={(v) => { setNeverStale(v); setStaleError(null); }}
-                onBlur={() => setStaleError(staleDays.trim() === savedStale.days ? null : validateStale())}
+                onBlur={(next) => setStaleError(next === savedStale.days || isDone ? null : parseStaleDays(next, true).error)}
                 onEnter={() => void handleSave()}
               />
 

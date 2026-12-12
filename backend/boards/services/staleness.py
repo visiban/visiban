@@ -23,6 +23,7 @@ missing column must never silently fall back to "use the board default".
 """
 
 import datetime
+import math
 import re
 
 from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
@@ -79,7 +80,7 @@ def parse_staleness_days(value, *, allow_empty):
     if isinstance(value, bool):
         raise StalenessDaysError(MSG_NOT_A_NUMBER)
     if isinstance(value, float):
-        if value != value or value in (float("inf"), float("-inf")):
+        if not math.isfinite(value):
             raise StalenessDaysError(MSG_NOT_A_NUMBER)
         if not value.is_integer():
             raise StalenessDaysError(MSG_PART_OF_DAY)

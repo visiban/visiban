@@ -21,6 +21,7 @@ import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
+import { countStaleNow } from "../../utils/stalenessSettings";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
@@ -610,6 +611,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={cardCount}
+              staleCount={column.staleness_source === "column" ? countStaleNow(cards, column.id, column.effective_staleness_threshold_days ?? null, Date.now()) : undefined}
             />
           )}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never

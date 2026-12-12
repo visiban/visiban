@@ -1091,4 +1091,22 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     await user.click(screen.getByRole('button', { name: 'Change for Prospect' }))
     expect(screen.getByTestId('col-tab')).toHaveTextContent('settings')
   })
+
+  it.each([
+    ['column', { staleness_source: 'column', effective_staleness_threshold_days: 14 }, 'Stale after 14 days (set on this column)'],
+    ['never', { staleness_source: 'never', effective_staleness_threshold_days: null }, 'Never goes stale (set on this column)'],
+  ])('names the threshold and its source in the hover tooltip (%s)', async (_n, extra, text) => {
+    const user = userEvent.setup()
+    setup(props(extra as Partial<Column>))
+    await user.hover(await screen.findByTestId('column-stale-pill'))
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('counts the column\'s stale cards in the popover', async () => {
+    const user = userEvent.setup()
+    const old = new Date(Date.now() - 30 * 86_400_000).toISOString()
+    setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), cards: [card(1, 1, 1, { column_entered_at: old, last_moved_at: old }), card(2, 1, 1)] })
+    await user.click(await screen.findByTestId('column-stale-pill'))
+    expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Prospect is stale now.')
+  })
 })

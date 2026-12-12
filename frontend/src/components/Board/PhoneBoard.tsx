@@ -32,6 +32,7 @@ import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/
 import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from "../../api/boards";
 import { stepOrder } from "../../utils/phoneReorder";
 import StalenessPill from "./StalenessPill";
+import { countStaleNow } from "../../utils/stalenessSettings";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -508,6 +509,7 @@ export default function PhoneBoard({
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={count}
+              staleCount={column.staleness_source === "column" ? countStaleNow(columnCards, column.id, column.effective_staleness_threshold_days ?? null, Date.now()) : undefined}
             />
           )}
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}

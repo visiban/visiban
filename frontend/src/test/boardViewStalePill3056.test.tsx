@@ -300,4 +300,14 @@ describe('BoardView — stale pill wiring (#3056)', () => {
     await user.click(screen.getByRole('button', { name: 'Edit all columns' }))
     expect(screen.getByTestId('settings-modal')).toHaveAttribute('data-initial-tab', 'rules')
   })
+
+  it('the header popover counts the column\'s stale cards now', async () => {
+    const user = userEvent.setup()
+    const old = new Date(Date.now() - 30 * 86_400_000).toISOString()
+    const fresh = new Date().toISOString()
+    const mk = (id: number, entered: string) => ({ id, title: `C${id}`, column: 10, swimlane: 20, position: id, labels: [], custom_field_values: [], weight: 1, priority: 'medium', due_date: null, is_stale: false, last_moved_at: entered, column_entered_at: entered, created_at: entered }) as unknown as BoardFull['cards'][number]
+    renderBoard({ cards: [mk(1, old), mk(2, fresh)] })
+    await user.click(screen.getAllByTestId('column-stale-pill')[0])
+    expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Col 10 is stale now.')
+  })
 })
