@@ -2950,7 +2950,7 @@ import counts the two pools the same way.
 | `choices` | string[] | no | Permitted values; required and non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_card` | boolean | no | Pin the field to the card face. Max 2 non-dimension fields per board, plus a separate max of 3 dimensions (*1.3+*, #1922); see **Limits** above |
-| `is_required` | boolean | no | Declared but **not enforced** in this release |
+| `is_required` | boolean | no | **Deprecated (#1433).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a card write that leaves the field empty is accepted. To require a value before a card enters a column, use [entry requirements](#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923). Removed only in a future major release |
 | `help_text` | string | no | Hint shown next to the input |
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
 | `number_suffix` | string | no | *Since 1.2.* Display-only text after a number value; `""` (default) for none. `"number"` fields only |
@@ -3437,7 +3437,7 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_row` | boolean | no | Legacy pin flag; no effect on the board since 1.3 (the swimlane band shows fields by order). Max 8 per board |
 | `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition* — see [Swimlanes](#swimlanes) for the values visibility rule. |
-| `is_required` | boolean | no | Declared but **not enforced** in this release |
+| `is_required` | boolean | no | **Deprecated (#1433).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a swimlane write that leaves the field empty is accepted. Removed only in a future major release |
 | `help_text` | string | no | Hint shown next to the input |
 | `number_prefix` | string | no | *Since 1.2.* Display-only text before a number value; `""` (default) for none. `"number"` fields only — see [Number formatting](#number-formatting) |
 | `number_suffix` | string | no | *Since 1.2.* Display-only text after a number value; `""` (default) for none. `"number"` fields only |

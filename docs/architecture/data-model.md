@@ -336,8 +336,10 @@ Three decisions worth knowing before changing either model:
 - **Clearing a field deletes its row** rather than storing `""`, so "unset" has exactly one
   representation.
 
-`is_required` exists as a column but is **not enforced**; turning it on would make
-previously valid card writes fail, so it needs a release note, not a quiet change.
+`is_required` exists as a column but is **deprecated and never enforced in 1.x** (#1433):
+enforcing it would make previously valid card writes fail. Column entry requirements
+(`ColumnEntryRequirement`, #1923) are the per-column rule. See the
+[decision record](decisions.md#custom-field-is-required-is-deprecated-not-enforced).
 
 Both definition models also carry three display-only number-format columns (#1391): `number_prefix` and `number_suffix` (`varchar(10)`, default `""`) and `number_decimals` (`smallint` with a `>= 0` check, nullable; `NULL` = "as typed", the API caps it at 10).
 

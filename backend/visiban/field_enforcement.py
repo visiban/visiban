@@ -178,21 +178,25 @@ CARD_VERSION = (
 )
 
 # -- Custom field definitions ------------------------------------------------
-# The model help_text already says "Declared but NOT enforced in v1"; these
-# restate it with the class token without touching the model (no migration).
+# Deprecated (#1433): kept for API compatibility (the 1.x contract forbids
+# removing a serializer field), never enforced in 1.x. The model help_text is
+# left alone (changing it would emit an AlterField migration); the serializers
+# carry these strings and ``deprecate_fields``.
 
 CUSTOM_FIELD_IS_REQUIRED = (
-    "Enforcement: scaffold -- stored and returned, but not enforced. A card "
-    "write that leaves this field empty is accepted. Enforcing it later would "
-    "turn currently valid card writes into 400s, so it will ship with a "
-    "release note."
+    "Enforcement: scaffold -- stored and returned, but not enforced. "
+    "Deprecated (#1433): this flag has no effect, is kept only for API "
+    "compatibility, and will not be enforced in any 1.x release. A card write "
+    "that leaves this field empty is accepted. To require a value before a "
+    "card enters a column, use the column's entry requirements (the "
+    "\"is filled\" condition, #1923), which can warn or block per column."
 )
 
 SWIMLANE_CUSTOM_FIELD_IS_REQUIRED = (
-    "Enforcement: scaffold -- stored and returned, but not enforced. A "
-    "swimlane write that leaves this field empty is accepted. Enforcing it "
-    "later would turn currently valid swimlane writes into 400s, so it will "
-    "ship with a release note."
+    "Enforcement: scaffold -- stored and returned, but not enforced. "
+    "Deprecated (#1433): this flag has no effect, is kept only for API "
+    "compatibility, and will not be enforced in any 1.x release. A swimlane "
+    "write that leaves this field empty is accepted."
 )
 
 # -- Group -------------------------------------------------------------------

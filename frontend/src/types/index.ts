@@ -732,7 +732,7 @@ export interface CustomFieldDefinition {
    * Optional because a payload from a server before 1.3 does not carry it.
    */
   has_values?: boolean;
-  /** Declared but not enforced in v1 — see the serializer. */
+  /** @deprecated No effect (#1433); stored and returned for API compatibility, never enforced in 1.x. Use column entry requirements to require a card field. */
   is_required: boolean;
   help_text: string;
   /** Display-only text shown before a number value, e.g. `"$"` (#1391). `""` = none. Never stripped. */
@@ -892,7 +892,7 @@ export interface SwimlaneCustomFieldDefinition {
    * to hide client-side.
    */
   is_admin_only: boolean;
-  /** Declared but not enforced in v1 — see the serializer. */
+  /** @deprecated No effect (#1433); stored and returned for API compatibility, never enforced in 1.x. */
   is_required: boolean;
   help_text: string;
   /** Display-only text shown before a number value, e.g. `"$"` (#1391). `""` = none. Never stripped. */

@@ -15,7 +15,7 @@ Board admins define typed fields in **Board Settings → Card fields**, and ever
 
 **By the numbers:** up to **30 card fields**, with up to **2 of them pinned** to the card face. Dimensions pin from [their own pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
 
-**Yes, but:** `is_required` is not yet enforced, and a checkbox filter has no operator menu (1.3+: every other type has one). See [Limitations in this release](#limitations-in-this-release).
+**Yes, but:** `is_required` is deprecated and never enforced (use [Entry requirements](entry-requirements.md) to require a value), and a checkbox filter has no operator menu (1.3+: every other type has one). See [Limitations in this release](#limitations-in-this-release).
 
 ## Field types
 
@@ -337,7 +337,7 @@ This page covers the UI. For the wire format:
 
 | Limitation | Detail |
 |---|---|
-| `is_required` not enforced | A field marked required can still be left blank |
+| `is_required` deprecated, never enforced | A field marked required can still be left blank. Use [Entry requirements](entry-requirements.md) instead |
 | No conditional coloring | A threshold never colors a value |
 | No date range filtering | Date filters match an exact value only |
 | Number formatting ignores the Number format preference | Formatted numbers always use US separators (`1,234.50`) |
@@ -346,7 +346,7 @@ This page covers the UI. For the wire format:
 
 **Yes, but:**
 
-- **`is_required`:** not yet enforced in the UI or API, on card fields or swimlane fields (including the Edit Swimlane modal).
+- **`is_required`:** deprecated (#1433) and never enforced in 1.x, on card fields or swimlane fields; no screen sets or shows it. The API still accepts and returns it so existing scripts keep working. To require a card field before a card enters a column, add an [entry requirement](entry-requirements.md) with the *is filled* condition, which can warn or block per column. Swimlane fields have no equivalent.
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
 - **Totals:** for totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) in **Board settings → Swimlane values**. Rollups per column, per swimlane or per dropdown choice are [Summary widgets](computed-values.md#summary-widgets) (up to 8 more per board), which the Summary tab shows above its swimlane table.

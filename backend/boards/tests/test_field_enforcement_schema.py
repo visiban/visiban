@@ -136,6 +136,20 @@ class FieldEnforcementSchemaTests(SimpleTestCase):
                 self.assertIs(prop.get("deprecated"), True)
                 self.assertIn("Deprecated (#1429)", prop["description"])
 
+    def test_is_required_is_marked_deprecated(self):
+        # #1433: both is_required flags stay (1.x contract) but are never
+        # enforced in 1.x; the schema flags them on every component carrying them.
+        for component in (
+            "CustomFieldDefinition", "CustomFieldDefinitionRequest",
+            "PatchedCustomFieldDefinitionRequest",
+            "SwimlaneCustomFieldDefinition", "SwimlaneCustomFieldDefinitionRequest",
+            "PatchedSwimlaneCustomFieldDefinitionRequest",
+        ):
+            with self.subTest(component=component):
+                prop = self.components[component]["properties"]["is_required"]
+                self.assertIs(prop.get("deprecated"), True)
+                self.assertIn("Deprecated (#1433)", prop["description"])
+
     def test_every_description_starts_with_its_class(self):
         # The `Enforcement: <class>` token is the machine-readable half of the
         # contract and must LEAD the description, so a client can classify a
@@ -277,3 +291,69 @@ class BoardAdminAllowedPrioritiesHelpTextTests(TestCase):
             form.fields["allowed_priorities"].help_text,
             "Deprecated. This setting has no effect: card priorities are not restricted.",
         )
+
+
+class IsRequiredDeprecatedRoundTripTests(TestCase):
+    """#1433: deprecated, not removed, never enforced in 1.x.
+
+    The flag is still accepted, stored and returned on both definition kinds,
+    and a card or swimlane write that leaves a field flagged required empty is
+    still accepted, exactly as before the deprecation. Enforcing it would turn
+    those writes into 400s for existing installs; column entry requirements
+    (#1923) are the supported rule.
+    """
+
+    def setUp(self):
+        self.board = BoardFactory()
+        self.column = ColumnFactory(board=self.board)
+        self.swimlane = SwimlaneFactory(board=self.board)
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.board.owner)
+        self.base = f"/api/v1/boards/{self.board.pk}"
+
+    def _create_definition(self, path):
+        r = self.client.post(
+            f"{self.base}/{path}/", {"name": "Region", "field_type": "text", "is_required": True},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIs(r.json()["is_required"], True)
+        return r.json()["id"]
+
+    def test_card_field_flag_round_trips_and_is_not_enforced(self):
+        field_id = self._create_definition("custom-fields")
+        r = self.client.patch(f"{self.base}/custom-fields/{field_id}/", {"is_required": False}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIs(r.json()["is_required"], False)
+        r = self.client.patch(f"{self.base}/custom-fields/{field_id}/", {"is_required": True}, format="json")
+        self.assertIs(self.client.get(f"{self.base}/custom-fields/{field_id}/").json()["is_required"], True)
+
+        # Create without a value for the required field: accepted.
+        r = self.client.post(
+            f"{self.base}/cards/",
+            {"title": "no region", "column": self.column.pk, "swimlane": self.swimlane.pk},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.content)
+        card_url = f"{self.base}/cards/{r.json()['id']}/"
+        # Set, then clear the value: both accepted.
+        for value in ("EMEA", ""):
+            r = self.client.patch(
+                card_url, {"custom_field_values": [{"field_definition": field_id, "value": value}]},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+
+    def test_swimlane_field_flag_round_trips_and_is_not_enforced(self):
+        field_id = self._create_definition("swimlane-custom-fields")
+        r = self.client.post(f"{self.base}/swimlanes/", {"name": "No region"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        lane_url = f"{self.base}/swimlanes/{r.json()['id']}/"
+        for value in ("EMEA", ""):
+            r = self.client.patch(
+                lane_url, {"custom_field_values": [{"field_definition": field_id, "value": value}]},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+        r = self.client.patch(lane_url, {"name": "Renamed"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
