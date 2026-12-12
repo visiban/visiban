@@ -17,7 +17,9 @@ from django.test.utils import CaptureQueriesContext
 from django.db import connection
 
 from accounts.models import User
-from boards.models import Board, BoardMembership, Card, CardActivity, CardMovement, Column, Swimlane
+from boards.models import (
+    Board, BoardMembership, Card, CardActivity, CardBlock, CardGateTransition, CardMovement, Column, Swimlane,
+)
 from boards.serializers import CardMovementSerializer
 from boards.tests.test_card_movement_retention import PW, _BoardFixture
 
@@ -93,18 +95,30 @@ class AdminBoardMoveWarningTests(_BoardFixture):
     def test_board_change_moves_history_and_warns(self):
         card = self._card("Travels")
         self._move(card, self.col_done)
+        source = card.board
+        CardActivity.objects.create(
+            card=card, board=source, event_type="priority_change", from_value="low", to_value="high",
+        )
+        CardBlock.objects.create(card=card, board=source, reason="Waiting on legal")
+        CardGateTransition.objects.create(card=card, board=source, kind="pass", from_index=0, to_index=1)
+        moving = sum(
+            model.objects.filter(card=card).exclude(board=self.other).count()
+            for model in (CardMovement, CardActivity, CardBlock, CardGateTransition)
+        )
         msgs = self._admin_save(
             card, board=self.other, column=self.other_col, swimlane=self.other_swim,
         )
-        self.assertEqual(
-            set(CardMovement.objects.filter(card=card).values_list("board_id", flat=True)),
-            {self.other.pk},
-        )
-        self.assertFalse(CardActivity.objects.filter(card=card).exclude(board=self.other).exists())
+        # Every history model follows the card; the warning counts them all.
+        for model in (CardMovement, CardActivity, CardBlock, CardGateTransition):
+            with self.subTest(model=model.__name__):
+                self.assertTrue(model.objects.filter(card=card).exists())
+                self.assertFalse(model.objects.filter(card=card).exclude(board=self.other).exists())
         warnings = [text for level, text in msgs if level == "warning"]
         self.assertEqual(len(warnings), 1, msgs)
         self.assertIn("Destination 1831", warnings[0])
-        self.assertIn("movement notes", warnings[0])
+        self.assertIn(f"({moving} entries:", warnings[0])
+        self.assertIn("blocks and gate transitions", warnings[0])
+        self.assertIn("movement notes and block and gate reasons", warnings[0])
 
     def test_same_board_save_does_not_warn(self):
         card = self._card("Stays")

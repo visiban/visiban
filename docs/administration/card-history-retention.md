@@ -50,7 +50,7 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
 
 ## Moving a card to another board in the Django admin
 
-The Django admin's card form can change a card's board (the API and the app cannot). The card's movement and activity records move with it to the new board, so the card keeps its whole timeline, cycle time and metrics there. Members of the destination board can then read the source board's column names and movement notes in the card's history. Since 1.3 the admin shows a warning after such a save, naming the destination board (#1831).
+The Django admin's card form can change a card's board (the API and the app cannot). The card's movement, activity, block and gate-transition records move with it to the new board, so the card keeps its whole timeline, cycle time, blocked time and metrics there. Members of the destination board can then read the source board's column names, movement notes and block and gate reasons in the card's history. Since 1.3 the admin shows a warning after such a save, naming the destination board and counting every record that moved (#1831).
 
 This is a decision (#1831, 2026-12-11), not an oversight: leaving the records on the source board would split the card's timeline and show a live card as deleted. If the source board's history must not reach the destination board's members, purge it with `purge_card_history --card <uid>` before the move, or do not move the card.
 
