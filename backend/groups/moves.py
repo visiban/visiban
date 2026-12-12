@@ -204,51 +204,77 @@ def _subtree_counts(group_id):
 def _restore_unassigned_cards(entry, actor):
     """Give back the cards ``entry``'s move unassigned ("Unassign now"), where still safe.
 
-    Compare-and-set: a card is restored only while it is still unassigned
-    (someone may have assigned it since) and only to a previous assignee who
-    is assignable on that board again after the undo. Links the move revoked
-    are never restored.
-    """
-    from django.db.models import F
+    Compare-and-set, the same write the "Reassign" flow's per-card assign
+    makes (``boards.views.reassignment._assign_one``): a card is restored only
+    while it is still unassigned and not archived (someone may have assigned or
+    archived it since), only to a previous assignee who is assignable on that
+    board again after the undo, and only where the actor may assign there. The
+    write goes through ``card_services.update_card``, so it bumps ``version``
+    and ``updated_at``, records the activity row, notifies the restored
+    assignee and broadcasts ``card.updated`` on commit, exactly as a manual
+    reassignment does. Links the move revoked are never restored.
 
-    from boards import broadcast as _broadcast
-    from boards.models import Board, Card, CardActivity
-    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
-    from boards.services.cards import _broadcast_after_commit
+    Lock order: the caller holds the group chain. Then every board row
+    ``FOR SHARE`` in pk order, then each card row in pk order, the board ->
+    card order ``update_card`` and the container deletes take, so this cannot
+    invert either.
+    """
+    from boards.models import Board
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
+    from boards.services import cards as card_services
+    from boards.services.errors import CardServiceError
     from boards.services.reassignment import AccessSnapshot
     from boards.views._helpers import render_card_payloads
 
-    rows = list(entry.unassignments.select_related("card", "previous_assignee"))
+    rows = sorted(
+        entry.unassignments.select_related("card", "previous_assignee"), key=lambda r: r.card_id,
+    )
     if not rows:
         return 0
+    board_ids = sorted({r.card.board_id for r in rows})
+    for board_id in board_ids:
+        card_services.lock_board_for_card_write(board_id)
     boards = {
-        b.pk: b for b in Board.objects.filter(pk__in={r.card.board_id for r in rows})
-        .select_related(GROUP_ANCESTOR_SELECT_RELATED)
+        b.pk: b for b in Board.objects.filter(pk__in=board_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED)
     }
     snapshot = AccessSnapshot(boards.values(), {r.previous_assignee_id for r in rows})
-    actor_pk = getattr(actor, "pk", None)
-    by_board = {}
+    roles = get_board_roles(actor, list(boards.values()))
+    restored = 0
     for row in rows:
-        if snapshot.reason(row.card.board_id, row.previous_assignee_id) is not None:
+        board = boards.get(row.card.board_id)
+        if board is None or snapshot.reason(board.pk, row.previous_assignee_id) is not None:
             continue
-        if Card.objects.filter(pk=row.card_id, assignee__isnull=True).update(
-            assignee_id=row.previous_assignee_id,
-            assigned_by_id=actor_pk,
-            # A client drops a card copy older than the one it holds (#1969).
-            version=F("version") + 1,
-        ):
-            CardActivity.objects.create(
-                card_id=row.card_id, event_type=CardActivity.EventType.ASSIGNEE_CHANGE,
-                from_value="", to_value=row.previous_assignee.username,
-                actor=actor if getattr(actor, "pk", None) else None,
+        try:
+            locked = card_services.lock_card_for_write(row.card_id)
+        except CardServiceError:
+            continue
+        if locked.assignee_id is not None or locked.archived_at is not None or locked.board_id != board.pk:
+            continue
+        card = locked
+        previous_assignee_id = row.previous_assignee_id
+
+        def apply(card=card, previous_assignee_id=previous_assignee_id):
+            card.assignee_id = previous_assignee_id
+            # Setting the attname drops the cached (empty) assignee, so
+            # update_card's activity row resolves the restored one.
+            card.save(update_fields=["assignee", "updated_at"])
+
+        try:
+            card_services.update_card(
+                actor=actor,
+                board=board,
+                role=roles.get(board.pk),
+                card=card,
+                submitted={"assignee_id": previous_assignee_id},
+                apply=apply,
+                render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
             )
-            by_board.setdefault(row.card.board_id, []).append(row.card_id)
-    # card.updated per restored card, recorded in the board feed in this
-    # transaction and published on commit, as every card write does.
-    for board_id, card_ids in by_board.items():
-        for payload in render_card_payloads(boards[board_id], card_ids):
-            _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor_pk)
-    return sum(len(ids) for ids in by_board.values())
+        except CardServiceError:
+            # The actor may no longer assign on this board, or the card went;
+            # leave it unassigned, as a refused manual reassignment would.
+            continue
+        restored += 1
+    return restored
 
 
 def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assignment=None):

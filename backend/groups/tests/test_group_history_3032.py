@@ -1,5 +1,7 @@
 """Group History and the undo window for moves (#3032)."""
 import datetime
+import io
+import json
 import threading
 from unittest import skipUnless
 from unittest.mock import patch
@@ -10,7 +12,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from boards.models import Card, CardActivity
+from boards.models import Card, CardActivity, Notification
+from boards.services.errors import NotPermitted
 from boards.tests.lock_wait import assert_blocked_on_lock
 from boards.tests.test_reassignment_3033 import _board, _card
 from groups.models import Group, GroupHistoryEntry, GroupHistoryEvent, GroupMembership, GroupMoveUnassignment
@@ -289,6 +292,171 @@ class UndoTests(_Tree, TestCase):
         self.assertIsNone(card.assignee_id)
 
 
+    def _unassigned_by_the_move(self, *titles):
+        board = _board("Board", self.mover, group=self.platform)
+        GroupMembership.objects.create(group=self.platform, user=self.member, role=MEMBER)
+        self.entry.card_assignment = GroupHistoryEntry.CardAssignment.UNASSIGN
+        self.entry.save(update_fields=["card_assignment"])
+        cards = [_card(board, t) for t in titles]
+        for card in cards:
+            GroupMoveUnassignment.objects.create(entry=self.entry, card=card, previous_assignee=self.member)
+        return cards
+
+    def test_undo_does_not_restore_an_archived_card(self):
+        (card,) = self._unassigned_by_the_move("archived")
+        Card.objects.filter(pk=card.pk).update(archived_at=timezone.now())
+        self.assertEqual(self.undo(self.entry).status_code, 201)
+        card.refresh_from_db()
+        self.assertIsNone(card.assignee_id)
+
+    def test_restore_has_the_side_effects_of_a_manual_reassignment(self):
+        """The restore is update_card's assignee write, as the Reassign flow's per-card assign is."""
+        (card,) = self._unassigned_by_the_move("restored")
+        Card.objects.filter(pk=card.pk).update(updated_at=timezone.now() - datetime.timedelta(days=1))
+        before = Card.objects.get(pk=card.pk)
+        with patch("boards.services.cards._fire_hooks") as hooks_fired, \
+                patch("boards.broadcast.broadcast_board_event") as sent, \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.undo(self.entry).status_code, 201)
+        card.refresh_from_db()
+        self.assertEqual((card.assignee_id, card.assigned_by_id), (self.member.pk, self.mover.pk))
+        self.assertEqual(card.version, before.version + 1)
+        self.assertGreater(card.updated_at, before.updated_at)
+        activity = CardActivity.objects.get(card=card, event_type=CardActivity.EventType.ASSIGNEE_CHANGE)
+        self.assertEqual(
+            (activity.from_value, activity.to_value, activity.actor_id),
+            ("Unassigned", self.member.username, self.mover.pk),
+        )
+        self.assertTrue(Notification.objects.filter(recipient=self.member, card=card).exists())
+        hooks_fired.assert_any_call("card.updated", card.pk, card.board_id, self.mover.pk)
+        self.assertEqual(
+            [c.args[2]["id"] for c in sent.call_args_list if c.args[1] == "card.updated"], [card.pk],
+        )
+
+    def test_restore_is_skipped_where_the_actor_cannot_assign(self):
+        (card,) = self._unassigned_by_the_move("refused")
+        with patch("boards.services.cards.update_card", side_effect=NotPermitted("no")):
+            self.assertEqual(self.undo(self.entry).status_code, 201)
+        card.refresh_from_db()
+        self.assertIsNone(card.assignee_id)
+
+    def test_an_undo_can_itself_be_undone_and_is_reauthorized(self):
+        """The undo row is the actor's latest move, so it is undoable in turn, with every check re-run."""
+        self.assertEqual(self.undo(self.entry).status_code, 201)
+        undo_row = GroupHistoryEntry.objects.get(undoes=self.entry)
+        r = self.undo(undo_row, user=self.other_admin)
+        self.assertEqual((r.status_code, r.data["code"]), (403, "undo_not_actor"))
+        r = self.undo(undo_row)
+        self.assertEqual(r.status_code, 201, r.content)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.parent_id, self.backend.pk)
+        self.assertEqual(GroupHistoryEntry.objects.get(undoes=undo_row).to_parent_id, self.backend.pk)
+        # The original move stays consumed: it is no longer the latest, and was used.
+        r = self.undo(self.entry)
+        self.assertEqual((r.status_code, r.data["code"]), (409, "undo_used"))
+
+
+class HistoryNotInBoardExportImportTests(_Tree, TestCase):
+    """History rows are never exported with a board, and an import ignores any it is handed."""
+
+    HISTORY_KEYS = {"history", "group_history", "undone_at", "undoes", "groups_moved", "boards_moved"}
+
+    def setUp(self):
+        self.build()
+        self.board = _board("Exported", self.mover, group=self.team)
+        self.move(self.team, self.backend)
+        self.assertEqual(GroupHistoryEntry.objects.count(), 1)
+
+    def _keys(self, node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                yield k
+                yield from self._keys(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from self._keys(v)
+
+    def test_board_export_has_no_history_data(self):
+        r = _client(self.mover).get(f"/api/v1/boards/{self.board.pk}/export/?format=json")
+        self.assertEqual(r.status_code, 200)
+        data = json.loads(r.content)
+        self.assertEqual(set(self._keys(data)) & self.HISTORY_KEYS, set())
+
+    def test_board_import_ignores_a_supplied_history_key(self):
+        data = json.loads(_client(self.mover).get(f"/api/v1/boards/{self.board.pk}/export/?format=json").content)
+        entry = GroupHistoryEntry.objects.get()
+        data["history"] = [{"id": entry.pk, "event": "moved", "undone_at": None, "undoes": entry.pk}]
+        data["group_history"] = data["history"]
+        f = io.BytesIO(json.dumps(data).encode())
+        f.name = "board.json"
+        with patch("boards.broadcast.broadcast_board_event"):
+            r = _client(self.mover).post("/api/v1/boards/import/", {"file": f}, format="multipart")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(list(GroupHistoryEntry.objects.values_list("pk", flat=True)), [entry.pk])
+        entry.refresh_from_db()
+        self.assertIsNone(entry.undone_at)
+
+
+@skipUnless(connection.vendor == "postgresql", "interleaving needs separate PostgreSQL connections")
+class RestoreLockOrderTests(_Tree, TransactionTestCase):
+    """The restore takes each card's row lock (after the group chain) and re-checks under it."""
+
+    def test_restore_waits_on_an_in_flight_card_write_then_compares_and_sets(self):
+        from boards.services.cards import lock_board_for_card_write, lock_card_for_write
+
+        self.build()
+        self.move(self.team, self.backend)
+        entry = GroupHistoryEntry.objects.get()
+        board = _board("Board", self.mover, group=self.platform)
+        card = _card(board, "contended")
+        GroupMembership.objects.create(group=self.platform, user=self.member, role=MEMBER)
+        other = User.objects.create_user(username="assigned_meanwhile", password="pw")
+        GroupMembership.objects.create(group=self.platform, user=other, role=MEMBER)
+        entry.card_assignment = GroupHistoryEntry.CardAssignment.UNASSIGN
+        entry.save(update_fields=["card_assignment"])
+        GroupMoveUnassignment.objects.create(entry=entry, card=card, previous_assignee=self.member)
+        holding, release = threading.Event(), threading.Event()
+        out = {}
+
+        def card_write():
+            # Board FOR SHARE, then the card, as update_card does; assigns
+            # someone else and commits only once the undo is queued.
+            try:
+                with transaction.atomic():
+                    lock_board_for_card_write(board.pk)
+                    lock_card_for_write(card.pk)
+                    Card.objects.filter(pk=card.pk).update(assignee=other)
+                    holding.set()
+                    release.wait(10)
+            finally:
+                connections.close_all()
+
+        def undo():
+            try:
+                out["undo"] = self.undo(entry).status_code
+            finally:
+                connections.close_all()
+
+        first = threading.Thread(target=card_write, name="in-flight-card-write")
+        first.start()
+        self.assertTrue(holding.wait(10))
+        second = threading.Thread(target=undo, name="undo")
+        second.start()
+        try:
+            assert_blocked_on_lock(self, second, "the restore must wait on the in-flight card write's row lock")
+            # The undo already holds the group chain: it moved the group back
+            # and is queued on the card, never the other way round.
+        finally:
+            release.set()
+            first.join(10)
+            second.join(10)
+        self.assertEqual(out, {"undo": 201})
+        card.refresh_from_db()
+        self.assertEqual(card.assignee_id, other.pk)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.parent_id, self.platform.pk)
+
+
 @skipUnless(connection.vendor == "postgresql", "interleaving needs separate PostgreSQL connections")
 class ConcurrentUndoTests(_Tree, TransactionTestCase):
     """Two simultaneous undos of one move: exactly one succeeds (consume-once)."""
@@ -304,7 +472,8 @@ class ConcurrentUndoTests(_Tree, TransactionTestCase):
             try:
                 c = _client(self.mover)
                 barrier.wait(timeout=10)
-                codes.append(c.post(f"/api/v1/groups/{self.team.pk}/history/{entry.pk}/undo/").status_code)
+                r = c.post(f"/api/v1/groups/{self.team.pk}/history/{entry.pk}/undo/")
+                codes.append((r.status_code, r.data.get("code") if r.status_code == 409 else None))
             finally:
                 connections.close_all()
 
@@ -313,7 +482,10 @@ class ConcurrentUndoTests(_Tree, TransactionTestCase):
             t.start()
         for t in threads:
             t.join()
-        self.assertEqual(sorted(codes), [201, 409])
+        # The loser must be refused by the consume-once claim itself
+        # (undo_used). Without the claim it still gets a 409, but as
+        # undo_superseded, from the parent already being back.
+        self.assertEqual(sorted(codes, key=lambda c: c[0]), [(201, None), (409, "undo_used")])
         self.assertEqual(GroupHistoryEntry.objects.filter(undoes=entry).count(), 1)
 
 
