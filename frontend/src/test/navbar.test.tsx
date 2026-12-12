@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import Navbar from '../components/Layout/Navbar'
@@ -338,7 +338,12 @@ describe('Navbar — needs reassignment notice (#3033)', () => {
     await user.click(screen.getByTitle('Notifications'))
     expect(await screen.findByText('Review cards →')).toBeInTheDocument()
     await user.click(screen.getByText('4 cards on Ops need reassignment'))
-    expect(screen.getByTestId('location-display')).toHaveTextContent('/needs-reassignment?board=9')
+    // Outside demo mode the click awaits markRead() before navigate(), so the
+    // route change lands after the click resolves; a synchronous read races it
+    // on a loaded runner (main pipelines 3190378160, 3190436955).
+    await waitFor(() =>
+      expect(screen.getByTestId('location-display')).toHaveTextContent('/needs-reassignment?board=9'),
+    )
   })
 })
 
