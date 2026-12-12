@@ -277,7 +277,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
             </span>
           </div>
 
-          <p role="status" aria-live="polite" aria-atomic="true" title={status || undefined} className={status ? "text-sm text-fg-secondary line-clamp-2" : "sr-only"}>{status}</p>
+          <p role="status" aria-live="polite" aria-atomic="true" className={status ? "text-sm text-fg-secondary break-words" : "sr-only"}>{status}</p>
 
           {data && (data.boards.length > 0 || board !== null) && (
             <div role="group" aria-label="Filter by board" className="flex flex-wrap gap-2">

@@ -21,7 +21,8 @@ on a subtree board removes it).
 """
 
 from django.db import transaction
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -124,6 +125,16 @@ class NeedsReassignmentListView(APIView):
 
     @extend_schema(
         summary="List cards whose assignee is no longer assignable",
+        # A collection, so not the generated *_retrieve name (#1874).
+        operation_id="api_v1_needs_reassignment_list",
+        parameters=[
+            OpenApiParameter("board", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                             description="Only cards on this board (must be one the caller administers)."),
+            OpenApiParameter("group", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                             description="Only boards in this group or its descendants."),
+            OpenApiParameter("page", {"type": "integer", "minimum": 1}, OpenApiParameter.QUERY, required=False,
+                             description="1-based page number; the response carries `count` and `page_size`."),
+        ],
         responses=inline_serializer(
             "NeedsReassignmentPage",
             {
@@ -206,7 +217,7 @@ class NeedsReassignmentAssignView(APIView):
     @extend_schema(
         summary="Reassign or unassign flagged cards in bulk",
         request=inline_serializer(
-            "NeedsReassignmentAssignRequest",
+            "NeedsReassignmentAssign",
             {
                 "card_ids": serializers.ListField(child=serializers.IntegerField(), max_length=MAX_BULK_CARDS),
                 "assignee_id": serializers.IntegerField(allow_null=True),
