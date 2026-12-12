@@ -21,6 +21,7 @@ import {
 import Avatar from "../components/Common/Avatar";
 import EmailInviteForm from "../components/Common/EmailInviteForm";
 import BoardInvitesTab from "../components/Admin/BoardInvitesTab";
+import LegacyTokensTab from "../components/Admin/LegacyTokensTab";
 import EmailSettingsSection from "../components/Admin/EmailSettingsSection";
 import UserActionsSheet, { type SheetAction } from "../components/Admin/UserActionsSheet";
 import Navbar from "../components/Layout/Navbar";
@@ -2052,6 +2053,13 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       count: counts.boardInvites,
       keywords: ["board", "revoke", "pending"],
       render: () => <BoardInvitesTab onPendingCount={setBoardInvitesCount} />,
+    },
+    {
+      id: "legacy_tokens",
+      label: "Legacy tokens",
+      group: "People",
+      keywords: ["token", "tokens", "personal access", "pat", "api", "revoke", "scopes", "rotate"],
+      render: () => <LegacyTokensTab />,
     },
   ];
 

@@ -2702,6 +2702,20 @@ export interface CreatedBoardInviteLink extends BoardInviteLink {
 
 /** One row of the site-admin GET /admin/board-invite-links/ list (#439):
  * every board's invites, emailed and shareable. Never carries a token. */
+/** One pre-1.2 personal access token in the site-admin list (#3044). Mirrors `AdminLegacyTokenSerializer`; never carries the token value or the owner's email. */
+export interface AdminLegacyToken {
+  id: number;
+  name: string;
+  /** Non-secret display prefix the owner also sees in their own token list. */
+  prefix: string;
+  owner: { id: number; username: string };
+  created_at: string;
+  /** Null for a token never used. */
+  last_used_at: string | null;
+  /** Null for a token that never expires. */
+  expires_at: string | null;
+}
+
 export interface AdminBoardInviteLink {
   id: number;
   board_id: number;

@@ -317,6 +317,7 @@ EXIT_USAGE = 2
 # `BoardPublic.swimlanes` is `PublicSwimlane[]`.
 COMPONENT_MAP = {
     "AdminBoardInviteLink": "AdminBoardInviteLink",
+    "AdminLegacyToken": "AdminLegacyToken",
     "AdminUser": "AdminUser",
     "Board": "Board",
     "BoardExportLog": "BoardExportLogEntry",

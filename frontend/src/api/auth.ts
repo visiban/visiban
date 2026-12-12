@@ -1,5 +1,5 @@
 import client from "./client";
-import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount } from "../types";
+import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -244,3 +244,14 @@ export const revokeAdminBoardInviteLink = (id: number) =>
   // 204 No Content (#1867): no body, matching the board-scoped revoke.
   client.delete<void>(`/api/v1/admin/board-invite-links/${id}/`).then(() => undefined);
 
+
+// Site-admin list of unexpired pre-1.2 (scopeless) personal access tokens (#1571, #3044).
+export const getAdminLegacyTokens = (params: { offset?: number } = {}) =>
+  client.get<{ count: number; offset: number; page_size: number; results: AdminLegacyToken[] }>(
+    "/api/v1/admin/legacy-tokens/",
+    { params }
+  ).then((r) => r.data);
+
+// 204 No Content (#3045): a hard delete; the owner's integrations using it stop working.
+export const revokeAdminLegacyToken = (id: number) =>
+  client.delete<void>(`/api/v1/admin/legacy-tokens/${id}/`).then(() => undefined);

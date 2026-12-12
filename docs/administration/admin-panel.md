@@ -4,7 +4,7 @@ The admin panel at `/admin` is where site admins manage users, registration, inv
 
 **Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
 
-**The big picture:** The panel has two groups of sections. **Instance** holds **General** and **Email**; **People** holds **Users**, **Invite links**, and **Board invites**. Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General. It is accessible to site admins only.
+**The big picture:** The panel has two groups of sections. **Instance** holds **General** and **Email**; **People** holds **Users**, **Invite links**, **Board invites**, and **Legacy tokens**. Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General. It is accessible to site admins only.
 
 **Go deeper:** Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
 
@@ -290,6 +290,22 @@ An **Existing accounts only** tag means a new person couldn't create an account 
 To stop an invite immediately, select **Revoke** on a pending invite and then **Revoke invite** in the confirmation that opens under it. Anyone with the board open sees it leave their invite list. Used invites can't be revoked. The API is documented in [Admin API — Board invites](../api/admin.md#board-invites).
 
 **Yes, but:** the tab shows each invite's **stored** status and, unlike the board's own list, does not check whether the creator is still a board admin. An invite whose creator was demoted can show **Pending** here while the board's list shows it revoked and nobody can join with it. Revoke it here to make that permanent. The **Existing accounts only** tag is a best-effort hint; registration re-checks everything.
+
+## Legacy tokens section
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. Each row shows:
+
+- the owner's username (never their email address)
+- the token's name and its short prefix, the same one the owner sees in **Settings > Access tokens**
+- when it was created
+- when it was last used (**Never** if it hasn't been)
+- when it expires (**Never** if it doesn't)
+
+The list shows 50 tokens per page, most recently used first. An empty list means every token on the instance has scopes.
+
+To revoke a token the owner can't be reached to replace, select **Revoke** on its row and then **Revoke token** in the confirmation that opens under it. The token stops working immediately, so any integration using it breaks, and this can't be undone. The owner is not notified, and their other tokens are unaffected. The revoke is recorded in the [action log](../api/admin.md#action-log) as `legacy_token.revoked`. The API is documented in [Admin API — Legacy tokens](../api/admin.md#legacy-tokens).
 
 ## CLI alternatives
 
