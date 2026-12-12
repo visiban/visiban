@@ -1367,23 +1367,21 @@ class Command(BaseCommand):
             health_status=status, health_status_changed_at=changed_at,
             health_status_changed_by=admin, health_status_note=note,
         )
-        self._seed_demo_lane_health(board, admin, anchor)
+        self._seed_demo_lane_health(board, admin, anchor, structure.get("lane_health", {}))
 
-    # Lane health history for the demo (#3052): (from, to, days before the
-    # anchor, note) rows per lane position, oldest first. The last row is the
-    # pin. Written directly, not through the importer: history is never
-    # imported or exported (attribution must not be forgeable).
-    DEMO_LANE_HEALTH = {
-        0: [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
-        1: [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
-        2: [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
-    }
+    @staticmethod
+    def _seed_demo_lane_health(board, admin, anchor, spec):
+        """Lane health history for the demo (#3052).
 
-    @classmethod
-    def _seed_demo_lane_health(cls, board, admin, anchor):
-        lanes = list(board.swimlanes.order_by("position", "id")[: len(cls.DEMO_LANE_HEALTH)])
-        for position, lane in enumerate(lanes):
-            rows = cls.DEMO_LANE_HEALTH[position]
+        ``spec`` is the structure's ``lane_health``: ``{lane name: [(from, to,
+        days before the anchor, note), ...]}``, oldest first, the last row the
+        pin. A board whose structure defines none gets no lane history, so one
+        board's domain text never lands on another's lanes. Written directly,
+        not through the importer: history is never imported or exported
+        (attribution must not be forgeable).
+        """
+        for lane in board.swimlanes.filter(name__in=list(spec)):
+            rows = spec[lane.name]
             for from_status, to_status, days, note in rows:
                 SwimlaneHealthChange.objects.create(
                     swimlane=lane, from_status=from_status, to_status=to_status, changed_by=admin,

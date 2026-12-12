@@ -138,6 +138,11 @@ OVERLAY_STRUCTURE = {
         "Commercial": ("block", [("Deal value", "filled", None), ("Next step", "filled", None)]),
         "Commit": ("warn", [("Champion", "filled", None), ("Win probability", "gte", Decimal("75"))]),
     },
+    "lane_health": {
+        "Harborview Bank": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
+        "Granite Peak Energy": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
+        "Copperline Telecom": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+    },
     "health": (
         "at_risk",
         "Commercial is over its limit and three of its deals have waited 15 to 24 days, the longest on the board; Keystone has no overlay coverage.",

@@ -1300,6 +1300,10 @@ _STRUCTURE = {
             ("Planning", "Sizing and release target", ["Story points", "Target release"]),
             ("Quality", "Sign-offs before a change ships", ["QA sign-off"]),
         ],
+        "lane_health": {
+            "API": [(None, "on_track", 14, None), ("on_track", "on_track", 4, "Reconfirmed after the 1.4 freeze")],
+            "Infrastructure": [(None, "at_risk", 10, "Waiting on the new staging cluster"), ("at_risk", "on_track", 3, "Staging cluster is up")],
+        },
         "health": ("on_track", "Release 1.4 is on schedule; review is the busiest stage."),
     },
     "Property Management": {
@@ -1370,6 +1374,11 @@ _STRUCTURE = {
             ("Opportunity", "What the deal is worth and where it stands", ["Deal value", "CRM record", "Stage"]),
             ("Follow-up", "Keeping the account warm", ["Next step booked"]),
         ],
+        "lane_health": {
+            "Brightwater Health": [(None, "at_risk", 20, "Renewal paperwork stalled"), ("at_risk", "on_track", 6, "Signed and onboarding")],
+            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Reconfirmed after the QBR")],
+            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Waiting on a champion"), ("at_risk", "off_track", 2, "Champion left the company")],
+        },
         "health": ("at_risk", "Pinecrest has had no contact in two weeks."),
     },
     "Content Moderation": {
@@ -1393,6 +1402,10 @@ _STRUCTURE = {
             ("Report", "What was reported and how often", ["Report reason", "Reporter count"]),
             ("Legal", "Counsel sign-off", ["Legal review"]),
         ],
+        "lane_health": {
+            "Comments": [(None, "at_risk", 9, "Spam wave outpacing reviewers"), ("at_risk", "on_track", 2, "Backlog cleared after the filter update")],
+            "Live streams": [(None, "on_track", 7, None), ("on_track", "at_risk", 1, "Escalations arriving faster than reviewers can clear them")],
+        },
         "health": ("on_track", "The review queue is inside its target; escalations are the thing to watch."),
     },
     "Logistics Exceptions": {
@@ -1417,6 +1430,10 @@ _STRUCTURE = {
             ("Tracking", "Where to follow it", ["Tracking link"]),
             ("Customer", "Communication with the customer", ["Customer notified"]),
         ],
+        "lane_health": {
+            "SHP-25102": [(None, "on_track", 8, None), ("on_track", "on_track", 2, "Carrier confirmed the new delivery window")],
+            "SHP-25544": [(None, "at_risk", 6, "Waiting on the carrier for a pickup time"), ("at_risk", "off_track", 1, "Cold-chain window is about to close")],
+        },
         "health": ("at_risk", "A temperature-controlled shipment is waiting on the carrier."),
     },
     # The connected boards (#2599): structure in their own vocabulary, no filler.

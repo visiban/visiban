@@ -3046,19 +3046,35 @@ class DemoSiteFlagshipOverlayTests(TestCase):
 
     def test_demo_lanes_carry_health_history_matching_their_pin(self):
         # #3052: a demo lane shows history, and its pin equals the newest row.
+        from boards.management.commands import _demo_site_connected, _demo_site_data
         from boards.models import SwimlaneHealthChange
 
+        specs = {name: st.get("lane_health", {}) for name, st in _demo_site_data._STRUCTURE.items()}
+        specs[OVERLAY] = _demo_site_connected.OVERLAY_STRUCTURE["lane_health"]
+        seeded_lanes = 0
+        for board in Board.objects.filter(name__in=list(specs)):
+            spec = specs[board.name]
+            for lane in board.swimlanes.order_by("position", "id"):
+                rows = SwimlaneHealthChange.objects.filter(swimlane=lane)
+                if lane.name not in spec:
+                    # Absent input: a lane with no spec has no history and no pin.
+                    self.assertFalse(rows.exists(), (board.name, lane.name))
+                    self.assertIsNone(lane.health_status, (board.name, lane.name))
+                    continue
+                seeded_lanes += 1
+                newest = rows.order_by("-changed_at", "-id").first()
+                self.assertEqual(rows.count(), len(spec[lane.name]), (board.name, lane.name))
+                self.assertEqual(lane.health_status, newest.to_status)
+                self.assertEqual(lane.health_status_changed_at, newest.changed_at)
+                self.assertEqual(lane.health_status_changed_by_id, newest.changed_by_id)
+                self.assertEqual(lane.health_status_note, spec[lane.name][-1][3])
+        self.assertGreaterEqual(seeded_lanes, 10)
         lanes = list(self.board.swimlanes.order_by("position", "id")[:3])
-        for lane in lanes:
-            newest = SwimlaneHealthChange.objects.filter(swimlane=lane).order_by("-changed_at", "-id").first()
-            self.assertIsNotNone(newest, lane.name)
-            self.assertEqual(lane.health_status, newest.to_status)
-            self.assertEqual(lane.health_status_changed_at, newest.changed_at)
-            self.assertEqual(lane.health_status_changed_by_id, newest.changed_by_id)
         self.assertTrue(SwimlaneHealthChange.objects.filter(swimlane=lanes[1], from_status="on_track", to_status="on_track").exists())
-        # Absent input: lanes past the seeded few have no history.
-        later = self.board.swimlanes.order_by("position", "id")[3:]
-        self.assertFalse(SwimlaneHealthChange.objects.filter(swimlane__in=later).exists())
+        # The sales-flavored history stays on the sales boards.
+        sales = {"Sales Territory", OVERLAY}
+        leaked = SwimlaneHealthChange.objects.filter(note__icontains="Champion left").exclude(swimlane__board__name__in=sales)
+        self.assertFalse(leaked.exists())
 
     def test_lanes_carry_wip_limits_and_some_are_over(self):
         from django.db.models import Count, Q
