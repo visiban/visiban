@@ -8,7 +8,10 @@ from visiban.colors import ColorValidationMixin
 from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH, check_allowed_priorities_length
 from visiban.invite_email import InviteEmailField
 from visiban.query_fallbacks import fk_chain_loaded, note_fallback
+from . import hooks as _group_hooks
 from .counts import MEMBER_PREVIEW_LIMIT
+from .managed_by import resolve_managed_by
+from .moves import SYSTEM
 from .models import (
     HEALTH_NOTE_MAX_LENGTH, HealthChangeKind,
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
@@ -343,6 +346,10 @@ class HealthStatusListSerializer(serializers.ListSerializer):
         iterable = data.all() if isinstance(data, Manager) else data
         items = list(iterable)
         self.child.prime_health_map(items)
+        # Group lists only (#3036): one provider call for every row's managed_by.
+        prime_managed_by = getattr(self.child, "prime_managed_by", None)
+        if prime_managed_by is not None:
+            prime_managed_by(items)
         return [self.child.to_representation(item) for item in items]
 
 
@@ -569,6 +576,74 @@ class GroupBriefSerializer(serializers.ModelSerializer):
 
 
 # default_board_member_role (#1430) and allowed_priorities (#1429) are
+def check_parent_change(value, group, actor):
+    """Raise unless the caller may set ``group.parent`` to ``value``.
+
+    The single source of the move rules, shared by ``GroupSerializer`` (on the
+    unlocked snapshot) and ``groups.moves.reparent_group`` (on the locked,
+    reloaded rows). The view has already required group admin on ``group``. A value equal
+    to the current parent is not a change. Otherwise, in this order:
+
+    - Any change of parent (to another group or to top level) requires the
+      group owner, an admin of one of the group's current ancestors, or
+      ``can_access_all_content`` (403): admin on the group alone does not
+      confer authority over its place in the tree. A top-level group has
+      no ancestors, so only its owner (or ``can_access_all_content``) may
+      move it.
+    - Moving under a new parent also requires admin on that parent (or one
+      of its ancestors), the same check create applies, because the moved
+      subtree inherits the new parent chain's roles. A parent the caller
+      may not use answers like an unknown id: 400 on ``parent``.
+    - The new parent may not be the group or one of its subgroups, and the
+      resulting tree may not be deeper than ``_GROUP_TRAVERSAL_MAX_DEPTH``
+      levels, the depth every ancestor walk covers (400).
+
+    Under ``groups.moves.reparent_group`` ``group`` is the reloaded, locked
+    row, so every rule is evaluated against its current owner and parent.
+    """
+    unknown = value is _UNKNOWN_PARENT
+    if not unknown:
+        new_parent_id = value.pk if value is not None else None
+        if new_parent_id == group.parent_id:
+            return
+
+    # ``groups.moves.SYSTEM`` (a move no person made) skips the authority
+    # rules below and keeps the structural ones. An absent actor is refused.
+    system = actor is SYSTEM
+    user = actor
+    if not system and (user is None or not user.is_authenticated):
+        raise PermissionDenied(_MOVE_REQUIRES)
+
+    if not system and not (
+        getattr(user, "can_access_all_content", False)
+        or group.owner_id == user.pk
+        or (group.parent is not None and user_is_group_admin(user, group.parent))
+    ):
+        raise PermissionDenied(_MOVE_REQUIRES)
+
+    if value is None:
+        return
+    if unknown:
+        raise _parent_not_allowed()
+
+    parent = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=value.pk).first()
+    if parent is None or (not system and not user_is_group_admin(user, parent)):
+        raise _parent_not_allowed()
+
+    chain, reached_root = _ancestor_chain(parent)
+    if any(g.pk == group.pk for g in chain):
+        raise serializers.ValidationError(
+            "A group cannot be moved under itself or one of its subgroups."
+        )
+    # The moved group sits at level len(chain) + 1; its subgroups add
+    # their own height below it.
+    room_below = _GROUP_TRAVERSAL_MAX_DEPTH - (len(chain) + 1)
+    if not reached_root or room_below < 0 or _subtree_height(group, room_below) > room_below:
+        raise serializers.ValidationError(
+            f"Groups can be nested at most {_GROUP_TRAVERSAL_MAX_DEPTH} levels deep."
+        )
+
+
 # deprecated: kept for API compatibility (1.0 contract forbids removing a
 # serializer field), flagged in the schema.
 @extend_schema_serializer(deprecate_fields=["default_board_member_role", "allowed_priorities"])
@@ -620,6 +695,17 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         required=False,
         help_text=field_enforcement.GROUP_ALLOWED_PRIORITIES,
     )
+    # Computed through groups.hooks.GROUP_MANAGED_BY_PROVIDERS (#3036), so it is
+    # read-only by construction and no import or write path can set it.
+    managed_by = serializers.SerializerMethodField(
+        allow_null=True,
+        help_text=(
+            "Plain-text label of the directory that manages this group (for "
+            "example an identity provider kept in sync by an add-on), or null "
+            "when nothing manages it. Display only; read-only. Always null "
+            "unless an extension provides it, and null on a navigation-only group."
+        ),
+    )
     # Same kwargs ModelSerializer derives for the nullable FK; see
     # ParentGroupField for how an unresolvable id is answered.
     parent = ParentGroupField(
@@ -634,11 +720,11 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             "default_board_member_role", "allowed_priorities", "shared_labels",
             "is_starred", "navigation_only", "can_place_boards", "member_preview",
             "health_status", "effective_health_status", "health_status_source",
-            *HEALTH_HISTORY_FIELDS, *HEALTH_REVIEW_FIELDS,
+            *HEALTH_HISTORY_FIELDS, *HEALTH_REVIEW_FIELDS, "managed_by",
         ]
         read_only_fields = [
             "owner", "created_at", "shared_labels", "is_starred", "navigation_only",
-            "can_place_boards", "member_preview",
+            "can_place_boards", "member_preview", "managed_by",
         ]
         list_serializer_class = HealthStatusListSerializer
         # Schema-only (#1077): see visiban/field_enforcement.py.
@@ -696,6 +782,8 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         # the due time would disclose its status age.
         "health_review_days": None,
         "health_review_due_at": None,
+        # #3036: which directory manages a group the viewer cannot see is withheld.
+        "managed_by": None,
     }
 
     def _is_navigation_only(self, obj) -> bool:
@@ -752,6 +840,33 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
                     # A fresh copy of a mutable empty; None is used as is.
                     data[key] = None if empty is None else type(empty)(empty)
         return data
+
+    def prime_managed_by(self, items):
+        """Resolve ``managed_by`` for a whole list in one provider call per provider (#3036).
+
+        Navigation-only rows are left out: they render null whatever a
+        provider says. Without a registered provider this does nothing.
+        """
+        if not _group_hooks.GROUP_MANAGED_BY_PROVIDERS:
+            return
+        ids = {item.pk for item in items if not self._is_navigation_only(item)}
+        self.__dict__["_managed_by_primed"] = (ids, resolve_managed_by(sorted(ids)))
+
+    def get_managed_by(self, obj) -> str | None:
+        if not _group_hooks.GROUP_MANAGED_BY_PROVIDERS or self._is_navigation_only(obj):
+            return None
+        primed = self.__dict__.get("_managed_by_primed")
+        if primed is not None and obj.pk in primed[0]:
+            return primed[1].get(obj.pk)
+        # A single group (detail, create, update, a broadcast payload).
+        return resolve_managed_by([obj.pk]).get(obj.pk)
+
+    def update(self, instance, validated_data):
+        # ``Group.parent`` has one writer, ``groups.moves.reparent_group``
+        # (#3036): the view moves the group through it before calling save(),
+        # so the other fields are written here and ``parent`` never is.
+        validated_data.pop("parent", None)
+        return super().update(instance, validated_data)
 
     def get_can_place_boards(self, obj) -> bool:
         """The caller's board-placement right on ``obj`` (#1692).
@@ -883,10 +998,10 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         backstop. A new subgroup may not sit deeper than
         ``_GROUP_TRAVERSAL_MAX_DEPTH`` levels (400), the same bound a parent
         change enforces (#1690). On update this applies the rules in
-        ``_check_parent_change`` to the instance the serializer was bound to.
-        ``GroupViewSet.perform_update`` applies them
-        again to the row re-read under its lock (``recheck_parent_under_lock``)
-        before saving.
+        ``check_parent_change`` to the instance the serializer was bound to.
+        ``GroupViewSet.perform_update`` moves the group through
+        ``groups.moves.reparent_group``, which applies them again to the row
+        re-read under its lock before writing.
         """
         if self.instance is None:
             if value is None:
@@ -909,67 +1024,9 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         return value
 
     def _check_parent_change(self, value, group):
-        """Raise unless the caller may set ``group.parent`` to ``value``.
-
-        The view has already required group admin on ``group``. A value equal
-        to the current parent is not a change. Otherwise, in this order:
-
-        - Any change of parent (to another group or to top level) requires the
-          group owner, an admin of one of the group's current ancestors, or
-          ``can_access_all_content`` (403): admin on the group alone does not
-          confer authority over its place in the tree. A top-level group has
-          no ancestors, so only its owner (or ``can_access_all_content``) may
-          move it.
-        - Moving under a new parent also requires admin on that parent (or one
-          of its ancestors), the same check create applies, because the moved
-          subtree inherits the new parent chain's roles. A parent the caller
-          may not use answers like an unknown id: 400 on ``parent``.
-        - The new parent may not be the group or one of its subgroups, and the
-          resulting tree may not be deeper than ``_GROUP_TRAVERSAL_MAX_DEPTH``
-          levels, the depth every ancestor walk covers (400).
-
-        Under ``recheck_parent_under_lock`` ``group`` is the reloaded, locked
-        row, so every rule is evaluated against its current owner and parent.
-        """
-        unknown = value is _UNKNOWN_PARENT
-        if not unknown:
-            new_parent_id = value.pk if value is not None else None
-            if new_parent_id == group.parent_id:
-                return
-
+        """``check_parent_change`` for the request's user (none: refused)."""
         request = self.context.get("request")
-        user = getattr(request, "user", None)
-        if user is None or not user.is_authenticated:
-            raise PermissionDenied(_MOVE_REQUIRES)
-
-        if not (
-            getattr(user, "can_access_all_content", False)
-            or group.owner_id == user.pk
-            or (group.parent is not None and user_is_group_admin(user, group.parent))
-        ):
-            raise PermissionDenied(_MOVE_REQUIRES)
-
-        if value is None:
-            return
-        if unknown:
-            raise _parent_not_allowed()
-
-        parent = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=value.pk).first()
-        if parent is None or not user_is_group_admin(user, parent):
-            raise _parent_not_allowed()
-
-        chain, reached_root = _ancestor_chain(parent)
-        if any(g.pk == group.pk for g in chain):
-            raise serializers.ValidationError(
-                "A group cannot be moved under itself or one of its subgroups."
-            )
-        # The moved group sits at level len(chain) + 1; its subgroups add
-        # their own height below it.
-        room_below = _GROUP_TRAVERSAL_MAX_DEPTH - (len(chain) + 1)
-        if not reached_root or room_below < 0 or _subtree_height(group, room_below) > room_below:
-            raise serializers.ValidationError(
-                f"Groups can be nested at most {_GROUP_TRAVERSAL_MAX_DEPTH} levels deep."
-            )
+        check_parent_change(value, group, getattr(request, "user", None))
 
     @staticmethod
     def _check_create_depth(parent):
@@ -989,7 +1046,7 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         judged a snapshot read before the lock; a concurrent move of the
         parent or one of its ancestors (which holds the moved group's row)
         could deepen the chain after that. The chain is locked in one
-        pk-ordered statement, the same shape ``recheck_parent_under_lock``
+        pk-ordered statement, the same shape ``groups.moves.reparent_group``
         uses, so a create and a move serialize without lock-order inversion,
         then the depth is judged again on the reloaded parent. Returns the
         reloaded, chain-loaded parent.
@@ -1017,44 +1074,6 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         except serializers.ValidationError as exc:
             raise serializers.ValidationError({"parent": exc.detail})
         return fresh
-
-    def recheck_parent_under_lock(self, group):
-        """Lock ``group`` (and a requested new parent's chain), reload it, re-check.
-
-        Call inside ``transaction.atomic()`` before ``save()``. validate_parent
-        judged the snapshot read before the lock; another request may have
-        changed this group's parent, or the new parent's chain, since. The
-        group row and the new parent's ancestor rows are locked in one
-        pk-ordered statement, so two requests moving groups in the same chain
-        are serialized without lock-order inversion; every decision is then
-        made again against the reloaded state. Reloading also keeps ``save()``
-        from writing a stale ``parent`` back when the request did not send one.
-        """
-        lock_ids = {group.pk}
-        value = self.validated_data.get("parent")
-        if isinstance(value, Group):
-            current = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=value.pk).first()
-            if current is not None:
-                lock_ids |= {g.pk for g in _ancestor_chain(current)[0]}
-        locked = set(
-            Group.objects.select_for_update()
-            .filter(pk__in=lock_ids)
-            .order_by("pk")
-            .values_list("pk", flat=True)
-        )
-        if group.pk not in locked:
-            # Deleted while this request queued on the lock (#1719): 404, not
-            # the DoesNotExist (a 500) refresh_from_db would raise.
-            from rest_framework.exceptions import NotFound
-
-            raise NotFound
-        group.refresh_from_db()
-        if "parent" not in self.validated_data:
-            return
-        try:
-            self._check_parent_change(self.validated_data["parent"], group)
-        except serializers.ValidationError as exc:
-            raise serializers.ValidationError({"parent": exc.detail})
 
 
 class GroupMembershipSerializer(serializers.ModelSerializer):

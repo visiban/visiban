@@ -1,5 +1,6 @@
 """Django admin: read-only Group admin and the superuser-only ownership transfer (#1643)."""
 
+from groups.moves import SYSTEM
 from unittest import mock, skipUnless
 
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
@@ -164,6 +165,7 @@ class AdminTransferOwnershipTests(TestCase):
                     target.pk,
                     require_admin_role=False,
                     require_active=True,
+                    actor=SYSTEM,
                 )
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.departed.pk)
@@ -178,6 +180,7 @@ class AdminTransferOwnershipTests(TestCase):
                 expected_owner_id=self.root.pk,
                 require_admin_role=False,
                 require_active=True,
+                actor=SYSTEM,
             )
 
     def test_broadcast_fired_after_transfer(self):

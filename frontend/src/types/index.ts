@@ -2302,6 +2302,12 @@ export interface Group {
    * Optional for older servers; empty on a navigation-only group. `member_count` is the total.
    */
   member_preview?: BoardUser[];
+  /**
+   * #3036: plain-text label of the directory that manages this group, or null.
+   * Read-only, display only; null unless an extension provides it, and null on
+   * a navigation-only group. Optional for older servers. Render as plain text.
+   */
+  managed_by?: string | null;
   board_count: number;
   subgroup_count: number;
   created_at: string;

@@ -14,6 +14,7 @@ active admin (a superuser ownership transfer repairs such a group).
 The concurrent tests are PostgreSQL only: SQLite has no row locks.
 """
 
+from groups.moves import SYSTEM
 import threading
 from unittest import mock, skipUnless
 
@@ -231,6 +232,7 @@ class MemberChangeVsDeactivationTests(_GroupDeleteRaceBase):
             # The Django admin route: a departed owner's group goes to an active member.
             return services.transfer_group_ownership(
                 self.group_id, self.a.pk, require_admin_role=False, require_active=True,
+                actor=SYSTEM,
             )
 
         holder = threading.Thread(target=hold_a, name="hold_a")

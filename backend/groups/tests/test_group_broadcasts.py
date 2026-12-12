@@ -309,7 +309,7 @@ class GroupMembershipBroadcastNamingTests(TestCase):
     def test_role_update_fires_member_updated(self):
         with patch("groups.views.transaction.on_commit") as mock_on_commit, \
              patch("groups.broadcast.broadcast_group_event") as mock_group:
-            mock_on_commit.side_effect = lambda fn: fn()
+            mock_on_commit.side_effect = lambda fn, **kwargs: fn()
             resp = self.client.patch(
                 f"/api/v1/groups/{self.group.id}/members/{self.member.id}/",
                 {"role": GroupMembership.Role.ADMIN},
