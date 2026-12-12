@@ -144,8 +144,11 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
   // The window closes on the clock, not on the next fetch: the countdown re-renders the tab each
   // second, and at 0 the row loses its highlight and Undo gives way to Move back… with no reload.
   const nearestDeadline = all.find((e) => secondsLeft(e.undo_deadline) > 0)?.undo_deadline ?? null;
-  const left = useCountdownSeconds(nearestDeadline);
-  const isLive = (e: GroupHistoryEntry) => left > 0 && secondsLeft(e.undo_deadline) > 0;
+  // The hook's state only drives re-renders. Its first value is 0 until its effect runs after the
+  // entries load, so liveness is read from the clock, never from that value (else the first paint
+  // after a fetch shows no Undo).
+  useCountdownSeconds(nearestDeadline);
+  const isLive = (e: GroupHistoryEntry) => secondsLeft(e.undo_deadline) > 0;
   const undoLive = all.some((e) => isLive(e));
   const wasLive = useRef(false);
   useEffect(() => {
