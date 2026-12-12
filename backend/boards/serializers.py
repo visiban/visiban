@@ -8288,6 +8288,11 @@ class ImportOptionsSerializer(serializers.Serializer):
     # ``shift_dates_from`` or the file's ``date_anchor``); otherwise, and
     # whenever ``shift_dates`` is false, it is ignored.
     shift_dates_to = serializers.DateField(required=False)
+    # #1441, JSON only: add the file's ``members`` to the new board, matched by
+    # username within the importer's pool (Rule 5), roles capped at member.
+    # Opt-in, and absent unless sent so ``options_applied`` is unchanged for
+    # existing clients: it adds other people to a board and notifies them.
+    import_members = _StrictBooleanField(required=False)
 
     def validate_shift_dates_from(self, value):
         return check_shift_anchor(value, "shift_dates_from")
@@ -8337,6 +8342,8 @@ class CSVImportOptionsSerializer(ImportOptionsSerializer):
     shift_dates_from = None
     shift_dates = None
     shift_dates_to = None
+    # A CSV carries no members (#1441).
+    import_members = None
     # #1527: type ``Custom:`` / ``Swimlane Custom:`` columns from their cells
     # instead of always creating ``text`` fields. Opt-in, and absent unless
     # sent (so ``options_applied`` is unchanged for existing clients): a

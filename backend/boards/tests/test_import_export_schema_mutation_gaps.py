@@ -38,6 +38,7 @@ _EXPORT_KEYS = [
     "labels",
     "custom_fields", "swimlane_custom_fields", "field_sets", "computed_values", "cards", "deleted_card_history",
     "relations",
+    "members",  # #1441
 ]
 
 

@@ -803,7 +803,7 @@ Add a dated note under this record, change **Status** to Accepted, and copy the 
 | File to import | **E** | A direct row outranks the group role, so a file could lower someone's access or add a row that changes nothing | No row when the person already holds that role or higher on the new board through its group, or has all-content access; the same rule as invite redemption (`_would_create_membership`) |
 | File to import | **I** | The summary counts could tell the importer which usernames exist on the instance | Not in the pool, inactive and nonexistent all count as `unmatched`, the same as assignees (Rule 7 shape) |
 | Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends, with the same opt-out (#2122), after the commit |
-| API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_USERNAMES`); one pool query for every name in the file |
+| API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`); one pool query for every name in the file |
 
 No existing board is read or written, and nothing here crosses the OSS/enterprise extension surface.
 

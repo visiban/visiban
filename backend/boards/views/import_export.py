@@ -58,7 +58,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..services.staleness import parse_staleness_days
-from ..permissions import SITE_ADMIN
+from ..permissions import SITE_ADMIN, get_board_role
 from ..card_sections import board_card_sections, stored_card_sections
 from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
@@ -2450,6 +2450,10 @@ def _validate_json_import_values(data):
         if len(usernames) > _IMPORT_MAX_USERNAMES:
             return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
 
+    # Board members (#1441): bounded list, lenient entries.
+    if "members" in data and (error := _members_error(data["members"])):
+        return error
+
     # Card relations (#1448). The list itself must be a list and is bounded;
     # its entries are lenient (_relation_pairs drops a bad one), so nothing
     # inside an entry is a 400. Every entry counts toward the row limit.
@@ -2941,6 +2945,111 @@ def _import_envelope(board_data, summary):
     return {**board_data, "import_summary": summary, "board": board_data, "summary": summary}
 
 
+def _members_export(board):
+    """The board's direct members as ``[{username, role}]`` (#1441).
+
+    Usernames and roles only, which ``/full/`` already shows every reader of
+    the board; never an email (not unique on ``User``, and contact data the
+    product does not otherwise give a viewer), a moderator, site-admin or
+    all-content flag. Direct rows of active users with a role in the enum:
+    group-inherited and owner-implied access are this server's, and an
+    inactive account could not be matched on import anyway.
+    """
+    return [
+        {"username": m.user.username, "role": m.role}
+        for m in board.memberships.filter(
+            role__in=BoardMembershipModel.Role.values, user__is_active=True,
+        ).select_related("user").order_by("user__username")
+    ]
+
+
+# The highest role an import may grant (#1441): the invite ceiling. A file
+# the importer may not have written never makes anyone a board admin; they
+# promote people afterwards through the members endpoint, which records it.
+_IMPORT_MEMBER_ROLE_CAP = BoardMembershipModel.Role.MEMBER
+_IMPORT_MAX_MEMBERS = 1000
+
+
+def _members_error(value):
+    """``members`` (#1441) must be a list of at most ``_IMPORT_MAX_MEMBERS``.
+
+    Checked whether or not ``import_members`` is on, like ``relations``. The
+    entries are lenient: a malformed one is skipped and counted on import.
+    """
+    if not isinstance(value, list):
+        return "'members' must be a list"
+    if len(value) > _IMPORT_MAX_MEMBERS:
+        return _limit_error(f"'members' has {len(value)} entries; the limit is {_IMPORT_MAX_MEMBERS}")
+    return None
+
+
+def _imported_member_entries(raw):
+    """Clean ``members`` entries to ``[(lowered_username, role)]``, plus a skip count.
+
+    The first entry for a name wins. An entry that is not an object, has no
+    string username, or names a role outside the enum is skipped, never fixed
+    up, so a hostile file cannot reach a role by misspelling one.
+    """
+    entries, seen, skipped = [], set(), 0
+    for item in raw or ():
+        name = item.get("username") if isinstance(item, dict) else None
+        role = item.get("role") if isinstance(item, dict) else None
+        if not (isinstance(name, str) and name) or role not in BoardMembershipModel.Role.values:
+            skipped += 1
+            continue
+        if name.lower() in seen:
+            skipped += 1
+            continue
+        seen.add(name.lower())
+        entries.append((name.lower(), role))
+    return entries, skipped
+
+
+def _import_members(board, importer, group, entries, user_map, counts):
+    """Add the file's members to the new board (#1441, opt-in ``import_members``).
+
+    ``user_map`` comes from ``_resolve_import_users``, so only people in the
+    importer's pool (Rule 5) can be matched; anyone else, inactive or not on
+    the instance counts as ``unmatched`` alike, so the counts are no oracle.
+    Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
+    importer, or for someone the board already gives that role or higher
+    (all-content access, or the group's role), the rule invite redemption
+    applies (``invites._would_create_membership``): a direct row outranks the
+    group role, so it would only ever lower or duplicate it. Each person added
+    gets the ``board_invite`` notice an ordinary add sends (#2122).
+    """
+    from ..invites import ROLE_RANK
+
+    cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
+    rows = []
+    for name, role in entries:
+        user = user_map.get(name)
+        if user is None:
+            counts["unmatched"] += 1
+            continue
+        if user.pk == importer.pk or user.can_access_all_content:
+            counts["skipped"] += 1
+            continue
+        capped = ROLE_RANK[role] > cap_rank
+        if capped:
+            role = _IMPORT_MEMBER_ROLE_CAP
+        # Only a group can give anyone a role on a board this import just
+        # created, so the lookup is skipped without one.
+        current = get_board_role(user, board) if group is not None else None
+        if current is not None and ROLE_RANK.get(current, 0) >= ROLE_RANK[role]:
+            counts["skipped"] += 1
+            continue
+        counts["role_capped"] += capped
+        rows.append(BoardMembershipModel(board=board, user=user, role=role))
+    BoardMembershipModel.objects.bulk_create(rows)
+    counts["added"] = len(rows)
+    for role in BoardMembershipModel.Role.values:
+        _trello._notify_added_members(
+            board, importer, [m.user_id for m in rows if m.role == role],
+            source="a Visiban export", role=role,
+        )
+
+
 def _resolve_import_users(usernames, importer, group=None):
     """Map imported usernames to users the importer can see, keyed by lowered username.
 
@@ -2999,7 +3108,10 @@ class BoardImportExportMixin:
                 "shift_dates (boolean, default true) set to false imports the dates as written; "
                 "shift_dates_to (YYYY-MM-DD, default today in UTC) is the day the board is dated "
                 "around. Every date moves by the days from the source day to that day, so the "
-                "shift can be backward. A CSV import accepts only labels and cards."
+                "shift can be backward. import_members (JSON only, boolean, default false) adds "
+                "the file's members, matched by username among users the importer can see, "
+                "roles capped at member. A CSV import accepts only labels, cards and "
+                "infer_field_types."
             )},
         }, "required": ["file"]}},
         responses={
@@ -3710,7 +3822,21 @@ class BoardImportExportMixin:
             # an unmatched owner imports the plan Unassigned.
             if options["cards"]:
                 all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
+            # #1441: the file's members, only on request, through the same
+            # resolver and pool (Rule 5).
+            member_entries, member_skipped = (
+                _imported_member_entries(data.get("members"))
+                if options.get("import_members") else ([], 0)
+            )
+            all_usernames |= {name for name, _role in member_entries}
             user_map = _resolve_import_users(all_usernames, request.user, group)
+            member_counts = None
+            if options.get("import_members"):
+                member_counts = {
+                    "in_file": len(data.get("members") or ()), "added": 0, "unmatched": 0,
+                    "role_capped": 0, "skipped": member_skipped,
+                }
+                _import_members(board, request.user, group, member_entries, user_map, member_counts)
 
             # Default teams (#2761). The new board's member list is only the
             # importer, so the API's "listed member" rule cannot apply here;
@@ -4299,6 +4425,9 @@ class BoardImportExportMixin:
             # a restore must say so rather than silently drop a restriction (#2973).
             "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
         }
+        if member_counts is not None:
+            # Present only when ``import_members`` was true (#1441).
+            import_summary["members"] = member_counts
         if import_warnings:
             # Present only when something was skipped, so a clean import keeps
             # the exact summary shape it had before #1923.
@@ -5028,6 +5157,8 @@ class BoardImportExportMixin:
                         "deleted_card_history": drf_serializers.ListField(child=drf_serializers.DictField()),
                         # Card relations (#1448): {from, kind, to}, indexes into "cards".
                         "relations": drf_serializers.ListField(child=drf_serializers.DictField()),
+                        # Board members (#1441): {username, role}.
+                        "members": drf_serializers.ListField(child=drf_serializers.DictField()),
                     },
                 ),
                 description="JSON export (`?format=json`).",  # pragma: no mutate -- drf-spectacular emits one description per status code, from the first media type, so the document is unchanged
@@ -5619,6 +5750,10 @@ class BoardImportExportMixin:
                 # Card relations (#1448), last so every existing key keeps its
                 # place. Additive: schema_version stays 2.
                 "relations": _relations_export(board, card_index),
+                # Board members by username and role (#1441), last so every
+                # existing key keeps its place. Additive: schema_version stays
+                # 2. Restored only with the opt-in ``import_members``.
+                "members": _members_export(board),
             }
             row_count = len(cards_data)
 

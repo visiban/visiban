@@ -48,7 +48,7 @@ _SNAPSHOT = (DERIVED, "snapshot of the card's uid/title; the entry is nested und
 # Models a backup does not carry at all: (category, reason).
 EXEMPT_MODELS = {
     "BoardTemplate": (INSTANCE, "site-wide template catalog, not a board's data"),
-    "BoardMembership": (INSTANCE, "members are users of this server; the importer becomes the owner (Rule 5)"),
+    "BoardMembership": (INSTANCE, "members are users of this server; the importer becomes the owner (Rule 5). The file lists direct members as `members` (username, role), restored only with the opt-in import_members, within the importer's pool (#1441)"),
     "BoardInviteLink": (INSTANCE, "invite secrets of this server"),
     "BoardInviteRedemption": (INSTANCE, "audit of this server's invites"),
     "BoardFavorite": (INSTANCE, "a user's own star"),
@@ -216,7 +216,7 @@ EXEMPT = {
     ("Board", "uid"): _UID,
     ("Board", "owner"): (INSTANCE, "the importer becomes the owner (Rule 5)"),
     ("Board", "group"): (INSTANCE, "groups are this server's; the importer files the board"),
-    ("Board", "members"): (INSTANCE, "members are this server's users (Rule 5)"),
+    ("Board", "members"): (INSTANCE, "members are this server's users (Rule 5); listed as `members`, restored only on request (#1441)"),
     ("Board", "share_token"): (INSTANCE, "share link secret of this server"),
     ("Board", "share_token_hash"): (INSTANCE, "share link secret of this server"),
     ("Board", "share_token_expires_at"): (INSTANCE, "share link of this server"),

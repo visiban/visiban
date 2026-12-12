@@ -57,6 +57,9 @@ class ImportOptionsAppliedSerializer(serializers.Serializer):
     infer_field_types = serializers.BooleanField(
         required=False, help_text="Present only when it was sent (CSV import only, #1527).",
     )
+    import_members = serializers.BooleanField(
+        required=False, help_text="Present only when it was sent (JSON import only, #1441).",
+    )
 
 
 class ImportInferredFieldTypeSerializer(serializers.Serializer):
@@ -64,6 +67,25 @@ class ImportInferredFieldTypeSerializer(serializers.Serializer):
 
     column = serializers.CharField(help_text="The CSV header, e.g. 'Custom: Points'.")
     field_type = serializers.ChoiceField(choices=["number", "checkbox", "date"])
+
+
+class ImportMemberCountsSerializer(serializers.Serializer):
+    """What a JSON import with ``import_members`` did with the file's ``members`` (#1441)."""
+
+    in_file = serializers.IntegerField(help_text="Entries in the file's `members` list.")
+    added = serializers.IntegerField(help_text="People added to the new board.")
+    unmatched = serializers.IntegerField(help_text=(
+        "Usernames that matched no active user the importer can see (Rule 5): not on the "
+        "instance, inactive and outside the pool count alike."
+    ))
+    role_capped = serializers.IntegerField(help_text=(
+        "People added as `member` because the file named `admin`; an import never grants admin."
+    ))
+    skipped = serializers.IntegerField(help_text=(
+        "Entries not added for another reason: malformed or an unknown role, a repeated "
+        "username, the importer, or someone who already has that role or higher on the "
+        "board (all-content access, or the group's role)."
+    ))
 
 
 class ImportSkippedCountsSerializer(serializers.Serializer):
@@ -118,6 +140,10 @@ class ImportSummarySerializer(serializers.Serializer):
             "JSON import only: facts about the restore that lost nothing from the file, e.g. that the "
             "export restriction was reset to the default because a file does not carry it (#2973)."
         ),
+    )
+    members = ImportMemberCountsSerializer(
+        required=False,
+        help_text="JSON import with import_members true only (#1441).",
     )
     inferred_field_types = ImportInferredFieldTypeSerializer(
         many=True, required=False,

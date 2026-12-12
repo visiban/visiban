@@ -267,11 +267,18 @@ importer, co-members of their boards and groups, and the target group (a site
 admin or an all-content user matches every active user). A name outside that
 pool is dropped, so a file can't assign work to an arbitrary account.
 
-The Trello import is the one import that also writes **board memberships**.
-With `add_matched_members`, every matched member, from that same pool and no
+Two imports also write **board memberships**, both opt-in. With the Trello
+import's `add_matched_members`, every matched member, from that same pool and no
 other, becomes a member of the new board with the fixed role `member`
 (`execute_plan`); no other role can come from the file, and an unmatched or
-out-of-pool name gets no row. This is not a new authority: the importer is the
+out-of-pool name gets no row. With the JSON import's `import_members` (#1441,
+`_import_members`), each `members` entry matched in that same pool gets the
+file's role capped at `member` (`_IMPORT_MEMBER_ROLE_CAP`, the invite ceiling),
+so a file can never grant `admin`, a moderator flag or a group or site role;
+there is no row for the importer, an all-content user, or someone whose group
+role on the new board is already that role or higher (the rule
+`invites._would_create_membership` applies). Unmatched, deactivated and
+out-of-pool names count alike in `import_summary.members.unmatched`. This is not a new authority: the importer is the
 new board's admin and could add the same people through the members endpoint.
 Like that endpoint, the import tells each person it added with a
 `board_invite` notification (#2122), so a file cannot put someone on a board
@@ -299,7 +306,7 @@ the status filter and the uniform response, not scope.
 
 | Surface | Entry point | Enforced via |
 |---|---|---|
-| JSON import | `boards/views/import_export.py` `BoardImportExportMixin._import_json` | `_resolve_import_users` (assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team` (unmatched names are dropped and counted in `skipped.team_members`): `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned); history rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`. Card relations (#1448) are created by the importer between cards of the new board only (`_imported_relations`: indexes into the file's own `cards`), so no name or id in the file resolves to anything outside the import |
+| JSON import | `boards/views/import_export.py` `BoardImportExportMixin._import_json` | `_resolve_import_users` (assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team` (unmatched names are dropped and counted in `skipped.team_members`): `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned); history rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`. Since #1441, with `import_members` only, `members` entries also go through `_resolve_import_users` and become board memberships (`_import_members`, roles capped at `member`, each person told with `board_invite` via `trello_import._notify_added_members`; pinned by `boards/tests/test_member_export_import_1441.py`). Card relations (#1448) are created by the importer between cards of the new board only (`_imported_relations`: indexes into the file's own `cards`), so no name or id in the file resolves to anything outside the import |
 | CSV import | `boards/views/import_export.py` `BoardImportExportMixin._import_csv` | `_resolve_import_users` (assignee; CSV import writes no history rows) |
 | Trello import | `boards/views/import_export.py` `BoardImportExportMixin.import_trello` | `boards/services/trello_import.py` `visible_users`, `match_members`. With `add_matched_members` only: matched members become **board members with role `member`** (`execute_plan`, constant role) and get a `board_invite` notification (`_notify_added_members`, #2122), and they are card assignees and, since #2197, checklist item assignees. Unmatched or out-of-pool names get no membership and no assignment. Comments use the importer and keep the author name in `imported_from_username`; Trello import writes no movement or activity rows. Pinned by `boards/tests/test_trello_import.py` (`TrelloImportAddedMemberNoticeTests2122`) |
 | User search | `accounts/views.py` `UserSearchView` | Filters `is_active=True`; matches `username` and `display_name` only |

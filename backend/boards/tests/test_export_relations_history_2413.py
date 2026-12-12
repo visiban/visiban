@@ -334,7 +334,7 @@ class RelationsExportImportTests(_Fixture):
     def test_export_lists_relations_by_card_index(self):
         refs = self.build_rich_board()
         data = self.export_json()
-        self.assertEqual(list(data)[-2:], ["deleted_card_history", "relations"])
+        self.assertEqual(list(data)[-3:], ["deleted_card_history", "relations", "members"])
         titles = [c["title"] for c in data["cards"]]
         named = {(titles[r["from"]], r["kind"], titles[r["to"]]) for r in data["relations"]}
         low, high = sorted([refs["c"], refs["d"]], key=lambda x: x.pk)

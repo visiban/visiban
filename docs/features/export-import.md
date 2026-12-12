@@ -52,7 +52,8 @@ A JSON export is a backup of one board's configuration and cards. Since 1.3 a te
 **Not carried, by design:**
 
 - who may export the board (`export_min_role`): the export restriction is not in the file, so an imported board starts at the default (anyone with read access can export). The import notice tells you so ("The export restriction was reset to the default..."); set it again under **Board settings → Export**;
-- members, invites, share links, the owner and the group: the importer becomes the owner and adds members on the new server;
+- invites, share links, the owner and the group: the importer becomes the owner;
+- members, unless asked for: the file lists the board's members by username and role (never an email), but an import adds no one unless an API client sends the import option `import_members` (1.3+, #1441; the import dialog does not offer it yet). Then only people the importer can already see (as for assignees) are added, an admin comes back as a member, and each person added is notified. See [Board members in the JSON export](../api/boards.md#board-members-in-the-json-export);
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 

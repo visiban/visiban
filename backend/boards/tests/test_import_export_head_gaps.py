@@ -287,7 +287,10 @@ class ImportOpenApiTests(TestCase):
                 "shift_dates (boolean, default true) set to false imports the dates as written; "
                 "shift_dates_to (YYYY-MM-DD, default today in UTC) is the day the board is dated "
                 "around. Every date moves by the days from the source day to that day, so the "
-                "shift can be backward. A CSV import accepts only labels and cards."
+                "shift can be backward. import_members (JSON only, boolean, default false) adds "
+                "the file's members, matched by username among users the importer can see, "
+                "roles capped at member. A CSV import accepts only labels, cards and "
+                "infer_field_types."
             ),
         })
         self.assertEqual(set(op["responses"]), {"201", "400", "401", "403", "404", "429"})

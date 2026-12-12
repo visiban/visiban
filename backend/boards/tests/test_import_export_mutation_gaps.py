@@ -1774,8 +1774,10 @@ class ExportJsonShapeTests(ExportBase):
                 "cards",
                 # Additive (#1796), after "cards".
                 "deleted_card_history",
-                # Additive (#1448), last.
+                # Additive (#1448).
                 "relations",
+                # Additive (#1441), last.
+                "members",
             ],
         )
         self.assertEqual(data["schema_version"], 2)
