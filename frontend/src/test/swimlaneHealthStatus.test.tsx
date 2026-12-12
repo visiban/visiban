@@ -139,6 +139,9 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Health status for lane Customer A' })
     expect(within(dialog).getByRole('textbox')).toBeInTheDocument()
     expect(within(dialog).getByText('vendor slipped')).toBeInTheDocument()
+    // #3053: a lane note shows in the popover and history, not a tooltip.
+    expect(within(dialog).getByText(/Shown here and in the history\./)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/tooltip/)).toBeNull()
     patchMock.mockResolvedValue(set)
     await user.click(within(dialog).getByRole('button', { name: 'Confirm status' }))
     await waitFor(() => expect(patchMock).toHaveBeenCalledWith(1, 20, { status: 'at_risk', note: null }))

@@ -447,6 +447,8 @@ describe('health review cue (#2244)', () => {
     expect(within(dialog).getByTestId('health-review-cue-text')).toHaveTextContent(
       'Not reviewed in 18 days. Confirm or change the status to clear this.',
     )
+    // #3053: the cue and the hint are separate sentences in the dialog's accessible description.
+    expect(dialog).toHaveAccessibleDescription('Not reviewed in 18 days. Confirm or change the status to clear this.')
     admin.unmount()
     // A non-admin sees the sentence but no hint they cannot act on.
     renderControl({ canEdit: false, ...fields, fetchHistory: vi.fn().mockResolvedValue({ results: [] }) })
@@ -454,6 +456,7 @@ describe('health review cue (#2244)', () => {
     const text = within(screen.getByRole('dialog')).getByTestId('health-review-cue-text')
     expect(text).toHaveTextContent('Not reviewed in 18 days')
     expect(text).not.toHaveTextContent('Confirm or change')
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Not reviewed in 18 days.')
   })
 
   it('shows no cue line in the popover within the review window (#2310)', async () => {
