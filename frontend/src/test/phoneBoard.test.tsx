@@ -1050,3 +1050,63 @@ describe('PhoneBoard — swimlane values (#1851)', () => {
     expect(within(groups[0]).getByRole('button', { name: 'Show 1 more value for North' }).className).toContain('min-h-11')
   })
 })
+
+describe('PhoneBoard stale threshold pill (#3056)', () => {
+  const props = (extra: Partial<Column>) => ({
+    columns: [col(1, 'Prospect', extra), col(2, 'Qualified')],
+    staleness_threshold_days: 7,
+    isAdmin: true,
+    onColumnUpdated: vi.fn(),
+    onRequestDeleteColumn: vi.fn(),
+  })
+
+  it.each([
+    ['column', { staleness_source: 'column', effective_staleness_threshold_days: 14 }],
+    ['never', { staleness_source: 'never', effective_staleness_threshold_days: null }],
+  ])('shows the pill for a %s threshold', async (_n, extra) => {
+    setup(props(extra as Partial<Column>))
+    expect(await screen.findByTestId('column-stale-pill')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['board default', { staleness_source: 'board', effective_staleness_threshold_days: 7 }],
+    ['no source', {}],
+  ])('hides the pill for %s', (_n, extra) => {
+    setup(props(extra as Partial<Column>))
+    expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
+  })
+
+  it('Change for <column> opens the Settings tab; Show stale cards and Edit all columns call through', async () => {
+    const user = userEvent.setup()
+    const onShowStale = vi.fn()
+    const onOpenStalenessSetting = vi.fn()
+    setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), onShowStale, onOpenStalenessSetting })
+    await user.click(await screen.findByTestId('column-stale-pill'))
+    await user.click(screen.getByRole('button', { name: 'Show stale cards' }))
+    expect(onShowStale).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByTestId('column-stale-pill'))
+    await user.click(screen.getByRole('button', { name: 'Edit all columns' }))
+    expect(onOpenStalenessSetting).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByTestId('column-stale-pill'))
+    await user.click(screen.getByRole('button', { name: 'Change for Prospect' }))
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('settings')
+  })
+
+  it.each([
+    ['column', { staleness_source: 'column', effective_staleness_threshold_days: 14 }, 'Stale after 14 days (set on this column)'],
+    ['never', { staleness_source: 'never', effective_staleness_threshold_days: null }, 'Never goes stale (set on this column)'],
+  ])('names the threshold and its source in the hover tooltip (%s)', async (_n, extra, text) => {
+    const user = userEvent.setup()
+    setup(props(extra as Partial<Column>))
+    await user.hover(await screen.findByTestId('column-stale-pill'))
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('counts the column\'s stale cards in the popover', async () => {
+    const user = userEvent.setup()
+    const old = new Date(Date.now() - 30 * 86_400_000).toISOString()
+    setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), cards: [card(1, 1, 1, { column_entered_at: old, last_moved_at: old }), card(2, 1, 1)] })
+    await user.click(await screen.findByTestId('column-stale-pill'))
+    expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Prospect is stale now.')
+  })
+})

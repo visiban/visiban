@@ -13,13 +13,97 @@ describe("StalenessPill (#2918)", () => {
     render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={change} onEditAll={all} />);
     expect(screen.getByRole("button", { name: "Review: stale after 14 days, custom" })).toHaveTextContent("Stale14d");
     open();
-    expect(screen.getByRole("dialog", { name: "Stale after 14 days" })).toHaveTextContent("The board default is 7 days.");
+    expect(screen.getByRole("dialog", { name: "Stale after 14 days" })).toHaveTextContent("Set on this column. Board default is 7 days.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("The clock starts when a card enters Review. Moving it to another swimlane or sub-column doesn't restart it.");
     fireEvent.click(screen.getByRole("button", { name: "Change for Review" }));
     expect(change).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit all columns" }));
     expect(all).toHaveBeenCalled();
+  });
+
+  it("offers every reader Show stale cards, and the phone pill is icon only with a 44px hit area", () => {
+    const show = vi.fn();
+    render(<StalenessPill phone columnName="Review" days={14} boardDays={7} isAdmin={false} onShowStale={show} />);
+    const pill = screen.getByTestId("column-stale-pill");
+    expect(pill).toHaveTextContent("");
+    expect(pill.className).toContain("w-11");
+    expect(pill.className).toContain("h-11");
+    expect(screen.getByTestId("column-stale-pill-drawn").className).toContain("w-6");
+    open();
+    expect(screen.queryByRole("button", { name: /Change for/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show stale cards" }));
+    expect(show).toHaveBeenCalled();
+  });
+
+  it("says an empty column has no cards right now", () => {
+    render(<StalenessPill columnName="Proposal" days={14} boardDays={7} isAdmin={false} cardCount={0} />);
+    open();
+    expect(screen.getByTestId("column-stale-empty")).toHaveTextContent("No cards in Proposal right now.");
+  });
+
+  it("never-stale popover reads the canvas copy: no clock sentence, no count line, admin links", () => {
+    render(<StalenessPill columnName="Backlog" days={null} boardDays={7} isAdmin cardCount={0} onChangeColumn={vi.fn()} onEditAll={vi.fn()} />);
+    open();
+    const dialog = screen.getByRole("dialog", { name: "Never goes stale" });
+    expect(dialog).toHaveTextContent("Cards in Backlog show no Stale callout or aging cue, however long they wait. Board default is 7 days.");
+    expect(dialog).not.toHaveTextContent("Set on this column");
+    expect(dialog).not.toHaveTextContent("The clock starts");
+    expect(screen.queryByTestId("column-stale-empty")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change for Backlog" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit all columns" })).toBeInTheDocument();
+  });
+
+  it("adds the stale-now count line after the clock sentence: plural, singular, zero (#3056)", () => {
+    const { rerender } = render(<StalenessPill columnName="Commit" days={14} boardDays={7} isAdmin={false} cardCount={5} staleCount={3} />);
+    open();
+    expect(screen.getByTestId("column-stale-count")).toHaveTextContent("3 cards in Commit are stale now.");
+    expect(screen.getByRole("dialog").textContent).toMatch(/doesn't restart it\.3 cards in Commit/);
+    rerender(<StalenessPill columnName="Commit" days={14} boardDays={7} isAdmin={false} cardCount={5} staleCount={1} />);
+    expect(screen.getByTestId("column-stale-count")).toHaveTextContent(/^1 card in Commit is stale now\.$/);
+    rerender(<StalenessPill columnName="Commit" days={14} boardDays={7} isAdmin={false} cardCount={5} staleCount={0} />);
+    expect(screen.getByTestId("column-stale-count")).toHaveTextContent("0 cards in Commit are stale now.");
+  });
+
+  it("never popover has no count line and does not offer Show stale cards even when the handler is passed (#3056)", () => {
+    render(<StalenessPill columnName="Backlog" days={null} boardDays={7} isAdmin cardCount={4} staleCount={2} onShowStale={vi.fn()} onChangeColumn={vi.fn()} onEditAll={vi.fn()} />);
+    open();
+    expect(screen.queryByTestId("column-stale-count")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show stale cards" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change for Backlog" })).toBeInTheDocument();
+  });
+
+  it("reads a pre-1.3 board default of 0 as 1 day (#3056)", () => {
+    render(<StalenessPill columnName="Review" days={14} boardDays={0} isAdmin={false} />);
+    open();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Board default is 1 day.");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("0 days");
+  });
+
+  it("hover tooltip names the number or never, and that it is set on this column (#3056)", async () => {
+    const { rerender } = render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin={false} />);
+    fireEvent.mouseEnter(screen.getByTestId("column-stale-pill"));
+    expect(await screen.findByText("Stale after 14 days (set on this column)")).toBeInTheDocument();
+    rerender(<StalenessPill columnName="Review" days={null} boardDays={7} isAdmin={false} />);
+    fireEvent.mouseLeave(screen.getByTestId("column-stale-pill"));
+    fireEvent.mouseEnter(screen.getByTestId("column-stale-pill"));
+    expect(await screen.findByText("Never goes stale (set on this column)")).toBeInTheDocument();
+  });
+
+  it("uses the singular for a 1-day threshold and board default", () => {
+    render(<StalenessPill columnName="Review" days={1} boardDays={1} isAdmin={false} />);
+    expect(screen.getByRole("button", { name: "Review: stale after 1 day, custom" })).toBeInTheDocument();
+    open();
+    expect(screen.getByRole("dialog", { name: "Stale after 1 day" })).toHaveTextContent("Set on this column. Board default is 1 day.");
+  });
+
+  it("lifts the popover actions to 44px below sm and on coarse pointers", () => {
+    render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={vi.fn()} onShowStale={vi.fn()} />);
+    open();
+    const cls = screen.getByRole("button", { name: "Show stale cards" }).className;
+    expect(cls).toContain("max-sm:min-h-11");
+    expect(cls).toContain("[@media(pointer:coarse)]:min-h-11");
   });
 
   it("tells a member only admins can change a never-stale column", () => {

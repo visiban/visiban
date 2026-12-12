@@ -4,17 +4,18 @@
 // server has not seen yet.
 import type { BoardSettingChange, Card, Column } from "../types";
 import { agingReference, agingTint } from "./agingTint";
+import { boardStaleDays } from "./staleness";
 
 export const MAX_STALE_DAYS = 36500;
 
-/** The exact AC-13 messages, identical to `boards/services/staleness.py`. */
+/** The exact AC-13 messages (canvas artboard 6, #3056), identical to `boards/services/staleness.py`. */
 export const STALE_DAYS_MESSAGES = {
   required: "Enter a number of days.",
-  zero: "Enter 1 day or more.",
-  negative: "Days can't be negative. Enter 1 day or more.",
-  tooMany: `Enter ${MAX_STALE_DAYS} days or fewer.`,
-  notANumber: "Enter whole days as a number, like 14.",
-  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+  zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  negative: "Enter a whole number of days, like 14.",
+  tooMany: `At most ${MAX_STALE_DAYS} days (100 years).`,
+  notANumber: "Enter a whole number of days, like 14.",
+  partOfDay: "Whole days only.",
 } as const;
 
 export type ParsedStaleDays = { days: number | null; error: null } | { days: null; error: string };
@@ -35,6 +36,22 @@ export function parseStaleDays(raw: string, allowEmpty: boolean): ParsedStaleDay
   if (n === 0) return fail(STALE_DAYS_MESSAGES.zero);
   if (n > MAX_STALE_DAYS) return fail(STALE_DAYS_MESSAGES.tooMany);
   return { days: n, error: null };
+}
+
+/** Blur normalization (#3056, canvas artboard 6): surrounding spaces and a pasted trailing unit ("14 days",
+ *  "14d") are dropped silently. Client-side only: the server parser is unchanged, and "two weeks" stays an error. */
+export function trimStaleDaysInput(raw: string): string {
+  const value = raw.trim();
+  const m = /^(\d+)\s*(?:d|day|days)$/i.exec(value);
+  return m ? m[1] : value;
+}
+
+/** The live line under a days field for an already-parsed, error-free value (#3056): says what the value means. */
+export function staleDaysLiveHint(parsed: ParsedStaleDays, boardDays: number | undefined): string | null {
+  if (parsed.error) return null;
+  if (parsed.days === null) return boardDays === undefined ? null : `Uses board default (${daysText(boardDays)}).`;
+  if (parsed.days === MAX_STALE_DAYS) return `Stale after ${daysText(parsed.days)}. If you mean never, use Never goes stale.`;
+  return boardDays === undefined ? `Stale after ${daysText(parsed.days)}.` : `Stale after ${daysText(parsed.days)}. Board default is ${daysText(boardDays)}.`;
 }
 
 export type StaleTag = "Board default" | "Custom" | "Never";
@@ -105,3 +122,9 @@ export interface StalenessDraft {
 export const EMPTY_STALENESS_DRAFT: StalenessDraft = { columns: {} };
 
 export const daysText = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+/** True while the draft holds a threshold edit that differs from what the board saved (#3056: closing asks first). */
+export function isStalenessDraftDirty(draft: StalenessDraft, savedBoardDays: number | undefined): boolean {
+  if (draft.board !== undefined && draft.board.trim() !== String(boardStaleDays(savedBoardDays ?? 14))) return true;
+  return Object.values(draft.columns).some((v) => v.never !== v.base.never || v.days.trim() !== v.base.days);
+}

@@ -21,6 +21,7 @@ import Tooltip from "../Common/Tooltip";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
+import { countStaleNow } from "../../utils/stalenessSettings";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
 
 /** #2931 — visually hidden, so the column's name reads "Discovery, commitment point. Cycle time and age start here." */
@@ -91,9 +92,11 @@ interface Props {
   boardStalenessDays?: number;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
   onOpenStalenessSetting?: () => void;
+  /** #3056: the popover's "Show stale cards": turns the Stale Show chip on. */
+  onShowStale?: () => void;
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -606,6 +609,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               isAdmin={isAdmin}
               onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
               onEditAll={onOpenStalenessSetting}
+              onShowStale={onShowStale}
+              cardCount={cardCount}
+              staleCount={column.staleness_source === "column" ? countStaleNow(cards, column.id, column.effective_staleness_threshold_days ?? null, Date.now()) : undefined}
             />
           )}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never

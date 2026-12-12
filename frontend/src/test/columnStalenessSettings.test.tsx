@@ -1,14 +1,16 @@
 // #2913 MR-D: staleness settings helpers, the Edit column field, Column details
 // and the Rules & limits table.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import BoardSettingsStalenessSection from "../components/Board/BoardSettingsStalenessSection";
+import ColumnStalenessField from "../components/Board/ColumnStalenessField";
 import EditColumnModal from "../components/Board/EditColumnModal";
 import ColumnDetailsModal from "../components/Board/ColumnDetailsModal";
 import {
   countStaleNow, describeStalenessChange, EMPTY_STALENESS_DRAFT, fieldMessage, parseStaleDays,
+  trimStaleDaysInput,
 } from "../utils/stalenessSettings";
 import type { BoardFull, BoardSettingChange, Card, Column } from "../types";
 
@@ -25,11 +27,11 @@ vi.mock("../hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => phone.
 // constants, so a reword on either side fails here.
 const M = {
   required: "Enter a number of days.",
-  zero: "Enter 1 day or more.",
-  negative: "Days can't be negative. Enter 1 day or more.",
-  tooMany: "Enter 36500 days or fewer.",
-  notANumber: "Enter whole days as a number, like 14.",
-  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+  zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  negative: "Enter a whole number of days, like 14.",
+  tooMany: "At most 36500 days (100 years).",
+  notANumber: "Enter a whole number of days, like 14.",
+  partOfDay: "Whole days only.",
 };
 
 const column = (id: number, name: string, extra: Partial<Column> = {}) => ({
@@ -210,7 +212,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await waitFor(() => expect(onSaveColumn).toHaveBeenCalledWith(1, { never_stale: true }));
     expect(onSaveBoardDays).toHaveBeenCalledWith(10);
     expect(onSaveColumn).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status")).toHaveTextContent("Board default is now 10 days. Review and Empty follow it.");
+    expect(screen.getByRole("status")).toHaveTextContent("Review and Empty now use 10 days.");
   });
 
   it("counts the custom columns that kept their own days", async () => {
@@ -219,7 +221,7 @@ describe("BoardSettingsStalenessSection (admin)", () => {
     await user.clear(boardField());
     await user.type(boardField(), "10");
     await user.click(save());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review and Empty follow it. 1 custom column kept its own."));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review and Empty now use 10 days. 1 custom column kept its own."));
   });
 
   it("Set all to board default clears every column's days and never switch", async () => {
@@ -485,5 +487,85 @@ describe("ColumnDetailsModal", () => {
   it("says only 'Board default' when the board value is unknown", () => {
     render(<ColumnDetailsModal column={column(1, "A")} boardDays={undefined} onClose={vi.fn()} />);
     expect(screen.getByText("Board default")).toBeInTheDocument();
+  });
+});
+
+describe("ColumnStalenessField hints (#3056, canvas artboard 6)", () => {
+  const renderField = (days: string, error: string | null = null) => {
+    const onDaysChange = vi.fn();
+    render(<ColumnStalenessField idPrefix="t" days={days} never={false} onDaysChange={onDaysChange} onNeverChange={vi.fn()} onBlur={vi.fn()} onEnter={vi.fn()} error={error} boardDays={7} isDone={false} inputRef={() => {}} />);
+    return onDaysChange;
+  };
+
+  it.each([
+    ["", "Uses board default (7 days)."],
+    ["14", "Stale after 14 days. Board default is 7 days."],
+    [" 14 ", "Stale after 14 days. Board default is 7 days."],
+    ["1", "Stale after 1 day. Board default is 7 days."],
+    ["36500", "Stale after 36500 days. If you mean never, use Never goes stale."],
+  ])("%j reads %j", (value, hint) => {
+    renderField(value);
+    expect(screen.getByTestId("column-staleness-live-hint")).toHaveTextContent(hint);
+  });
+
+  it("shows no live hint while the value is invalid, and trims spaces on blur", () => {
+    const onDaysChange = renderField(" 14 ");
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onDaysChange).toHaveBeenCalledWith("14");
+    cleanup();
+    renderField("0");
+    expect(screen.queryByTestId("column-staleness-live-hint")).not.toBeInTheDocument();
+  });
+});
+
+describe("pasted units are trimmed on blur (#3056, canvas artboard 6)", () => {
+  it.each([["14 days", "14"], ["14d", "14"], ["14 day", "14"], [" 14 Days ", "14"], ["14", "14"]])("trimStaleDaysInput(%j) is %j", (raw, out) => {
+    expect(trimStaleDaysInput(raw)).toBe(out);
+  });
+
+  it("keeps a word number an error, and the parser itself is unchanged (the server parser is not widened)", () => {
+    expect(trimStaleDaysInput("two weeks")).toBe("two weeks");
+    expect(parseStaleDays("14 days", true).error).toBe(M.notANumber);
+    expect(parseStaleDays("two weeks", true).error).toBe(M.notANumber);
+  });
+
+  it("the Edit column field trims a pasted unit and shows no error", () => {
+    const onDaysChange = vi.fn();
+    const onBlur = vi.fn();
+    render(<ColumnStalenessField idPrefix="t" days="14 days" never={false} onDaysChange={onDaysChange} onNeverChange={vi.fn()} onBlur={onBlur} onEnter={vi.fn()} error={null} boardDays={7} isDone={false} inputRef={() => {}} />);
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onDaysChange).toHaveBeenCalledWith("14");
+    expect(onBlur).toHaveBeenCalledWith("14");
+  });
+
+  it("a Rules & limits row shows the live hint, trims '14 days' on blur and keeps 'two weeks' an error", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(days("Review"), "14 days");
+    await user.tab();
+    expect(days("Review")).toHaveValue("14");
+    expect(days("Review")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByTestId("stale-hint-2")).toHaveTextContent("Stale after 14 days. Board default is 14 days.");
+    expect(days("Review")).toHaveAccessibleDescription("Stale after 14 days. Board default is 14 days.");
+    await user.clear(days("Review"));
+    await user.type(days("Review"), "two weeks");
+    await user.tab();
+    expect(days("Review")).toHaveValue("two weeks");
+    expect(days("Review")).toHaveAccessibleDescription(M.notANumber);
+    expect(screen.queryByTestId("stale-hint-2")).not.toBeInTheDocument();
+  });
+
+  it("the Board default field shows the live hint and trims a pasted unit", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.clear(boardField());
+    await user.type(boardField(), "21");
+    expect(screen.getByTestId("stale-hint-board")).toHaveTextContent("Stale after 21 days.");
+    await user.type(boardField(), "d");
+    await user.tab();
+    expect(boardField()).toHaveValue("21");
+    expect(boardField()).not.toHaveAttribute("aria-invalid");
+    await user.click(save());
+    expect(onSaveBoardDays).toHaveBeenCalledWith(21);
   });
 });

@@ -23,6 +23,7 @@ missing column must never silently fall back to "use the board default".
 """
 
 import datetime
+import math
 import re
 
 from django.db.models import BooleanField, Case, DateTimeField, F, Value, When
@@ -42,14 +43,15 @@ STALENESS_SOURCES = (SOURCE_BOARD, SOURCE_COLUMN, SOURCE_NEVER, SOURCE_DONE)
 
 # The validation messages (#2913 AC-13). The column PATCH, the board import and
 # the settings UI (MR-D) all return these exact strings, so a user sees the
-# same words whichever path rejected the value.
+# same words whichever path rejected the value. Wording is the design canvas's
+# artboard 6 (#3056); the client twin is STALE_DAYS_MESSAGES.
 MAX_DAYS = 36500  # == models.MAX_STALENESS_THRESHOLD_DAYS; asserted in tests.
 MSG_REQUIRED = "Enter a number of days."
-MSG_ZERO = "Enter 1 day or more."
-MSG_NEGATIVE = "Days can't be negative. Enter 1 day or more."
-MSG_TOO_MANY = f"Enter {MAX_DAYS} days or fewer."
-MSG_NOT_A_NUMBER = "Enter whole days as a number, like 14."
-MSG_PART_OF_DAY = "Enter whole days. Part of a day isn't allowed."
+MSG_ZERO = "Use 1 day or more. To turn staleness off here, choose Never goes stale."
+MSG_NEGATIVE = "Enter a whole number of days, like 14."
+MSG_TOO_MANY = f"At most {MAX_DAYS} days (100 years)."
+MSG_NOT_A_NUMBER = "Enter a whole number of days, like 14."
+MSG_PART_OF_DAY = "Whole days only."
 
 _INTEGER = re.compile(r"[+-]?\d+", re.ASCII)
 _DECIMAL = re.compile(r"[+-]?(\d+\.\d*|\.\d+)", re.ASCII)
@@ -78,7 +80,7 @@ def parse_staleness_days(value, *, allow_empty):
     if isinstance(value, bool):
         raise StalenessDaysError(MSG_NOT_A_NUMBER)
     if isinstance(value, float):
-        if value != value or value in (float("inf"), float("-inf")):
+        if not math.isfinite(value):
             raise StalenessDaysError(MSG_NOT_A_NUMBER)
         if not value.is_integer():
             raise StalenessDaysError(MSG_PART_OF_DAY)
