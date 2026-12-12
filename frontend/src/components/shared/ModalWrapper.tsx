@@ -6,10 +6,12 @@ import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 /** #2407, #3043: at max-sm, and at any width on a coarse pointer, every control inside any modal is at least 44px in its smaller dimension. One container rule on
  *  the panel lifts buttons (plus a 44px width for icon-only ones), text inputs, selects, textareas and the <label> row
  *  of a checkbox or radio, so a new control needs no lift of its own. A bare inline link, a custom role=checkbox/radio/switch that is not a <button>, and an absolute inset-0 click-catcher input
- *  (excluded) still need their own lift. */
+ *  (excluded) still need their own lift. The color swatch row sizes its own swatches and
+ *  its trigger's `::before` hit area, so each sets `data-touch-exempt`; the coarse-pointer button lift skips it, since growing one
+ *  swatch would misalign the row and grow the trigger's hit area with it. */
 export const MODAL_PHONE_TOUCH_TARGETS =
   "max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11 "+
-  "[@media(pointer:coarse)]:[&_button]:min-h-11 [@media(pointer:coarse)]:[&_button]:min-w-11 [@media(pointer:coarse)]:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 [@media(pointer:coarse)]:[&_select]:min-h-11 [@media(pointer:coarse)]:[&_textarea]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-w-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-w-11";
+  "[@media(pointer:coarse)]:[&_button:not([data-touch-exempt])]:min-h-11 [@media(pointer:coarse)]:[&_button:not([data-touch-exempt])]:min-w-11 [@media(pointer:coarse)]:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 [@media(pointer:coarse)]:[&_select]:min-h-11 [@media(pointer:coarse)]:[&_textarea]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-w-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-w-11";
 
 /** #2571: the phone bottom sheet. Docked to the bottom edge, full width, rounded top corners
  *  only, and capped at 90dvh so the backdrop stays visible above it; the body scrolls. */
