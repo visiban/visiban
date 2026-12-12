@@ -269,6 +269,35 @@ class LaneReviewCueTests(_Base):
         board = Board.objects.get(pk=self.board.pk)
         self.assertIsNotNone(SwimlaneSerializer(bare, context={"board": board}).data["health_review_due_at"])
 
+    def test_board_review_days_change_rebroadcasts_pinned_lanes_only(self):
+        """The cue is computed from the board setting, so a change re-sends pinned lanes."""
+        unpinned = Swimlane.objects.create(board=self.board, name="Free", position=1)
+        pinned2 = Swimlane.objects.create(board=self.board, name="Pin2", position=2)
+        self._post({"status": "at_risk"})
+        self._post({"status": "on_track"}, base=f"/api/v1/boards/{self.board.pk}/swimlanes/{pinned2.pk}/")
+        board_url = f"/api/v1/boards/{self.board.pk}/"
+
+        def patch(days):
+            with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
+                r = _client(self.admin).patch(board_url, {"health_review_days": days}, format="json")
+            self.assertEqual(r.status_code, 200, r.content)
+            return {f["data"]["id"]: f["data"] for f in frames if f["event"] == "swimlane.updated"}
+
+        updates = patch(7)
+        self.assertEqual(set(updates), {self.lane.pk, pinned2.pk})
+        self.assertNotIn(unpinned.pk, updates)
+        for lane in (self.lane, pinned2):
+            changed_at = Swimlane.objects.get(pk=lane.pk).health_status_changed_at
+            due = datetime.datetime.fromisoformat(updates[lane.pk]["health_review_due_at"].replace("Z", "+00:00"))
+            self.assertEqual(due, changed_at + datetime.timedelta(days=7))
+        updates = patch(1)
+        self.assertEqual(set(updates), {self.lane.pk, pinned2.pk})
+        # An unrelated board PATCH re-sends nothing.
+        self.assertEqual(patch(1), {})
+        updates = patch(None)
+        self.assertEqual(set(updates), {self.lane.pk, pinned2.pk})
+        self.assertTrue(all(u["health_review_due_at"] is None for u in updates.values()))
+
     def test_every_broadcast_site_carries_the_cue(self):
         """One check per lane read site that feeds a swimlane.updated payload."""
         from boards.serializers import SwimlaneSerializer

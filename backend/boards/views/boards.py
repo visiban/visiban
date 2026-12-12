@@ -634,6 +634,7 @@ class BoardViewSet(
             old_off_track_cards = board.health_off_track_cards
             old_staleness_days = board.staleness_threshold_days
             old_name = board.name
+            old_review_days = board.health_review_days
             # #1923 / #2584: the enforcement toggles, read from the locked row.
             old_settings = setting_changes.snapshot_board_settings(board)
             # What a parent board's Children mode shows about this board (#2654).
@@ -664,6 +665,18 @@ class BoardViewSet(
                 old_staleness_days=old_staleness_days, user=self.request.user,
             )
             board_id = board.id
+            if board.health_review_days != old_review_days:
+                # Each pinned lane's health_review_due_at is computed from this
+                # setting on read (#2248), so an open lane view would keep a
+                # stale cue; announce the lanes that carry a pin. Unpinned
+                # lanes have no cue, so nothing about them changed.
+                from ..services.stages import record_lane_updates
+
+                pinned = [
+                    pk for pk, st in Swimlane.objects.filter(board_id=board_id).values_list("pk", "health_status")
+                    if valid_health_status(st)
+                ]
+                record_lane_updates(board_id, pinned, self.request.user.id)
             if board.group_id != old_group_id:
                 # A group-derived admin role can end with the group change; a
                 # share link enabled through it ends with it (#1865), as on

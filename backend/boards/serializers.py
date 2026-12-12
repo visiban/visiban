@@ -1229,9 +1229,11 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
         Defensive, like the board's (``HealthStatusFieldsMixin._computed``):
         every write path clears a lane's computed columns when its board stops
         computing. The board is consulted only when it is already loaded on
-        the lane (``/full/`` prefetches lanes from the board, which caches it),
-        never fetched: the lane list and the broadcasts would pay one query
-        per lane. Elsewhere the write paths are the guarantee.
+        the lane, never fetched. Every lane read site loads it
+        (``select_related("board")``, or the ``/full/`` prefetch from the
+        board, #2248), so the REST lane list hides a computed value on a
+        board with auto off too; a lane built without its board is the
+        exception and trusts the write paths.
         """
         computed = valid_health_status(obj.computed_health_status)
         if computed and Swimlane.board.is_cached(obj) and not obj.board.health_auto_enabled:

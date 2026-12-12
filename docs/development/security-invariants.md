@@ -535,7 +535,23 @@ each surface that delivers them:
   `GET /boards/{id}/metrics/swimlanes/` hands out swimlane field values as each
   lane's `group`, so an admin-only field is not a valid `group_by_field_id`
   for a reader below admin (admin and site_admin may group by it; anyone else
-  gets the same `400` as for a missing field).
+  gets the same `400` as for a missing field);
+- an inherited health status's setter and note, `health_status_source.changed_by`
+  and `.note` (#2250), are sent only to a reader the server authorized, and are
+  opt-in per serializer: they are filled only when the serializer context carries
+  `HEALTH_SOURCE_DETAIL: True` (`groups/serializers.py`; the check is `is True`,
+  so an empty context withholds, per #1075) and the requesting user has full
+  access to the source group (`health_source_detail`). Both keys are always
+  present and null otherwise. Per surface: REST single-board reads (board
+  retrieve, the caller's own PATCH/PUT response, and `/full/` in
+  `boards/views/boards.py`) may carry the detail; REST lists (boards, groups,
+  the group tree) and the dashboard never set the marker, so both are null; the
+  WebSocket `board.updated` payload and change-feed replay are built without the
+  marker, so both are always null; MCP is null, as its serializers never set the
+  marker; board export carries no health source at all. A new surface that
+  serializes a board and wants the detail has to set the marker itself; none
+  gets it by default. Tests:
+  `boards/tests/test_health_source_detail_2250.py`.
 
 An unknown recipient role or identity hides the field or the event.
 
