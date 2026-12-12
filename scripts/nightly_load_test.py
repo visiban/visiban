@@ -40,6 +40,7 @@ cursor page, as a one-board user (#1805).
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
   - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
+  - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
@@ -514,6 +515,10 @@ _CHILDREN_VIEW_SCENARIOS = ("children_view",)
 # #2858: the computed-values results read, on its own 5,000-card board with the maximum 8 definitions.
 # #2664: and the Summary tab's read of the same board's Summary widgets.
 _COMPUTED_VALUES_SCENARIOS = ("computed_values_results", "computed_values_summary_results")
+# #3054: the public share-link read of a 500-card board whose every card has movement history, so the
+# per-card column-entry clock (#2917) is on the path. Needs SHARE_BOARD_CACHE_TTL_SECONDS=0 on the server.
+_SHARE_LINK_SCENARIOS = ("share_link_board",)
+SHARE_LINK_MIN_CARDS = 500
 # ComputedValueDefinition.MAX_PER_BOARD; the fixture check refuses a board with fewer.
 COMPUTED_VALUES_DEFINITIONS = 8
 # The fixture's Summary widgets (#2664): one per grouping.
@@ -567,12 +572,52 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
-    + _COMPUTED_VALUES_SCENARIOS
+    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
 )
 
 
+# Public share-link reads are throttled per IP (ShareLinkThrottle, "share_link": 120/hour in
+# backend settings.py, no DEBUG bypass) and per token (240/hour). One run sends the fixture read,
+# the warmup and the timed requests from one IP, and a first-pass breach re-runs the sampler once
+# (#2726 second pass), so the budget is 1 + 2 * (warmup + iterations).
+SHARE_LINK_IP_LIMIT_PER_HOUR = 120
+
+
+def _check_share_throttle_headroom(iterations, warmup, limit=SHARE_LINK_IP_LIMIT_PER_HOUR):
+    """Refuse a request count that the per-IP share-link throttle would 429 (#3054)."""
+    # The #2726 re-measure re-runs the same sampler from the same IP after a first-pass breach,
+    # so the guard covers the worst case: the fixture read plus two passes.
+    requests_sent = 1 + 2 * (warmup + iterations)
+    if requests_sent >= limit:
+        raise RuntimeError(
+            f"share_link_board can send {requests_sent} requests (1 fixture read + two passes of "
+            f"{warmup} warmup + {iterations} timed, the second being the #2726 re-measure), which "
+            f"reaches ShareLinkThrottle's {limit}/hour per-IP limit and would 429. Lower "
+            f"--iterations/--warmup (LOAD_TEST_ITERATIONS) so the total stays under {limit}."
+        )
+
+
+def _share_revoker(session, base_url, board_id):
+    """A cleanup callback that revokes the board's share link; warns, never raises (#3054)."""
+    def revoke():
+        resp = session.delete(f"{base_url}/api/v1/boards/{board_id}/share/", timeout=30)
+        if resp.status_code >= 400:
+            print(f"WARNING: revoking the share link of board {board_id} returned {resp.status_code}; "
+                  "the nightly database is throwaway, but check the endpoint.", file=sys.stderr)
+    return revoke
+
+
+def _run_cleanups(cleanups):
+    """Run each cleanup callback in reverse order; a failing one is a warning, never an exception."""
+    for callback in reversed(cleanups):
+        try:
+            callback()
+        except Exception as exc:  # noqa: BLE001 - cleanup must never mask the run's own outcome
+            print(f"WARNING: cleanup failed: {exc}", file=sys.stderr)
+
+
 def _check_analytics_measured(analytics_session, budgets):
-    """The 18 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The 20 loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):
@@ -786,6 +831,30 @@ def _check_computed_values_fixture(definitions):
             f"The computed-values board has {found}, not {COMPUTED_VALUES_DEFINITIONS} and "
             f"{COMPUTED_VALUES_SUMMARY_WIDGETS}. Seed with "
             "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
+        )
+
+
+def _share_link_endpoints(base_url, token):
+    """The scenario measured on the share-link board (#3054), name -> URL.
+
+    The real public endpoint: unversioned, no credentials, the token is the whole credential. The
+    token comes from ``POST boards/{id}/share/`` at run time, never from the fixture or this file.
+    """
+    return {"share_link_board": f"{base_url}/api/share/{token}/"}
+
+
+def _check_share_link_fixture(body, minimum=SHARE_LINK_MIN_CARDS):
+    """Raise unless the public share body carries at least *minimum* cards (#3054).
+
+    A short board would time a cheaper read than the budget was set against, and an error body
+    has no ``cards`` at all.
+    """
+    cards = body.get("cards") if isinstance(body, dict) else None
+    if not isinstance(cards, list) or len(cards) < minimum:
+        found = len(cards) if isinstance(cards, list) else "no cards list"
+        raise RuntimeError(
+            f"The share-link board's public body has {found}, fewer than {minimum} cards. Seed with "
+            "`manage.py seed_demo_data --force --scale N --share-link-board` (#3054)."
         )
 
 
@@ -1351,6 +1420,47 @@ def _self_test():
         failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
     if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
         failures.append("the computed-values scenario must be measured as the analytics user")
+    # #3054: the share-link scenario reads the real public endpoint, is measured as the analytics
+    # user (who issues the token), and its fixture check refuses a short or error body.
+    if _share_link_endpoints("https://x", "tok") != {"share_link_board": "https://x/api/share/tok/"}:
+        failures.append("_share_link_endpoints must name the unversioned public /api/share/<token>/ read")
+    if set(_share_link_endpoints("https://x", "tok")) != set(_SHARE_LINK_SCENARIOS):
+        failures.append("_share_link_endpoints and _SHARE_LINK_SCENARIOS disagree")
+    if not set(_SHARE_LINK_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the share-link scenario must be measured as the analytics user")
+    # #3054 ordering: the re-measure re-runs the share sampler, so the token must outlive it.
+    _share_state = {"revoked": False}
+
+    def _share_sample():
+        if _share_state["revoked"]:
+            raise RuntimeError("404: share link revoked")
+        return {"p50_ms": 1.0, "p95_ms": 1.0, "p99_ms": 1.0, "host_load": {}}, 1.0
+
+    _cleanups = [lambda: _share_state.update(revoked=True)]
+    _res = {"share_link_board": {}}
+    _msg = _remeasure_one("share_link_board", {"share_link_board": (_share_sample, 5, 1)}, _res,
+                          {"share_link_board": {"budget_p95_ms": 600}}, lambda sample: sample())
+    if _msg is not None or _res["share_link_board"].get("remeasure_outcome") != "recovered":
+        failures.append(f"the share sampler must survive until the second pass: {_msg}")
+    _run_cleanups(_cleanups)
+    if not _share_state["revoked"]:
+        failures.append("_run_cleanups must run the registered callbacks")
+    _run_cleanups([lambda: 1 / 0, lambda: _share_state.update(again=True)])
+    if not _share_state.get("again"):
+        failures.append("_run_cleanups must keep going and not raise when a callback fails")
+    if ".delete(" in inspect.getsource(_run_measurements) or "_run_cleanups" in inspect.getsource(_run_measurements):
+        failures.append("_run_measurements must not revoke the share link itself: run() does, after the second pass")
+    _run_src = inspect.getsource(run)
+    if "finally" not in _run_src or "_run_cleanups(cleanups)" not in _run_src or "_second_pass" in _run_src:
+        failures.append("run() must call _run_cleanups in a finally around the whole run")
+    for _it, _wu, _ok in ((40, 5, True), (54, 5, True), (55, 5, False), (200, 5, False)):
+        if bool(_raises(_check_share_throttle_headroom, _it, _wu)) == _ok:
+            failures.append(f"_check_share_throttle_headroom({_it}, {_wu}) must {'pass' if _ok else 'raise'}")
+    for _body, _ok in (({"cards": [{}] * SHARE_LINK_MIN_CARDS}, True),
+                       ({"cards": [{}] * (SHARE_LINK_MIN_CARDS - 1)}, False),
+                       ({"detail": "Not found."}, False), ([], False)):
+        if bool(_raises(_check_share_link_fixture, _body)) == _ok:
+            failures.append(f"_check_share_link_fixture on {_body!r:.40} must {'pass' if _ok else 'raise'}")
     _summary = [{"placement": "summary"}] * COMPUTED_VALUES_SUMMARY_WIDGETS
     for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS + _summary, True),
                        ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1) + _summary, False),
@@ -1432,7 +1542,7 @@ def _self_test():
     if not _raises(_filter_ids, _fcards, {}):
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
-                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS):
+                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -2400,7 +2510,7 @@ def _self_test():
             failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
 
     # run() itself needs a live server, so its wiring is checked on its syntax tree.
-    _nodes = list(ast.walk(ast.parse(inspect.getsource(run))))
+    _nodes = list(ast.walk(ast.parse(inspect.getsource(_run_measurements))))
     _state = ["p95_violations", "memory_violations", "samplers"]
 
     def _args_of(call):
@@ -3772,6 +3882,15 @@ def run_exit(args):
 
 
 def run(args):
+    """Run the measurements, then the cleanups, whatever happened in between (#3054)."""
+    cleanups = []
+    try:
+        return _run_measurements(args, cleanups)
+    finally:
+        _run_cleanups(cleanups)
+
+
+def _run_measurements(args, cleanups):
     with open(resolve_within(cli_roots(), args.token_file), encoding="utf-8") as fh:
         token = fh.read().strip()
 
@@ -4003,6 +4122,29 @@ def run(args):
                                      args.fanout_iterations, args.fanout_warmup),
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
+        # #3054: issue a share link as the board's admin through the real endpoint and read it with
+        # no credentials. SHARE_BOARD_CACHE_TTL_SECONDS=0 is set on the CI job, so each request
+        # builds the body. After the aged scenarios so their committed peak-RSS budgets see no extra
+        # server heap (the #2785 rule). The revoke is a cleanup callback run by run() after the
+        # second pass: the #2726 re-measure re-runs this sampler with the same token, so revoking
+        # here would turn every re-measure into a 404 (a guaranteed second breach).
+        _check_share_throttle_headroom(args.iterations, args.warmup)
+        share_board = _find_board(analytics_session, base_url, args.share_link_board_name)
+        issued = analytics_session.post(f"{base_url}/api/v1/boards/{share_board['id']}/share/", json={}, timeout=30)
+        issued.raise_for_status()
+        share_token = issued.json().get("share_token")
+        if not share_token:
+            raise RuntimeError("POST boards/{id}/share/ returned no share_token (#3054).")
+        cleanups.append(_share_revoker(analytics_session, base_url, share_board["id"]))
+        public_session = requests.Session()
+        _share_urls = _share_link_endpoints(base_url, share_token)
+        first = public_session.get(next(iter(_share_urls.values())), timeout=60)
+        first.raise_for_status()
+        _check_share_link_fixture(first.json())
+        fixture["share_link_board_id"] = share_board["id"]
+        for name, url in _share_urls.items():
+            measure(name, lambda url=url: _time_requests(public_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
 
     # #2785: parameter variants on the load-test board, as the plain member. LAST, so no
     # earlier scenario's server heap (and so peak RSS) changes. The analytics ones take the
@@ -4099,6 +4241,7 @@ def main():
     parser.add_argument("--aged-board-name", default="Visiban Load Test Aged Board")
     parser.add_argument("--linked-board-name", default="Visiban Load Test Linked Board")
     parser.add_argument("--children-view-board-name", default="Visiban Load Test Children View Board")
+    parser.add_argument("--share-link-board-name", default="Visiban Load Test Share Link Board")
     parser.add_argument("--computed-values-board-name", default="Visiban Load Test Computed Values Board")
     parser.add_argument(
         "--min-aged-archived", type=int, default=1000,

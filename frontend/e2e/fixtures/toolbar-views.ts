@@ -100,7 +100,7 @@ export const FLOW_OVERVIEW: FlowOverview = {
     definition: 'blocked, past the 85th percentile, or stalled.',
     stalled_threshold_days: 7, cycle_time_percentiles: percentiles,
     items: [{
-      card_uid: card.uid, column_uid: todo.uid, swimlane_id: lane.id, age_days: 12, unmoved_days: 9,
+      card_uid: card.uid, column_uid: todo.uid, swimlane_id: lane.id, age_days: 12, unmoved_days: 9, column_age_days: 9, stale_threshold_days: 7,
       reasons: ['stalled'], block_reason: null,
     }],
     cards: [card],
