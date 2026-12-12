@@ -632,8 +632,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
             <div className="inline-flex items-start gap-1.5"><h4 className="text-sm font-semibold text-fg">{boardName} board · this card&apos;s {total} {total === 1 ? "child" : "children"}</h4><HelpLink topic="child-cards" /></div>
             {/* Router navigation, no full page load; a bare render with no router (a unit test) keeps an anchor. */}
             {inRouter
-              ? <Link to={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</Link>
-              : <a href={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</a>}
+              ? <Link to={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</Link>
+              : <a href={`/boards/${childBoard?.id}?f_parent=${cardId}`} className={`${tgt} inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Open on {boardName}</a>}
           </div>
           <p className="text-xs text-fg-muted">A filtered view of {boardName}. Columns, limits and history are {boardName}&apos;s own.</p>
         </div>
@@ -828,12 +828,12 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {hiddenOthers > 0 && <p className="text-xs text-fg-muted">{hiddenOthers} other {hiddenOthers === 1 ? "card" : "cards"} on {boardName} {hiddenOthers === 1 ? "is" : "are"} hidden by this view.</p>}
         {/* The child board's History tab with Parent = this card (#2209, #2499): its own audit trail, filtered. */}
         {inRouter
-          ? <Link to={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</Link>
-          : <a href={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</a>}
+          ? <Link to={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</Link>
+          : <a href={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</a>}
         {/* #2754: the child board's Analytics filtered to this parent; one board links straight, several are listed, none shows nothing. */}
         {(() => {
           const links = data?.visible && childBoard && children.length > 0 ? childAnalyticsLinks([childBoard], cardId) : [];
-          const cls = `${tgt} self-start inline-flex items-center min-w-0 max-w-full [overflow-wrap:anywhere] text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const cls = `${tgt} self-start inline-flex items-center min-w-0 max-w-full [overflow-wrap:anywhere] text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
           const anchor = (href: string, text: string) => (inRouter
             ? <Link to={href} className={cls} data-testid="children-analytics-link">{text}</Link>
             : <a href={href} className={cls} data-testid="children-analytics-link">{text}</a>);
@@ -852,7 +852,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {lane && board.cards_can_have_children === true && (() => {
           const href = `/boards/${board.id}?show=children&lane=${lane.id}`;
           const text = allChildrenLinkText(lane.name, laneCounts.get(lane.id) ?? null);
-          const cls = `${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const cls = `${tgt} self-start inline-flex items-center text-sm text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
           return inRouter
             ? <Link to={href} className={cls} data-testid="all-children-in-lane">{text}</Link>
             : <a href={href} className={cls} data-testid="all-children-in-lane">{text}</a>;

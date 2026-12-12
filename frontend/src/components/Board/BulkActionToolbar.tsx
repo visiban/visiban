@@ -474,7 +474,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
               moveRef.current?.focus();
             }}
             disabled={busy}
-            className={`${TOUCH_TARGET} inline-flex items-center text-xs font-medium text-link underline px-1 rounded disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${TOUCH_TARGET} inline-flex items-center text-xs font-medium text-info underline px-1 rounded disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
           >Select held cards</button>
         )}
         {busy && (

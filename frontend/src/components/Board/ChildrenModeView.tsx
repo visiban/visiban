@@ -129,7 +129,7 @@ function ChangesPill({ count, laneName, phone, onShow }: { count: number; laneNa
     <div role="status" aria-live="polite" className={shown > 0 ? "px-3 pt-2" : "sr-only"}>
       {shown > 0 && (
         <button type="button" data-changes-pill onClick={onShow} className={`${FOCUS} ${tgt} px-3 rounded-full border border-info text-sm text-fg bg-surface hover:bg-surface-hover`}>
-          {changesPillText(shown, laneName, phone)} · <span className="text-link">Show</span>
+          {changesPillText(shown, laneName, phone)} · <span className="text-info">Show</span>
         </button>
       )}
     </div>
@@ -752,7 +752,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       <div key={board.id} className={phone ? "pt-2 flex flex-col gap-2" : "overflow-x-auto ml-6 pt-2 px-0.5 pb-0.5"}>
         {phone ? (
           <div className="flex flex-col gap-1 text-xs">
-            <span className="text-fg-secondary">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex items-center min-h-11 text-link hover:underline rounded`}>{board.name}</a></span>
+            <span className="text-fg-secondary">Children on <a href={`/boards/${board.id}`} className={`${FOCUS} inline-flex items-center min-h-11 text-info hover:underline rounded`}>{board.name}</a></span>
             <div role="group" aria-label={`Columns on ${board.name}`} data-testid="children-phone-columns" className="flex gap-1.5 overflow-x-auto px-0.5 py-1 -mx-0.5" onKeyDown={onColumnButtonsKeyDown}>
               {allCols.map((c) => {
                 const on = c.id === phoneColumn?.id;
@@ -779,7 +779,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         <div className="gap-2 pb-2" style={{ display: "grid", gridTemplateColumns: template, minWidth }}>
           <div className="pb-1 text-xs text-fg-secondary flex flex-col justify-end gap-0.5">
             <span className="block font-semibold uppercase tracking-wide">Parent · column on {boardName}</span>
-            <span>Children on <a href={`/boards/${board.id}`} className={`${FOCUS} text-link underline rounded`}>{board.name}</a>{layout.first ? "" : ", its own columns"}</span>
+            <span>Children on <a href={`/boards/${board.id}`} className={`${FOCUS} text-info underline rounded`}>{board.name}</a>{layout.first ? "" : ", its own columns"}</span>
           </div>
           {cols.slice(0, padAt).map((c) => headPanel(c))}
           {pads("head-pad")}
@@ -834,7 +834,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 {...focusProps({ r, c: 0, i: 1, key: `${gridKey}:${r}:0:1` })}
                 aria-label={`Open ${row.title}`}
                 onClick={() => onOpenParent(row.id)}
-                className={`${FOCUS} ${tgt} shrink-0 self-center px-2 text-xs text-link rounded hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 focus:opacity-100 ${open ? "[@media(hover:none)]:opacity-100" : "[@media(hover:none)]:pointer-events-none [@media(hover:none)]:focus:pointer-events-auto"}`}
+                className={`${FOCUS} ${tgt} shrink-0 self-center px-2 text-xs text-info rounded hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 focus:opacity-100 ${open ? "[@media(hover:none)]:opacity-100" : "[@media(hover:none)]:pointer-events-none [@media(hover:none)]:focus:pointer-events-auto"}`}
               >
                 Open
               </button>
@@ -928,7 +928,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                             onClick={() => { cellFocus.current = { rowId: row.id, colId: col.id, seq: readSeq }; onOptionsChange({ ...options, showDone: true }); }}
                             className={`${FOCUS} ${tgt} w-full text-[13px] text-fg-secondary hover:text-fg rounded`}
                           >
-                            {row.rollup.done} done · <span className="text-link underline">Show</span>
+                            {row.rollup.done} done · <span className="text-info underline">Show</span>
                           </button>
                         ) : (
                           <span {...focusProps({ ...base, i: 0, key: `${gridKey}:${r}:${ci + 1}:0` })} className={`${FOCUS} text-[13px] text-fg-secondary rounded`}>0 done</span>
@@ -949,7 +949,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                               }}
                               className={`${FOCUS} ${tgt} text-left rounded border border-dashed border-line-strong px-2 text-xs text-fg-secondary hover:text-fg`}
                             >
-                              {planned.length} planned · <span className="text-link">{plannedShown ? "Hide" : "Show"}</span>
+                              {planned.length} planned · <span className="text-info">{plannedShown ? "Hide" : "Show"}</span>
                             </button>
                           )}
                           {kids.length === 0 && planned.length === 0 && (
@@ -980,7 +980,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     <div
       ref={rootRef}
       data-testid="children-mode"
-      className={`flex-1 min-h-0 overflow-y-auto ${phone ? "" : "scroll-pt-16"} bg-surface-sunken`}
+      className={`flex-1 min-h-0 overflow-y-auto ${phone ? "" : "scroll-pt-16"} bg-sunken`}
       onFocus={(e) => { focusedLane.current = (e.target as HTMLElement).closest<HTMLElement>("[data-lane-section]")?.dataset.laneSection ?? null; }}
       onBlur={(e) => { const t = e.target as HTMLElement; queueMicrotask(() => { if (t.isConnected) focusedLane.current = null; }); }}
     >
@@ -1219,7 +1219,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     type="button"
                     disabled={loadingLane === lane.id}
                     onClick={() => void loadLane(lane.id)}
-                    className={`${FOCUS} ${tgt} mt-2 px-3 text-sm text-link rounded hover:bg-surface-hover ${phone ? "" : "ml-6 self-start"}`}
+                    className={`${FOCUS} ${tgt} mt-2 px-3 text-sm text-info rounded hover:bg-surface-hover ${phone ? "" : "ml-6 self-start"}`}
                   >
                     {moreParentsLabel(remaining, phone)}
                   </button>
@@ -1259,7 +1259,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
             <span className="text-sm text-fg">{grouped.size} empty lanes</span>
             <span className="min-w-0 break-words text-[13px] text-fg-secondary">{emptyLaneNames(emptyLanes.map((l) => l.name))}</span>
-            <span className="ml-auto px-2 text-[13px] text-link">{showEmptyLanes ? "Hide" : "Show"}</span>
+            <span className="ml-auto px-2 text-[13px] text-info">{showEmptyLanes ? "Hide" : "Show"}</span>
           </button>
         </div>
       )}

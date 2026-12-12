@@ -3317,7 +3317,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     jumpTo(`field:${firstUnmetFieldId}`);
                   }}
                   disabled={moveForcing}
-                  className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+                  className="max-sm:min-h-11 text-xs font-medium text-info underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
                 >Fill in</button>
               )}
               {canForceMove && !overrideReasonOpen && (

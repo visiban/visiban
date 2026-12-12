@@ -281,7 +281,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
           aria-labelledby={`${uid}-off-title`}
           aria-describedby={`${uid}-off-body`}
           data-testid="children-off-confirm"
-          className="rounded border border-line bg-surface-raised p-3"
+          className="rounded border border-line bg-raised p-3"
         >
           <p id={`${uid}-off-title`} className="text-sm font-medium text-fg break-words">{offTitle}</p>
           <p id={`${uid}-off-body`} className="text-xs text-fg-muted mt-0.5">{offBody}</p>
@@ -315,7 +315,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
           role="group"
           tabIndex={-1}
           aria-labelledby={`${reasonsId}-title`}
-          className="rounded border border-line bg-surface-raised p-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="rounded border border-line bg-raised p-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           <p id={`${reasonsId}-title`} className="text-sm font-medium text-fg">
             A child can't also have children
