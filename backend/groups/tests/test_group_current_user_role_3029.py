@@ -137,3 +137,107 @@ class CurrentUserRoleTests(TestCase):
         large, large_rows = count()
         self.assertGreater(large_rows, small_rows + 50)
         self.assertEqual(small, large)
+
+    def _build_children(self, parent, n):
+        Group.objects.filter(name__startswith="C-").delete()
+        for i in range(n):
+            # Every child carries its own subgroup so the per-row counts and
+            # the role walk run for each row, not just for empty leaves.
+            child = Group.objects.create(name=f"C-{i}", owner=self.owner, parent=parent)
+            Group.objects.create(name=f"C-{i}-x", owner=self.owner, parent=child)
+
+    def _count(self, url, params=None):
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(url, params or {})
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        rows = body["results"] if isinstance(body, dict) else body
+        self.assertTrue(all("current_user_role" in r for r in rows))
+        return len(ctx.captured_queries), len(rows)
+
+    def test_subgroups_query_count_same_for_3_and_30_children(self):
+        self._join(self.parent, Role.MEMBER)
+        url = f"/api/v1/groups/{self.parent.id}/subgroups/"
+        self._build_children(self.parent, 3)
+        small, small_rows = self._count(url)
+        self._build_children(self.parent, 30)
+        large, large_rows = self._count(url)
+        self.assertGreater(large_rows, small_rows + 20)
+        self.assertEqual(small, large)
+
+    def test_subgroups_paged_query_count_same_for_3_and_30_children(self):
+        self._join(self.parent, Role.MEMBER)
+        url = f"/api/v1/groups/{self.parent.id}/subgroups/paged/"
+        self._build_children(self.parent, 3)
+        small, small_rows = self._count(url, {"page_size": 50})
+        self._build_children(self.parent, 30)
+        large, large_rows = self._count(url, {"page_size": 50})
+        self.assertGreater(large_rows, small_rows + 20)
+        self.assertEqual(small, large)
+
+    # -- absent input: anonymous viewer (#1075) -------------------------------
+
+    def test_anonymous_request_user_reports_no_role(self):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.test import APIRequestFactory
+
+        self._join(self.parent, Role.ADMIN)
+        request = APIRequestFactory().get("/api/v1/groups/")
+        request.user = AnonymousUser()
+        data = GroupSerializer(
+            self.sub, context={"request": request, "group_access": full_group_access},
+        ).data
+        self.assertIsNone(data["current_user_role"])
+        self.assertIsNone(data["current_user_role_source"])
+
+    def test_anonymous_resolver_grants_no_role(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        self._join(self.parent, Role.ADMIN)
+        self.assertEqual(group_role_resolver(AnonymousUser())(self.sub), (None, None))
+        self.assertEqual(group_role_resolver(None)(self.sub), (None, None))
+
+    def test_anonymous_list_is_rejected(self):
+        response = APIClient().get("/api/v1/groups/")
+        self.assertIn(response.status_code, (401, 403))
+
+    # -- broadcast-only serializations skip the role query --------------------
+
+    def test_rename_builds_role_once_for_the_response_not_the_frame(self):
+        from unittest.mock import patch
+
+        self._join(self.parent, Role.ADMIN)
+        with patch("groups.serializers.group_role_resolver", wraps=group_role_resolver) as spy:
+            with self.captureOnCommitCallbacks(execute=False):
+                response = self.client.patch(
+                    f"/api/v1/groups/{self.sub.id}/", {"name": "Sub2"}, format="json",
+                )
+        self.assertEqual(response.status_code, 200, response.content)
+        # The response still carries the role (the update serializer's context).
+        self.assertEqual(response.json()["current_user_role"], "admin")
+        # One resolver for the response; the broadcast-only re-serialization
+        # passes _NO_GROUP_ROLE and builds none.
+        self.assertEqual(spy.call_count, 1)
+
+    def test_health_status_action_response_keeps_role(self):
+        self._join(self.parent, Role.ADMIN)
+        response = self.client.post(
+            f"/api/v1/groups/{self.sub.id}/health-status/", {"status": "at_risk"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["current_user_role"], "admin")
+        self.assertEqual(response.json()["current_user_role_source"], {"id": self.parent.id, "name": "Parent"})
+
+    # -- schema ---------------------------------------------------------------
+
+    def test_group_serializer_keeps_its_schema_deprecations(self):
+        # The role-source schema serializer once sat between the
+        # deprecate_fields decorator and GroupSerializer, so the decorator
+        # flagged the wrong class and the Group schema lost both deprecations.
+        from groups.serializers import GroupRoleSourceSerializer
+
+        annotation = getattr(GroupSerializer, "_spectacular_annotation", {})
+        self.assertEqual(
+            set(annotation.get("deprecate_fields", [])), {"default_board_member_role", "allowed_priorities"},
+        )
+        self.assertNotIn("deprecate_fields", getattr(GroupRoleSourceSerializer, "_spectacular_annotation", {}))

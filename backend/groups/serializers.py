@@ -646,16 +646,16 @@ def check_parent_change(value, group, actor):
 
 
 # default_board_member_role (#1430) and allowed_priorities (#1429) are
-# deprecated: kept for API compatibility (1.0 contract forbids removing a
-# serializer field), flagged in the schema.
-@extend_schema_serializer(deprecate_fields=["default_board_member_role", "allowed_priorities"])
-class _CurrentUserRoleSourceSerializer(serializers.Serializer):
+class GroupRoleSourceSerializer(serializers.Serializer):
     """Schema of ``current_user_role_source`` (#3029): the ancestor group holding the viewer's membership."""
 
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
 
 
+# deprecated: kept for API compatibility (1.0 contract forbids removing a
+# serializer field), flagged in the schema.
+@extend_schema_serializer(deprecate_fields=["default_board_member_role", "allowed_priorities"])
 class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
     owner = BoardUserSerializer(read_only=True)
     # A SerializerMethodField, not `CharField(source="parent.name", default=None)`
@@ -703,7 +703,9 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             "nearest membership in it or its ancestors within the capped walk, "
             "which boards in the group inherit; \"site_admin\" for "
             "can_access_all_content; null with no membership and on a "
-            "navigation-only group. Display only."
+            "navigation-only group. It is the nearest role, not admin "
+            "eligibility: an admin role further up the chain can still make "
+            "can_place_boards true when this value is a lower role. Display only."
         ),
     )
     current_user_role_source = serializers.SerializerMethodField(
@@ -953,7 +955,7 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         """The viewer's role from the nearest membership in the chain, ``site_admin``, or null."""
         return self._current_user_role(obj)[0]
 
-    @extend_schema_field(_CurrentUserRoleSourceSerializer(allow_null=True))
+    @extend_schema_field(GroupRoleSourceSerializer(allow_null=True))
     def get_current_user_role_source(self, obj):
         """``{id, name}`` of the ancestor group holding the viewer's membership; null when direct or none."""
         source = self._current_user_role(obj)[1]

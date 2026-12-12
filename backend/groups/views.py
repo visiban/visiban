@@ -604,6 +604,16 @@ def _group_member_row(m, *, inherited_from, include_all_content):
     return row
 
 
+def _NO_GROUP_ROLE(group):
+    """``group_role`` resolver for a broadcast-only serialization (#3029).
+
+    ``current_user_role`` and its source are viewer-specific and stripped from
+    every group frame, so a payload built only to broadcast passes this to skip
+    ``group_role_resolver``'s membership query.
+    """
+    return None, None
+
+
 @extend_schema_view(list=extend_schema(parameters=[_GROUPS_STARRED_PARAMETER]))
 class GroupViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for groups, scoped to groups the requesting user is a member of."""
@@ -736,8 +746,14 @@ class GroupViewSet(viewsets.ModelViewSet):
             # group, and the payload goes to this group's channel and its
             # parent's, whose subscribers have access to it (ancestor-or-self
             # membership of the new group).
+            # group_role: current_user_role(_source) are dropped from every
+            # group frame (VIEWER_SPECIFIC_GROUP_FIELDS), so skip the
+            # membership query that would compute them (#3029).
             group_data = GroupSerializer(
-                annotated, context={"request": self.request, "group_access": full_group_access},
+                annotated, context={
+                    "request": self.request, "group_access": full_group_access,
+                    "group_role": _NO_GROUP_ROLE,
+                },
             ).data
             parent_id = group.parent_id
 
@@ -821,7 +837,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             return Response({"detail": exc.reason, "code": exc.code}, status=status.HTTP_403_FORBIDDEN)
         return response
 
-    def _broadcast_group_updated(self, request, group_pk):
+    def _broadcast_group_updated(self, request, group_pk, *, for_response=False):
         """Schedule ``group.updated`` on commit; return the payload.
 
         Shared by ``_update_with_broadcast`` and the ``health-status`` action
@@ -831,9 +847,14 @@ class GroupViewSet(viewsets.ModelViewSet):
         # Full detail: the caller passed _require_group_admin, and the
         # payload goes to this group's own channel, whose subscribers are
         # its members (ancestor-or-self).
-        group_data = GroupSerializer(
-            annotated, context={"request": request, "group_access": full_group_access},
-        ).data
+        context = {"request": request, "group_access": full_group_access}
+        if not for_response:
+            # Broadcast only: current_user_role(_source) are dropped from the
+            # frame (VIEWER_SPECIFIC_GROUP_FIELDS), so skip their membership
+            # query (#3029). The health-status action returns this payload as
+            # its response, so it passes for_response=True and keeps them.
+            context["group_role"] = _NO_GROUP_ROLE
+        group_data = GroupSerializer(annotated, context=context).data
 
         def _broadcast_updated(gid=group_pk, data=group_data, aid=request.user.id):
             from .broadcast import broadcast_group_event
@@ -881,7 +902,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 group, change_model=GroupHealthChange, from_status=current,
                 to_status=status_value, user=request.user, note=note,
             )
-            group_data = self._broadcast_group_updated(request, group.pk)
+            group_data = self._broadcast_group_updated(request, group.pk, for_response=True)
         return Response(group_data)
 
     @extend_schema(

@@ -114,6 +114,10 @@ def group_role_resolver(user):
     Display only: it decides no access. Writes keep enforcing
     ``user_is_group_admin`` and ``user_has_group_access``.
     """
+    if user is None or not getattr(user, "is_authenticated", False):
+        # Absent input (#1075): no viewer holds no role, and an anonymous user
+        # cannot be filtered on, so answer None without a query.
+        return lambda group: (None, None)
     if _admin_bypass(user):
         return lambda group: ("site_admin", None)
     roles = dict(_access_memberships(user).values_list("group_id", "role"))
