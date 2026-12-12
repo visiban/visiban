@@ -8,6 +8,7 @@ from .views import (
     SwimlaneCustomFieldDefinitionViewSet, ComputedValueDefinitionViewSet,
     NotificationListView, NotificationMarkReadView, NotificationUnreadCountView,
     VersionView, JoinBoardView,
+    NeedsReassignmentListView, NeedsReassignmentAssignView,
 )
 
 # Use SimpleRouter (not DefaultRouter) for the parent router to avoid a
@@ -61,5 +62,7 @@ urlpatterns = [
     path("notifications/", NotificationListView.as_view()),
     path("notifications/mark-read/", NotificationMarkReadView.as_view()),
     path("notifications/unread-count/", NotificationUnreadCountView.as_view()),
+    path("needs-reassignment/", NeedsReassignmentListView.as_view()),
+    path("needs-reassignment/assign/", NeedsReassignmentAssignView.as_view()),
     path("version/", VersionView.as_view()),
 ]

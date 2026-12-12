@@ -1,0 +1,362 @@
+"""Needs reassignment queue (#3033): the rule, the endpoints and the digest."""
+
+import datetime
+
+from django.core import mail
+from django.core.management import call_command
+from django.db import connection
+from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from boards.models import (
+    Board,
+    BoardMembership,
+    Card,
+    CardActivity,
+    Column,
+    Notification,
+    Swimlane,
+)
+from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
+from boards.services.reassignment import (
+    REASON_NO_ACCESS,
+    REASON_VIEW_ONLY,
+    AccessSnapshot,
+    cards_needing_reassignment,
+)
+from boards.utils import _get_assignable_member_ids, _get_effective_member_ids
+from boards.views.reassignment import MAX_BULK_CARDS, administered_boards
+from groups.models import Group, GroupMembership
+
+URL = "/api/v1/needs-reassignment/"
+ASSIGN_URL = "/api/v1/needs-reassignment/assign/"
+R = BoardMembership.Role
+G = GroupMembership.Role
+
+
+def _user(name, **extra):
+    return User.objects.create_user(username=name, password="pass", **extra)
+
+
+def _board(name, owner, group=None):
+    board = Board.objects.create(name=name, owner=owner, group=group)
+    BoardMembership.objects.create(board=board, user=owner, role=R.ADMIN)
+    Column.objects.create(board=board, name="Todo", position=0)
+    Swimlane.objects.create(board=board, name="Lane", position=0)
+    return board
+
+
+def _card(board, title, assignee=None, **extra):
+    return Card.objects.create(
+        board=board, column=board.columns.first(), swimlane=board.swimlanes.first(),
+        title=title, created_by=board.owner, assignee=assignee,
+        position=Card.objects.filter(board=board).count(), **extra,
+    )
+
+
+def _loaded(*boards):
+    return list(
+        Board.objects.filter(pk__in=[b.pk for b in boards]).select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    )
+
+
+class ReassignmentRuleTests(TestCase):
+    """The service's ladder is the assignable ladder, case by case."""
+
+    def setUp(self):
+        self.owner = _user("owner")
+        self.parent = Group.objects.create(name="Parent", owner=self.owner)
+        self.child = Group.objects.create(name="Child", owner=self.owner, parent=self.parent)
+        self.board = _board("Board", self.owner, group=self.child)
+        self.people = {}
+        cases = {
+            "explicit_member": ("explicit", R.MEMBER),
+            "explicit_collab": ("explicit", R.COLLABORATOR),
+            "explicit_viewer": ("explicit", R.VIEWER),
+            "explicit_bogus": ("explicit", "bogus"),
+            "group_member": ("child", G.MEMBER),
+            "group_viewer": ("child", G.VIEWER),
+            "parent_admin": ("parent", G.ADMIN),
+            # Nearest ancestor wins: viewer on the child beats admin on the parent.
+            "near_viewer": ("child+parent", None),
+            # An explicit viewer row overrides a group admin role.
+            "viewer_over_group": ("viewer+child_admin", None),
+            "nobody": (None, None),
+        }
+        for name, (kind, role) in cases.items():
+            u = _user(name)
+            self.people[name] = u
+            if kind == "explicit":
+                BoardMembership.objects.create(board=self.board, user=u, role=role)
+            elif kind == "child":
+                GroupMembership.objects.create(group=self.child, user=u, role=role)
+            elif kind == "parent":
+                GroupMembership.objects.create(group=self.parent, user=u, role=role)
+            elif kind == "child+parent":
+                GroupMembership.objects.create(group=self.child, user=u, role=G.VIEWER)
+                GroupMembership.objects.create(group=self.parent, user=u, role=G.ADMIN)
+            elif kind == "viewer+child_admin":
+                BoardMembership.objects.create(board=self.board, user=u, role=R.VIEWER)
+                GroupMembership.objects.create(group=self.child, user=u, role=G.ADMIN)
+        self.people["site_admin"] = _user("site_admin", can_access_all_content=True)
+        self.people["owner"] = self.owner
+
+    def test_parity_with_assignable_and_effective_sets(self):
+        board = _loaded(self.board)[0]
+        snap = AccessSnapshot([board], user_ids={u.pk for u in self.people.values()})
+        assignable = _get_assignable_member_ids(self.board)
+        effective = _get_effective_member_ids(self.board)
+        for name, u in self.people.items():
+            reason = snap.reason(board.pk, u.pk)
+            with self.subTest(name=name):
+                self.assertEqual(reason is None, u.pk in assignable)
+                if reason is not None:
+                    expected = REASON_VIEW_ONLY if u.pk in effective else REASON_NO_ACCESS
+                    self.assertEqual(reason, expected)
+
+    def test_flags_and_reasons_on_cards(self):
+        for name, u in self.people.items():
+            _card(self.board, f"card {name}", assignee=u)
+        _card(self.board, "unassigned")
+        _card(self.board, "archived", assignee=self.people["nobody"],
+              archived_at=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
+        flagged = {
+            Card.objects.get(pk=f.card_id).title: f.reason
+            for f in cards_needing_reassignment(_loaded(self.board))
+        }
+        self.assertEqual(flagged, {
+            "card explicit_viewer": REASON_VIEW_ONLY,
+            "card explicit_bogus": REASON_NO_ACCESS,
+            "card group_viewer": REASON_VIEW_ONLY,
+            "card near_viewer": REASON_VIEW_ONLY,
+            "card viewer_over_group": REASON_VIEW_ONLY,
+            "card nobody": REASON_NO_ACCESS,
+        })
+
+    def test_absent_input_is_denied_not_skipped(self):
+        # AC5 / #1075: no resolvable access resolves to a reason, never to "assignable".
+        snap = AccessSnapshot(_loaded(self.board), user_ids=set())
+        self.assertEqual(snap.reason(self.board.pk, None), REASON_NO_ACCESS)
+        self.assertEqual(snap.reason(999999, self.owner.pk), REASON_NO_ACCESS)
+        self.assertEqual(snap.reason(self.board.pk, self.people["nobody"].pk), REASON_NO_ACCESS)
+        self.assertEqual(administered_boards(None), [])
+        self.assertEqual(cards_needing_reassignment([]), [])
+
+    def test_flag_clears_when_access_is_restored(self):
+        card = _card(self.board, "c", assignee=self.people["nobody"])
+        self.assertEqual([f.card_id for f in cards_needing_reassignment(_loaded(self.board))], [card.pk])
+        GroupMembership.objects.create(group=self.parent, user=self.people["nobody"], role=G.MEMBER)
+        self.assertEqual(cards_needing_reassignment(_loaded(self.board)), [])
+
+    def test_query_count_is_fixed_over_the_board_set(self):
+        def count(n):
+            boards = []
+            for i in range(n):
+                b = _board(f"b{n}-{i}", self.owner, group=self.child)
+                _card(b, "x", assignee=_user(f"gone{n}-{i}"))
+                _card(b, "y", assignee=self.people["group_viewer"])
+                boards.append(b)
+            loaded = _loaded(*boards)
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(len(cards_needing_reassignment(loaded)), 2 * n)
+            return len(ctx.captured_queries)
+
+        self.assertEqual(count(2), count(6))
+
+    def test_admin_ids_match_webhook_board_admins(self):
+        from webhooks.notices import board_admin_ids
+
+        snap = AccessSnapshot(_loaded(self.board))
+        self.assertEqual(snap.admin_ids(self.board.pk), set(board_admin_ids(self.board)))
+
+
+class QueueEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = _user("qadmin")
+        self.group = Group.objects.create(name="Eng", owner=self.admin)
+        self.sub = Group.objects.create(name="Infra", owner=self.admin, parent=self.group)
+        GroupMembership.objects.create(group=self.group, user=self.admin, role=G.ADMIN)
+        self.member = _user("qmember")
+        self.gone = _user("gone", email="gone@example.com")
+        self.viewer = _user("viewer")
+        self.board_a = _board("Alpha", self.admin, group=self.sub)
+        other_owner = _user("other")
+        # Admin of Eng, but an explicit member row on Beta beats the group role.
+        self.board_b = _board("Beta", other_owner, group=self.sub)
+        BoardMembership.objects.create(board=self.board_b, user=self.admin, role=R.MEMBER)
+        self.board_hidden = _board("Hidden", other_owner)
+        BoardMembership.objects.create(board=self.board_a, user=self.member, role=R.MEMBER)
+        BoardMembership.objects.create(board=self.board_a, user=self.viewer, role=R.VIEWER)
+        self.c1 = _card(self.board_a, "Gone card", assignee=self.gone)
+        self.c2 = _card(self.board_a, "Viewer card", assignee=self.viewer)
+        self.c_ok = _card(self.board_a, "Fine", assignee=self.member)
+        self.c_beta = _card(self.board_b, "Beta card", assignee=self.gone)
+        self.c_hidden = _card(self.board_hidden, "Hidden card", assignee=self.gone)
+
+    def _get(self, user, **params):
+        self.client.force_authenticate(user)
+        return self.client.get(URL, params)
+
+    def test_admin_sees_only_boards_they_administer(self):
+        res = self._get(self.admin)
+        self.assertEqual(res.status_code, 200)
+        rows = res.json()["results"]
+        self.assertEqual({r["card"]["title"] for r in rows}, {"Gone card", "Viewer card"})
+        self.assertEqual({r["reason"] for r in rows}, {"no_access", "view_only"})
+        self.assertEqual(res.json()["boards"], [{"id": self.board_a.pk, "name": "Alpha", "count": 2}])
+        self.assertEqual(res.json()["count"], 2)
+        for r in rows:
+            self.assertNotIn("email", r["assignee"])
+        self.assertNotIn(b"gone@example.com", res.content)
+        self.assertNotIn(b"Beta card", res.content)
+        self.assertNotIn(b"Hidden card", res.content)
+
+    def test_member_sees_an_empty_queue(self):
+        res = self._get(self.member)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["results"], [])
+
+    def test_board_filter_404_without_access_403_without_admin(self):
+        self.assertEqual(self._get(self.admin, board=self.board_hidden.pk).status_code, 404)
+        self.assertEqual(self._get(self.admin, board=999999).status_code, 404)
+        self.assertEqual(self._get(self.member, board=self.board_a.pk).status_code, 403)
+        res = self._get(self.admin, board=self.board_a.pk)
+        self.assertEqual(res.json()["count"], 2)
+        self.assertEqual(self._get(self.admin, board="x").status_code, 400)
+
+    def test_group_filter_narrows_never_widens(self):
+        self.assertEqual(self._get(self.admin, group=self.sub.pk).json()["count"], 2)
+        other = Group.objects.create(name="Other", owner=self.admin)
+        self.assertEqual(self._get(self.admin, group=other.pk).json()["count"], 0)
+
+    def test_anonymous_is_rejected(self):
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(URL).status_code, (401, 403))
+        self.assertIn(self.client.post(ASSIGN_URL, {}, format="json").status_code, (401, 403))
+
+    def _assign(self, user, card_ids, assignee_id):
+        self.client.force_authenticate(user)
+        return self.client.post(
+            ASSIGN_URL, {"card_ids": card_ids, "assignee_id": assignee_id}, format="json"
+        )
+
+    def test_bulk_assign_reports_per_card(self):
+        res = self._assign(
+            self.admin,
+            [self.c1.pk, self.c2.pk, self.c_ok.pk, self.c_beta.pk, self.c_hidden.pk, 999999],
+            self.member.pk,
+        )
+        self.assertEqual(res.status_code, 200)
+        codes = {r["card_id"]: (r["status"], r["code"]) for r in res.json()["results"]}
+        self.assertEqual(codes, {
+            self.c1.pk: ("assigned", None),
+            self.c2.pk: ("assigned", None),
+            self.c_ok.pk: ("skipped", "not_flagged"),
+            self.c_beta.pk: ("skipped", "forbidden"),
+            self.c_hidden.pk: ("skipped", "not_found"),
+            999999: ("skipped", "not_found"),
+        })
+        self.c1.refresh_from_db()
+        self.assertEqual(self.c1.assignee_id, self.member.pk)
+        self.assertEqual(self.c1.assigned_by_id, self.admin.pk)
+        act = CardActivity.objects.get(card=self.c1, event_type=CardActivity.EventType.ASSIGNEE_CHANGE)
+        self.assertEqual((act.actor_id, act.from_value, act.to_value), (self.admin.pk, "gone", "qmember"))
+        self.c_beta.refresh_from_db()
+        self.assertEqual(self.c_beta.assignee_id, self.gone.pk)
+        self.assertEqual(self._get(self.admin).json()["count"], 0)
+
+    def test_bulk_rejects_unassignable_target_and_unassigns(self):
+        res = self._assign(self.admin, [self.c1.pk], self.viewer.pk)
+        self.assertEqual(res.json()["results"][0]["code"], "not_assignable")
+        res = self._assign(self.admin, [self.c1.pk], None)
+        self.assertEqual(res.json()["results"][0]["status"], "assigned")
+        self.c1.refresh_from_db()
+        self.assertIsNone(self.c1.assignee_id)
+
+    def test_bulk_validation(self):
+        self.assertEqual(self._assign(self.admin, [], None).status_code, 400)
+        too_many = list(range(1, MAX_BULK_CARDS + 2))
+        self.assertEqual(self._assign(self.admin, too_many, None).status_code, 400)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post(ASSIGN_URL, {"card_ids": [self.c1.pk]}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(ASSIGN_URL, [1], format="json").status_code, 400)
+        self.assertEqual(self._assign(self.admin, ["x"], None).status_code, 400)
+
+
+@override_settings(FRONTEND_URL="https://visiban.test")
+class DigestCommandTests(TestCase):
+    def setUp(self):
+        self.admin = _user("dadmin", email="dadmin@example.com", email_notif_card_assigned=True)
+        self.quiet_admin = _user("quiet", email="quiet@example.com")
+        self.gone = _user("dgone", email="dgone@example.com", email_notif_card_assigned=True)
+        self.board = _board("Ops", self.admin)
+        BoardMembership.objects.create(board=self.board, user=self.quiet_admin, role=R.ADMIN)
+        self.cards = [_card(self.board, f"Task {i}", assignee=self.gone) for i in range(25)]
+
+    def _bell(self):
+        return {
+            n.recipient_id: n for n in Notification.objects.filter(
+                action_type=Notification.ActionType.NEEDS_REASSIGNMENT
+            )
+        }
+
+    def test_one_bell_row_per_admin_count_only_upserted_then_cleared(self):
+        call_command("notify_needs_reassignment", "--no-email")
+        bell = self._bell()
+        self.assertEqual(set(bell), {self.admin.pk, self.quiet_admin.pk})
+        self.assertEqual(bell[self.admin.pk].verb, "25 cards need reassignment")
+        self.assertIsNone(bell[self.admin.pk].card_id)
+        self.assertNotIn("Task", bell[self.admin.pk].verb)
+        self.assertNotIn(self.gone.pk, bell)
+        Notification.objects.filter(pk=bell[self.admin.pk].pk).update(read=True)
+
+        Card.objects.filter(pk__in=[c.pk for c in self.cards[1:]]).update(assignee=None)
+        call_command("notify_needs_reassignment", "--no-email")
+        again = self._bell()
+        self.assertEqual(again[self.admin.pk].pk, bell[self.admin.pk].pk)
+        self.assertEqual(again[self.admin.pk].verb, "1 card needs reassignment")
+        self.assertFalse(again[self.admin.pk].read)
+
+        # Demoted admin loses the notice; an empty queue clears the rest.
+        BoardMembership.objects.filter(board=self.board, user=self.quiet_admin).update(role=R.MEMBER)
+        call_command("notify_needs_reassignment", "--no-email")
+        self.assertEqual(set(self._bell()), {self.admin.pk})
+        Card.objects.filter(pk=self.cards[0].pk).update(assignee=None)
+        call_command("notify_needs_reassignment", "--no-email")
+        self.assertEqual(self._bell(), {})
+
+    def test_digest_is_one_email_per_opted_in_admin_with_cap(self):
+        call_command("notify_needs_reassignment")
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(msg.to, ["dadmin@example.com"])
+        self.assertIn("Ops (25)", msg.body)
+        self.assertEqual(msg.body.count("  - Task"), 20)
+        self.assertIn("and 5 more: https://visiban.test/needs-reassignment?board=", msg.body)
+        self.assertNotIn("dgone", msg.body)
+
+    def test_ex_assignee_without_access_gets_nothing(self):
+        # AC4: the flagged (no_access) assignee receives no notice of any kind,
+        # and an older card notification no longer surfaces in their inbox.
+        Notification.objects.create(
+            recipient=self.gone, action_type=Notification.ActionType.ASSIGNED,
+            verb="You were assigned", card=self.cards[0], board=self.board,
+        )
+        call_command("notify_needs_reassignment")
+        Card.objects.filter(pk=self.cards[0].pk).update(due_date=datetime.date.today())
+        self.gone.notif_due_soon = True
+        self.gone.save(update_fields=["notif_due_soon"])
+        call_command("notify_due_soon")
+        self.assertFalse(
+            Notification.objects.filter(recipient=self.gone).exclude(
+                action_type=Notification.ActionType.ASSIGNED
+            ).exists()
+        )
+        self.assertTrue(all("dgone@example.com" not in m.to for m in mail.outbox))
+        client = APIClient()
+        client.force_authenticate(self.gone)
+        self.assertEqual(client.get("/api/v1/notifications/").json(), [])
+        self.assertEqual(client.get(URL).json()["results"], [])

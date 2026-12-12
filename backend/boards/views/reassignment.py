@@ -1,0 +1,342 @@
+"""Needs reassignment queue (#3033): list and bulk-assign flagged cards.
+
+``GET  /api/v1/needs-reassignment/?board=&group=&page=`` lists open cards whose
+assignee is no longer assignable on the card's board, across every board the
+caller administers.
+
+``POST /api/v1/needs-reassignment/assign/`` reassigns (or unassigns) up to
+``MAX_BULK_CARDS`` of them, with a per-card result.
+
+The flag is derived at read time by ``boards.services.reassignment``; single
+Reassign and Unassign go through the existing card PATCH (``assignee_id``),
+which already records activity, notifies and broadcasts.
+
+Authorization is per board on the caller's **current** role from
+``get_board_roles``: only ``admin`` and ``site_admin`` boards are in scope. The
+``group`` filter narrows that set and never widens it, so a group admin sees
+only boards where their effective board role is admin (an explicit lower row
+on a subtree board removes it).
+"""
+
+from django.db import transaction
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accounts.models import User
+from accounts.permissions import TokenHasScope
+from accounts.serializers import BoardUserSerializer
+from visiban.permissions import (
+    MustNotHavePendingPasswordChange,
+    MustNotHavePendingUsernameChange,
+)
+from visiban.request_shape import coerce_int_id, require_json_object
+
+from ..models import Board, BoardMembership, Card
+from ..permissions import (
+    GROUP_ANCESTOR_SELECT_RELATED,
+    SITE_ADMIN,
+    get_board_roles,
+)
+from ..services import cards as card_services
+from ..services.errors import CardNotFound
+from ..services.reassignment import (
+    AccessSnapshot,
+    cards_needing_reassignment,
+)
+from ._helpers import _refetched_card_data, board_access_q
+
+PAGE_SIZE = 50
+MAX_BULK_CARDS = 100
+_ADMIN_ROLES = (BoardMembership.Role.ADMIN, SITE_ADMIN)
+
+_PERMISSIONS = [
+    IsAuthenticated,
+    MustNotHavePendingPasswordChange,
+    MustNotHavePendingUsernameChange,
+    TokenHasScope,
+]
+
+
+def _optional_int(request, name):
+    raw = request.query_params.get(name)
+    if raw in (None, ""):
+        return None
+    return coerce_int_id(raw, name)
+
+
+def administered_boards(user, *, board_id=None, group_id=None):
+    """Boards on which *user*'s current role is admin or site admin.
+
+    ``board_id``: a board the caller cannot access is a 404 (Rule 7, no
+    existence oracle); one they can see but do not administer is a 403.
+    ``group_id`` keeps only boards in that group's subtree, read from the
+    ancestor chain already loaded for the role walk (no extra query). A group
+    the caller cannot see simply matches nothing.
+
+    Absent-input guard (#1075): an anonymous or missing user administers
+    nothing.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+    qs = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    if not user.can_access_all_content:
+        qs = qs.filter(board_access_q(user))
+    if board_id is not None:
+        qs = qs.filter(pk=board_id)
+    boards = list(qs.distinct())
+    roles = get_board_roles(user, boards)
+    if board_id is not None:
+        if not boards or roles.get(board_id) is None:
+            raise NotFound()
+        if roles[board_id] not in _ADMIN_ROLES:
+            raise PermissionDenied("Only board admins can see cards that need reassignment.")
+    administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
+    if group_id is not None:
+        from ..permissions import _group_ancestor_ids
+
+        administered = [b for b in administered if group_id in _group_ancestor_ids(b)]
+    return administered
+
+
+class NeedsReassignmentRowSerializer(serializers.Serializer):
+    """One flagged card. Same assignee fields the card itself exposes; no email."""
+
+    card = inline_serializer(
+        "NeedsReassignmentCard", {"id": serializers.IntegerField(), "title": serializers.CharField()}
+    )
+    board = inline_serializer(
+        "NeedsReassignmentBoard", {"id": serializers.IntegerField(), "name": serializers.CharField()}
+    )
+    assignee = BoardUserSerializer()
+    reason = serializers.ChoiceField(choices=["no_access", "view_only"])
+
+
+class NeedsReassignmentListView(APIView):
+    """GET /api/v1/needs-reassignment/"""
+
+    permission_classes = _PERMISSIONS
+
+    @extend_schema(
+        summary="List cards whose assignee is no longer assignable",
+        responses=inline_serializer(
+            "NeedsReassignmentPage",
+            {
+                "count": serializers.IntegerField(),
+                "page": serializers.IntegerField(),
+                "page_size": serializers.IntegerField(),
+                "results": NeedsReassignmentRowSerializer(many=True),
+                "boards": inline_serializer(
+                    "NeedsReassignmentBoardCount",
+                    {
+                        "id": serializers.IntegerField(),
+                        "name": serializers.CharField(),
+                        "count": serializers.IntegerField(),
+                    },
+                    many=True,
+                ),
+            },
+        ),
+    )
+    def get(self, request):
+        board_id = _optional_int(request, "board")
+        group_id = _optional_int(request, "group")
+        page = _optional_int(request, "page") or 1
+        if page < 1:
+            raise ValidationError({"page": "Must be 1 or more."})
+
+        # Facet counts are over the group scope, not the board filter, so the
+        # chips keep their counts when one is selected.
+        scope = administered_boards(request.user, group_id=group_id)
+        if board_id is not None:
+            # Raises 404/403 for a board outside the caller's reach.
+            administered_boards(request.user, board_id=board_id)
+        by_id = {b.pk: b for b in scope}
+        flagged = cards_needing_reassignment(scope)
+
+        counts = {}
+        for row in flagged:
+            counts[row.board_id] = counts.get(row.board_id, 0) + 1
+        facet = [
+            {"id": pk, "name": by_id[pk].name, "count": n}
+            for pk, n in sorted(counts.items(), key=lambda kv: by_id[kv[0]].name.lower())
+        ]
+        if board_id is not None:
+            flagged = [r for r in flagged if r.board_id == board_id]
+
+        start = (page - 1) * PAGE_SIZE
+        window = flagged[start:start + PAGE_SIZE]
+        titles = dict(
+            Card.objects.filter(pk__in=[r.card_id for r in window]).values_list("pk", "title")
+        )
+        users = User.objects.in_bulk({r.assignee_id for r in window})
+        results = [
+            {
+                "card": {"id": r.card_id, "title": titles.get(r.card_id, "")},
+                "board": {"id": r.board_id, "name": by_id[r.board_id].name},
+                "assignee": BoardUserSerializer(users[r.assignee_id]).data,
+                "reason": r.reason,
+            }
+            for r in window
+            if r.assignee_id in users
+        ]
+        return Response(
+            {
+                "count": len(flagged),
+                "page": page,
+                "page_size": PAGE_SIZE,
+                "results": results,
+                "boards": facet,
+            }
+        )
+
+
+class NeedsReassignmentAssignView(APIView):
+    """POST /api/v1/needs-reassignment/assign/ -- per-card partial result."""
+
+    permission_classes = _PERMISSIONS
+
+    @extend_schema(
+        summary="Reassign or unassign flagged cards in bulk",
+        request=inline_serializer(
+            "NeedsReassignmentAssignRequest",
+            {
+                "card_ids": serializers.ListField(child=serializers.IntegerField(), max_length=MAX_BULK_CARDS),
+                "assignee_id": serializers.IntegerField(allow_null=True),
+            },
+        ),
+        responses=inline_serializer(
+            "NeedsReassignmentAssignResult",
+            {
+                "results": inline_serializer(
+                    "NeedsReassignmentAssignRow",
+                    {
+                        "card_id": serializers.IntegerField(),
+                        "status": serializers.ChoiceField(choices=["assigned", "skipped"]),
+                        "code": serializers.CharField(allow_null=True),
+                    },
+                    many=True,
+                )
+            },
+        ),
+    )
+    def post(self, request):
+        body = require_json_object(request)
+        raw_ids = body.get("card_ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            raise ValidationError({"card_ids": "A non-empty list of card ids is required."})
+        if len(raw_ids) > MAX_BULK_CARDS:
+            raise ValidationError({"card_ids": f"At most {MAX_BULK_CARDS} cards per request."})
+        card_ids = list(dict.fromkeys(coerce_int_id(v, "card_ids") for v in raw_ids))
+        if "assignee_id" not in body:
+            raise ValidationError({"assignee_id": "Required; null unassigns."})
+        assignee_id = body["assignee_id"]
+        if assignee_id is not None:
+            assignee_id = coerce_int_id(assignee_id, "assignee_id")
+        return Response({"results": bulk_assign(request, card_ids, assignee_id)}, status=status.HTTP_200_OK)
+
+
+def bulk_assign(request, card_ids, assignee_id):
+    """Apply one assignee to each card that is still flagged; report per card.
+
+    Per card, never all-or-nothing on a mixed set:
+
+    * ``not_found`` -- no such open card, or a board the caller cannot see.
+    * ``forbidden`` -- a board the caller can see but does not administer.
+    * ``not_assignable`` -- the new assignee is not assignable on that board.
+    * ``not_flagged`` -- compare-and-set: under the card lock, the card's
+      assignee is no longer the one that was flagged (someone reassigned it,
+      or access came back), so this request does not overwrite that.
+
+    Each change goes through ``update_card``: one ``assignee_change`` activity
+    per card with the actor, the new assignee's notification, and
+    ``card.updated`` recorded on commit.
+    """
+    user = request.user
+    cards = {
+        c.pk: c
+        for c in Card.objects.filter(pk__in=card_ids, archived_at__isnull=True).only("pk", "board_id")
+    }
+    board_ids = {c.board_id for c in cards.values()}
+    boards = list(
+        Board.objects.filter(pk__in=board_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    )
+    roles = get_board_roles(user, boards)
+    administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
+    by_id = {b.pk: b for b in boards}
+    flagged = {
+        f.card_id: f
+        for f in cards_needing_reassignment(
+            administered, card_ids=[pk for pk, c in cards.items() if c.board_id in {b.pk for b in administered}]
+        )
+    }
+    snapshot = (
+        AccessSnapshot(administered, user_ids={assignee_id})
+        if assignee_id is not None and administered
+        else None
+    )
+
+    results = []
+    for card_id in card_ids:
+        card = cards.get(card_id)
+        role = roles.get(card.board_id) if card else None
+        if card is None or role is None:
+            results.append({"card_id": card_id, "status": "skipped", "code": "not_found"})
+            continue
+        if role not in _ADMIN_ROLES:
+            results.append({"card_id": card_id, "status": "skipped", "code": "forbidden"})
+            continue
+        if snapshot is not None and snapshot.reason(card.board_id, assignee_id) is not None:
+            results.append({"card_id": card_id, "status": "skipped", "code": "not_assignable"})
+            continue
+        hint = flagged.get(card_id)
+        if hint is None:
+            results.append({"card_id": card_id, "status": "skipped", "code": "not_flagged"})
+            continue
+        code = _assign_one(request, by_id[card.board_id], role, card_id, hint.assignee_id, assignee_id)
+        results.append(
+            {"card_id": card_id, "status": "assigned" if code is None else "skipped", "code": code}
+        )
+    return results
+
+
+def _assign_one(request, board, role, card_id, flagged_assignee_id, assignee_id):
+    """Compare-and-set one card under its lock; ``None`` on success, else a code."""
+    with transaction.atomic():
+        # Board FOR SHARE, then the card: the order update_card and the
+        # container deletes take, so this outer lock cannot invert it.
+        if not card_services.lock_board_for_card_write(board.pk):
+            return "not_found"
+        card_services.lock_card_for_write(card_id)
+        card = (
+            Card.objects.select_related("assignee", "board")
+            .filter(pk=card_id, board_id=board.pk, archived_at__isnull=True)
+            .first()
+        )
+        if card is None:
+            return "not_found"
+        if card.assignee_id != flagged_assignee_id:
+            return "not_flagged"
+
+        def apply():
+            card.assignee_id = assignee_id
+            # Setting the attname drops the cached old assignee instance, so
+            # update_card's activity row resolves the new one.
+            card.save(update_fields=["assignee", "updated_at"])
+
+        try:
+            card_services.update_card(
+                actor=request.user,
+                board=board,
+                role=role,
+                card=card,
+                submitted={"assignee_id": assignee_id},
+                apply=apply,
+                render=lambda c: _refetched_card_data(c, request, board),
+            )
+        except CardNotFound:
+            return "not_found"
+    return None

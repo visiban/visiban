@@ -1,0 +1,178 @@
+"""Cards whose assignee is no longer assignable on the card's board (#3033).
+
+The one rule behind the "Needs reassignment" queue, its bulk action and its
+daily digest and bell notice.
+
+The flag is **derived from current state every time it is read**; nothing is
+stored on ``cards`` (owner decision, 2026-12-12). Access can come back by paths
+no move touches (a direct membership, another group, a role change,
+``can_access_all_content``), so a stored flag would go stale; deriving it means
+it clears the moment access is restored or the card is reassigned.
+
+"Assignable" is the ladder of ``boards.utils._get_assignable_member_ids``: an
+explicit ``BoardMembership`` row decides alone (a viewer or out-of-enum row is
+not assignable even if a group would grant more), the board owner and
+``can_access_all_content`` accounts are always assignable, and a user with no
+explicit row is judged by the nearest ancestor group's role. That helper costs
+two to three queries per board; this module resolves any number of boards in a
+**fixed four queries** (``AccessSnapshot`` plus the card scan), because the
+queue and the digest run over every board a viewer administers. A parity test
+pins the two against each other (``test_reassignment_3033.py``).
+
+Two reasons are reported (owner decision on architect review B):
+
+* ``no_access`` -- the assignee has no role on the board at all. They cannot
+  see the card, so nothing about it may reach them (AC4).
+* ``view_only`` -- the assignee is a viewer. They can still read the card but a
+  viewer may not own work, so the card still needs a new assignee.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+REASON_NO_ACCESS = "no_access"
+REASON_VIEW_ONLY = "view_only"
+REASONS = (REASON_NO_ACCESS, REASON_VIEW_ONLY)
+
+
+@dataclass(frozen=True)
+class FlaggedCard:
+    card_id: int
+    board_id: int
+    assignee_id: int
+    reason: str
+
+
+class AccessSnapshot:
+    """Every role fact the reassignment rule needs for *boards*, in three queries.
+
+    *boards* must be loaded with ``GROUP_ANCESTOR_SELECT_RELATED`` so the
+    ancestor walk costs no query. *user_ids* narrows the membership reads to the
+    people being judged (the assignees, or a proposed new assignee); ``None``
+    loads every membership on those boards, which the digest needs to find each
+    board's admins.
+    """
+
+    def __init__(self, boards, user_ids=None):
+        from accounts.models import User
+        from boards.models import BoardMembership
+        from boards.permissions import _group_ancestor_ids
+        from groups.models import GroupMembership
+
+        self.boards = {b.pk: b for b in boards}
+        self.ancestors = {pk: _group_ancestor_ids(b) for pk, b in self.boards.items()}
+        user_filter = {} if user_ids is None else {"user_id__in": list(user_ids)}
+
+        self.site_admin_ids = set(
+            User.objects.filter(can_access_all_content=True).values_list("pk", flat=True)
+        )
+        self.explicit = {}  # board_id -> {user_id: role}
+        if self.boards:
+            for board_id, user_id, role in BoardMembership.objects.filter(
+                board_id__in=list(self.boards), **user_filter
+            ).values_list("board_id", "user_id", "role"):
+                self.explicit.setdefault(board_id, {})[user_id] = role
+        group_ids = {gid for ids in self.ancestors.values() for gid in ids}
+        self.group_roles = {}  # group_id -> {user_id: role}
+        if group_ids:
+            for group_id, user_id, role in GroupMembership.objects.filter(
+                group_id__in=group_ids, **user_filter
+            ).values_list("group_id", "user_id", "role"):
+                self.group_roles.setdefault(group_id, {})[user_id] = role
+        self._board_roles = BoardMembership.Role.values
+        self._group_role_values = GroupMembership.Role.values
+        self._viewer = BoardMembership.Role.VIEWER
+
+    def _inherited_role(self, board_id, user_id):
+        # Nearest ancestor wins; an out-of-enum group role is skipped, as in
+        # boards.utils._group_inherited_roles.
+        for gid in self.ancestors.get(board_id, ()):
+            role = self.group_roles.get(gid, {}).get(user_id)
+            if role is not None and role in self._group_role_values:
+                return role
+        return None
+
+    def reason(self, board_id, user_id):
+        """``None`` when *user_id* is assignable on the board, else the reason.
+
+        Absent-input guard (#1075, AC5): an unknown board or a missing user
+        resolves to ``no_access`` -- denied, never skipped as assignable.
+        """
+        board = self.boards.get(board_id)
+        if board is None or user_id is None:
+            return REASON_NO_ACCESS
+        if user_id == board.owner_id or user_id in self.site_admin_ids:
+            return None
+        explicit = self.explicit.get(board_id, {})
+        if user_id in explicit:
+            role = explicit[user_id]
+            if role not in self._board_roles:
+                return REASON_NO_ACCESS
+            return REASON_VIEW_ONLY if role == self._viewer else None
+        role = self._inherited_role(board_id, user_id)
+        if role is None:
+            return REASON_NO_ACCESS
+        return REASON_VIEW_ONLY if role == self._viewer else None
+
+    def admin_ids(self, board_id):
+        """Accounts whose own role on the board is admin (owner, explicit, inherited).
+
+        Same audience as ``webhooks.notices.board_admin_ids``: accounts that see
+        every board only through ``can_access_all_content`` are not told about
+        every board on the instance. Requires a snapshot built with
+        ``user_ids=None``. Inactive accounts are filtered by the caller.
+        """
+        from boards.models import BoardMembership
+
+        board = self.boards.get(board_id)
+        if board is None:
+            return set()
+        admin = BoardMembership.Role.ADMIN
+        explicit = self.explicit.get(board_id, {})
+        ids = {uid for uid, role in explicit.items() if role == admin}
+        if board.owner_id is not None:
+            ids.add(board.owner_id)
+        candidates = {
+            uid
+            for gid in self.ancestors.get(board_id, ())
+            for uid in self.group_roles.get(gid, {})
+        }
+        ids.update(
+            uid for uid in candidates
+            if uid not in explicit and self._inherited_role(board_id, uid) == admin
+        )
+        return ids
+
+
+def cards_needing_reassignment(boards, *, card_ids=None):
+    """Return ``[FlaggedCard]`` for open cards on *boards* whose assignee is not assignable.
+
+    Fixed query count over the whole board set: one card scan plus the three
+    ``AccessSnapshot`` reads, however many boards, cards or distinct assignees.
+    *card_ids* narrows the scan (the bulk action re-derives the flag for just
+    the cards it was asked to change). Ordered by board, then card id, so a
+    paginated queue is stable.
+    """
+    from boards.models import Card
+
+    boards = list(boards)
+    if not boards:
+        return []
+    qs = Card.objects.filter(
+        board_id__in=[b.pk for b in boards],
+        archived_at__isnull=True,
+        assignee_id__isnull=False,
+    )
+    if card_ids is not None:
+        qs = qs.filter(pk__in=list(card_ids))
+    rows = list(qs.order_by("board_id", "pk").values_list("pk", "board_id", "assignee_id"))
+    if not rows:
+        return []
+    snapshot = AccessSnapshot(boards, user_ids={a for _, _, a in rows})
+    flagged = []
+    for card_id, board_id, assignee_id in rows:
+        reason = snapshot.reason(board_id, assignee_id)
+        if reason is not None:
+            flagged.append(FlaggedCard(card_id, board_id, assignee_id, reason))
+    return flagged
