@@ -713,8 +713,6 @@ Under A, the `card-archiving.md` sentence would instead read: "Comments, attachm
 
 ---
 
-<a id="group-membership-board-frames"></a>
-
 ## Registry retention and release image tags
 
 **Status:** Accepted. Tracking: #1074, #1190, #1196, #1409, #1541; open follow-ups #1541, #1650, #1651.
@@ -761,9 +759,11 @@ Settings and operation are in [Demo data](../administration/demo-data.md#hosted-
 
 ---
 
+<a id="group-membership-board-frames"></a>
+
 ## Board-channel frames for a group join or group role change
 
-**Status:** Proposed, owner decision pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Proposed, implemented as recommended (option B), owner sign-off pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** removing a user from a group sends `member.removed` on the board channel of every board where they lost access. Joining a group, or a role change on one, sends nothing on the board channel, only on the group channel. Should a join and a role change also reach the board channel, or is that a documented limitation?
 
@@ -837,11 +837,13 @@ Why:
 - **B:** a docs-only MR with the text below in `docs/api/websockets.md`. No changelog fragment. The race and N+1 fix above is #2624, a separate runtime change; the same-class cases are #2625. Then close #1743.
 - **C:** an `architect` pass first (the "before" role read, the cap, the event name), then one implementation MR with: the emit in the join, registration, role change and ownership transfer paths, after commit (pending check: the enterprise repository's SCIM or directory-sync code may write group memberships too, and it is not checked out here, so its writers need the same emit); the new name in the `boards/broadcast.py` registry and `MODERATOR_BEARING_EVENTS`; a handler in `BoardView.tsx` that reuses the upsert and self-role code; the row in `websockets.md` § Member events, and `:513`, `:719` updated; tests for a join, a promotion, a demotion, a change that leaves the effective role unchanged (a nearer group, a direct membership), the subscriber filter, and the cap; an `added` fragment in `changelog.d/`. Gates: `architect`, `broadcast-check`, `perf-check`, `security-review`, `regression-check`, `api-docs`.
 
-**Docs text pending the ruling (option B).** Not published; it states as decided what is today only undecided. For `docs/api/websockets.md` § Member events, after the table:
+**Docs text for option B.** Published on `feat/1743-broadcast-decide-whether-group-join-and-` (see the 2026-12-12 note below) in place of the "Open for the owner" note, with "This is by decision" written as "This is intentional" while sign-off is pending, the links made relative to `docs/api/websockets.md`, and one sentence added on the share-link frames a demotion can still send. For `docs/api/websockets.md` § Member events, after the table:
 
 > **Watch out:** a change to a user's **group** membership sends no `member.*` frame on the board channel except removal. Joining a group, by invite link or at registration, a role change on a group, and a group ownership transfer are sent only on the [group channel](../api/websockets.md#group-channel-since-11). Every board in that group and its subgroups lists the user, with a role taken from the nearest group they belong to, but no `member.added` or `member.updated` frame announces it. Until a client re-reads `GET /api/v1/boards/{id}/full/`, its roster lacks a user who joined, or shows their old role. A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role at once and the socket applies it within the [access re-check](../api/websockets.md#access-re-check-and-eviction) window. The Visiban web app re-reads on reconnect, on tab focus and on **Refresh board** (see [Missed frames](../api/websockets.md#missed-frames)). This is by decision (#1743; see [Technology Decisions](#group-membership-board-frames)): it is not a security gap, because access is re-checked within about 7 seconds; sending these frames would add a per-board fan-out on every group join; and no one has reported a stale roster. The payload shape is a secondary consideration: `member.added` and `member.updated` carry a board membership row with a numeric `id`, and a group-inherited member has no such row.
 
 And in `:513` and `:719`, the list of changes that publish no board-channel frame becomes "joining a group, a group-membership role change or ownership transfer, a board moved to another group, or a change to the user's all-content access".
+
+**2026-12-12:** implemented as recommended on branch `feat/1743-broadcast-decide-whether-group-join-and-`; owner sign-off pending in #1743. Option B, docs only: the text above replaces the "Open for the owner" note in `docs/api/websockets.md` § Member events, both lists of changes that publish no board-channel frame (in the `is_moderator` note and in [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction)) now name joining a group and an ownership transfer, and the group channel's `member.added` and `member.updated` rows point to that note. No runtime code changed and no changelog fragment was added, as planned under B. Status stays Proposed until the owner rules; on sign-off, change it to Accepted and write "This is by decision" for "This is intentional" in that note. If the owner chooses C or A instead, that note is the text to replace. This branch also moved this record's `group-membership-board-frames` anchor, which had landed above "Registry retention and release image tags", to this heading.
 
 ---
 
