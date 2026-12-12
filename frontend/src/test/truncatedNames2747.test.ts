@@ -74,6 +74,7 @@ const ALLOWED: Record<string, number> = {
   'components/Card/MultiSelectChips.tsx': 1, // `fullText` is the full form
   'components/Common/CheckboxDropdown.tsx': 1, // opening lists the picked options
   'components/Common/HealthStatusControl.tsx': 1, // opens the popover, which wraps
+  'components/Common/HealthStatusPopover.tsx': 1, // inherited source note clamps to three lines; its "Show more" toggle reaches the full text on touch (#3053)
   'components/Group/InviteLinkPanel.tsx': 2, // link URL, copy button
   'pages/AdminPage.tsx': 1, // link URL, copy button
   'pages/Dashboard.tsx': 1, // board row description (#3024): one line for a fine pointer, unclamped while the row has keyboard focus; touch wraps

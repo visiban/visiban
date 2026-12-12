@@ -123,6 +123,7 @@ from boards.services.notifications import quoted_card_verb
 from boards.models import (
     Board,
     BoardHealthChange,
+    SwimlaneHealthChange,
     BoardMembership,
     Card,
     CardActivity,
@@ -1366,6 +1367,31 @@ class Command(BaseCommand):
             health_status=status, health_status_changed_at=changed_at,
             health_status_changed_by=admin, health_status_note=note,
         )
+        self._seed_demo_lane_health(board, admin, anchor, structure.get("lane_health", {}))
+
+    @staticmethod
+    def _seed_demo_lane_health(board, admin, anchor, spec):
+        """Lane health history for the demo (#3052).
+
+        ``spec`` is the structure's ``lane_health``: ``{lane name: [(from, to,
+        days before the anchor, note), ...]}``, oldest first, the last row the
+        pin. A board whose structure defines none gets no lane history, so one
+        board's domain text never lands on another's lanes. Written directly,
+        not through the importer: history is never imported or exported
+        (attribution must not be forgeable).
+        """
+        for lane in board.swimlanes.filter(name__in=list(spec)):
+            rows = spec[lane.name]
+            for from_status, to_status, days, note in rows:
+                SwimlaneHealthChange.objects.create(
+                    swimlane=lane, from_status=from_status, to_status=to_status, changed_by=admin,
+                    changed_at=anchor - datetime.timedelta(days=days), note=note,
+                )
+            _, status, days, note = rows[-1]
+            Swimlane.objects.filter(pk=lane.pk).update(
+                health_status=status, health_status_changed_at=anchor - datetime.timedelta(days=days),
+                health_status_changed_by=admin, health_status_note=note,
+            )
 
     @staticmethod
     def _add_demo_site_entry_requirements(board, spec, columns_by_name):

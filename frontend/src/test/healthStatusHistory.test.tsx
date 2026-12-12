@@ -10,12 +10,19 @@ import type { BoardUser, HealthHistory, HealthStatus, HealthStatusSource } from 
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 import client from '../api/client'
+import { useAnchoredPlacement } from '../hooks/useAnchoredPlacement'
 import { getBoardHealthHistory, setBoardHealthStatus } from '../api/boards'
 import { getGroupHealthHistory, setGroupHealthStatus } from '../api/groups'
 
 const NOW = new Date('2026-11-14T12:00:00Z')
 const PRIYA: BoardUser = { id: 3, username: 'priya', display_name: 'Priya', avatar_url: '' }
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000).toISOString()
+
+// Wraps the real hook so a test can read the deps the popover passes (#3053).
+vi.mock('../hooks/useAnchoredPlacement', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useAnchoredPlacement')>()
+  return { ...actual, useAnchoredPlacement: vi.fn(actual.useAnchoredPlacement) }
+})
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
 afterEach(() => { vi.useRealTimers() })
@@ -29,7 +36,7 @@ function renderControl(props: Partial<React.ComponentProps<typeof HealthStatusCo
   const onSave = props.onSave ?? vi.fn().mockResolvedValue({ effective_health_status: 'at_risk' })
   const onConfirm = props.onConfirm ?? vi.fn().mockResolvedValue({})
   const fetchHistory = props.fetchHistory ?? vi.fn<() => Promise<HealthHistory>>().mockResolvedValue({ results: [], has_more: false })
-  render(
+  const tree = (p: typeof props) => (
     <InstanceFlagsContext.Provider value={DEFAULT_INSTANCE_FLAGS}>
       <HealthStatusControl
         entityKind="group"
@@ -37,14 +44,16 @@ function renderControl(props: Partial<React.ComponentProps<typeof HealthStatusCo
         parentName="Eng"
         canEdit
         {...own('at_risk')}
-        {...props}
+        {...p}
         onSave={onSave}
         onConfirm={onConfirm}
         fetchHistory={fetchHistory}
       />
-    </InstanceFlagsContext.Provider>,
+    </InstanceFlagsContext.Provider>
   )
-  return { onSave, onConfirm, fetchHistory }
+  const view = render(tree(props))
+  const rerenderWith = (p: typeof props) => view.rerender(tree(p))
+  return { onSave, onConfirm, fetchHistory, rerenderWith }
 }
 
 const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -114,6 +123,9 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     const note = within(dialog).getByRole('textbox', { name: 'Note (optional)' })
     expect(note).toHaveValue('')
     expect(within(dialog).getByText('0/280')).toBeInTheDocument()
+    // Groups (and boards) keep the tooltip wording; only lanes say "here" (#3053).
+    expect(within(dialog).getByText(/Shown in the tooltip and history\./)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Shown here and in the history/)).toBeNull()
     await user.type(note, 'a{Shift>}{Enter}{/Shift}b')
     expect(note).toHaveValue('ab')
     await user.click(note)
@@ -192,6 +204,98 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     const dialog = await openDialog(user)
     expect(within(dialog).getByText('Eng set this 2d ago (Priya).')).toBeInTheDocument()
     expect(within(dialog).getByTestId('health-source-note')).toHaveTextContent('vendor slip')
+  })
+
+  describe('source note clamp is measured (#3053)', () => {
+    let scrollH = 0
+    let clientH = 0
+    const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => scrollH })
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => clientH })
+    })
+    afterEach(() => {
+      if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight
+      if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight
+    })
+    const withNote = (note: string) => ({
+      health_status: null, effective_health_status: 'at_risk' as const,
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note },
+      health_status_changed_at: null, health_status_changed_by: null,
+    })
+
+    it('an overflowing note is clamped and reveals with Show more', async () => {
+      scrollH = 60; clientH = 36
+      const user = userEvent.setup()
+      const long = 'Vendor slipped the API delivery again. '.repeat(6).trim()
+      renderControl(withNote(long))
+      const dialog = await openDialog(user)
+      const note = within(dialog).getByTestId('health-source-note')
+      expect(note).toHaveClass('line-clamp-3')
+      expect(note).toHaveAttribute('title', long)
+      const more = within(dialog).getByRole('button', { name: 'Show more' })
+      expect(more).toHaveAttribute('aria-expanded', 'false')
+      await user.click(more)
+      expect(note).not.toHaveClass('line-clamp-3')
+      // Expanded: the toggle stays so the user can collapse.
+      expect(within(dialog).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('a note that fits has no toggle, however many characters', async () => {
+      scrollH = 36; clientH = 36
+      const user = userEvent.setup()
+      renderControl(withNote('x'.repeat(130)))
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+    })
+
+    it('a short note that overflows (long token) still gets the toggle', async () => {
+      scrollH = 50; clientH = 36
+      const user = userEvent.setup()
+      renderControl(withNote('short'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument()
+    })
+
+    it('re-measures when the note text changes', async () => {
+      scrollH = 36; clientH = 36
+      const user = userEvent.setup()
+      const { rerenderWith } = renderControl(withNote('fits'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+      scrollH = 70
+      rerenderWith(withNote('now a much longer note that overflows'))
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument())
+    })
+
+    it('re-places the panel when the measured toggle appears (#3053)', async () => {
+      scrollH = 70; clientH = 36
+      const user = userEvent.setup()
+      vi.mocked(useAnchoredPlacement).mockClear()
+      renderControl(withNote('Vendor slipped the API delivery again.'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument()
+      const lastDeps = (c: unknown[]) => ((c[1] as { deps: unknown[] }).deps)
+      const calls = vi.mocked(useAnchoredPlacement).mock.calls.map((c) => lastDeps(c))
+      // The overflow flag is a placement dep: its false to true flip changes the deps.
+      expect(calls.some((d) => d[d.length - 1] === false)).toBe(true)
+      expect(calls[calls.length - 1][calls[0].length - 1]).toBe(true)
+    })
+
+    it('measures a clamped note that mounts later with the same text', async () => {
+      scrollH = 70; clientH = 36
+      const user = userEvent.setup()
+      const note = 'Vendor slipped the API delivery again.'
+      const source = withNote(note).health_status_source
+      const { rerenderWith } = renderControl({ ...own('at_risk'), health_status_source: source })
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByTestId('health-source-note')).toBeNull()
+      rerenderWith(withNote(note))
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument())
+    })
   })
 
   it('inherited source detail (#2250): withheld nulls render no placeholder', async () => {

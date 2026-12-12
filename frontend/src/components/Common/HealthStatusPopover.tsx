@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -228,6 +228,31 @@ export default function HealthStatusPopover({
   const historyId = `health-history-${uid}`;
   const confirmReasonId = `health-confirm-reason-${uid}`;
   const saveReasonId = `health-save-reason-${uid}`;
+  // #3053: the cue and its hint are separate sentences in the accessible
+  // description, not one run-on string.
+  const reviewCueId = `health-review-cue-${uid}`;
+  const cueHintId = `health-review-hint-${uid}`;
+  const [sourceNoteOpen, setSourceNoteOpen] = useState(false);
+  // #3053: the "Show more" toggle follows measured overflow, not a character
+  // count (long unbroken tokens clamp short notes; wide panels fit long ones).
+  const [sourceNoteOverflows, setSourceNoteOverflows] = useState(false);
+  // State, not a ref object: the clamped <p> can mount later with unchanged text
+  // (a remote update clears the own status while the popover is open), and the
+  // measuring effect must run when the element appears.
+  const [sourceNoteEl, setSourceNoteEl] = useState<HTMLParagraphElement | null>(null);
+  const sourceNoteText = health_status_source?.note ?? null;
+  useLayoutEffect(() => {
+    const el = sourceNoteEl;
+    if (!el) return;
+    // Expanded: nothing is clipped, so keep the last verdict (the user must be able to collapse).
+    if (sourceNoteOpen) return;
+    const measure = () => setSourceNoteOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sourceNoteEl, sourceNoteText, sourceNoteOpen]);
   // The time the set line describes, for the exact time on hover (#2242).
   const attributionTime = health_status !== null
     ? (health_status_changed_at ?? null)
@@ -254,7 +279,7 @@ export default function HealthStatusPopover({
   };
   const top = useAnchoredPlacement(panelRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
-    deps: [error, historyOpen, history, auto !== null, health_status],
+    deps: [error, historyOpen, history, auto !== null, health_status, sourceNoteOpen, sourceNoteOverflows],
     onResize: dismissForLayout,
     onOutsideScroll: dismissForLayout,
   });
@@ -358,6 +383,7 @@ export default function HealthStatusPopover({
   };
 
   // A lane never inherits (#2243), whatever parentName the caller passes.
+  const showCueHint = reviewCue != null && editable && onConfirm !== undefined;
   const inherits = parentName !== null && entityKind !== "swimlane";
   // #2245: with auto health on, clearing the pin returns to the computed value.
   const useCalculated = auto !== null && (auto.computed !== null || !inherits);
@@ -381,6 +407,7 @@ export default function HealthStatusPopover({
       role="dialog"
       tabIndex={-1}
       aria-label={entityKind === "swimlane" ? `Health status for lane ${entityName}` : `Health status for ${entityName}`}
+      aria-describedby={reviewCue ? (showCueHint ? `${reviewCueId} ${cueHintId}` : reviewCueId) : undefined}
       // Phone (#2351): one descendant rule lifts every button and the note field to 44px, so a control added later is covered.
       className="fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none overflow-y-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_textarea]:min-h-11"
       style={{
@@ -421,9 +448,9 @@ export default function HealthStatusPopover({
           )}
           {reviewCue && (
             <p className="text-xs font-medium text-warning mt-1" data-testid="health-review-cue-text">
-              {reviewCue.text}
-              {editable && onConfirm !== undefined && (
-                <span className="font-normal text-fg-tertiary">. Confirm or change the status to clear this.</span>
+              <span id={reviewCueId}>{reviewCue.text}.</span>
+              {showCueHint && (
+                <span id={cueHintId} className="font-normal text-fg-tertiary"> Confirm or change the status to clear this.</span>
               )}
             </p>
           )}
@@ -434,9 +461,27 @@ export default function HealthStatusPopover({
           )}
           {/* #2250: the source group's note, sent only to readers with full access to that group. */}
           {detailed && health_status === null && health_status_source?.note && getHealthDisplay(fields).inheritedFrom && (
-            <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_source.note} data-testid="health-source-note">
-              {health_status_source.note}
-            </p>
+            <div className="mt-1">
+              {/* #3053: clamped to three lines; "Show more" reaches the rest on touch, where `title` does not. */}
+              <p
+                className={`text-xs text-fg-secondary break-words ${sourceNoteOpen ? "" : "line-clamp-3"}`}
+                ref={setSourceNoteEl}
+                title={health_status_source.note}
+                data-testid="health-source-note"
+              >
+                {health_status_source.note}
+              </p>
+              {(sourceNoteOverflows || sourceNoteOpen) && (
+                <button
+                  type="button"
+                  aria-expanded={sourceNoteOpen}
+                  onClick={() => setSourceNoteOpen((o) => !o)}
+                  className="text-xs text-primary-emphasis hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                >
+                  {sourceNoteOpen ? "Show less" : "Show more"}
+                </button>
+              )}
+            </div>
           )}
           {auto && (
             <HealthComputedBlock
@@ -510,7 +555,7 @@ export default function HealthStatusPopover({
               className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted resize-none transition"
             />
             <div id={noteHelpId} className="flex justify-between gap-2 text-xs text-fg-tertiary">
-              <span>Shown in the tooltip and history.<span className="sr-only"> 280 characters maximum.</span></span>
+              <span>{entityKind === "swimlane" ? "Shown here and in the history." : "Shown in the tooltip and history."}<span className="sr-only"> 280 characters maximum.</span></span>
               <span
                 aria-hidden="true"
                 className={note.length >= HEALTH_NOTE_MAX ? "text-danger" : note.length >= NOTE_WARN ? "text-warning" : undefined}
