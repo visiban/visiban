@@ -85,15 +85,18 @@ def _innermost_writes(tree, names):
     return sorted((name, line) for line, name in seen.items())
 
 
-def _scan(names, *, groups_only=False):
+def _scan(names, *, membership_only=False):
+    """Scan backend/. ``membership_only``: outside ``groups/`` flag only modules
+    that mention ``GroupMembership`` (board memberships have a ``role`` too)."""
     found = {}
     for path in BACKEND.rglob("*.py"):
         rel = path.relative_to(BACKEND).as_posix()
         if "/tests/" in f"/{rel}" or "/migrations/" in rel or rel.startswith(("venv", ".venv")):
             continue
-        if groups_only and not rel.startswith("groups/"):
+        text = path.read_text(encoding="utf-8")
+        if membership_only and not rel.startswith("groups/") and "GroupMembership" not in text:
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        tree = ast.parse(text)
         for fn_name, line in _innermost_writes(tree, names):
             found.setdefault(f"{rel}:{fn_name}", []).append(line)
     return found
@@ -111,8 +114,8 @@ class GroupParentWriterScanTests(SimpleTestCase):
         self.assertEqual(sorted(set(PARENT_ALLOWLIST) - set(found)), [])
 
     def test_only_set_member_role_writes_a_group_role(self):
-        # Scoped to the groups app: board memberships have a ``role`` too.
-        found = _scan({"role"}, groups_only=True)
+        # Whole backend, but outside groups/ only modules naming GroupMembership.
+        found = _scan({"role"}, membership_only=True)
         stray = {k: v for k, v in found.items() if k not in ROLE_WRITERS and k not in ROLE_ALLOWLIST}
         self.assertEqual(stray, {}, "write GroupMembership.role through groups.services.set_member_role")
         self.assertIn("groups/services.py:set_member_role", found)
@@ -133,3 +136,22 @@ class GroupParentWriterScanTests(SimpleTestCase):
         get_src = "def f(g):\n    GroupMembership.objects.get_or_create(group=g, defaults={'role': 'admin'})\n"
         self.assertEqual(list(_innermost_writes(ast.parse(get_src), {"role"})), [])
         self.assertEqual(list(_innermost_writes(ast.parse("def f():\n    Group.objects.create(parent=None)\n"), PARENT_NAMES)), [])
+
+    def test_role_scan_catches_group_membership_writes_outside_groups(self):
+        import tempfile
+
+        global BACKEND
+        gm = "def f(m):\n    GroupMembership.objects.filter(pk=1).update(role='admin')\n"
+        bm = "def f(m):\n    BoardMembership.objects.filter(pk=1).update(role='admin')\n"
+        original = BACKEND
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "accounts").mkdir()
+                (root / "accounts" / "gm_writer.py").write_text(gm)
+                (root / "accounts" / "bm_writer.py").write_text(bm)
+                BACKEND = root
+                found = _scan({"role"}, membership_only=True)
+        finally:
+            BACKEND = original
+        self.assertEqual(list(found), ["accounts/gm_writer.py:f"])
