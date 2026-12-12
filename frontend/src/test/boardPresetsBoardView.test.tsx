@@ -1185,3 +1185,41 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
       : [...mode, 'collapse', 'filters', 'view', 'add-column', 'chip', 'chip', 'chip', 'clear'])
   })
 })
+
+// #1309: custom-field filters never travel in the URL, so a lone f_join=or must add Or to the filters
+// kept in the browser instead of replacing them.
+describe('f_join reload keeps the stored filters (#1309)', () => {
+  const def = (id: number, name: string) => ({ id, uid: `cfu${id}`, name, field_type: 'text', choices: [], position: id, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' })
+  const boardWithFields = () => ({ ...makeBoard(), custom_field_definitions: [def(2, 'AE'), def(3, 'SA')] } as never as ReturnType<typeof makeBoard>)
+  const store = (b: ReturnType<typeof makeBoard>, cardJoin: 'and' | 'or') =>
+    localStorage.setItem(`board:${b.id}:filters`, JSON.stringify({ customFields: { 2: { kind: 'text', query: 'bob' }, 3: { kind: 'text', query: 'glenda' } }, cardJoin }))
+  const open = async (b: ReturnType<typeof makeBoard>, search: string) => {
+    renderBoard(b, search)
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    return barProps.current!.filters
+  }
+
+  it('control: stored filters with no URL params are kept', async () => {
+    const b = boardWithFields()
+    store(b, 'or')
+    const f = await open(b, '')
+    expect(Object.keys(f.customFields)).toEqual(['2', '3'])
+    expect(f.cardJoin).toBe('or')
+  })
+  it('a lone ?f_join=or keeps the stored custom-field filters and sets Or', async () => {
+    const b = boardWithFields()
+    store(b, 'and')
+    const f = await open(b, '?f_join=or')
+    expect(Object.keys(f.customFields)).toEqual(['2', '3'])
+    expect(f.cardJoin).toBe('or')
+  })
+  it('another f_* param keeps URL-wins and still applies Or from f_join', async () => {
+    const b = boardWithFields()
+    store(b, 'and')
+    const f = await open(b, '?f_assignees=1&f_join=or')
+    expect(f.customFields).toEqual({})
+    expect(f.cardJoin).toBe('or')
+  })
+})
+

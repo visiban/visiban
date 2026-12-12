@@ -1905,8 +1905,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const fDueTo = searchParams.get("f_due_to");
     // #1309 — "Match any" travels as f_join=or ("and" is the default and is never written).
     const fJoin = searchParams.get("f_join");
-    const hasUrlFilters = fJoin !== null || fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
-    if (!hasUrlFilters) return persistedFilters;
+    // f_join alone is not a filter: custom-field filters never travel in the URL, so letting it count
+    // would replace every stored filter with an empty set on reload.
+    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
+    if (!hasUrlFilters) return fJoin === "or" ? { ...persistedFilters, cardJoin: "or" as const } : persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
