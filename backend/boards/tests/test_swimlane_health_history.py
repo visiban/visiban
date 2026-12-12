@@ -19,7 +19,7 @@ Mirrors the board's #2242/#2244 tests for a swimlane pin:
 import datetime
 
 from django.db import connection
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -491,3 +491,50 @@ class LaneImportExportTests(_Base):
         self.assertIsNone(free.health_status)
         self.assertIsNone(free.health_status_changed_at)
         self.assertIsNone(free.health_status_changed_by_id)
+
+
+class AdminHealthHistoryInlineTests(_Base):
+    """The read-only lane health history inline on the swimlane admin page (#3052)."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib import admin as dj_admin
+        from boards.admin import SwimlaneHealthChangeInline
+
+        self.inline = SwimlaneHealthChangeInline(Swimlane, dj_admin.site)
+        self.staff = User.objects.create_superuser(username="lh_staff", password="pw", email="s@example.com")
+        self.request = RequestFactory().get("/")
+        self.request.user = self.staff
+        now = timezone.now()
+        for n, (frm, to) in enumerate([(None, "at_risk"), ("at_risk", "on_track")]):
+            SwimlaneHealthChange.objects.create(
+                swimlane=self.lane, from_status=frm, to_status=to, changed_by=self.admin,
+                changed_at=now - datetime.timedelta(days=5 - n),
+            )
+
+    def test_is_read_only_even_for_a_superuser(self):
+        self.assertFalse(self.inline.has_add_permission(self.request, self.lane))
+        self.assertFalse(self.inline.has_change_permission(self.request, self.lane))
+        self.assertFalse(self.inline.has_delete_permission(self.request, self.lane))
+        self.assertTrue(set(self.inline.fields) <= set(self.inline.readonly_fields))
+
+    def test_lists_newest_first_with_one_query(self):
+        with CaptureQueriesContext(connection) as ctx:
+            rows = list(self.inline.get_queryset(self.request).filter(swimlane=self.lane))
+            names = [r.changed_by.display_name for r in rows]
+        self.assertEqual([r.to_status for r in rows], ["on_track", "at_risk"])
+        self.assertEqual(names, ["Priya", "Priya"])
+        self.assertEqual(len(ctx), 1)
+
+    # The manifest storage has no entries without collectstatic.
+    @override_settings(STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    })
+    def test_change_page_renders_the_history(self):
+        client = self.client_class()
+        client.force_login(self.staff)
+        r = client.get(f"/admin/boards/swimlane/{self.lane.pk}/change/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Health history")
+        self.assertContains(r, "on_track")

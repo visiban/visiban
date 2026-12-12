@@ -1254,11 +1254,41 @@ class SwimlaneAdminForm(ColorAdminFormMixin, forms.ModelForm):
         return cleaned
 
 
+class SwimlaneHealthChangeInline(admin.TabularInline):
+    """Read-only lane health history (#3052), newest first.
+
+    History rows carry attribution, so they are written only by
+    ``groups.health_history`` and never editable here; a lane save from the
+    admin already records its own row through ``record_if_changed``.
+    """
+
+    model = SwimlaneHealthChange
+    extra = 0
+    can_delete = False
+    fields = ("changed_at", "changed_by", "kind", "from_status", "to_status", "note", "reason")
+    readonly_fields = fields
+    ordering = ("-changed_at", "-id")
+    verbose_name_plural = "Health history"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("changed_by").order_by("-changed_at", "-id")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Swimlane)
 class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin):
     """Admin for Swimlane that broadcasts mutations (see CardAdmin for rationale)."""
 
     form = SwimlaneAdminForm
+    inlines = [SwimlaneHealthChangeInline]
     # #2245: written only by boards.services.health_compute.
     # #2248: the pin's last-change columns are written only by
     # groups.health_history; attribution must not be editable.

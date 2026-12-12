@@ -3044,6 +3044,22 @@ class DemoSiteFlagshipOverlayTests(TestCase):
         self.assertEqual(self.board.health_status, "at_risk")
         self.assertTrue(self.board.enforce_wip_limits)
 
+    def test_demo_lanes_carry_health_history_matching_their_pin(self):
+        # #3052: a demo lane shows history, and its pin equals the newest row.
+        from boards.models import SwimlaneHealthChange
+
+        lanes = list(self.board.swimlanes.order_by("position", "id")[:3])
+        for lane in lanes:
+            newest = SwimlaneHealthChange.objects.filter(swimlane=lane).order_by("-changed_at", "-id").first()
+            self.assertIsNotNone(newest, lane.name)
+            self.assertEqual(lane.health_status, newest.to_status)
+            self.assertEqual(lane.health_status_changed_at, newest.changed_at)
+            self.assertEqual(lane.health_status_changed_by_id, newest.changed_by_id)
+        self.assertTrue(SwimlaneHealthChange.objects.filter(swimlane=lanes[1], from_status="on_track", to_status="on_track").exists())
+        # Absent input: lanes past the seeded few have no history.
+        later = self.board.swimlanes.order_by("position", "id")[3:]
+        self.assertFalse(SwimlaneHealthChange.objects.filter(swimlane__in=later).exists())
+
     def test_lanes_carry_wip_limits_and_some_are_over(self):
         from django.db.models import Count, Q
 

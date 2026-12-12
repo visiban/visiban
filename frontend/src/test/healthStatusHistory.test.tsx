@@ -194,6 +194,36 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     expect(within(dialog).getByTestId('health-source-note')).toHaveTextContent('vendor slip')
   })
 
+  it('clamps a long inherited source note and reveals it with Show more (#3053)', async () => {
+    const user = userEvent.setup()
+    const long = 'Vendor slipped the API delivery again. '.repeat(6).trim()
+    renderControl({
+      health_status: null, effective_health_status: 'at_risk',
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note: long },
+      health_status_changed_at: null, health_status_changed_by: null,
+    })
+    const dialog = await openDialog(user)
+    const note = within(dialog).getByTestId('health-source-note')
+    expect(note).toHaveClass('line-clamp-3')
+    expect(note).toHaveAttribute('title', long)
+    const more = within(dialog).getByRole('button', { name: 'Show more' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await user.click(more)
+    expect(note).not.toHaveClass('line-clamp-3')
+    expect(within(dialog).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('a short inherited source note has no Show more toggle (#3053)', async () => {
+    const user = userEvent.setup()
+    renderControl({
+      health_status: null, effective_health_status: 'at_risk',
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note: 'vendor slip' },
+      health_status_changed_at: null, health_status_changed_by: null,
+    })
+    const dialog = await openDialog(user)
+    expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+  })
+
   it('inherited source detail (#2250): withheld nulls render no placeholder', async () => {
     const user = userEvent.setup()
     renderControl({
