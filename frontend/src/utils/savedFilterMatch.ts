@@ -1,7 +1,7 @@
 import type { FilterState } from "../components/Board/FilterBar";
 import { isCustomFieldFilterActive } from "../components/Board/filterOptions";
 import type { LaneFilter, LaneRule } from "./laneFilter";
-import { normalizeFiltersForSave } from "./numberFilter";
+import { normalizeFiltersForSave } from "./customFieldFilter";
 
 /** Sorts object keys and primitive lists, and drops values that filter nothing. */
 function canonicalValue(value: unknown): unknown {

@@ -28,6 +28,15 @@ describe('usePersistedFilters', () => {
     expect(again.result.current.filters).not.toHaveProperty('trackStates')
   })
 
+  it('round-trips the Match any join and ignores a garbage value (#1309)', () => {
+    const store = makeLocalStorageMock()
+    Object.defineProperty(globalThis, 'localStorage', { value: store, writable: true, configurable: true })
+    store.setItem('board:9:filters', JSON.stringify({ cardJoin: 'or' }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters.cardJoin).toBe('or')
+    store.setItem('board:9:filters', JSON.stringify({ cardJoin: 'xor' }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('cardJoin')
+  })
+
   it('loads a Custom due range from localStorage and drops a malformed one (#2742)', () => {
     const store = makeLocalStorageMock()
     Object.defineProperty(globalThis, 'localStorage', { value: store, writable: true, configurable: true })

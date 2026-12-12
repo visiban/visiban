@@ -1095,6 +1095,27 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('due date')
   })
 
+  it('the matrix names Match any among the ignored filters only while 2+ filters are joined by Or (#1309)', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
+    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('match any')
+  })
+
+  it('the matrix says nothing about Match any for one filter or for And (#1309)', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_join=or')
+    expect(screen.getByTestId('matrix-ignored')).not.toHaveTextContent('match any')
+  })
+
+  it('reads f_join=or from the URL on mount, and writes it back only while Or is set (#1309)', async () => {
+    renderBoard(makeBoard(), '?f_assignees=1&f_labels=2&f_join=or')
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(barProps.current!.filters.cardJoin).toBe('or')
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, search: 'x' }) })
+    expect(lastParams().get('f_join')).toBe('or')
+    act(() => { const { cardJoin: _drop, ...rest } = barProps.current!.filters; barProps.current!.onChange(rest) })
+    expect(lastParams().has('f_join')).toBe(false)
+  })
+
   it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -1164,3 +1185,41 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
       : [...mode, 'collapse', 'filters', 'view', 'add-column', 'chip', 'chip', 'chip', 'clear'])
   })
 })
+
+// #1309: custom-field filters never travel in the URL, so a lone f_join=or must add Or to the filters
+// kept in the browser instead of replacing them.
+describe('f_join reload keeps the stored filters (#1309)', () => {
+  const def = (id: number, name: string) => ({ id, uid: `cfu${id}`, name, field_type: 'text', choices: [], position: id, show_on_card: false, is_required: false, help_text: '', choice_colors: {}, created_at: '2026-01-01T00:00:00Z' })
+  const boardWithFields = () => ({ ...makeBoard(), custom_field_definitions: [def(2, 'AE'), def(3, 'SA')] } as never as ReturnType<typeof makeBoard>)
+  const store = (b: ReturnType<typeof makeBoard>, cardJoin: 'and' | 'or') =>
+    localStorage.setItem(`board:${b.id}:filters`, JSON.stringify({ customFields: { 2: { kind: 'text', query: 'bob' }, 3: { kind: 'text', query: 'glenda' } }, cardJoin }))
+  const open = async (b: ReturnType<typeof makeBoard>, search: string) => {
+    renderBoard(b, search)
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    return barProps.current!.filters
+  }
+
+  it('control: stored filters with no URL params are kept', async () => {
+    const b = boardWithFields()
+    store(b, 'or')
+    const f = await open(b, '')
+    expect(Object.keys(f.customFields as object)).toEqual(['2', '3'])
+    expect(f.cardJoin).toBe('or')
+  })
+  it('a lone ?f_join=or keeps the stored custom-field filters and sets Or', async () => {
+    const b = boardWithFields()
+    store(b, 'and')
+    const f = await open(b, '?f_join=or')
+    expect(Object.keys(f.customFields as object)).toEqual(['2', '3'])
+    expect(f.cardJoin).toBe('or')
+  })
+  it('another f_* param keeps URL-wins and still applies Or from f_join', async () => {
+    const b = boardWithFields()
+    store(b, 'and')
+    const f = await open(b, '?f_assignees=1&f_join=or')
+    expect(f.customFields).toEqual({})
+    expect(f.cardJoin).toBe('or')
+  })
+})
+

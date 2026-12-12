@@ -1,8 +1,9 @@
 {
-  "_comment": "Top-level keys of the frontend FilterState (frontend/src/components/Board/FilterBar.tsx; EMPTY_FILTER plus the optional laneFilter, #2205). Shared by backend test_saved_filters.py (pinned against SavedFilterSerializer._STATE_V1_KEYS) and frontend src/test/savedFilterKeysParity.test.ts so a key added on one side fails CI until the other follows (#2213). laneFilterLimits (#2205) pins the lane-filter bounds on both sides (maxValues, #2659, the most values one multi-select rule holds); laneBuiltinFields (#2336) pins the built-in lane rule fields. healthStatusValues (#2247) pins the health status enum against HealthStatus.values, and laneFilterOps (#2247) the lane rule op list against SavedFilterSerializer._LANE_OPS. laneFilterKeys (#2214) pins the keys of the laneFilter object itself. parentFilterMaxId (#2209) pins the Parent filter id bound. plannedFilterValues (#2550) pins the Planned filter enum. numberFilterOps / numberFilterValidEntries (#2357) pin the number custom-field operator enum and entries both sides must accept. dimensionFilterResolutions / dimensionFilterValidEntries (#2653) pin the dimension Resolution enum and the choice entries (resolutions, unassigned, stale) both sides must accept. dueRangeKeys / dueRangeValidEntries (#2742) pin the Due date Custom range object both sides must accept.",
+  "_comment": "Top-level keys of the frontend FilterState (frontend/src/components/Board/FilterBar.tsx; EMPTY_FILTER plus the optional laneFilter, #2205). Shared by backend test_saved_filters.py (pinned against SavedFilterSerializer._STATE_V1_KEYS) and frontend src/test/savedFilterKeysParity.test.ts so a key added on one side fails CI until the other follows (#2213). laneFilterLimits (#2205) pins the lane-filter bounds on both sides (maxValues, #2659, the most values one multi-select rule holds); laneBuiltinFields (#2336) pins the built-in lane rule fields. healthStatusValues (#2247) pins the health status enum against HealthStatus.values, and laneFilterOps (#2247) the lane rule op list against SavedFilterSerializer._LANE_OPS. laneFilterKeys (#2214) pins the keys of the laneFilter object itself. parentFilterMaxId (#2209) pins the Parent filter id bound. plannedFilterValues (#2550) pins the Planned filter enum. numberFilterOps / numberFilterValidEntries (#2357) pin the number custom-field operator enum and entries both sides must accept. dimensionFilterResolutions / dimensionFilterValidEntries (#2653) pin the dimension Resolution enum and the choice entries (resolutions, unassigned, stale) both sides must accept. dueRangeKeys / dueRangeValidEntries (#2742) pin the Due date Custom range object both sides must accept. cardJoinValues (#1309) pins the card filter join enum against SavedFilterSerializer._CARD_JOIN_VALUES. dateFilterOps / dateRelativePresets / textFilterOps / choiceFilterOps / multiFilterOps and their *ValidEntries (#1847) pin the other custom-field operator enums and the entries (legacy shapes included) both sides must accept.",
   "keys": [
     "assigneeIds",
     "blockedOnly",
+    "cardJoin",
     "customFields",
     "dueDate",
     "dueRange",
@@ -54,6 +55,46 @@
     {"kind": "choice", "values": [], "stale": true},
     {"kind": "choice", "values": [], "resolutions": [], "unassigned": false, "stale": false},
     {"kind": "choice", "values": [], "resolutions": ["open"], "unassigned": true, "stale": true}
+  ],
+  "cardJoinValues": ["and", "or"],
+  "dateFilterOps": ["after", "before", "between", "empty", "eq", "not_empty", "relative"],
+  "dateRelativePresets": ["last_30", "next_7", "overdue", "today"],
+  "dateFilterValidEntries": [
+    {"kind": "date", "equals": "2026-11-03"},
+    {"kind": "date", "equals": "2026-11-03", "op": "eq"},
+    {"kind": "date", "equals": "", "op": "between", "min": "2026-11-01", "max": "2026-11-30"},
+    {"kind": "date", "equals": "", "op": "between", "min": "2026-11-01"},
+    {"kind": "date", "equals": "", "op": "between", "min": "", "max": "2026-11-30"},
+    {"kind": "date", "equals": "", "op": "before", "max": "2026-11-03"},
+    {"kind": "date", "equals": "", "op": "after", "min": "2026-11-03"},
+    {"kind": "date", "equals": "", "op": "empty"},
+    {"kind": "date", "equals": "", "op": "not_empty"},
+    {"kind": "date", "equals": "", "op": "relative", "preset": "overdue"},
+    {"kind": "date", "equals": "", "op": "relative", "preset": "next_7"}
+  ],
+  "textFilterOps": ["contains", "empty", "exact", "not_empty", "starts"],
+  "textFilterValidEntries": [
+    {"kind": "text", "query": "bob"},
+    {"kind": "text", "query": "bob", "op": "contains"},
+    {"kind": "text", "query": "", "op": "exact", "operand": "Bob"},
+    {"kind": "text", "query": "", "op": "starts", "operand": "https://"},
+    {"kind": "text", "query": "", "op": "empty"},
+    {"kind": "text", "query": "", "op": "not_empty"}
+  ],
+  "choiceFilterOps": ["empty", "in", "not_empty", "not_in"],
+  "multiFilterOps": ["all", "any", "empty", "none", "not_empty"],
+  "listFilterValidEntries": [
+    {"kind": "choice", "values": ["High"]},
+    {"kind": "choice", "values": ["High"], "op": "in"},
+    {"kind": "choice", "values": [], "op": "not_in", "operands": ["High", "Low"]},
+    {"kind": "choice", "values": [], "op": "empty"},
+    {"kind": "choice", "values": [], "op": "not_empty"},
+    {"kind": "multi_choice", "values": ["web"]},
+    {"kind": "multi_choice", "values": ["web"], "op": "any"},
+    {"kind": "multi_choice", "values": [], "op": "all", "operands": ["web", "api"]},
+    {"kind": "multi_choice", "values": [], "op": "none", "operands": ["web"]},
+    {"kind": "multi_choice", "values": [], "op": "empty"},
+    {"kind": "multi_choice", "values": [], "op": "not_empty"}
   ],
   "laneFilterLimits": {
     "maxItems": 20,

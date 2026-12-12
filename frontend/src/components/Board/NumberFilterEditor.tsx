@@ -60,7 +60,7 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
   return (
     <div className="space-y-2">
       <SingleSelectDropdown<NumberFilterMode>
-        label="is"
+        label="Operator"
         ariaLabel={`${def.name} operator`}
         className="w-full justify-between max-sm:min-h-11"
         escapePriority={OPERATOR_ESCAPE_PRIORITY}

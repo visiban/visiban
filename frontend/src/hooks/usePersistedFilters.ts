@@ -7,8 +7,7 @@ import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentF
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
 import { sanitizeEntryFilter } from "../utils/entryFilter";
 import { sanitizeLaneFilter } from "../utils/laneFilter";
-import { isValidNumberFilterValue, normalizeFiltersForSave } from "../utils/numberFilter";
-import { isValidDimensionFilterKeys } from "../utils/dimensionFilter";
+import { isValidCustomFieldFilterValue, normalizeFiltersForSave } from "../utils/customFieldFilter";
 
 function storageKey(boardId: number): string {
   return `board:${boardId}:filters`;
@@ -18,20 +17,8 @@ function storageKey(boardId: number): string {
 // possible shapes. A malformed entry (wrong kind, wrong value type) is
 // dropped rather than failing the whole load, matching the per-field
 // defensive pattern the other filters below already use.
-function validCustomFieldFilterValue(v: unknown): v is CustomFieldFilterValue {
-  if (typeof v !== "object" || v === null) return false;
-  const obj = v as Record<string, unknown>;
-  if (obj.kind === "text") return typeof obj.query === "string";
-  // #2357 — number also accepts op/min/max; legacy equals-only entries stay valid.
-  if (obj.kind === "number") return isValidNumberFilterValue(obj);
-  if (obj.kind === "date") return typeof obj.equals === "string";
-  if (obj.kind === "choice" || obj.kind === "multi_choice") {
-    if (!(Array.isArray(obj.values) && obj.values.every((x) => typeof x === "string"))) return false;
-    // #2653 — a choice entry may also carry the dimension keys; absent is valid (older entries).
-    return obj.kind === "multi_choice" || isValidDimensionFilterKeys(obj);
-  }
-  return false;
-}
+// #1847 — every kind's optional operator keys; see utils/customFieldFilter.ts.
+const validCustomFieldFilterValue = isValidCustomFieldFilterValue;
 
 // Exported for reuse by useSavedFilters' hydrateFilter, which needs the same
 // defensive per-entry validation for a saved filter's state_json — not just
@@ -85,6 +72,8 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
       ...(entryFilter !== undefined ? { entryFilter } : {}),
+      // #1309 — absent (and "and") in state persisted before the switch existed.
+      ...(parsed.cardJoin === "or" ? { cardJoin: "or" as const } : {}),
       search: typeof parsed.search === "string" ? parsed.search : "",
       assigneeIds: Array.isArray(parsed.assigneeIds) ? (parsed.assigneeIds as number[]) : [],
       labelIds: Array.isArray(parsed.labelIds) ? (parsed.labelIds as number[]) : [],

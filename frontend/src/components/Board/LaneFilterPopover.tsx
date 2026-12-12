@@ -731,7 +731,7 @@ export function JoinToggle({ label, join, onChange }: { label: string; join: Fie
       type="button"
       aria-pressed={join === j}
       onClick={() => onChange(j)}
-      className={`inline-flex items-center justify-center gap-1 min-h-6 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
+      className={`inline-flex items-center justify-center gap-1 min-h-6 max-sm:min-h-11 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
         join === j ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-tertiary font-normal hover:text-fg-secondary hover:bg-surface-hover"
       }`}
     >

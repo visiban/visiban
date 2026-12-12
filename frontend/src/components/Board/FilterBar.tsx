@@ -18,7 +18,7 @@ import type { DimensionFilterKeys } from "../../utils/dimensionFilter";
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { resolveCardSections } from "./cardSections";
-import { choiceColor, explicitChoiceColor, formatCustomFieldValue, isFormattedNumberField } from "../../utils/customFieldValue";
+import { choiceColor, explicitChoiceColor, isFormattedNumberField } from "../../utils/customFieldValue";
 import GroupedNumberInput from "../Common/GroupedNumberInput";
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
@@ -38,10 +38,14 @@ import {
   type LaneFieldKey,
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
-import { isNumberFilterActive, numberFilterDisplay, type NumberFilterValue } from "../../utils/numberFilter";
+import type { NumberFilterValue } from "../../utils/numberFilter";
+import { customFieldFilterText, hasChoiceOperator, isLegacyOp, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
+import { cardJoinDimensionCount } from "../../utils/filterCards";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
-// FilterState.customFields. Date is equality-only. Number (#2357) adds
+// FilterState.customFields. #1847 — date, text/URL, dropdown/checkbox and
+// multi-select entries carry an optional operator too (utils/customFieldFilter.ts,
+// same absent-op-is-legacy rule). Number (#2357) adds
 // between / is empty / has a value on top of equals — see
 // utils/numberFilter.ts for the shape and the `equals: ""` constraint that
 // keeps older SPAs from misreading a range entry. Matching is client-side and
@@ -55,13 +59,13 @@ import { isNumberFilterActive, numberFilterDisplay, type NumberFilterValue } fro
 // string. Same OR-within-the-field semantics as "choice": a card matches when
 // it holds any of the picked entries.
 export type CustomFieldFilterValue =
-  | { kind: "text"; query: string }
+  | TextFilterValue
   | NumberFilterValue
-  | { kind: "date"; equals: string }
+  | DateFilterValue
   // #2653 — a dimension field's Resolution / Unassigned / Stale filters ride on
   // its choice entry (DimensionFilterKeys), optional so every older entry loads.
-  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys)
-  | { kind: "multi_choice"; values: string[] };
+  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys & ChoiceFilterOpKeys)
+  | MultiFilterValue;
 
 // eslint-disable-next-line react-refresh/only-export-components -- re-export keeps the existing import path
 export { isCustomFieldFilterActive };
@@ -128,6 +132,14 @@ export interface FilterState {
    * from EMPTY_FILTER, like `plannedFilter`; the panel keeps it and a `dueDate` preset mutually exclusive.
    */
   dueRange?: DueRange;
+  /**
+   * #1309 — how the card filter dimensions combine: "and" (every active filter
+   * must match; also what absent means) or "or" (any one). Search and lane
+   * filters always AND. Optional and absent from EMPTY_FILTER, so Clear all
+   * drops it; normalizeFiltersForSave drops "and" so an and-filter saves as one
+   * from before the switch.
+   */
+  cardJoin?: "and" | "or";
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -326,6 +338,13 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   // than fix it). A board switch/reload always starts with every facet
   // collapsed, mirroring "+ Custom fields" starting empty for a fresh visit.
   const [openFacetIds, setOpenFacetIds] = useState<FacetId[]>([]);
+  // #1850 — the field a single "+ Custom fields" pick just added, and the bump that closes that menu.
+  const [justAddedFieldId, setJustAddedFieldId] = useState<number | null>(null);
+  const [customPickerClose, setCustomPickerClose] = useState(0);
+  // Consumed by the new control's mount (autoFocus / openOnMount), then cleared so a later remount does not grab focus.
+  useLayoutEffect(() => {
+    if (justAddedFieldId !== null) setJustAddedFieldId(null);
+  }, [justAddedFieldId]);
   // #2891 — a hidden card section's facet is not offered, unless it is open or
   // filtering, so an applied filter can always be seen and removed.
   const cardSections = resolveCardSections(board.card_sections);
@@ -442,6 +461,22 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   // #2696 — every chip (built-in, then lane) as one list, so the bar can show a prefix of it on one line and
   // collapse the rest into "+N more". A lane chip carries its "and" / "or" join in its own item.
   const chipItems: { key: string; sig: string; rowId: string; node: ReactNode }[] = [
+    // #1309 — "match any" changes what every other chip means, so it is never hidden: a chip of its own,
+    // first, while it applies (2+ joined filters). Dismissing it goes back to matching all.
+    ...(filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2
+      ? [{
+          key: "card-join",
+          sig: "card-join=or",
+          rowId: "card-join",
+          node: (
+            <FilterChip
+              label="Matching any"
+              field="Match"
+              onDismiss={() => dismissWithUndo("Matching any removed", () => { const { cardJoin: _drop, ...rest } = filters; onChange(rest); })}
+            />
+          ),
+        }]
+      : []),
     ...chips.map((chip) => ({
       key: chip.key,
       sig: `${chip.key}=${chip.label}`,
@@ -723,6 +758,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               definition={def}
               value={filters.customFields[def.id] ?? emptyCustomFieldFilterValue(def)}
               onChange={(v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: v } })}
+              justAdded={justAddedFieldId === def.id}
+              userDateFormat={userDateFormat}
             />
           ))}
 
@@ -735,10 +772,22 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               .sort((a, b) => a.position - b.position)
               .map((d) => ({ value: d.id, label: d.name }))}
             selected={filters.visibleCustomFieldFilterIds}
+            closeSignal={customPickerClose}
             // Toggling a field here only shows/hides its control — it does not
             // itself filter anything until that control gets a value, so this
             // never touches `customFields`.
-            onChange={(visibleCustomFieldFilterIds) => onChange({ ...filters, visibleCustomFieldFilterIds })}
+            // #1850 — one-step add: when a pick adds exactly one field, this menu
+            // closes and the new control takes focus (an input) or opens (a
+            // dropdown), so the user can filter at once. Closing first is what
+            // keeps the new control from pulling focus out of a still-open menu.
+            onChange={(visibleCustomFieldFilterIds) => {
+              const added = visibleCustomFieldFilterIds.filter((fid) => !filters.visibleCustomFieldFilterIds.includes(fid));
+              if (added.length === 1) {
+                setJustAddedFieldId(added[0]);
+                setCustomPickerClose((n) => n + 1);
+              }
+              onChange({ ...filters, visibleCustomFieldFilterIds });
+            }}
           />
         )}
 
@@ -814,6 +863,24 @@ interface CustomFieldFilterControlProps {
   definition: CustomFieldDefinition;
   value: CustomFieldFilterValue;
   onChange: (value: CustomFieldFilterValue) => void;
+  /** #1850 — just added from "+ Custom fields": focus the input or open the menu on mount. */
+  justAdded?: boolean;
+  /** The user's date format, for the read-only summary of a non-default operator. */
+  userDateFormat?: string;
+}
+
+/**
+ * #1850 — a visible field name before a toolbar input, so several open controls
+ * can be told apart (a placeholder disappears once typed into). The input keeps
+ * the same accessible name (label-in-name).
+ */
+function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <label className="inline-flex items-center gap-1 shrink-0">
+      <span className="text-xs text-fg-muted max-w-[12ch] max-sm:max-w-[8ch] truncate" title={name}>{name}</span>
+      {children}
+    </label>
+  );
 }
 
 /**
@@ -825,19 +892,48 @@ interface CustomFieldFilterControlProps {
  * its `base` swatch when one is set, else the same deterministic hash dot as
  * the card-face chip. Multi-select options carry no dot.
  */
-function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFilterControlProps) {
+function CustomFieldFilterControl({ definition, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY" }: CustomFieldFilterControlProps) {
+  // #2357, #1847 — the toolbar edits the legacy default operator only. With
+  // another operator active (set in the Filter panel or a loaded saved filter)
+  // it shows the filter read-only, from the same formatter as the chip: a
+  // blank, editable box would hide the active filter, and typing in it would
+  // silently drop the operator. An inactive entry stays an editable control,
+  // since there is no filter to hide. A dimension's Resolution / Unassigned /
+  // Stale (#2653) are shown the same way, below.
+  if (!isLegacyOp(value) && isCustomFieldFilterActive(value)) {
+    const text = customFieldFilterText(definition, value, userDateFormat);
+    return (
+      <FieldLabel name={definition.name}>
+        <input
+          type="text"
+          readOnly
+          aria-label={`${definition.name} filter`}
+          value={text}
+          // The summary can be long; the box caps at 24ch and the title carries the full text.
+          title={`${definition.name}: ${text}. Change this filter in the Filter panel`}
+          className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] text-ellipsis cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
+          style={{ width: `${Math.max(6, text.length + 2)}ch` }}
+        />
+      </FieldLabel>
+    );
+  }
+
   // URL fields (#1390) filter exactly like text — a "contains" match on the
   // stored address — rather than falling through to the choice dropdown,
   // which would render with no options.
   if ((definition.field_type === "text" || definition.field_type === "url") && value.kind === "text") {
     return (
-      <input
-        type="text"
-        value={value.query}
-        onChange={(e) => onChange({ kind: "text", query: e.target.value })}
-        placeholder={`${definition.name} contains…`}
-        className="bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted w-32 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
-      />
+      <FieldLabel name={definition.name}>
+        <input
+          type="text"
+          aria-label={definition.name}
+          autoFocus={justAdded}
+          value={value.query}
+          onChange={(e) => onChange({ kind: "text", query: e.target.value })}
+          placeholder="contains…"
+          className="bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted w-32 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
+        />
+      </FieldLabel>
     );
   }
 
@@ -852,26 +948,7 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
         options={definition.choices.map((c) => ({ value: c, label: c }))}
         selected={value.kind === "multi_choice" ? value.values : []}
         onChange={(values) => onChange({ kind: "multi_choice", values })}
-      />
-    );
-  }
-
-  // #2357 — the toolbar box edits equals only. With another operator active
-  // (set in the Filter panel or a loaded saved filter) it shows the operator
-  // read-only: a blank, editable box would hide the active filter, and typing
-  // in it would silently drop op/min/max. An inactive entry (a blank range)
-  // stays an editable box, since there is no filter to hide.
-  if (value.kind === "number" && (value.op ?? "eq") !== "eq" && isNumberFilterActive(value)) {
-    const text = numberFilterDisplay(value, (raw) => formatCustomFieldValue(definition, raw, ""));
-    return (
-      <input
-        type="text"
-        readOnly
-        aria-label={`${definition.name} filter`}
-        value={text}
-        title={`${definition.name}: change this filter in the Filter panel`}
-        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
-        style={{ width: `${Math.max(6, text.length + 2)}ch` }}
+        openOnMount={justAdded}
       />
     );
   }
@@ -880,26 +957,31 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
 
   if (definition.field_type === "number" && value.kind === "number") {
     return (
-      <GroupedNumberInput
-        grouped={isFormattedNumberField(definition)}
-        value={value.equals}
-        onValueChange={(equals) => onChange({ kind: "number", equals })}
-        title={definition.name}
-        aria-label={definition.name}
-        className={`${boxClass} w-24`}
-      />
+      <FieldLabel name={definition.name}>
+        <GroupedNumberInput
+          grouped={isFormattedNumberField(definition)}
+          autoFocus={justAdded}
+          value={value.equals}
+          onValueChange={(equals) => onChange({ kind: "number", equals })}
+          aria-label={definition.name}
+          className={`${boxClass} w-24`}
+        />
+      </FieldLabel>
     );
   }
 
   if (definition.field_type === "date" && value.kind === "date") {
     return (
-      <input
-        type="date"
-        value={value.equals}
-        onChange={(e) => onChange({ kind: "date", equals: e.target.value })}
-        title={definition.name}
-        className={`${boxClass} w-32`}
-      />
+      <FieldLabel name={definition.name}>
+        <input
+          type="date"
+          aria-label={definition.name}
+          autoFocus={justAdded}
+          value={value.equals}
+          onChange={(e) => onChange({ kind: "date", equals: e.target.value })}
+          className={`${boxClass} w-32`}
+        />
+      </FieldLabel>
     );
   }
 
@@ -938,8 +1020,10 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
       label={definition.name}
       options={options}
       selected={selected}
-      // Spread keeps any inactive dimension keys (#2653) rather than dropping them.
-      onChange={(values) => onChange({ ...(value.kind === "choice" ? value : {}), kind: "choice", values })}
+      // Spread keeps any inactive dimension keys (#2653) rather than dropping them;
+      // an inactive #1847 operator entry starts over as "is any of".
+      onChange={(values) => onChange({ ...(value.kind === "choice" && !hasChoiceOperator(value) ? value : {}), kind: "choice", values })}
+      openOnMount={justAdded}
     />
   );
 }

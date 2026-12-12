@@ -7350,8 +7350,13 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
-        "parentLaneFilter", "entryFilter", "dueRange",
+        "parentLaneFilter", "entryFilter", "dueRange", "cardJoin",
     }
+    # cardJoin (#1309) is additive and optional: "and" (the default, also what
+    # an absent key means) or "or", how the card filter dimensions combine.
+    # Search and lane filters always AND. Mirrored in
+    # frontend/src/utils/filterCards.ts (pinned by filter_state_keys.json).
+    _CARD_JOIN_VALUES = {"and", "or"}
     # dueRange (#2742) is additive and optional: the Due date Custom range,
     # {from?, to?} inclusive YYYY-MM-DD bounds, matched client-side on
     # Card.due_date. A separate key rather than a new dueDate value, so an
@@ -7394,6 +7399,18 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     # "between" with one bound left empty.
     _CF_NUMBER_OPS = {"eq", "between", "empty", "not_empty"}
     _CF_KINDS_VALUES = {"choice", "multi_choice"}
+    # #1847 — operators for the other custom-field kinds, on the #2357 model:
+    # additive, an absent op is the legacy meaning (eq / contains / in / any),
+    # and every non-legacy op leaves the legacy key empty (equals "", query "",
+    # values []) so an older SPA sees an inactive filter, never a wrong one.
+    # The operand lives in a new key (min/max/preset, operand, operands).
+    # Mirrored in frontend/src/utils/customFieldFilter.ts (pinned by
+    # filter_state_keys.json).
+    _CF_DATE_OPS = {"eq", "between", "before", "after", "empty", "not_empty", "relative"}
+    _CF_DATE_RELATIVE = {"overdue", "today", "next_7", "last_30"}
+    _CF_TEXT_OPS = {"contains", "exact", "starts", "empty", "not_empty"}
+    _CF_CHOICE_OPS = {"in", "not_in", "empty", "not_empty"}
+    _CF_MULTI_OPS = {"any", "all", "none", "empty", "not_empty"}
     # #2653 — dimension filter keys a "choice" entry may carry, additive-only and
     # mirrored in frontend/src/utils/dimensionFilter.ts (pinned by
     # filter_state_keys.json). "not_set" is its own resolution here, unlike the
@@ -7440,7 +7457,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange, cardJoin}."
         ),
     )
 
@@ -7470,6 +7487,11 @@ class SavedFilterSerializer(serializers.ModelSerializer):
 
         if "search" in value and not isinstance(value["search"], str):
             raise serializers.ValidationError("state_json.search must be a string.")
+        # isinstance before the set lookup: a list/dict is unhashable and would 500.
+        if "cardJoin" in value and not (
+            isinstance(value["cardJoin"], str) and value["cardJoin"] in self._CARD_JOIN_VALUES
+        ):
+            raise serializers.ValidationError('state_json.cardJoin must be "and" or "or".')
         if "search" in value:
             self._reject_nul(value["search"], "state_json.search")
         for list_key in ("assigneeIds", "labelIds"):
@@ -7603,12 +7625,15 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 if not isinstance(entry.get("query"), str) or len(entry["query"]) > cap:
                     raise err(f"state_json.customFields text query must be a string of at most {cap} characters.")
                 self._reject_nul(entry["query"], "state_json.customFields text query")
+                self._validate_text_operator(entry)
             elif kind in self._CF_KINDS_EQUALS:
                 if not isinstance(entry.get("equals"), str) or len(entry["equals"]) > cap:
                     raise err(f"state_json.customFields {kind} equals must be a string of at most {cap} characters.")
                 self._reject_nul(entry["equals"], f"state_json.customFields {kind} equals")
                 if kind == "number":
                     self._validate_number_operator(entry)
+                else:
+                    self._validate_date_operator(entry)
             elif kind in self._CF_KINDS_VALUES:
                 vals = entry.get("values")
                 if (
@@ -7623,6 +7648,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 for v in vals:
                     self._reject_nul(v, f"state_json.customFields {kind} values")
                 self._validate_dimension_keys(kind, entry)
+                self._validate_list_operator(kind, entry)
             else:
                 raise err(
                     "state_json.customFields kind must be one of "
@@ -7673,24 +7699,110 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         greater than max is a valid (empty-result) filter, not a 400.
         """
         err = serializers.ValidationError
-        cap = self._CF_MAX_STRING
-        op = entry.get("op", "eq")
-        # Checked before the set lookup: a list/dict op is unhashable and would 500.
-        if not isinstance(op, str) or op not in self._CF_NUMBER_OPS:
-            raise err(
-                "state_json.customFields number op must be one of "
-                f"{sorted(self._CF_NUMBER_OPS)}."
-            )
-        for bound in ("min", "max"):
-            if bound not in entry:
-                continue
-            value = entry[bound]
-            if not isinstance(value, str) or len(value) > cap:
-                raise err(f"state_json.customFields number {bound} must be a string of at most {cap} characters.")
-            self._reject_nul(value, f"state_json.customFields number {bound}")
+        op = self._cf_op("number", entry, self._CF_NUMBER_OPS, "eq")
+        self._validate_operand_strings("number", entry, ("min", "max"))
         # Whitespace-only counts as blank, matching the client's finiteBound.
         if op == "between" and not (entry.get("min", "").strip() or entry.get("max", "").strip()):
             raise err("state_json.customFields number between needs a min or a max.")
+
+    def _cf_op(self, kind, entry, ops, default):
+        """The entry's ``op`` (``default`` when absent), or a 400 when it is not
+        in ``ops``. Type-checked before the set lookup: a list/dict op is
+        unhashable and would 500."""
+        op = entry.get("op", default)
+        if not isinstance(op, str) or op not in ops:
+            raise serializers.ValidationError(
+                f"state_json.customFields {kind} op must be one of {sorted(ops)}."
+            )
+        return op
+
+    def _validate_operand_strings(self, kind, entry, keys):
+        """Each present key in ``keys`` is a string of at most ``_CF_MAX_STRING``
+        characters with no NUL (#2357 min/max, #1847 date bounds, preset and
+        text operand). Opaque otherwise: nothing server-side applies a card
+        filter, so the client decides what a malformed bound means (it treats
+        one as absent)."""
+        cap = self._CF_MAX_STRING
+        for key in keys:
+            if key not in entry:
+                continue
+            value = entry[key]
+            if not isinstance(value, str) or len(value) > cap:
+                raise serializers.ValidationError(
+                    f"state_json.customFields {kind} {key} must be a string of at most {cap} characters."
+                )
+            self._reject_nul(value, f"state_json.customFields {kind} {key}")
+
+    def _validate_date_operator(self, entry):
+        """#1847 — optional ``op``/``min``/``max``/``preset`` on a date entry.
+        An absent op means "eq" (the legacy ``equals`` match). Required operands
+        are checked so a saved filter can never be an always-inactive shell:
+        between needs a bound, before needs max, after needs min (both
+        exclusive, kept in their own slot rather than rewritten to an inclusive
+        between, so the chip reads back what the user picked), and relative
+        needs a known preset."""
+        err = serializers.ValidationError
+        op = self._cf_op("date", entry, self._CF_DATE_OPS, "eq")
+        self._validate_operand_strings("date", entry, ("min", "max", "preset"))
+        # The legacy ``equals`` is what an older SPA reads: a new operator that left
+        # it filled would show that SPA a wrong "on <date>" filter.
+        if op != "eq" and entry["equals"]:
+            raise err("state_json.customFields date equals must be empty unless op is eq.")
+        lo = entry.get("min", "").strip()
+        hi = entry.get("max", "").strip()
+        if op == "between" and not (lo or hi):
+            raise err("state_json.customFields date between needs a min or a max.")
+        if op == "before" and not hi:
+            raise err("state_json.customFields date before needs a max.")
+        if op == "after" and not lo:
+            raise err("state_json.customFields date after needs a min.")
+        if op == "relative" and entry.get("preset") not in self._CF_DATE_RELATIVE:
+            raise err(
+                "state_json.customFields date relative preset must be one of "
+                f"{sorted(self._CF_DATE_RELATIVE)}."
+            )
+
+    def _validate_text_operator(self, entry):
+        """#1847 — optional ``op``/``operand`` on a text (or URL) entry. An absent
+        op means "contains" (the legacy ``query`` match); exact and starts carry
+        their value in ``operand`` with ``query`` left empty."""
+        op = self._cf_op("text", entry, self._CF_TEXT_OPS, "contains")
+        # Same reason as date ``equals``: an older SPA reads only ``query``.
+        if op != "contains" and entry["query"]:
+            raise serializers.ValidationError("state_json.customFields text query must be empty unless op is contains.")
+        self._validate_operand_strings("text", entry, ("operand",))
+        if op in ("exact", "starts") and not entry.get("operand", "").strip():
+            raise serializers.ValidationError(f"state_json.customFields text {op} needs an operand.")
+
+    def _validate_list_operator(self, kind, entry):
+        """#1847 — optional ``op``/``operands`` on a dropdown/checkbox
+        (``choice``) or multi-select (``multi_choice``) entry. An absent op means
+        "in" / "any" (the legacy ``values`` match). not_in / all / none carry
+        their choices in ``operands`` with ``values`` left empty, so an older
+        SPA does not read an exclusion as an inclusion."""
+        err = serializers.ValidationError
+        cap = self._CF_MAX_STRING
+        ops, default = (self._CF_CHOICE_OPS, "in") if kind == "choice" else (self._CF_MULTI_OPS, "any")
+        op = self._cf_op(kind, entry, ops, default)
+        # Same reason: an older SPA reads only ``values``, so a not_in / all / none entry
+        # that left it filled would read as an inclusion.
+        if op != default and entry["values"]:
+            raise err(f"state_json.customFields {kind} values must be empty unless op is {default}.")
+        if "operands" in entry:
+            vals = entry["operands"]
+            if (
+                not isinstance(vals, list)
+                or len(vals) > self._CF_MAX_VALUES
+                or not all(isinstance(v, str) and len(v) <= cap for v in vals)
+            ):
+                raise err(
+                    f"state_json.customFields {kind} operands must be a list of at most "
+                    f"{self._CF_MAX_VALUES} strings of at most {cap} characters."
+                )
+            for v in vals:
+                self._reject_nul(v, f"state_json.customFields {kind} operands")
+        if op in ("not_in", "all", "none") and not entry.get("operands"):
+            raise err(f"state_json.customFields {kind} {op} needs at least one operand.")
 
     def _is_lane_id(self, v):
         return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= self._LANE_MAX_ID

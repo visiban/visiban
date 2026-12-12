@@ -12,6 +12,8 @@ import { stageSubColumns, isDimensionField } from "../../utils/stages";
 import { TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue } from "./filterOptions";
 import DimensionFilterEditor from "./DimensionFilterEditor";
 import NumberFilterEditor from "./NumberFilterEditor";
+import { DateFilterEditor, ListFilterEditor, TextFilterEditor } from "./CustomFieldOperatorEditor";
+import { listFilterChoices, switchChoiceFilterOp, switchMultiFilterOp, withListFilterChoices, type ChoiceFilterOp, type MultiFilterOp } from "../../utils/customFieldFilter";
 import { DueDateEditor } from "./DueDateEditor";
 import type { CustomFieldDefinition } from "../../types";
 import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
@@ -130,17 +132,17 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
     const v = filters.customFields[def.id] ?? emptyCustomFieldFilterValue(def);
     const inputClass = "w-full bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
     if (v.kind === "text") {
-      return <input type="text" aria-label={def.name} value={v.query} placeholder={`${def.name} contains…`} onChange={(e) => setCustom(def.id, { kind: "text", query: e.target.value })} className={inputClass} />;
+      return <TextFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} portalMenu={portalMenus} />;
     }
     if (v.kind === "number") {
       return <NumberFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} portalMenu={portalMenus} />;
     }
     if (v.kind === "date") {
-      return <input type="date" aria-label={def.name} value={v.equals} onChange={(e) => setCustom(def.id, { kind: "date", equals: e.target.value })} className={inputClass} />;
+      return <DateFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} portalMenu={portalMenus} />;
     }
     if (v.kind !== "choice" && v.kind !== "multi_choice") return null;
-    const kind = v.kind;
-    const values = v.values;
+    // #1847 — the checklist edits whichever key the operator reads (values, or operands for none-of / all-of).
+    const values = listFilterChoices(v);
     const choices = def.field_type === "checkbox" ? [{ value: "true", label: "Yes", color: undefined as string | undefined }, { value: "false", label: "No", color: undefined as string | undefined }] : def.choices.map((c) => {
       // Same dot as the filter bar's dropdown filter; multi-select entries carry none there.
       if (def.field_type === "multi_select") return { value: c, label: c, color: undefined };
@@ -153,11 +155,17 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
     }
     // Counts for the exact-value types; a multi-select stores its values in one string, so it shows none.
     const counted = def.field_type !== "multi_select";
-    return checklist(def.name, choices.map((c) => ({
+    const list = checklist(def.name, choices.map((c) => ({
       key: c.value, label: c.label, checked: values.includes(c.value), dot: c.color,
-      onToggle: () => setCustom(def.id, { kind, values: toggleIn(values, c.value) }),
+      onToggle: () => setCustom(def.id, withListFilterChoices(v, toggleIn(values, c.value))),
       count: counted ? counts.custom.get(`${def.id}:${c.value}`) ?? 0 : undefined,
     })));
+    // A checkbox has no operator menu: a missing row is "No" (#1848), so "is empty" means nothing.
+    if (def.field_type === "checkbox") return list;
+    if (v.kind === "multi_choice") {
+      return <ListFilterEditor<MultiFilterOp> name={def.name} multi op={v.op ?? "any"} onOpChange={(op) => setCustom(def.id, switchMultiFilterOp(v, op))} portalMenu={portalMenus} checklist={list} />;
+    }
+    return <ListFilterEditor<ChoiceFilterOp> name={def.name} multi={false} op={v.op ?? "in"} onOpChange={(op) => setCustom(def.id, switchChoiceFilterOp(v, op))} portalMenu={portalMenus} checklist={list} />;
   };
 
   const editor = () => {

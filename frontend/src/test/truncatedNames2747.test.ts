@@ -54,7 +54,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/BoardSettingsModal.tsx': 1, // share URL, copy button
   'components/Board/BoardView.tsx': 1, // column drag ghost
   'components/Board/ColumnPolicyPopover.tsx': 1, // column header opens in full on focus
-  'components/Board/FilterBar.tsx': 1, // read-only summary; the Filter panel lists it
+  'components/Board/FilterBar.tsx': 3, // two read-only summaries (field and dimension) and the field-name label; the Filter panel lists each in full
   'components/Board/Lens/LensFocusBanner.tsx': 1, // the focused lane row wraps its label
   'components/Board/flowMetrics/AnalyticsSwimlanes.tsx': 1, // opens the lane
   'components/Board/flowMetrics/AttentionSection.tsx': 2, // opens the card
