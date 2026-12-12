@@ -143,7 +143,8 @@ class AllowedPrioritiesField(serializers.JSONField):
 # parent the caller may not use, so the two update responses are identical.
 _PARENT_NOT_ALLOWED = "Select a parent group you administer."
 _MOVE_REQUIRES = (
-    "Only the group owner or an admin of a parent group can change this group's parent."
+    "Only an admin of a parent group can change this group's parent. "
+    "A top-level group can be moved by its own admins."
 )
 
 # Same ancestor depth GroupViewSet.get_queryset() loads, so walking a parent's
@@ -584,12 +585,13 @@ def check_parent_change(value, group, actor):
     reloaded rows). The view has already required group admin on ``group``. A value equal
     to the current parent is not a change. Otherwise, in this order:
 
-    - Any change of parent (to another group or to top level) requires the
-      group owner, an admin of one of the group's current ancestors, or
+    - Any change of parent (to another group or to top level) requires an
+      admin of one of the group's current ancestors, or
       ``can_access_all_content`` (403): admin on the group alone does not
-      confer authority over its place in the tree. A top-level group has
-      no ancestors, so only its owner (or ``can_access_all_content``) may
-      move it.
+      confer authority over its place in the tree, and neither does owning
+      it (#3036: the parent chain's admins decide what sits under them). A
+      top-level group has no parent admins to protect, so an admin of the
+      group itself may move it.
     - Moving under a new parent also requires admin on that parent (or one
       of its ancestors), the same check create applies, because the moved
       subtree inherits the new parent chain's roles. A parent the caller
@@ -599,7 +601,7 @@ def check_parent_change(value, group, actor):
       levels, the depth every ancestor walk covers (400).
 
     Under ``groups.moves.reparent_group`` ``group`` is the reloaded, locked
-    row, so every rule is evaluated against its current owner and parent.
+    row, so every rule is evaluated against its current parent.
     """
     unknown = value is _UNKNOWN_PARENT
     if not unknown:
@@ -616,8 +618,8 @@ def check_parent_change(value, group, actor):
 
     if not system and not (
         getattr(user, "can_access_all_content", False)
-        or group.owner_id == user.pk
         or (group.parent is not None and user_is_group_admin(user, group.parent))
+        or (group.parent_id is None and user_is_group_admin(user, group))
     ):
         raise PermissionDenied(_MOVE_REQUIRES)
 

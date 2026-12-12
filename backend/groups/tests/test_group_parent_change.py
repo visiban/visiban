@@ -75,12 +75,18 @@ class GroupParentChangeTests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self._parent_id(self.group), self.root.pk)
 
-    def test_owner_can_move_to_new_parent_they_administer(self):
+    def test_owner_without_parent_chain_admin_cannot_move(self):
+        # #3036: owning a subgroup is not authority over its place in the tree.
         self._admin_of(self.target, self.group_owner)
         r = self._patch(self.group_owner, self.group, self.target.pk)
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._parent_id(self.group), self.root.pk)
+
+    def test_ancestor_admin_move_response_carries_the_new_parent(self):
+        self._admin_of(self.target, self.root_admin)
+        r = self._patch(self.root_admin, self.group, self.target.pk)
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
         self.assertEqual(r.json()["parent"], self.target.pk)
-        self.assertEqual(self._parent_id(self.group), self.target.pk)
 
     def test_ancestor_admin_can_move_to_new_parent_they_administer(self):
         self._admin_of(self.target, self.root_admin)
@@ -94,18 +100,31 @@ class GroupParentChangeTests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
         self.assertEqual(self._parent_id(self.group), self.unrelated.pk)
 
-    def test_top_level_group_move_by_owner_succeeds(self):
+    def test_top_level_group_move_by_its_admin_succeeds(self):
         self._admin_of(self.unrelated, self.root_admin)
         r = self._patch(self.root_admin, self.root, self.unrelated.pk)
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
         self.assertEqual(self._parent_id(self.root), self.unrelated.pk)
 
-    def test_top_level_group_move_by_plain_admin_is_denied(self):
+    def test_top_level_group_move_by_a_non_owner_admin_of_it_succeeds(self):
+        # #3036: a top-level group has no parent admins, so its own admins decide.
         self._admin_of(self.root, self.group_admin)
         self._admin_of(self.unrelated, self.group_admin)
         r = self._patch(self.group_admin, self.root, self.unrelated.pk)
-        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertIsNone(self._parent_id(self.root))
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self.assertEqual(self._parent_id(self.root), self.unrelated.pk)
+
+    def test_top_level_group_owner_without_admin_role_has_no_authority(self):
+        # The view requires group admin first; the single writer applies the
+        # same rule to any other caller (#3036): ownership alone is not enough.
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.moves import reparent_group
+
+        GroupMembership.objects.filter(group=self.target, user=self.other).update(role="member")
+        with self.assertRaises(PermissionDenied):
+            reparent_group(self.target, self.unrelated, actor=self.other, source="api")
+        self.assertIsNone(self._parent_id(self.target))
 
     def test_without_authority_unknown_and_existing_parent_answer_alike(self):
         missing_pk = Group.objects.order_by("-pk").first().pk + 1000
@@ -125,28 +144,28 @@ class GroupParentChangeTests(TestCase):
     # --- admin on the new parent ------------------------------------------
 
     def test_owner_not_admin_of_new_parent_is_denied(self):
-        r = self._patch(self.group_owner, self.group, self.unrelated.pk)
+        r = self._patch(self.root_admin, self.group, self.unrelated.pk)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("parent", r.json())
         self.assertEqual(self._parent_id(self.group), self.root.pk)
 
     def test_admin_of_new_parents_ancestor_counts(self):
-        self._admin_of(self.target, self.group_owner)
+        self._admin_of(self.target, self.root_admin)
         sub = Group.objects.create(name="TargetSub", owner=self.other, parent=self.target)
-        r = self._patch(self.group_owner, self.group, sub.pk)
+        r = self._patch(self.root_admin, self.group, sub.pk)
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
         self.assertEqual(self._parent_id(self.group), sub.pk)
 
     def test_non_admin_member_of_new_parent_is_denied(self):
-        GroupMembership.objects.create(group=self.target, user=self.group_owner, role="member")
-        r = self._patch(self.group_owner, self.group, self.target.pk)
+        GroupMembership.objects.create(group=self.target, user=self.root_admin, role="member")
+        r = self._patch(self.root_admin, self.group, self.target.pk)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self._parent_id(self.group), self.root.pk)
 
     def test_unknown_parent_id_gets_same_response_as_unadministered_parent(self):
         missing_pk = Group.objects.order_by("-pk").first().pk + 1000
-        r_missing = self._patch(self.group_owner, self.group, missing_pk)
-        r_unrelated = self._patch(self.group_owner, self.group, self.unrelated.pk)
+        r_missing = self._patch(self.root_admin, self.group, missing_pk)
+        r_unrelated = self._patch(self.root_admin, self.group, self.unrelated.pk)
         self.assertEqual(r_missing.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(r_missing.status_code, r_unrelated.status_code)
         self.assertEqual(r_missing.json(), r_unrelated.json())
@@ -160,7 +179,7 @@ class GroupParentChangeTests(TestCase):
         self.assertIsNone(self._parent_id(self.root))
 
     def test_put_with_new_parent_applies_same_rule(self):
-        self.client.force_authenticate(self.group_owner)
+        self.client.force_authenticate(self.root_admin)
         r = self.client.put(
             f"/api/v1/groups/{self.group.pk}/",
             {"name": "Team", "parent": self.unrelated.pk},
@@ -172,19 +191,19 @@ class GroupParentChangeTests(TestCase):
     # --- self / subgroup ----------------------------------------------------
 
     def test_self_as_parent_is_rejected(self):
-        r = self._patch(self.group_owner, self.group, self.group.pk)
+        r = self._patch(self.root_admin, self.group, self.group.pk)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(r.json(), {"parent": [CYCLE_MSG]})
         self.assertEqual(self._parent_id(self.group), self.root.pk)
 
     def test_subgroup_as_parent_is_rejected(self):
-        r = self._patch(self.group_owner, self.group, self.child.pk)
+        r = self._patch(self.root_admin, self.group, self.child.pk)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(r.json(), {"parent": [CYCLE_MSG]})
         self.assertEqual(self._parent_id(self.group), self.root.pk)
 
     def test_deeper_subgroup_as_parent_is_rejected(self):
-        grandchild = Group.objects.create(name="Grand", owner=self.group_owner, parent=self.child)
+        grandchild = Group.objects.create(name="Grand", owner=self.root_admin, parent=self.child)
         r = self._patch(self.root_admin, self.root, grandchild.pk)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(r.json(), {"parent": [CYCLE_MSG]})
@@ -192,10 +211,10 @@ class GroupParentChangeTests(TestCase):
 
     # --- top-level ----------------------------------------------------------
 
-    def test_owner_can_make_group_top_level(self):
+    def test_owner_without_parent_chain_admin_cannot_make_group_top_level(self):
         r = self._patch(self.group_owner, self.group, None)
-        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
-        self.assertIsNone(self._parent_id(self.group))
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._parent_id(self.group), self.root.pk)
 
     def test_ancestor_admin_can_make_group_top_level(self):
         r = self._patch(self.root_admin, self.group, None)
