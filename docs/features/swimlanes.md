@@ -51,6 +51,8 @@ Click the chevron on the band to collapse a swimlane and save vertical space. Wh
 
 Admins can double-click the swimlane band, or choose **Edit swimlane…** from its **⋮** menu, to open the Edit Swimlane modal.
 
+Admins add a swimlane with **+ Add swimlane** below the last lane (once the board has one), or insert one next to an existing lane with **Add swimlane above…** or **Add swimlane below…** in its **⋮** menu.
+
 ### Sort swimlanes
 
 Swimlanes appear in one shared **board order** for everyone. To see them another way without changing the board for your team, sort your own view with the **Lanes** control in the row above the board.
