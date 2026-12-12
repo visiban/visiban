@@ -53,7 +53,7 @@ async function openBoard(page: Page, cards: unknown[] = CARDS) {
 }
 
 async function pickOverlay(page: Page, name: string) {
-  // The trigger reads "Overlay: None" at rest and takes the active overlay's own name while one is on.
+  // The trigger reads "None, Overlay" at rest and takes the active overlay's own name while one is on.
   await openViewMenu(page)
   await page.getByRole('button', { name: /^(None|Card count|Dwell time), Overlay$/ }).click()
   // Close the View panel so it does not cover the board.
