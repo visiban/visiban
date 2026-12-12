@@ -78,19 +78,13 @@ for (const theme of ['light', 'dark'] as const) {
     await tree.getByRole('treeitem', { name: /^Backup and recovery/ }).click()
     await page.screenshot({ path: `${SHOTS}/02-search-${theme}.png` })
 
-    // Phone width: nothing overflows the page horizontally.
+    // Phone width: the page drills one level at a time (the phone drill-down is covered in
+    // groups-phone-3035.spec.ts); nothing overflows the page horizontally.
     await page.getByRole('searchbox', { name: 'Search groups' }).fill('')
     await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByRole('heading', { level: 2, name: 'Groups' })).toBeVisible()
     const main = page.locator('main').last()
-    const overflow = await main.evaluate((el) => el.scrollWidth - el.clientWidth)
-    expect(overflow).toBeLessThanOrEqual(0)
-    // Below lg the page scrolls once: the tree has no inner scroll box of its own.
-    const treeBox = await page.getByRole('tree', { name: 'Groups' }).evaluate((el) => {
-      const box = el.parentElement as HTMLElement
-      return { overflowY: getComputedStyle(box).overflowY, fits: box.scrollHeight <= box.clientHeight + 1 }
-    })
-    expect(treeBox.overflowY).toBe('visible')
-    expect(treeBox.fits).toBe(true)
+    expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await page.screenshot({ path: `${SHOTS}/browse-390-${theme}.png`, fullPage: true })
   })
 }

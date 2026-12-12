@@ -232,7 +232,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-line text-xs text-fg-secondary">
-                {filtering ? (
+                {loading ? <span aria-hidden="true">&nbsp;</span> : filtering ? (
                   <span>Ancestors stay visible, dimmed, so you can see where each match lives</span>
                 ) : (
                   <>

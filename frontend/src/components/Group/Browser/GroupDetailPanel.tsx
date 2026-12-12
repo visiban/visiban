@@ -98,7 +98,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             {path.map((p, i) => (
               <span key={p.id}>
                 {i > 0 && <span aria-hidden="true"> › </span>}
-                <button type="button" onClick={() => onSelect(p.id)} className="inline-flex items-center [@media(pointer:coarse)]:min-h-11 hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>
+                <button type="button" onClick={() => onSelect(p.id)} className={`inline-flex items-center ${tall} hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{p.name}</button>
               </span>
             ))}
           </nav>
@@ -110,7 +110,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             aria-pressed={group.is_starred}
             aria-label={`Star ${group.name}`}
             onClick={() => onStar(group)}
-            className={`w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
+            className={`${phone ? "w-11 h-11" : "w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"} inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
           >
             <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden="true" focusable="false">
               <path d="M8 1.5 9.9 5.6l4.4.5-3.3 3 .9 4.4L8 11.3l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill={group.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
@@ -160,7 +160,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
           <section aria-labelledby={`members-${group.id}`} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <SectionLabel id={`members-${group.id}`}>Members · {group.member_count}</SectionLabel>
-              <Link to={`/groups/${group.id}`} className={`text-xs text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center [@media(pointer:coarse)]:min-h-11`}>View all</Link>
+              <Link to={`/groups/${group.id}`} className={`text-xs text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center ${tall}`}>View all</Link>
             </div>
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">
@@ -201,7 +201,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
               <ListWell as="ul" label={`Subgroups of ${group.name}`}>
                 {subgroups.map((s) => (
                   <ListRow key={s.id} as="li" interactive>
-                    <button type="button" onClick={() => onSelect(s.id)} className={`flex-1 min-w-0 text-left break-words text-fg hover:underline [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{s.name}</button>
+                    <button type="button" onClick={() => onSelect(s.id)} className={`flex-1 min-w-0 text-left break-words text-fg hover:underline ${tall} focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{s.name}</button>
                   </ListRow>
                 ))}
               </ListWell>

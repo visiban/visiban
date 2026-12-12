@@ -12,7 +12,7 @@ export default function NonAdminBanner({ askGroupId }: { askGroupId: number | nu
       <InfoIcon className="w-4 h-4 shrink-0 text-info" />
       <p className="flex-1 min-w-0">You can browse every group you belong to. Creating subgroups, placing boards and moving groups needs a group admin.</p>
       {askGroupId !== null && (
-        <Link to={`/groups/${askGroupId}`} className="inline-flex items-center min-h-6 [@media(pointer:coarse)]:min-h-11 text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Who are my admins?</Link>
+        <Link to={`/groups/${askGroupId}`} className="inline-flex items-center min-h-6 [@media(pointer:coarse)]:min-h-11 text-info-on-tint underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Who are my admins?</Link>
       )}
     </div>
   );

@@ -104,7 +104,7 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
       <div className="flex flex-col gap-3 motion-safe:animate-fade-in">
         <div className="flex items-center gap-1 -mx-1">
           <button type="button" aria-label="Back" onClick={back} className={`${TOUCH} text-fg`}><Chevron dir="left" /></button>
-          <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 truncate text-base font-semibold text-fg focus:outline-none">{detail.name}</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 truncate text-base font-semibold text-fg focus:outline-none">{level?.name ?? "Groups"}</h2>
         </div>
         <GroupDetailPanel
           phone
@@ -151,7 +151,7 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
       />
       <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1" role="group" aria-label="Filter groups">
         {chips.map((c) => (
-          <FilterPill key={c.key} label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
+          <span key={c.key} className="shrink-0 whitespace-nowrap"><FilterPill label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} /></span>
         ))}
       </div>
       <p role="status" className="text-xs font-medium uppercase tracking-wider text-fg-tertiary">

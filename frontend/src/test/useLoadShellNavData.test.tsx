@@ -49,7 +49,7 @@ describe('useLoadShellNavData (#2473)', () => {
     const { result } = renderHook(() => useLoadShellNavData(user, 0), { wrapper: wrapAt('/groups') })
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.loadFailed).toBe(true)
-    act(() => result.current.reloadNav())
+    act(() => result.current.reloadNav?.())
     expect(result.current.loading).toBe(true)
     expect(result.current.loadFailed).toBe(false)
     await waitFor(() => expect(result.current.loading).toBe(false))
