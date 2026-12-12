@@ -39,7 +39,7 @@ function ageLabel(item: FlowAttentionItem): string {
  * It is only ever rendered as a text node; the row's `truncate` plus `title` carry a long one,
  * and the card detail shows it in full. The backend trims it and sends null, never "", for none.
  */
-function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: number | null): string {
+function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: number | null, columnName?: string): string {
   const reasons = item.block_reason
     ? [...item.reasons.filter((r) => r !== "blocked"), ...item.reasons.filter((r) => r === "blocked")]
     : item.reasons;
@@ -47,6 +47,10 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
     .map((r) => {
       if (r === "blocked") return item.block_reason ? `blocked: ${item.block_reason}` : "blocked";
       if (r === "past_p85") return p85 !== null ? `past ${days(p85)}` : "past the 85th percentile";
+      // Time in the column against that column's own threshold, as the card's Status row says it (#3055).
+      if (item.column_age_days != null && item.stale_threshold_days != null) {
+        return `${days(item.column_age_days)} in ${columnName || "its column"}, stale after ${days(item.stale_threshold_days)}`;
+      }
       return stalledDays !== null ? `no movement for ${days(stalledDays)}` : "no movement";
     })
     .join(", ");
@@ -107,7 +111,8 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
           {rows.map((item) => {
             const card = cards.get(item.card_uid);
             const title = card?.title ?? item.card_uid;
-            const where = [colNames.get(item.column_uid), lanes.get(item.swimlane_id), reasonText(item, p85, item.unmoved_days)]
+            const columnName = colNames.get(item.column_uid);
+            const where = [columnName, lanes.get(item.swimlane_id), reasonText(item, p85, item.unmoved_days, columnName)]
               .filter(Boolean)
               .join(" · ");
             const pastP85 = item.reasons.includes("past_p85");

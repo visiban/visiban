@@ -987,7 +987,7 @@ describe('FilterPanel search (#2437)', () => {
     await open(u)
     await u.type(box(), 'region{Enter}')
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /Region/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Region(?! operator)/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('arrow keys move across groups and back to the input', async () => {

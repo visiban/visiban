@@ -171,7 +171,7 @@ import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
-import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
+import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters, cardJoinDimensionCount } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
@@ -1903,8 +1903,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2742 — the Due date Custom range travels as f_due_from / f_due_to (YYYY-MM-DD, either optional).
     const fDueFrom = searchParams.get("f_due_from");
     const fDueTo = searchParams.get("f_due_to");
+    // #1309 — "Match any" travels as f_join=or ("and" is the default and is never written).
+    const fJoin = searchParams.get("f_join");
+    // f_join alone is not a filter: custom-field filters never travel in the URL, so letting it count
+    // would replace every stored filter with an empty set on reload.
     const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
-    if (!hasUrlFilters) return persistedFilters;
+    if (!hasUrlFilters) return fJoin === "or" ? { ...persistedFilters, cardJoin: "or" as const } : persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
@@ -1933,6 +1937,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       customFields: {},
       visibleCustomFieldFilterIds: persistedFilters.visibleCustomFieldFilterIds,
       blockedOnly: fBlocked === "1",
+      ...(fJoin === "or" ? { cardJoin: "or" as const } : {}),
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only run on mount; searchParams and persistedFilters are stable on first render
   }, []);
@@ -1979,6 +1984,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (next.blockedOnly) prev.set("f_blocked", "1");
         else prev.delete("f_blocked");
       }
+      if (next.cardJoin === "or") prev.set("f_join", "or");
+      else prev.delete("f_join");
       const lanes = serializeLaneFilterParam(next.laneFilter);
       if (lanes) prev.set("f_lanes", lanes);
       else prev.delete("f_lanes");
@@ -3049,6 +3056,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
     if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
     if (filters.blockedOnly) out.push("blocked only");
+    // The matrix endpoint ANDs assignee, label and priority; say so when the user asked for "any".
+    if (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) out.push("match any");
     if (filters.subColumnIds?.length) out.push("sub-columns");
     if (filters.trackStates?.length) out.push("track states");
     if (filters.laneFilter?.items?.length) out.push("lane filter");

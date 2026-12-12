@@ -147,6 +147,18 @@ describe('useSavedFilters', () => {
   })
 
   describe('hydrateFilter', () => {
+    it('loads a saved Match any join, and ignores any other value (#1309)', async () => {
+      vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
+      const { result } = renderHook(() => useSavedFilters(1))
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      const any = makeFilter(1, 'Any')
+      any.state_json = { cardJoin: 'or' }
+      expect(result.current.hydrateFilter(any).cardJoin).toBe('or')
+      const junk = makeFilter(2, 'Junk')
+      junk.state_json = { cardJoin: 'xor' }
+      expect(result.current.hydrateFilter(junk)).not.toHaveProperty('cardJoin')
+    })
+
     it('reads a Custom due range, drops a malformed bound, and omits it from an old filter without one (#2742)', async () => {
       vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
       const { result } = renderHook(() => useSavedFilters(1))

@@ -30,7 +30,7 @@ import { publishPageActions } from "../utils/pageActions";
 import { useIsPhoneViewport, useIsStackedRail } from "../hooks/useIsPhoneViewport";
 import StageBar from "../components/Dashboard/StageBar";
 import {
-  EMPTY_COPY, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
+  EMPTY_COPY, boardProvenanceCaption, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
   SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
 } from "../components/Dashboard/homeModel";
@@ -81,6 +81,19 @@ function SignalsText({ board, className = "" }: { board: Board; className?: stri
     <span className={`text-fg-secondary tabular-nums ${className}`}>
       {/* Each count wraps whole, so a narrow phone breaks between them, never inside one. */}
       <span className="whitespace-nowrap">{s.stale} stale</span><span aria-hidden="true"> · </span><span className="sr-only">, </span><span className="whitespace-nowrap">{s.blocked} blocked</span>
+    </span>
+  );
+}
+
+/** Where the status came from ("set by hand"), as visible text: a tooltip or glyph is invisible on touch (#3028). */
+function ProvenanceCaption({ board, className = "", separated = false }: { board: Board; className?: string; separated?: boolean }) {
+  const text = boardProvenanceCaption(board);
+  if (!text) return null;
+  return (
+    <span className={`text-xs ${className}`}>
+      {/* On its own line under other stats, so no visible dot (it would start a wrapped line); readers still get the comma. */}
+      {separated && <span className="sr-only">, </span>}
+      {text}
     </span>
   );
 }
@@ -389,6 +402,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
+            <ProvenanceCaption board={b} className="block w-0 min-w-full text-fg-tertiary text-right break-words whitespace-normal" />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>
           <OverflowMenu
@@ -621,6 +635,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                         <span className="tabular-nums">Cards {b.card_count}</span>
                         <SignalsText board={b} />
                       </span>
+                      <ProvenanceCaption board={b} separated className="mt-1 block text-fg-tertiary" />
                       {openedAgo(entry.openedAt) && (
                         <span className="mt-1 block text-xs text-fg-tertiary">Opened {openedAgo(entry.openedAt)}</span>
                       )}

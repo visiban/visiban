@@ -710,7 +710,7 @@ describe('FilterBar — URL custom fields (#1390)', () => {
         onChange={onChange}
       />
     )
-    const input = screen.getByPlaceholderText('Docs contains…')
+    const input = screen.getByRole('textbox', { name: 'Docs' })
     fireEvent.change(input, { target: { value: 'wiki' } })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
       customFields: { 7: { kind: 'text', query: 'wiki' } },

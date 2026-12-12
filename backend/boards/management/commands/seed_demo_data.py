@@ -159,12 +159,14 @@ from ._load_test_fixtures import (
     LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
     LOAD_TEST_LINKED_BOARD_NAME,
     LOAD_TEST_PARENT_BOARD_PREFIX,
+    LOAD_TEST_SHARE_LINK_BOARD_NAME,
     copy_archived_generations,
     ensure_analytics_user,
     seed_children_view_boards,
     seed_computed_values_board,
     seed_gate_rows,
     seed_linked_boards,
+    seed_share_link_board,
 )
 from ._seed_history import (
     CREATED_NOTE,
@@ -655,6 +657,16 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--share-link-board",
+            action="store_true",
+            help=(
+                "Also seed the public share-link fixture (#3054): a 500-card board whose every card "
+                "sits in an open column with movement history, for the share_link_board scenario "
+                "(the share token is issued by the scenario, not seeded). Requires --scale > 1. "
+                "Off by default."
+            ),
+        )
+        parser.add_argument(
             "--demo-site",
             action="store_true",
             help=(
@@ -831,9 +843,11 @@ class Command(BaseCommand):
         aged_generations = options["aged_generations"]
         if aged_generations < 0:
             raise CommandError("--aged-generations must be >= 0.")
-        if (aged_generations or options["linked_boards"] or options["computed_values_board"]) and scale == 1:
+        if (aged_generations or options["linked_boards"] or options["computed_values_board"]
+                or options["share_link_board"]) and scale == 1:
             raise CommandError(
-                "--aged-generations, --linked-boards and --computed-values-board require --scale > 1."
+                "--aged-generations, --linked-boards, --computed-values-board and --share-link-board "
+                "require --scale > 1."
             )
 
         if options["wipe"]:
@@ -847,7 +861,7 @@ class Command(BaseCommand):
                     | Q(name__in=(
                         LOAD_TEST_AGED_BOARD_NAME, LOAD_TEST_LINKED_BOARD_NAME,
                         LOAD_TEST_CHILDREN_VIEW_BOARD_NAME, LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
-                        LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
+                        LOAD_TEST_COMPUTED_VALUES_BOARD_NAME, LOAD_TEST_SHARE_LINK_BOARD_NAME,
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
                 )
@@ -952,6 +966,9 @@ class Command(BaseCommand):
         if options["computed_values_board"]:
             _, n_defs = seed_computed_values_board(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the computed-values fixture: {n_defs} definitions.")
+        if options["share_link_board"]:
+            _, n_moves = seed_share_link_board(ensure_analytics_user(), self._create_columns)
+            self.stdout.write(f"Seeded the share-link fixture: {n_moves} movements.")
 
         self.stdout.write(
             self.style.SUCCESS(

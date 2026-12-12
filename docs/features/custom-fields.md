@@ -15,7 +15,7 @@ Board admins define typed fields in **Board Settings → Card fields**, and ever
 
 **By the numbers:** up to **30 card fields**, with up to **2 of them pinned** to the card face. Dimensions pin from [their own pool of 3](dimension-fields.md#dimension-chips-on-the-card-face).
 
-**Yes, but:** `is_required` is not yet enforced, and only number and dimension filters go beyond matching a value. See [Limitations in this release](#limitations-in-this-release).
+**Yes, but:** `is_required` is not yet enforced, and a checkbox filter has no operator menu (1.3+: every other type has one). See [Limitations in this release](#limitations-in-this-release).
 
 ## Field types
 
@@ -262,28 +262,49 @@ Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). Be
 
 ## Filtering by custom fields
 
-The filter bar shows one control per **pinned** custom field by default. Click **+ Custom fields** to add or remove controls for any other field on the board.
+The filter bar shows one control per **pinned** custom field by default. Click **+ Custom fields** to add or remove controls for any other field on the board. (1.3+) Picking one field there closes the menu and puts you straight into its new control: a text, number or date box takes focus, a dropdown opens. Each text, number and date control shows the field's name in front of it, so several open controls can be told apart.
 
 | Field type | Filter behavior |
 |---|---|
-| Text | Substring match |
+| Text | Substring match; 1.3+ [operators](#filter-operators) in the Filter panel |
 | Number | [Operators](#number-filter-operators) in the Filter panel |
-| Date | Exact value match |
-| Dropdown | Multi-select of choices |
+| Date | Exact value match; 1.3+ [operators](#filter-operators) in the Filter panel |
+| Dropdown | Multi-select of choices; 1.3+ [operators](#filter-operators) in the Filter panel |
 | Checkbox | Multi-select of Yes / No |
-| URL | Substring match on the full address |
-| Multi-select | Multi-select list of choices |
+| URL | Substring match on the full address; 1.3+ the text [operators](#filter-operators) |
+| Multi-select | Multi-select list of choices; 1.3+ [operators](#filter-operators) in the Filter panel |
 | Dimension | [Dimension filters](dimension-fields.md#dimension-filters) |
 
 **Yes, but:**
 
 - **Checkbox:** a card that was never checked counts as **No**.
 - **Multi-select:** a card matches if it holds **any** of the checked choices. Only whole values match: checking `web` matches a card holding `web`, never one holding only `webhooks`.
-- **Combining:** within one field the checked choices are **or**-ed; different fields, and every other filter, are **and**-ed.
+- **Combining:** within one field the checked choices are **or**-ed (a multi-select's **has all of** and **has none of** change that, see below); different fields, and every other filter, are **and**-ed unless the Filter panel's **Match filters with** is set to **Or** (1.3+, see [Match all or any](filtering.md#match-all-or-any)).
 - **Persistence:** the controls you added with **+ Custom fields**, and their values, persist per board in your browser with the rest of the filter bar state.
 
-!!! note
-    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring. [Dimension fields](dimension-fields.md#dimension-filters) are the exception for choice: they also filter by resolution, owner and staleness.
+### Filter operators
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+In the [Filter panel](filtering.md#filter-panel) (or the editor that opens at a chip), a date, text, URL, dropdown or multi-select field's row has an **is** menu above its inputs, like a [number field's](#number-filter-operators). A checkbox has none: a card that was never checked is **No**, so "empty" would mean nothing. [Dimension fields](dimension-fields.md#dimension-filters) keep their own Resolution, Unassigned and Stale filters instead.
+
+| Type | Operators | Chip reads |
+|---|---|---|
+| Date | **on**, **before**, **after**, **between**, **in a period**, **is empty**, **has a value** | `Launch: before 11/03/2026`, `Launch: 11/01/2026–11/30/2026`, `Launch: next 7 days` |
+| Text, URL | **contains**, **is exactly**, **starts with**, **is empty**, **has a value** | `Owner: is "Bob"`, `Site: starts with "https://"` |
+| Dropdown | **is any of**, **is none of**, **is empty**, **has a value** | `Tier: not Gold, Silver` |
+| Multi-select | **has any of**, **has all of**, **has none of**, **is empty**, **has a value** | `Tags: all of web, api`, `Tags: none of web` |
+
+- **Date: before** and **after** leave out the day you pick; **between** includes both days, and either one can be left blank (`from 11/01/2026`, `until 11/30/2026`). Dates show in your own date format. A start date after the end date shows a warning and matches no cards.
+- **Date: in a period** offers **overdue** (before today), **today**, **next 7 days** (today and the six days after it, the same window as the Due date filter's **Due this week**) and **last 30 days** (today and the 29 days before it). Today is the board's day in the instance time zone. A custom date field has no "done" notion, so **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
+- **Text: is exactly** and **starts with** ignore upper and lower case, like **contains**; **is exactly** also ignores spaces at either end.
+- **Dropdown: is none of** matches a card with no value (it holds none of them), and so does a multi-select's **has none of**. **is empty** and the specific choices are separate operators: to see "empty or Gold", use **Match filters with: Or** across two fields, or two saved filters.
+- A card with no value for the field matches only **is empty**, **is none of** and **has none of**.
+- Switching operators keeps what you typed or checked where it fits (an **on** date becomes the **before** date, checked choices move to **is none of**).
+- The filter bar's own control sets the plain operator (**on**, **contains**, **is any of**, **has any of**). While another operator is in use it shows that filter read-only, in the chip's words; change it in the Filter panel or remove its chip.
+- Saved filters keep the operator.
+
+**Yes, but:** a Visiban release before 1.3 ignores these operators (it shows no filter on that field), the same as for a number range.
 
 ### Number filter operators
 

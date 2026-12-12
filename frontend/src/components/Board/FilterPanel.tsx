@@ -11,7 +11,7 @@ import { entryFilterLabel } from "../../utils/entryFilter";
 import { boardHasEntryRequirements } from "../../utils/entryRequirements";
 import { formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
-import LaneFilterPopover from "./LaneFilterPopover";
+import LaneFilterPopover, { JoinToggle } from "./LaneFilterPopover";
 import FilterResultCount from "./FilterResultCount";
 import FilterRowEditor, { EDITOR_FOCUSABLE, useFilterOptions } from "./FilterRowEditor";
 import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
@@ -27,12 +27,12 @@ import { FilterBarSwitch } from "./HideFilterBarButton";
 import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
 import { DEFAULT_LANE_DETAILS_CAP } from "../../utils/laneBand";
-import { filterCards } from "../../utils/filterCards";
+import { cardJoinDimensionCount, filterCards } from "../../utils/filterCards";
 import { applyValueHit, matchRange, searchFields, valueHitKey, type BuiltinFacetOptions, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
-import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
-import { numberFilterDisplay } from "../../utils/numberFilter";
+import { isDimensionFilterActive } from "../../utils/dimensionFilter";
+import { customFieldFilterText } from "../../utils/customFieldFilter";
 import { makeLaneValueFormatter } from "./filterChips";
 import { resolveCardSections } from "./cardSections";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
@@ -472,11 +472,9 @@ export default function FilterPanel({
     rows.push({
       id: `cf:${def.id}`,
       label: def.name,
-      value: active
-        ? v.kind === "choice" && isDimensionFilterActive(v) ? dimensionFilterSummary(v) // #2653
-        : v.kind === "choice" || v.kind === "multi_choice" ? (def.field_type === "checkbox" ? v.values.map((x) => (x === "true" ? "Yes" : "No")) : v.values).join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat)
-        : null,
-      parts: active && (v.kind === "choice" || v.kind === "multi_choice") && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
+      // #1850 — the same formatter as the chip; "+N" parts only for a legacy any-of list.
+      value: active ? customFieldFilterText(def, v, userDateFormat) : null,
+      parts: active && (v.kind === "choice" || v.kind === "multi_choice") && v.op === undefined && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
     });
   }
 
@@ -1090,6 +1088,14 @@ export default function FilterPanel({
                   </button>
                 )}
               </div>
+              {/* #1309 — how the active filters combine; only meaningful with 2 or more. Search and lane
+                  filters always narrow, so they are not counted and the copy says "filters". */}
+              {cardJoinDimensionCount(filters) >= 2 && (
+                <div className="flex items-center gap-2 px-0.5 py-1">
+                  <span aria-hidden="true" className="text-xs text-fg-secondary">Match filters with</span>
+                  <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
+                </div>
+              )}
               {foldedActive
                 ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary truncate">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
                 : <ul aria-label="Active filters" className="space-y-0.5">{activeRows.map((row) => renderRow(row, "active"))}</ul>}
