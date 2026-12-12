@@ -9,10 +9,10 @@ import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Card, CardDensity, Column, CustomFieldDefinition, EffectiveBoardMember, Swimlane, SwimlaneCustomFieldDefinition } from "../../types";
-import { patchSwimlane, updateSwimlane } from "../../api/boards";
+import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus, updateSwimlane } from "../../api/boards";
 import HealthStatusControl from "../Common/HealthStatusControl";
 import type { HealthStatus } from "../../constants/healthStatus";
-import { laneHealthAuto, laneHealthFields } from "../../utils/healthStatus";
+import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/healthStatus";
 import BoardCell from "./BoardCell";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { inProgressChip } from "../../utils/childrenMode";
@@ -334,8 +334,12 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   });
   const [healthAnnouncement, setHealthAnnouncement] = useState("");
   const clearHealthFocus = useCallback(() => setHealthFocus(null), []);
-  const saveHealth = useCallback(async (next: HealthStatus | null) => {
-    const updated = await patchSwimlane(boardId, swimlane.id, { health_status: next });
+  const saveHealth = useCallback(async (next: HealthStatus | null, note?: string | null) => {
+    // Detailed mode passes a note (possibly null): the confirm action is the
+    // one writer of a note (#2248). A one-argument call keeps the PATCH.
+    const updated = note === undefined
+      ? await patchSwimlane(boardId, swimlane.id, { health_status: next })
+      : await setSwimlaneHealthStatus(boardId, swimlane.id, { status: next, note });
     onSwimlaneUpdated(updated);
     // The pill and the icon swap only when the pill's visibility changes; on
     // an auto board (#2245) clearing a pin keeps the computed pill.
@@ -351,7 +355,16 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const pillVisible = lanePillVisible(swimlane, healthAutoEnabled);
   const showHealthPill = pillVisible || healthOpen === "pill";
   const showHealthIcon = !collapsed && isAdmin && (!pillVisible || healthOpen === "icon");
-  const healthFields = laneHealthFields(swimlane);
+  const confirmHealth = useCallback(async (status: HealthStatus, note: string | null) => {
+    onSwimlaneUpdated(await setSwimlaneHealthStatus(boardId, swimlane.id, { status, note }));
+  }, [boardId, swimlane.id, onSwimlaneUpdated]);
+  const fetchHealthHistory = useCallback(
+    () => getSwimlaneHealthHistory(boardId, swimlane.id), [boardId, swimlane.id],
+  );
+  const healthDatePrefs = useMemo(
+    () => ({ timezone: userTimezone ?? null, date_format: userDateFormat ?? null }), [userTimezone, userDateFormat],
+  );
+  const healthFields = { ...laneHealthFields(swimlane), ...laneHealthDetail(swimlane) };
   const healthAuto = laneHealthAuto(swimlane, healthAutoEnabled);
 
   const commitRename = async (restoreFocus = false) => {
@@ -588,7 +601,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             <span className="shrink-0 inline-flex" onDoubleClick={(e) => e.stopPropagation()}>
               <HealthStatusControl
                 entityKind="swimlane"
-                mode="basic"
+                mode="detailed"
                 entityName={swimlane.name}
                 parentName={null}
                 canEdit={isAdmin}
@@ -596,6 +609,9 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 shapeOnly={collapsed}
                 collapseLabel={!collapsed}
                 onSave={saveHealth}
+                onConfirm={confirmHealth}
+                fetchHistory={fetchHealthHistory}
+                datePrefs={healthDatePrefs}
                 onAnnounce={setHealthAnnouncement}
                 autoFocus={healthFocus === "pill"}
                 onAutoFocused={clearHealthFocus}
@@ -609,12 +625,15 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             <span className="inline-flex shrink-0" onDoubleClick={(e) => e.stopPropagation()}>
               <HealthStatusControl
                 entityKind="swimlane"
-                mode="basic"
+                mode="detailed"
                 entityName={swimlane.name}
                 parentName={null}
                 canEdit
                 trigger="icon"
                 onSave={saveHealth}
+                onConfirm={confirmHealth}
+                fetchHistory={fetchHealthHistory}
+                datePrefs={healthDatePrefs}
                 onAnnounce={setHealthAnnouncement}
                 autoFocus={healthFocus === "icon"}
                 onAutoFocused={clearHealthFocus}

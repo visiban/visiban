@@ -60,7 +60,7 @@ Once the status is older than *N* days since it was last set or confirmed, it sh
 
 - **An inherited status** follows the group it comes from: it is due when that group's status is, on that group's setting. The board's or subgroup's own setting applies only to a status it sets itself.
 - **A status set before 1.3's history existed** shows no cue until it is next set or confirmed: Visiban does not know how old it is.
-- **Lanes** have no review setting.
+- **Lanes** have no setting of their own: since 1.3 (#2248) a lane status set by hand uses its **board's** review setting, and shows *Not reviewed in N days* beside the lane name once it is older than that. A lane status that is [calculated](#auto-health) never shows it, but a lane pinned by hand on an automatic board does. A lane status set before 1.3 shows no cue until it is next set or confirmed.
 
 ## How a status carries down
 
@@ -96,7 +96,7 @@ A board admin can also give a single swimlane its own status. On a board with on
 - **It is independent of the board's own status:** a lane's status never comes from the board's, and a status set by hand on the board never changes a lane. A lane with no status means just that, *no status*: unlike a board, whose empty status means "inherit from the group above", a lane never inherits, so its pill is never dashed. On a board with [automatic health status](#auto-health) on, the board's *calculated* status is the worst of its lanes' statuses (before 1.3 GA a lane never rolled up to the board; #2245 changed that for auto boards only).
 - **Who sees it:** everyone who can see the board, and a change reaches everyone with the board open at once. A public share link does not show lane status.
 - **Export and import:** a board's JSON export carries each lane's status, and importing the file restores it.
-- **No note or history:** a lane's status has no note, no **Confirm status** and no **History**; those are for boards and groups.
+- **Note, confirm and history (1.3, #2248):** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**, which answers "when did Acme go red, and who said so". Everyone who can see the board can open a lane's history; only board admins can set or confirm. On a board with [automatic health status](#auto-health), each change of a lane's *calculated* status is in its history too, marked as calculated and with the reason. The history, the note's author and the time are never exported or imported: an imported lane starts with no history.
 
 !!! note "If you already track health with a lane field"
     A board that built its own **Health** dropdown as a [swimlane custom field](swimlane-fields.md#swimlane-row-custom-fields) now has two: that field and the lane status. Nothing moves the field's values into the lane status. Lane status is the one that shares the board and group pills' shapes and words, and that later lane features will build on; you can delete the custom field once you have set the statuses by hand.

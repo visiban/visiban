@@ -30,7 +30,7 @@ from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH, check_allowed_prioritie
 # evaluation time — see BoardSerializer.get_group_detail. No import cycle: neither
 # groups.serializers nor groups.models imports anything from boards (groups.views
 # does, but lazily, inside its methods).
-from groups.health import HealthStatus, valid_health_status
+from groups.health import HealthStatus, review_due_at, valid_health_status
 from groups.serializers import (
     HEALTH_HISTORY_FIELDS, HEALTH_REVIEW_DAYS_HELP, HEALTH_REVIEW_FIELDS, HEALTH_STATUS_HELP, GroupBriefSerializer, HealthStatusFieldsMixin, HealthStatusListSerializer,
 )
@@ -956,6 +956,10 @@ SWIMLANE_HEALTH_STATUS_HELP = (
 
 #: Read-only computed-health fields (#2245), shared by board and lane serializers.
 AUTO_HEALTH_COMPUTED_FIELDS = ["computed_health_status", "health_computed_at", "health_computed_counts"]
+#: The lane pin's last-change and review-cue fields (#2248), read-only.
+SWIMLANE_HEALTH_HISTORY_FIELDS = [
+    "health_status_changed_at", "health_status_changed_by", "health_status_note", "health_review_due_at",
+]
 
 _COMPUTED_HEALTH_STATUS_HELP = (
     "The auto health status (#2245): what the rule computed at "
@@ -1120,6 +1124,33 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
     health_computed_counts = HealthComputedCountsSerializer(
         read_only=True, allow_null=True, help_text=_HEALTH_COMPUTED_COUNTS_HELP,
     )
+    # Last change of the lane pin (#2248), the board's #2242 fields. Every
+    # board role reads them, as the board's own setter and note. Written only
+    # by groups.health_history (POST .../health-status/ is the one writer of
+    # a note); computed changes never move them.
+    health_status_changed_at = serializers.DateTimeField(
+        read_only=True, allow_null=True,
+        help_text="When the lane's pin was last set or confirmed (#2248), or null if never recorded.",
+    )
+    health_status_changed_by = BoardUserSerializer(
+        read_only=True, allow_null=True,
+        help_text=(
+            "Who last set or confirmed the lane's pin (#2248), or null for a removed "
+            "account or no recorded change."
+        ),
+    )
+    health_status_note = serializers.CharField(
+        read_only=True, allow_null=True,
+        help_text="The optional note given with the last set or confirm of the pin (#2248), or null.",
+    )
+    health_review_due_at = serializers.SerializerMethodField(
+        help_text=(
+            "When the lane's pin is due for review (#2248): health_status_changed_at "
+            "plus the board's health_review_days. Null when the board's setting is "
+            "off, the lane has no pin (a computed status never gets the cue), or "
+            "the pin's change time was never recorded."
+        ),
+    )
 
     # Default team (#2211). Every member reads it; writes are
     # admin-gated in the viewset. PublicSwimlaneSerializer lists its fields
@@ -1181,6 +1212,8 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "not_applicable_field_ids",
             # Additive (#2211).
             "default_team", "default_team_members",
+            # Additive (#2248).
+            *SWIMLANE_HEALTH_HISTORY_FIELDS,
         ]
         read_only_fields = ["uid"]
         extra_kwargs = {
@@ -1208,6 +1241,33 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
     @extend_schema_field(serializers.ChoiceField(choices=HealthStatus.choices, allow_null=True))
     def get_effective_health_status(self, obj):
         return valid_health_status(obj.health_status) or self._computed(obj)
+
+    def _lane_board(self, obj):
+        """The lane's board for the review threshold, never fetched (#2248).
+
+        The board when it is already loaded on the lane (every read site
+        ``select_related("board")``s it), else the viewset's
+        ``context["board"]`` when it is this lane's board, else ``None``: no
+        board, no cue (the safe direction), rather than one query per lane.
+        """
+        if Swimlane.board.is_cached(obj):
+            return obj.board
+        board = self.context.get("board")
+        if board is not None and board.pk == obj.board_id:
+            return board
+        return None
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_health_review_due_at(self, obj):
+        # Manual pins only, including a pin on an auto board (#2248 note
+        # 4239439309); a computed status is as old as health_computed_at.
+        if not valid_health_status(obj.health_status):
+            return None
+        board = self._lane_board(obj)
+        if board is None:
+            return None
+        due_at = review_due_at(obj.health_status_changed_at, board.health_review_days)
+        return None if due_at is None else serializers.DateTimeField().to_representation(due_at)
 
     @extend_schema_field(serializers.ChoiceField(choices=["manual", "computed"], allow_null=True))
     def get_health_status_origin(self, obj):
@@ -1353,6 +1413,8 @@ class SwimlaneAdminSerializer(SwimlaneSerializer):
             "not_applicable_field_ids",
             # Additive (#2211).
             "default_team", "default_team_members",
+            # Additive (#2248).
+            *SWIMLANE_HEALTH_HISTORY_FIELDS,
         ]
 
 
@@ -6883,7 +6945,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         # here would escape it.
         from .services.swimlane_team import team_prefetch
 
-        lanes = obj.swimlanes.prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+        lanes = obj.swimlanes.select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
         return serializer_class(lanes, many=True, context=self.context).data
 
     @extend_schema_field(CardSerializer(many=True))

@@ -84,10 +84,25 @@ def record_computed_health_change(entity, *, change_model, from_status, to_statu
     ``None`` for the job and the manual run's roll-up (a system change); the
     statuses are computed values, not pins.
     """
+    change = computed_health_change_row(
+        entity, change_model=change_model, from_status=from_status, to_status=to_status,
+        reason=reason, user=user,
+    )
+    change.save(force_insert=True)
+    return change
+
+
+def computed_health_change_row(entity, *, change_model, from_status, to_status, reason, user=None):
+    """The unsaved row :func:`record_computed_health_change` writes.
+
+    For a caller that records many entities at once (a compute run over a
+    board's lanes, #2248) with one ``bulk_create`` instead of one INSERT per
+    lane. Same rules: no entity column is touched.
+    """
     from .models import HEALTH_REASON_MAX_LENGTH, HealthChangeKind
 
     user = user if getattr(user, "is_authenticated", False) else None
-    return change_model.objects.create(
+    return change_model(
         **{entity._meta.model_name: entity},
         from_status=valid_health_status(from_status),
         to_status=valid_health_status(to_status),

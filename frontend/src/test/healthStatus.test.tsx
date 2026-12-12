@@ -412,13 +412,13 @@ describe('health review cue (#2244)', () => {
     expect(within(cue).getByText('Not reviewed in 18 days')).toHaveClass('sr-only', 'md:not-sr-only')
   })
 
-  it('is absent from the control within the window and for lanes', () => {
+  it('is absent from the control within the window; a lane pin past due shows it (#2248)', () => {
     const fields = {
       ...own('at_risk'), health_status_changed_at: new Date(Date.now() - 18 * DAY).toISOString(),
       health_review_due_at: new Date(Date.now() - DAY).toISOString(),
     }
     const lane = renderControl({ ...fields, entityKind: 'swimlane' })
-    expect(screen.queryByText(/Not reviewed/)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-health-review-cue]')).not.toBeNull()
     lane.unmount()
     renderControl({ ...fields, health_review_due_at: new Date(Date.now() + 3 * DAY).toISOString() })
     expect(screen.queryByText(/Not reviewed/)).not.toBeInTheDocument()

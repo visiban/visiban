@@ -1007,6 +1007,17 @@ class Swimlane(models.Model):
     health_status = models.CharField(
         max_length=16, null=True, blank=True, default=None, choices=HealthStatus.choices,
     )
+    # Last change of the pin (#2248), same columns as Board (#2242): written
+    # only by groups.health_history in the same transaction as the
+    # SwimlaneHealthChange row. Null when the pin was set before #2248 (no
+    # backfill: such a pin gets no review cue). Computed changes never touch
+    # them. db_index=False: the FK index is built concurrently (boards/0169).
+    health_status_changed_at = models.DateTimeField(null=True, blank=True)
+    health_status_changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", db_index=False,
+    )
+    health_status_note = models.CharField(max_length=HEALTH_NOTE_MAX_LENGTH, null=True, blank=True)
     # Auto health status (#2245): written only by
     # boards.services.health_compute, and only while the board has
     # health_auto_enabled (turning it off clears them). Null status = no open
@@ -1033,6 +1044,15 @@ class Swimlane(models.Model):
         db_table = "swimlanes"
         ordering = ["position"]
         unique_together = ["board", "name"]
+        indexes = [
+            # #2248: the FK index, built concurrently (boards/0169). Partial:
+            # serves the user-delete SET NULL; most lanes have no value.
+            models.Index(
+                fields=["health_status_changed_by"],
+                name="swimlane_health_changed_by_idx",
+                condition=models.Q(health_status_changed_by__isnull=False),
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -3764,6 +3784,23 @@ class BoardHealthChange(HealthStatusChangeBase):
         db_table = "board_health_changes"
         indexes = [
             models.Index(fields=["board", "-changed_at", "-id"], name="board_health_change_idx"),
+        ]
+
+
+class SwimlaneHealthChange(HealthStatusChangeBase):
+    """A swimlane's health status change (#2248); see ``groups.models.HealthStatusChangeBase``.
+
+    Manual rows record a pin set or reconfirm; computed rows (#2245) record a
+    change of the lane's auto status and never touch the pin's last-change
+    columns. Never imported or exported, and a copied lane starts empty.
+    """
+
+    swimlane = models.ForeignKey("Swimlane", on_delete=models.CASCADE, related_name="health_changes")
+
+    class Meta:
+        db_table = "swimlane_health_changes"
+        indexes = [
+            models.Index(fields=["swimlane", "-changed_at", "-id"], name="swimlane_health_change_idx"),
         ]
 
 

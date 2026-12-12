@@ -25,9 +25,8 @@ type Draft = HealthStatus | "inherit";
 export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAttribution> {
   /**
    * `"swimlane"` (#2243): no Inherit choice (parentName is always null, so the
-   * reset is "No status"), a line saying the lane is separate from the board,
-   * and none of the board/group extras: a lane has no note or history yet, so
-   * it is always "basic" whatever `mode` the caller passes (#2242).
+   * reset is "No status") and a line saying the lane is separate from the
+   * board. Since #2248 a lane has a note, Confirm and History in "detailed" mode.
    */
   entityKind: HealthEntityKind;
   entityName: string;
@@ -205,9 +204,7 @@ export default function HealthStatusPopover({
   auto = null, onRecompute,
 }: HealthStatusPopoverProps) {
   const fields: HealthFields = { health_status, effective_health_status, health_status_source, health_status_origin };
-  // A lane is always basic (#2243 ships no lane history), so a caller cannot
-  // switch the note, Confirm or History on for one by accident.
-  const mode = entityKind === "swimlane" ? "basic" : requestedMode;
+  const mode = requestedMode;
   const detailed = mode === "detailed";
   const showHistory = detailed && fetchHistory !== undefined;
   // readOnly is only ever passed for a viewer who cannot edit (detailed

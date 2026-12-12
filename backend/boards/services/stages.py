@@ -309,7 +309,7 @@ def record_lane_updates(board_id, lane_ids, actor_id):
     from ..serializers import SwimlaneSerializer, _swimlane_custom_field_prefetch
     from .swimlane_team import team_prefetch
 
-    lanes = Swimlane.objects.filter(pk__in=lane_ids, board_id=board_id).prefetch_related(
+    lanes = Swimlane.objects.filter(pk__in=lane_ids, board_id=board_id).select_related("board", "health_status_changed_by").prefetch_related(
         _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch(),
     ).order_by("position", "pk")
     for lane in lanes:

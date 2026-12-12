@@ -40,7 +40,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from groups.health import valid_health_status
-from groups.health_history import record_computed_health_change
+from groups.health_history import computed_health_change_row, record_computed_health_change
 from groups.models import HealthStatus
 
 from ..card_signals import blocked_q, open_cards_q, overdue_q, signal_today
@@ -201,13 +201,22 @@ def _send_lane_updates(board_id, lane_ids):
 
     lanes = (
         Swimlane.objects.filter(board_id=board_id, pk__in=lane_ids)
-        .prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+        .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
         .order_by("position", "pk")
     )
     for lane in lanes:
         _broadcast.record_board_event(
             board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(lane).data, actor_id=None,
         )
+
+
+def _lane_reason(counts):
+    """A lane's computed-change reason (#2248), e.g. "Auto: 2 overdue, 1 blocked of 9 open cards"."""
+    parts = [f"{counts.get(k, 0)} {k}" for k in ("overdue", "stale", "blocked", "flagged") if counts.get(k)]
+    open_cards = counts.get("open", 0)
+    if not parts:
+        return f"Auto: {open_cards} open cards" if open_cards else "Auto: no open cards"
+    return f"Auto: {', '.join(parts)} of {open_cards} open cards"
 
 
 def compute_board_health(board_id, *, broadcast_board=True):
@@ -222,7 +231,7 @@ def compute_board_health(board_id, *, broadcast_board=True):
     no actor and on commit. Opens its own atomic block, so a caller's
     transaction (the PATCH) nests it.
     """
-    from ..models import Board, Swimlane
+    from ..models import Board, Swimlane, SwimlaneHealthChange
 
     board = Board.objects.filter(pk=board_id).only(
         "id", "health_auto_enabled", "staleness_threshold_days",
@@ -239,11 +248,15 @@ def compute_board_health(board_id, *, broadcast_board=True):
             Swimlane.objects.select_for_update(no_key=True).filter(board_id=board_id).order_by("pk")
         )
         changed_lane_ids = []
+        status_changes = []
         for lane in lanes:
             counts = per_lane.get(lane.pk, dict(EMPTY_COUNTS))
             status = status_for_counts(counts, board.health_off_track_cards)
-            if (valid_health_status(lane.computed_health_status), lane.health_computed_counts) != (status, counts):
+            old_status = valid_health_status(lane.computed_health_status)
+            if (old_status, lane.health_computed_counts) != (status, counts):
                 changed_lane_ids.append(lane.pk)
+            if old_status != status:
+                status_changes.append((lane, old_status, status, counts))
             lane.computed_health_status = status
             lane.health_computed_counts = counts
             lane.health_computed_at = now
@@ -251,6 +264,17 @@ def compute_board_health(board_id, *, broadcast_board=True):
             Swimlane.objects.bulk_update(
                 lanes, ["computed_health_status", "health_computed_counts", "health_computed_at"],
             )
+        # #2248: a lane's computed status change is a history row (counts-only
+        # changes are not); the pin's last-change columns never move.
+        # One INSERT for the run, however many lanes changed.
+        if status_changes:
+            SwimlaneHealthChange.objects.bulk_create([
+                computed_health_change_row(
+                    lane, change_model=SwimlaneHealthChange, from_status=old_status, to_status=status,
+                    reason=_lane_reason(counts),
+                )
+                for lane, old_status, status, counts in status_changes
+            ])
         board_changed = _write_board_rollup(
             board, lanes, counts=_sum_counts(per_lane.get(lane.pk, EMPTY_COUNTS) for lane in lanes),
             now=now, broadcast_board=broadcast_board,
@@ -294,14 +318,27 @@ def clear_computed_health(board, *, user=None):
     holds the board row lock and sends its own ``board.updated``; lanes whose
     computed value is cleared broadcast ``swimlane.updated``.
     """
-    from ..models import Board, BoardHealthChange, Swimlane
+    from ..models import Board, BoardHealthChange, Swimlane, SwimlaneHealthChange
 
     old = valid_health_status(board.computed_health_status)
-    lane_ids = list(
+    lanes = list(
         Swimlane.objects.filter(board_id=board.pk).filter(
             Q(computed_health_status__isnull=False) | Q(health_computed_at__isnull=False)
-        ).values_list("pk", flat=True)
+        ).only("pk", "computed_health_status")
     )
+    lane_ids = [lane.pk for lane in lanes]
+    # #2248: as for the board below, the lane history shows when its
+    # computed value stopped applying.
+    cleared = [
+        computed_health_change_row(
+            lane, change_model=SwimlaneHealthChange,
+            from_status=lane.computed_health_status, to_status=None,
+            reason="Auto health status turned off", user=user,
+        )
+        for lane in lanes if valid_health_status(lane.computed_health_status) is not None
+    ]
+    if cleared:
+        SwimlaneHealthChange.objects.bulk_create(cleared)
     Swimlane.objects.filter(pk__in=lane_ids).update(
         computed_health_status=None, health_computed_at=None, health_computed_counts=None,
     )

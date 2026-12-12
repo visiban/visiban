@@ -165,6 +165,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{board_pk}/swimlanes/{id}/"): "admin",
     ("PATCH", "/api/v1/boards/{board_pk}/swimlanes/{id}/"): "admin",
     ("PUT", "/api/v1/boards/{board_pk}/swimlanes/{id}/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/swimlanes/{id}/health-status/"): "admin",
     ("PATCH", "/api/v1/boards/{board_pk}/swimlanes/{id}/set-collapsed/"): "admin",
     ("PATCH", "/api/v1/boards/{board_pk}/swimlanes/{id}/set_collapsed/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/webhooks/"): "admin",

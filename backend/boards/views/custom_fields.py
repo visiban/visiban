@@ -315,7 +315,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             )
         lanes = (
             Swimlane.objects.filter(pk__in=lane_ids, board_id=board_id)
-            .prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+            .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
             .order_by("position", "pk")
         )
         for lane in lanes:

@@ -797,7 +797,7 @@ class BoardViewSet(
         # fixed number of queries however many the board has.
         lanes = (
             Swimlane.objects.filter(board_id=board.pk)
-            .prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+            .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
             .order_by("position", "pk")
         )
         return Response({

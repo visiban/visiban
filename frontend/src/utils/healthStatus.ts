@@ -56,6 +56,22 @@ export function laneHealthFields(
 }
 
 /**
+ * A lane pin's attribution and review clock (#2248), for `HealthStatusControl`
+ * in detailed mode. `?? null` so a payload from before #2248 (a cached board,
+ * an older server) reads as "never recorded" rather than undefined.
+ */
+export function laneHealthDetail(
+  lane: Partial<Pick<Swimlane, "health_status_changed_at" | "health_status_changed_by" | "health_status_note" | "health_review_due_at">>,
+): HealthAttribution & { health_review_due_at: string | null } {
+  return {
+    health_status_changed_at: lane.health_status_changed_at ?? null,
+    health_status_changed_by: lane.health_status_changed_by ?? null,
+    health_status_note: lane.health_status_note ?? null,
+    health_review_due_at: lane.health_review_due_at ?? null,
+  };
+}
+
+/**
  * The auto health facts for an entity on an auto-health board (#2245). Given
  * (non-null) only while auto health is on; null means the board is manual
  * only, and every health surface reads exactly as before #2245.

@@ -2,12 +2,15 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SwimlaneRow from '../components/Board/SwimlaneRow'
-import HealthStatusControl from '../components/Common/HealthStatusControl'
 import type { Card, Column, Swimlane } from '../types'
 
-vi.mock('../api/boards', () => ({ updateSwimlane: vi.fn(), patchSwimlane: vi.fn(), getSwimlaneDefaultTeamAccess: vi.fn().mockResolvedValue({ members: [] }) }))
-import { patchSwimlane } from '../api/boards'
+vi.mock('../api/boards', () => ({
+  updateSwimlane: vi.fn(), patchSwimlane: vi.fn(), getSwimlaneDefaultTeamAccess: vi.fn().mockResolvedValue({ members: [] }),
+  setSwimlaneHealthStatus: vi.fn(), getSwimlaneHealthHistory: vi.fn(),
+}))
+import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from '../api/boards'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
+import { laneHealthDetail } from '../utils/healthStatus'
 import { InstanceFlagsContext } from '../contexts/InstanceFlagsContext'
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
@@ -75,10 +78,14 @@ const defaultProps = () => ({
 
 // Lane health status (#2243): the manual pin on a swimlane, admin-edited,
 // never inherited from the board (on an auto health board it rolls up, #2245).
-const patchMock = vi.mocked(patchSwimlane)
+// Since #2248 the lane editor is detailed: Save goes through the confirm
+// action (POST .../health-status/), the one writer of a note.
+const patchMock = vi.mocked(setSwimlaneHealthStatus)
+const historyMock = vi.mocked(getSwimlaneHealthHistory)
+void patchSwimlane
 const lane = (health_status: Swimlane['health_status']): Swimlane => ({ ...swimlane, health_status })
 
-afterEach(() => { patchMock.mockReset() })
+afterEach(() => { patchMock.mockReset(); historyMock.mockReset() })
 
 describe('SwimlaneRow lane health status (#2243)', () => {
   it('admin on an unset lane gets the icon trigger, not a pill', () => {
@@ -117,56 +124,59 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(within(dialog).getByText("This lane's status is separate from the board's status.")).toBeInTheDocument()
   })
 
-  // #2242 added a note, Confirm status and History to the board/group editor;
-  // a lane has no history, so its editor stays basic (frontend/CLAUDE.md).
-  const expectBasicEditor = (dialog: HTMLElement) => {
-    expect(within(dialog).queryByRole('textbox')).toBeNull()
-    expect(within(dialog).queryByRole('button', { name: 'Confirm status' })).toBeNull()
-    expect(within(dialog).queryByRole('button', { name: /History/ })).toBeNull()
-    expect(within(dialog).queryByTestId('health-set-line')).toBeNull()
-  }
-
-  it('the lane editor is basic: no note, no Confirm status and no History, set or unset (#2242)', async () => {
+  // #2248: a lane keeps a history, so its editor is the detailed one (note,
+  // Confirm status, History), like the board's (#2242).
+  it('the lane editor is detailed: note, Confirm status and History on a set pin (#2248)', async () => {
     const user = userEvent.setup()
-    const { unmount } = render(<SwimlaneRow {...defaultProps()} />)
-    await user.click(screen.getByRole('button', { name: 'Set health status for lane Customer A' }))
-    expectBasicEditor(await screen.findByRole('dialog', { name: 'Health status for lane Customer A' }))
-    unmount()
-
-    render(<SwimlaneRow {...defaultProps()} swimlane={lane('at_risk')} />)
-    await user.click(screen.getByRole('button', { name: /Health status for lane Customer A: At risk/ }))
-    expectBasicEditor(await screen.findByRole('dialog', { name: 'Health status for lane Customer A' }))
-  })
-
-  it('a swimlane control stays basic even if a caller asks for detailed mode (#2242)', async () => {
-    const user = userEvent.setup()
-    const fetchHistory = vi.fn().mockResolvedValue({ results: [], has_more: false })
-    render(
-      <HealthStatusControl
-        entityKind="swimlane"
-        mode="detailed"
-        entityName="Customer A"
-        parentName={null}
-        canEdit
-        onSave={vi.fn()}
-        onConfirm={vi.fn()}
-        fetchHistory={fetchHistory}
-        health_status="at_risk"
-        effective_health_status="at_risk"
-        health_status_source={null}
-        health_status_changed_at="2026-11-10T12:00:00Z"
-        health_status_changed_by={null}
-        health_status_note="vendor slipped"
-      />,
-    )
+    historyMock.mockResolvedValue({ results: [], has_more: false })
+    const set = {
+      ...lane('at_risk'), health_status_changed_at: '2026-11-10T12:00:00Z',
+      health_status_changed_by: { id: 7, username: 'priya', display_name: 'Priya', avatar_url: null } as unknown as Swimlane['health_status_changed_by'],
+      health_status_note: 'vendor slipped',
+    }
+    render(<SwimlaneRow {...defaultProps()} swimlane={set} />)
     await user.click(screen.getByRole('button', { name: /Health status for lane Customer A: At risk/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Health status for lane Customer A' })
-    expectBasicEditor(dialog)
-    expect(within(dialog).queryByText('vendor slipped')).toBeNull()
-    expect(fetchHistory).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('textbox')).toBeInTheDocument()
+    expect(within(dialog).getByText('vendor slipped')).toBeInTheDocument()
+    patchMock.mockResolvedValue(set)
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm status' }))
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(1, 20, { status: 'at_risk', note: null }))
   })
 
-  it('admin sets a status: PATCHes only health_status, merges, announces and focuses the new pill', async () => {
+  it('a reader opens a set lane pin read-only and loads its history (#2248)', async () => {
+    const user = userEvent.setup()
+    historyMock.mockResolvedValue({ results: [], has_more: false })
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={lane('at_risk')} />)
+    await user.click(screen.getByRole('button', { name: /Health status for lane Customer A: At risk/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Health status for lane Customer A' })
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull()
+    const history = within(dialog).queryByRole('button', { name: /History/ })
+    if (history) await user.click(history)
+    await waitFor(() => expect(historyMock).toHaveBeenCalledWith(1, 20))
+  })
+
+  it('a lane pin past the board threshold shows the review cue; a computed value does not (#2248)', () => {
+    const DAY = 86_400_000
+    const stale = {
+      ...lane('at_risk'), health_status_origin: 'manual' as const,
+      health_status_changed_at: new Date(Date.now() - 9 * DAY).toISOString(),
+      health_review_due_at: new Date(Date.now() - 2 * DAY).toISOString(),
+    }
+    const { rerender } = render(<SwimlaneRow {...defaultProps()} swimlane={stale} />)
+    expect(document.querySelector('[data-health-review-cue]')).not.toBeNull()
+    rerender(<SwimlaneRow {...defaultProps()} swimlane={{ ...stale, health_review_due_at: null }} />)
+    expect(document.querySelector('[data-health-review-cue]')).toBeNull()
+  })
+
+  it('a lane payload without the #2248 keys reads as never recorded', () => {
+    const fields = laneHealthDetail({})
+    expect(fields).toEqual({
+      health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_due_at: null,
+    })
+  })
+
+  it('admin sets a status: POSTs the confirm action, merges, announces and focuses the new pill', async () => {
     const user = userEvent.setup()
     const updated = lane('at_risk')
     patchMock.mockResolvedValue(updated)
@@ -177,7 +187,7 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     await user.click(within(dialog).getByRole('radio', { name: /At risk/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(props.onSwimlaneUpdated).toHaveBeenCalledWith(updated))
-    expect(patchMock).toHaveBeenCalledWith(1, 20, { health_status: 'at_risk' })
+    expect(patchMock).toHaveBeenCalledWith(1, 20, { status: 'at_risk', note: null })
     expect(screen.getByText('Lane Customer A health status set to At risk.')).toBeInTheDocument()
     rerender(<SwimlaneRow {...props} swimlane={updated} />)
     const pill = screen.getByRole('button', { name: 'Health status for lane Customer A: At risk' })
@@ -188,7 +198,7 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(screen.queryByRole('button', { name: 'Set health status for lane Customer A' })).toBeNull()
   })
 
-  it('admin clears a status: PATCHes null, announces, and focus moves to the icon', async () => {
+  it('admin clears a status: POSTs null, announces, and focus moves to the icon', async () => {
     const user = userEvent.setup()
     const cleared = lane(null)
     patchMock.mockResolvedValue(cleared)
@@ -200,7 +210,7 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     await user.click(within(dialog).getByRole('radio', { name: /No status/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(props.onSwimlaneUpdated).toHaveBeenCalledWith(cleared))
-    expect(patchMock).toHaveBeenCalledWith(1, 20, { health_status: null })
+    expect(patchMock).toHaveBeenCalledWith(1, 20, { status: null, note: null })
     expect(screen.getByText('Lane Customer A health status cleared.')).toBeInTheDocument()
     rerender(<SwimlaneRow {...props} swimlane={cleared} />)
     expect(screen.getByRole('button', { name: 'Set health status for lane Customer A' })).toHaveFocus()
@@ -245,13 +255,13 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('a member sees a set status as plain text and nothing on an unset lane', () => {
+  it('a member sees a set status as a read-only trigger and nothing on an unset lane', () => {
     const { rerender } = render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={lane('at_risk')} />)
     const pill = document.querySelector('[data-health-status="at_risk"]') as HTMLElement
-    expect(pill.tagName).toBe('SPAN')
+    // #2248: a reader opens the read-only popover with the lane's history.
+    expect(pill.tagName).toBe('BUTTON')
     expect(pill).toHaveTextContent('Health status for lane Customer A: At risk')
-    expect(pill).toHaveAttribute('title', "Lane health status: At risk. Separate from the board's status.")
-    expect(screen.queryByRole('button', { name: /health status/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Set health status/i })).toBeNull()
     rerender(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={lane(null)} />)
     expect(document.querySelector('[data-health-status]')).toBeNull()
     expect(screen.queryByRole('button', { name: /health status/i })).toBeNull()
@@ -410,7 +420,7 @@ describe('SwimlaneRow auto health (#2245)', () => {
     render(<SwimlaneRow {...props} swimlane={pinned} healthAutoEnabled />)
     await user.click(screen.getByRole('button', { name: /set by hand/ }))
     await user.click(await screen.findByRole('button', { name: 'Clear pin (use calculated)' }))
-    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(1, 20, { health_status: null }))
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(1, 20, { status: null, note: null }))
     expect(props.onSwimlaneUpdated).toHaveBeenCalledWith(computedLane)
   })
 })
