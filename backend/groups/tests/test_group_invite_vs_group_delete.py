@@ -227,7 +227,7 @@ class _GroupDeleteRaceBase(TransactionTestCase):
     # group lock the fix adds, before the collector runs. A redemption pauses
     # after its membership insert, still uncommitted and holding its locks.
     DELETE_HOLD = (Group, "delete", True)
-    JOIN_HOLD = (_views, "GroupMembershipSerializer", False)
+    JOIN_HOLD = (_views, "direct_member_frame", False)  # the member.added payload (#3034)
     GRANT_HOLD = (_reg, "_grant_membership", False)
 
     # -- assertions ------------------------------------------------------
