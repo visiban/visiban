@@ -69,9 +69,10 @@ function HomeGroupRow({ group, starred = false }: { group: Group; starred?: bool
       >
         {/* Decorative: the Starred section label carries the meaning. */}
         {starred && <span className="shrink-0 text-warning"><StarGlyph filled /></span>}
-        <span className="min-w-0 flex-1 break-words">
-          <span className="text-sm text-fg">{group.name}</span>
-          {group.parent_name && <span className="ml-2 text-xs text-fg-secondary">in {group.parent_name}</span>}
+        {/* The parent wraps as a unit under a long name, never "in" alone at a line end. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <span className="min-w-0 break-words text-sm text-fg">{group.name}</span>
+          {group.parent_name && <span className="min-w-0 break-words text-xs text-fg-secondary">in {group.parent_name}</span>}
         </span>
         <span className="shrink-0 whitespace-nowrap text-xs text-fg-secondary">
           {group.board_count} {group.board_count === 1 ? "board" : "boards"}

@@ -10,7 +10,7 @@ const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOStri
 let nextId = 1
 function grp(name: string, parent: number | null, extra: Record<string, unknown> = {}) {
   return {
-    id: nextId++, name, parent, parent_name: null, owner, description: '', member_preview: [owner], member_count: 8,
+    id: nextId++, name, parent, parent_name: null as string | null, owner, description: '', member_preview: [owner], member_count: 8,
     board_count: 3, subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: false,
     health_status: null, effective_health_status: 'on_track', health_status_source: { id: 1, name: 'Acme Corp' },
     health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null,
@@ -32,7 +32,10 @@ const north = grp('Northwind Partners', null, { navigation_only: true, member_co
 const joint = grp('Joint delivery', north.id)
 const oss = grp('Open source community', null, { effective_health_status: null, health_status_source: null })
 const GROUPS = [acme, eng, platform, infra, backup, backend, product, design, research, roadmap, north, joint, oss]
-for (const g of GROUPS) g.subgroup_count = GROUPS.filter((c) => c.parent === g.id).length
+for (const g of GROUPS) {
+  g.subgroup_count = GROUPS.filter((c) => c.parent === g.id).length
+  g.parent_name = GROUPS.find((p) => p.id === g.parent)?.name ?? null
+}
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -42,6 +45,7 @@ test.beforeEach(async ({ page }) => {
   // dev proxy never reaches a real backend that would reject the socket.
   await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: GROUPS.length, results: GROUPS })))
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: 1, next: null, previous: null, results: [{ ...BOARD_LIST_ITEM, id: 101, name: 'Design reviews', group: design.id, group_name: 'Design' }] })))
   await page.route(/\/api\/v1\/groups\/\d+\/boards\/$/, (r) => r.fulfill(json([
     { ...BOARD_LIST_ITEM, id: 101, name: 'Design reviews', card_count: 12 },
     { ...BOARD_LIST_ITEM, id: 102, name: 'Component backlog', card_count: 9 },
@@ -81,5 +85,44 @@ for (const theme of ['light', 'dark'] as const) {
     const overflow = await main.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
     await page.screenshot({ path: `${SHOTS}/browse-390-${theme}.png`, fullPage: true })
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`command palette lists a matching group (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/groups')
+    await expect(page.getByRole('tree', { name: 'Groups' }).getByRole('treeitem')).toHaveCount(GROUPS.length)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('infra')
+    const results = page.getByRole('listbox', { name: 'Results' })
+    await expect(results.getByRole('option', { name: /Infrastructure/ })).toBeVisible()
+    await page.screenshot({ path: `${SHOTS}/07-palette-${theme}.png` })
+  })
+
+  test(`Home: Your groups card with Starred and Recent (${theme})`, async ({ page }) => {
+    await page.addInitScript(([t, recent]) => {
+      localStorage.setItem('user:prefs:theme', t)
+      localStorage.setItem('user:prefs:recent-groups:1', recent)
+    }, [theme, JSON.stringify([infra.id, design.id, joint.id])] as const)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    const card = page.getByRole('region', { name: 'Your groups' })
+    const starred = card.getByRole('list', { name: 'Starred' })
+    await expect(starred.getByRole('link')).toHaveText(['Backendin Engineering3 boards · Off track', 'Designin Product4 boards', 'Infrastructurein Platform3 boards · At risk'])
+    await expect(card.getByRole('list', { name: 'Recent' }).getByRole('link')).toHaveText([/^Infrastructure/, /^Design/, /^Joint delivery.*in Northwind Partners/])
+    await expect(card.getByText(`${GROUPS.length} groups you can see`)).toBeVisible()
+    await expect(card.getByRole('link', { name: 'Browse all groups' })).toHaveAttribute('href', '/groups')
+    await card.screenshot({ path: `${SHOTS}/11-home-${theme}.png` })
+
+    // Phone widths: 44px rows and nothing overflowing the card.
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await card.scrollIntoViewIfNeeded()
+      expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      for (const link of await card.getByRole('link').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await card.screenshot({ path: `${SHOTS}/11-home-${width}-${theme}.png` })
+    }
   })
 }
