@@ -98,6 +98,40 @@ def group_access_resolver(user):
     return has_access
 
 
+def group_role_resolver(user):
+    """Return ``role_of(group) -> (role, source)``: the viewer's role on each group (#3029).
+
+    ``role`` is the role from the nearest membership in the group's capped
+    parent chain, the same nearest-first rule boards inherit
+    (``boards.permissions._nearest_ancestor_role``), or ``"site_admin"`` for
+    ``can_access_all_content``, or None with no membership. ``source`` is the
+    ancestor ``Group`` holding that membership, None when it is on the group
+    itself, for ``site_admin``, or when there is none. The memberships are read
+    once (one query for a whole list), like ``group_access_resolver``; each call
+    walks the already-loaded ``parent`` chain, so callers serializing many
+    groups should ``select_related`` it (``GroupViewSet`` does).
+
+    Display only: it decides no access. Writes keep enforcing
+    ``user_is_group_admin`` and ``user_has_group_access``.
+    """
+    if _admin_bypass(user):
+        return lambda group: ("site_admin", None)
+    roles = dict(_access_memberships(user).values_list("group_id", "role"))
+
+    def role_of(group):
+        node = group
+        depth = 0
+        while node is not None and depth < _GROUP_TRAVERSAL_MAX_DEPTH:
+            role = roles.get(node.pk)
+            if role is not None:
+                return role, (None if node.pk == group.pk else node)
+            node = node.parent
+            depth += 1
+        return None, None
+
+    return role_of
+
+
 def user_is_group_admin(user, group):
     """True if ``user`` holds the admin role on ``group`` or on any of its ancestors.
 

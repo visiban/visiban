@@ -71,7 +71,7 @@ INTENTIONALLY_UNHANDLED_GROUP_EVENTS: dict[str, str] = {}
 # the acting user (or for no viewer at all), so these are dropped from every
 # group event rather than sent with someone else's answer. Clients read them
 # over REST. Top-level keys only, like ``ADMIN_ONLY_BOARD_FIELDS``.
-VIEWER_SPECIFIC_GROUP_FIELDS = frozenset({"can_place_boards"})
+VIEWER_SPECIFIC_GROUP_FIELDS = frozenset({"can_place_boards", "current_user_role", "current_user_role_source"})
 
 
 def without_viewer_specific_group_fields(payload):

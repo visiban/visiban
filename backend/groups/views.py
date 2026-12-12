@@ -42,7 +42,7 @@ from .health import valid_health_status
 from .health_history import history_page, record_health_change, record_if_changed
 from .models import (
     GROUP_PARENT_CHAIN, Group, GroupFavorite, GroupHealthChange, GroupLabel, GroupMembership, GroupInviteLink,
-    group_access_resolver, group_admin_resolver,
+    group_access_resolver, group_admin_resolver, group_role_resolver,
 )
 from .serializers import (
     GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer,
@@ -684,6 +684,8 @@ class GroupViewSet(viewsets.ModelViewSet):
             # can_place_boards: one admin-membership query for the whole list,
             # same predicate as _require_group_admin (#1692).
             context["group_admin"] = group_admin_resolver(self.request.user)
+            # current_user_role(_source): one membership query for the whole list (#3029).
+            context["group_role"] = group_role_resolver(self.request.user)
         elif self.action in ("create", "update", "partial_update"):
             # The response describes a group the caller administers: create
             # gives them an admin membership on the new group, and
@@ -1427,6 +1429,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             "request": request,
             "group_access": group_access_resolver(request.user),
             "group_admin": group_admin_resolver(request.user),
+            "group_role": group_role_resolver(request.user),
         }
         return subgroups, context
 
