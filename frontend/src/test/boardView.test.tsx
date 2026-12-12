@@ -2462,7 +2462,7 @@ describe('BoardView', () => {
       await act(async () => {})
       const btn = screen.getByRole('button', { name: 'Add column' })
       expect(btn).toHaveAttribute('type', 'button')
-      expect(btn).toHaveAttribute('title', 'Add column')
+      expect(btn).not.toHaveAttribute('title') // the shared Tooltip names it (#3041)
       expect(btn).toHaveTextContent('+Column')
       // In tier 2 of the board toolbar, after View, never in the column grid.
       expect(screen.getByTestId('board-controls')).toContainElement(btn)
