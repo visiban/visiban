@@ -122,6 +122,7 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       const rows = page.getByRole('dialog', { name: /navigation/i }).getByRole('link')
       const n = await rows.count()
       expect(n).toBeGreaterThan(0)
+      await expectHitAreas({ closeDrawer: page.getByRole('button', { name: 'Close navigation' }) }, 44)
       for (let i = 0; i < n; i++) {
         expect.soft((await box(rows.nth(i))).height, `drawer row ${i}`).toBeGreaterThanOrEqual(44)
       }
