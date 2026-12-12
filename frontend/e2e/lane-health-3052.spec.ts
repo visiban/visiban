@@ -96,11 +96,12 @@ test.describe('lane health popover on a phone (#3052)', () => {
 
 // #3053: the lane cue is always the compact "Nd" form and must fit its lane
 // band. At 320/390 the board is the phone board (lanes are never collapsed
-// there, the band is `phone-lane-band`); at 768 the desktop band is collapsed
+// there, the band is `phone-lane-band`); at 640 (the narrowest desktop width) and 768 the desktop band is collapsed
 // to its strip, the case the compact form exists for.
 const CUE_CASES = [
   { width: 320, phone: true },
   { width: 390, phone: true },
+  { width: 640, phone: false },
   { width: 768, phone: false },
 ]
 for (const { width, phone } of CUE_CASES) {
