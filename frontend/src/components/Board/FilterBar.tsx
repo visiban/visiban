@@ -901,7 +901,7 @@ function ReadOnlyFilterBox({ definition, text, onEdit, editing = false }: { defi
       data-chip-field={definition.name}
       title={title}
       onClick={(e) => onEdit(e.currentTarget)}
-      className={`${box} max-sm:min-h-11 truncate text-left cursor-pointer hover:border-line-emphasis focus-visible:ring-offset-1 focus-visible:ring-offset-sunken`}
+      className={`${box} max-sm:min-h-11 truncate text-left cursor-pointer hover:border-line-emphasis focus:ring-offset-1 focus:ring-offset-sunken`}
       style={width}
     >
       {text}
