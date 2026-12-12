@@ -220,6 +220,73 @@ describe('Home status page (#2474)', () => {
     })
   })
 
+  describe('status provenance caption (#3028)', () => {
+    const src = { id: 9, name: 'Platform', changed_at: null }
+    const boards = () => [
+      mk(1, { name: 'Hand', effective_health_status: 'on_track', health_status_origin: 'manual', ...auto(31, 0) }),
+      mk(2, { name: 'Inh', effective_health_status: 'on_track', health_status_origin: 'inherited', health_status_source: src, ...auto(1, 0) }),
+      mk(3, { name: 'Calc', effective_health_status: 'on_track', health_status_origin: 'computed', ...auto(1, 0) }),
+      mk(4, { name: 'NoData', effective_health_status: 'on_track', health_status_origin: 'manual' }),
+      mk(5, { name: 'NoStatus', health_status_origin: 'manual', ...auto(1, 0) }),
+    ]
+    const recentsOf = (ids: number[]) => ids.map((id) => ({ id, name: `B${id}`, openedAt: Date.now() - 3600_000 }))
+
+    it('rows say where a status came from only beside counts, after the pill', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome()
+      const section = (await screen.findByRole('heading', { name: 'All boards' })).closest('section')!
+      const row = (name: string) => within(section).getAllByRole('listitem').find((r) => r.textContent?.includes(name))!
+      expect(row('Hand')).toHaveTextContent('set by hand')
+      expect(row('Inh')).toHaveTextContent('inherited from Platform')
+      for (const n of ['Calc', 'NoData', 'NoStatus']) expect(row(n)).not.toHaveTextContent(/set by hand|inherited/)
+      const pill = within(row('Hand')).getByText('On track')
+      const caption = within(row('Hand')).getByText('set by hand')
+      expect(pill.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Visible to screen readers: not hidden and not sr-only.
+      expect(caption.closest('[aria-hidden="true"], .sr-only')).toBeNull()
+    })
+
+    it('tiles show the same words inside the tile button', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome({ recentBoards: recentsOf([1, 2, 3]) })
+      const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
+      const tile = (name: string) => within(jump).getAllByRole('listitem').find((r) => r.textContent?.includes(name))!
+      expect(within(within(tile('Hand')).getByRole('button')).getByText('set by hand')).toBeInTheDocument()
+      expect(tile('Inh')).toHaveTextContent('inherited from Platform')
+      expect(tile('Calc')).not.toHaveTextContent(/set by hand|inherited/)
+    })
+
+    it('tiles separate the counts from the caption: sr-only comma for readers, own line for sight', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome({ recentBoards: recentsOf([1, 2]) })
+      const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
+      const tile = (name: string) => within(jump).getAllByRole('listitem').find((r) => r.textContent?.includes(name))!
+      // textContent includes sr-only text, so these hold only if the ", " separator is in the DOM.
+      expect(tile('Hand').textContent).toMatch(/blocked\W*, set by hand/)
+      expect(tile('Inh').textContent).toMatch(/blocked\W*, inherited from Platform/)
+      // No visible dot: the caption is its own line, so a narrow tile never wraps onto a leading separator.
+      expect(Array.from(tile('Hand').querySelectorAll('span')).filter((n) => n.textContent === '· ')).toHaveLength(0)
+      const cap = within(tile('Hand')).getByText('set by hand')
+      expect(cap).toHaveClass('block')
+      expect(within(tile('Hand')).getByRole('button')).toHaveAccessibleName(/set by hand/)
+    })
+
+    it('tiles without counts or without a status get no caption', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome({ recentBoards: recentsOf([4, 5]) })
+      const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
+      for (const t of within(jump).getAllByRole('listitem')) expect(t).not.toHaveTextContent(/set by hand|inherited/)
+    })
+
+    it('uses the same words as Needs attention', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome()
+      const attention = (await screen.findByRole('heading', { name: 'Needs attention' })).closest('section')!
+      expect(attention).toHaveTextContent('On track (set by hand)')
+      expect(attention).toHaveTextContent('On track (inherited from Platform)')
+    })
+  })
+
   describe('Jump back in', () => {
     it('is hidden when this device has no recents', async () => {
       mockListBoards.mockResolvedValue([mk(1)])
