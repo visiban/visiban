@@ -328,6 +328,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [stalenessDraft, setStalenessDraft] = useState(EMPTY_STALENESS_DRAFT);
   const [confirmDiscardStaleness, setConfirmDiscardStaleness] = useState(false);
   const stalenessDirty = isStalenessDraftDirty(stalenessDraft, board.staleness_threshold_days);
+  useEffect(() => { if (!stalenessDirty) setConfirmDiscardStaleness(false); }, [stalenessDirty]);
   const guardedClose = useCallback(() => {
     if (webhookCloseGuardRef.current?.(onClose)) return;
     if (fieldSetGuardRef.current?.(onClose)) return;
