@@ -182,8 +182,13 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['Overview', 'History', 'Settings'])
       expect(within(tabs).getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'page')
       expect(await screen.findByText("Entries can't be edited or deleted. Undoing a move adds its own entry.")).toBeInTheDocument()
+      // The group's name sits above the tab strip on History, as on the artboard.
+      const title = screen.getByTestId('group-page-title')
+      expect(title).toHaveTextContent('Engineering')
+      expect(title.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       fireEvent.click(within(tabs).getByRole('button', { name: 'Overview' }))
       await h2('Engineering')
+      expect(screen.queryByTestId('group-page-title')).not.toBeInTheDocument()
     })
 
     it('a non-admin gets no tabs, and ?tab=history shows the overview', async () => {

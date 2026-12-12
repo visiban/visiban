@@ -2267,7 +2267,15 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
 
       <main className="flex-1 overflow-y-auto">
         {view === "history" ? (
-          <OverviewLayout heading={<GroupPageTabs active="history" />}>
+          <OverviewLayout
+            heading={
+              <>
+                {/* The group's name stays above the strip on History (the artboard's header). */}
+                <p className="mb-3 truncate text-xl font-semibold text-fg" data-testid="group-page-title">{group.name}</p>
+                <GroupPageTabs active="history" />
+              </>
+            }
+          >
             <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} />
           </OverviewLayout>
         ) : view === "settings" ? (

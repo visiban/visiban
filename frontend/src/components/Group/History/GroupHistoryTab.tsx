@@ -3,7 +3,7 @@ import { getGroupHistory, undoGroupMove } from "../../../api/groups";
 import { secondsLeft, useCountdownSeconds } from "../../../hooks/useCountdownSeconds";
 import type { GroupHistoryEntry, GroupHistoryGroupRef } from "../../../types";
 import { formatRelativeTime } from "../../../utils/date";
-import { Button, FilterPill, ListWell, SectionLabel } from "../../Page";
+import { Button, FilterPill, SectionLabel } from "../../Page";
 
 type Filter = "all" | "moves" | "access";
 
@@ -213,11 +213,13 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
         </section>
         <aside className="min-w-0 rounded-lg border border-line bg-surface p-4">
           <SectionLabel as="h3">What an entry records</SectionLabel>
-          <ListWell as="ul">
+          {/* Sunken well with hairline row dividers, as the artboard's list: the page's own
+              "sunken" ground, not ListWell's canvas (near-black in dark mode). */}
+          <ul className="flex flex-col overflow-hidden rounded-lg border border-line bg-sunken">
             {["Who and when", "Old and new parent, and the groups moved", "Counts of access lost, gained and changed", "The card-assignment choice that was made"].map((t) => (
-              <li key={t} className="px-2.5 py-1.5 text-sm text-fg">{t}</li>
+              <li key={t} className="min-h-8 border-t border-line-subtle px-2.5 py-1.5 text-sm text-fg first:border-t-0">{t}</li>
             ))}
-          </ListWell>
+          </ul>
           {onMoveBack && (
             <div className="mt-6">
               <SectionLabel as="h3">After the 10 seconds</SectionLabel>
