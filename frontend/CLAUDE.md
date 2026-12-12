@@ -336,7 +336,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Locked member rows and assignee pickers (#2164, #1905)** — Locked membership rows drop the role picker and Remove from the DOM; assignee picker rules. → `frontend/ui-conventions/controls-and-settings.md`
 - **Site admin on the Settings layout (#2476)** — Site admin on `SettingsLayout`: section groups, counts and the save bar. → `frontend/ui-conventions/controls-and-settings.md`
 - **User settings on the Settings layout (#2477)** — `/settings` uses `SettingsLayout` with fixed groups; old `?tab=` deep links still work. → `frontend/ui-conventions/controls-and-settings.md`
-- **Group page and Group settings (#2478, #3032)** — `GroupDetail` is an `OverviewLayout` page; admin page tabs (Overview, History, Settings); History tab and move undo toast; Group settings layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Group page and Group settings (#2478)** — `GroupDetail` is an `OverviewLayout` page; admin page tabs (Overview, History, Settings, #3032); History tab and move undo toast; Group settings layout. → `frontend/ui-conventions/controls-and-settings.md`
 - **Ordered definition list with a limit (#1851)** — Count, disabled Add with the reason in words, arrows plus drag, Remove with Undo (no confirm). → `frontend/ui-conventions/controls-and-settings.md`
 - **Formatted number inputs (#3014, #3018)** — Number value boxes use `GroupedNumberInput`, never `type="number"`; grouped only for formatted fields. → `frontend/ui-conventions/controls-and-settings.md`
 
