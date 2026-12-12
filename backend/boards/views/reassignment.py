@@ -7,9 +7,11 @@ caller administers.
 ``POST /api/v1/needs-reassignment/assign/`` reassigns (or unassigns) up to
 ``MAX_BULK_CARDS`` of them, with a per-card result.
 
-The flag is derived at read time by ``boards.services.reassignment``; single
-Reassign and Unassign go through the existing card PATCH (``assignee_id``),
-which already records activity, notifies and broadcasts.
+The flag is derived at read time by ``boards.services.reassignment``. Every
+change from the queue page, a single row's Reassign or Unassign included, goes
+through the bulk POST (a one-card list for a single row), which re-derives the
+flag under a lock on each card and writes through ``update_card``, so activity,
+notifications and broadcasts match the card PATCH.
 
 Authorization is per board on the caller's **current** role from
 ``get_board_roles``: only ``admin`` and ``site_admin`` boards are in scope. The

@@ -102,6 +102,9 @@ class ReassignmentRuleTests(TestCase):
                 GroupMembership.objects.create(group=self.child, user=u, role=G.ADMIN)
         self.people["site_admin"] = _user("site_admin", can_access_all_content=True)
         self.people["owner"] = self.owner
+        # Owner ruling: a deactivated account that still holds a role is flagged.
+        self.people["inactive_member"] = _user("inactive_member", is_active=False)
+        BoardMembership.objects.create(board=self.board, user=self.people["inactive_member"], role=R.MEMBER)
 
     def test_parity_with_assignable_and_effective_sets(self):
         board = _loaded(self.board)[0]
@@ -111,6 +114,11 @@ class ReassignmentRuleTests(TestCase):
         for name, u in self.people.items():
             reason = snap.reason(board.pk, u.pk)
             with self.subTest(name=name):
+                if not u.is_active:
+                    # The assignable pool ignores is_active (the card PATCH
+                    # checks it separately); the queue flags it as no_access.
+                    self.assertEqual(reason, REASON_NO_ACCESS)
+                    continue
                 self.assertEqual(reason is None, u.pk in assignable)
                 if reason is not None:
                     expected = REASON_VIEW_ONLY if u.pk in effective else REASON_NO_ACCESS
@@ -133,7 +141,31 @@ class ReassignmentRuleTests(TestCase):
             "card near_viewer": REASON_VIEW_ONLY,
             "card viewer_over_group": REASON_VIEW_ONLY,
             "card nobody": REASON_NO_ACCESS,
+            "card inactive_member": REASON_NO_ACCESS,
         })
+
+    def test_deactivated_assignee_with_a_role_is_no_access(self):
+        # Deactivation outranks every grant: explicit admin, group admin,
+        # ownership and can_access_all_content alike, with or without user_ids.
+        parent_admin = self.people["parent_admin"]
+        site_admin = self.people["site_admin"]
+        User.objects.filter(pk__in=[parent_admin.pk, site_admin.pk, self.owner.pk]).update(is_active=False)
+        board = _loaded(self.board)[0]
+        for snap in (
+            AccessSnapshot([board], user_ids={parent_admin.pk, site_admin.pk, self.owner.pk}),
+            AccessSnapshot([board]),
+        ):
+            for u in (parent_admin, site_admin, self.owner):
+                with self.subTest(user=u.username):
+                    self.assertEqual(snap.reason(board.pk, u.pk), REASON_NO_ACCESS)
+        # Reactivating clears the flag: it is derived, never stored.
+        card = _card(self.board, "c", assignee=parent_admin)
+        self.assertEqual(
+            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board), card_ids=[card.pk])],
+            [(card.pk, REASON_NO_ACCESS)],
+        )
+        User.objects.filter(pk=parent_admin.pk).update(is_active=True)
+        self.assertEqual(cards_needing_reassignment(_loaded(self.board), card_ids=[card.pk]), [])
 
     def test_absent_input_is_denied_not_skipped(self):
         # AC5 / #1075: no resolvable access resolves to a reason, never to "assignable".
@@ -400,6 +432,22 @@ class DigestCommandTests(TestCase):
         self.assertEqual(msg.body.count("  - Task"), 20)
         self.assertIn("and 5 more: https://visiban.test/needs-reassignment?board=", msg.body)
         self.assertNotIn("dgone", msg.body)
+
+    @override_settings(NOTIFICATION_EMAIL_ENABLED=False)
+    def test_master_switch_stops_the_digest_but_not_the_bell(self):
+        # NOTIFICATION_EMAIL_ENABLED=false stops all notification mail
+        # (docs/administration/email.md); the in-app notice is unaffected.
+        call_command("notify_needs_reassignment")
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(set(self._bell()), {self.admin.pk, self.quiet_admin.pk})
+
+    def test_suppression_block_stops_the_digest(self):
+        from boards.notifications_email import suppress_notification_email
+
+        with suppress_notification_email():
+            call_command("notify_needs_reassignment")
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(set(self._bell()), {self.admin.pk, self.quiet_admin.pk})
 
     def test_ex_assignee_without_access_gets_nothing(self):
         # AC4: the flagged (no_access) assignee receives no notice of any kind,

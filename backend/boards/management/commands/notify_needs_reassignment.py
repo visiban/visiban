@@ -39,6 +39,7 @@ from boards.notifications_email import (
     _flatten_subject,
     _frontend_url,
     _send_batch,
+    notification_email_enabled,
 )
 from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
 from boards.services.notifications import create_notifications
@@ -147,6 +148,10 @@ class Command(BaseCommand):
         return len(new), len(to_update), deleted
 
     def _send_digests(self, desired, by_board, board_names, active):
+        # The master switch every notification email honors; the bell rows
+        # above are still synced when it is off.
+        if not notification_email_enabled():
+            return 0
         boards_by_admin = {}
         for uid, board_id in desired:
             boards_by_admin.setdefault(uid, []).append(board_id)
