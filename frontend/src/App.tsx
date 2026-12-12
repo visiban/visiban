@@ -447,7 +447,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
       onClick={handleStarToggle}
       disabled={!demoMode && starLoading}
       aria-disabled={demoMode ? true : undefined}
-      className={`text-sm ${isAdmin ? "" : "ml-1.5"} max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`text-sm ${isAdmin ? "" : "ml-1.5"} max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         demoMode
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
@@ -498,14 +498,14 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
                     onClick={() => setRenaming(true)}
                     aria-label="Rename board"
                     title="Rename board"
-                    className="inline-flex items-center justify-center w-7 h-7 max-sm:w-11 max-sm:h-11 shrink-0 rounded text-fg-muted hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className="inline-flex items-center justify-center w-7 h-7 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 rounded text-fg-muted hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <PencilIcon className="w-3.5 h-3.5" />
                   </button>
                 )}
                 {starButton}
                 <HealthStatusControl
-                  className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center"
+                  className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11 [@media(pointer:coarse)]:justify-center"
                   collapseLabel
                   showUnsetToReaders
                   entityKind="board"

@@ -194,7 +194,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             ) : item.href && !isLast ? (
               <Link
                 to={item.href}
-                className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:leading-[2.75rem]"
+                className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate max-sm:inline-block max-sm:leading-[2.75rem] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:leading-[2.75rem] [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:text-center"
                 title={item.label}
               >
                 {item.label}
