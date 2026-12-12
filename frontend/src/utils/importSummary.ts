@@ -74,6 +74,15 @@ export function importWarnings(summary: ImportSummary | null | undefined): strin
 }
 
 /**
+ * Facts about a JSON restore that lost nothing from the file (#2973), such as
+ * the export restriction being reset to the default. Empty from servers that
+ * predate them.
+ */
+export function importNotices(summary: ImportSummary | null | undefined): string[] {
+  return (summary?.notices ?? []).filter((n) => typeof n === "string" && n.trim() !== "");
+}
+
+/**
  * How many values the warnings cover, for the screen-reader announcement. The
  * server caps the list and appends "\u2026and N more"; that entry stands for N
  * further warnings, not one (#1449).
@@ -90,7 +99,7 @@ export const IMPORT_WARNINGS_HEADLINE = "Board imported, with import warnings:";
 
 /** True when the import left anything out or raised warnings, i.e. the notice should be shown. */
 export function hasImportSkips(summary: ImportSummary | null | undefined): boolean {
-  return formatImportSkipped(summary) !== null || importWarnings(summary).length > 0;
+  return formatImportSkipped(summary) !== null || importWarnings(summary).length > 0 || importNotices(summary).length > 0;
 }
 
 /**
@@ -99,6 +108,8 @@ export function hasImportSkips(summary: ImportSummary | null | undefined): boole
  * unmatched-assignee count is noise there. The API still counts them.
  */
 export function forSampleImport(summary: ImportSummary): ImportSummary {
-  if (!summary.skipped?.assignees) return summary;
-  return { ...summary, skipped: { ...summary.skipped, assignees: 0 } };
+  // Notices are about restoring a backup; a sample is not one.
+  const { notices: _notices, ...rest } = summary;
+  if (!rest.skipped?.assignees) return rest;
+  return { ...rest, skipped: { ...rest.skipped, assignees: 0 } };
 }

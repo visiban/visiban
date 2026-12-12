@@ -5,6 +5,8 @@ fails when a concrete field (or many-to-many) is neither in ``EXPORTED`` nor in
 ``EXEMPT``, when a model is in neither ``EXPORTED_MODELS`` nor
 ``EXEMPT_MODELS``, or when an entry names a field that no longer exists. So a
 new field or model added without a decision about the backup fails CI here.
+Models of other apps that link to a Board or Card are classified in
+``EXEMPT_FOREIGN_MODELS``.
 
 Adding a field to a board- or card-scoped model:
 
@@ -69,6 +71,17 @@ EXEMPT_MODELS = {
     "CardReference": (PENDING, "card links: SUPPRESSED-UNTIL(#2897)"),
     "CardParentLink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
     "CardParentUnlink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
+}
+
+# Models of OTHER apps with a concrete FK or OneToOne to Board or Card, keyed
+# "app_label.Model": (category, reason). They are not part of a board's backup
+# (the guard classifies them so a new cross-app link is a decision, not an
+# accident); a model that is not here fails the coverage test.
+EXEMPT_FOREIGN_MODELS = {
+    "webhooks.WebhookSubscription": (
+        INSTANCE, "endpoint URLs and signing secrets of this server; the importer re-creates none",
+    ),
+    "accounts.User": (INSTANCE, "a user's own default_board pointer, an account setting of this server"),
 }
 
 # Model -> {field: key it is written under}. The key is relative to the
@@ -207,8 +220,9 @@ EXEMPT = {
     ("Board", "share_enabled_by"): (INSTANCE, "share link of this server"),
     ("Board", "export_min_role"): (
         EXCLUDED,
-        "a file must not choose who may export the board it creates; the import keeps the "
-        "default (design: docs/features/export-import.md#what-a-json-backup-carries)",
+        "not carried: the restriction is reset to the default on restore, and the import notice "
+        "says so and points to Board settings > Export (#2973; "
+        "design: docs/features/export-import.md#what-a-json-backup-carries)",
     ),
     ("Board", "health_status_changed_at"): (INSTANCE, "the pin is attributed to the importer (#2242)"),
     ("Board", "health_status_changed_by"): (INSTANCE, "the pin is attributed to the importer (#2242)"),

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ImportBoardModal from '../components/Board/ImportBoardModal'
 import ImportSkippedToast from '../components/Board/ImportSkippedToast'
 import { ToastProvider } from '../contexts/ToastContext'
-import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importWarnings } from '../utils/importSummary'
+import { countImportWarnings, forSampleImport, formatImportSkipped, hasImportSkips, importNotices, importWarnings, IMPORT_SKIPPED_TOAST_MS } from '../utils/importSummary'
 import type { ImportOptions, ImportSkippedCounts, ImportSummary } from '../types'
 
 // The modal fetches the sample list on open (#1452). Keep the rest of the real
@@ -674,6 +674,28 @@ describe('CSV import warnings (#1526)', () => {
     expect(hasImportSkips(base)).toBe(false)
     expect(hasImportSkips({ ...base, warnings: [] })).toBe(false)
     expect(hasImportSkips(warned)).toBe(true)
+  })
+
+  it('shows the export-restriction reset notice, auto-dismisses, and drops it for a sample (#2973)', () => {
+    const notice = 'The export restriction was reset to the default (any member can export). Set it again under Board settings > Export.'
+    const noticed: ImportSummary = { ...base, notices: [notice] }
+    expect(importNotices(undefined)).toEqual([])
+    expect(importNotices(base)).toEqual([])
+    expect(hasImportSkips(noticed)).toBe(true)
+    expect(hasImportSkips(forSampleImport(noticed))).toBe(false)
+    vi.useFakeTimers()
+    try {
+      const onDismiss = vi.fn()
+      renderNotice(<ImportSkippedToast summary={noticed} onDismiss={onDismiss} />)
+      act(() => { vi.advanceTimersByTime(0) })
+      expect(screen.getByText('Board imported.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Import notes')).toBeInTheDocument()
+      expect(screen.getByText(notice)).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(IMPORT_SKIPPED_TOAST_MS + 1000) })
+      expect(onDismiss).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('lists the warnings in a focusable labelled list and persists until dismissed', () => {

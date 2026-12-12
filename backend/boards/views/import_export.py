@@ -2873,6 +2873,12 @@ def _imported_relations(data, cards, importer):
     ]
 
 
+IMPORT_EXPORT_ROLE_RESET_NOTICE = (
+    "The export restriction was reset to the default (any member can export). "
+    "Set it again under Board settings > Export."
+)
+
+
 def _import_envelope(board_data, summary):
     """The 201 body every board import returns (#1903).
 
@@ -4236,7 +4242,14 @@ class BoardImportExportMixin:
                     from groups.broadcast import broadcast_group_event
                     broadcast_group_event(gid, _broadcast.EVT_BOARD_CREATED, bd, actor_id=aid)
             transaction.on_commit(_broadcast_created)
-        import_summary = {"options_applied": options, "skipped": skipped}
+        import_summary = {
+            "options_applied": options,
+            "skipped": skipped,
+            # Not a warning (nothing was lost from the file): the file never
+            # carries who may export, so the new board starts at the default and
+            # a restore must say so rather than silently drop a restriction (#2973).
+            "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
+        }
         if import_warnings:
             # Present only when something was skipped, so a clean import keeps
             # the exact summary shape it had before #1923.

@@ -25,8 +25,9 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from boards.models import Board, BoardPresetId
+from boards.models import Board, BoardPresetId, Card
 from boards.tests import export_parity_registry as reg
+from boards.views.import_export import IMPORT_EXPORT_ROLE_RESET_NOTICE
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SNAPSHOT = FIXTURES / "board_export_schema_keys.json"
@@ -361,6 +362,46 @@ def _refuse_snapshot_write(snapshot, keys, exporter_version):
     return None
 
 
+def _unclassified_fields(model, exported, exempt):
+    """Fields of ``model`` that are neither exported nor exempt (the coverage rule itself)."""
+    return _model_fields(model) - {"id"} - set(exported) - set(exempt)
+
+
+def _exemption_errors(category, reason):
+    """Why an exemption entry is not acceptable; empty when it is."""
+    errors = []
+    if category not in reg.CATEGORIES:
+        errors.append(f"unknown category {category!r}")
+    if not reason.strip():
+        errors.append("empty reason")
+    if category == reg.PENDING:
+        # The marker makes suppressions-check fail once the cited issue closes
+        # with the entry still here (#2973).
+        if not re.search(r"SUPPRESSED-UNTIL\(#\d+\)", reason):
+            errors.append("a pending entry cites the open issue that will carry it as SUPPRESSED-UNTIL(#NNNN)")
+        if "#2973" in reason:
+            errors.append("#2973 is closed by the parity guard itself; cite the issue that carries it")
+    if category == reg.EXCLUDED and not re.search(r"#\d+|design: \S+", reason):
+        errors.append("an exclusion cites an issue or a design doc")
+    return errors
+
+
+def _foreign_models():
+    """Models of any app but ``boards`` with a concrete FK/OneToOne to Board or Card, as ``app.Model``."""
+    found = set()
+    for model in apps.get_models():
+        if model._meta.app_label == "boards":
+            continue
+        for f in model._meta.get_fields():
+            if f.concrete and f.is_relation and not f.auto_created and f.related_model in (Board, Card):
+                found.add(model._meta.label)
+    return found
+
+
+def _unclassified_foreign(found, registry):
+    return set(found) - set(registry)
+
+
 class _Client(TestCase):
     def setUp(self):
         cache.clear()
@@ -400,7 +441,7 @@ class RegistryCoverageTests(TestCase):
             exempt = {f for (m, f) in reg.EXEMPT if m == name}
             with self.subTest(model=name):
                 self.assertEqual(
-                    fields - set(exported) - exempt, set(),
+                    _unclassified_fields(model, exported, exempt), set(),
                     f"{name}: add each new field to EXPORTED (and the exporter/importer) or EXEMPT with a reason",
                 )
                 self.assertEqual(set(exported) & exempt, set(), f"{name}: both exported and exempt")
@@ -409,29 +450,38 @@ class RegistryCoverageTests(TestCase):
             self.assertIn(name, reg.EXPORTED, f"EXEMPT names {name}, which is not an exported model")
 
     def test_exemptions_carry_a_category_reason_and_pointer(self):
-        entries = list(reg.EXEMPT.items()) + [((m, None), v) for m, v in reg.EXEMPT_MODELS.items()]
+        entries = (
+            list(reg.EXEMPT.items())
+            + [((m, None), v) for m, v in reg.EXEMPT_MODELS.items()]
+            + [((m, None), v) for m, v in reg.EXEMPT_FOREIGN_MODELS.items()]
+        )
         for key, (category, reason) in entries:
             with self.subTest(entry=key):
-                self.assertIn(category, reg.CATEGORIES)
-                self.assertTrue(reason.strip())
-                if category == reg.PENDING:
-                    # The marker makes suppressions-check fail once the cited
-                    # issue closes with the entry still here (#2973).
-                    self.assertRegex(
-                        reason, r"SUPPRESSED-UNTIL\(#\d+\)",
-                        "a pending entry cites the open issue that will carry it as SUPPRESSED-UNTIL(#NNNN)",
-                    )
-                    self.assertNotIn(
-                        "#2973", reason, "#2973 is closed by the parity guard itself; cite the issue that carries it",
-                    )
-                if category == reg.EXCLUDED:
-                    self.assertRegex(reason, r"#\d+|design: \S+", "an exclusion cites an issue or a design doc")
+                self.assertEqual(_exemption_errors(category, reason), [])
 
     def test_pending_reason_check_refuses_a_bare_citation(self):
-        # Absent-input case (#1075): a PENDING reason without the marker, or
-        # citing #2973, must fail the checks above.
-        self.assertIsNone(re.search(r"SUPPRESSED-UNTIL\(#\d+\)", "override records: #2973 follow-up"))
-        self.assertIn("#2973", "card links: SUPPRESSED-UNTIL(#2973)")
+        # Absent-input case (#1075): the helper the check above uses refuses a
+        # PENDING reason without the marker, or citing #2973.
+        self.assertTrue(_exemption_errors(reg.PENDING, "override records: #2973 follow-up"))
+        self.assertTrue(_exemption_errors(reg.PENDING, "card links: SUPPRESSED-UNTIL(#2973)"))
+        self.assertTrue(_exemption_errors(reg.EXCLUDED, "nobody knows why"))
+        self.assertTrue(_exemption_errors("made-up", "a reason"))
+        self.assertTrue(_exemption_errors(reg.INSTANCE, "  "))
+        self.assertEqual(_exemption_errors(reg.PENDING, "card links: SUPPRESSED-UNTIL(#2897)"), [])
+
+    def test_every_foreign_model_linking_to_a_board_or_card_is_classified(self):
+        found = _foreign_models()
+        self.assertIn("webhooks.WebhookSubscription", found)  # the walk sees other apps
+        self.assertEqual(
+            _unclassified_foreign(found, reg.EXEMPT_FOREIGN_MODELS), set(),
+            "a model outside boards now links to a Board or Card: add it to EXEMPT_FOREIGN_MODELS",
+        )
+        self.assertEqual(set(reg.EXEMPT_FOREIGN_MODELS) - found, set(), "stale foreign-model entry")
+
+    def test_an_absent_foreign_registry_entry_fails(self):
+        # Absent-input case (#1075): dropping an entry must surface the model.
+        trimmed = {k: v for k, v in reg.EXEMPT_FOREIGN_MODELS.items() if k != "webhooks.WebhookSubscription"}
+        self.assertEqual(_unclassified_foreign(_foreign_models(), trimmed), {"webhooks.WebhookSubscription"})
 
     def test_suppression_script_scans_the_registry(self):
         script = (Path(__file__).resolve().parents[3] / "scripts" / "check-suppression-issues.sh").read_text()
@@ -440,13 +490,12 @@ class RegistryCoverageTests(TestCase):
         self.assertIn("backend", scan.group(1).split())
 
     def test_guard_fails_on_an_unclassified_field(self):
-        # Absent-input case (#1075): a field the registry does not name must
-        # make the coverage check fail, not pass.
+        # Absent-input case (#1075): the coverage helper must name a field the
+        # registry does not.
         exported = dict(reg.EXPORTED["Board"])
         exported.pop("staleness_threshold_days")
-        fields = _model_fields(Board) - {"id"}
         exempt = {f for (m, f) in reg.EXEMPT if m == "Board"}
-        self.assertEqual(fields - set(exported) - exempt, {"staleness_threshold_days"})
+        self.assertEqual(_unclassified_fields(Board, exported, exempt), {"staleness_threshold_days"})
 
 
 class BoardSettingsRoundTripTests(_Client):
@@ -636,11 +685,20 @@ class SchemaSnapshotTests(_Client):
             int(m.group(1)) for p in FIXTURES.glob("board_export_v*.json")
             if (m := re.fullmatch(r"board_export_v(\d+)\.json", p.name))
         )
-        self.assertEqual(versions, list(range(1, EXPORTER_VERSION + 1)), "one fixture per released version")
+        self.assertEqual(versions, list(range(0, EXPORTER_VERSION + 1)), "one fixture per released version")
 
 
 class EarlierVersionsImportTests(_Client):
     """Every released schema version stays importable (owner rule, 2026-12-07)."""
+
+    def test_v0_file_without_a_schema_version_imports_with_defaults(self):
+        data = json.loads((FIXTURES / "board_export_v0.json").read_text())
+        self.assertNotIn("schema_version", data)
+        board = self._import(data)
+        self.assertEqual(board.columns.count(), 2)
+        self.assertEqual(board.cards.count(), 1)
+        self.assertEqual(board.staleness_threshold_days, 7)
+        self.assertTrue(board.enforce_wip_limits)
 
     def test_v1_file_imports_with_defaults(self):
         board = self._import(json.loads((FIXTURES / "board_export_v1.json").read_text()))
@@ -659,3 +717,23 @@ class EarlierVersionsImportTests(_Client):
         self.assertEqual(board.staleness_threshold_days, 7)
         self.assertEqual(board.card_density, "comfortable")
         self.assertIsNone(board.time_zone)
+
+
+class ImportNoticeTests(_Client):
+    """A restore says the export restriction was reset (#2973)."""
+
+    def test_import_summary_carries_the_export_restriction_notice(self):
+        cache.clear()
+        upload = io.BytesIO(json.dumps(copy.deepcopy(BASE_PAYLOAD)).encode())
+        upload.name = "board.json"
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201)
+        notices = resp.data["import_summary"]["notices"]
+        self.assertEqual(notices, [IMPORT_EXPORT_ROLE_RESET_NOTICE])
+        self.assertIn("reset", notices[0])
+        self.assertIn("Board settings", notices[0])
+        self.assertEqual(resp.data["summary"]["notices"], notices)
+        # It is not a warning: nothing was lost from the file.
+        self.assertNotIn("warnings", resp.data["import_summary"])
+        board = Board.objects.get(pk=resp.data["id"])
+        self.assertEqual(board.export_min_role, Board._meta.get_field("export_min_role").get_default())

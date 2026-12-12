@@ -6,6 +6,7 @@ import {
   IMPORT_SKIPPED_TOAST_MS,
   IMPORT_WARNINGS_HEADLINE,
   countImportWarnings,
+  importNotices,
   importWarnings,
   unmatchedAssignees,
 } from "../../utils/importSummary";
@@ -40,20 +41,22 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
   useEffect(() => {
     const warnings = importWarnings(summary);
     const skippedMessage = formatImportSkipped(summary);
-    const message = skippedMessage ?? (warnings.length > 0 ? IMPORT_WARNINGS_HEADLINE : null);
+    const notices = importNotices(summary);
+    const message = skippedMessage
+      ?? (warnings.length > 0 ? IMPORT_WARNINGS_HEADLINE : notices.length > 0 ? "Board imported." : null);
     if (!message) return;
     const warningCount = countImportWarnings(warnings);
     notify({
       key: IMPORT_TOAST_KEY,
       variant: "info",
       title: message,
-      details: warnings.length > 0 ? (
+      details: warnings.length > 0 || notices.length > 0 ? (
         <ul
           tabIndex={0}
-          aria-label="Import warnings"
+          aria-label={warnings.length > 0 ? "Import warnings" : "Import notes"}
           className="mt-2 list-disc pl-4 space-y-1 text-xs text-fg-secondary max-h-40 overflow-y-auto rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          {warnings.map((w, i) => (
+          {[...warnings, ...notices].map((w, i) => (
             <li key={i} className="break-words">{w}</li>
           ))}
         </ul>
@@ -63,7 +66,7 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
       durationMs: warnings.length > 0 || unmatchedAssignees(summary) > 0 ? null : IMPORT_SKIPPED_TOAST_MS,
       announceText: warnings.length > 0
         ? `${skippedMessage ? `${skippedMessage} ` : "Board imported. "}${warningCount} import ${warningCount === 1 ? "warning" : "warnings"}.`
-        : message,
+        : notices.length > 0 ? `${message} ${notices.join(" ")}` : message,
       onDismiss: () => dismissRef.current(),
       testId: "import-notice",
     });

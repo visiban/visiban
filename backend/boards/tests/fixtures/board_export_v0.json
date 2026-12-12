@@ -1,0 +1,14 @@
+{
+  "_comment": "Schema version 0 (#2973): a pre-1.0 export has no schema_version key, which the importer reads as 0 (best effort). Hand-written to the oldest shape: name, columns, swimlanes and cards by name; no description, labels or settings.",
+  "name": "Version 0 board",
+  "columns": [
+    {"name": "To do", "position": 0},
+    {"name": "Done", "position": 1}
+  ],
+  "swimlanes": [
+    {"name": "General", "position": 0}
+  ],
+  "cards": [
+    {"title": "Old card", "column": "To do", "swimlane": "General", "priority": "medium", "position": 0}
+  ]
+}

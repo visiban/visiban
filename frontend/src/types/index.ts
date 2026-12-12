@@ -3012,6 +3012,9 @@ export interface ImportSummary {
   skipped: ImportSkippedCounts;
   /** CSV import only: values or columns dropped (bounded, at most 21 entries). Absent on JSON and Trello. */
   warnings?: string[];
+  /** JSON import only (#2973): facts about the restore that lost nothing from the file,
+   *  e.g. that the export restriction was reset to the default. Absent on older servers. */
+  notices?: string[];
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.
