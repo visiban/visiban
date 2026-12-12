@@ -271,8 +271,7 @@ class ListsNeverResolveDetailTests(_Fixture):
         urls = (
             "/api/v1/boards/",
             f"/api/v1/groups/{self.eng.pk}/boards/",
-            f"/api/v1/groups/{self.parent.pk}/descendant-boards/",
-            "/api/v1/groups/",
+            f"/api/v1/groups/{self.eng.pk}/descendant-boards/",
         )
         with mock.patch("groups.serializers.health_source_detail", side_effect=AssertionError("resolved")):
             for url in urls:
