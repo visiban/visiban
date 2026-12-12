@@ -88,7 +88,7 @@ export default function GlobalCommandPalette({ userId }: { userId?: number | nul
   // user sees the same words before and after the palette opens.
   const placeholder = (() => {
     if (board) return "Search cards, boards, actions…";
-    return "Jump to a board or action";
+    return "Search boards and groups";
   })();
 
   // #1146 — the open board's active preset, published by BoardView. The active

@@ -63,7 +63,7 @@ Screenshots: `board-dark.png`, `menus.png`.
 - **Connection status:** the existing `ConnectionStatus` component, first in tier 1's right-hand group (#2763).
 - **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "\<board\>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
 - **Board status pill:** beside the star in Row 1. Same data and menu as today.
-- **Board search:** in Row 1, centered, a 38px field with placeholder "Search cards, people, labels, fields" and the ⌘K keycap. Off a board the same field reads "Jump to a board or action" (#2473).
+- **Board search:** in Row 1, centered, a 38px field with placeholder "Search cards, people, labels, fields" and the ⌘K keycap. Off a board the same field reads "Search boards and groups" (#2473).
 - **Keyboard shortcuts:** the overflow menu's item and `?` open the same help, which leads with the global keys (⌘K, `[`, `g` `u`, `?`) and then lists the board's own (#2473).
 
 Preset, card density, overlay, collapse all and expand all move into the View menu. Archived cards move into the Activity drawer.

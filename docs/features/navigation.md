@@ -19,7 +19,7 @@ Left to right:
 1. **Menu button**: the menu icon and the Visiban logo. Opens the navigation drawer (`[`).
 2. **Breadcrumb**: always starts at **Home**, then the group (on a board in a group), then the page. The last item is the page title. On a board, the title is a button that opens the [board switcher](#switch-boards).
 3. **Star and status** on board pages, beside the title.
-4. **Search**: opens the command palette (`⌘K` on macOS, `Ctrl K` on Windows and Linux). On a board it reads "Search cards, people, labels, fields"; everywhere else it reads "Jump to a board or action", because off a board the palette finds boards and actions only.
+4. **Search**: opens the command palette (`⌘K` on macOS, `Ctrl K` on Windows and Linux). On a board it reads "Search cards, people, labels, fields"; everywhere else it reads "Search boards and groups", because off a board the palette finds boards, groups and actions. *(1.3+)* Group results are listed above boards, with each group's path, health and board count; press <kbd>Tab</kbd> to show only groups. Groups you see only for navigation are not listed.
 5. The page's **primary action**, where a page has one.
 6. **Notifications** and your **account menu**.
 
@@ -102,7 +102,7 @@ The star button (☆/★) sits beside the board or group name in the header. Sta
 
 | Key | Action |
 |---|---|
-| `⌘K` / `Ctrl K` | Jump to a board or action |
+| `⌘K` / `Ctrl K` | Search boards and groups |
 | `[` | Open or close the navigation drawer |
 | `g` then `u` | Open the account menu |
 | `?` | Show the keyboard shortcuts help |

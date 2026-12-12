@@ -122,7 +122,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings[0]).toBe('Everywhere')
-    for (const copy of ['Jump to a board or action', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
+    for (const copy of ['Search boards and groups', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
       expect(screen.getByText(copy)).toBeInTheDocument()
     }
     expect(screen.getByText('Board views')).toBeInTheDocument()

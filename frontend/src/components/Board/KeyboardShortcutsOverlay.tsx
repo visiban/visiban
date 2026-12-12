@@ -37,7 +37,7 @@ interface ShortcutSection {
 const globalShortcutSection = (): ShortcutSection => ({
   heading: "Everywhere",
   rows: [
-    { key: formatShortcut({ mod: true, key: "K" }), description: "Jump to a board or action" },
+    { key: formatShortcut({ mod: true, key: "K" }), description: "Search boards and groups" },
     { key: "[", description: "Open or close the navigation drawer" },
     { key: "G U", sequence: ["G", "U"], description: "Open the account menu" },
     { key: "?", description: "Show this help" },

@@ -220,3 +220,35 @@ export function accessLine(group: Group): string | null {
   const source = group.current_user_role_source ?? null;
   return `${ROLE_WORD[role] ?? role} · ${source ? `inherited from ${source.name}` : "direct role"}`;
 }
+
+/** A ⌘K group result (#3029): the group, its ancestors root first, and whether only its description matched. */
+export interface PaletteGroupMatch {
+  group: Group;
+  path: Group[];
+  inDescription: boolean;
+}
+
+/**
+ * Group results for the command palette (#3029). Name matches first, then
+ * description-only matches; starred first within each, then by name.
+ * Navigation-only groups are left out (owner decision 2026-12-12): the viewer
+ * cannot open them, and their description is withheld anyway.
+ */
+export function paletteGroupMatches(groups: Group[], query: string, limit = 5): PaletteGroupMatch[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const scored: { match: PaletteGroupMatch; rank: number }[] = [];
+  for (const group of groups) {
+    if (group.navigation_only) continue;
+    const inName = group.name.toLowerCase().includes(q);
+    const inDescription = !inName && (group.description ?? "").toLowerCase().includes(q);
+    if (!inName && !inDescription) continue;
+    scored.push({ match: { group, path: groupPath(group, byId), inDescription }, rank: inName ? 0 : 1 });
+  }
+  scored.sort((a, b) =>
+    a.rank - b.rank
+    || Number(b.match.group.is_starred) - Number(a.match.group.is_starred)
+    || a.match.group.name.localeCompare(b.match.group.name));
+  return scored.slice(0, limit).map((s) => s.match);
+}

@@ -34,13 +34,13 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 
 | Shortcut | Action |
 |---|---|
-| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Jump to a board or action (the command palette) |
+| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Search boards and groups (the command palette) |
 | <kbd>[</kbd> | Open or close the [navigation drawer](navigation.md) |
 | <kbd>G</kbd> then <kbd>U</kbd> | Open the account menu |
 | <kbd>?</kbd> | Show the shortcuts overlay |
 | <kbd>Esc</kbd> | Close the topmost menu, panel or dialog; go back when nothing is open ([order](#escape-order)) |
 
-- **Command palette:** the single cross-route entry point. Off a board it searches boards and actions only ("Jump to a board or action"); on a board it also searches the board's cards ("Search cards, boards, actions…"). Its card search matches card titles only, not descriptions or custom-field values (the board search box does match custom-field values, 1.3+).
+- **Command palette:** the single cross-route entry point. Off a board it searches boards, *(1.3+)* groups and actions ("Search boards and groups"; group results are listed first, and <kbd>Tab</kbd> shows only groups); on a board it also searches the board's cards ("Search cards, boards, actions…"). Its card search matches card titles only, not descriptions or custom-field values (the board search box does match custom-field values, 1.3+).
 - **`[`** opens the drawer from anywhere except a text field, an open menu or filter panel, or another dialog, which keep the key. With the drawer open, `[` (or Escape) closes it and returns focus to the menu button.
 - **Board presets** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Apply preset: Classic** and **Apply preset: Default** (not the one already in use), and **Reset to preset: …** when the active preset is modified. They do exactly what the toolbar [Preset dropdown](filtering.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens). They are not listed while the palette is acting on a card. No new shortcut key.
 - **Empty query:** the default list starts with your starred boards (alphabetical), then your most recent visits, so a blank `⌘K` → `Enter` jumps into the workspace you care about most.
