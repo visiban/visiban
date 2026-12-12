@@ -347,7 +347,7 @@ export default function NavDrawer({ user }: { user: User }) {
             onClick={close}
             aria-label="Close navigation"
             title="Close navigation"
-            className="inline-flex items-center justify-center w-9 h-9 max-sm:w-11 max-sm:h-11 rounded-md text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center justify-center w-9 h-9 max-sm:w-11 max-sm:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-md text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <CloseIcon />
           </button>
@@ -373,7 +373,7 @@ export default function NavDrawer({ user }: { user: User }) {
                   <button
                     type="button"
                     onClick={() => reloadFlows?.(true)}
-                    className="inline-flex items-center h-7 max-sm:h-11 px-2 rounded border border-line-strong bg-surface text-fg font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className="inline-flex items-center h-7 max-sm:h-11 [@media(pointer:coarse)]:h-11 px-2 rounded border border-line-strong bg-surface text-fg font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     Retry
                   </button>
