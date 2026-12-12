@@ -276,6 +276,30 @@ class QueueEndpointTests(TestCase):
         self.c1.refresh_from_db()
         self.assertIsNone(self.c1.assignee_id)
 
+    def test_bulk_rejects_inactive_assignee(self):
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        res = self._assign(self.admin, [self.c1.pk], self.member.pk)
+        self.assertEqual(res.json()["results"][0]["code"], "not_assignable")
+
+    def test_compare_and_set_rederives_flag_under_the_lock(self):
+        from unittest import mock
+
+        from boards.views import reassignment as view_mod
+
+        real = view_mod._assign_one
+
+        def restore_access_then_assign(*args, **kwargs):
+            # Access comes back after the pre-check, before the card lock.
+            BoardMembership.objects.create(board=self.board_a, user=self.gone, role=R.MEMBER)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(view_mod, "_assign_one", side_effect=restore_access_then_assign):
+            res = self._assign(self.admin, [self.c1.pk], self.member.pk)
+        self.assertEqual(res.json()["results"][0]["code"], "not_flagged")
+        self.c1.refresh_from_db()
+        self.assertEqual(self.c1.assignee_id, self.gone.pk)
+
     def test_bulk_validation(self):
         self.assertEqual(self._assign(self.admin, [], None).status_code, 400)
         too_many = list(range(1, MAX_BULK_CARDS + 2))

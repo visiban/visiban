@@ -2011,3 +2011,89 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 - **Card field `assigned_by`** (read-only, user id or `null`): who set the current assignee. `null` when unassigned, imported, or the assigner was deleted; a `null` value is never eligible for the assignee basis.
 - **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594; `column_name` = the name of the column the override applied to: a move's destination, otherwise the card's own column, #2571). The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one. Since 1.3 (#2571), an `entry_requirements` kind reads "Moved this to {column} anyway (admin override). Reason: ..." and names any WIP or weight limit the same reason covered ("Moved this to {column} anyway, past its entry requirements and the WIP limit (admin override)"). An entry without `column_name` reads "Moved this in anyway past its entry requirements (admin override)". That wording needed no change to the activity's `event_type`, `from_value`, `to_value` or `item_text` shapes; the one added response field is `column_name`.
 - MCP tools take no `force`: a Block limit acts as Hard over MCP.
+
+## Needs reassignment queue (since 1.3, #3033)
+
+Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access, or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
+
+Both endpoints are scoped to the boards where **your current role is board admin or site admin**, across every board you administer. A scoped token follows the usual scopes (`read` for `GET`, `write` for `POST`). Anonymous requests get `401`.
+
+### `GET /api/v1/needs-reassignment/`
+
+Rows are ordered by board id, then card id, so pages are stable.
+
+Lists flagged cards, oldest queue order as the server returns it, 50 per page.
+
+| Query param | Type | Required | Description |
+|---|---|---|---|
+| `board` | integer | No | Only this board. `404` if you cannot access the board (indistinguishable from a missing one); `403` if you can see it but do not administer it. |
+| `group` | integer | No | Only boards in this group's subtree. It only narrows the set of boards you already administer, never widens it. A group you cannot see matches nothing (empty result, not an error). |
+| `page` | integer | No | 1-based page, default `1`. `0` or a negative value is `400`. |
+
+A non-integer `board`, `group` or `page` answers `400` with the field name as the key.
+
+```json
+{
+  "count": 2,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "card": {"id": 4812, "title": "Renew TLS certificates"},
+      "board": {"id": 31, "name": "Platform Ops"},
+      "assignee": {"id": 77, "username": "jdoe", "display_name": "Jordan Doe", "avatar_url": null},
+      "reason": "no_access"
+    }
+  ],
+  "boards": [
+    {"id": 31, "name": "Platform Ops", "count": 2}
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `count` | integer | Total flagged cards after the `board` filter (not just this page) |
+| `page` | integer | The page returned |
+| `page_size` | integer | Always `50` |
+| `results[].card` | object | `id` and `title` |
+| `results[].board` | object | `id` and `name` |
+| `results[].assignee` | object | The current assignee, in the same slim user shape as a card's `assignee` (no email) |
+| `results[].reason` | string | `no_access` (assignee has no access to the board) or `view_only` (assignee can see the board but not edit). The set may grow; treat an unrecognized value as a generic reason. |
+| `boards` | array | Per-board facet `{id, name, count}`, sorted by name. Counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected. |
+
+Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered), `404` (`board` not accessible).
+
+### `POST /api/v1/needs-reassignment/assign/`
+
+Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes through the normal card update, so it records an `assignee_change` activity with you as the actor, notifies the new assignee and broadcasts `card.updated`. The call is **not all-or-nothing**: it answers `200` with a result per card.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `card_ids` | array of integers | Yes | 1 to 100 card ids (duplicates are collapsed) |
+| `assignee_id` | integer / null | Yes | The new assignee's user id, or `null` to unassign. The key must be present. |
+
+```json
+{"card_ids": [4812, 4813, 9999], "assignee_id": 52}
+```
+
+```json
+{
+  "results": [
+    {"card_id": 4812, "status": "assigned", "code": null},
+    {"card_id": 4813, "status": "skipped", "code": "not_flagged"},
+    {"card_id": 9999, "status": "skipped", "code": "not_found"}
+  ]
+}
+```
+
+| `code` (when `status` is `skipped`) | Meaning |
+|---|---|
+| `not_found` | No such open card, or a board you cannot access |
+| `forbidden` | A board you can see but do not administer |
+| `not_assignable` | The new assignee cannot be assigned on that board (no access, or view-only) |
+| `not_flagged` | The card's assignee changed since it was flagged (someone else reassigned it, or access came back), so this request did not overwrite it |
+
+`code` is `null` when `status` is `assigned`.
+
+Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id` (`{"card_ids": "..."}` / `{"assignee_id": "Required; null unassigns."}`); `401`.
