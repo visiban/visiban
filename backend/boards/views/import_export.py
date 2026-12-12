@@ -2874,7 +2874,7 @@ def _imported_relations(data, cards, importer):
 
 
 IMPORT_EXPORT_ROLE_RESET_NOTICE = (
-    "The export restriction was reset to the default (any member can export). "
+    "The export restriction was reset to the default (anyone with read access can export). "
     "Set it again under Board settings > Export."
 )
 

@@ -676,8 +676,8 @@ describe('CSV import warnings (#1526)', () => {
     expect(hasImportSkips(warned)).toBe(true)
   })
 
-  it('shows the export-restriction reset notice, auto-dismisses, and drops it for a sample (#2973)', () => {
-    const notice = 'The export restriction was reset to the default (any member can export). Set it again under Board settings > Export.'
+  it('shows the export-restriction reset notice, persists, and drops it for a sample (#2973)', () => {
+    const notice = 'The export restriction was reset to the default (anyone with read access can export). Set it again under Board settings > Export.'
     const noticed: ImportSummary = { ...base, notices: [notice] }
     expect(importNotices(undefined)).toEqual([])
     expect(importNotices(base)).toEqual([])
@@ -692,10 +692,37 @@ describe('CSV import warnings (#1526)', () => {
       expect(screen.getByLabelText('Import notes')).toBeInTheDocument()
       expect(screen.getByText(notice)).toBeInTheDocument()
       act(() => { vi.advanceTimersByTime(IMPORT_SKIPPED_TOAST_MS + 1000) })
-      expect(onDismiss).toHaveBeenCalledTimes(1)
+      expect(onDismiss).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a notice-only toast persists, announces a count never the text, and keeps its own list (#2973)', () => {
+    vi.useFakeTimers()
+    try {
+      const notice = 'The export restriction was reset to the default (anyone with read access can export). Set it again under Board settings > Export.'
+      const onDismiss = vi.fn()
+      renderNotice(<ImportSkippedToast summary={{ ...base, notices: [notice] }} onDismiss={onDismiss} />)
+      const status = screen.getByRole('status')
+      act(() => { vi.advanceTimersByTime(0) })
+      expect(status).toHaveTextContent('Board imported. 1 import note.')
+      expect(status).not.toHaveTextContent('export restriction')
+      act(() => { vi.advanceTimersByTime(10 * 60 * 1000) })
+      expect(onDismiss).not.toHaveBeenCalled()
+      expect(screen.getByTestId('import-notice')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('renders warnings and notices as two separately labeled lists (#2973)', () => {
+    renderNotice(<ImportSkippedToast summary={{ ...warned, notices: ['A note.'] }} onDismiss={vi.fn()} />)
+    return screen.findByLabelText('Import notes').then((notes) => {
+      const warnings = screen.getByLabelText('Import warnings')
+      expect(within(notes).getByText('A note.')).toBeInTheDocument()
+      expect(within(warnings).queryByText('A note.')).toBeNull()
+    })
   })
 
   it('lists the warnings in a focusable labelled list and persists until dismissed', () => {

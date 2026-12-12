@@ -27,12 +27,26 @@ export const IMPORT_TOAST_KEY = "import-summary";
  * on, even when it reports dropped values. Raises nothing when there is
  * nothing to report.
  *
- * A notice that lists warnings or reports unmatched assignees (#2198) persists
+ * A notice that lists warnings or notes (#2973) or reports unmatched assignees (#2198) persists
  * until dismissed; the option-skips-only notice auto-dismisses after 8 s, and the region pauses it while hovered or
  * focused. The announcement carries the headline and a count, never the list;
  * the list stays a focusable, labeled `ul` in the visible toast so it is
  * reachable by keyboard. Renders nothing itself.
  */
+function renderList(label: string, items: string[]) {
+  return (
+    <ul
+      tabIndex={0}
+      aria-label={label}
+      className="mt-2 list-disc pl-4 space-y-1 text-xs text-fg-secondary max-h-40 overflow-y-auto rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+    >
+      {items.map((w, i) => (
+        <li key={i} className="break-words">{w}</li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ImportSkippedToast({ summary, onDismiss }: Props) {
   const { notify, dismiss } = useToast();
   const dismissRef = useRef(onDismiss);
@@ -51,22 +65,20 @@ export default function ImportSkippedToast({ summary, onDismiss }: Props) {
       variant: "info",
       title: message,
       details: warnings.length > 0 || notices.length > 0 ? (
-        <ul
-          tabIndex={0}
-          aria-label={warnings.length > 0 ? "Import warnings" : "Import notes"}
-          className="mt-2 list-disc pl-4 space-y-1 text-xs text-fg-secondary max-h-40 overflow-y-auto rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        >
-          {[...warnings, ...notices].map((w, i) => (
-            <li key={i} className="break-words">{w}</li>
-          ))}
-        </ul>
+        <>
+          {warnings.length > 0 && renderList("Import warnings", warnings)}
+          {notices.length > 0 && renderList("Import notes", notices)}
+        </>
       ) : undefined,
-      // A notice carrying warnings, or unmatched assignees the user may need to
-      // reassign (#2198), is never timed out: the user needs time to act on it.
-      durationMs: warnings.length > 0 || unmatchedAssignees(summary) > 0 ? null : IMPORT_SKIPPED_TOAST_MS,
-      announceText: warnings.length > 0
-        ? `${skippedMessage ? `${skippedMessage} ` : "Board imported. "}${warningCount} import ${warningCount === 1 ? "warning" : "warnings"}.`
-        : notices.length > 0 ? `${message} ${notices.join(" ")}` : message,
+      // A notice carrying warnings, notes about what the restore reset, or
+      // unmatched assignees the user may need to reassign (#2198), is never
+      // timed out: a loss the user did not opt into persists.
+      durationMs: warnings.length > 0 || notices.length > 0 || unmatchedAssignees(summary) > 0 ? null : IMPORT_SKIPPED_TOAST_MS,
+      announceText: [
+        skippedMessage ?? (warnings.length > 0 || notices.length > 0 ? "Board imported." : message),
+        warnings.length > 0 ? `${warningCount} import ${warningCount === 1 ? "warning" : "warnings"}.` : "",
+        notices.length > 0 ? `${notices.length} import ${notices.length === 1 ? "note" : "notes"}.` : "",
+      ].filter(Boolean).join(" "),
       onDismiss: () => dismissRef.current(),
       testId: "import-notice",
     });
