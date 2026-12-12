@@ -18,6 +18,8 @@ interface Props {
   onShowStale?: () => void;
   /** Phone (#3056): the icon only, a 44x44 hit area around the 24px drawn pill. */
   phone?: boolean;
+  /** Cards in this column; 0 adds the "No cards in <column> right now." line. */
+  cardCount?: number;
 }
 
 const PANEL_WIDTH = 280;
@@ -37,7 +39,7 @@ function ClockGlyph({ never }: { never: boolean }) {
  * column. The word drops first on a narrow header, then the number; the icon stays (container
  * queries on the header). Non-modal anchored popover, the pattern of `CommitmentPopover`.
  */
-export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false }: Props) {
+export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const never = days === null;
@@ -82,6 +84,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           onChangeColumn={onChangeColumn}
           onEditAll={onEditAll}
           onShowStale={onShowStale}
+          cardCount={cardCount}
         />
       )}
     </>
@@ -94,7 +97,7 @@ interface PopoverProps extends Props {
   onDismiss: () => void;
 }
 
-function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale }: PopoverProps) {
+function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale, cardCount }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const top = useAnchoredPlacement(panelRef, {
@@ -154,6 +157,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       </h2>
       <p className="text-xs text-fg-secondary">Set on this column. Board default is {boardDays} days.</p>
       <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
+      {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
       <div className="flex flex-col">
         {onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
         {isAdmin && onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}

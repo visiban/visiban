@@ -37,6 +37,12 @@ describe("StalenessPill (#2918)", () => {
     expect(show).toHaveBeenCalled();
   });
 
+  it("says an empty column has no cards right now", () => {
+    render(<StalenessPill columnName="Proposal" days={14} boardDays={7} isAdmin={false} cardCount={0} />);
+    open();
+    expect(screen.getByTestId("column-stale-empty")).toHaveTextContent("No cards in Proposal right now.");
+  });
+
   it("tells a member only admins can change a never-stale column", () => {
     render(<StalenessPill columnName="Parked" days={null} boardDays={7} isAdmin={false} />);
     open();
