@@ -578,18 +578,22 @@ _ANALYTICS_USER_SCENARIOS = (
 
 # Public share-link reads are throttled per IP (ShareLinkThrottle, "share_link": 120/hour in
 # backend settings.py, no DEBUG bypass) and per token (240/hour). One run sends the fixture read,
-# the warmup and the timed requests from one IP.
+# the warmup and the timed requests from one IP, and a first-pass breach re-runs the sampler once
+# (#2726 second pass), so the budget is 1 + 2 * (warmup + iterations).
 SHARE_LINK_IP_LIMIT_PER_HOUR = 120
 
 
 def _check_share_throttle_headroom(iterations, warmup, limit=SHARE_LINK_IP_LIMIT_PER_HOUR):
     """Refuse a request count that the per-IP share-link throttle would 429 (#3054)."""
-    requests_sent = 1 + warmup + iterations
+    # The #2726 re-measure re-runs the same sampler from the same IP after a first-pass breach,
+    # so the guard covers the worst case: the fixture read plus two passes.
+    requests_sent = 1 + 2 * (warmup + iterations)
     if requests_sent >= limit:
         raise RuntimeError(
-            f"share_link_board sends {requests_sent} requests (1 fixture read + {warmup} warmup + "
-            f"{iterations} timed), which reaches ShareLinkThrottle's {limit}/hour per-IP limit and "
-            f"would 429. Lower --iterations/--warmup (LOAD_TEST_ITERATIONS) so the total stays under {limit}."
+            f"share_link_board can send {requests_sent} requests (1 fixture read + two passes of "
+            f"{warmup} warmup + {iterations} timed, the second being the #2726 re-measure), which "
+            f"reaches ShareLinkThrottle's {limit}/hour per-IP limit and would 429. Lower "
+            f"--iterations/--warmup (LOAD_TEST_ITERATIONS) so the total stays under {limit}."
         )
 
 
@@ -1449,7 +1453,7 @@ def _self_test():
     _run_src = inspect.getsource(run)
     if "finally" not in _run_src or "_run_cleanups(cleanups)" not in _run_src or "_second_pass" in _run_src:
         failures.append("run() must call _run_cleanups in a finally around the whole run")
-    for _it, _wu, _ok in ((40, 5, True), (113, 5, True), (114, 5, False), (200, 5, False)):
+    for _it, _wu, _ok in ((40, 5, True), (54, 5, True), (55, 5, False), (200, 5, False)):
         if bool(_raises(_check_share_throttle_headroom, _it, _wu)) == _ok:
             failures.append(f"_check_share_throttle_headroom({_it}, {_wu}) must {'pass' if _ok else 'raise'}")
     for _body, _ok in (({"cards": [{}] * SHARE_LINK_MIN_CARDS}, True),
