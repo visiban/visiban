@@ -46,6 +46,7 @@ PINNED_ACTIONS = {
     "user.reactivated",
     "invite_link.created",
     "invite_link.revoked",
+    "legacy_token.revoked",
 }
 
 

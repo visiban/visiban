@@ -749,6 +749,19 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 with self.subTest(entry=entry):
                     self.assertEqual(entry["equals"], "")
 
+    def test_non_eq_op_without_equals_key_is_400_not_500(self):
+        """#3044 security-review: the ``equals`` string check runs before the
+        operator rule, so an entry that omits the key is a 400, never a KeyError."""
+        for i, entry in enumerate((
+            {"kind": "number", "op": "between", "min": "1", "max": "5"},
+            {"kind": "number", "op": "empty"},
+            {"kind": "number"},
+        )):
+            with self.subTest(i=i):
+                r = self._post(entry, name=f"NoEquals{i}")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
     def test_stored_mismatched_entry_still_lists(self):
         """The check runs on write only: a row saved before #3051 (1.3 alphas
         accepted it) still lists unchanged, so no reader breaks."""

@@ -45,7 +45,7 @@ class HealthInlineTests(TestCase):
     def test_permission_methods_deny_everything(self):
         request = RequestFactory().get("/")
         request.user = self.root
-        for inline_cls, model in ((BoardHealthChangeInline, BoardHealthChange), (GroupHealthChangeInline, GroupHealthChange)):
+        for inline_cls, model in ((BoardHealthChangeInline, Board), (GroupHealthChangeInline, Group)):
             inline = inline_cls(model, AdminSite())
             self.assertFalse(inline.has_add_permission(request, None))
             self.assertFalse(inline.has_change_permission(request, None))
@@ -60,7 +60,7 @@ class HealthInlineTests(TestCase):
         self._rows(BoardHealthChange, board=self.board)
         request = RequestFactory().get("/")
         request.user = self.root
-        inline = BoardHealthChangeInline(BoardHealthChange, AdminSite())
+        inline = BoardHealthChangeInline(Board, AdminSite())
         with CaptureQueriesContext(connection) as ctx:
             rows = list(inline.get_queryset(request))
             authors = [r.changed_by.username for r in rows]
@@ -112,3 +112,45 @@ class HealthInlineTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             model_admin.save_model(request, board, None, True)
         self.assertEqual(BoardHealthChange.objects.filter(board=self.board).count(), 1)
+
+
+@override_settings(STORAGES=_STORAGES)
+class HealthInlineCapTests(TestCase):
+    """#3069 perf-check: the inline shows the newest 100 rows per parent, in constant queries."""
+
+    def setUp(self):
+        self.root = User.objects.create_superuser(username="root_cap", email="rcap@example.test", password="pw")
+        self.board = Board.objects.create(name="Bcap", owner=self.root)
+        self.other = Board.objects.create(name="Bother", owner=self.root)
+
+    def _bulk(self, board, n, prefix, hours_ago=24):
+        base = timezone.now() - timezone.timedelta(hours=hours_ago)
+        BoardHealthChange.objects.bulk_create(
+            BoardHealthChange(
+                board=board, changed_by=self.root, changed_at=base + timezone.timedelta(minutes=i),
+                to_status="on_track", note=f"{prefix}-{i}",
+            )
+            for i in range(n)
+        )
+
+    def _page(self, board):
+        self.client.force_login(self.root)
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(reverse("admin:boards_board_change", args=[board.pk]))
+        self.assertEqual(r.status_code, 200)
+        return r, len(ctx)
+
+    def test_inline_is_capped_per_parent_and_query_count_is_constant(self):
+        self._bulk(self.other, 130, "other")  # a busier sibling must not eat this board's window
+        self._bulk(self.board, 50, "few")
+        r_few, q_few = self._page(self.board)
+        self.assertContains(r_few, "few-0")
+        self.assertContains(r_few, "few-49")
+        self.assertContains(r_few, "Health history (latest 100)")
+        self._bulk(self.board, 120, "many", hours_ago=10)  # all newer than the "few" rows
+        r_many, q_many = self._page(self.board)
+        self.assertEqual(r_many.content.decode().count("many-"), 100)
+        self.assertContains(r_many, "many-119")  # newest kept
+        self.assertNotContains(r_many, "few-")  # older rows fell out of the window
+        self.assertNotContains(r_many, "other-")
+        self.assertEqual(q_few, q_many)
