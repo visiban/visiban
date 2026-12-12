@@ -4,15 +4,17 @@ import threading
 from unittest import skipUnless
 from unittest.mock import patch
 
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import Card, CardActivity
+from boards.tests.lock_wait import assert_blocked_on_lock
 from boards.tests.test_reassignment_3033 import _board, _card
 from groups.models import Group, GroupHistoryEntry, GroupHistoryEvent, GroupMembership, GroupMoveUnassignment
+from groups import hooks
 from groups.moves import SYSTEM, reparent_group
 from groups.serializers import GroupHistoryEntrySerializer
 from groups.services import set_member_role
@@ -313,3 +315,54 @@ class ConcurrentUndoTests(_Tree, TransactionTestCase):
             t.join()
         self.assertEqual(sorted(codes), [201, 409])
         self.assertEqual(GroupHistoryEntry.objects.filter(undoes=entry).count(), 1)
+
+
+@skipUnless(connection.vendor == "postgresql", "interleaving needs separate PostgreSQL connections")
+class UndoAgainstConcurrentMoveTests(_Tree, TransactionTestCase):
+    """An undo queues on the group chain lock behind an in-flight move, then re-checks under it."""
+
+    def test_undo_waits_for_the_in_flight_move_then_is_superseded(self):
+        self.build()
+        self.move(self.team, self.backend)
+        entry = GroupHistoryEntry.objects.get()
+        in_guard, release = threading.Event(), threading.Event()
+        out = {}
+
+        def slow_guard(group, new_parent, actor):
+            if group.pk == self.team.pk:
+                in_guard.set()
+                release.wait(10)
+
+        def newer_move():
+            try:
+                with transaction.atomic():
+                    reparent_group(self.team, self.root, actor=self.mover, source="api")
+                out["move"] = "moved"
+            except Exception as exc:  # noqa: BLE001 - recorded for the assertion
+                out["move"] = type(exc).__name__
+            finally:
+                connections.close_all()
+
+        def undo():
+            try:
+                out["undo"] = self.undo(entry).json().get("code")
+            finally:
+                connections.close_all()
+
+        with patch.object(hooks, "GROUP_MOVE_GUARDS", [slow_guard]):
+            first = threading.Thread(target=newer_move, name="in-flight-move")
+            first.start()
+            self.assertTrue(in_guard.wait(10))
+            second = threading.Thread(target=undo, name="undo")
+            second.start()
+            try:
+                assert_blocked_on_lock(self, second, "the undo must wait on the in-flight move's chain lock")
+            finally:
+                release.set()
+                first.join(10)
+                second.join(10)
+
+        self.assertEqual(out, {"move": "moved", "undo": "undo_superseded"})
+        self.assertEqual(GroupHistoryEntry.objects.filter(undoes=entry).count(), 0)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.parent_id, self.root.pk)
