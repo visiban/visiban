@@ -110,6 +110,18 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
     listNeedsReassignment({ board, group, page })
       .then((d) => {
         if (!live) return;
+        // The page we were on no longer exists (its last cards were just reassigned):
+        // go back to the last page that does, rather than an empty state next to a
+        // non-zero count.
+        const lastPage = Math.max(1, Math.ceil(d.count / d.page_size));
+        if (d.results.length === 0 && page > 1 && lastPage < page) {
+          setParams((prev) => {
+            const p = new URLSearchParams(prev);
+            if (lastPage <= 1) p.delete("page"); else p.set("page", String(lastPage));
+            return p;
+          }, { replace: true });
+          return;
+        }
         setData(d);
         // After a save the dialog returned focus to its opener, which may be a row this
         // reload removes: hand focus to the heading, a survivor, so it never drops to body.
@@ -130,6 +142,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setParams changes identity with the URL; refetching on it would loop
   }, [board, group, page, reload]);
 
   const rows = useMemo(() => data?.results ?? [], [data]);

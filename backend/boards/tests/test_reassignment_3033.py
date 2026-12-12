@@ -465,6 +465,23 @@ class DigestCommandTests(TestCase):
         self.assertIn("and 5 more: https://visiban.test/needs-reassignment?board=", msg.body)
         self.assertNotIn("dgone", msg.body)
 
+    def test_in_app_toggle_off_keeps_bell_but_sends_no_email(self):
+        # Both toggles gate the digest, as for every assignment email
+        # (docs/features/notifications.md).
+        User.objects.filter(pk=self.admin.pk).update(notif_card_assigned=False)
+        call_command("notify_needs_reassignment")
+        self.assertEqual(mail.outbox, [])
+        self.assertIn(self.admin.pk, self._bell())
+
+    def test_digest_flattens_titles_and_carries_notification_headers(self):
+        Card.objects.filter(pk=self.cards[0].pk).update(title="Evil\nBcc: x@example.com")
+        call_command("notify_needs_reassignment")
+        msg = mail.outbox[0]
+        self.assertIn("  - Evil Bcc: x@example.com", msg.body)
+        self.assertNotIn("\nBcc:", msg.body)
+        self.assertEqual(msg.extra_headers["List-Unsubscribe"], "<https://visiban.test/settings>")
+        self.assertEqual(msg.extra_headers["Auto-Submitted"], "auto-generated")
+
     @override_settings(NOTIFICATION_EMAIL_ENABLED=False)
     def test_master_switch_stops_the_digest_but_not_the_bell(self):
         # NOTIFICATION_EMAIL_ENABLED=false stops all notification mail
@@ -492,7 +509,15 @@ class DigestCommandTests(TestCase):
         Card.objects.filter(pk=self.cards[0].pk).update(due_date=datetime.date.today())
         self.gone.notif_due_soon = True
         self.gone.save(update_fields=["notif_due_soon"])
+        # Positive control: a due-soon assignee who still has access IS notified,
+        # so an empty result for the ex-assignee is not a producer that never ran.
+        keeper = _user("dkeeper", notif_due_soon=True)
+        BoardMembership.objects.create(board=self.board, user=keeper, role=R.MEMBER)
+        Card.objects.filter(pk=self.cards[1].pk).update(
+            assignee=keeper, due_date=datetime.date.today()
+        )
         call_command("notify_due_soon")
+        self.assertTrue(Notification.objects.filter(recipient=keeper).exists())
         self.assertFalse(
             Notification.objects.filter(recipient=self.gone).exclude(
                 action_type=Notification.ActionType.ASSIGNED
@@ -507,6 +532,10 @@ class DigestCommandTests(TestCase):
 
 class ExAssigneeNoticeMatrixTests(TestCase):
     """AC4: a flagged (no_access) ex-assignee is told nothing, on every producer.
+
+    WebSocket: a member who lost access is refused/evicted, proved by
+    test_consumer_access_recheck.BoardConsumerAccessRecheckUnitTests
+    .test_removed_member_is_evicted_on_the_next_frame_after_the_window.
 
     Each test pairs the ex-assignee's empty result with a positive control (an
     admin who does get the notice, or the same call succeeding for them), so a
