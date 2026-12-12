@@ -49,7 +49,7 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
       if (r === "past_p85") return p85 !== null ? `past ${days(p85)}` : "past the 85th percentile";
       // Time in the column against that column's own threshold, as the card's Status row says it (#3055).
       if (item.column_age_days != null && item.stale_threshold_days != null) {
-        return `${days(item.column_age_days)} in ${columnName || "its column"}, stale after ${item.stale_threshold_days}`;
+        return `${days(item.column_age_days)} in ${columnName || "its column"}, stale after ${days(item.stale_threshold_days)}`;
       }
       return stalledDays !== null ? `no movement for ${days(stalledDays)}` : "no movement";
     })
