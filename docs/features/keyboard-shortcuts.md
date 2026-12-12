@@ -47,6 +47,20 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 - **Card actions:** on a board, the palette also lists commands for a card; see [Card actions in the command palette](#card-actions-in-the-command-palette).
 - **`G` then `U`** is a chord, not a combo: press and release `G`, then press `U` within one second, to open the [account menu](navigation.md) from anywhere in the authenticated app.
 
+## Groups page
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> On the [Groups page](groups.md#the-groups-page) (the overlay's **Groups page** section):
+
+| Shortcut | Action |
+|---|---|
+| <kbd>/</kbd> | Search groups |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move between groups (the detail panel follows) |
+| <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse a group, or go to its first subgroup or its parent |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First or last group |
+| <kbd>Enter</kbd> | Open the selected group |
+| <kbd>N</kbd> | Start a subgroup under the selected group (group admins) |
+| <kbd>Esc</kbd> | In the search box, clear the search |
+
 ## Board view: switch the active sub-tab
 
 | Shortcut | Action |

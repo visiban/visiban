@@ -178,6 +178,17 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: modEnter, description: "Open a board result in a new tab" },
       ],
     },
+    {
+      // #3029: the Groups page (/groups).
+      heading: "Groups page",
+      rows: [
+        { key: "/", description: "Search groups" },
+        { key: "↑ ↓", description: "Move between groups" },
+        { key: "→ ←", description: "Expand or collapse a group, or go to its first subgroup or its parent" },
+        { key: "Enter", description: "Open the selected group" },
+        { key: "N", description: "Start a subgroup under the selected group" },
+      ],
+    },
   ];
 }
 

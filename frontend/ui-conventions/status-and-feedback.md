@@ -7,6 +7,8 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 
 ## Badges and labels
 
+- **Access tags (#3029): Admin, Custom, Inherited, "No access".** Tags take the artboard shape, `rounded` (4px), not `rounded-full`, 20px high, `text-xs font-semibold`, with a 12px shield glyph. Solid = held directly on this group: `bg-primary-emphasis/20 text-info-on-tint`. Dashed = inherited from a parent (or site-wide): `border border-dashed border-line-boundary text-fg-secondary`. Use `Group/Browser/AccessBadge`; never restyle the dashed form for another meaning.
+
 - **Webhook status pill family (#863, a 1.3 UI spec Part 8 departure).** Active / Failing / Disabled, each with its own shape and a word: a filled circle, a triangle (with `· N failures`), a slashed ring. `px-2 py-0.5 text-xs font-semibold rounded-full border`, `/15` tint, `/60` border and on-tint text (`success` / `warning` / `fg-muted`, the #1550 ratios). The shape is an `aria-hidden` SVG; the word carries the meaning. Rendered only through `WebhookStatusPill`.
 
 - **Priority pills use filled background everywhere** — blue/orange/red/dark-red fill (low/medium/high/urgent, `PRIORITY_COLORS` in `src/constants/colors.ts`). Text color comes from `readableTextOn(bg)` (near-black or white, whichever clears 4.5:1; #2466), the same on the board card, peek and card detail. Do not use outline/ring style; filled is more immediately scannable.

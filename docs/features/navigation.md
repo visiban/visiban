@@ -57,7 +57,7 @@ To close the drawer, press `Escape`, press `[` again, click the X, or click outs
 - *(1.3+, #2871.)* When a link names a board that someone else created or shared with you after the page loaded, the board list is read again and the row appears. A new board that no link names still does not appear until you reload.
 - *(1.3+, #2871.)* If you close the drawer and reopen it within 30 seconds, nothing is read on open, and what the next read brings is not marked **Added now**, because it may have changed while the drawer was closed.
 - *(1.3+, #2871.)* A read of the links that gets no answer for 25 seconds is given up. The drawer keeps the links it has and tries again; on the first load it says the links could not be loaded and offers **Retry**.
-- **Limitation:** the drawer lists groups, not every board, so a board gets a row under its group only when it feeds other boards; boards that feed nothing are reached through their group or the switcher.
+- **Limitation:** the drawer lists groups, not every board, so a board gets a row under its group only when it feeds other boards; boards that feed nothing are reached through their group, the [Groups page](groups.md#the-groups-page), or the switcher.
 - The drawer opens right away; the toggles appear when the links arrive. If they fail to load, one notice with **Retry** appears and everything else works as usual.
 
 ## Home

@@ -16,7 +16,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
-      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
+      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette', 'Groups page',
     ])
   })
 

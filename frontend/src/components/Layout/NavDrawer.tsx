@@ -360,6 +360,12 @@ export default function NavDrawer({ user }: { user: User }) {
                 <span className="flex-1">Home</span>
               </Link>
             </li>
+            <li>
+              <Link to="/groups" aria-current={pathname === "/groups" ? "page" : undefined} className={`${ROW} ${pathname === "/groups" ? ROW_ACTIVE : ROW_IDLE}`}>
+                <FolderIcon className="w-4 h-4 text-fg-tertiary" />
+                <span className="flex-1">All groups</span>
+              </Link>
+            </li>
           </ul>
           {loading ? (
             <SkeletonRows />

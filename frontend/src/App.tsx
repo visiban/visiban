@@ -39,6 +39,7 @@ import DemoModeBar from "./components/Common/DemoModeBar";
 import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
 import GroupDetail from "./pages/GroupDetail";
+import GroupsPage from "./pages/GroupsPage";
 import { isValidJoinToken } from "./api/joinToken";
 import JoinPage from "./pages/JoinPage";
 import ShareBoardPage from "./pages/ShareBoardPage";
@@ -315,6 +316,7 @@ function AuthenticatedRoutes({ user, onLogout, onUserUpdated, onStarToggled }: {
       {showShellPalette && <GlobalCommandPalette userId={user.id} />}
       <Routes>
         <Route path="/" element={<Dashboard user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} />} />
+        <Route path="/groups" element={<GroupsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
         <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} />} />
         <Route path="/boards/:id" element={<BoardProvider><BoardPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></BoardProvider>} />
         <Route path="/settings" element={<SettingsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />

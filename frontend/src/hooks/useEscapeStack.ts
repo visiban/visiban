@@ -98,6 +98,7 @@ function dispatch(e: KeyboardEvent): void {
  *   25 — also the "Lanes are sorted" prompt on a lane's reorder handle (LANE_SORTED_PROMPT_ESCAPE_PRIORITY, #2701); false unless open
  *   24.5 — the Filter bar's chip editor popover (FilterChipEditor, #2741): under a dropdown inside it (25)
  *   24 — the Lane order phone sheet (LaneOrderControl)
+ *   22 — the Groups page search box (GROUPS_SEARCH_ESCAPE_PRIORITY, #3029): clears the query; false unless the box has focus and text
  *   23 — a card, column or lane drag in progress (BOARD_DRAG_ESCAPE_PRIORITY, BoardView): consumed so the page-level 0 does not navigate back while dnd-kit cancels the drag; false unless dragging
  *   22 — a lane picked up with Space on its reorder handle (LANE_PICKUP_ESCAPE_PRIORITY, useLaneReorder, #2701): puts it back; false unless a lane is picked up
  *   21 — inline board text fields (add-card, column/swimlane/board rename, search) — via useInlineEditEscape (#1860)
