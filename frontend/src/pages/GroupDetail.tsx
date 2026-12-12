@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useResyncedState } from "../hooks/useResyncedState";
 import { canDeleteGroup } from "../utils/canDeleteGroup";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
-import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import { useConfirmFocusReturn } from "../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../hooks/useConfirmAnnouncement";
@@ -46,7 +46,7 @@ import { isImeComposing } from "../utils/imeComposition";
 import { LOCKED_MEMBERSHIP_NOTE } from "../constants/membership";
 import OverflowMenu from "../components/Layout/OverflowMenu";
 import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
-import { Button, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
+import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
@@ -1419,6 +1419,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   );
 
   // Phone: the header actions fold into one menu (New board, Import, Invite, Group settings).
+  // #3033: the Needs reassignment queue narrowed to this group's boards. Shown
+  // to admins of this group only; the server still scopes the list to boards
+  // the caller administers, so the filter never widens what they see.
+  const needsReassignmentHref = `/needs-reassignment?group=${group.id}`;
+
   const phoneItems = [
     ...(canPlaceBoards ? [
       { id: "new-board", label: "New board", onSelect: () => setCreatingBoard(true) },
@@ -1427,6 +1432,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     ...(isAdmin ? [
       { id: "invite", label: "Invite", onSelect: () => openSettings("invite-links") },
       { id: "group-settings", label: "Group settings", onSelect: () => openSettings() },
+      { id: "needs-reassignment", label: "Cards needing reassignment", onSelect: () => navigate(needsReassignmentHref) },
     ] : []),
   ];
 
@@ -1507,6 +1513,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               <div className="flex items-center gap-2 max-sm:hidden">
                 <Button variant="secondary" onClick={() => openSettings("invite-links")}>Invite</Button>
                 <Button variant="secondary" onClick={() => openSettings()}>Group settings</Button>
+                <Link to={needsReassignmentHref} className={buttonClasses("quiet")}>Cards needing reassignment</Link>
               </div>
             )}
             {phoneItems.length > 0 && (
