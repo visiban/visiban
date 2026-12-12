@@ -20,7 +20,7 @@ from groups.signals import group_member_role_changed, group_moved
 
 ADMIN = GroupMembership.Role.ADMIN
 MEMBER = GroupMembership.Role.MEMBER
-SECRET = "receiver-secret-7319.58"
+LEAK_SENTINEL = "leak-7319.58-sentinel"
 
 
 class _Receiver:
@@ -95,7 +95,7 @@ class GroupMovedSignalTests(TestCase):
 
     def test_failing_receiver_is_logged_without_payload_and_others_still_run(self):
         def broken(sender, **kwargs):
-            raise ValueError(SECRET)
+            raise ValueError(LEAK_SENTINEL)
 
         group_moved.connect(broken, weak=False)
         try:
@@ -108,7 +108,7 @@ class GroupMovedSignalTests(TestCase):
         log = "\n".join(logs.output)
         self.assertIn("ValueError", log)
         self.assertIn("broken", log)
-        self.assertNotIn(SECRET, log)
+        self.assertNotIn(LEAK_SENTINEL, log)
 
 
 class GroupMemberRoleChangedSignalTests(TestCase):
