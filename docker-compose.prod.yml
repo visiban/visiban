@@ -204,6 +204,7 @@ services:
       retries: 3
 
   # Runs the daily maintenance commands (#1157) — notify_due_soon at 07:00 UTC,
+  # notify_needs_reassignment (#3033) at 07:30 UTC,
   # notify_stale_cards at 08:00 UTC and compute_health_status (#2245) at
   # 02:00 UTC and sweep_webhook_secrets (#2119) at 04:00 UTC by default; the
   # prune jobs only when

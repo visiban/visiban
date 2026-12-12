@@ -21,6 +21,7 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 |---|---|---|---|
 | `notify_due_soon` | [Due-date notifications](../features/notifications.md#due-date-notifications) for opted-in assignees | 07:00 | Yes |
 | `notify_stale_cards` | [Staleness notifications](../features/notifications.md#staleness-notifications) for opted-in users | 08:00 | Yes |
+| `notify_needs_reassignment` | *(1.3+)* Refreshes the [Needs reassignment](../features/needs-reassignment.md) bell notice for board admins and emails the daily digest to admins who opted in | 07:30 | Yes |
 | `prune_board_events` | **Deletes** [change-feed](../api/events.md) events older than the retention window (default 30 days) | 03:00 | Yes on Compose, No on Helm |
 | `prune_notifications` | **Deletes** notifications, read or unread, older than the retention window (default 90 days) | 03:30 | No |
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
@@ -78,6 +79,7 @@ Each job's time comes from an `.env` variable. A value is `HH:MM` (24-hour, **UT
 |---|---|
 | `SCHEDULE_NOTIFY_DUE_SOON` | `07:00` |
 | `SCHEDULE_NOTIFY_STALE_CARDS` | `08:00` |
+| `SCHEDULE_NOTIFY_NEEDS_REASSIGNMENT` | `07:30` |
 | `SCHEDULE_PRUNE_BOARD_EVENTS` | `03:00` |
 | `SCHEDULE_PRUNE_NOTIFICATIONS` | `off` |
 | `SCHEDULE_COMPUTE_HEALTH` | `02:00` |
@@ -109,6 +111,7 @@ Without the `scheduler` profile, schedule the same commands from host cron:
 ```bash
 0 7 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py notify_due_soon
 0 8 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py notify_stale_cards
+30 7 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py notify_needs_reassignment
 0 2 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py compute_health_status
 0 4 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py sweep_webhook_secrets
 0 3 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_board_events
@@ -141,7 +144,7 @@ scheduledJobs:
 |---|---|---|
 | `scheduledJobs.enabled` | `false` | Master switch. Nothing is rendered while it is off. |
 | `scheduledJobs.timeZone` | `""` | IANA zone for every schedule (CronJob `.spec.timeZone`, Kubernetes 1.27+). Empty means the controller's zone, which is UTC on almost every cluster. Set it to the same zone as [`INSTANCE_TIMEZONE`](configuration.md#instance-time-zone) so the jobs run at local times. |
-| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents` and `pruneNotifications` | Per-job switch |
+| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents` and `pruneNotifications` | Per-job switch |
 | `scheduledJobs.<job>.schedule` | See the table at the top of this page | Standard 5-field cron expression |
 | `scheduledJobs.<job>.args` | `[]` | Extra arguments for `manage.py <command>` |
 | `scheduledJobs.activeDeadlineSeconds` | `3600` | A run still going after this is killed and marked failed. |

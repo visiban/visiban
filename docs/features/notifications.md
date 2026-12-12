@@ -150,6 +150,10 @@ For now, you are watching a card when you **created it** or **are assigned to it
 - **Only while you can see the board.** If you created a card but have since been removed from the board, or your account is deactivated, you are not notified.
 - **Email is optional.** Turn on the **Email** switch in the *Comment on a watched card* row to get a copy by email as well. It is off by default and, like every email preference, inert while the in-app toggle is off. See [Email notifications](#email-notifications).
 
+## Needs reassignment notices
+
+*(1.3+)* Board admins get one bell notice per board while the board has cards whose assignee can no longer be assigned there, and an optional daily digest email. See [Needs reassignment](needs-reassignment.md). The notice carries a count only (`action_type` `needs_reassignment`, no card), and is cleared when the queue is empty.
+
 ## Staleness notifications
 
 Cards that have been in their current column longer than that column's stale threshold are **stale** (before 1.3 it was any card with no movement for the board's number of days). The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards, for those who have the **Card has gone stale** preference on (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)).

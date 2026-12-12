@@ -134,6 +134,7 @@ export const sidebar = [
         label: 'Notifications & live updates',
         items: pages('features', [
           ['notifications', 'Notifications'],
+          ['needs-reassignment', 'Needs Reassignment'],
           ['realtime', 'Real-time Updates'],
         ]),
       },
