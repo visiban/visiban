@@ -13,7 +13,7 @@ from groups.models import Group, GroupMembership
 from groups.serializers import GroupSerializer
 
 ADMIN = GroupMembership.Role.ADMIN
-SECRET = "secret-7319.58"
+LEAK_SENTINEL = "leak-7319.58-sentinel"
 
 
 def providers(*fns):
@@ -140,10 +140,10 @@ class ResolveManagedByTests(TestCase):
     def test_mapping_whose_reads_raise_is_a_provider_error(self):
         class Exploding(Mapping):
             def __getitem__(self, key):
-                raise RuntimeError(SECRET)
+                raise RuntimeError(LEAK_SENTINEL)
 
             def get(self, key, default=None):
-                raise RuntimeError(SECRET)
+                raise RuntimeError(LEAK_SENTINEL)
 
             def __iter__(self):
                 return iter(())
@@ -154,4 +154,4 @@ class ResolveManagedByTests(TestCase):
         with providers(lambda ids: Exploding()), self.assertLogs("groups.managed_by", "ERROR") as logs:
             self.assertEqual(resolve_managed_by([1]), {})
         self.assertIn("RuntimeError", logs.output[0])
-        self.assertNotIn(SECRET, "\n".join(logs.output))
+        self.assertNotIn(LEAK_SENTINEL, "\n".join(logs.output))
