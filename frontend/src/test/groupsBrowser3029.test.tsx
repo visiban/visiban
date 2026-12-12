@@ -20,7 +20,14 @@ vi.mock('../components/Group/CreateGroupModal', () => ({
 const getGroupBoards = vi.fn()
 const starGroup = vi.fn()
 const unstarGroup = vi.fn()
+const getGroup = vi.fn()
+let socketHandler: ((evt: { event: string; data: Record<string, unknown> }) => void) | null = null
+let socketGroupId: number | null = null
+vi.mock('../hooks/useGroupSocket', () => ({
+  useGroupSocket: (id: number | null, onEvent: typeof socketHandler) => { socketGroupId = id; socketHandler = onEvent; return { connected: true, status: 'open', lastEventAt: null, reconnectAttempt: 0 } },
+}))
 vi.mock('../api/groups', () => ({
+  getGroup: (id: number) => getGroup(id),
   getGroupBoards: (id: number) => getGroupBoards(id),
   starGroup: (id: number) => starGroup(id),
   unstarGroup: (id: number) => unstarGroup(id),
@@ -134,10 +141,12 @@ describe('useGroupTreeCollapse (#3029)', () => {
 describe('GroupsPage (#3029)', () => {
   const user = { id: 7 } as unknown as User
   let addGroup: ReturnType<typeof vi.fn<(group: Group) => void>>
+  let removeGroup: ReturnType<typeof vi.fn<(id: number) => void>>
 
   function renderPage(groups = GROUPS, loading = false) {
     addGroup = vi.fn<(group: Group) => void>()
-    const value: ShellNavData = { ...EMPTY_SHELL_NAV_DATA, groups, loading, addGroup }
+    removeGroup = vi.fn<(id: number) => void>()
+    const value: ShellNavData = { ...EMPTY_SHELL_NAV_DATA, groups, loading, addGroup, removeGroup }
     return render(
       <MemoryRouter initialEntries={['/groups']}>
         <ShellNavDataContext.Provider value={value}>
@@ -286,6 +295,27 @@ describe('GroupsPage (#3029)', () => {
     expect(panel).toHaveTextContent('so its boards, members and health stay hidden')
     await new Promise((r) => setTimeout(r, 300))
     expect(getGroupBoards).not.toHaveBeenCalledWith(5)
+  })
+
+  it('listens on the selected group channel and applies group events', async () => {
+    getGroup.mockReset().mockResolvedValue({ ...GROUPS[0], name: 'Acme Renamed' })
+    renderPage()
+    expect(socketGroupId).toBe(1)
+    socketHandler!({ event: 'group.updated', data: { id: 1 } })
+    await waitFor(() => expect(addGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 1, name: 'Acme Renamed' })))
+    expect(getGroup).toHaveBeenCalledWith(1)
+    socketHandler!({ event: 'group.deleted', data: { id: 3 } })
+    expect(removeGroup).toHaveBeenCalledWith(3)
+    addGroup.mockClear()
+    socketHandler!({ event: 'group.star_changed', data: { id: 1, user_id: 99, is_starred: true } })
+    expect(addGroup).not.toHaveBeenCalled()
+    socketHandler!({ event: 'group.star_changed', data: { id: 1, user_id: 7, is_starred: true } })
+    expect(addGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 1, is_starred: true }))
+    socketHandler!({ event: 'group.updated', data: {} })
+    expect(getGroup).toHaveBeenCalledTimes(1)
+    // A navigation-only selection opens no socket (the server would refuse it).
+    fireEvent.click(screen.getAllByRole('treeitem').find((i) => i.textContent?.includes('Northwind'))!)
+    expect(socketGroupId).toBeNull()
   })
 
   it('shows loading, and a panel boards error', async () => {

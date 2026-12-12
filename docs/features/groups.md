@@ -69,6 +69,8 @@ A group has an optional short **description**, shown under its name. Admins clic
 - **Filters:** All, Starred, I'm admin (shown only if you administer a group), At risk / Off track, Not reviewed 14d+ (groups that set their own status and have not set or confirmed it in 14 days or more), and Empty (no boards and no subgroups). Counts cover the whole tree and combine with search.
 - **Detail panel:** selecting a row shows its path, health and review cue, your role and where it comes from, members, boards and subgroups. Selecting does not leave the page; **Open group** does. Group admins also get **New subgroup**.
 - **Keyboard:** see [Keyboard shortcuts](keyboard-shortcuts.md#groups-page).
+- **Live updates:** while a group is selected, a rename, a health change, a new subgroup under it, a deletion or a star you make elsewhere shows up without a reload. Changes to groups you have not selected appear the next time the page loads.
+- **Command palette:** <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) finds groups too, listed above boards with their path, health and board count. Press <kbd>Tab</kbd> to show only groups.
 
 ## The group page and Group settings
 

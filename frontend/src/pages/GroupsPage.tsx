@@ -10,7 +10,9 @@ import { useShellNavData } from "../contexts/ShellNavContext";
 import { useGroupTreeCollapse } from "../hooks/useGroupTreeCollapse";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import { shouldIgnoreShortcut } from "../utils/keyboard";
-import { starGroup, unstarGroup } from "../api/groups";
+import { getGroup, starGroup, unstarGroup } from "../api/groups";
+import { useGroupSocket } from "../hooks/useGroupSocket";
+import type { BoardEvent } from "../hooks/useBoardSocket";
 import {
   GROUP_CHIPS, buildBrowserTree, chipCounts, deepestLevel, groupPath, visibleRows, type GroupChip,
 } from "../utils/groupsBrowser";
@@ -29,7 +31,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   onUserUpdated: (user: User) => void;
 }) {
   const navigate = useNavigate();
-  const { groups, loading, addGroup } = useShellNavData();
+  const { groups, loading, addGroup, removeGroup } = useShellNavData();
   const { collapsed, toggle } = useGroupTreeCollapse(user.id);
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<GroupChip>("all");
@@ -60,6 +62,25 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     addGroup({ ...group, is_starred: next });
     (next ? starGroup(group.id) : unstarGroup(group.id)).catch(() => addGroup({ ...group, is_starred: !next }));
   }, [addGroup]);
+
+  // Realtime (#3029): one socket, on the selected group's channel. One per
+  // row would open 60+ sockets; the selected group is the one whose detail is
+  // on screen, and its channel also carries its subgroups' create events.
+  // Payloads omit the per-viewer fields (can_place_boards, current_user_role),
+  // so a changed or new group is re-read over REST rather than merged.
+  const onGroupEvent = useCallback((evt: BoardEvent) => {
+    const id = typeof evt.data.id === "number" ? evt.data.id : null;
+    if (id === null) return;
+    if (evt.event === "group.updated" || evt.event === "group.created") {
+      getGroup(id).then(addGroup).catch(() => { /* a group we can no longer read stays until the next load */ });
+    } else if (evt.event === "group.deleted") {
+      removeGroup(id);
+    } else if (evt.event === "group.star_changed" && evt.data.user_id === user.id) {
+      const listed = byId.get(id);
+      if (listed) addGroup({ ...listed, is_starred: !!evt.data.is_starred });
+    }
+  }, [addGroup, removeGroup, byId, user.id]);
+  useGroupSocket(selected && !selected.navigation_only ? selected.id : null, onGroupEvent);
 
   const startSubgroup = useCallback((group: Group) => setCreating({ parent: group }), []);
 
