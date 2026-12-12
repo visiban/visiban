@@ -206,32 +206,46 @@ for (const width of [1280, 768, 390, 320]) {
 }
 
 // #3028: a long group name wraps inside the status column; it never widens it, squeezes the name
-// column or overflows the row. The baseline row has the same status and counts but a computed
-// origin (no caption), so any width the caption adds shows up as a difference.
+// column or overflows the row. The baseline is the SAME board loaded with a computed origin (no
+// caption), so the caption is the only difference: comparing against a different board measured
+// font-dependent differences between the boards instead (red in CI at 390px, green locally).
 for (const width of [1280, 1024, 768, 640, 390, 320]) {
   test(`long inherited caption keeps the row intact at ${width}px`, async ({ page }) => {
     const source = { id: 9, name: 'Platform Engineering Leadership Group', changed_at: null }
-    const boards = BOARDS.map((b, i) => (i === 0
-      ? { ...b, effective_health_status: 'on_track', health_status_origin: 'inherited', health_status_source: source }
-      : i === 1
-        ? { ...b, health_computed_counts: BOARDS[0].health_computed_counts, effective_health_status: 'on_track', health_status_origin: 'computed' }
+    const serve = (origin: 'computed' | 'inherited') => {
+      const boards = BOARDS.map((b, i) => (i === 0
+        ? {
+            ...b,
+            effective_health_status: 'on_track',
+            health_status_origin: origin,
+            ...(origin === 'inherited' ? { health_status_source: source } : {}),
+          }
         : b))
-    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+      return page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+    }
     await page.setViewportSize({ width, height: 900 })
+    const firstRow = () => page.getByRole('region', { name: 'All boards' }).getByRole('listitem').first()
+    const measure = async () => {
+      const row = firstRow()
+      const name = await box(row.getByRole('button', { name: /^Platform operations board 1/ }))
+      const column = await box(row.getByText(/^Updated /).locator('xpath=..'))
+      return { name: name.width, column: column.width }
+    }
+
+    await serve('computed')
     await openHome(page)
-    const rows = page.getByRole('region', { name: 'All boards' }).getByRole('listitem')
-    const row = rows.first()
-    const plain = rows.nth(1)
+    await expect(firstRow().getByText(/inherited from|set by hand/)).toHaveCount(0)
+    const plain = await measure()
+
+    await serve('inherited')
+    await openHome(page)
+    const row = firstRow()
     const caption = row.getByText(/inherited from/)
     await expect(caption).toBeVisible()
-    await expect(plain.getByText(/inherited from|set by hand/)).toHaveCount(0)
     expect((await box(caption)).height).toBeGreaterThanOrEqual(12)
-    const column = caption.locator('xpath=..')
-    const plainColumn = plain.getByText(/^Updated /).locator('xpath=..')
-    expect(Math.abs((await box(column)).width - (await box(plainColumn)).width)).toBeLessThanOrEqual(1)
-    const nameWidth = (await box(row.getByRole('button', { name: /^Platform operations board/ }))).width
-    const plainWidth = (await box(plain.getByRole('button', { name: /^Platform operations board/ }))).width
-    expect(nameWidth).toBeGreaterThanOrEqual(plainWidth - 1)
+    const withCaption = await measure()
+    expect(Math.abs(withCaption.column - plain.column)).toBeLessThanOrEqual(1)
+    expect(withCaption.name).toBeGreaterThanOrEqual(plain.name - 1)
     expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
