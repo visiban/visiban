@@ -367,7 +367,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
           {/* Set as default board */}
           <div className="flex items-start gap-3">
             {/* #2407: the checkbox sits in its own label so the 44px phone lift (a label row) has something to land on. */}
-            <label className="flex items-start justify-center max-sm:min-w-11 max-sm:items-center">
+            <label className="flex items-start justify-center max-sm:min-w-11 max-sm:items-center [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center">
               <input
                 id="set-default-board"
                 type="checkbox"

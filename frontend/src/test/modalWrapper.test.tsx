@@ -386,13 +386,18 @@ describe('ModalWrapper phone touch targets (#2407)', () => {
     expect(panel.className).toContain('max-sm:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11')
     expect(panel.className).toContain('max-sm:[&_label:has(input[type=checkbox])]:min-h-11')
     expect(panel.className).toContain('max-sm:[&_label:has(input[type=radio])]:min-h-11')
-    // Desktop is unchanged: the rule is phone-scoped only.
-    expect(panel.className.split(' ').filter((c) => c.includes('min-h-11')).every((c) => c.startsWith('max-sm:'))).toBe(true)
+    // #3043: the same lifts on a coarse pointer at any width, including a 44px width for checkbox and radio rows.
+    const coarse = '[@media(pointer:coarse)]:'
+    for (const c of ['[&_button]:min-h-11', '[&_button]:min-w-11', '[&_select]:min-h-11', '[&_textarea]:min-h-11', '[&_label:has(input[type=checkbox])]:min-h-11', '[&_label:has(input[type=checkbox])]:min-w-11', '[&_label:has(input[type=radio])]:min-w-11']) {
+      expect(panel.className).toContain(coarse + c)
+    }
+    // A fine pointer on a desktop is unchanged: every lift is scoped to a phone or a coarse pointer.
+    expect(panel.className.split(' ').filter((c) => c.includes('min-h-11')).every((c) => c.startsWith('max-sm:') || c.startsWith(coarse))).toBe(true)
   })
 
   it('keeps a caller panelClassName after the rule', () => {
     render(<ModalWrapper open={true} onClose={vi.fn()} title="X" panelClassName="max-h-[90vh]"><p>b</p></ModalWrapper>)
-    expect(screen.getByRole('dialog').className).toMatch(/min-h-11 max-h-\[90vh\]$/)
+    expect(screen.getByRole('dialog').className).toMatch(/min-w-11 max-h-\[90vh\]$/)
   })
 })
 

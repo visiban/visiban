@@ -14,7 +14,7 @@ import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLi
 import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
 
 
-const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const ROW = `${ROW_BASE} min-h-9`;
 const ROW_IDLE = "text-fg-secondary hover:bg-surface-hover hover:text-fg";
 const ROW_ACTIVE = "bg-surface-active text-fg font-medium";
@@ -222,7 +222,7 @@ export default function NavDrawer({ user }: { user: User }) {
             aria-controls={listId}
             aria-label={`${plural(downs.length, "downstream board", "downstream boards")} of ${b.name}`}
             onClick={() => updatePref({ ...pref, open: toggleId(pref.open, b.id) })}
-            className={`shrink-0 inline-flex items-center justify-center gap-1 h-7 min-w-10 px-1.5 max-sm:h-11 max-sm:w-[52px] rounded-md border text-xs tabular-nums transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+            className={`shrink-0 inline-flex items-center justify-center gap-1 h-7 min-w-10 px-1.5 max-sm:h-11 max-sm:w-[52px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 rounded-md border text-xs tabular-nums transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
               expanded ? "border-primary-soft bg-primary/15 text-info" : "border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg"
             }`}
             data-testid={`nav-downstream-toggle-${b.id}`}
@@ -246,7 +246,7 @@ export default function NavDrawer({ user }: { user: User }) {
                     <Link
                       to={dHref}
                       aria-current={pathname === dHref ? "page" : undefined}
-                      className={`group ${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
+                      className={`group ${ROW_BASE} min-h-[34px] [@media(pointer:coarse)]:min-h-11 gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
                       <span className="min-w-[8ch] break-words">{d.name}</span>
@@ -279,7 +279,7 @@ export default function NavDrawer({ user }: { user: User }) {
                     aria-controls={listId}
                     onClick={() => updatePref({ ...pref, all: toggleId(pref.all, b.id) })}
                     aria-label={showAll ? `Show fewer downstream boards of ${b.name}` : `Show all ${downs.length} downstream boards of ${b.name}`}
-                    className={`${ROW_BASE} min-h-[34px] w-full text-left text-fg-secondary hover:bg-surface-hover hover:text-fg`}
+                    className={`${ROW_BASE} min-h-[34px] [@media(pointer:coarse)]:min-h-11 w-full text-left text-fg-secondary hover:bg-surface-hover hover:text-fg`}
                   >
                     {showAll ? "Show fewer" : `Show all ${downs.length}`}
                   </button>
