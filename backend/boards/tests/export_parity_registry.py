@@ -23,7 +23,10 @@ Categories (``EXEMPT``):
 - ``transport-excluded``: deliberately never carried; the reason must cite an
   issue (``#NNNN``) or a design pointer (``design: <doc>``).
 - ``pending``: should be carried and is not yet; the reason must cite the open
-  issue that will carry it (``#NNNN``). Remove the entry when that lands.
+  issue that will carry it as ``SUPPRESSED-UNTIL(#NNNN)``, so CI's
+  ``suppressions-check`` (``scripts/check-suppression-issues.sh``, which scans
+  ``backend``) fails once that issue closes and the entry is still here. Remove
+  the entry when that lands.
 """
 
 DERIVED = "derived"
@@ -55,11 +58,17 @@ EXEMPT_MODELS = {
     "BoardEventPruneTypeMark": (INSTANCE, "change-feed pruning bookkeeping"),
     "BoardHealthChange": (INSTANCE, "health history is attributed to this server's users; the pin is carried (#2761)"),
     "BoardSettingChange": (INSTANCE, "setting audit attributed to this server's users (#2584)"),
-    "CardOverride": (PENDING, "override records (#1923) are not in the backup yet; #2973 follow-up"),
-    "CardAttachment": (PENDING, "files are not in a JSON backup; titles, descriptions and pins are #2897"),
-    "CardReference": (PENDING, "card links are #2897"),
-    "CardParentLink": (PENDING, "parent/child links cross boards: #2972"),
-    "CardParentUnlink": (PENDING, "parent/child links cross boards: #2972"),
+    "CardOverride": (
+        INSTANCE,
+        "entry-requirement override audit (#1923) attributed to this server's users, like "
+        "BoardSettingChange; the override log is not carried (docs/features/export-import.md)",
+    ),
+    "CardAttachment": (
+        PENDING, "files are not in a JSON backup; titles, descriptions and pins: SUPPRESSED-UNTIL(#2897)",
+    ),
+    "CardReference": (PENDING, "card links: SUPPRESSED-UNTIL(#2897)"),
+    "CardParentLink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
+    "CardParentUnlink": (PENDING, "parent/child links cross boards: SUPPRESSED-UNTIL(#2972)"),
 }
 
 # Model -> {field: key it is written under}. The key is relative to the
@@ -90,6 +99,7 @@ EXPORTED = {
         "name": "name", "position": "position", "color": "color", "wip_limit": "wip_limit",
         "weight_limit": "weight_limit", "allow_card_creation": "allow_card_creation",
         "is_done": "is_done", "policy": "policy", "entry_enforcement": "entry_enforcement",
+        "staleness_threshold_days": "staleness_threshold_days", "never_stale": "never_stale",  # #2913
     },
     "SubColumn": {"name": "sub_columns"},
     "StageTrack": {"field_definition": "tracks"},
@@ -109,6 +119,7 @@ EXPORTED = {
         "show_on_row": "show_on_row", "is_admin_only": "is_admin_only", "is_required": "is_required",
         "band_visibility": "band_visibility", "help_text": "help_text", "number_prefix": "number_prefix",
         "number_suffix": "number_suffix", "number_decimals": "number_decimals", "choice_colors": "choice_colors",
+        "number_style": "number_style",
     },
     "SwimlaneCustomFieldValue": {"value": "custom_field_values"},
     "Label": {"name": "name", "color": "color"},
@@ -120,7 +131,7 @@ EXPORTED = {
         "name": "name", "field_type": "field_type", "choices_json": "choices", "position": "position",
         "show_on_card": "show_on_card", "is_required": "is_required", "help_text": "help_text",
         "number_prefix": "number_prefix", "number_suffix": "number_suffix",
-        "number_decimals": "number_decimals", "choice_colors": "choice_colors",
+        "number_decimals": "number_decimals", "number_style": "number_style", "choice_colors": "choice_colors",
         "threshold_direction": "threshold_direction", "threshold_warn": "threshold_warn",
         "threshold_alert": "threshold_alert", "threshold_warn_days": "threshold_warn_days",
         "threshold_alert_days": "threshold_alert_days", "is_dimension": "is_dimension",
@@ -130,6 +141,7 @@ EXPORTED = {
         "label": "label", "aggregate": "aggregate", "field": "field", "card_scope": "card_scope",
         "scope_label": "scope_label", "scope_column_ids": "scope_columns",
         "filter_mode": "filter_mode", "placement": "placement",
+        "group_by": "group_by", "group_field": "group_field",  # #2664
     },
     "Card": {
         "column": "column", "swimlane": "swimlane", "title": "title", "description": "description",
@@ -173,6 +185,16 @@ EXPORTED = {
     },
 }
 
+# EXPORTED keys an import deliberately does not restore: (model, field) ->
+# reason. The round-trip test asserts each comes back at its default rather
+# than as the file's value.
+EXPORT_ONLY = {
+    ("CardActivity", "assigned_by"): (
+        "history is not attributed to an account on the file's word (#2594, docs/api/boards.md)"
+    ),
+    ("CardMovement", "entry_unmet"): "its uids name the source board's requirements (#2655)",
+}
+
 # (model, field) -> (category, reason). ``id`` is exempt everywhere (below).
 EXEMPT = {
     ("Board", "uid"): _UID,
@@ -193,7 +215,7 @@ EXEMPT = {
     ("Board", "computed_health_status"): (DERIVED, "recomputed by the health job"),
     ("Board", "health_computed_at"): (DERIVED, "recomputed by the health job"),
     ("Board", "health_computed_counts"): (DERIVED, "recomputed by the health job"),
-    ("Board", "default_child_board"): (PENDING, "names another board of this server: #2972"),
+    ("Board", "default_child_board"): (PENDING, "names another board of this server: SUPPRESSED-UNTIL(#2972)"),
     ("Board", "created_at"): _CREATED,
     ("Board", "updated_at"): _CREATED,
     ("Column", "uid"): _UID,

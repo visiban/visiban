@@ -47,16 +47,16 @@ A JSON export also carries the board's time zone, commitment column, swimlane ro
 
 A JSON export is a backup of one board's configuration and cards. Since 1.3 a test (`backend/boards/tests/test_export_import_parity_2973.py`, #2973) checks every field of every board and card model against a registry, so a new setting cannot be left out of the backup unnoticed.
 
-**Carried:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 (#2973) the staleness threshold, the stale warning percentage, allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names); columns with their limits, policies, sub-columns, tracks and entry requirements; swimlanes with their limits, health pin, team, fields and track exceptions; labels; card and swimlane custom fields, dimensions and field sets; computed values; cards with their fields, dimension plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history; and the retained history of deleted cards.
+**Carried:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage (#2913) and (#2973) allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names); columns with their limits, policies, staleness days and **Never stale** switch, sub-columns, tracks and entry requirements; swimlanes with their limits, health pin, team, fields and track exceptions; labels; card and swimlane custom fields, dimensions and field sets; computed values; cards with their fields, dimension plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history; and the retained history of deleted cards.
 
 **Not carried, by design:**
 
 - who may export the board (`export_min_role`): a file must not choose who may export the board it creates, so an imported board starts at the default;
 - members, invites, share links, the owner and the group: the importer becomes the owner and adds members on the new server;
-- ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history;
+- ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
-**Not carried yet:** card links and attachments (files, titles, descriptions, pins; #2897), parent/child links and the default child board, which name cards and boards on another board (#2972), and override records.
+**Not carried yet:** card links and attachments (files, titles, descriptions, pins; #2897), and parent/child links and the default child board, which name cards and boards on another board (#2972).
 
 #### Schema versions
 
@@ -64,9 +64,9 @@ The file's `schema_version` changes only when a key is removed, renamed, becomes
 
 | `schema_version` | Written by | Change |
 |---|---|---|
-| 0 | before 1.0 | No `schema_version` key. |
-| 1 | 1.0 | Board, columns, swimlanes, labels and cards. |
-| 2 | 1.1 and later | Adds `archived_at` per card, `movement_type`, movement `notes` and comment `created_at`. Every key added since (custom fields, history, 1.3 settings) is additive within version 2. |
+| 0 | pre-1.0 releases before 1.0.0-rc.9 | No `schema_version` key. |
+| 1 | pre-1.0 only: `seed_template_boards --export` and the seed files of 1.0.0-rc.9 and rc.10 (#321) | Board, columns, swimlanes, labels and cards, with assignees and activity. No released 1.x version writes it. |
+| 2 | 1.0.0-rc.11 and later, so every 1.x release including 1.0.0 | Adds `archived_at` per card, `movement_type`, movement `notes` and comment `created_at`. Every key added since (custom fields, history, 1.3 settings) is additive within version 2. |
 
 ### Import
 

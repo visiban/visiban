@@ -91,45 +91,163 @@ BOARD_SETTINGS = {
     "swimlane_rollup_field": "Estimate",
 }
 
+# The round-trip fixture (#2973). Every EXPORTED key of every model is set to
+# a non-default value in at least one entry
+# (``FixtureCoverageTests.test_fixture_sets_every_exported_key_to_a_non_default``),
+# so a key the importer drops, or the exporter writes as a constant, cannot
+# pass the round trip by being the default on both sides. The username is the
+# importer's own, the one user an import can resolve.
+_ME = "parity2973"
+# A username of the server that wrote the file, kept as provenance (#1702).
+_SRC = "source-user-2973"
 BASE_PAYLOAD = {
     "schema_version": EXPORTER_VERSION,
     "name": "Parity 2973",
     "columns": [
-        {"name": "To do", "position": 0},
+        {
+            "name": "To do", "position": 0, "color": "#64748b", "weight_limit": 20, "allow_card_creation": True,
+            "policy": {"v": 1, "entry": ["Estimate is in"], "done": ["Reviewed"], "mode": "confirm"},
+            "staleness_threshold_days": 14,
+        },
         {
             "name": "Doing", "position": 1, "wip_limit": 3, "sub_columns": ["Build", "Review"],
-            "entry_enforcement": "warn",
-            "entry_requirements": [{"field": "Estimate", "field_set": None, "operator": "filled", "operand": None}],
+            "entry_enforcement": "block", "tracks": ["Design review"],
+            "entry_requirements": [
+                {"field": "Estimate", "field_set": None, "operator": "gte", "operand": "2"},
+                {"field": None, "field_set": "Planning", "operator": "set_complete", "operand": None},
+            ],
         },
-        {"name": "Done", "position": 2, "is_done": True},
+        {"name": "Done", "position": 2, "is_done": True, "allow_card_creation": False, "never_stale": True},
     ],
-    "swimlanes": [{"name": "Lane", "position": 0}],
+    "swimlanes": [
+        {
+            "name": "Lane", "position": 0, "contact_email": "lane-2973@example.com", "notes": "Lane notes",
+            "color": "#22c55e", "wip_limit": 5, "weight_limit": 30, "limit_enforcement": "hard",
+            "limit_columns": ["Doing"], "health_status": "at_risk", "default_team": [_ME],
+            "not_applicable_tracks": ["Design review"], "custom_field_values": {"Tier": "Gold"},
+        },
+        {"name": "Other", "position": 1},
+    ],
     "labels": [{"name": "Risk", "color": "#ef4444"}],
-    "custom_fields": [{"name": "Estimate", "field_type": "number", "position": 0}],
+    "swimlane_custom_fields": [
+        {
+            "name": "Tier", "field_type": "dropdown", "choices": ["Gold", "Silver"], "position": 0,
+            "show_on_row": True, "is_admin_only": False, "is_required": True, "band_visibility": "details",
+            "help_text": "Service tier", "choice_colors": {"Gold": "#EAB308"},
+        },
+        {
+            "name": "Budget", "field_type": "number", "position": 1, "number_prefix": "$",
+            "number_suffix": "k", "number_decimals": 1,
+        },
+        # A percent field takes no prefix and the suffix "%".
+        {"name": "Share", "field_type": "number", "position": 2, "number_style": "percent", "number_suffix": "%"},
+    ],
+    "custom_fields": [
+        {
+            "name": "Estimate", "field_type": "number", "position": 0, "show_on_card": True,
+            "is_required": True, "help_text": "Points", "number_prefix": "~", "number_suffix": "pt",
+            "number_decimals": 1, "threshold_direction": "above",
+            "threshold_warn": 5.5, "threshold_alert": 8.5,
+        },
+        {
+            "name": "Due by", "field_type": "date", "position": 1, "threshold_direction": "below",
+            "threshold_warn_days": 3, "threshold_alert_days": 1,
+        },
+        {
+            "name": "Design review", "field_type": "dropdown", "position": 2, "is_dimension": True,
+            "choices": ["Not needed", "In review", "Approved"], "choice_colors": {"Approved": "#22C55E"},
+            "choice_resolutions": {"Not needed": "not_applicable", "In review": "open", "Approved": "satisfied"},
+        },
+        {"name": "Confidence", "field_type": "number", "position": 3, "number_style": "percent", "number_suffix": "%"},
+    ],
     # Sections the product roadmap sample leaves empty, so the snapshot
     # and the registry check see their keys.
-    "field_sets": [{
-        "name": "Planning", "description": "Plan fields", "position": 0, "default_size": "summary",
+    "field_sets": [{"name": "Intake", "position": 0, "fields": ["Due by"]}, {
+        "name": "Planning", "description": "Plan fields", "position": 1, "default_size": "expanded",
         "scope": "swimlanes", "fields": ["Estimate"], "swimlanes": ["Lane"],
     }],
-    "computed_values": [{
-        "label": "Total estimate", "aggregate": "sum", "field": "Estimate", "card_scope": "label",
-        "scope_label": "Risk", "scope_columns": [], "filter_mode": "follow", "placement": "swimlane",
-    }],
-    "cards": [{
-        "title": "One", "column": "Doing", "swimlane": "Lane", "position": 0, "gates_passed": 1,
-        "created_at": "2026-11-01T09:00:00+00:00",
-        "custom_field_values": {"Estimate": 3},
-        "movements": [{
-            "from_column": "To do", "to_column": "Doing", "from_swimlane": "Lane", "to_swimlane": "Lane",
-            "moved_at": "2026-11-02T09:00:00+00:00", "notes": "", "movement_type": "move",
-        }],
-        "gate_transitions": [{
-            "kind": "pass", "from_index": 0, "to_index": 1, "column": "Doing", "sub_column": "Build",
-            "reason": "", "cause": "move", "actor": None, "created_at": "2026-11-03T09:00:00+00:00",
-            "imported_from_username": None, "movement_index": 0,
-        }],
-    }],
+    "computed_values": [
+        {
+            "label": "Total estimate", "aggregate": "max", "field": "Estimate", "card_scope": "label",
+            "scope_label": "Risk", "scope_columns": [], "filter_mode": "whole_lane", "placement": "summary",
+            "group_by": "field", "group_field": "Design review",
+        },
+        {
+            "label": "Doing estimate", "aggregate": "sum", "field": "Estimate", "card_scope": "columns",
+            "scope_label": None, "scope_columns": ["Doing"], "filter_mode": "follow", "placement": "swimlane",
+        },
+    ],
+    "cards": [
+        {
+            "title": "One", "column": "Doing", "swimlane": "Lane", "position": 0, "gates_passed": 1,
+            "description": "Card body", "priority": "high", "assignee": _ME, "created_by": _ME,
+            "due_date": "2026-12-01", "weight": 5, "next_action": "Ping the vendor",
+            "blocked_at": "2026-11-04T09:00:00+00:00", "blocked_reason": "Vendor", "labels": ["Risk"],
+            "created_at": "2026-11-01T09:00:00+00:00",
+            "custom_field_values": {"Estimate": "3", "Design review": "In review"},
+            "custom_field_values_changed_at": {
+                "Estimate": "2026-11-05T09:00:00+00:00", "Design review": "2026-11-06T09:00:00+00:00",
+            },
+            "dimension_plans": {
+                "Design review": {"owner": _ME, "next_action": "Book the review", "target_date": "2026-12-15"},
+            },
+            "external_ref": {"provider": "gitlab", "ref": "!12", "url": "https://gitlab.example.com/a/b/-/merge_requests/12"},
+            "checklist": [{"text": "Spec", "is_checked": True, "assignee": _ME, "due_date": "2026-11-20"}],
+            "comments": [
+                {"author": _ME, "body": "Looks fine", "created_at": "2026-11-02T10:00:00+00:00"},
+                {"author": None, "body": "Earlier", "created_at": "2026-11-01T10:00:00+00:00",
+                 "imported_from_username": _SRC},
+            ],
+            "movements": [{
+                "from_column": "To do", "to_column": "Doing", "from_swimlane": "Other", "to_swimlane": "Lane",
+                "moved_by": _ME, "moved_at": "2026-11-02T09:00:00+00:00", "notes": "Started",
+                "movement_type": "move", "from_gates_passed": 0, "from_gates_open": 1, "to_gates_passed": 1,
+                "entry_unmet": ["Estimate"],
+            }, {
+                "from_column": "To do", "to_column": "To do", "from_swimlane": "Other", "to_swimlane": "Other",
+                "moved_by": None, "moved_at": "2026-11-02T12:00:00+00:00", "notes": "", "movement_type": "move",
+                "imported_from_username": _SRC,
+            }],
+            "activities": [{
+                "event_type": "custom_field_changed", "from_value": "1", "to_value": "3", "actor": _ME,
+                "created_at": "2026-11-05T09:00:00+00:00", "item_text": "Estimate",
+            }, {
+                "event_type": "override_used", "from_value": "", "to_value": "entry_requirements",
+                "actor": _ME, "created_at": "2026-11-02T09:00:00+00:00", "column_name": "Doing",
+                "assigned_by": _ME,
+            }, {
+                "event_type": "priority_change", "from_value": "low", "to_value": "high", "actor": None,
+                "created_at": "2026-11-01T11:00:00+00:00", "imported_from_username": _SRC,
+            }],
+            "blocks": [{
+                "blocked_at": "2026-11-03T09:00:00+00:00", "blocked_by": _ME, "reason": "Waiting",
+                "unblocked_at": "2026-11-03T12:00:00+00:00", "unblocked_by": _ME, "resolution": "Answered",
+                "column": "Doing",
+            }, {
+                "blocked_at": "2026-11-01T09:00:00+00:00", "blocked_by": None, "reason": "Earlier",
+                "unblocked_at": "2026-11-01T10:00:00+00:00", "unblocked_by": None, "resolution": "",
+                "column": "To do", "imported_from_username": _SRC,
+            }],
+            "gate_transitions": [{
+                "kind": "pass", "from_index": 0, "to_index": 1, "column": "Doing", "sub_column": "Build",
+                "reason": "Built", "cause": "move", "actor": _ME, "created_at": "2026-11-03T09:00:00+00:00",
+                "imported_from_username": None, "movement_index": 0,
+            }, {
+                "kind": "reopen", "from_index": 1, "to_index": 0, "column": "Doing", "sub_column": None,
+                "reason": "", "cause": "stage_edited", "actor": None, "created_at": "2026-11-04T09:00:00+00:00",
+                "imported_from_username": _SRC, "movement_index": None,
+            }],
+        },
+        {
+            "title": "Two", "column": "Doing", "swimlane": "Lane", "position": 1, "priority": "low",
+            "created_at": "2026-11-01T09:00:00+00:00", "archived_at": "2026-11-10T09:00:00+00:00",
+            "movements": [{
+                "from_column": "Doing", "to_column": "Doing", "from_swimlane": "Lane", "to_swimlane": "Lane",
+                "moved_by": _ME, "moved_at": "2026-11-10T09:00:00+00:00", "notes": "", "movement_type": "archived",
+            }],
+        },
+    ],
+    "relations": [{"from": 0, "kind": "blocks", "to": 1}],
 }
 
 
@@ -157,6 +275,90 @@ def _key_paths(obj, path="", out=None):
 
 def _model_fields(model):
     return {f.name for f in model._meta.concrete_fields} | {f.name for f in model._meta.many_to_many}
+
+
+def _values_at(doc, path):
+    """Every value at ``path`` ("cards[].blocks[].reason", "cards[].dimension_plans.*.owner")."""
+    nodes = [doc]
+    for part in path.split("."):
+        nxt = []
+        for node in nodes:
+            if part == "*":
+                nxt.extend(node.values() if isinstance(node, dict) else [])
+                continue
+            name, many = (part[:-2], True) if part.endswith("[]") else (part, False)
+            if not isinstance(node, dict) or name not in node:
+                continue
+            value = node[name]
+            if many:
+                nxt.extend(value if isinstance(value, list) else [])
+            else:
+                nxt.append(value)
+        nodes = nxt
+    return nodes
+
+
+def _exported_paths():
+    """``(model, field, file path)`` for every EXPORTED key of every model."""
+    for name, exported in reg.EXPORTED.items():
+        for field_name, key in exported.items():
+            path = _PATH_OVERRIDE.get((name, field_name))
+            if path is None:
+                prefix = ENTRY_PATH[name]
+                path = f"{prefix}.{key}" if prefix else key
+            yield name, field_name, path
+
+
+def _field_default(model_name, field_name):
+    field = apps.get_model("boards", model_name)._meta.get_field(field_name)
+    if field.many_to_many:
+        return []
+    return None if field.is_relation else field.get_default()
+
+
+def _is_default(value, default):
+    return value is None or value == default or value in ("", [], {})
+
+
+def _canon(value):
+    return json.dumps(value, sort_keys=True)
+
+
+_HISTORY_ACTOR = {
+    "activities": "actor", "movements": "moved_by", "comments": "author", "blocks": "blocked_by",
+    "gate_transitions": "actor",
+}
+
+
+def _same_user_provenance_as_recorded(export):
+    """Read ``imported_from_username`` equal to the row's own actor as ``null``.
+
+    A row the first import recorded on the board (the history it adds for the
+    card's weight, labels and checklist, ``null``) is, on the next import, a row
+    imported from that same user (#1702). The row is the same; only its
+    provenance moved one hop.
+    """
+    for card in export.get("cards", []):
+        for section, actor_key in _HISTORY_ACTOR.items():
+            for row in card.get(section) or []:
+                if row.get("imported_from_username") == row.get(actor_key):
+                    row["imported_from_username"] = None
+
+
+def _refuse_snapshot_write(snapshot, keys, exporter_version):
+    """The reason an ``UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`` write is refused, or ``None``.
+
+    A key removal with the version unchanged is exactly what the snapshot
+    exists to stop (owner rule, 2026-12-07), so regenerating must not be a way
+    around it: only additions may be accepted by rewriting the file.
+    """
+    removed = set(snapshot["keys"]) - set(keys)
+    if removed and snapshot["schema_version"] == exporter_version:
+        return (
+            f"refusing to rewrite the snapshot: {sorted(removed)} were removed or renamed with "
+            f"schema_version still {exporter_version}; bump it and add a board_export_v<N>.json fixture"
+        )
+    return None
 
 
 class _Client(TestCase):
@@ -213,9 +415,29 @@ class RegistryCoverageTests(TestCase):
                 self.assertIn(category, reg.CATEGORIES)
                 self.assertTrue(reason.strip())
                 if category == reg.PENDING:
-                    self.assertRegex(reason, r"#\d+", "a pending entry cites the open issue that will carry it")
+                    # The marker makes suppressions-check fail once the cited
+                    # issue closes with the entry still here (#2973).
+                    self.assertRegex(
+                        reason, r"SUPPRESSED-UNTIL\(#\d+\)",
+                        "a pending entry cites the open issue that will carry it as SUPPRESSED-UNTIL(#NNNN)",
+                    )
+                    self.assertNotIn(
+                        "#2973", reason, "#2973 is closed by the parity guard itself; cite the issue that carries it",
+                    )
                 if category == reg.EXCLUDED:
                     self.assertRegex(reason, r"#\d+|design: \S+", "an exclusion cites an issue or a design doc")
+
+    def test_pending_reason_check_refuses_a_bare_citation(self):
+        # Absent-input case (#1075): a PENDING reason without the marker, or
+        # citing #2973, must fail the checks above.
+        self.assertIsNone(re.search(r"SUPPRESSED-UNTIL\(#\d+\)", "override records: #2973 follow-up"))
+        self.assertIn("#2973", "card links: SUPPRESSED-UNTIL(#2973)")
+
+    def test_suppression_script_scans_the_registry(self):
+        script = (Path(__file__).resolve().parents[3] / "scripts" / "check-suppression-issues.sh").read_text()
+        scan = re.search(r'^SCAN_PATHS="([^"]*)"', script, re.M)
+        self.assertIsNotNone(scan)
+        self.assertIn("backend", scan.group(1).split())
 
     def test_guard_fails_on_an_unclassified_field(self):
         # Absent-input case (#1075): a field the registry does not name must
@@ -233,16 +455,43 @@ class BoardSettingsRoundTripTests(_Client):
     def _payload(self):
         return {**copy.deepcopy(BASE_PAYLOAD), **copy.deepcopy(BOARD_SETTINGS)}
 
-    def test_fixture_sets_every_exported_board_field_to_a_non_default(self):
-        exported = reg.EXPORTED["Board"]
-        self.assertEqual(set(BOARD_SETTINGS) | {"name"}, set(exported.values()))
-        for field_name, key in exported.items():
-            if key == "name":
-                continue
-            field = Board._meta.get_field(field_name)
-            default = field.get_default() if not field.is_relation else None
-            with self.subTest(field=field_name):
-                self.assertNotEqual(BOARD_SETTINGS[key], default, "a default value proves nothing")
+    def test_fixture_sets_every_exported_key_to_a_non_default(self):
+        # Every model, not just Board: a key left at its default in the
+        # fixture round-trips whether or not the importer reads it.
+        self.assertEqual(set(BOARD_SETTINGS) | {"name"}, set(reg.EXPORTED["Board"].values()))
+        payload = self._payload()
+        for name, field_name, path in _exported_paths():
+            default = _field_default(name, field_name)
+            with self.subTest(model=name, field=field_name, path=path):
+                values = _values_at(payload, path)
+                self.assertTrue(
+                    any(not _is_default(v, default) for v in values),
+                    f"{path}: set a non-default value in BASE_PAYLOAD; a default value proves nothing",
+                )
+
+    def test_every_non_default_value_survives_the_import(self):
+        payload = self._payload()
+        exported = self._export(self._import(payload))
+        for name, field_name, path in _exported_paths():
+            default = _field_default(name, field_name)
+            out = {_canon(v) for v in _values_at(exported, path)}
+            for value in _values_at(payload, path):
+                if _is_default(value, default) or path == "name":
+                    continue
+                with self.subTest(model=name, field=field_name, value=value):
+                    if (name, field_name) in reg.EXPORT_ONLY:
+                        # Documented as ignored on import: the import must not
+                        # restore it on the file's word.
+                        self.assertEqual(out, {_canon(default)}, f"{path}: export-only, the import restored it")
+                    else:
+                        self.assertIn(_canon(value), out, f"{path}: the import dropped or changed it")
+
+    def test_allowed_priorities_are_deduplicated_in_order(self):
+        # Same as the board PATCH (BoardSerializer.validate_allowed_priorities).
+        board = self._import({**copy.deepcopy(BASE_PAYLOAD), "allowed_priorities": ["high", "low", "high"]})
+        self.assertEqual(board.allowed_priorities, ["high", "low"])
+        board = self._import({**copy.deepcopy(BASE_PAYLOAD), "allowed_priorities": ["high", "high"]})
+        self.assertEqual(board.allowed_priorities, ["high"])
 
     def test_import_stores_and_export_returns_every_setting(self):
         board = self._import(self._payload())
@@ -256,10 +505,12 @@ class BoardSettingsRoundTripTests(_Client):
         self.assertEqual(board.commitment_column_uid, board.columns.get(name="Doing").uid)
 
     def test_export_import_export_is_stable(self):
+        self.maxDiff = None
         first = self._export(self._import(self._payload()))
         second = self._export(self._import(first))
         for export in (first, second):
             export.pop("name")  # an import may suffix the name
+            _same_user_provenance_as_recorded(export)
         self.assertEqual(first, second)
 
     def test_a_file_cannot_set_export_min_role(self):
@@ -278,7 +529,9 @@ class BoardSettingsRoundTripTests(_Client):
     def test_invalid_values_are_refused(self):
         for key, value in (
             ("staleness_threshold_days", -1), ("staleness_threshold_days", 10**9),
-            ("staleness_threshold_days", True), ("staleness_threshold_days", "7"),
+            # A digit string ("7") is accepted: the import follows the column
+            # setting's AC-13 parser (#2913).
+            ("staleness_threshold_days", True), ("staleness_threshold_days", "abc"),
             ("stale_warning_pct", 101), ("stale_warning_pct", 2.5),
             ("allowed_priorities", "high"), ("allowed_priorities", ["critical"]),
             ("allowed_priorities", [["high"]]), ("allowed_priorities", ["high"] * 101),
@@ -329,6 +582,9 @@ class SchemaSnapshotTests(_Client):
     def test_schema_keys_match_the_snapshot(self):
         keys = self._current_keys()
         if os.environ.get("UPDATE_EXPORT_SCHEMA_SNAPSHOT") == "1":
+            refusal = _refuse_snapshot_write(json.loads(SNAPSHOT.read_text()), keys, EXPORTER_VERSION)
+            if refusal:
+                self.fail(refusal)
             SNAPSHOT.write_text(json.dumps(
                 {"schema_version": EXPORTER_VERSION, "keys": sorted(keys)}, indent=2,
             ) + "\n")
@@ -348,6 +604,15 @@ class SchemaSnapshotTests(_Client):
             "changes meaning, bump schema_version",
         )
         self.assertEqual(snapshot["schema_version"], EXPORTER_VERSION)
+
+    def test_regenerating_cannot_accept_a_removed_key(self):
+        # A removed key with UPDATE_EXPORT_SCHEMA_SNAPSHOT=1 and the version
+        # unchanged still fails; an added key, or a removal with a bump, may
+        # be written.
+        snapshot = {"schema_version": EXPORTER_VERSION, "keys": ["name", "gone"]}
+        self.assertIn("gone", _refuse_snapshot_write(snapshot, {"name"}, EXPORTER_VERSION))
+        self.assertIsNone(_refuse_snapshot_write(snapshot, {"name", "gone", "new"}, EXPORTER_VERSION))
+        self.assertIsNone(_refuse_snapshot_write(snapshot, {"name"}, EXPORTER_VERSION + 1))
 
     def test_every_exported_registry_key_is_in_the_export(self):
         keys = set(json.loads(SNAPSHOT.read_text())["keys"])

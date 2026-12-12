@@ -1,5 +1,5 @@
 {
-  "_comment": "Schema version 1 (Visiban 1.0, #2973): hand-written to the v1 shape. Board name, description, columns, swimlanes, labels and cards; no custom fields, history or 1.1+ keys.",
+  "_comment": "Schema version 1 (#2973): written only before 1.0, by seed_template_boards --export and the seed files of 1.0.0-rc.9/rc.10 (#321); every 1.x release writes 2. Hand-written to the v1 shape. Board name, description, columns, swimlanes, labels and cards; no custom fields, history or 1.1+ keys.",
   "schema_version": 1,
   "name": "Version 1 board",
   "description": "Exported by Visiban 1.0",
