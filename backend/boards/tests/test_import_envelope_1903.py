@@ -58,7 +58,7 @@ class EnvelopeAlignmentTests(_Base):
     def test_json_import_adds_board_and_summary(self):
         body = self.post(_IMPORT, {"file": _json_file(_board_data())}).json()
         self._assert_aligned(body)
-        self.assertEqual(set(body["summary"]), {"options_applied", "skipped"})
+        self.assertEqual(set(body["summary"]), {"options_applied", "skipped", "notices"})
 
     def test_csv_import_adds_board_and_summary(self):
         resp = self.post(_IMPORT, {"file": _csv_file("Title,Column,Swimlane\nA,To Do,General\n")})
