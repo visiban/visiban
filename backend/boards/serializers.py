@@ -7744,6 +7744,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         err = serializers.ValidationError
         op = self._cf_op("date", entry, self._CF_DATE_OPS, "eq")
         self._validate_operand_strings("date", entry, ("min", "max", "preset"))
+        # The legacy ``equals`` is what an older SPA reads: a new operator that left
+        # it filled would show that SPA a wrong "on <date>" filter.
+        if op != "eq" and entry["equals"]:
+            raise err("state_json.customFields date equals must be empty unless op is eq.")
         lo = entry.get("min", "").strip()
         hi = entry.get("max", "").strip()
         if op == "between" and not (lo or hi):
@@ -7763,6 +7767,9 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         op means "contains" (the legacy ``query`` match); exact and starts carry
         their value in ``operand`` with ``query`` left empty."""
         op = self._cf_op("text", entry, self._CF_TEXT_OPS, "contains")
+        # Same reason as date ``equals``: an older SPA reads only ``query``.
+        if op != "contains" and entry["query"]:
+            raise serializers.ValidationError("state_json.customFields text query must be empty unless op is contains.")
         self._validate_operand_strings("text", entry, ("operand",))
         if op in ("exact", "starts") and not entry.get("operand", "").strip():
             raise serializers.ValidationError(f"state_json.customFields text {op} needs an operand.")
@@ -7777,6 +7784,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         cap = self._CF_MAX_STRING
         ops, default = (self._CF_CHOICE_OPS, "in") if kind == "choice" else (self._CF_MULTI_OPS, "any")
         op = self._cf_op(kind, entry, ops, default)
+        # Same reason: an older SPA reads only ``values``, so a not_in / all / none entry
+        # that left it filled would read as an inclusion.
+        if op != default and entry["values"]:
+            raise err(f"state_json.customFields {kind} values must be empty unless op is {default}.")
         if "operands" in entry:
             vals = entry["operands"]
             if (

@@ -776,6 +776,18 @@ class SavedFilterCustomFieldOperatorStateTests(TestCase):
                 with self.subTest(entry=entry):
                     self.assertFalse(entry[key])
 
+    def test_legacy_op_keeps_its_legacy_key(self):
+        """The legacy operator (or none) is the one that uses the legacy key."""
+        for i, entry in enumerate((
+            {"kind": "date", "equals": "2026-11-03", "op": "eq"},
+            {"kind": "text", "query": "bob", "op": "contains"},
+            {"kind": "choice", "values": ["High"], "op": "in"},
+            {"kind": "multi_choice", "values": ["a"], "op": "any"},
+        )):
+            with self.subTest(entry=entry):
+                r = self._post(entry, name=f"Legacy{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
     def test_invalid_operator_payloads_rejected_with_string_detail(self):
         long_str = "x" * 501
         d = {"kind": "date", "equals": ""}
@@ -815,6 +827,15 @@ class SavedFilterCustomFieldOperatorStateTests(TestCase):
             "multi all no operands": {**m, "op": "all"},
             "multi none no operands": {**m, "op": "none", "operands": []},
             "multi operand too long": {**m, "op": "all", "operands": [long_str]},
+            # An older SPA reads only the legacy key, so a new operator must leave it empty.
+            "date before with equals": {"kind": "date", "equals": "2026-11-03", "op": "before", "max": "2026-11-03"},
+            "date empty with equals": {"kind": "date", "equals": "2026-11-03", "op": "empty"},
+            "text exact with query": {"kind": "text", "query": "bob", "op": "exact", "operand": "bob"},
+            "text empty with query": {"kind": "text", "query": "bob", "op": "empty"},
+            "choice not_in with values": {"kind": "choice", "values": ["High"], "op": "not_in", "operands": ["High"]},
+            "choice empty with values": {"kind": "choice", "values": ["High"], "op": "empty"},
+            "multi all with values": {"kind": "multi_choice", "values": ["a"], "op": "all", "operands": ["a"]},
+            "multi none with values": {"kind": "multi_choice", "values": ["a"], "op": "none", "operands": ["a"]},
         }
         for i, (label, entry) in enumerate(cases.items()):
             with self.subTest(label):

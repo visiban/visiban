@@ -1095,6 +1095,27 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
     expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('due date')
   })
 
+  it('the matrix names Match any among the ignored filters only while 2+ filters are joined by Or (#1309)', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
+    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('match any')
+  })
+
+  it('the matrix says nothing about Match any for one filter or for And (#1309)', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_join=or')
+    expect(screen.getByTestId('matrix-ignored')).not.toHaveTextContent('match any')
+  })
+
+  it('reads f_join=or from the URL on mount, and writes it back only while Or is set (#1309)', async () => {
+    renderBoard(makeBoard(), '?f_assignees=1&f_labels=2&f_join=or')
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(barProps.current!.filters.cardJoin).toBe('or')
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, search: 'x' }) })
+    expect(lastParams().get('f_join')).toBe('or')
+    act(() => { const { cardJoin: _drop, ...rest } = barProps.current!.filters; barProps.current!.onChange(rest) })
+    expect(lastParams().has('f_join')).toBe(false)
+  })
+
   it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,

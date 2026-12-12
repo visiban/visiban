@@ -759,6 +759,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               value={filters.customFields[def.id] ?? emptyCustomFieldFilterValue(def)}
               onChange={(v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: v } })}
               justAdded={justAddedFieldId === def.id}
+              userDateFormat={userDateFormat}
             />
           ))}
 
@@ -864,6 +865,8 @@ interface CustomFieldFilterControlProps {
   onChange: (value: CustomFieldFilterValue) => void;
   /** #1850 — just added from "+ Custom fields": focus the input or open the menu on mount. */
   justAdded?: boolean;
+  /** The user's date format, for the read-only summary of a non-default operator. */
+  userDateFormat?: string;
 }
 
 /**
@@ -874,7 +877,7 @@ interface CustomFieldFilterControlProps {
 function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
   return (
     <label className="inline-flex items-center gap-1 shrink-0">
-      <span className="text-xs text-fg-muted max-w-[12ch] truncate max-sm:sr-only" title={name}>{name}</span>
+      <span className="text-xs text-fg-muted max-w-[12ch] max-sm:max-w-[8ch] truncate" title={name}>{name}</span>
       {children}
     </label>
   );
@@ -889,7 +892,7 @@ function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
  * its `base` swatch when one is set, else the same deterministic hash dot as
  * the card-face chip. Multi-select options carry no dot.
  */
-function CustomFieldFilterControl({ definition, value, onChange, justAdded = false }: CustomFieldFilterControlProps) {
+function CustomFieldFilterControl({ definition, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY" }: CustomFieldFilterControlProps) {
   // #2357, #1847 — the toolbar edits the legacy default operator only. With
   // another operator active (set in the Filter panel or a loaded saved filter)
   // it shows the filter read-only, from the same formatter as the chip: a
@@ -898,7 +901,7 @@ function CustomFieldFilterControl({ definition, value, onChange, justAdded = fal
   // since there is no filter to hide. A dimension's Resolution / Unassigned /
   // Stale (#2653) are shown the same way, below.
   if (!isLegacyOp(value) && isCustomFieldFilterActive(value)) {
-    const text = customFieldFilterText(definition, value, "");
+    const text = customFieldFilterText(definition, value, userDateFormat);
     return (
       <FieldLabel name={definition.name}>
         <input

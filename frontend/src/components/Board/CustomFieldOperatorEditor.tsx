@@ -41,7 +41,7 @@ interface MenuProps<T extends string> {
 export function OperatorMenu<T extends string>({ name, options, selected, onChange, portalMenu = false }: MenuProps<T>) {
   return (
     <SingleSelectDropdown<T>
-      label="is"
+      label="Operator"
       ariaLabel={`${name} operator`}
       className="w-full justify-between max-sm:min-h-11"
       escapePriority={OPERATOR_ESCAPE_PRIORITY}

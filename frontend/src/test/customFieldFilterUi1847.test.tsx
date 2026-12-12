@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -173,6 +173,20 @@ describe('toolbar controls (#1850)', () => {
     renderBar({ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [1], customFields: { 1: { kind: 'date', equals: '', op: 'relative', preset: 'today' } } })
     expect(screen.getByRole('textbox', { name: 'Launch filter' })).toHaveValue('today')
     expect(screen.getByRole('textbox', { name: 'Launch filter' })).toHaveAttribute('readonly')
+  })
+
+  it('the read-only summary honors the user\'s date format (#1847)', () => {
+    render(<FilterBar board={barBoard} filters={{ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [1], customFields: { 1: { kind: 'date', equals: '', op: 'before', max: '2026-11-03' } } }} onChange={vi.fn()} userDateFormat="DD/MM/YYYY" />)
+    expect(screen.getByRole('textbox', { name: 'Launch filter' })).toHaveValue('before 03/11/2026')
+  })
+
+  it('the field name stays visible on a phone, truncated with a title, never sr-only (#1850)', () => {
+    renderBar({ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [2] })
+    const name = screen.getByText('Owner')
+    expect(name).toBeVisible()
+    expect(name).toHaveAttribute('title', 'Owner')
+    expect(name.className).not.toContain('sr-only')
+    expect(name.className).toContain('max-sm:max-w-')
   })
 
   it('picking one field from "+ Custom fields" focuses its new input', async () => {
