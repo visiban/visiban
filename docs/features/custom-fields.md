@@ -301,7 +301,7 @@ In the [Filter panel](filtering.md#filter-panel) (or the editor that opens at a 
 - **Dropdown: is none of** matches a card with no value (it holds none of them), and so does a multi-select's **has none of**. **is empty** and the specific choices are separate operators: to see "empty or Gold", use **Match filters with: Or** across two fields, or two saved filters.
 - A card with no value for the field matches only **is empty**, **is none of** and **has none of**.
 - Switching operators keeps what you typed or checked where it fits (an **on** date becomes the **before** date, checked choices move to **is none of**).
-- The filter bar's own control sets the plain operator (**on**, **contains**, **is any of**, **has any of**). While another operator is in use it shows that filter read-only, in the chip's words; change it in the Filter panel or remove its chip.
+- The filter bar's own control sets the plain operator (**on**, **contains**, **is any of**, **has any of**). While another operator is in use it shows that filter read-only, in the chip's words; change it in the Filter panel, click it to open that filter's editor, or remove its chip.
 - Saved filters keep the operator.
 
 **Yes, but:** a Visiban release before 1.3 ignores these operators (it shows no filter on that field), the same as for a number range.
@@ -318,7 +318,7 @@ In the [Filter panel](filtering.md#filter-panel), a number field's row has an **
 - A minimum greater than the maximum shows a warning and matches no cards; the filter is kept so you can fix it.
 - Chips show the operator: `Estimate: 3–8`, `Estimate: ≥ 13`, `Estimate: ≤ 2`, `Estimate: empty`, `Estimate: has a value`.
 - Switching operators keeps what you typed where it fits: an **equals** value becomes the **between** minimum, and back.
-- The filter bar's own number box sets **equals** only. While another operator is in use it shows that filter read-only (for example `3–8`); change it in the Filter panel or remove its chip.
+- The filter bar's own number box sets **equals** only. While another operator is in use it shows that filter read-only (for example `3–8`); change it in the Filter panel, click it to open that filter's editor, or remove its chip.
 - Saved filters keep the operator.
 
 **Yes, but:** a Visiban release before 1.3 ignores a range, **is empty** or **has a value** filter (it shows no filter on that field). It keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces it with a plain **equals** one.

@@ -285,7 +285,11 @@ describe('BoardView — filter openers (#3050)', () => {
 
   it('clicking the Matching any chip opens the Filters panel with focus on the pressed And/Or button', async () => {
     renderJoined()
-    await userEvent.click(await screen.findByRole('button', { name: /^Matching any/ }))
+    const joinChip = await screen.findByRole('button', { name: /^Matching any/ })
+    // The panel's open state is internal to FilterPanel, so the chip does not claim one (no stuck "false").
+    expect(joinChip).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(joinChip).not.toHaveAttribute('aria-expanded')
+    await userEvent.click(joinChip)
     const panel = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-fp-join]')
       expect(el).not.toBeNull()

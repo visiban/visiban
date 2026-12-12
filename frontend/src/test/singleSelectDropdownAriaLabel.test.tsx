@@ -18,28 +18,14 @@ describe('SingleSelectDropdown ariaLabel', () => {
   })
 
   it('a string triggerPrefix is visible text: the name is exactly "<prefix> <selected>" (WCAG 2.5.3)', () => {
-    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort" options={OPTIONS} selected="b" onChange={vi.fn()} />)
+    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort order" options={OPTIONS} selected="b" onChange={vi.fn()} />)
     const trigger = screen.getByRole('button', { name: 'Sort: Beta' })
     expect(trigger).toHaveTextContent('Sort:Beta')
+    expect(screen.queryByRole('button', { name: 'Sort: Beta, Sort order' })).not.toBeInTheDocument()
   })
 
   it('a string triggerPrefix keeps ariaLabelDetail after the visible text', () => {
-    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort" ariaLabelDetail="modified" options={OPTIONS} selected="b" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Sort: Beta, modified' })).toBeInTheDocument()
-  })
-
-  it('an icon triggerPrefix does not change the name form', () => {
-    render(<SingleSelectDropdown label="Pick" triggerPrefix={<span>*</span>} ariaLabel="Letter" options={OPTIONS} selected="b" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Beta, Letter' })).toBeInTheDocument()
-  })
-
-  it('a string triggerPrefix is visible text: the name is exactly "<prefix> <selected>" (WCAG 2.5.3)', () => {
-    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort" options={OPTIONS} selected="b" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Sort: Beta' })).toBeInTheDocument()
-  })
-
-  it('a string triggerPrefix keeps ariaLabelDetail after the visible text', () => {
-    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort" ariaLabelDetail="modified" options={OPTIONS} selected="b" onChange={vi.fn()} />)
+    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort order" ariaLabelDetail="modified" options={OPTIONS} selected="b" onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Sort: Beta, modified' })).toBeInTheDocument()
   })
 

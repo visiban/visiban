@@ -148,6 +148,13 @@ describe('LaneOrderControl (#2698)', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('names the Pin a lane menu exactly "Pin a lane", not a doubled name (#3049)', async () => {
+    const user = userEvent.setup()
+    renderAt('/b/1?lsort=f:7')
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
+    expect(within(screen.getByRole('dialog', { name: 'Lane order' })).getByRole('button', { name: 'Pin a lane' })).toBeInTheDocument()
+  })
+
   it('hints a field with no values and says why nothing moved', async () => {
     const user = userEvent.setup()
     renderAt('/b/1?lsort=f:8', { defs: [field(7, 'Priority'), field(8, 'Region', 'text', [])] })

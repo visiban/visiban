@@ -475,6 +475,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               label="Matching any"
               field="Match"
               onEdit={onOpenJoin}
+              expanded={null}
               onDismiss={() => dismissWithUndo("Matching any removed", () => { const { cardJoin: _drop, ...rest } = filters; onChange(rest); })}
             />
           ),

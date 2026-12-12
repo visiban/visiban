@@ -75,7 +75,7 @@ In the [Filter panel](filtering.md#filter-panel), a dimension field's row filter
 **Combining within one field:** the checked resolutions and exact states are **or**-ed ("Open" or "Approved"); **Unassigned** and **Stale** then narrow that set, so **Open** with **Unassigned** shows open dimensions with no owner. Different fields, and every other filter, are **and**-ed as usual.
 
 - **Chips:** each part has its own, for example `Security review: open, not set`, `Budget: unassigned` and `Legal: stale`, and removing one keeps the others.
-- **Filter bar:** while one of these filters is set, the bar's own control for the field is read-only; change it in the Filter panel.
+- **Filter bar:** while one of these filters is set, the bar's own control for the field is read-only; change it in the Filter panel, or click it to open that filter's editor.
 - **Saved filters** keep them. A Visiban release before 1.3 shows only the exact states on that field, or no filter if none are picked.
 
 ## Dimension chips on the card face
