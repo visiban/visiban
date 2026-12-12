@@ -38,6 +38,9 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 
 test.beforeEach(async ({ page }) => {
   await routeAuth(page)
+  // The page listens on the selected group's channel; answer it here so the
+  // dev proxy never reaches a real backend that would reject the socket.
+  await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: GROUPS.length, results: GROUPS })))
   await page.route(/\/api\/v1\/groups\/\d+\/boards\/$/, (r) => r.fulfill(json([
     { ...BOARD_LIST_ITEM, id: 101, name: 'Design reviews', card_count: 12 },
