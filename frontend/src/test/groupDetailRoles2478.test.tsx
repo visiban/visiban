@@ -35,6 +35,7 @@ vi.mock('../api/groups', () => ({
   listInviteLinks: vi.fn().mockResolvedValue([]), createInviteLink: vi.fn(), revokeInviteLink: vi.fn(),
   transferGroupOwnership: vi.fn(), starGroup: vi.fn().mockResolvedValue({}), unstarGroup: vi.fn().mockResolvedValue({}),
   createGroupLabel: vi.fn(), deleteGroupLabel: vi.fn(), updateGroupBoardDefaults: vi.fn(),
+  getGroupHistory: vi.fn().mockResolvedValue({ results: [], has_more: false }), undoGroupMove: vi.fn(),
 }))
 vi.mock('../api/boards', () => ({ importBoard: vi.fn(), deleteBoard: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../api/notifications', () => ({
@@ -172,6 +173,25 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     await h2('Group settings')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 3, name: 'Members' })).toBeInTheDocument()
+  })
+
+  describe('page tabs (#3032)', () => {
+    it('an admin gets Overview, History and Settings; ?tab=history opens History', async () => {
+      renderPage(setup({}, admin), '/groups/1?tab=history')
+      const tabs = await screen.findByRole('navigation', { name: 'Group page' })
+      expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['Overview', 'History', 'Settings'])
+      expect(within(tabs).getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'page')
+      expect(await screen.findByText("Entries can't be edited or deleted. Undoing a move adds its own entry.")).toBeInTheDocument()
+      fireEvent.click(within(tabs).getByRole('button', { name: 'Overview' }))
+      await h2('Engineering')
+    })
+
+    it('a non-admin gets no tabs, and ?tab=history shows the overview', async () => {
+      renderPage(setup({}, member), '/groups/1?tab=history')
+      await h2('Engineering')
+      expect(screen.queryByRole('navigation', { name: 'Group page' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/Entries can't be edited/)).not.toBeInTheDocument()
+    })
   })
 
   describe('admin', () => {

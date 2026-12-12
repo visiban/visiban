@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken } from "./joinToken";
-import type { HealthHistory, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
+import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
 
 /** First page only (50 groups). Use `listAllGroups` wherever the full set matters (#3029). */
 export const listGroups = () =>
@@ -170,6 +170,16 @@ export const listStarredGroups = () =>
  */
 export const setGroupHealthStatus = (id: number, data: { status: HealthStatus | null; note?: string | null }) =>
   client.post<Group>(`/api/v1/groups/${id}/health-status/`, data).then((r) => r.data);
+
+/** A group's History (#3032), newest first, 50 per page. Group admins only. */
+export const getGroupHistory = (id: number, offset = 0) =>
+  client
+    .get<GroupHistoryPage>(`/api/v1/groups/${id}/history/`, { params: offset ? { offset } : undefined })
+    .then((r) => r.data);
+
+/** Undo a move (#3032): only its own actor, inside the window. Answers the undo's own History row. */
+export const undoGroupMove = (groupId: number, entryId: number) =>
+  client.post<GroupHistoryEntry>(`/api/v1/groups/${groupId}/history/${entryId}/undo/`).then((r) => r.data);
 
 /** The group's last 20 health status changes, newest first (#2242). Needs access to the group itself. */
 export const getGroupHealthHistory = (id: number) =>

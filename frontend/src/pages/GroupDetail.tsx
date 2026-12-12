@@ -47,13 +47,14 @@ import { isImeComposing } from "../utils/imeComposition";
 import { LOCKED_MEMBERSHIP_NOTE } from "../constants/membership";
 import OverflowMenu from "../components/Layout/OverflowMenu";
 import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
+import GroupPageTabs, { type GroupPageTab } from "../components/Group/GroupPageTabs";
+import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
-import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
 
@@ -1366,7 +1367,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // `?tab=settings` deep link; the section is `?section=` (the layout's own `?tab=` would clash).
   // Access (#3034) is admin-only too, and absent on a navigation-only group.
   const tabParam = searchParams.get("tab");
-  const view = isAdmin && tabParam === "settings" ? "settings"
+  // Admins also get History (#3032); a non-admin with any admin deep link gets the overview.
+  const view: GroupPageTab = isAdmin && (tabParam === "settings" || tabParam === "history") ? tabParam
     : isAdmin && tabParam === "access" && group?.navigation_only !== true ? "access" : "overview";
   // The Access tab reads its own paged list (#3034); a change to the page's live member list
   // (a socket frame, a refetch) re-reads the pages already loaded.
@@ -2264,7 +2266,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       />
 
       <main className="flex-1 overflow-y-auto">
-        {view === "settings" ? (
+        {view === "history" ? (
+          <OverviewLayout heading={<GroupPageTabs active="history" />}>
+            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} />
+          </OverviewLayout>
+        ) : view === "settings" ? (
           <SettingsLayout
             param="section"
             navLabel="Group settings sections"

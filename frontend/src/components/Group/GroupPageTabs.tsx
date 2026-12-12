@@ -1,17 +1,18 @@
 import { Link } from "react-router-dom";
 
-export type GroupPageTab = "overview" | "access" | "settings";
+export type GroupPageTab = "overview" | "access" | "history" | "settings";
 
 const TABS: { id: GroupPageTab; label: string; search: string }[] = [
   { id: "overview", label: "Overview", search: "" },
   { id: "access", label: "Access", search: "?tab=access" },
+  { id: "history", label: "History", search: "?tab=history" },
   { id: "settings", label: "Settings", search: "?tab=settings" },
 ];
 
 /**
- * The group page's view links (#3034): Overview, Access and Settings, each a
+ * The group page's view links (#3034, #3032): Overview, Access, History and Settings, each a
  * `?tab=` URL so a view can be deep-linked. Shown to group admins only, since
- * Access and Settings are admin views; underline style, scrolls, never wraps.
+ * Access, History and Settings are admin views; underline style, scrolls, never wraps.
  */
 export default function GroupPageTabs({ active }: { active: GroupPageTab }) {
   return (
