@@ -708,8 +708,8 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 self.assertIsInstance(r.data["detail"], str)
 
     def test_date_entries_unchanged(self):
-        """Date stays equality-only: op/min/max are not interpreted for date, and
-        the equals string check is the same as before #2357."""
+        """The legacy date entry (no op) and its equals string check are the same
+        as before #2357; #1847's date operators are covered below."""
         ok = self._post({"kind": "date", "equals": "2026-11-13"})
         self.assertEqual(ok.status_code, status.HTTP_201_CREATED, ok.data)
         for label, entry in {
@@ -720,6 +720,120 @@ class SavedFilterNumberOperatorStateTests(TestCase):
         }.items():
             with self.subTest(label):
                 r = self._post(entry)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
+
+class SavedFilterCustomFieldOperatorStateTests(TestCase):
+    """#1847 — date / text / choice / multi-select entries accept op and their
+    operand keys additively; #1309 — the top-level cardJoin."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="otto", password="pass")
+        self.board = _make_board(self.user)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.url = f"/api/v1/boards/{self.board.id}/saved-filters/"
+
+    def _post(self, entry, name="F", **extra):
+        return self.client.post(
+            self.url,
+            {"name": name, "state_json": {**EMPTY_FILTER_STATE, "customFields": {"7": entry}, **extra}},
+            format="json",
+        )
+
+    def test_enums_match_shared_fixture(self):
+        from boards.serializers import SavedFilterSerializer as S
+
+        fx = _filter_fixture()
+        self.assertEqual(set(fx["dateFilterOps"]), S._CF_DATE_OPS)
+        self.assertEqual(set(fx["dateRelativePresets"]), S._CF_DATE_RELATIVE)
+        self.assertEqual(set(fx["textFilterOps"]), S._CF_TEXT_OPS)
+        self.assertEqual(set(fx["choiceFilterOps"]), S._CF_CHOICE_OPS)
+        self.assertEqual(set(fx["multiFilterOps"]), S._CF_MULTI_OPS)
+        self.assertEqual(set(fx["cardJoinValues"]), S._CARD_JOIN_VALUES)
+
+    def test_valid_entries_save_and_round_trip(self):
+        """Legacy shapes (no op) included: every pre-#1847 saved filter keeps saving."""
+        fx = _filter_fixture()
+        entries = fx["dateFilterValidEntries"] + fx["textFilterValidEntries"] + fx["listFilterValidEntries"]
+        for i, entry in enumerate(entries):
+            with self.subTest(entry=entry):
+                r = self._post(entry, name=f"F{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                listed = self.client.get(self.url)
+                saved = next(f for f in listed.data if f["id"] == r.data["id"])
+                self.assertEqual(saved["state_json"]["customFields"]["7"], entry)
+
+    def test_non_legacy_entries_leave_the_legacy_key_empty(self):
+        """The old-SPA rule: every fixture entry with a non-legacy op carries an
+        empty legacy key, so a pre-#1847 client reads it as an inactive filter."""
+        legacy = {"date": ("equals", "eq"), "text": ("query", "contains"), "choice": ("values", "in"), "multi_choice": ("values", "any")}
+        fx = _filter_fixture()
+        for entry in fx["dateFilterValidEntries"] + fx["textFilterValidEntries"] + fx["listFilterValidEntries"]:
+            key, default = legacy[entry["kind"]]
+            if entry.get("op", default) != default:
+                with self.subTest(entry=entry):
+                    self.assertFalse(entry[key])
+
+    def test_invalid_operator_payloads_rejected_with_string_detail(self):
+        long_str = "x" * 501
+        d = {"kind": "date", "equals": ""}
+        t = {"kind": "text", "query": ""}
+        c = {"kind": "choice", "values": []}
+        m = {"kind": "multi_choice", "values": []}
+        cases = {
+            "date unknown op": {**d, "op": "on"},
+            "date op list": {**d, "op": []},
+            "date op dict": {**d, "op": {}},
+            "date between no bounds": {**d, "op": "between", "min": " ", "max": ""},
+            "date before no max": {**d, "op": "before", "min": "2026-01-01"},
+            "date after no min": {**d, "op": "after", "max": "2026-01-01"},
+            "date relative no preset": {**d, "op": "relative"},
+            "date relative unknown preset": {**d, "op": "relative", "preset": "next_week"},
+            "date relative preset list": {**d, "op": "relative", "preset": ["today"]},
+            "date min not str": {**d, "op": "after", "min": 20260101},
+            "date max too long": {**d, "op": "before", "max": long_str},
+            "date min NUL": {**d, "op": "after", "min": "2026\u0000"},
+            "text unknown op": {**t, "op": "regex", "operand": "a"},
+            "text op list": {**t, "op": ["exact"]},
+            "text exact no operand": {**t, "op": "exact"},
+            "text starts blank operand": {**t, "op": "starts", "operand": "  "},
+            "text operand not str": {**t, "op": "exact", "operand": 5},
+            "text operand too long": {**t, "op": "exact", "operand": long_str},
+            "text operand NUL": {**t, "op": "exact", "operand": "a\u0000"},
+            "text query missing": {"kind": "text", "op": "empty"},
+            "choice unknown op": {**c, "op": "any"},
+            "choice op dict": {**c, "op": {}},
+            "choice not_in no operands": {**c, "op": "not_in"},
+            "choice not_in empty operands": {**c, "op": "not_in", "operands": []},
+            "choice operands not list": {**c, "op": "not_in", "operands": "High"},
+            "choice operand not str": {**c, "op": "not_in", "operands": [1]},
+            "choice operands too many": {**c, "op": "not_in", "operands": ["a"] * 51},
+            "choice operand NUL": {**c, "op": "not_in", "operands": ["a\u0000"]},
+            "multi unknown op": {**m, "op": "in"},
+            "multi all no operands": {**m, "op": "all"},
+            "multi none no operands": {**m, "op": "none", "operands": []},
+            "multi operand too long": {**m, "op": "all", "operands": [long_str]},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._post(entry, name=f"Invalid{i}")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
+    def test_card_join(self):
+        for i, join in enumerate(("and", "or")):
+            r = self._post({"kind": "text", "query": ""}, name=f"J{i}", cardJoin=join)
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+            self.assertEqual(r.data["state_json"]["cardJoin"], join)
+        # Absent stays valid: every pre-#1309 saved filter.
+        r = self._post({"kind": "text", "query": ""}, name="Jabsent")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertNotIn("cardJoin", r.data["state_json"])
+        for i, bad in enumerate(("OR", "any", "", None, 1, True, [], {}, ["or"])):
+            with self.subTest(bad=bad):
+                r = self._post({"kind": "text", "query": ""}, name=f"Jbad{i}", cardJoin=bad)
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
 
