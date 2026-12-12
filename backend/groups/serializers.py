@@ -645,7 +645,6 @@ def check_parent_change(value, group, actor):
         )
 
 
-# default_board_member_role (#1430) and allowed_priorities (#1429) are
 class GroupRoleSourceSerializer(serializers.Serializer):
     """Schema of ``current_user_role_source`` (#3029): the ancestor group holding the viewer's membership."""
 
@@ -653,6 +652,7 @@ class GroupRoleSourceSerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
 
 
+# default_board_member_role (#1430) and allowed_priorities (#1429) are
 # deprecated: kept for API compatibility (1.0 contract forbids removing a
 # serializer field), flagged in the schema.
 @extend_schema_serializer(deprecate_fields=["default_board_member_role", "allowed_priorities"])

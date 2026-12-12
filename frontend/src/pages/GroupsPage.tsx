@@ -25,6 +25,11 @@ export const GROUPS_SEARCH_ESCAPE_PRIORITY = 22;
  * with search, filter chips and a detail panel. Reads the shell's full group
  * list (`listAllGroups` in `useLoadShellNavData`) instead of fetching again.
  */
+
+/** "1 group", "3 groups": the counts on this page can be 1. */
+function countOf(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
 export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   user: User;
   onLogout: () => void;
@@ -119,7 +124,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
       <main className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col gap-4 px-6 max-sm:px-4 py-5">
         <PageHeading
           title="Groups"
-          description={loading ? undefined : `${groups.length} groups you can see · ${manageable} you can manage`}
+          description={loading ? undefined : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
           actions={<Button variant="primary" onClick={() => setCreating({})}>New group</Button>}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +160,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             <FilterPill key={c.key} label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
           ))}
           <span role="status" className="text-sm text-fg-secondary">
-            {filtering && rows.length > 0 ? `${matchCount} matches in ${rows.length} rows` : ""}
+            {filtering && rows.length > 0 ? `${countOf(matchCount, "match", "matches")} in ${countOf(rows.length, "row")}` : ""}
           </span>
         </div>
 
@@ -192,7 +197,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 <span>Ancestors stay visible, dimmed, so you can see where each match lives</span>
               ) : (
                 <>
-                  <span>{groups.length} groups · deepest branch is {deepestLevel(tree)} levels</span>
+                  <span>{countOf(groups.length, "group")} · deepest branch is {countOf(deepestLevel(tree), "level")}</span>
                   <span>Hollow shape = health inherited from the parent</span>
                 </>
               )}

@@ -203,7 +203,7 @@ describe('GroupsPage (#3029)', () => {
     const input = screen.getByRole('searchbox', { name: 'Search groups' })
     expect(input).toHaveFocus()
     fireEvent.change(input, { target: { value: 'back' } })
-    expect(screen.getByRole('status')).toHaveTextContent('1 matches in 3 rows')
+    expect(screen.getByRole('status')).toHaveTextContent('1 match in 3 rows')
     expect(screen.getAllByRole('treeitem')[0].className).toContain('opacity-75')
     expect(screen.getByText('Ancestors stay visible, dimmed, so you can see where each match lives')).toBeInTheDocument()
     fireEvent.keyDown(input, { key: 'Escape' })
