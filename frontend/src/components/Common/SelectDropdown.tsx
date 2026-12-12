@@ -43,8 +43,8 @@ interface Props<T extends string> {
   /**
    * #439 — accessible name for the trigger when no `<label htmlFor>` targets
    * it and its visible text is only the selected value. Applied as
-   * `aria-label="<ariaLabel>: <selected label>"`, the same shape as
-   * `SingleSelectDropdown`'s `ariaLabel`. A disabled trigger's
+   * `aria-label="<selected label>, <ariaLabel>"` (#3067, WCAG 2.5.3: the name
+   * begins with the visible text), the same shape as `SingleSelectDropdown`'s `ariaLabel`. A disabled trigger's
    * `disabledReason` still wins.
    */
   ariaLabel?: string;
@@ -291,7 +291,7 @@ export default function SelectDropdown<T extends string>({
         disabled={disabled}
         title={disabled && disabledReason ? disabledReason : undefined}
         aria-label={
-          disabled && disabledReason ? disabledReason : ariaLabel ? `${ariaLabel}: ${label}` : undefined
+          disabled && disabledReason ? disabledReason : ariaLabel ? `${label}, ${ariaLabel}` : undefined
         }
         aria-describedby={describedBy}
         aria-haspopup="listbox"

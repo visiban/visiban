@@ -501,8 +501,8 @@ describe('InviteLinkPanel', () => {
     const user = userEvent.setup()
     render(<InviteLinkPanel scope={{ kind: "group", id: 1 }} />)
     await user.click(await screen.findByRole('button', { name: 'New link' }))
-    const roleCombo = screen.getByRole('combobox', { name: 'Role: Member' })
-    const expiryCombo = screen.getByRole('combobox', { name: 'Expires: 7 days' })
+    const roleCombo = screen.getByRole('combobox', { name: 'Member, Role' })
+    const expiryCombo = screen.getByRole('combobox', { name: '7 days, Expires' })
 
     expect(screen.getByText(
       "Invites can't grant Admin. To make someone an admin, change their role after they join."

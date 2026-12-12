@@ -12,14 +12,14 @@ function setup(value: string | undefined, props: Partial<React.ComponentProps<ty
 }
 
 async function open() {
-  fireEvent.click(screen.getByRole('button', { name: /^Platforms:/ }))
+  fireEvent.click(screen.getByRole('button', { name: /, Platforms$/ }))
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 }
 
 describe('MultiSelectValueInput (#1391)', () => {
   it('maps the stored JSON array onto the dropdown trigger and its choices', async () => {
     setup('["web","ios"]')
-    expect(screen.getByRole('button', { name: 'Platforms: web, ios' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'web, ios, Platforms' })).toBeInTheDocument()
     await open()
     expect(screen.getByRole('option', { name: /web/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('option', { name: /android/ })).toHaveAttribute('aria-selected', 'false')
@@ -27,7 +27,7 @@ describe('MultiSelectValueInput (#1391)', () => {
 
   it('reads an unparseable stored value as no entries', () => {
     setup('not json')
-    expect(screen.getByRole('button', { name: 'Platforms: No value' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '— No value —, Platforms' })).toBeInTheDocument()
   })
 
   it('commits the canonical JSON array string once on close', async () => {
@@ -57,6 +57,6 @@ describe('MultiSelectValueInput (#1391)', () => {
 
   it('does not open when disabled', () => {
     setup('["web"]', { disabled: true })
-    expect(screen.getByRole('button', { name: /^Platforms:/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /, Platforms$/ })).toBeDisabled()
   })
 })

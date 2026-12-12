@@ -1478,7 +1478,7 @@ describe('CardDetail', () => {
     props.card = makeCard({ custom_field_values: [{ field_definition: 5, value: '["web"]' }] })
     const user = userEvent.setup()
     render(<CardDetail {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Platforms: web' }))
+    await user.click(screen.getByRole('button', { name: 'web, Platforms' }))
     expect(screen.getByRole('listbox', { name: 'Platforms' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('listbox', { name: 'Platforms' })).not.toBeInTheDocument()
@@ -4769,7 +4769,7 @@ describe('CardDetail — accessible names (#2468)', () => {
   it('names the title input and the assignee trigger', () => {
     render(<CardDetail {...defaultProps()} />)
     expect(screen.getByDisplayValue('Test Card')).toHaveAccessibleName('Card title')
-    expect(screen.getByRole('combobox')).toHaveAccessibleName('Assignee: Unassigned')
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('Unassigned, Assignee')
   })
 })
 

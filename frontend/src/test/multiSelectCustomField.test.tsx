@@ -102,7 +102,7 @@ function renderEditor(value: string | undefined, onCommit = vi.fn(), def = msDef
 }
 
 async function openMenu() {
-  fireEvent.click(screen.getByRole("button", { name: /^Platforms:/ }));
+  fireEvent.click(screen.getByRole("button", { name: /, Platforms$/ }));
   // The search input is focused on the next tick.
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return screen.getByRole("combobox", { name: "Filter Platforms choices" });
@@ -115,14 +115,14 @@ function keyEscape() {
 describe("multi-select editor (#1391)", () => {
   it("shows the stored entries as chips on the trigger", () => {
     renderEditor('["web","ios"]');
-    const trigger = screen.getByRole("button", { name: "Platforms: web, ios" });
+    const trigger = screen.getByRole("button", { name: "web, ios, Platforms" });
     expect(within(trigger).getByText("web")).toBeInTheDocument();
     expect(within(trigger).getByText("ios")).toBeInTheDocument();
   });
 
   it("shows a placeholder when empty", () => {
     renderEditor(undefined);
-    expect(screen.getByRole("button", { name: "Platforms: No value" })).toHaveTextContent("— No value —");
+    expect(screen.getByRole("button", { name: "— No value —, Platforms" })).toHaveTextContent("— No value —");
   });
 
   it("opens a listbox of choices with the search focused", async () => {
@@ -208,7 +208,7 @@ describe("multi-select editor (#1391)", () => {
     keyEscape();
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(onCommit).toHaveBeenCalledWith('["ios"]');
-    expect(screen.getByRole("button", { name: /^Platforms:/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /, Platforms$/ })).toHaveFocus();
   });
 
   it("Tab closes, commits, and moves focus past the trigger", async () => {
@@ -261,7 +261,7 @@ describe("multi-select editor (#1391)", () => {
     await openMenu();
     fireEvent.mouseDown(screen.getByRole("option", { name: "ios" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Platforms: web, ios" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "web, ios, Platforms" })).toBeInTheDocument();
   });
 
   it("reverts and names the field when the save fails", async () => {
@@ -273,7 +273,7 @@ describe("multi-select editor (#1391)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Done" }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Platforms. Try again.");
-    expect(screen.getByRole("button", { name: "Platforms: web" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "web, Platforms" })).toBeInTheDocument();
   });
 
   it("an unparseable stored value opens as no entries, not the text fallback", async () => {
@@ -285,7 +285,7 @@ describe("multi-select editor (#1391)", () => {
 
   it("is inert when disabled", () => {
     render(<CustomFieldValueInput definition={msDef()} value='["web"]' onCommit={vi.fn()} disabled />);
-    expect(screen.getByRole("button", { name: /^Platforms:/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /, Platforms$/ })).toBeDisabled();
   });
 });
 
@@ -301,12 +301,12 @@ describe("CustomFieldEditRow — multi-select (#1391)", () => {
     expect(onSave).toHaveBeenCalledWith('["web","android"]');
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Platforms. Try again.");
     expect(screen.getByText("Couldn't save")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Platforms: web" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "web, Platforms" })).toBeInTheDocument();
   });
 
   it("renders read-only chips when the user cannot edit", () => {
     render(<CustomFieldEditRow definition={fullDef()} value='["web","ios"]' disabled onSave={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /^Platforms:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /, Platforms$/ })).not.toBeInTheDocument();
     expect(screen.getByText("web")).toBeInTheDocument();
     expect(screen.getByText("ios")).toBeInTheDocument();
   });

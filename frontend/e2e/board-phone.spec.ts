@@ -825,7 +825,7 @@ test.describe('phone reorder from the card detail panel (#2359)', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
     await page.getByRole('button', { name: /Custom fields/ }).tap()
-    const trigger = page.getByRole('button', { name: 'Tags: No value' })
+    const trigger = page.getByRole('button', { name: '— No value —, Tags' })
     if (!(await trigger.count())) await page.getByRole('button', { name: /Custom fields/ }).tap()
     await trigger.scrollIntoViewIfNeeded()
     await trigger.tap()
@@ -943,7 +943,7 @@ test.describe('phone card detail panel (#2377)', () => {
     expect(Math.min(...rows)).toBeGreaterThanOrEqual(44)
     await page.keyboard.press('Escape')
     // A custom-field value menu (#2350 pattern): the multi-select listbox, its search and Done.
-    const trigger = page.getByRole('button', { name: 'Tags: No value' })
+    const trigger = page.getByRole('button', { name: '— No value —, Tags' })
     if (!(await trigger.count())) await page.getByRole('button', { name: /Custom fields/ }).tap()
     await trigger.scrollIntoViewIfNeeded()
     await trigger.tap()

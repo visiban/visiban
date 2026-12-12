@@ -3300,7 +3300,7 @@ describe('BoardSettingsModal — Export permission (#843)', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Export board' })).toBeInTheDocument()
     const group = screen.getByRole('group', { name: 'Export format' })
     expect(within(group).getAllByRole('radio')).toHaveLength(2)
-    expect(screen.getByRole('combobox', { name: /^Who can export/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /, Who can export$/ })).toBeInTheDocument()
     expect(screen.getByRole('tablist', { name: 'Settings sections' })).toBeInTheDocument()
   })
 

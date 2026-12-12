@@ -61,7 +61,7 @@ async function edit(b: BoardFull, name = "Security") {
 }
 
 async function pick(user: ReturnType<typeof userEvent.setup>, choice: string, label: string) {
-  await user.click(screen.getByRole("combobox", { name: (n: string) => n.startsWith(`Resolution for ${choice}:`) }));
+  await user.click(screen.getByRole("combobox", { name: (n: string) => n.endsWith(`, Resolution for ${choice}`) }));
   await user.click(screen.getByRole("option", { name: label }));
 }
 
@@ -85,7 +85,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     const user = await edit(board([def()]));
     expect(screen.queryByRole("combobox", { name: /Resolution for/ })).not.toBeInTheDocument();
     await user.click(toggle());
-    expect(screen.getByRole("combobox", { name: "Resolution for Pending: Open" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Open, Resolution for Pending" })).toBeInTheDocument();
     await pick(user, "Approved", "Done");
     await pick(user, "Waived", "Not applicable");
     await user.click(save());
@@ -110,7 +110,7 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(screen.getByRole("button", { name: /Text/ })).toBeDisabled();
     expect(screen.getByText("Only a dropdown can be a dimension. Turn off Dimension to change the type.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "+ Add choice" }));
-    expect(screen.getByRole("combobox", { name: "Resolution for choice 1: Open" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Open, Resolution for choice 1" })).toBeInTheDocument();
     // Name, help text, then the one choice row.
     await user.type(screen.getAllByRole("textbox")[2], "Signed");
     await pick(user, "Signed", "Done");
@@ -358,8 +358,8 @@ describe("Dimension toggle in Card fields (#2730)", () => {
 
   it("opens a dimension whose choices are named like Object members, reading them as open", async () => {
     await edit(board([dimension({ choices: ["__proto__", "constructor"], choice_resolutions: {} })]));
-    expect(screen.getByRole("combobox", { name: "Resolution for __proto__: Open" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Resolution for constructor: Open" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Open, Resolution for __proto__" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Open, Resolution for constructor" })).toBeInTheDocument();
   });
 
   it("reads an unmapped choice named like an Object member as unmapped", () => {

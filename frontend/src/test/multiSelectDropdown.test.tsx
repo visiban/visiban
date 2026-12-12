@@ -28,7 +28,7 @@ function renderDropdown(props: Partial<React.ComponentProps<typeof MultiSelectDr
 }
 
 async function open() {
-  fireEvent.click(screen.getByRole("button", { name: /^Tags:/ }));
+  fireEvent.click(screen.getByRole("button", { name: /, Tags$/ }));
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return screen.getByRole("combobox", { name: "Filter Tags choices" });
 }
@@ -114,7 +114,7 @@ describe("MultiSelectDropdown (#1391)", () => {
     const menu = () => screen.getByTestId("multiselect-menu");
     const withTrigger = async (top: number, bottom: number) => {
       renderDropdown();
-      const trigger = screen.getByRole("button", { name: /^Tags:/ });
+      const trigger = screen.getByRole("button", { name: /, Tags$/ });
       trigger.getBoundingClientRect = () => rectAt(top, bottom);
       await open();
     };
@@ -142,7 +142,7 @@ describe("MultiSelectDropdown (#1391)", () => {
           : 0;
       });
       renderDropdown({ options: many });
-      const trigger = screen.getByRole("button", { name: /^Tags:/ });
+      const trigger = screen.getByRole("button", { name: /, Tags$/ });
       const triggerTop = window.innerHeight - 200;
       trigger.getBoundingClientRect = () => rectAt(triggerTop, triggerTop + 30);
       const search = await open();

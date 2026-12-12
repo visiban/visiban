@@ -187,7 +187,7 @@ describe("ComputedValueForm: Group by (#2664)", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Dropdown field" }));
     expect(screen.getAllByText("Choose a dropdown field to group by.").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Save widget" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("combobox", { name: /^Dropdown field to group by/ }));
+    await userEvent.click(screen.getByRole("combobox", { name: /, Dropdown field to group by$/ }));
     await userEvent.click(screen.getByRole("option", { name: "Region" }));
     expect(screen.getByTestId("computed-value-preview")).toHaveTextContent("Preview: North 100, South 20, East —, and 1 more (1 card has no number)");
     await userEvent.click(screen.getByRole("button", { name: "Save widget" }));
