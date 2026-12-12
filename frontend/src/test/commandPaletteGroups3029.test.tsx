@@ -64,6 +64,7 @@ describe("CommandPalette group results (#3029)", () => {
     expect(screen.queryByText("Groups")).toBeNull();
     fireEvent.change(input, { target: { value: "infra" } });
     const options = await screen.findAllByRole("option");
+    expect(screen.getByText("Groups appear above boards when they match")).toBeInTheDocument();
     const names = options.map((o) => o.textContent ?? "");
     expect(names[0]).toContain("Infra starred");
     expect(names[1]).toContain("Infrastructure");

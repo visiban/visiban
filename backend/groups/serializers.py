@@ -666,7 +666,7 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
     # group's response fail schema conformance (#1119).
     parent_name = serializers.SerializerMethodField(allow_null=True)
     member_count = serializers.SerializerMethodField()
-    # Additive and optional to read (#2487): the home page's Groups avatar stack.
+    # Additive and optional to read (#2487): the former Home avatar stack, kept for API compatibility.
     member_preview = serializers.SerializerMethodField(
         help_text=(
             "Up to the first five direct members of the group (by join date), "

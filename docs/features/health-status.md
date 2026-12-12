@@ -77,6 +77,8 @@ There is no roll-up in the other direction: a group is never marked *Off track* 
 - **Group page:** under the group's name, with its subgroup cards, its boards and, when **Show subgroup boards** is on, the boards in its subgroups.
 - **Home:** next to each board's name in **All boards** (no pill when a board has no status), in Jump back in, and in the groups tree.
 
+In the Groups tree, a hollow outline means the status is inherited from a group above, and **No status** draws no shape there.
+
 Lists show a status only where one applies; they never show **No status**. A group you can see only because it is on the path to one of your groups (shown without its counts) shows no status either.
 
 ## Who set it, and the history

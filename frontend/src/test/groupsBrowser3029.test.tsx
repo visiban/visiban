@@ -192,6 +192,35 @@ describe('GroupsPage (#3029)', () => {
     expect(within(panel).getByRole('link', { name: 'Open group' })).toHaveAttribute('href', '/groups/1')
   })
 
+  it('panel shows a fresh own status review age, and the admin actions only where permitted', () => {
+    const own = g(1, 'Fresh', null, { can_place_boards: true, current_user_role: 'admin', health_status: 'on_track', effective_health_status: 'on_track', health_status_changed_at: new Date(Date.now() - 3 * DAY).toISOString() })
+    renderPage([own, g(2, 'Plain', null)])
+    let panel = screen.getByRole('complementary', { name: 'Fresh details' })
+    expect(within(panel).getByText('Set on this group · Reviewed 3 days ago')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'New board' })).toHaveAttribute('href', '/groups/1?newBoard=1')
+    expect(within(panel).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/groups/1?tab=settings')
+    expect(within(panel).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/groups/1')
+    expect(within(panel).getByText('Includes people inherited from parent groups')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'New subgroup' })).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('treeitem')[1])
+    panel = screen.getByRole('complementary', { name: 'Plain details' })
+    expect(within(panel).queryByRole('link', { name: 'New board' })).toBeNull()
+    expect(within(panel).queryByRole('link', { name: 'Settings' })).toBeNull()
+    expect(within(panel).queryByRole('button', { name: 'New subgroup' })).toBeNull()
+  })
+
+  it('while filtering, Left on a context row moves focus to its parent and the chevron is not a control', async () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: 'back' } })
+    const items = screen.getAllByRole('treeitem')
+    expect(items).toHaveLength(3)
+    expect(items[0].querySelectorAll('button')).toHaveLength(1) // the star only; no chevron button
+    items[1].focus()
+    fireEvent.keyDown(items[1], { key: 'ArrowLeft' })
+    await waitFor(() => expect(screen.getAllByRole('treeitem')[0]).toHaveFocus())
+    expect(screen.getAllByRole('treeitem')).toHaveLength(3)
+  })
+
   it('hides the I\'m admin chip when the viewer administers nothing', () => {
     renderPage(GROUPS.map((x) => ({ ...x, can_place_boards: false })))
     expect(screen.queryByRole('button', { name: /I'm admin/ })).toBeNull()

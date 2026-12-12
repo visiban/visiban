@@ -62,7 +62,7 @@ export function GroupTreeHeader() {
  * `rowActions` is the slot later issues fill (add affordance, grip).
  */
 export default function GroupTree({
-  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowActions,
+  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowActions, filtering = false,
 }: {
   rows: VisibleRow[];
   selectedId: number | null;
@@ -72,6 +72,8 @@ export default function GroupTree({
   onStar: (group: Group) => void;
   label: string;
   rowActions?: (row: VisibleRow) => ReactNode;
+  /** While search or filters are active the tree is fixed open: Left goes to the parent, the chevron is decoration. */
+  filtering?: boolean;
 }) {
   const treeRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -111,7 +113,7 @@ export default function GroupTree({
         else if (row.expanded && rows[index + 1]) move(rows[index + 1].node.group.id);
         break;
       case "ArrowLeft":
-        if (row.expanded) onToggle(id, true);
+        if (row.expanded && !filtering) onToggle(id, true);
         else {
           for (let i = index - 1; i >= 0; i--) {
             if (rows[i].node.depth < row.node.depth) {
@@ -175,7 +177,13 @@ export default function GroupTree({
                   <span className="w-px bg-line" />
                 </span>
               ))}
-              {row.hasChildren ? (
+              {row.hasChildren && filtering ? (
+                <span aria-hidden="true" className="w-5 h-5 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center text-fg-tertiary">
+                  <svg viewBox="0 0 12 12" className="w-3 h-3 rotate-90" aria-hidden="true" focusable="false">
+                    <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              ) : row.hasChildren ? (
                 <button
                   type="button"
                   tabIndex={-1}

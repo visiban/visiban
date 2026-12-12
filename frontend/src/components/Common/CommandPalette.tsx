@@ -681,6 +681,7 @@ export default function CommandPalette({
               <span>↵ open</span>
               <span>⌘↵ new tab</span>
               {q1 !== "" && <span>⇥ {groupsOnly ? "show all" : "show only groups"}</span>}
+              {q1 !== "" && !groupsOnly && <span>Groups appear above boards when they match</span>}
               {boardMode && resolveCardActions && <span>→ card actions</span>}
             </>
           )}

@@ -1341,6 +1341,15 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     setSearchParams((prev) => { prev.delete("import"); return prev; }, { replace: true });
   }, [wantsImport, group, setSearchParams]);
 
+  // `?newBoard=1` (the Groups browser's New board) opens the create dialog for
+  // this group once it has loaded, only for a viewer who may place boards here.
+  const wantsNewBoard = searchParams.get("newBoard") === "1";
+  useEffect(() => {
+    if (!wantsNewBoard || !group) return;
+    if (group.can_place_boards === true) setCreatingBoard(true);
+    setSearchParams((prev) => { prev.delete("newBoard"); return prev; }, { replace: true });
+  }, [wantsNewBoard, group, setSearchParams]);
+
   // Delete is owner-or-all-content only, narrower than isAdmin (#2129).
   const userCanDeleteGroup = canDeleteGroup({
     ownerId: group?.owner.id,

@@ -9,6 +9,27 @@ import AccessBadge from "./AccessBadge";
 import { accessLine, adminBadgeFor, navigationOnlyTip } from "../../../utils/groupsBrowser";
 
 
+/** "Reviewed today", "Reviewed 1 day ago", "Reviewed 3 days ago" from the status change time. */
+function reviewedWords(changedAt: string | null | undefined): string | null {
+  if (!changedAt) return null;
+  const then = new Date(changedAt).getTime();
+  if (Number.isNaN(then)) return null;
+  const days = Math.max(0, Math.floor((Date.now() - then) / 86_400_000));
+  if (days === 0) return "Reviewed today";
+  return `Reviewed ${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 12 12" className="w-3 h-3 shrink-0" aria-hidden="true" focusable="false">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+const CHEVRON = "M4.5 2.5 8 6l-3.5 3.5";
+const PLUS = "M6 2v8M2 6h8";
+const BOARD = "M2 2.5h8v7H2zM6 2.5v7";
+
 /**
  * Detail for the selected tree row (#3029). Selecting never navigates; Open
  * group does. Boards load on a 250 ms debounce so arrowing through the tree
@@ -42,6 +63,9 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
   const line = accessLine(group);
   const level = path.length + 1;
   const healthSource = group.health_status_source;
+  const reviewed = healthSource ? null : reviewedWords(group.health_status_changed_at);
+  // Settings is admin-only on the group page; placing boards is its own right.
+  const canSettings = group.current_user_role === "admin" || group.current_user_role === "site_admin";
 
   return (
     <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
@@ -63,7 +87,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
             aria-pressed={group.is_starred}
             aria-label={`Star ${group.name}`}
             onClick={() => onStar(group)}
-            className={`w-8 h-8 max-sm:w-11 max-sm:h-11 inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
+            className={`w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
           >
             <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden="true" focusable="false">
               <path d="M8 1.5 9.9 5.6l4.4.5-3.3 3 .9 4.4L8 11.3l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill={group.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
@@ -79,7 +103,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
           {group.effective_health_status && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
               <HealthListingPill fields={group} />
-              <span>{healthSource ? `Inherited from ${healthSource.name}` : "Set on this group"}</span>
+              <span>{healthSource ? `Inherited from ${healthSource.name}` : `Set on this group${reviewed ? ` · ${reviewed}` : ""}`}</span>
             </div>
           )}
           {group.description && <p className="text-sm text-fg whitespace-pre-line break-words">{group.description}</p>}
@@ -90,14 +114,23 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <Link to={`/groups/${group.id}`} className={buttonClasses("primary")}>Open group</Link>
+            <Link to={`/groups/${group.id}`} className={buttonClasses("primary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}>Open group<Glyph d={CHEVRON} /></Link>
+            {group.can_place_boards && (
+              <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}><Glyph d={PLUS} />New board</Link>
+            )}
             {group.can_place_boards && onStartSubgroup && (
-              <Button variant="secondary" onClick={() => onStartSubgroup(group)}>New subgroup</Button>
+              <Button variant="secondary" className="gap-1.5 [@media(pointer:coarse)]:min-h-11" onClick={() => onStartSubgroup(group)}><Glyph d={PLUS} />New subgroup</Button>
+            )}
+            {canSettings && (
+              <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses("secondary", { className: "[@media(pointer:coarse)]:min-h-11" })}>Settings</Link>
             )}
           </div>
 
           <section aria-labelledby={`members-${group.id}`} className="flex flex-col gap-2">
-            <SectionLabel id={`members-${group.id}`}>Members · {group.member_count}</SectionLabel>
+            <div className="flex items-center justify-between gap-2">
+              <SectionLabel id={`members-${group.id}`}>Members · {group.member_count}</SectionLabel>
+              <Link to={`/groups/${group.id}`} className={`text-xs text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center [@media(pointer:coarse)]:min-h-11`}>View all</Link>
+            </div>
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">
                 {(group.member_preview ?? []).map((m) => (
@@ -108,6 +141,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
                 <span className="text-xs text-fg-secondary">+{group.member_count - (group.member_preview?.length ?? 0)}</span>
               )}
             </div>
+            <p className="text-xs text-fg-tertiary">Includes people inherited from parent groups</p>
           </section>
 
           <section aria-labelledby={`boards-${group.id}`} className="flex flex-col gap-2">
@@ -122,7 +156,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
               <ListWell as="ul" label={`Boards in ${group.name}`}>
                 {boards.map((b) => (
                   <ListRow key={b.id} as="li" interactive>
-                    <Link to={`/boards/${b.id}`} className="flex-1 min-w-0 truncate text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{b.name}</Link>
+                    <Link to={`/boards/${b.id}`} className="flex-1 min-w-0 break-words text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-start gap-2"><span className="mt-1 text-fg-tertiary"><Glyph d={BOARD} /></span><span className="min-w-0 break-words">{b.name}</span></Link>
                     {typeof b.card_count === "number" && <span className="text-xs text-fg-tertiary whitespace-nowrap">{b.card_count} cards</span>}
                   </ListRow>
                 ))}
@@ -136,7 +170,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
               <ListWell as="ul" label={`Subgroups of ${group.name}`}>
                 {subgroups.map((s) => (
                   <ListRow key={s.id} as="li" interactive>
-                    <button type="button" onClick={() => onSelect(s.id)} className="flex-1 min-w-0 text-left break-words text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{s.name}</button>
+                    <button type="button" onClick={() => onSelect(s.id)} className={`flex-1 min-w-0 text-left break-words text-fg hover:underline [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{s.name}</button>
                   </ListRow>
                 ))}
               </ListWell>

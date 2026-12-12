@@ -165,9 +165,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         </div>
 
         <div className="flex-1 min-h-0 flex gap-4 max-lg:flex-col">
-          <section aria-label="Group tree" className="flex-1 min-w-0 min-h-[320px] flex flex-col bg-surface border border-line rounded-lg">
+          <section aria-label="Group tree" className="flex-1 min-w-0 lg:min-h-[320px] flex flex-col bg-surface border border-line rounded-lg">
             <GroupTreeHeader />
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
               {loading ? (
                 <p className="px-4 py-6 text-sm text-fg-secondary" aria-busy="true">Loading groups…</p>
               ) : rows.length === 0 && filtering ? (
@@ -183,6 +183,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
               ) : (
                 <GroupTree
                   label="Groups"
+                  filtering={filtering}
                   rows={rows}
                   selectedId={selectedId}
                   onSelect={setSelectedId}

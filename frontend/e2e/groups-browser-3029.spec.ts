@@ -84,6 +84,13 @@ for (const theme of ['light', 'dark'] as const) {
     const main = page.locator('main').last()
     const overflow = await main.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
+    // Below lg the page scrolls once: the tree has no inner scroll box of its own.
+    const treeBox = await page.getByRole('tree', { name: 'Groups' }).evaluate((el) => {
+      const box = el.parentElement as HTMLElement
+      return { overflowY: getComputedStyle(box).overflowY, fits: box.scrollHeight <= box.clientHeight + 1 }
+    })
+    expect(treeBox.overflowY).toBe('visible')
+    expect(treeBox.fits).toBe(true)
     await page.screenshot({ path: `${SHOTS}/browse-390-${theme}.png`, fullPage: true })
   })
 }

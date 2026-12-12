@@ -2336,7 +2336,7 @@ export interface Group {
   parent_name: string | null;
   member_count: number;
   /**
-   * #2487: up to the first five direct members, by join date (the home page's avatar stack).
+   * #2487: up to the first five direct members, by join date (the former Home avatar stack; no longer used by Home, kept for API compatibility).
    * Optional for older servers; empty on a navigation-only group. `member_count` is the total.
    */
   member_preview?: BoardUser[];
