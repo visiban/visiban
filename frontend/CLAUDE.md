@@ -305,6 +305,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board Settings tab bar (#1140)** — Board Settings field-list rows: type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
 - **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. On the board (#2656), a Block or Hard entry verdict suppresses the policy pill and its confirm. → `frontend/ui-conventions/controls-and-settings.md`
+- **Column stale threshold (#3056)** — Pill, popover and settings-field copy and hints. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`

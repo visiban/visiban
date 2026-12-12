@@ -42,6 +42,9 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 A done column has a locked row: cards there are never flagged stale on the board. A new column starts on the board default.
 
 - **Save thresholds** saves the board default and the edited columns together. **Discard** drops unsaved edits. Edits also stay while you move between settings sections, but closing Board settings drops them.
+- **Live hints.** Under each days field a line reads back what it will do: "Uses board default (7 days).", "Stale after 14 days. Board default is 7 days.", and at the 36500-day cap "Stale after 36500 days. If you mean never, use Never goes stale." An invalid value shows its error instead. Spaces around a number are trimmed when you leave the field.
+- **Save message.** After **Save thresholds** the status line says what changed, for example "Lead and Qualified now use 10 days. 3 custom columns kept their own."
+- **Closing with unsaved edits** asks "Discard your unsaved stale threshold changes?" first. **Cancel** or Escape keeps you in Board settings with your edits; **Discard** closes.
 - **Set all to board default** clears every column's days and never-stale switch (save to apply it).
 - **Keyboard:** Tab moves along a row; Enter or the Down arrow jumps to the next column's days field. On a phone, use the keyboard's Next key where it has one.
 - A value must be a whole number of days from 1 to 36500. An invalid value is reported under its field, and Save moves focus to the first one.

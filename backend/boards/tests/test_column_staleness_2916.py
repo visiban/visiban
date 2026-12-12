@@ -495,3 +495,17 @@ class TemplateTests(TestCase):
         client = APIClient()
         client.force_authenticate(user)
         return client
+
+
+class StalenessMessageWordingParityTests(TestCase):
+    """#3056: the client (``columnStalenessSettings.test.tsx`` table ``M``) and the server say the
+    same words. The other tests use ``st.MSG_*``, so a backend-only reword stays green there; these
+    literals go red and force the frontend table to follow."""
+
+    def test_message_literals(self):
+        self.assertEqual(st.MSG_REQUIRED, "Enter a number of days.")
+        self.assertEqual(st.MSG_ZERO, "Use 1 day or more. To turn staleness off here, choose Never goes stale.")
+        self.assertEqual(st.MSG_TOO_MANY, "At most 36500 days (100 years).")
+        self.assertEqual(st.MSG_NOT_A_NUMBER, "Enter a whole number of days, like 14.")
+        self.assertEqual(st.MSG_NEGATIVE, "Enter a whole number of days, like 14.")
+        self.assertEqual(st.MSG_PART_OF_DAY, "Whole days only.")
