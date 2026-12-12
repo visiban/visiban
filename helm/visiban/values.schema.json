@@ -179,6 +179,10 @@
               "minimum": 0,
               "description": "MALLOC_ARENA_MAX: glibc malloc arenas for the backend process (#2879). 0 = glibc's default."
             },
+            "gcFreezeAfterStartup": {
+              "type": "boolean",
+              "description": "GC_FREEZE_AFTER_STARTUP: gc.freeze() after startup (#3008). false = Python's default collector behavior."
+            },
             "analyticsMaxMovements": {
               "type": "integer",
               "minimum": 1,

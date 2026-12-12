@@ -196,6 +196,10 @@ backend:
     # arenas leave less freed memory resident between requests. 0 restores
     # glibc's own default (8 per core).
     mallocArenaMax: 2
+    # GC_FREEZE_AFTER_STARTUP (#3008, new in 1.3): gc.freeze() after startup, so
+    # full garbage collections stop walking the objects created at import. false
+    # restores Python's default collector behavior.
+    gcFreezeAfterStartup: true
     attachmentUploadRate: ""
     # Per-card caps on comments and checklist items (#2376, new in 1.3). Wired
     # to COMMENT_MAX_PER_CARD and CHECKLIST_MAX_ITEMS_PER_CARD. 0 = no limit.
