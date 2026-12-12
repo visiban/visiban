@@ -197,9 +197,9 @@ describe('AnalyticsView on the URL (#2318)', () => {
   it('writes a filter change to the URL, leaves defaults out, and keeps ?view=analytics', async () => {
     render(<Harness initial="/b?view=analytics" />)
     await screen.findByTestId('flow-wip-age')
-    await choose(/^Date range/, 'Last 30 days')
+    await choose(/, Date range$/, 'Last 30 days')
     expect(url()).toBe('/b?view=analytics&a_days=30')
-    await choose(/^Date range/, 'Last 90 days')
+    await choose(/, Date range$/, 'Last 90 days')
     expect(url()).toBe('/b?view=analytics')
   })
 
@@ -279,18 +279,18 @@ describe('Swimlanes Group lanes by and Sort on the URL (#2546)', () => {
     render(<GroupBoard initial="/b?view=analytics&a_tab=swimlanes&a_group=8&a_sort=name" />)
     await waitFor(() => expect(vi.mocked(getFlowSwimlanes)).toHaveBeenCalled())
     expect(vi.mocked(getFlowSwimlanes).mock.calls[0][2]).toBe(8)
-    expect(screen.getByRole('button', { name: /Group lanes by/ })).toHaveTextContent('Team')
+    expect(screen.getByRole('button', { name: /, Group lanes by$/ })).toHaveTextContent('Team')
     expect(screen.getByRole('button', { name: /Sort/ })).toHaveTextContent('Name')
   })
 
   it('writes a change with replace and drops the param when set back to its default', async () => {
     render(<GroupBoard initial="/b?view=analytics&a_tab=swimlanes" />)
-    await screen.findByRole('button', { name: /Group lanes by/ })
-    await choose(/Group lanes by/, 'Team')
+    await screen.findByRole('button', { name: /, Group lanes by$/ })
+    await choose(/, Group lanes by$/, 'Team')
     expect(url()).toBe('/b?view=analytics&a_tab=swimlanes&a_group=8')
     // A replace reports REPLACE; a push would report PUSH.
     expect(screen.getByTestId('nav-type')).toHaveTextContent('REPLACE')
-    await choose(/Group lanes by/, 'None')
+    await choose(/, Group lanes by$/, 'None')
     expect(url()).toBe('/b?view=analytics&a_tab=swimlanes')
     await choose(/Sort/, 'Fastest first')
     expect(url()).toBe('/b?view=analytics&a_tab=swimlanes&a_sort=fastest')

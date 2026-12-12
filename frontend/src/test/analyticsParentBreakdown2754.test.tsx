@@ -146,7 +146,7 @@ describe('Break down by parent (#2754): the control and the Parent filter', () =
     render(bar())
     const control = screen.getByTestId('breakdown-control')
     expect(within(control).queryByRole('button', { name: /parent|initiative/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Initiative/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /, Initiative$/ })).toBeNull()
   })
 
   it('offers the parent boards’ term and selects the parent breakdown', async () => {
@@ -159,7 +159,7 @@ describe('Break down by parent (#2754): the control and the Parent filter', () =
   it('lists archived parents last under Archived and filters to the one chosen', async () => {
     const onFiltersChange = vi.fn()
     render(bar({ parents: parentList(3, [2]), onFiltersChange }))
-    await userEvent.click(screen.getByRole('button', { name: /^Initiative/ }))
+    await userEvent.click(screen.getByRole('button', { name: /, Initiative$/ }))
     expect(screen.queryByRole('searchbox')).toBeNull()
     const archived = screen.getByRole('group', { name: 'Archived' })
     expect(within(archived).getByRole('menuitem', { name: 'Initiative 2 (archived)' })).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe('Break down by parent (#2754): the control and the Parent filter', () =
 
   it('searches more than five parents', async () => {
     render(bar({ parents: parentList(6) }))
-    await userEvent.click(screen.getByRole('button', { name: /^Initiative/ }))
+    await userEvent.click(screen.getByRole('button', { name: /, Initiative$/ }))
     expect(screen.getByRole('searchbox', { name: 'Search initiatives' })).toBeInTheDocument()
   })
 
@@ -179,7 +179,7 @@ describe('Break down by parent (#2754): the control and the Parent filter', () =
     expect(screen.getByTestId('analytics-parent-showing')).toHaveTextContent('Showing Billing v2·15 cards')
     await userEvent.click(screen.getByRole('button', { name: 'Clear filter: Billing v2' }))
     expect(onFiltersChange).toHaveBeenCalledWith({ ...FILTERS, parentId: null })
-    expect(screen.getByRole('button', { name: /^Initiative/ })).toHaveAttribute('title', 'Billing v2')
+    expect(screen.getByRole('button', { name: /, Initiative$/ })).toHaveAttribute('title', 'Billing v2')
   })
 
   it('names the parent in the no-match state and removes it from there', async () => {
@@ -331,7 +331,7 @@ describe('Parent filter on the page (#2754)', () => {
     renderAt('a_parent=77&a_days=30')
     await userEvent.click(await screen.findByRole('button', { name: 'Clear all filters' }))
     expect(await screen.findByTestId('flow-metrics')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('Last 90 days')
+    expect(screen.getByRole('button', { name: /, Date range$/ })).toHaveTextContent('Last 90 days')
   })
 
   it('switches to that state when the server refuses the parent', async () => {

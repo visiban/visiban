@@ -91,7 +91,7 @@ interface Props {
 export interface FilterPanelRequest {
   seq: number;
   /** "saved" (#2744): the Saved pill whose id is `rowId`, from the bar's "+N more" saved filters. */
-  target: "editor" | "active" | "saved";
+  target: "editor" | "active" | "saved" | "join";
   rowId: string;
   /** Esc closes the panel back to this element (the chip) rather than to the Filters button. */
   returnTo: HTMLElement | null;
@@ -671,6 +671,11 @@ export default function FilterPanel({
       panelRef.current?.querySelector<HTMLElement>(`[data-saved-id="${pendingFocus.rowId}"]`)?.focus();
       return;
     }
+    if (pendingFocus.target === "join") {
+      // #3050 — the "Matching any" chip lands on the pressed And/Or button of the join switch.
+      panelRef.current?.querySelector<HTMLElement>('[data-fp-join] button[aria-pressed="true"]')?.focus();
+      return;
+    }
     if (pendingFocus.target === "editor" && rowId !== "blocked") setExpanded(rowId);
     rowButton(rowId)?.focus();
   }, [pendingFocus, open, anchor]);
@@ -1091,7 +1096,7 @@ export default function FilterPanel({
               {/* #1309 — how the active filters combine; only meaningful with 2 or more. Search and lane
                   filters always narrow, so they are not counted and the copy says "filters". */}
               {cardJoinDimensionCount(filters) >= 2 && (
-                <div className="flex items-center gap-2 px-0.5 py-1">
+                <div data-fp-join="" className="flex items-center gap-2 px-0.5 py-1">
                   <span aria-hidden="true" className="text-xs text-fg-secondary">Match filters with</span>
                   <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
                 </div>

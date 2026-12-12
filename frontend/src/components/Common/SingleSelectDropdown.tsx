@@ -76,13 +76,14 @@ export interface SingleSelectDropdownProps<T extends string | number> {
   /**
    * #1444 — accessible name for the trigger when the visible text is only the
    * selected value (e.g. "Member", "7 days"). Applied as
-   * `aria-label="<ariaLabel>: <selected label>"`. Optional: callers that omit
+   * `aria-label="<selected label>, <ariaLabel>"` (#3049: the visible text comes
+   * first, WCAG 2.5.3 Label in Name; the context follows). Optional: callers that omit
    * it keep the trigger's text as its name, unchanged.
    */
   ariaLabel?: string;
   /**
-   * #1146 — appended to the `ariaLabel` name after a comma (`"Preset: Default,
-   * modified"`), so state shown by `triggerSuffix` is in the accessible name
+   * #1146 — placed after the visible text and before the `ariaLabel` context
+   * (`"Default, modified, Preset"`), so state shown by `triggerSuffix` is in the accessible name
    * too. Ignored without `ariaLabel`.
    */
   ariaLabelDetail?: string;
@@ -482,7 +483,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         title={triggerTitle}
         aria-label={
           ariaLabel !== undefined
-            ? `${ariaLabel}: ${displayLabel}${ariaLabelDetail ? `, ${ariaLabelDetail}` : ""}`
+            ? `${displayLabel}${ariaLabelDetail ? `, ${ariaLabelDetail}` : ""}, ${ariaLabel}`
             : undefined
         }
         className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${

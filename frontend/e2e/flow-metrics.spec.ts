@@ -24,7 +24,7 @@ test.describe('flow metrics dashboard', () => {
       const url = new URL(request.url())
       if (url.searchParams.get('days') === '30') requested.push(url.pathname.split('/').slice(-2, -1)[0])
     })
-    await page.getByRole('button', { name: /^Date range/ }).click()
+    await page.getByRole('button', { name: /, Date range$/ }).click()
     await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
     // Every chart comes from one `metrics/overview` request (#2426), not one request per chart, and the
     // heatmap's `analytics/` waits for its Table view (#2778).
@@ -35,13 +35,13 @@ test.describe('flow metrics dashboard', () => {
 
   test('keeps Period in the URL (replace) and restores it on reload and from a copied link (#2318)', async ({ page }) => {
     await openAnalytics(page)
-    await page.getByRole('button', { name: /^Date range/ }).click()
+    await page.getByRole('button', { name: /, Date range$/ }).click()
     await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
     await expect(page).toHaveURL(/view=analytics/)
     await expect(page).toHaveURL(/a_days=30/)
     await page.reload()
-    await expect(page.getByRole('button', { name: /^Date range/ })).toContainText('30')
-    await page.getByRole('button', { name: /^Date range/ }).click()
+    await expect(page.getByRole('button', { name: /, Date range$/ })).toContainText('30')
+    await page.getByRole('button', { name: /, Date range$/ }).click()
     await page.getByRole('menuitem', { name: 'Last 90 days' }).click()
     await expect(page).not.toHaveURL(/a_days/)
     // Replace, not push: the filter changes added no history entries, so Back leaves Analytics.
@@ -69,7 +69,7 @@ test.describe('flow metrics dashboard', () => {
     for (const [name, body] of Object.entries(emptyBodies)) {
       answerMetric(page, name, (url) => (url.searchParams.has('swimlane_id') ? body : undefined))
     }
-    await page.getByRole('button', { name: /^Swimlane/ }).click()
+    await page.getByRole('button', { name: /, Swimlane$/ }).click()
     await page.getByRole('menuitem').first().click()
     const state = page.getByTestId('flow-no-match')
     await expect(state.getByRole('heading', { name: 'No cards match these filters' })).toBeVisible()
@@ -265,7 +265,7 @@ test.describe('analytics swimlanes view (#2267)', () => {
     await expect(page.getByTestId('swimlane-row').nth(2)).toContainText('No median yet: only 4 cards finished.')
     await page.getByTestId('swimlane-row').first().getByRole('button').click()
     await expect(page.getByTestId('flow-wip-age')).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Swimlane/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /, Swimlane$/ })).toBeVisible()
   })
 
   test('has no sideways page scroll at 390px', async ({ page }) => {
@@ -357,7 +357,7 @@ test.describe('analytics refusals (#2787)', () => {
       seen.requests += 1
       return route.fulfill({ status, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: JSON.stringify({ code }) })
     })
-    await page.getByRole('button', { name: /^Date range/ }).click()
+    await page.getByRole('button', { name: /, Date range$/ }).click()
     await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
     return seen
   }
@@ -403,8 +403,8 @@ test.describe('analytics URL state (#2787)', () => {
     await openAnalytics(page, { query: `&a_swimlane=${lane.id}&a_label=${label.id}&a_by=swimlane` })
     for (const reload of [false, true]) {
       if (reload) await page.reload()
-      await expect(page.getByRole('button', { name: /^Swimlane/ })).toContainText(lane.name)
-      await expect(page.getByRole('button', { name: /^Label/ })).toContainText(label.name)
+      await expect(page.getByRole('button', { name: /, Swimlane$/ })).toContainText(lane.name)
+      await expect(page.getByRole('button', { name: /, Label$/ })).toContainText(label.name)
       await expect(page.getByRole('button', { name: 'Break down by swimlane' })).toHaveAttribute('aria-pressed', 'true')
       expect(sent.at(-1)?.get('swimlane_id')).toBe(String(lane.id))
       expect(sent.at(-1)?.get('label_id')).toBe(String(label.id))

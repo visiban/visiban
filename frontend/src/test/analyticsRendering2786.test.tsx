@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 async function pickDays(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(screen.getByRole('button', { name: /^Date range/ }))
+  await user.click(screen.getByRole('button', { name: /, Date range$/ }))
   await user.click(screen.getByRole('menuitem', { name: label }))
 }
 
@@ -152,10 +152,10 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     const user = userEvent.setup()
     render(<AnalyticsView {...wider} />)
     await screen.findByTestId('flow-empty')
-    await pick(user, /^Label/, 'Urgent')
+    await pick(user, /, Label$/, 'Urgent')
     await screen.findByTestId('flow-no-match')
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
-    await pick(user, /^Swimlane/, 'Growth')
+    await pick(user, /, Swimlane$/, 'Growth')
     const alert = await screen.findByRole('alert')
     return { user, alert }
   }
@@ -184,8 +184,8 @@ describe('what the failure line and its controls say and do (#2786)', () => {
   })
 
   it.each([
-    ['Date range', /^Date range/, 'Last 30 days'],
-    ['Group lanes by', /^Group lanes by/, 'Team'],
+    ['Date range', /, Date range$/, 'Last 30 days'],
+    ['Group lanes by', /, Group lanes by$/, 'Team'],
   ])('says a failed %s change is not on screen in the Swimlanes view', async (_, control, option) => {
     const user = userEvent.setup()
     render(<AnalyticsView {...wider} />)

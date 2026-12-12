@@ -31,14 +31,14 @@ describe('SingleSelectDropdown menu extensions (#1146)', () => {
         onChange={vi.fn()} triggerSuffix={<span>Modified</span>} labelClassName="truncate"
       />,
     )
-    const trigger = screen.getByRole('button', { name: 'Letter: Alpha, modified' })
+    const trigger = screen.getByRole('button', { name: 'Alpha, modified, Letter' })
     expect(trigger).toHaveTextContent('AlphaModified')
     expect(within(trigger).getByText('Alpha')).toHaveClass('truncate')
   })
 
   it('omits the detail when it is empty', () => {
     render(<SingleSelectDropdown label="Pick" ariaLabel="Letter" ariaLabelDetail="" options={OPTIONS} selected="a" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Letter: Alpha' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alpha, Letter' })).toBeInTheDocument()
   })
 
   it('shows a non-interactive header and runs an action without calling onChange', async () => {

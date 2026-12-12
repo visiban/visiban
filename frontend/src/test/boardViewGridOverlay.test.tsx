@@ -266,7 +266,7 @@ function makeCard(id: number, column: number, swimlane: number): Card {
 function getPicker(): HTMLElement {
   // The overlay picker lives in the View menu (#2269); open it on first use.
   if (!screen.queryByTestId('view-menu-panel')) fireEvent.click(screen.getByRole('button', { name: 'View' }))
-  return screen.queryByRole('button', { name: /^Overlay: None$/ }) ?? screen.getByRole('button', { name: 'Overlay: Card count' })
+  return screen.queryByRole('button', { name: /^None, Overlay$/ }) ?? screen.getByRole('button', { name: 'Card count, Overlay' })
 }
 
 async function selectCardCount() {
@@ -288,7 +288,7 @@ describe('BoardView — grid overlay slot (#1147)', () => {
 
   it('renders the overlay picker in the board toolbar, reading "Overlay: None" at rest', () => {
     render(<BoardView />)
-    expect(getPicker()).toHaveAccessibleName('Overlay: None')
+    expect(getPicker()).toHaveAccessibleName('None, Overlay')
   })
 
   it('offers exactly the registered overlays, None first', async () => {
@@ -347,7 +347,7 @@ describe('BoardView — grid overlay slot (#1147)', () => {
   it('restores a persisted overlay on mount', () => {
     localStorage.setItem(OVERLAY_KEY, 'card-count')
     render(<BoardView />)
-    expect(getPicker()).toHaveAccessibleName('Overlay: Card count')
+    expect(getPicker()).toHaveAccessibleName('Card count, Overlay')
     expect(screen.getByTestId('swim-20')).toHaveAttribute('data-overlay-label', 'Card count')
   })
 
@@ -355,7 +355,7 @@ describe('BoardView — grid overlay slot (#1147)', () => {
     // What a #1146 board preset naming a newer overlay would look like here.
     localStorage.setItem(OVERLAY_KEY, 'dwell-time')
     render(<BoardView />)
-    expect(getPicker()).toHaveAccessibleName('Overlay: None')
+    expect(getPicker()).toHaveAccessibleName('None, Overlay')
     expect(screen.queryByRole('group', { name: /overlay scale/ })).not.toBeInTheDocument()
   })
 

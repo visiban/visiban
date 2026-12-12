@@ -356,7 +356,7 @@ describe('superseded and waiting on-demand fetches (#2776)', () => {
     openTable()
     await screen.findByTestId('dwell-scroller')
     fireEvent.click(screen.getByRole('button', { name: 'In period' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
+    await userEvent.click(screen.getByRole('button', { name: /, Date range$/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /30 days/ }))
     await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
     expect(screen.getByText(/cards that exited in the last 90 days/)).toBeInTheDocument()
@@ -375,7 +375,7 @@ describe('Retry re-sends only the request that failed (#2809)', () => {
     await screen.findByTestId('dwell-scroller')
   }
   const pickThirtyDays = async () => {
-    await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
+    await userEvent.click(screen.getByRole('button', { name: /, Date range$/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /30 days/ }))
   }
 

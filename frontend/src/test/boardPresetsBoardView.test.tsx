@@ -244,7 +244,7 @@ function openViewMenu() {
 
 function presetTrigger(): HTMLElement {
   openViewMenu()
-  return screen.getByRole('button', { name: /^Preset(:|$)/ })
+  return screen.getByRole('button', { name: /(^|, )Preset$/ })
 }
 
 function latestPresetParam(): string | null {
@@ -259,7 +259,7 @@ async function choosePreset(user: ReturnType<typeof userEvent.setup>, name: stri
 
 async function chooseOverlay(user: ReturnType<typeof userEvent.setup>, name: string) {
   openViewMenu()
-  await user.click(screen.getByRole('button', { name: /^Overlay: / }))
+  await user.click(screen.getByRole('button', { name: /, Overlay$/ }))
   await user.click(screen.getByRole('menuitem', { name }))
 }
 
@@ -298,7 +298,7 @@ describe('BoardView — board presets (#1146)', () => {
 
     it('a link naming classic loads without error and shows the redesigned card face', () => {
       renderBoard(makeBoard({ card_density: 'standard' }), 'preset=classic')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
       const badge = screen.getAllByTitle('Due 2026-06-16')[0]
       expect(badge.textContent).toBe('Due tomorrow')
       expect(badge.textContent).not.toContain('⏱')
@@ -307,7 +307,7 @@ describe('BoardView — board presets (#1146)', () => {
 
     it('a board whose default preset is classic loads and shows the redesigned card face', () => {
       renderBoard(makeBoard({ card_density: 'standard', default_preset: 'classic' }))
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
       expect(screen.getAllByTitle('Due 2026-06-16')[0].querySelector('svg[data-testid="urgency-glyph-due-soon-flag"]')).not.toBeNull()
     })
 
@@ -456,7 +456,7 @@ describe('BoardView — board presets (#1146)', () => {
       expect(localStorage.getItem(DENSITY_KEY)).toBe('standard')
       expect(localStorage.getItem(OVERLAY_KEY)).toBe('none')
       expect(latestPresetParam()).toBe('default')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       const notice = screen.getByTestId('preset-notice')
       expect(notice).toHaveTextContent('Applied “Default”')
 
@@ -503,7 +503,7 @@ describe('BoardView — board presets (#1146)', () => {
       await choosePreset(user, 'Default')
       await chooseOverlay(user, 'Card count')
 
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default, modified')
+      expect(presetTrigger()).toHaveAccessibleName('Default, modified, Preset')
       expect(screen.getByTestId('preset-modified-tag')).toHaveTextContent('Modified')
       // The link no longer describes the board, so it is dropped.
       expect(latestPresetParam()).toBeNull()
@@ -514,7 +514,7 @@ describe('BoardView — board presets (#1146)', () => {
       await user.click(screen.getByRole('menuitem', { name: 'Reset to “Default”' }))
 
       expect(localStorage.getItem(OVERLAY_KEY)).toBe('none')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       expect(screen.queryByTestId('preset-modified-tag')).not.toBeInTheDocument()
       expect(screen.getByTestId('preset-notice')).toHaveTextContent('Reset to “Default”')
       expect(latestPresetParam()).toBe('default')
@@ -522,7 +522,7 @@ describe('BoardView — board presets (#1146)', () => {
       // Undo brings the modification back.
       await user.click(screen.getByRole('button', { name: 'Undo' }))
       expect(localStorage.getItem(OVERLAY_KEY)).toBe('card-count')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default, modified')
+      expect(presetTrigger()).toHaveAccessibleName('Default, modified, Preset')
     })
 
     it('choosing the modified preset again resets it', async () => {
@@ -586,7 +586,7 @@ describe('BoardView — board presets (#1146)', () => {
     it('own density equal to the board default preset is the member\'s, not set by the preset', () => {
       localStorage.setItem(DENSITY_KEY, 'standard')
       renderBoard(makeBoard({ default_preset: 'default' }))
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       expect(densitySource()).toBeNull()
     })
 
@@ -617,7 +617,7 @@ describe('BoardView — board presets (#1146)', () => {
     it('applies a preset through the picker path, with the Undo notice', () => {
       renderBoard()
       command({ kind: 'apply', presetId: 'default' })
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       expect(screen.getByTestId('preset-notice')).toHaveTextContent('Applied \u201cDefault\u201d')
       expect(localStorage.getItem(DENSITY_KEY)).toBe('standard')
     })
@@ -676,7 +676,7 @@ describe('BoardView — board presets (#1146)', () => {
       const view = renderBoard()
       act(() => { mockBoardContextValue = context(makeBoard({ id: 2, uid: 'boarduid0002' })) })
       view.rerender(<ToastProvider><BoardView /></ToastProvider>)
-      expect(presetTrigger()).toHaveAccessibleName(/^Preset: Classic/)
+      expect(presetTrigger()).toHaveAccessibleName(/^Classic, Preset/)
     })
   })
 
@@ -689,10 +689,10 @@ describe('BoardView — board presets (#1146)', () => {
       expect(localStorage.getItem(MARKER_KEY)).toBeNull()
       act(() => { mockBoardContextValue = context(makeBoard({ default_preset: 'classic' })) })
       view.rerender(<ToastProvider><BoardView /></ToastProvider>)
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
       view.unmount()
       renderBoard(makeBoard({ default_preset: 'classic' }))
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
     })
 
     it('an explicit choice survives a change of board default', async () => {
@@ -701,10 +701,10 @@ describe('BoardView — board presets (#1146)', () => {
       await choosePreset(user, 'Classic')
       act(() => { mockBoardContextValue = context(makeBoard({ default_preset: 'classic' })) })
       view.rerender(<ToastProvider><BoardView /></ToastProvider>)
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
       act(() => { mockBoardContextValue = context(makeBoard({ default_preset: null })) })
       view.rerender(<ToastProvider><BoardView /></ToastProvider>)
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
     })
   })
 
@@ -716,7 +716,7 @@ describe('BoardView — board presets (#1146)', () => {
       expect(latestPresetParam()).toBe('default')
       first.unmount()
       renderBoard(makeBoard(), 'preset=default')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       expect(screen.queryByTestId('preset-notice')).not.toBeInTheDocument()
     })
 
@@ -771,7 +771,7 @@ describe('BoardView — board presets (#1146)', () => {
   describe('precedence: ?preset= > member > board default', () => {
     it('a board default applies to a member with no keys, without writing any', () => {
       renderBoard(makeBoard({ default_preset: 'default' }))
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
       expect(localStorage.getItem(DENSITY_KEY)).toBeNull()
     })
 
@@ -793,7 +793,7 @@ describe('BoardView — board presets (#1146)', () => {
       unmount()
       renderBoard(makeBoard({ card_density: 'comfortable', default_preset: 'default' }))
       expect(gridHtml()).toBe(dense)
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default, modified')
+      expect(presetTrigger()).toHaveAccessibleName('Default, modified, Preset')
     })
 
     it('a ?preset= link raises the Undo notice, and Undo restores the member settings and drops the link', async () => {
@@ -816,7 +816,7 @@ describe('BoardView — board presets (#1146)', () => {
       localStorage.setItem(DENSITY_KEY, 'dense')
       localStorage.setItem(OVERLAY_KEY, 'card-count')
       renderBoard(makeBoard({ default_preset: 'default' }), 'preset=classic')
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Classic')
+      expect(presetTrigger()).toHaveAccessibleName('Classic, Preset')
       // Classic over a Standard board default pins the board's own density.
       expect(localStorage.getItem(DENSITY_KEY)).toBe('comfortable')
       expect(localStorage.getItem(OVERLAY_KEY)).toBe('none')
@@ -829,7 +829,7 @@ describe('BoardView — board presets (#1146)', () => {
       expect(localStorage.getItem(MARKER_KEY)).toBe('default')
       unmount()
       renderBoard()
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
     })
 
     it('ignores an unknown ?preset= value', () => {
@@ -846,7 +846,7 @@ describe('BoardView — board presets (#1146)', () => {
         mockBoardContextValue = context(makeBoard({ default_preset: 'default' }))
       })
       view.rerender(<ToastProvider><BoardView /></ToastProvider>)
-      expect(presetTrigger()).toHaveAccessibleName('Preset: Default')
+      expect(presetTrigger()).toHaveAccessibleName('Default, Preset')
     })
   })
 })

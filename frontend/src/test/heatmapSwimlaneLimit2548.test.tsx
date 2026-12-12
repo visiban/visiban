@@ -185,7 +185,7 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       await screen.findByTestId('dwell-swimlanes-note')
       await user.click(screen.getByRole('button', { name: 'Export CSV' }))
       expect(await screen.findByTestId('export-csv-failed')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /^Date range/ }))
+      await user.click(screen.getByRole('button', { name: /, Date range$/ }))
       await user.click(await screen.findByRole('menuitem', { name: 'Last 30 days' }))
       await vi.waitFor(() => expect(screen.queryByTestId('export-csv-failed')).toBeNull())
     })
