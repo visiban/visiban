@@ -1,0 +1,146 @@
+import { test, expect } from './fixtures/test'
+import type { Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { routeAuth } from './helpers'
+import { BOARD_LIST_ITEM, USER } from './fixtures/board'
+
+// #3034: the group Access tab (direct vs inherited roles). Mocked API: the viewer (user 1) is an
+// admin of Infrastructure, which inherits from Engineering (a group the viewer can administer) and Acme.
+
+const OWNER = { ...BOARD_LIST_ITEM.owner, id: 99 }
+const person = (id: number, name: string) => ({ id, username: name.toLowerCase().replace(/ /g, '.'), display_name: name, avatar_url: '' })
+const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+const row = (over: Record<string, unknown>) => ({ joined_at: ago(30), is_inherited: false, inherited_from: null, inherited_from_group: null, inherited_role: null, ...over })
+const ENG = { id: 10, name: 'Engineering' }
+const ACME = { id: 9, name: 'Acme Corp' }
+
+function group(id: number, name: string, parent: number | null, extra: Record<string, unknown> = {}) {
+  return {
+    id, name, parent, parent_name: null, owner: OWNER, description: '', member_preview: [], member_count: 6, board_count: 2,
+    subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true, health_status: null,
+    effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null,
+    health_status_note: null, health_review_days: null, health_review_due_at: null, shared_labels: [], allowed_priorities: [],
+    default_board_member_role: 'member', created_at: ago(90), current_user_role: 'admin', current_user_role_source: null,
+    custom_direct_count: 0, ...extra,
+  }
+}
+const GROUPS = [group(9, 'Acme Corp', null, { can_place_boards: false }), group(10, 'Engineering', 9), group(11, 'Infrastructure', 10, { custom_direct_count: 2, subgroup_count: 2 })]
+const SUBGROUPS = [group(20, 'Kubernetes clusters', 11, { custom_direct_count: 2 }), group(21, 'Observability', 11)]
+
+const MEMBERS = (viewerRole: string) => [
+  row({ id: 1, user: { ...person(USER.id, 'Test User') }, role: viewerRole }),
+  row({ id: 2, user: person(2, 'Jordan Tran'), role: 'admin', inherited_role: 'member' }),
+  row({ id: 3, user: person(3, 'Priya Desai'), role: 'viewer', inherited_role: 'member' }),
+  row({ id: null, user: person(5, 'Sam Alvarez'), role: 'member', is_inherited: true, inherited_from: 'Engineering', inherited_from_group: ENG }),
+  row({ id: null, user: person(6, 'Lee Kim'), role: 'viewer', is_inherited: true, inherited_from: 'Acme Corp', inherited_from_group: ACME }),
+]
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const REFUSAL = 'This person is an admin of Engineering, which this group inherits. A direct role here cannot be lower than admin.'
+
+async function mock(page: Page, viewerRole: string, theme: 'light' | 'dark') {
+  await routeAuth(page)
+  await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+  await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: GROUPS.length, results: GROUPS })))
+  await page.route(/\/api\/v1\/groups\/11\/$/, (r) => r.fulfill(json({ ...GROUPS[2], current_user_role: viewerRole })))
+  await page.route(/\/api\/v1\/groups\/11\/members\/$/, (r) => r.fulfill(json(MEMBERS(viewerRole))))
+  await page.route(/\/api\/v1\/groups\/11\/members\/\d+\/$/, (r) => r.fulfill(json({ detail: REFUSAL, code: 'below_inherited_admin' }, 400)))
+  await page.route(/\/api\/v1\/groups\/11\/subgroups\/$/, (r) => r.fulfill(json(SUBGROUPS)))
+  await page.route(/\/api\/v1\/groups\/11\/boards\/$/, (r) => r.fulfill(json([])))
+}
+
+async function expectTheme(page: Page, theme: 'light' | 'dark') {
+  // A dark run that silently renders light would pass axe on the wrong palette.
+  await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /(^|\s)dark(\s|$)/ : /^((?!\bdark\b).)*$/)
+}
+
+async function openAccess(page: Page, theme: 'light' | 'dark') {
+  await page.goto('/groups/11?tab=access')
+  await expectTheme(page, theme)
+  await expect(page.getByTestId('group-access-tab')).toBeVisible()
+}
+
+test('a group admin sees the Access tab', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await page.goto('/groups/11')
+  await page.getByRole('link', { name: 'Access' }).click()
+  await expect(page.getByTestId('group-access-tab')).toBeVisible()
+})
+
+test('a non-admin has no Access tab', async ({ page }) => {
+  await mock(page, 'member', 'light')
+  await page.goto('/groups/11?tab=access')
+  await expect(page.getByRole('heading', { name: 'Infrastructure', level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Access' })).toHaveCount(0)
+  await expect(page.getByTestId('group-access-tab')).toHaveCount(0)
+})
+
+test('inherited rows and direct raised or lowered rows read differently', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await openAccess(page, 'light')
+  const table = page.getByTestId('access-people-table')
+  const sam = table.getByRole('row', { name: /Sam Alvarez/ })
+  await expect(sam).toContainText('Inherited from Engineering')
+  await expect(sam.getByRole('link', { name: 'Change on Engineering' })).toBeVisible()
+  await expect(table.getByRole('row', { name: /Lee Kim/ })).toContainText('Ask an Acme Corp admin')
+  const jordan = table.getByRole('row', { name: /Jordan Tran/ })
+  await expect(jordan).toContainText('Raised here from Member')
+  await expect(jordan).toContainText('raises inherited role')
+  const priya = table.getByRole('row', { name: /Priya Desai/ })
+  await expect(priya).toContainText('Lowered here from Member')
+  await expect(priya).toContainText('lowers inherited role')
+})
+
+test('Change role shows the below-inherited-admin refusal', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await openAccess(page, 'light')
+  await page.getByRole('button', { name: 'Change role for Jordan Tran' }).click()
+  await page.getByRole('combobox', { name: 'Role for Jordan Tran' }).selectOption('viewer')
+  await expect(page.getByTestId('group-access-tab').getByRole('alert')).toHaveText(REFUSAL)
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe finds no WCAG AA violations (${theme})`, async ({ page }) => {
+    await mock(page, 'admin', theme)
+    await openAccess(page, theme)
+    await expect(page.getByTestId('access-people-table')).toContainText('Lee Kim')
+    // The Avatar's cyan and teal fills are a documented contrast exception (ui-conventions/cards.md,
+    // 'Exceptions, not rescoped'), not this page's markup; everything else on the page is scanned.
+    const results = await new AxeBuilder({ page }).exclude('[class*="bg-palette-cyan"]').exclude('[class*="bg-palette-teal"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ') + ' ' + n.html.slice(0, 160)).join(' | ')}`)).toEqual([])
+  })
+}
+
+test('phone widths: the table stacks and nothing overflows', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mock(page, 'admin', 'light')
+  await openAccess(page, 'light')
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    const table = page.getByTestId('access-people-table')
+    await expect(table.locator('tbody tr').first()).toHaveCSS('display', 'flex')
+    await expect(table.locator('thead')).toHaveCSS('position', 'absolute')
+    const main = page.locator('main').last()
+    expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    for (const b of await table.getByRole('button', { name: /^Change role/ }).all()) {
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+  }
+})
+
+// Screenshots last: run as the final Playwright pass (`--grep screenshots`).
+const SHOTS = 'test-results/3034-shots'
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [1440, 390]) {
+    test(`screenshots ${width} ${theme}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
+      await mock(page, 'admin', theme)
+      await openAccess(page, theme)
+      await expect(page.getByTestId('access-people-table')).toContainText('Lee Kim')
+      await page.screenshot({ path: `${process.cwd()}/../test-results/3034-shots/08-group-access-direct-vs-inherited-${width}-${theme}.png`, fullPage: width !== 1440 })
+    })
+  }
+}
+void SHOTS
