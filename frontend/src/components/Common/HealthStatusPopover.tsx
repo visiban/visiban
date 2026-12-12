@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -66,8 +66,6 @@ export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAt
 
 export const HEALTH_NOTE_MAX = 280;
 const NOTE_WARN = 260;
-// A source note longer than this gets a "Show more" toggle (three clamped lines of the 280-char cap, #3053).
-const SOURCE_NOTE_CLAMP_CHARS = 120;
 
 type HistoryState =
   | { status: "idle" | "loading" | "error" }
@@ -235,6 +233,23 @@ export default function HealthStatusPopover({
   const reviewCueId = `health-review-cue-${uid}`;
   const cueHintId = `health-review-hint-${uid}`;
   const [sourceNoteOpen, setSourceNoteOpen] = useState(false);
+  // #3053: the "Show more" toggle follows measured overflow, not a character
+  // count (long unbroken tokens clamp short notes; wide panels fit long ones).
+  const [sourceNoteOverflows, setSourceNoteOverflows] = useState(false);
+  const sourceNoteRef = useRef<HTMLParagraphElement>(null);
+  const sourceNoteText = health_status_source?.note ?? null;
+  useLayoutEffect(() => {
+    const el = sourceNoteRef.current;
+    if (!el) return;
+    // Expanded: nothing is clipped, so keep the last verdict (the user must be able to collapse).
+    if (sourceNoteOpen) return;
+    const measure = () => setSourceNoteOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sourceNoteText, sourceNoteOpen]);
   // The time the set line describes, for the exact time on hover (#2242).
   const attributionTime = health_status !== null
     ? (health_status_changed_at ?? null)
@@ -447,12 +462,13 @@ export default function HealthStatusPopover({
               {/* #3053: clamped to three lines; "Show more" reaches the rest on touch, where `title` does not. */}
               <p
                 className={`text-xs text-fg-secondary break-words ${sourceNoteOpen ? "" : "line-clamp-3"}`}
+                ref={sourceNoteRef}
                 title={health_status_source.note}
                 data-testid="health-source-note"
               >
                 {health_status_source.note}
               </p>
-              {health_status_source.note.length > SOURCE_NOTE_CLAMP_CHARS && (
+              {(sourceNoteOverflows || sourceNoteOpen) && (
                 <button
                   type="button"
                   aria-expanded={sourceNoteOpen}

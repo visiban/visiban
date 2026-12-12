@@ -538,3 +538,47 @@ class AdminHealthHistoryInlineTests(_Base):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Health history")
         self.assertContains(r, "on_track")
+
+    @override_settings(STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    })
+    def test_posting_the_change_form_records_exactly_one_row_per_real_change(self):
+        """The inline is read-only, so a POST with its management form must not
+        touch existing rows, and a real status change adds exactly one (#3052)."""
+        client = self.client_class()
+        client.force_login(self.staff)
+        url = f"/admin/boards/swimlane/{self.lane.pk}/change/"
+        existing = list(SwimlaneHealthChange.objects.filter(swimlane=self.lane).order_by("id").values())
+        n = len(existing)
+        self.assertEqual(n, 2)
+
+        def post(**overrides):
+            r = client.get(url)
+            self.assertEqual(r.status_code, 200)
+            data = {}
+            for name in r.context["adminform"].form.fields:
+                value = r.context["adminform"].form[name].value()
+                if value is None or value is False:
+                    continue
+                data[name] = value
+            prefix = r.context["inline_admin_formsets"][0].formset.prefix
+            data.update({
+                f"{prefix}-TOTAL_FORMS": str(n), f"{prefix}-INITIAL_FORMS": str(n),
+                f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "1000",
+            })
+            data.update(overrides)
+            resp = client.post(url, data)
+            self.assertEqual(resp.status_code, 302, getattr(resp, "context", None) and resp.context["errors"])
+
+        rows = SwimlaneHealthChange.objects.filter(swimlane=self.lane)
+        post(health_status="at_risk")
+        self.assertEqual(rows.count(), n + 1)
+        self.assertEqual(list(rows.order_by("id").values())[:n], existing)
+        newest = rows.order_by("-id").first()
+        self.assertEqual(newest.to_status, "at_risk")
+        self.assertEqual(newest.changed_by_id, self.staff.pk)
+        # An unchanged re-save records nothing.
+        n += 1  # the formset now lists the new row too
+        post(health_status="at_risk")
+        self.assertEqual(rows.count(), n)
