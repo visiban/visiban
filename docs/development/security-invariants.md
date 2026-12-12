@@ -1199,7 +1199,11 @@ invite link an administrator creates, emails or revokes writes an
 `accounts/models.py` `record_account_state_change`, `record_invite_link_created`
 and `record_invite_link_revoked`. A resubmitted `is_active` value writes no row.
 A deactivation's revocation of the account's pending site invite links is
-counted in that row's `site_invite_links_revoked`, not logged link by link.
+counted in that row's `site_invite_links_revoked`, not logged link by link. So is
+the revocation that comes with losing site admin: the `user.site_admin_revoked`
+row carries the same count on the admin API, the Django admin and
+`set_site_admin --revoke` (a demotion that comes with a deactivation leaves the
+count to the deactivation row).
 The metadata names the account by id and username and a link by id; it never
 holds a token, a token prefix or an emailed link's recipient address. Why: a
 deactivation locks someone out and an invite link lets anyone who holds it
@@ -1214,6 +1218,24 @@ token would itself be a way to redeem it.
 | MCP, WebSocket | `mcp_server/tools.py`, `accounts/ws_auth.py` | Write neither `is_active` nor an invite link |
 
 Coverage: `accounts/tests/test_privilege_audit_1129.py`.
+
+## Rule 24: A legacy personal access token is refused on every transport once the cutoff is on
+
+*Since 1.3 (#1571).* A personal access token created before 1.2 (`scopes IS
+NULL`) carries its owner's full authority. With `PAT_REFUSE_LEGACY_TOKENS` on,
+every transport that accepts a personal access token refuses it with the same
+plain `401`, not only REST; a second transport that kept honoring it would keep
+the unscoped authority the cutoff exists to end. With the setting off, REST
+marks the response `Deprecation: true`.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST | `accounts/authentication.py` `resolve_personal_access_token` (called by `PATAuthentication`) | Refuses a token with unset scopes when the setting is on, after the expiry and inactive checks; with it off, logs the use and the deprecation middleware marks the response |
+| WebSocket | `accounts/ws_auth.py` token re-check | Re-applies the refusal (`pat.scopes is None and legacy_tokens_refused()`), so a socket opened with a legacy token closes at its next re-check |
+| MCP | `mcp_server/auth.py` | Resolves the token through `resolve_personal_access_token`, so the same refusal and message apply |
+| Maintenance mode | `visiban/middleware.py` admin bypass | Resolves the token through `resolve_personal_access_token`, so a refused token cannot act as an admin during maintenance |
+
+Coverage: `accounts/tests/test_legacy_token_sunset_1571.py`.
 
 ## How to add a rule
 

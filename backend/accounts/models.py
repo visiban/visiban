@@ -1269,7 +1269,9 @@ class AdminActionLog(models.Model):
         )
 
 
-def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
+def record_access_flag_changes(
+    *, prior, target, actor=None, source, site_invite_links_revoked=None
+) -> list:
     """Append a row for each instance-wide access flag that changed on *target* (#1830).
 
     ``prior`` holds the stored ``is_site_admin`` and ``can_access_all_content``
@@ -1282,10 +1284,15 @@ def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
 
     Callers invoke this in the transaction that saves the change, so a
     rolled-back change leaves no row claiming it happened. Only the target's id
-    and username are stored.
+    and username are stored, plus, on a ``user.site_admin_revoked`` row, the
+    ``site_invite_links_revoked`` count when the caller passes one (the number
+    of pending site invite links the demotion revoked). A demotion that comes
+    with a deactivation leaves the count to the ``user.deactivated`` row, so one
+    revocation is never counted twice.
     """
     Action = AdminActionLog.Action
     rows = []
+    deactivated = bool(prior.get("is_active")) and not target.is_active
     for flag, granted, revoked in (
         ("is_site_admin", Action.USER_SITE_ADMIN_GRANTED, Action.USER_SITE_ADMIN_REVOKED),
         (
@@ -1296,12 +1303,20 @@ def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
     ):
         now = getattr(target, flag)
         if prior[flag] != now:
+            metadata = {"target_id": target.pk, "target_username": target.username}
+            if (
+                flag == "is_site_admin"
+                and not now
+                and site_invite_links_revoked is not None
+                and not deactivated
+            ):
+                metadata["site_invite_links_revoked"] = site_invite_links_revoked
             rows.append(
                 AdminActionLog.record(
                     action=granted if now else revoked,
                     source=source,
                     actor=actor,
-                    metadata={"target_id": target.pk, "target_username": target.username},
+                    metadata=metadata,
                 )
             )
     return rows

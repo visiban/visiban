@@ -154,7 +154,7 @@ and an audit log an admin can edit is not evidence of anything.
 | `user.password_disabled` | `{"target_id": 42, "target_username": "jordan"}` |
 | `card_history.purged` | `{"selector": {"card_uid": "3f9a0c1d2e4b5a69", "board_id": 42, "board_uid": "a1b2c3d4e5f60718", "since": null, "before": "2026-01-01T00:00:00+00:00", "include_live_cards": false}, "deleted_count": 12, "deleted_block_count": 2, "redacted_event_count": 30}` (written with `source` `cli` by the `purge_card_history` command; `deleted_count` counts movement records, `deleted_block_count`, added in 1.3 (#1149), block records, and `redacted_event_count`, added in 1.3 (#1816), the change-feed events redacted; the two newer keys are absent from entries written by 1.2; with the superuser named by its `--actor` option as the actor, unlike the commands above; selector keys not given are `null`; purged titles and notes are never recorded) |
 | `user.site_admin_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
-| `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan", "site_invite_links_revoked": 2}` *(1.3+; `site_invite_links_revoked`, the count of the account's pending site invite links revoked with the demotion, is present when the change came from the admin API, the Django admin or `set_site_admin --revoke`, and absent when the demotion came with a deactivation, whose `user.deactivated` entry carries it)* |
 | `user.all_content_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `user.all_content_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `user.deactivated` | `{"target_id": 42, "target_username": "jordan", "site_invite_links_revoked": 2}` *(1.3+; the count of the account's pending site invite links revoked with it)* |
@@ -266,7 +266,7 @@ opaque string rather than failing on it.
 List every unexpired personal access token created before 1.2 (no scopes recorded), across all
 users, so an administrator can ask each owner to replace theirs before
 `PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](authentication.md#legacy-tokens)).
-Read-only: an administrator cannot revoke another user's token here.
+Read-only: an administrator cannot revoke another user's token here yet (#3045); an admin UI tab for this list is tracked in #3044.
 
 Site-admin only. A personal access token needs the `admin` and `read` scopes. Anonymous requests
 get `401`; a user who is not a site admin, or a token without the `admin` scope, gets `403`.

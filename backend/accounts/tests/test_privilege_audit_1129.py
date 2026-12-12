@@ -10,11 +10,15 @@ transaction (a failed write rolls the change back), a resubmitted value writes
 nothing, and the metadata carries ids only: no email, no token, no prefix.
 """
 import smtplib
-from unittest import mock
+import threading
+from io import StringIO
+from unittest import mock, skipUnless
 
 from django.contrib import admin as django_admin
 from django.core.cache import cache
-from django.test import RequestFactory, TestCase, override_settings
+from django.core.management import call_command
+from django.db import connection, connections
+from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -323,3 +327,84 @@ class SiteInviteLinkAuditTests(_Base):
             self.client_api.delete(f"{self.LIST}999999/").status_code, status.HTTP_404_NOT_FOUND
         )
         self.assertEqual(_rows(INVITE_ACTIONS), [])
+
+
+SITE_ADMIN_REVOKED = (Action.USER_SITE_ADMIN_REVOKED,)
+
+
+class SiteAdminDemotionCountTests(_Base):
+    """A demotion's row carries how many site invite links it revoked (#1129)."""
+
+    def setUp(self):
+        super().setUp()
+        User.objects.filter(pk=self.target.pk).update(is_site_admin=True)
+        InviteLink.generate(created_by=self.target)
+        InviteLink.generate(created_by=self.target)
+
+    def _assert_row(self, source):
+        (row,) = _rows(SITE_ADMIN_REVOKED)
+        self.assertEqual(row.source, source)
+        self.assertEqual(
+            row.metadata,
+            {
+                "target_id": self.target.pk,
+                "target_username": self.target.username,
+                "site_invite_links_revoked": 2,
+            },
+        )
+        self.assertNotIn(self.target.email, str(row.metadata))
+
+    def test_patch_demotion_records_the_count(self):
+        r = self.client_api.patch(
+            f"/api/v1/admin/users/{self.target.pk}/", {"is_site_admin": False}, format="json"
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self._assert_row(AdminActionLog.Source.ADMIN_API)
+
+    def test_command_demotion_records_the_count(self):
+        call_command("set_site_admin", self.target.username, "--revoke", stdout=StringIO())
+        self._assert_row(AdminActionLog.Source.CLI)
+
+    def test_django_admin_superuser_demotion_records_the_count(self):
+        User.objects.filter(pk=self.target.pk).update(is_superuser=True)
+        root = User.objects.create_superuser(
+            username="root2_1129", email="root2_1129@example.com", password=PW
+        )
+        self.client.force_login(root)
+        self.target.refresh_from_db()
+        r = self.client.post(
+            reverse("admin:accounts_user_change", args=[self.target.pk]),
+            _form_data(self.target, is_superuser=""),
+        )
+        self.assertEqual(r.status_code, 302)
+        self._assert_row(AdminActionLog.Source.DJANGO_ADMIN)
+
+
+@skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")
+class ConcurrentInviteRevokeTests(TransactionTestCase):
+    """Two simultaneous revokes of one link log one revocation (Rule 23)."""
+
+    def test_two_concurrent_revokes_log_once(self):
+        admin = _site_admin("admin_conc_1129")
+        link, _ = InviteLink.generate(created_by=admin)
+        url = f"/api/v1/admin/invite-links/{link.pk}/"
+        barrier = threading.Barrier(2)
+        codes = []
+
+        def worker():
+            try:
+                client = APIClient()
+                client.force_authenticate(admin)
+                barrier.wait(timeout=10)
+                codes.append(client.delete(url).status_code)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        self.assertEqual(sorted(codes), [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])
+        (row,) = _rows((Action.INVITE_LINK_REVOKED,))
+        self.assertEqual(row.metadata["invite_id"], link.pk)

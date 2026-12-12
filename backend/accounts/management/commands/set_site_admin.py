@@ -45,7 +45,7 @@ class Command(BaseCommand):
                 user.is_site_admin = False
                 user.can_access_all_content = False
                 user.save(update_fields=["is_site_admin", "can_access_all_content"])
-                revoke_site_invite_links(user)
+                site_links_revoked = revoke_site_invite_links(user)
                 if prior["can_access_all_content"]:
                     from groups.views import _revoke_lapsed_admin_invite_links
 
@@ -59,7 +59,10 @@ class Command(BaseCommand):
                 # Same transaction as the change; no actor, like the other
                 # operator commands that write this log.
                 record_access_flag_changes(
-                    prior=prior, target=user, source=AdminActionLog.Source.CLI
+                    prior=prior,
+                    target=user,
+                    source=AdminActionLog.Source.CLI,
+                    site_invite_links_revoked=site_links_revoked,
                 )
             self.stdout.write(self.style.WARNING(f'Revoked site admin from "{username}"'))
         else:

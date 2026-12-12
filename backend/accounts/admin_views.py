@@ -1725,12 +1725,6 @@ class AdminUserDetailView(APIView):
                     if flag not in validated:
                         setattr(target, flag, getattr(locked, flag))
                 target.save(update_fields=update_fields)
-                record_access_flag_changes(
-                    prior=prior,
-                    target=target,
-                    actor=request.user,
-                    source=AdminActionLog.Source.ADMIN_API,
-                )
                 # Deactivating through PATCH must revoke the user's invite links
                 # exactly like the dedicated deactivate endpoint (#1510): they
                 # were refused at preview/join already, but stayed
@@ -1741,6 +1735,15 @@ class AdminUserDetailView(APIView):
                 )
                 # is_active in either direction (#1129), in this transaction.
                 record_account_state_change(
+                    prior=prior,
+                    target=target,
+                    actor=request.user,
+                    source=AdminActionLog.Source.ADMIN_API,
+                    site_invite_links_revoked=site_links_revoked,
+                )
+                # After the revocations, so a demotion's row can carry how
+                # many site invite links it revoked (#1129).
+                record_access_flag_changes(
                     prior=prior,
                     target=target,
                     actor=request.user,

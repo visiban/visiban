@@ -52,6 +52,24 @@ class _Base(TestCase):
 class LegacyTokenNoticeTests(_Base):
     """Switch off (the 1.3 default): works, logged, deprecation headers."""
 
+    def test_deprecated_endpoint_keeps_its_own_link_relation(self):
+        # set_collapsed sets Link rel="successor-version"; the notice appends.
+        from boards.models import Board, BoardMembership, Swimlane
+
+        board = Board.objects.create(name="b1571", owner=self.user)
+        BoardMembership.objects.get_or_create(
+            board=board, user=self.user, defaults={"role": BoardMembership.Role.ADMIN}
+        )
+        lane = Swimlane.objects.create(board=board, name="l1571")
+        r = self._client(self.legacy_raw).patch(
+            f"/api/v1/boards/{board.pk}/swimlanes/{lane.pk}/set_collapsed/",
+            {"is_collapsed": True},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self.assertIn('rel="successor-version"', r["Link"])
+        self.assertIn(f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"', r["Link"])
+
     def test_legacy_token_still_authenticates_with_deprecation_headers(self):
         r = self._client(self.legacy_raw).get(ME)
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)

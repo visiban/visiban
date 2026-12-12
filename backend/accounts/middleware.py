@@ -72,5 +72,9 @@ class LegacyTokenDeprecationMiddleware:
             from .authentication import LEGACY_TOKEN_DOCS_URL
 
             response["Deprecation"] = "true"
-            response["Link"] = f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"'
+            # Append: a deprecated endpoint may already carry its own Link
+            # (rel="successor-version"), which this must not overwrite.
+            link = f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"'
+            prev = response.get("Link")
+            response["Link"] = f"{prev}, {link}" if prev else link
         return response
