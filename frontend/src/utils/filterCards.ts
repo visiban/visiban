@@ -7,7 +7,7 @@ import type { CustomFieldDefinition } from "../types";
 import { isOverdue } from "./cardUrgency";
 import { isCardBlocked } from "./blockedState";
 import { matchesStageFilters, type StageFilterContext } from "./stageFilter";
-import { isNumberFilterActive, matchesNumberFilter } from "./numberFilter";
+import { hasChoiceOperator, matchesCustomFieldFilter } from "./customFieldFilter";
 import { matchesParentFilter, matchesParentLaneFilter } from "./parentFilter";
 import { activeDueDate } from "./plannedFields";
 import { matchesPlannedFilter } from "./plannedFilter";
@@ -203,7 +203,9 @@ export function unionSearchIds(
 
 /**
  * Pure client-side card filter. Applies assignee, label, priority, due-date,
- * and optional full-text search filters to a list of cards.
+ * custom-field and the other card filter dimensions, joined by
+ * `filters.cardJoin` (#1309, "and" by default), and the optional full-text
+ * search, which always narrows.
  *
  * The `searchResults` parameter integrates server-side search results:
  * - null/undefined  → no server search active; search field is ignored here
@@ -255,6 +257,85 @@ export function filterCards(
   const dimensionContext: DimensionFilterContext | undefined =
     stageContext && dimensionClock ? { definitions: stageContext.definitions, swimlanes: stageContext.swimlanes, ...dimensionClock } : undefined;
 
+  // #1309 — one predicate per ACTIVE filter dimension, built once per call.
+  // "and" (the default) needs every one to pass; "or" needs any one. An
+  // inactive dimension adds no predicate, so under "or" it can never make a
+  // card match. Search (server ids and the client-side text match) is not a
+  // dimension: it always narrows, whatever the join. Lane filters are applied
+  // elsewhere (BoardView) and also always AND.
+  const tests: Array<(card: Card) => boolean> = [];
+
+  if (filters.assigneeIds.length > 0) {
+    tests.push((card) => filters.assigneeIds.some((id) => (id === -1 ? card.assignee === null : card.assignee?.id === id)));
+  }
+  if (filters.labelIds.length > 0) {
+    tests.push((card) => filters.labelIds.every((id) => card.labels.some((l) => l.id === id)));
+  }
+  if (filters.priorities.length > 0) {
+    tests.push((card) => filters.priorities.includes(card.priority));
+  }
+  // #1149 — manual or relation block, the same union the card face shows.
+  if (filters.blockedOnly) tests.push((card) => isCardBlocked(card));
+  // #2550 — the Planned filter, on the card's own planned state.
+  if (filters.plannedFilter !== undefined) tests.push((card) => matchesPlannedFilter(card, filters.plannedFilter));
+  // #2656 — the Entry requirements facet.
+  if (filters.entryFilter !== undefined) tests.push((card) => matchesEntryFilter(card, filters.entryFilter, entryUnmetByCard));
+
+  // The Due date preset and its #2742 Custom range are one dimension (the panel
+  // keeps them mutually exclusive); both on the card's own due date.
+  if (filters.dueDate !== null || isDueRangeActive(filters.dueRange)) {
+    const dueDate = filters.dueDate;
+    tests.push((card) => {
+      if (dueDate === "none" && card.due_date !== null) return false;
+      // The one overdue rule (#2313): instance time zone, open cards only; not the
+      // browser's or the user's date.
+      if (dueDate === "overdue" && !isOverdue(activeDueDate(card), !!card.archived_at || !!doneColumnIds?.has(card.column))) return false;
+      if (dueDate === "today" && card.due_date !== todayStr) return false;
+      if (dueDate === "this_week" && (!card.due_date || card.due_date < todayStr || card.due_date >= nextWeekStr)) return false;
+      return matchesDueRange(card.due_date, filters.dueRange);
+    });
+  }
+
+  // #2367 — sub-column and track state, each its own dimension.
+  if ((filters.subColumnIds?.length ?? 0) > 0) {
+    tests.push((card) => matchesStageFilters(card, filters.subColumnIds, undefined, stageContext));
+  }
+  if ((filters.trackStates?.length ?? 0) > 0) {
+    tests.push((card) => matchesStageFilters(card, undefined, filters.trackStates, stageContext));
+  }
+
+  // #2209 — the Parent filter, on the card's own `parent` (#1104).
+  if (filters.parentFilter !== undefined) tests.push((card) => matchesParentFilter(card, filters.parentFilter));
+  // #2370 — the Parent lane filter, on the same `parent`.
+  if (filters.parentLaneFilter !== undefined) tests.push((card) => matchesParentLaneFilter(card, filters.parentLaneFilter));
+
+  // #371 — each active custom field is its own dimension. A card with no
+  // CustomFieldValue row for a field never matches a specific-value filter on
+  // it, only the "is empty" / "is none of" / "has none of" operators (#1847,
+  // utils/customFieldFilter.ts). Exception (#1848): a checkbox field treats a
+  // missing row as "false", since unchecking deletes the row.
+  for (const [idStr, cf] of Object.entries(filters.customFields)) {
+    if (!isCustomFieldFilterActive(cf)) continue;
+    const fieldId = Number(idStr);
+    const isCheckbox = checkboxFieldIds.has(fieldId);
+    tests.push((card) => {
+      let cardValue = card.custom_field_values.find((v) => v.field_definition === fieldId)?.value;
+      // #1848 — a checkbox row is only stored when set and clearing deletes it
+      // (CustomFieldValue docstring), so a missing row means unchecked: it must
+      // match a "No" ("false") filter rather than nothing.
+      if (cardValue === undefined && cf.kind === "choice" && isCheckbox) cardValue = "false";
+      // #2653 — a dimension's Resolution (OR-ed with the exact choices),
+      // Unassigned and Stale filters ride on the legacy "is any of" entry.
+      if (cf.kind === "choice" && !hasChoiceOperator(cf) && isDimensionFilterActive(cf)) {
+        const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
+        return matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext);
+      }
+      return matchesCustomFieldFilter(cf, cardValue, todayStr);
+    });
+  }
+
+  const matchAny = filters.cardJoin === "or";
+
   return cards
     .filter((card) => {
       // Server-side search intersection
@@ -270,102 +351,8 @@ export function filterCards(
         }
       }
 
-      if (filters.assigneeIds.length > 0) {
-        const matches = filters.assigneeIds.some((id) =>
-          id === -1 ? card.assignee === null : card.assignee?.id === id
-        );
-        if (!matches) return false;
-      }
-
-      if (filters.labelIds.length > 0 && !filters.labelIds.every((id) => card.labels.some((l) => l.id === id))) {
-        return false;
-      }
-
-      if (filters.priorities.length > 0 && !filters.priorities.includes(card.priority)) {
-        return false;
-      }
-
-      // #1149 — manual or relation block, the same union the card face shows.
-      if (filters.blockedOnly && !isCardBlocked(card)) return false;
-      // #2550 — the Planned filter, on the card's own planned state.
-      if (!matchesPlannedFilter(card, filters.plannedFilter)) return false;
-      // #2656 — the Entry requirements facet.
-      if (!matchesEntryFilter(card, filters.entryFilter, entryUnmetByCard)) return false;
-
-      if (filters.dueDate !== null) {
-        if (filters.dueDate === "none" && card.due_date !== null) return false;
-        if (filters.dueDate === "overdue") {
-          // The one overdue rule (#2313): instance time zone, open cards only; not the
-          // browser's or the user's date.
-          if (!isOverdue(activeDueDate(card), !!card.archived_at || !!doneColumnIds?.has(card.column))) return false;
-        }
-        if (filters.dueDate === "today") {
-          if (card.due_date !== todayStr) return false;
-        }
-        if (filters.dueDate === "this_week") {
-          if (!card.due_date || card.due_date < todayStr || card.due_date >= nextWeekStr) return false;
-        }
-      }
-
-      // #2742 — the Custom range, on the card's own due date like Today / This week.
-      if (!matchesDueRange(card.due_date, filters.dueRange)) return false;
-
-      // #2367 — sub-column and track state, AND-combined like every other dimension.
-      if (!matchesStageFilters(card, filters.subColumnIds, filters.trackStates, stageContext)) return false;
-
-      // #2209 — the Parent filter, on the card's own `parent` (#1104).
-      if (!matchesParentFilter(card, filters.parentFilter)) return false;
-      // #2370 — the Parent lane filter, on the same `parent`.
-      if (!matchesParentLaneFilter(card, filters.parentLaneFilter)) return false;
-
-      // #371 — custom field filters, AND-combined with everything above like
-      // every other dimension. Equality-only for date; number (#2357) also
-      // has between / is empty / has a value, compared with Number() (never
-      // lexicographically) in matchesNumberFilter. A card with no
-      // CustomFieldValue row for a filtered field never matches a specific-value
-      // or numeric filter on that field — only number's "is empty" — matching every other
-      // "no value = doesn't match a specific-value filter" dimension above.
-      // Exception (#1848): a checkbox field treats a missing row as "false",
-      // since unchecking deletes the row.
-      for (const [idStr, cf] of Object.entries(filters.customFields)) {
-        if (cf.kind === "text" && cf.query === "") continue;
-        if (cf.kind === "number" && !isNumberFilterActive(cf)) continue;
-        if (cf.kind === "date" && cf.equals === "") continue;
-        if (cf.kind === "multi_choice" && cf.values.length === 0) continue;
-        if (cf.kind === "choice" && cf.values.length === 0 && !isDimensionFilterActive(cf)) continue;
-
-        const fieldId = Number(idStr);
-        let cardValue = card.custom_field_values.find((v) => v.field_definition === fieldId)?.value;
-        // #1848 — a checkbox row is only stored when set and clearing deletes it
-        // (CustomFieldValue docstring), so a missing row means unchecked: it must
-        // match a "No" ("false") filter rather than nothing.
-        if (cardValue === undefined && cf.kind === "choice" && checkboxFieldIds.has(fieldId)) {
-          cardValue = "false";
-        }
-
-        if (cf.kind === "text") {
-          if (!cardValue || !cardValue.toLowerCase().includes(cf.query.toLowerCase())) return false;
-        } else if (cf.kind === "number") {
-          if (!matchesNumberFilter(cf, cardValue)) return false;
-        } else if (cf.kind === "date") {
-          if (cardValue !== cf.equals) return false;
-        } else if (cf.kind === "choice") {
-          const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
-          // #2653 — a dimension's Resolution (OR-ed with the exact choices),
-          // Unassigned and Stale filters; see matchesDimensionFilter.
-          if (isDimensionFilterActive(cf)) {
-            if (!matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext)) return false;
-          } else if (!exactMatch) return false;
-        } else if (cf.kind === "multi_choice") {
-          // #1391 — exact membership in the parsed array, never a substring
-          // test on the JSON text ("web" must not match "webhooks"). OR within
-          // the field; an empty or unparseable value matches nothing.
-          const entries = parseMultiSelect(cardValue);
-          if (!cf.values.some((v) => entries.includes(v))) return false;
-        }
-      }
-
-      return true;
+      if (tests.length === 0) return true;
+      return matchAny ? tests.some((t) => t(card)) : tests.every((t) => t(card));
     })
     .map((c) => c.id);
 }

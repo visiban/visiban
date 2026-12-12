@@ -278,12 +278,15 @@ export function applyValueHit(filters: FilterState, hit: ValueHit): FilterState 
     const prev = filters.customFields[id];
     let next: CustomFieldFilterValue;
     if (hit.fieldType === "multi_select") {
-      const values = prev?.kind === "multi_choice" ? prev.values : [];
+      // #1847 — adding a value is "has any of"; an entry under another operator starts over.
+      const values = prev?.kind === "multi_choice" && (prev.op ?? "any") === "any" ? prev.values : [];
       next = { kind: "multi_choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
     } else if (hit.fieldType === "dropdown" || hit.fieldType === "checkbox") {
-      const values = prev?.kind === "choice" ? prev.values : [];
-      // #2653 — keep a dimension field's Resolution / Unassigned / Stale keys.
-      next = { ...(prev?.kind === "choice" ? prev : {}), kind: "choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
+      const legacy = prev?.kind === "choice" && (prev.op ?? "in") === "in";
+      const values = legacy ? prev.values : [];
+      // #2653 — keep a dimension field's Resolution / Unassigned / Stale keys;
+      // #1847 — an entry under another operator starts over as "is any of".
+      next = { ...(legacy ? prev : {}), kind: "choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
     } else if (hit.fieldType === "number") {
       next = { kind: "number", equals: hit.raw };
     } else if (hit.fieldType === "date") {

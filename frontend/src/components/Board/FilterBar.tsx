@@ -39,9 +39,12 @@ import {
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
 import { isNumberFilterActive, numberFilterDisplay, type NumberFilterValue } from "../../utils/numberFilter";
+import type { ChoiceFilterOpKeys, DateFilterValue, MultiFilterValue, TextFilterValue } from "../../utils/customFieldFilter";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
-// FilterState.customFields. Date is equality-only. Number (#2357) adds
+// FilterState.customFields. #1847 — date, text/URL, dropdown/checkbox and
+// multi-select entries carry an optional operator too (utils/customFieldFilter.ts,
+// same absent-op-is-legacy rule). Number (#2357) adds
 // between / is empty / has a value on top of equals — see
 // utils/numberFilter.ts for the shape and the `equals: ""` constraint that
 // keeps older SPAs from misreading a range entry. Matching is client-side and
@@ -55,13 +58,13 @@ import { isNumberFilterActive, numberFilterDisplay, type NumberFilterValue } fro
 // string. Same OR-within-the-field semantics as "choice": a card matches when
 // it holds any of the picked entries.
 export type CustomFieldFilterValue =
-  | { kind: "text"; query: string }
+  | TextFilterValue
   | NumberFilterValue
-  | { kind: "date"; equals: string }
+  | DateFilterValue
   // #2653 — a dimension field's Resolution / Unassigned / Stale filters ride on
   // its choice entry (DimensionFilterKeys), optional so every older entry loads.
-  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys)
-  | { kind: "multi_choice"; values: string[] };
+  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys & ChoiceFilterOpKeys)
+  | MultiFilterValue;
 
 // eslint-disable-next-line react-refresh/only-export-components -- re-export keeps the existing import path
 export { isCustomFieldFilterActive };
@@ -128,6 +131,14 @@ export interface FilterState {
    * from EMPTY_FILTER, like `plannedFilter`; the panel keeps it and a `dueDate` preset mutually exclusive.
    */
   dueRange?: DueRange;
+  /**
+   * #1309 — how the card filter dimensions combine: "and" (every active filter
+   * must match; also what absent means) or "or" (any one). Search and lane
+   * filters always AND. Optional and absent from EMPTY_FILTER, so Clear all
+   * drops it; normalizeFiltersForSave drops "and" so an and-filter saves as one
+   * from before the switch.
+   */
+  cardJoin?: "and" | "or";
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion

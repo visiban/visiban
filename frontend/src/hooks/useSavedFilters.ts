@@ -9,7 +9,7 @@ import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter"
 import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentFilter";
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
 import { sanitizeEntryFilter } from "../utils/entryFilter";
-import { normalizeFiltersForSave } from "../utils/numberFilter";
+import { normalizeFiltersForSave } from "../utils/customFieldFilter";
 
 export { normalizeFiltersForSave };
 import {
@@ -105,6 +105,8 @@ export function useSavedFilters(boardId: number) {
     // #2742 — absent in a filter saved before the Custom range existed.
     const dueRange = sanitizeDueRange(s["dueRange"]);
     return {
+      // #1309 — absent (and "and") in a filter saved before the switch existed.
+      ...(s["cardJoin"] === "or" ? { cardJoin: "or" as const } : {}),
       search: typeof s["search"] === "string" ? s["search"] : EMPTY_FILTER.search,
       assigneeIds: Array.isArray(s["assigneeIds"])
         ? (s["assigneeIds"] as number[])

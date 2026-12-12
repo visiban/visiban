@@ -31,8 +31,8 @@ import { filterCards } from "../../utils/filterCards";
 import { applyValueHit, matchRange, searchFields, valueHitKey, type BuiltinFacetOptions, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
-import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
-import { numberFilterDisplay } from "../../utils/numberFilter";
+import { isDimensionFilterActive } from "../../utils/dimensionFilter";
+import { customFieldFilterText } from "../../utils/customFieldFilter";
 import { makeLaneValueFormatter } from "./filterChips";
 import { resolveCardSections } from "./cardSections";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
@@ -472,11 +472,9 @@ export default function FilterPanel({
     rows.push({
       id: `cf:${def.id}`,
       label: def.name,
-      value: active
-        ? v.kind === "choice" && isDimensionFilterActive(v) ? dimensionFilterSummary(v) // #2653
-        : v.kind === "choice" || v.kind === "multi_choice" ? (def.field_type === "checkbox" ? v.values.map((x) => (x === "true" ? "Yes" : "No")) : v.values).join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat)
-        : null,
-      parts: active && (v.kind === "choice" || v.kind === "multi_choice") && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
+      // #1850 — the same formatter as the chip; "+N" parts only for a legacy any-of list.
+      value: active ? customFieldFilterText(def, v, userDateFormat) : null,
+      parts: active && (v.kind === "choice" || v.kind === "multi_choice") && v.op === undefined && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
     });
   }
 
