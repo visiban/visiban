@@ -1,6 +1,6 @@
 """Changing a group's ``parent`` through PATCH/PUT /api/v1/groups/{id}/ (#1657).
 
-Pins the rules in ``GroupSerializer._check_parent_change``: who may change a
+Pins the rules in ``groups.serializers.check_parent_change``: who may change a
 group's parent, admin on the new parent, no self or subgroup as parent, and the
 ``_GROUP_TRAVERSAL_MAX_DEPTH`` bound on the resulting tree.
 """
