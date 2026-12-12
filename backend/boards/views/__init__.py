@@ -23,6 +23,7 @@ from .notifications import (  # noqa: F401
     NotificationMarkReadView,
     NotificationUnreadCountView,
 )
+from .reassignment import NeedsReassignmentAssignView, NeedsReassignmentListView  # noqa: F401
 from .templates import BoardTemplateListView  # noqa: F401
 from .samples import SampleBoardListView, SampleBoardDetailView  # noqa: F401
 from .share import ShareBoardView, ShareLinkThrottle  # noqa: F401

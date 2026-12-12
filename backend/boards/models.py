@@ -2357,6 +2357,13 @@ class Notification(models.Model):
         # it is the one action type that is emailed regardless of the
         # recipient's email opt-in (notifications_email.MANDATORY_EMAIL_ACTIONS).
         WEBHOOK_DISABLED = "webhook_disabled", "webhook disabled"
+        # Added in 1.3 (#3033). State-only like the others (migration 0168).
+        # One row per (board admin, board), card=None, upserted in place by
+        # notify_needs_reassignment while the board's queue is non-empty and
+        # deleted when it empties or the recipient stops being admin. The verb
+        # carries a count only, never card titles: the inbox filters rows on
+        # board access, not on the admin role this notice is scoped to.
+        NEEDS_REASSIGNMENT = "needs_reassignment", "needs reassignment"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
