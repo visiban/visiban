@@ -31,7 +31,7 @@ async function mock(page: Page) {
   const json = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, json({ count: BOARDS.length, results: BOARDS }))
-  await page.route(/\/api\/v1\/groups\/(\?starred=true)?$/, json({ count: GROUPS.length, results: GROUPS }))
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, json({ count: GROUPS.length, results: GROUPS }))
   await page.route('**/api/v1/boards/flows/', json({ links: LINKS }))
 }
 

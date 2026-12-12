@@ -36,7 +36,7 @@ vi.mock('../api/boards', () => ({
 }))
 
 vi.mock('../api/groups', () => ({
-  listGroups: vi.fn(),
+  listAllGroups: vi.fn(),
   createGroup: vi.fn(),
 }))
 
@@ -52,13 +52,13 @@ vi.mock('../api/auth', () => ({
 }))
 
 import { listBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'
-import { listGroups, createGroup } from '../api/groups'
+import { listAllGroups, createGroup } from '../api/groups'
 import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
 import { flagsWrapper } from './instanceFlagsWrapper'
 
 const mockListBoards = listBoards as ReturnType<typeof vi.fn>
-const mockListGroups = listGroups as ReturnType<typeof vi.fn>
+const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockDeleteBoard = deleteBoard as ReturnType<typeof vi.fn>
 const mockCreateBoard = createBoard as ReturnType<typeof vi.fn>
 const mockImportBoard = importBoard as ReturnType<typeof vi.fn>
@@ -147,7 +147,7 @@ describe('Dashboard', () => {
   })
 
   it.each([
-    ['listGroups rejects, boards ok (empty)', false],
+    ['listAllGroups rejects, boards ok (empty)', false],
     ['listBoards rejects, groups ok (empty)', true],
   ])('partial failure (%s): error + Retry show and no empty state masquerades as no data', async (_label, boardsFail) => {
     if (boardsFail) {

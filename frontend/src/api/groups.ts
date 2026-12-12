@@ -2,8 +2,25 @@ import client from "./client";
 import { safeJoinToken } from "./joinToken";
 import type { HealthHistory, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
 
+/** First page only (50 groups). Use `listAllGroups` wherever the full set matters (#3029). */
 export const listGroups = () =>
   client.get<{ results: Group[] }>("/api/v1/groups/").then((r) => r.data.results);
+
+/**
+ * Every group the caller can see, walking all pages at the 200 maximum (#3029).
+ * `listGroups` reads one page of 50, so the drawer, the move picker and the
+ * Groups page silently dropped every group after the 50th and drew a truncated
+ * subgroup as a root. Same paged walk as `listAllBoards` (#2643).
+ */
+export const listAllGroups = async () => {
+  const groups: Group[] = [];
+  for (let offset = 0; ; ) {
+    const { data } = await client.get<{ count: number; results: Group[] }>("/api/v1/groups/", { params: { offset, page_size: 200 } });
+    groups.push(...data.results);
+    offset += data.results.length;
+    if (data.results.length === 0 || offset >= (data.count ?? offset)) return groups;
+  }
+};
 
 export const createGroup = (data: { name: string; description?: string; parent?: number | null }) =>
   client.post<Group>("/api/v1/groups/", data).then((r) => r.data);

@@ -11,7 +11,7 @@ vi.mock('../api/client', () => ({
 
 import client from '../api/client'
 import {
-  listGroups, createGroup, getGroup, updateGroup, deleteGroup,
+  listGroups, listAllGroups, createGroup, getGroup, updateGroup, deleteGroup,
   getGroupMembers, removeGroupMember, updateGroupMemberRole,
   getSubgroups, getGroupBoards, getGroupDescendantBoards, getGroupDescendantBoardsPaged, createGroupBoard,
   listInviteLinks, createInviteLink, revokeInviteLink,
@@ -35,6 +35,24 @@ describe('groups API', () => {
     const result = await listGroups()
     expect(mockClient.get).toHaveBeenCalledWith('/api/v1/groups/')
     expect(result).toEqual([])
+  })
+
+  // #3029: one page was 50 groups; the drawer and pickers dropped the rest.
+  it('listAllGroups walks every page at the 200 maximum', async () => {
+    const page1 = Array.from({ length: 200 }, (_, i) => ({ id: i + 1 }))
+    mockClient.get
+      .mockResolvedValueOnce({ data: { count: 201, results: page1 } })
+      .mockResolvedValueOnce({ data: { count: 201, results: [{ id: 201 }] } })
+    const result = await listAllGroups()
+    expect(result).toHaveLength(201)
+    expect(mockClient.get).toHaveBeenNthCalledWith(1, '/api/v1/groups/', { params: { offset: 0, page_size: 200 } })
+    expect(mockClient.get).toHaveBeenNthCalledWith(2, '/api/v1/groups/', { params: { offset: 200, page_size: 200 } })
+  })
+
+  it('listAllGroups stops on an empty page even if count claims more', async () => {
+    mockClient.get.mockResolvedValueOnce({ data: { count: 5, results: [] } })
+    expect(await listAllGroups()).toEqual([])
+    expect(mockClient.get).toHaveBeenCalledTimes(1)
   })
 
   it('createGroup posts group data', async () => {

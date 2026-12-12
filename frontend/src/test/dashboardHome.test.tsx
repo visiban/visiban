@@ -24,17 +24,17 @@ vi.mock('../api/boards', () => ({
   unstarBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('../api/groups', () => ({ listGroups: vi.fn() }))
+vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
 vi.mock('../api/notifications', () => ({
   getUnreadCount: vi.fn().mockResolvedValue(0), listNotifications: vi.fn().mockResolvedValue([]), markAllRead: vi.fn(), markRead: vi.fn(),
 }))
 vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0') }))
 
 import { listBoards, starBoard, unstarBoard } from '../api/boards'
-import { listGroups } from '../api/groups'
+import { listAllGroups } from '../api/groups'
 
 const mockListBoards = listBoards as ReturnType<typeof vi.fn>
-const mockListGroups = listGroups as ReturnType<typeof vi.fn>
+const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockStar = starBoard as ReturnType<typeof vi.fn>
 const mockUnstar = unstarBoard as ReturnType<typeof vi.fn>
 

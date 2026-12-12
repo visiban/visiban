@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate } from "react-router-dom";
 import { listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
-import { listGroups } from "../api/groups";
+import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
 import OverflowMenu from "../components/Layout/OverflowMenu";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
@@ -178,7 +178,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       .then((b) => { if (isCurrent()) setBoards(b); })
       .catch(() => fail("Failed to load boards."))
       .finally(() => { if (isCurrent()) setLoadingBoards(false); });
-    const groupsRound = listGroups()
+    const groupsRound = listAllGroups()
       .then((g) => { if (isCurrent()) setGroups(g); })
       .catch(() => fail("Failed to load groups."))
       .finally(() => { if (isCurrent()) setLoadingGroups(false); });

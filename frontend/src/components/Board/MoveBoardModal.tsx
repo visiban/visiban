@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import axios from "axios";
-import { listGroups } from "../../api/groups";
+import { listAllGroups } from "../../api/groups";
 import { moveBoardToGroup } from "../../api/boards";
 import { buildGroupTree } from "../../utils/groupTree";
 import type { Board, Group } from "../../types";
@@ -104,7 +104,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 
   useEffect(() => {
     setLoadError(false);
-    listGroups()
+    listAllGroups()
       .then(setGroups)
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));

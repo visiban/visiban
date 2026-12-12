@@ -4,7 +4,7 @@ import CreateBoardModal from '../components/Board/CreateBoardModal'
 import { isImeComposing } from '../utils/imeComposition'
 
 vi.mock('../api/boards', () => ({
-  listGroups: vi.fn().mockResolvedValue([]),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   listBoardTemplates: vi.fn().mockResolvedValue([
     {
       id: '1', name: 'Simple Kanban', slug: 'simple_kanban', description: '', icon: 'columns',

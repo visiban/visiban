@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import type { Board, BoardFlowLink, Group, User } from "../types";
-import { listGroups } from "../api/groups";
+import { listAllGroups } from "../api/groups";
 import { listAllBoards, listBoardFlows, listStarredBoards } from "../api/boards";
 import { useRecentBoardsPref } from "./useRecentBoardsPref";
 import type { ShellNavData } from "../contexts/ShellNavContext";
@@ -35,7 +35,7 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   useEffect(() => {
     // Every page: the flow index drops pairs whose ends are missing from this
     // list, so page one alone would hide toggles for a viewer with >50 boards (#2643).
-    Promise.all([listGroups(), listAllBoards()])
+    Promise.all([listAllGroups(), listAllBoards()])
       .then(([g, b]) => {
         setGroups(g);
         setBoards(b);
@@ -122,7 +122,7 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
     const missing = [...named].filter((id) => !known.has(id) && !askedBoardIds.current.has(id));
     if (missing.length === 0) return;
     for (const id of missing) askedBoardIds.current.add(id);
-    Promise.all([listGroups(), listAllBoards()])
+    Promise.all([listAllGroups(), listAllBoards()])
       .then(([g, b]) => {
         setGroups((prev) => [...prev, ...g.filter((x) => !prev.some((p) => p.id === x.id))]);
         setBoards((prev) => [...prev, ...b.filter((x) => missing.includes(x.id) && !prev.some((p) => p.id === x.id))]);
