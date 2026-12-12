@@ -1528,8 +1528,8 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
     Context: ``visible_group_ids`` (the ids the viewer may see or navigate)
     and ``group_names`` (``{id: name}`` for those ids). A missing
     ``visible_group_ids`` resolves every group as not visible (absent-input
-    guard, #1075), never as visible. ``viewer_id`` decides ``can_undo``; a
-    missing viewer can undo nothing.
+    guard, #1075), never as visible. ``undo_deadline`` is non-null only for
+    the move's own actor (``viewer_id``); a missing viewer can undo nothing.
     """
 
     id = serializers.IntegerField()

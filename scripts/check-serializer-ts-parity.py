@@ -361,6 +361,7 @@ COMPONENT_MAP = {
     "ExternalRef": "CardExternalRef",
     "Group": "Group",
     "GroupBrief": "GroupBrief",
+    "GroupHistoryEntry": "GroupHistoryEntry",
     "GroupInviteLink": "GroupInviteLink",
     "GroupLabel": "GroupLabel",
     "GroupMembership": "GroupMembership",

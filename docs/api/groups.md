@@ -279,9 +279,9 @@ A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the
 
 ### `POST /api/v1/groups/{id}/history/{entry_id}/undo/`
 
-*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row; being the group's latest move, it can itself be undone by the same person within its own window. When the move unassigned cards (`card_assignment: "unassign"`), each card that is still unassigned and not archived, and whose previous assignee is assignable on its board again, is reassigned to them as an ordinary card update: a `card.updated` event, an activity row and the assignee's notification. No request body.
+*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row; being the group's latest move, it can itself be undone by the same person within its own window. When the move unassigned cards (`card_assignment: "unassign"`), each card that is still unassigned and not archived, and whose previous assignee is assignable on its board again, is reassigned to them as an ordinary card update: a `card.updated` event, a webhook and an activity row, but no "You were assigned" notification. Nothing writes the unassignment records yet, so until the move confirmation ships an undo restores no cards. No request body.
 
-**Response `201 Created`:** the new History row, in the shape above (its `undoes` is `entry_id`).
+**Response `201 Created`:** the new History row, in the shape above (its `undoes` is `entry_id`). When the undone move unassigned cards, `cards_affected` is the number restored; cards skipped by a re-check are not counted. Undoing an undo moves the group back and does not unassign cards the first undo restored.
 
 | Status | `code` | When |
 |---|---|---|

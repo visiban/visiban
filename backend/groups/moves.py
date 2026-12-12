@@ -210,8 +210,7 @@ def _restore_unassigned_cards(entry, actor):
     archived it since), only to a previous assignee who is assignable on that
     board again after the undo, and only where the actor may assign there. The
     write goes through ``card_services.update_card``, so it bumps ``version``
-    and ``updated_at``, records the activity row, notifies the restored
-    assignee and broadcasts ``card.updated`` on commit, exactly as a manual
+    and ``updated_at``, records the activity row and broadcasts ``card.updated`` on commit, exactly as a manual
     reassignment does. Links the move revoked are never restored.
 
     Lock order: the caller holds the group chain. Then every board row
@@ -268,6 +267,9 @@ def _restore_unassigned_cards(entry, actor):
                 submitted={"assignee_id": previous_assignee_id},
                 apply=apply,
                 render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
+                # A restore can touch many cards; like the unassignment it
+                # undoes, it sends no per-card notification.
+                notify_assignee=False,
             )
         except CardServiceError:
             # The actor may no longer assign on this board, or the card went;
@@ -369,7 +371,8 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             undoes=undo_of,
         )
         if undo_of is not None and undo_of.card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN:
-            _restore_unassigned_cards(undo_of, actor)
+            restored = _restore_unassigned_cards(undo_of, actor)
+            GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=restored)
 
         send_after_commit(
             group_moved,

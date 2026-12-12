@@ -926,7 +926,8 @@ class GroupHistoryEntry(models.Model):
 class GroupMoveUnassignment(models.Model):
     """A card a move unassigned ("Unassign now"), kept so undo can restore it (#3032).
 
-    Internal: never serialized, never exported.
+    Internal: never serialized, never exported. Rows are written by the move
+    confirmation flow; until it ships, undo restores nothing.
     """
 
     entry = models.ForeignKey(GroupHistoryEntry, on_delete=models.CASCADE, related_name="unassignments")

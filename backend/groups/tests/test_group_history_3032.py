@@ -327,11 +327,32 @@ class UndoTests(_Tree, TestCase):
             (activity.from_value, activity.to_value, activity.actor_id),
             ("Unassigned", self.member.username, self.mover.pk),
         )
-        self.assertTrue(Notification.objects.filter(recipient=self.member, card=card).exists())
+        # A restore never notifies per card, as the unassignment it undoes did not.
+        self.assertFalse(Notification.objects.filter(recipient=self.member, card=card).exists())
         hooks_fired.assert_any_call("card.updated", card.pk, card.board_id, self.mover.pk)
         self.assertEqual(
             [c.args[2]["id"] for c in sent.call_args_list if c.args[1] == "card.updated"], [card.pk],
         )
+
+    def test_cards_affected_counts_only_the_cards_restored(self):
+        restored, skipped = self._unassigned_by_the_move("restored", "skipped")
+        Card.objects.filter(pk=skipped.pk).update(archived_at=timezone.now())
+        r = self.undo(self.entry)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data["cards_affected"], 1)
+        self.assertEqual(GroupHistoryEntry.objects.get(undoes=self.entry).cards_affected, 1)
+        restored.refresh_from_db()
+        self.assertEqual(restored.assignee_id, self.member.pk)
+
+    def test_undoing_an_undo_does_not_unassign_the_cards_the_first_undo_restored(self):
+        (card,) = self._unassigned_by_the_move("kept")
+        self.assertEqual(self.undo(self.entry).status_code, 201)
+        undo_row = GroupHistoryEntry.objects.get(undoes=self.entry)
+        r = self.undo(undo_row)
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIsNone(r.data["cards_affected"])
+        card.refresh_from_db()
+        self.assertEqual(card.assignee_id, self.member.pk)
 
     def test_restore_is_skipped_where_the_actor_cannot_assign(self):
         (card,) = self._unassigned_by_the_move("refused")
