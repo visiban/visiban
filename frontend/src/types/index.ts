@@ -6,6 +6,26 @@
  * For the full authenticated-user profile shape (notification prefs, UI prefs, etc.)
  * see the User interface below — that shape is returned exclusively by /api/auth/me/.
  */
+/**
+ * One row of the board change feed (`GET /boards/{id}/events/`, `BoardEventSerializer`, #1114).
+ * This is the DB row, NOT the live WebSocket frame: that is `BoardEvent` in
+ * `hooks/useBoardSocket.ts` (`{event, data, event_id?}`). The two carry the same
+ * `event`/`data`, but the frame has no row id, actor or timestamp. Drift-checked
+ * against the serializer in `test_ts_serializer_drift.py` (#1315).
+ */
+export interface BoardFeedRow {
+  id: number;
+  // Board-channel event name (e.g. "card.bulk_updated"); the set is open-ended,
+  // so it is not a union here.
+  event: string;
+  data: Record<string, unknown>;
+  actor_id: number | null;
+  actor: BoardUser | null;
+  created_at: string;
+  // Set only on a row whose card content `purge_card_history` replaced with nulls (#1816).
+  redacted_at: string | null;
+}
+
 export interface BoardUser {
   id: number;
   username: string;
