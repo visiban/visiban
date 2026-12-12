@@ -189,6 +189,8 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             // Phones show only the last crumb, so its star and health controls always fit
             // beside it and the name, not the controls, gives way (#2333). No clip on the nav:
             // it would cut the focus rings off every crumb control.
+            // On a coarse pointer the short Home crumb never shrinks (its min-w-11 floor would
+            // otherwise run under the next crumb); the longer group and board crumbs truncate (#3043).
             const body = item.render ? (
               item.render
             ) : item.href && !isLast ? (
@@ -209,7 +211,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
               </span>
             );
             return (
-              <span key={i} className={`flex items-center min-w-0${isLast ? "" : " max-sm:hidden"}`}>
+              <span key={i} className={`flex items-center min-w-0${isLast ? "" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
                 {i > 0 && <span className="text-fg-faint mx-1.5 select-none max-sm:hidden" aria-hidden="true">/</span>}
                 {/* The last crumb is the page's only h1 (#2473). */}
                 {isLast ? <h1 className="min-w-0 flex items-center text-sm">{body}</h1> : body}
