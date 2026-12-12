@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import type { Group, User } from '../types'
 import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '../contexts/ShellNavContext'
@@ -118,15 +118,50 @@ describe('Groups page selection and loading (#3035)', () => {
     expect(socketGroupId).toBe(3)
   })
 
-  it('resizing keeps one source of truth: a wide pick is the phone detail', () => {
-    const wide = renderPage({}, '/groups?in=2')
+  it('resizing keeps one source of truth: a wide pick is the phone detail, at its parent level', () => {
+    const wide = renderPage({}, '/groups?in=1')
     fireEvent.click(within(screen.getByRole('tree')).getByText('Backend'))
-    const where = screen.getByTestId('where').textContent ?? '';
+    const where = screen.getByTestId('where').textContent ?? ''
+    expect(new URLSearchParams(where.split('?')[1]).get('in')).toBe('2')
     wide.unmount()
     phone = true
     renderPage({}, where)
     expect(socketGroupId).toBe(3)
     expect(screen.getByRole('complementary', { name: 'Backend details' })).toBeInTheDocument()
+    // The phone heading is the parent level, and Back lands on that level's list.
+    expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Subgroups of Engineering' })).toBeInTheDocument()
+  })
+
+  it('a wide pick of a top-level group drops a stale ?in', () => {
+    renderPage({}, '/groups?in=2')
+    fireEvent.click(within(screen.getByRole('tree')).getByText('Acme Corp'))
+    const q = new URLSearchParams((screen.getByTestId('where').textContent ?? '').split('?')[1])
+    expect(q.get('group')).toBe('1')
+    expect(q.has('in')).toBe(false)
+  })
+
+  it('two quick wide picks end on the second, never bouncing back to the first', () => {
+    renderPage({}, '/groups')
+    const tree = screen.getByRole('tree')
+    act(() => {
+      fireEvent.click(within(tree).getByText('Engineering'))
+      fireEvent.click(within(tree).getByText('Backend'))
+    })
+    expect(new URLSearchParams((screen.getByTestId('where').textContent ?? '').split('?')[1]).get('group')).toBe('3')
+    expect(socketGroupId).toBe(3)
+    expect(screen.getByRole('complementary', { name: 'Backend details' })).toBeInTheDocument()
+  })
+
+  it('loading keeps the Admin chip slot so the row does not shift when counts land', () => {
+    renderPage({ groups: [], loading: true })
+    expect(screen.getByRole('button', { name: /admin/i })).toBeInTheDocument()
+    cleanup()
+    phone = true
+    renderPage({ groups: [], loading: true })
+    expect(screen.getByRole('button', { name: /admin/i })).toBeInTheDocument()
   })
 
   it('phone: the socket follows the drill-down, not the hidden wide tree', () => {

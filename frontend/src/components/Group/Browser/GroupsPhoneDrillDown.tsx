@@ -73,7 +73,7 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
 
   const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
   const counts = useMemo(() => chipCounts(groups), [groups]);
-  const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || counts.admin > 0);
+  const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || loading || counts.admin > 0);
   const showCount = !loading;
 
   const { level, detail } = resolveUrlPosition(params, byId);

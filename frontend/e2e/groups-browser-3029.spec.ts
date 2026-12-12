@@ -82,7 +82,8 @@ for (const theme of ['light', 'dark'] as const) {
     // groups-phone-3035.spec.ts); nothing overflows the page horizontally.
     await page.getByRole('searchbox', { name: 'Search groups' }).fill('')
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.getByRole('heading', { level: 2, name: 'Groups' })).toBeVisible()
+    // The wide pick wrote its parent level to ?in, so the phone detail is headed by that level.
+    await expect(page.getByRole('heading', { level: 2, name: 'Infrastructure' })).toBeVisible()
     const main = page.locator('main').last()
     expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await page.screenshot({ path: `${SHOTS}/browse-390-${theme}.png`, fullPage: true })

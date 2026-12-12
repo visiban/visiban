@@ -63,7 +63,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // Read-only viewer: administers nothing. New group stays (any signed-in user may start a top-level group).
   const readOnly = !loading && !loadFailed && groups.length > 0 && manageable === 0 && !user.is_site_admin;
   // The I'm admin chip is absent for viewers who administer nothing.
-  const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || manageable > 0);
+  // While loading the counts are 0, so the chip is kept (its slot is reserved at the row's end): it
+  // then drops out after load only for viewers who administer nothing, and nothing else shifts.
+  const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || loading || manageable > 0);
   // The phone drill-down carries its own title row (level name, Back), in place of the page heading.
   const phoneDrill = phone && !loadFailed && (loading || groups.length > 0);
   const canCreate = manageable > 0 || !!user.is_site_admin;
@@ -74,8 +76,18 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // shared link and a resize between phone and wide keep one source of truth.
   const urlCurrent = resolveUrlPosition(params, byId).current;
   const urlId = urlCurrent?.id ?? null;
+  // Ids this component wrote to `?group=` that the router has not echoed back yet, oldest first. A
+  // stale echo (fast arrowing: the URL still says an older pick) must not undo a newer pick.
+  const pendingWrites = useRef<number[]>([]);
   useEffect(() => {
-    if (!phone && urlId !== null) setSelectedId(urlId);
+    if (phone || urlId === null) return;
+    const at = pendingWrites.current.indexOf(urlId);
+    if (at >= 0) {
+      pendingWrites.current.splice(0, at + 1);
+      return;
+    }
+    pendingWrites.current = [];
+    setSelectedId(urlId);
   }, [phone, urlId]);
 
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
@@ -94,12 +106,17 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // A pick in the wide tree is written to `?group=` (replace: browsing rows is not navigation).
   const selectWide = useCallback((id: number) => {
     setSelectedId(id);
+    pendingWrites.current.push(id);
+    // ?in is the picked group's parent level, as the phone drill-down writes it, so both layouts store one position.
+    const parent = byId.get(id)?.parent ?? null;
     setParams((prev) => {
       const p = new URLSearchParams(prev);
       p.set("group", String(id));
+      if (parent !== null && byId.has(parent)) p.set("in", String(parent));
+      else p.delete("in");
       return p;
     }, { replace: true });
-  }, [setParams]);
+  }, [setParams, byId]);
 
   // On a phone the drill-down owns the position: the same resolution it uses (an unresolvable
   // `?group` falls back to the level). The socket and n follow it, never the hidden wide tree.
