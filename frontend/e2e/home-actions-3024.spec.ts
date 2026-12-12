@@ -32,7 +32,7 @@ test('the empty load and action error regions add no band under the greeting', a
   expect(gaps.regions).toEqual(['absolute', 'absolute'])
 })
 
-for (const [command, dialog] of [['New board', 'New Board'], ['Import board', 'Import Board'], ['New group', 'New Group']] as const) {
+for (const [command, dialog] of [['New board', 'New Board'], ['Import board', 'Import Board'], ['New group', 'New group']] as const) {
   test(`⌘K ${command} opens its dialog with focus inside it`, async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'All boards' })).toBeVisible()
@@ -60,7 +60,7 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024]] as const) {
     expect(box.x + box.width).toBeLessThanOrEqual(width)
     if (width < 640) expect(box.height).toBeGreaterThanOrEqual(44)
     await button.click()
-    await expect(page.getByRole('dialog', { name: 'New Group' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'New group' })).toBeVisible()
   })
 }
 

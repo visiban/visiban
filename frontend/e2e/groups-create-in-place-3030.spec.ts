@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { test, expect } from './fixtures/test'
 import { BOARD_LIST_ITEM } from './fixtures/board'
 import { routeAuth } from './helpers'
@@ -120,6 +121,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog.getByRole('treeitem', { name: /Northwind Partners/ })).toContainText('Not an admin here')
     await dialog.getByRole('searchbox', { name: 'Search parent groups' }).fill('plat')
     await expect(dialog).toContainText('Level 4 of 6')
+    // Create fades in once the form is valid; let that transition finish before the shot.
+    await expect(dialog.getByRole('button', { name: 'Create group' })).toBeEnabled()
+    await expect.poll(() => dialog.getByRole('button', { name: 'Create group' }).evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
     await page.screenshot({ path: `${SHOTS}/05-new-group-dialog-${theme}.png` })
     await dialog.getByRole('button', { name: 'Create group' }).click()
     await expect.poll(() => created[0]).toMatchObject({ name: 'Reliability', parent: platform.id })
@@ -138,5 +142,16 @@ test('New group dialog on a phone: picker rows and footer stay inside 390px with
   for (const item of await dialog.getByRole('treeitem').all()) {
     expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   }
+  // Chromium may round a 44px box to 43.5.
+  const touch = async (loc: Locator) => {
+    const b = (await loc.boundingBox())!
+    expect(b.height).toBeGreaterThanOrEqual(43.5)
+    expect(b.width).toBeGreaterThanOrEqual(43.5)
+  }
+  await touch(dialog.getByRole('searchbox', { name: 'Search parent groups' }))
+  await touch(dialog.getByRole('button', { name: /Top level/ }))
+  const chevrons = dialog.locator('[role="tree"] button[aria-hidden="true"]')
+  expect(await chevrons.count()).toBeGreaterThan(0)
+  for (const c of await chevrons.all()) await touch(c)
   await page.screenshot({ path: `${SHOTS}/05-new-group-dialog-phone.png` })
 })

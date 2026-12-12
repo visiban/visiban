@@ -36,8 +36,9 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
   const createdHere = useRef(0);
-  const draft = (v: string) => { valueRef.current = v; setValue(v); };
-  const reset = () => { last.current = null; createdHere.current = 0; pending.current = 0; chain.current = Promise.resolve(); draft(""); setError(null); };
+  const draft = useCallback((v: string) => { valueRef.current = v; setValue(v); }, []);
+  // Stable: only refs and state setters inside, so the callbacks below list it honestly.
+  const reset = useCallback(() => { last.current = null; createdHere.current = 0; pending.current = 0; chain.current = Promise.resolve(); draft(""); setError(null); }, [draft]);
 
   const canAdd = useCallback(
     (g: Group) => !g.navigation_only && g.can_place_boards && groupLevel(g, byId) < MAX_GROUP_LEVEL,
@@ -50,7 +51,7 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
     expand(g.id);
     setParentId(g.id);
     return true;
-  }, [canAdd, expand]);
+  }, [canAdd, expand, reset]);
 
   const parentRef = useRef<number | null>(null);
   parentRef.current = parentId;
@@ -60,7 +61,7 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
     setParentId(null);
     // Focus goes back to the row the session started under, so the tree keeps its place.
     if (from !== null) setTimeout(() => document.querySelector<HTMLElement>(`[data-group-row="${from}"]`)?.focus(), 0);
-  }, []);
+  }, [reset]);
 
   // The row sits after the parent's last visible descendant, so created siblings stay above it.
   const anchorId = useMemo(() => {

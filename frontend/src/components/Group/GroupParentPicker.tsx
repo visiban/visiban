@@ -101,7 +101,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
             onChange={(e) => setQuery(e.target.value)}
             aria-label={`Search ${label.toLowerCase()}s`}
             placeholder="Search groups"
-            className="w-full h-9 pl-9 pr-3 bg-surface border border-line rounded-md text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 pl-9 pr-3 bg-surface border border-line rounded-md text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           />
         </div>
       </div>
@@ -109,7 +109,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
         type="button"
         aria-pressed={topSelected}
         onClick={() => onChange(null)}
-        className={`w-full flex items-center gap-2 px-4 h-9 text-sm text-left border-y border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${topSelected ? "bg-primary-emphasis/20 text-fg font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`w-full flex items-center gap-2 px-4 h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 text-sm text-left border-y border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${topSelected ? "bg-primary-emphasis/20 text-fg font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span aria-hidden="true" className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${topSelected ? "border-primary-emphasis bg-primary-emphasis" : "border-fg-secondary"}`} />
         Top level
@@ -151,7 +151,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
                   tabIndex={-1}
                   aria-hidden="true"
                   onClick={(e) => { e.stopPropagation(); toggle(g.id, !row.expanded); }}
-                  className="w-5 h-5 shrink-0 inline-flex items-center justify-center rounded text-fg-tertiary hover:text-fg"
+                  className="w-5 h-5 max-sm:w-11 max-sm:h-11 max-sm:-mx-3 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-mx-3 shrink-0 inline-flex items-center justify-center rounded text-fg-tertiary hover:text-fg"
                 >
                   <svg viewBox="0 0 12 12" className={`w-3 h-3 transition-transform duration-150 motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`} aria-hidden="true" focusable="false">
                     <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
