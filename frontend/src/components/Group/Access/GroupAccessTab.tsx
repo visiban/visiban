@@ -1,4 +1,4 @@
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
 import { Link } from "react-router-dom";
 import type { BoardRole, Group, GroupMembership } from "../../../types";
 import Avatar from "../../Common/Avatar";
@@ -34,6 +34,9 @@ export default function GroupAccessTab({
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The row whose Change role button takes focus back when its editor closes
+  // on a saved change or Escape, so focus never drops to the body.
+  const restoreFocus = useRef<number | null>(null);
 
   const directCount = members.filter((m) => !m.is_inherited).length;
   const inheritedCount = members.length - directCount;
@@ -52,8 +55,9 @@ export default function GroupAccessTab({
   const changeRole = async (userId: number, role: BoardRole) => {
     setError(null);
     const message = await onChangeRole(userId, role);
-    if (message) setError(message);
-    else setEditing(null);
+    if (message) { setError(message); return; }
+    restoreFocus.current = userId;
+    setEditing(null);
   };
 
   return (
@@ -81,7 +85,7 @@ export default function GroupAccessTab({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people"
               aria-label="Search people"
-              className="ml-auto h-8 max-sm:h-11 w-60 max-sm:w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="ml-auto h-8 max-sm:h-11 w-60 max-sm:w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             />
           </div>
           <p role="status" className="sr-only">{`Showing ${rows.length} of ${members.length} people`}</p>
@@ -130,17 +134,19 @@ export default function GroupAccessTab({
                             aria-label={`Role for ${name}`}
                             defaultValue={m.role}
                             onChange={(e) => void changeRole(m.user.id, e.target.value as BoardRole)}
-                            onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
+                            onKeyDown={(e) => { if (e.key === "Escape") { restoreFocus.current = m.user.id; setEditing(null); } }}
                             onBlur={() => setEditing(null)}
-                            className="h-8 max-sm:h-11 rounded-md border border-line-strong bg-surface px-2 text-sm text-fg"
+                            className="h-8 max-sm:h-11 rounded-md border border-line-strong bg-surface px-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                           >
                             {ROLES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
                           </select>
                         ) : (
-                          <Button onClick={() => setEditing(m.user.id)} aria-label={`Change role for ${name}`}>Change role</Button>
+                          <Button
+                            buttonRef={(el) => { if (el && restoreFocus.current === m.user.id) { restoreFocus.current = null; el.focus(); } }}
+                            onClick={() => setEditing(m.user.id)} aria-label={`Change role for ${name}`}>Change role</Button>
                         )
                       ) : source && canAdminister(source.id) ? (
-                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline">Change on {source.name}</Link>
+                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Change on {source.name}</Link>
                       ) : (
                         <span className="text-fg-secondary">Ask an {m.inherited_from ?? "parent group"} admin</span>
                       )}
@@ -163,7 +169,7 @@ export default function GroupAccessTab({
                 const n = sg.custom_direct_count ?? 0;
                 return (
                   <li key={sg.id} className="flex items-center gap-2 px-3 py-2.5 border-b border-line last:border-b-0">
-                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-fg hover:underline">{sg.name}</Link>
+                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center">{sg.name}</Link>
                     {!sg.navigation_only && (n > 0
                       ? <AccessBadge variant="direct" label={`Custom +${n} direct`} />
                       : <AccessBadge variant="inherited" label="Inherits" />)}

@@ -93,6 +93,7 @@ describe("GroupAccessTab (#3034)", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Role for Maya Rivera" }), { target: { value: "member" } });
     await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
     expect(calls).toEqual([[1, "member"]]);
+    expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -105,6 +106,7 @@ describe("GroupAccessTab (#3034)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("cannot be lower than admin");
     fireEvent.keyDown(select, { key: "Escape" });
     expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();
   });
 
   it("falls back to a generic error and to Inherits access", async () => {
