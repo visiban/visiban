@@ -44,6 +44,7 @@ let listStatus = 200
 test.beforeEach(async ({ page }) => {
   listed = GROUPS
   listStatus = 200
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await routeAuth(page)
   // The page listens on the selected group's channel; answer it here so the
   // dev proxy never reaches a real backend that would reject the socket.
@@ -57,6 +58,25 @@ test.beforeEach(async ({ page }) => {
 })
 
 const SHOTS = 'test-results/3035-shots'
+// The first test against a cold dev server pays for the dependency pre-bundle.
+test.beforeEach(() => { test.setTimeout(60_000) })
+// The detail wrapper fades in from scale(0.97); measuring mid-animation reads 43 px for a 44 px target.
+
+// The app marks the theme as synced after the first load and then trusts the account's
+// (light) value, so a second goto would drop back to light. Clearing the sentinel on every
+// load keeps the local choice authoritative across navigations.
+async function forceTheme(page: import('@playwright/test').Page, theme: 'light' | 'dark') {
+  await page.addInitScript((t) => {
+    localStorage.setItem('user:prefs:theme', t)
+    localStorage.removeItem('user:prefs:theme-synced')
+  }, theme)
+}
+async function expectTheme(page: import('@playwright/test').Page, theme: 'light' | 'dark') {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+}
+async function settle(page: import('@playwright/test').Page) {
+  await expect(page.getByText('Loading boards…')).toHaveCount(0)
+}
 const readOnly = GROUPS.filter((g) => g.id !== north.id && g.id !== joint.id).map((g) => ({ ...g, can_place_boards: false, current_user_role: 'member', current_user_role_source: null }))
 
 async function noAxeViolations(page: import('@playwright/test').Page) {
@@ -67,12 +87,13 @@ async function noAxeViolations(page: import('@playwright/test').Page) {
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 320, 768]) {
     test(`phone drill-down and detail at ${width} (${theme})`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await forceTheme(page, theme)
       await page.setViewportSize({ width, height: 844 })
       await page.goto('/groups')
       const phone = width < 640
       if (!phone) {
         await expect(page.getByRole('tree', { name: 'Groups' })).toBeVisible()
+        await expectTheme(page, theme)
         await page.screenshot({ path: `${SHOTS}/768-${theme}.png` })
         await noAxeViolations(page)
         return
@@ -95,6 +116,7 @@ for (const theme of ['light', 'dark'] as const) {
       const barBox = (await bar.boundingBox())!
       expect(barBox.y + barBox.height).toBeLessThanOrEqual(844)
       expect(barBox.height).toBeGreaterThanOrEqual(44)
+      await expectTheme(page, theme)
       await page.screenshot({ path: `${SHOTS}/phone-drill-down-${width}-${theme}.png` })
       await noAxeViolations(page)
 
@@ -103,6 +125,8 @@ for (const theme of ['light', 'dark'] as const) {
       for (const a of await page.getByRole('complementary').getByRole('link').all()) {
         if (await a.isVisible()) expect((await a.boundingBox())!.height, await a.innerText()).toBeGreaterThanOrEqual(43.5)
       }
+      await settle(page)
+      await expectTheme(page, theme)
       await page.screenshot({ path: `${SHOTS}/phone-detail-${width}-${theme}.png` })
       await noAxeViolations(page)
       await page.goBack()
@@ -112,25 +136,29 @@ for (const theme of ['light', 'dark'] as const) {
 
   test(`read-only viewer (${theme})`, async ({ page }) => {
     listed = readOnly
-    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await forceTheme(page, theme)
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/groups')
     await expect(page.getByRole('note')).toContainText('needs a group admin')
     await expect(page.getByRole('button', { name: /I.m admin/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'New group' })).toBeVisible()
+    await settle(page)
+    await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/non-admin-${theme}.png` })
     await noAxeViolations(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByRole('note')).toBeVisible()
+    await settle(page)
     await page.screenshot({ path: `${SHOTS}/non-admin-390-${theme}.png` })
   })
 
   test(`empty, error and no results (${theme})`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await forceTheme(page, theme)
     await page.setViewportSize({ width: 1440, height: 700 })
     listed = []
     await page.goto('/groups')
     await expect(page.getByText('Groups hold your boards and your people')).toBeVisible()
+    await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/empty-${theme}.png` })
     await noAxeViolations(page)
 
@@ -138,6 +166,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/groups')
     await expect(page.getByText('Couldn’t load your groups')).toBeVisible()
     await expect(page.getByText('Groups hold your boards and your people')).toHaveCount(0)
+    await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/error-${theme}.png` })
     await noAxeViolations(page)
     listStatus = 200
@@ -147,15 +176,22 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.getByRole('searchbox', { name: 'Search groups' }).fill('kubernetez')
     await expect(page.getByText('No groups match “kubernetez”')).toBeVisible()
+    await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/no-results-${theme}.png` })
     await noAxeViolations(page)
   })
 }
 
-test('loading keeps the row grid', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 700 })
-  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.fulfill(json({ count: 0, results: [] })) })
-  await page.goto('/groups')
-  await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Loading groups' })).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/loading.png` })
-})
+for (const theme of ['light', 'dark'] as const) {
+  test(`loading keeps the row grid and hides the chips (${theme})`, async ({ page }) => {
+    await forceTheme(page, theme)
+    await page.setViewportSize({ width: 1440, height: 700 })
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, async (r) => { await new Promise((x) => setTimeout(x, 3000)); await r.fulfill(json({ count: 0, results: [] })) })
+    await page.goto('/groups')
+    await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Loading groups' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0)
+    await expectTheme(page, theme)
+    await page.screenshot({ path: `${SHOTS}/loading-${theme}.png` })
+    await noAxeViolations(page)
+  })
+}

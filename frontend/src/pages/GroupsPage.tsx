@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { Group, User } from "../types";
 import Navbar from "../components/Layout/Navbar";
 import { Button, FilterPill, PageHeading } from "../components/Page";
@@ -41,6 +41,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   onUserUpdated: (user: User) => void;
 }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { groups, loading, loadFailed, reloadNav, addGroup, removeGroup } = useShellNavData();
   const phone = useIsPhoneViewport();
   const { collapsed, toggle } = useGroupTreeCollapse(user.id);
@@ -70,16 +71,20 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const matchCount = rows.filter((r) => !r.context).length;
 
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
+  // Not on a phone: the wide tree is not rendered there, so its first row is invisible.
   useEffect(() => {
-    if (rows.length === 0) return;
+    if (phone || rows.length === 0) return;
     if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) {
       setSelectedIdRaw(rows[0].node.group.id);
       // The chosen row is gone (deleted or filtered out): the fallback is automatic again.
       setUserSelected(false);
     }
-  }, [rows, selectedId]);
+  }, [phone, rows, selectedId]);
 
-  const selected = selectedId !== null ? byId.get(selectedId) ?? null : null;
+  // On a phone the drill-down owns the position: the open detail (`?group=`), else the level (`?in=`).
+  // The socket and the n shortcut follow it, never the hidden wide tree's selection.
+  const phoneId = Number(params.get("group")) || Number(params.get("in")) || null;
+  const selected = phone ? (phoneId !== null ? byId.get(phoneId) ?? null : null) : selectedId !== null ? byId.get(selectedId) ?? null : null;
 
   const onStar = useCallback((group: Group) => {
     const next = !group.is_starred;
@@ -118,12 +123,17 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         searchRef.current?.focus();
       } else if (e.key === "n" && selected && selected.can_place_boards && !selected.navigation_only) {
         e.preventDefault();
-        inlineAdd.start(selected);
+        // The wide tree adds inline; the phone drill-down has no tree row, so it opens the modal.
+        if (phone) startSubgroup(selected); else inlineAdd.start(selected);
+      } else if (e.key === "n" && phone && !selected && canCreate) {
+        // Phone root: the only visible add is a top-level group.
+        e.preventDefault();
+        setCreating({});
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, inlineAdd]);
+  }, [selected, inlineAdd, startSubgroup, phone, canCreate]);
 
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
@@ -146,7 +156,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           description={loading || loadFailed ? undefined : groups.length === 0 ? "You aren’t in any groups yet" : readOnly ? `${countOf(groups.length, "group")} you can see` : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
           actions={!phone && !loadFailed && groups.length > 0 ? <Button variant="primary" onClick={() => setCreating({ parent: userSelected ? selected ?? undefined : undefined })}>New group</Button> : undefined}
         />}
-        {readOnly && <NonAdminBanner askGroupId={selectedId ?? groups[0]?.id ?? null} />}
+        {readOnly && <NonAdminBanner askGroupId={selected?.id ?? selectedId ?? groups[0]?.id ?? null} />}
         {loadFailed && !loading ? (
           <section aria-label="Group tree" className="flex-1 min-h-0 flex flex-col justify-center bg-surface border border-line rounded-lg">
             <GroupsLoadError onRetry={() => reloadNav?.()} onHome={() => void navigate("/")} />
@@ -188,7 +198,8 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 <kbd aria-hidden="true" className="[@media(pointer:coarse)]:hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</kbd>
               )}
             </div>
-            {chips.map((c) => (
+            {/* Hidden while loading: "All 0" would read as "no groups". */}
+            {!loading && chips.map((c) => (
               <FilterPill key={c.key} label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
             ))}
             <span role="status" className="text-sm text-fg-secondary">
