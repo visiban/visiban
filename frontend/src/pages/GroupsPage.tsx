@@ -127,7 +127,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true" focusable="false"><path d="m3 3 6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
               </button>
             ) : (
-              <kbd aria-hidden="true" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</kbd>
+              <kbd aria-hidden="true" className="[@media(pointer:coarse)]:hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</kbd>
             )}
           </div>
           {chips.map((c) => (
@@ -146,9 +146,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 <p className="px-4 py-6 text-sm text-fg-secondary" aria-busy="true">Loading groups…</p>
               ) : rows.length === 0 && filtering ? (
                 <div className="px-6 py-10 flex flex-col items-center gap-2 text-center">
-                  <h2 className="text-base font-semibold text-fg break-words">
+                  <h3 className="text-base font-semibold text-fg break-words">
                     {query.trim() ? `No groups match “${query.trim()}”` : "No groups match these filters"}
-                  </h2>
+                  </h3>
                   <p className="text-sm text-fg-secondary max-w-md">Check the spelling, or clear the filters. Search matches group names, and only groups you can see.</p>
                   <Button variant="secondary" onClick={clearFilters}>Clear search</Button>
                 </div>

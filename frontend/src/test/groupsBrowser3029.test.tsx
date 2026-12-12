@@ -6,8 +6,7 @@ import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '..
 import {
   buildBrowserTree, chipCounts, visibleRows, rollupBelow, matchRange, isNotReviewed, groupPath, deepestLevel,
 } from '../utils/groupsBrowser'
-import { adminBadgeFor } from '../components/Group/Browser/AccessBadge'
-import { accessLine } from '../components/Group/Browser/GroupDetailPanel'
+import { accessLine, adminBadgeFor } from '../utils/groupsBrowser'
 import HealthStatusShape from '../components/Common/HealthStatusShape'
 import { renderHook } from '@testing-library/react'
 import { useGroupTreeCollapse, clearGroupTreeCollapsePrefs } from '../hooks/useGroupTreeCollapse'
@@ -196,7 +195,7 @@ describe('GroupsPage (#3029)', () => {
     expect(input).toHaveFocus()
     fireEvent.change(input, { target: { value: 'back' } })
     expect(screen.getByRole('status')).toHaveTextContent('1 matches in 3 rows')
-    expect(screen.getAllByRole('treeitem')[0].className).toContain('opacity-60')
+    expect(screen.getAllByRole('treeitem')[0].className).toContain('opacity-75')
     expect(screen.getByText('Ancestors stay visible, dimmed, so you can see where each match lives')).toBeInTheDocument()
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(input).toHaveValue('')
@@ -206,7 +205,7 @@ describe('GroupsPage (#3029)', () => {
     fireEvent.click(clears[clears.length - 1])
     expect(input).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: /Empty/ }))
-    expect(screen.getAllByRole('treeitem').filter((i) => !i.className.includes('opacity-60')).map((i) => i.getAttribute('data-group-row'))).toEqual(['4'])
+    expect(screen.getAllByRole('treeitem').filter((i) => !i.className.includes('opacity-75')).map((i) => i.getAttribute('data-group-row'))).toEqual(['4'])
   })
 
   it('arrow keys move and expand/collapse; Enter opens', async () => {
@@ -254,6 +253,30 @@ describe('GroupsPage (#3029)', () => {
     const product = items.find((i) => i.textContent?.includes('Product'))!
     fireEvent.click(within(product).getByRole('button', { name: 'Star Product' }))
     await waitFor(() => expect(addGroup).toHaveBeenLastCalledWith(expect.objectContaining({ id: 4, is_starred: true })))
+  })
+
+  it('s stars the focused row from the keyboard; never on a navigation-only row or with a modifier', () => {
+    renderPage()
+    const items = screen.getAllByRole('treeitem')
+    expect(items[0]).toHaveAttribute('aria-keyshortcuts', 's')
+    fireEvent.keyDown(items[0], { key: 's' })
+    expect(addGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 1, is_starred: true }))
+    expect(starGroup).toHaveBeenCalledWith(1)
+    addGroup.mockClear()
+    fireEvent.keyDown(items[0], { key: 's', metaKey: true })
+    expect(addGroup).not.toHaveBeenCalled()
+    const nav = items.find((i) => i.textContent?.includes('Northwind'))!
+    expect(nav).not.toHaveAttribute('aria-keyshortcuts')
+    fireEvent.keyDown(nav, { key: 's' })
+    expect(addGroup).not.toHaveBeenCalled()
+  })
+
+  it('no-results heading sits under the page h2; the / hint hides on touch', () => {
+    renderPage()
+    const input = screen.getByRole('searchbox', { name: 'Search groups' })
+    expect(document.querySelector('kbd')?.className).toContain('[@media(pointer:coarse)]:hidden')
+    fireEvent.change(input, { target: { value: 'zzz' } })
+    expect(screen.getByRole('heading', { level: 3, name: 'No groups match “zzz”' })).toBeInTheDocument()
   })
 
   it('a navigation-only selection fetches no boards and explains why', async () => {

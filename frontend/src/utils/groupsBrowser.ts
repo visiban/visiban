@@ -189,3 +189,34 @@ export function deepestLevel(tree: BrowserNode[]): number {
   walk(tree);
   return max;
 }
+
+// Row and panel copy helpers, kept out of the component files so Fast Refresh
+// sees components-only modules.
+
+/** The navigation-only tooltip and sr-only description (#3029). */
+export function navigationOnlyTip(group: Group): string {
+  return `Navigation only. You belong to a subgroup of ${group.name}, not to this group, so its boards, members and health stay hidden.`;
+}
+
+/** Admin chip for a tree row or panel: absent unless the viewer administers the group. */
+export function adminBadgeFor(group: Group): { variant: "direct" | "inherited"; title: string } | null {
+  if (group.navigation_only || !group.can_place_boards) return null;
+  const role = group.current_user_role ?? null;
+  const source = group.current_user_role_source ?? null;
+  if (role === "site_admin") return { variant: "inherited", title: "Admin through site-wide access" };
+  if (role === "admin" && source === null) return { variant: "direct", title: "Direct role" };
+  if (role === "admin" && source) return { variant: "inherited", title: `Inherited from ${source.name}` };
+  // Admin on an ancestor with a lower role here: the right still comes from above.
+  return { variant: "inherited", title: "Inherited from a parent group" };
+}
+
+const ROLE_WORD: Record<string, string> = { admin: "Admin", member: "Member", collaborator: "Collaborator", viewer: "Viewer" };
+
+/** "Admin · direct role", "Member · inherited from Acme Corp", "Admin through site-wide access" (#3029). */
+export function accessLine(group: Group): string | null {
+  const role = group.current_user_role ?? null;
+  if (!role) return null;
+  if (role === "site_admin") return "Admin · site-wide access";
+  const source = group.current_user_role_source ?? null;
+  return `${ROLE_WORD[role] ?? role} · ${source ? `inherited from ${source.name}` : "direct role"}`;
+}

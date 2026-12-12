@@ -1,5 +1,3 @@
-import type { Group } from "../../../types";
-
 /** Shield outline, 12px, currentColor. */
 function ShieldGlyph() {
   return (
@@ -25,16 +23,4 @@ export default function AccessBadge({ variant, label, title }: { variant: "direc
       {title && <span className="sr-only">, {title}</span>}
     </span>
   );
-}
-
-/** Admin chip for a tree row or panel: absent unless the viewer administers the group. */
-export function adminBadgeFor(group: Group): { variant: "direct" | "inherited"; title: string } | null {
-  if (group.navigation_only || !group.can_place_boards) return null;
-  const role = group.current_user_role ?? null;
-  const source = group.current_user_role_source ?? null;
-  if (role === "site_admin") return { variant: "inherited", title: "Admin through site-wide access" };
-  if (role === "admin" && source === null) return { variant: "direct", title: "Direct role" };
-  if (role === "admin" && source) return { variant: "inherited", title: `Inherited from ${source.name}` };
-  // Admin on an ancestor with a lower role here: the right still comes from above.
-  return { variant: "inherited", title: "Inherited from a parent group" };
 }

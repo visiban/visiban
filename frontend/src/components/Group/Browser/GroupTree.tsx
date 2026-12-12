@@ -3,23 +3,21 @@ import type { Group } from "../../../types";
 import HealthStatusShape from "../../Common/HealthStatusShape";
 import { LockIcon } from "../../Common/StatusIcons";
 import { NO_STATUS_LABEL, healthLabel } from "../../../constants/healthStatus";
-import { rollupBelow, type VisibleRow } from "../../../utils/groupsBrowser";
-import AccessBadge, { adminBadgeFor } from "./AccessBadge";
+import { adminBadgeFor, navigationOnlyTip, rollupBelow, type VisibleRow } from "../../../utils/groupsBrowser";
+import AccessBadge from "./AccessBadge";
 
 const SHAPE_COLOR = { on_track: "text-success", at_risk: "text-warning", off_track: "text-danger" } as const;
 
 /** Column cells: fixed widths from GROUP_TREE_COLUMNS (72/72/88/84/32), never shrink. */
 const COL = {
-  health: "w-[72px] shrink-0 flex justify-center",
+  // Phones narrow Health so a deep name still has room at 320 px.
+  health: "w-[72px] max-sm:w-10 shrink-0 flex justify-center",
   boards: "w-[72px] shrink-0 text-right tabular-nums pr-2",
   members: "w-[88px] shrink-0 text-right tabular-nums pr-3",
   role: "w-[84px] shrink-0 flex justify-center",
   star: "w-[32px] shrink-0 flex justify-center",
 } as const;
 
-export function navigationOnlyTip(group: Group): string {
-  return `Navigation only. You belong to a subgroup of ${group.name}, not to this group, so its boards, members and health stay hidden.`;
-}
 
 function Highlight({ name, match }: { name: string; match: [number, number] | null }) {
   if (!match) return <>{name}</>;
@@ -125,6 +123,12 @@ export default function GroupTree({
       case "Enter":
         onOpen(id);
         break;
+      case "s":
+        // The row star is a pointer shortcut (tabIndex -1); `s` is its
+        // keyboard path, alongside the detail panel's star button.
+        if (e.metaKey || e.ctrlKey || e.altKey || row.node.group.navigation_only) handled = false;
+        else onStar(row.node.group);
+        break;
       default:
         handled = false;
     }
@@ -154,6 +158,7 @@ export default function GroupTree({
             aria-expanded={row.hasChildren ? row.expanded : undefined}
             aria-selected={selected}
             aria-describedby={tipId}
+            aria-keyshortcuts={navOnly ? undefined : "s"}
             tabIndex={group.id === tabId ? 0 : -1}
             title={navOnly ? navigationOnlyTip(group) : undefined}
             onClick={() => onSelect(group.id)}
@@ -161,7 +166,7 @@ export default function GroupTree({
             onKeyDown={(e) => onKeyDown(e, index)}
             className={`group/row relative flex items-center min-h-[34px] [@media(pointer:coarse)]:min-h-11 px-3 text-sm cursor-default focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
               selected ? "bg-primary-emphasis/20" : "hover:bg-surface-hover"
-            } ${row.context ? "opacity-60" : ""}`}
+            } ${row.context ? "opacity-75" : ""}`}
           >
             <div className="flex-1 min-w-0 flex items-center gap-1 py-1.5">
               {Array.from({ length: depth }, (_, i) => (
@@ -175,7 +180,7 @@ export default function GroupTree({
                   tabIndex={-1}
                   aria-hidden="true"
                   onClick={(e) => { e.stopPropagation(); onToggle(group.id, row.expanded); }}
-                  className="w-5 h-5 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center rounded text-fg-tertiary hover:text-fg"
+                  className="w-5 h-5 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center rounded text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
                 >
                   <svg viewBox="0 0 12 12" className={`w-3 h-3 transition-transform duration-150 motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`} aria-hidden="true" focusable="false">
                     <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -198,7 +203,8 @@ export default function GroupTree({
             {navOnly ? (
               <span className="shrink-0 inline-flex items-center gap-1 text-xs text-fg-muted pr-3">
                 <LockIcon className="w-3.5 h-3.5" />
-                Navigation only
+                {/* Phones keep the lock only, so the name keeps its width; the sr-only tip still names it. */}
+                <span className="max-sm:hidden">Navigation only</span>
                 <span id={tipId} className="sr-only">{navigationOnlyTip(group)}</span>
               </span>
             ) : (
@@ -223,7 +229,7 @@ export default function GroupTree({
                     aria-pressed={group.is_starred}
                     aria-label={`Star ${group.name}`}
                     onClick={(e) => { e.stopPropagation(); onStar(group); }}
-                    className={`w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 inline-flex items-center justify-center rounded ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
+                    className={`w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
                   >
                     <StarGlyph filled={group.is_starred} />
                   </button>

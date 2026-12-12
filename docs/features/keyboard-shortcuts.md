@@ -58,6 +58,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse a group, or go to its first subgroup or its parent |
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last group |
 | <kbd>Enter</kbd> | Open the selected group |
+| <kbd>S</kbd> | Star or unstar the selected group |
 | <kbd>N</kbd> | Start a subgroup under the selected group (group admins) |
 | <kbd>Esc</kbd> | In the search box, clear the search |
 

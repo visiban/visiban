@@ -5,19 +5,9 @@ import { getGroupBoards } from "../../../api/groups";
 import { HealthListingPill } from "../../Common/HealthStatusPill";
 import Avatar from "../../Common/Avatar";
 import { Button, ListRow, ListWell, SectionLabel, buttonClasses } from "../../Page";
-import AccessBadge, { adminBadgeFor } from "./AccessBadge";
-import { navigationOnlyTip } from "./GroupTree";
+import AccessBadge from "./AccessBadge";
+import { accessLine, adminBadgeFor, navigationOnlyTip } from "../../../utils/groupsBrowser";
 
-const ROLE_WORD: Record<string, string> = { admin: "Admin", member: "Member", collaborator: "Collaborator", viewer: "Viewer" };
-
-/** "Admin · direct role", "Member · inherited from Acme Corp", "Admin through site-wide access" (#3029). */
-export function accessLine(group: Group): string | null {
-  const role = group.current_user_role ?? null;
-  if (!role) return null;
-  if (role === "site_admin") return "Admin · site-wide access";
-  const source = group.current_user_role_source ?? null;
-  return `${ROLE_WORD[role] ?? role} · ${source ? `inherited from ${source.name}` : "direct role"}`;
-}
 
 /**
  * Detail for the selected tree row (#3029). Selecting never navigates; Open
@@ -54,7 +44,7 @@ export default function GroupDetailPanel({ group, path, subgroups, onStar, onSta
   const healthSource = group.health_status_source;
 
   return (
-    <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-[340px] shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
+    <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
       <div className="flex flex-col gap-1">
         {path.length > 0 && (
           <nav aria-label="Group path" className="text-xs text-fg-tertiary">
