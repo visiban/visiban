@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { useState } from 'react'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { useState, useEffect } from 'react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import type { Group, User } from '../types'
@@ -193,12 +193,14 @@ describe('inline add on the Groups page (#3030)', () => {
   ]
   let next = 100
 
+  const hostApi: { remove: (id: number) => void } = { remove: () => {} }
   function Host({ initial }: { initial: Group[] }) {
     const [groups, setGroups] = useState(initial)
+    useEffect(() => { hostApi.remove = (id) => setGroups((p) => p.filter((y) => y.id !== id)) }, [])
     const addGroup = (x: Group) => setGroups((p) => (p.some((y) => y.id === x.id) ? p.map((y) => (y.id === x.id ? x : y)) : [...p, x]))
     return (
       <MemoryRouter initialEntries={['/groups']}>
-        <ShellNavDataContext.Provider value={{ ...EMPTY_SHELL_NAV_DATA, groups, addGroup }}>
+        <ShellNavDataContext.Provider value={{ ...EMPTY_SHELL_NAV_DATA, groups, addGroup, removeGroup: (id: number) => hostApi.remove(id) }}>
           <Routes><Route path="/groups" element={<GroupsPage user={user} onLogout={() => {}} onUserUpdated={() => {}} />} /></Routes>
         </ShellNavDataContext.Provider>
       </MemoryRouter>
@@ -292,6 +294,42 @@ describe('inline add on the Groups page (#3030)', () => {
     expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull()
   })
 
+  it('a create that settles after Esc does not leak into the next session (success): no indent under the old group, Created tag kept', async () => {
+    const u = userEvent.setup()
+    let release: (v: Group) => void = () => {}
+    createGroup.mockImplementationOnce(() => new Promise<Group>((res) => { release = res }))
+    render(<Host initial={TREE} />)
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    await u.type(nameBox('Eng'), 'Slow{Enter}')
+    fireEvent.keyDown(nameBox('Eng'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull())
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    release(g(301, 'Slow', 2))
+    const created = await screen.findByRole('treeitem', { name: /Slow/ })
+    expect(within(created).getByText('Created')).toBeInTheDocument()
+    // Nothing was created in this session, and the old create must not count: Tab does not indent.
+    fireEvent.keyDown(nameBox('Eng'), { key: 'Tab' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('textbox', { name: 'New subgroup name, under Slow' })).toBeNull()
+    expect(createGroup).toHaveBeenCalledTimes(1)
+  })
+
+  it('a create refused after Esc leaves no error or draft in the next session', async () => {
+    const u = userEvent.setup()
+    let refuse: (e: unknown) => void = () => {}
+    createGroup.mockImplementationOnce(() => new Promise<Group>((_, rej) => { refuse = rej }))
+    render(<Host initial={TREE} />)
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    await u.type(nameBox('Eng'), 'Dup{Enter}')
+    fireEvent.keyDown(nameBox('Eng'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull())
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    refuse({ response: { data: { name: ['A group with this name already exists here.'] } } })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByText('A group with this name already exists here.')).toBeNull()
+    expect(nameBox('Eng')).toHaveValue('')
+  })
+
   it('Tab keeps text that was typed but not submitted when it indents under the last created group', async () => {
     const u = userEvent.setup()
     render(<Host initial={TREE} />)
@@ -315,6 +353,16 @@ describe('inline add on the Groups page (#3030)', () => {
     await u.click(screen.getByRole('treeitem', { name: /Platform/ }))
     await u.click(screen.getByRole('button', { name: /^New group$/ }))
     expect(status()).toHaveTextContent('Will be created at›Acme›Eng›Platform›Untitled group')
+  })
+
+  it('New group falls back to Top level when the selected group disappears from the list', async () => {
+    const u = userEvent.setup()
+    render(<Host initial={TREE} />)
+    await u.click(screen.getByRole('treeitem', { name: /Platform/ }))
+    act(() => hostApi.remove(3))
+    await waitFor(() => expect(screen.queryByRole('treeitem', { name: /Platform/ })).toBeNull())
+    await u.click(screen.getByRole('button', { name: /^New group$/ }))
+    expect(screen.getByText(/Will be created at/).parentElement!).toHaveTextContent('Will be created at›Top level›Untitled group')
   })
 
   it('keeps the text and shows the server message when a create is refused', async () => {

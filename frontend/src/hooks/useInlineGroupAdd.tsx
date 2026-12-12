@@ -95,19 +95,26 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
           draft("");
           setError(null);
           pending.current += 1;
+          // A create that settles after Esc or a new session belongs to a session that is gone:
+          // only the global tree state (the group and its Created tag) outlives it.
+          const token = session.current;
           chain.current = chain.current.then(async () => {
             try {
               const g = await createGroup({ name, parent: parent.id });
-              last.current = g;
-              createdHere.current += 1;
+              if (token === session.current) {
+                last.current = g;
+                createdHere.current += 1;
+              }
               setCreatedIds((prev) => new Set(prev).add(g.id));
               addGroup(g);
             } catch (err) {
-              // Keep what was typed (unless a new name was started) and say why.
-              if (!valueRef.current) draft(name);
-              setError(createError(err));
+              if (token === session.current) {
+                // Keep what was typed (unless a new name was started) and say why.
+                if (!valueRef.current) draft(name);
+                setError(createError(err));
+              }
             } finally {
-              pending.current -= 1;
+              if (token === session.current) pending.current -= 1;
             }
           });
         }}

@@ -42,7 +42,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<GroupChip>("all");
   const [selectedId, setSelectedIdRaw] = useState<number | null>(null);
-  // True once the user (click, keyboard, URL) chose the selection; the automatic first-row
+  // True once the user (click or keyboard) chose the selection; the automatic first-row
   // selection leaves it false, so "New group" does not claim a parent nobody picked.
   const [userSelected, setUserSelected] = useState(false);
   const setSelectedId = useCallback((id: number | null) => { setUserSelected(true); setSelectedIdRaw(id); }, []);
@@ -62,7 +62,11 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
   useEffect(() => {
     if (rows.length === 0) return;
-    if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) setSelectedIdRaw(rows[0].node.group.id);
+    if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) {
+      setSelectedIdRaw(rows[0].node.group.id);
+      // The chosen row is gone (deleted or filtered out): the fallback is automatic again.
+      setUserSelected(false);
+    }
   }, [rows, selectedId]);
 
   const selected = selectedId !== null ? byId.get(selectedId) ?? null : null;
