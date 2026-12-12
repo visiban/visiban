@@ -124,6 +124,8 @@ The board's calculated status is the **worst** of its lanes' statuses (a status 
 
 **Where it says which it is.** A calculated status has a small sparkle icon after its word, and a pinned one on an auto board has a pin icon; the tooltip and screen readers say *calculated automatically* or *set by hand*. Hover or focus the status for the time it was calculated (*Computed 3h ago*) and the counts behind it (*12 open · 3 overdue · 2 stale · 5 flagged*). A calculated status never shows the **Not reviewed** cue: it is re-rated every night.
 
+On **Home**, a board row (under the status pill) and a *Jump back in* tile (after the counts) say *set by hand* or *inherited from* the group in words, wherever the status was not calculated and its stale and blocked counts are shown; *Needs attention* adds the same words in parentheses.
+
 **Recompute now.** Board admins can run the calculation at once with **Recompute now**, in **Board Settings** → **Health status** (next to *Last computed*) and at the bottom of the board's status editor. It is limited to 30 runs per hour per person.
 
 **When the time updates.** A status that changes is pushed to everyone viewing the board at once. A run that changes nothing (the same status and counts as last time) is not pushed, so on another open tab or another person's screen *Computed 3h ago* updates on reload or on the next change; the person who clicked **Recompute now** sees the new time straight away.

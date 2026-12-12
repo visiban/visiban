@@ -140,12 +140,22 @@ export interface AttentionItem {
   overdueDays: number;
 }
 
-/** Where a status that was not computed came from, or "" (#3024). */
-function statusProvenance(board: Board): string {
-  if (board.health_status_origin === "manual") return " (set by hand)";
+/** Where a status that was not computed came from, in bare words, or "" (#3024, #3028). */
+export function statusProvenance(board: Board): string {
+  if (board.health_status_origin === "manual") return "set by hand";
   if (board.health_status_origin !== "inherited") return "";
   const source = board.health_status_source?.name;
-  return source ? ` (inherited from ${source})` : " (inherited)";
+  return source ? `inherited from ${source}` : "inherited";
+}
+
+/**
+ * The provenance caption for an All boards row or Jump back in tile (#3028): only where the
+ * board shows a status and its stale/blocked counts. Where counts read "no data" the caption
+ * stays off, so the two never contradict each other.
+ */
+export function boardProvenanceCaption(board: Board): string {
+  if (!board.effective_health_status || !boardSignals(board)) return "";
+  return statusProvenance(board);
 }
 
 /**
@@ -163,7 +173,8 @@ export function needsAttention(boards: Board[], groups: Group[], now: number = D
     const blocked = s?.blocked ?? 0;
     if (stale === 0 && blocked === 0 && !cue) continue;
     const counts = [stale > 0 ? `${stale} stale` : null, blocked > 0 ? `${blocked} blocked` : null].filter(Boolean).join(", ");
-    const status = b.effective_health_status ? `${HEALTH_STATUS_LABELS[b.effective_health_status]}${statusProvenance(b)}` : null;
+    const provenance = statusProvenance(b);
+    const status = b.effective_health_status ? `${HEALTH_STATUS_LABELS[b.effective_health_status]}${provenance ? ` (${provenance})` : ""}` : null;
     let meta: string;
     if (counts) {
       meta = [counts, status].filter(Boolean).join(" · ");

@@ -180,3 +180,72 @@ test.describe('fine pointer at 1280px', () => {
     await expect(page.getByText('Stale, blocked: no data means auto health is off.')).toBeHidden()
   })
 })
+
+// #3028: a manual status beside counts says so as visible text, without widening the column or
+// overflowing the view at any width.
+for (const width of [1280, 768, 390, 320]) {
+  test(`provenance caption fits at ${width}px`, async ({ page }) => {
+    const boards = BOARDS.map((b, i) => (i === 0 ? { ...b, effective_health_status: 'on_track', health_status_origin: 'manual' } : b))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+    await page.setViewportSize({ width, height: 900 })
+    await openHome(page)
+    const rows = page.getByRole('region', { name: 'All boards' }).getByRole('listitem')
+    const caption = rows.first().getByText('set by hand')
+    await expect(caption).toBeVisible()
+    await expect(rows.nth(1).getByText('set by hand')).toHaveCount(0)
+    const tile = page.getByRole('region', { name: 'Jump back in' }).getByRole('button').first()
+    await expect(tile.getByText('set by hand')).toBeVisible()
+    const view = page.viewportSize()!.width
+    for (const el of [caption, tile.getByText('set by hand')]) {
+      const b = await box(el)
+      expect(b.x).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.width).toBeLessThanOrEqual(view)
+    }
+    if (width >= 1280) expect((await box(caption)).width).toBeLessThanOrEqual(144)
+  })
+}
+
+// #3028: a long group name wraps inside the status column; it never widens it, squeezes the name
+// column or overflows the row. The baseline is the SAME board loaded with a computed origin (no
+// caption), so the caption is the only difference: comparing against a different board measured
+// font-dependent differences between the boards instead (red in CI at 390px, green locally).
+for (const width of [1280, 1024, 768, 640, 390, 320]) {
+  test(`long inherited caption keeps the row intact at ${width}px`, async ({ page }) => {
+    const source = { id: 9, name: 'Platform Engineering Leadership Group', changed_at: null }
+    const serve = (origin: 'computed' | 'inherited') => {
+      const boards = BOARDS.map((b, i) => (i === 0
+        ? {
+            ...b,
+            effective_health_status: 'on_track',
+            health_status_origin: origin,
+            ...(origin === 'inherited' ? { health_status_source: source } : {}),
+          }
+        : b))
+      return page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+    }
+    await page.setViewportSize({ width, height: 900 })
+    const firstRow = () => page.getByRole('region', { name: 'All boards' }).getByRole('listitem').first()
+    const measure = async () => {
+      const row = firstRow()
+      const name = await box(row.getByRole('button', { name: /^Platform operations board 1/ }))
+      const column = await box(row.getByText(/^Updated /).locator('xpath=..'))
+      return { name: name.width, column: column.width }
+    }
+
+    await serve('computed')
+    await openHome(page)
+    await expect(firstRow().getByText(/inherited from|set by hand/)).toHaveCount(0)
+    const plain = await measure()
+
+    await serve('inherited')
+    await openHome(page)
+    const row = firstRow()
+    const caption = row.getByText(/inherited from/)
+    await expect(caption).toBeVisible()
+    expect((await box(caption)).height).toBeGreaterThanOrEqual(12)
+    const withCaption = await measure()
+    expect(Math.abs(withCaption.column - plain.column)).toBeLessThanOrEqual(1)
+    expect(withCaption.name).toBeGreaterThanOrEqual(plain.name - 1)
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
+}
