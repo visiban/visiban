@@ -451,6 +451,11 @@ def _broadcast_blocked_peers(board_id, peer_ids, actor, render, render_many=None
     and change-feed rows. That frame needs no render callback, so it is sent
     even by a caller that passes none.
 
+    The parents' ``card.children_changed`` pings are bounded the same way: above
+    ``CONTAINER_RENAME_ID_CAP`` parents on one parent board,
+    ``announce_children_changed`` sends that board one ``card.children_bulk_changed``
+    reload frame (#2234).
+
     Reuses ``card.updated`` rather than inventing an event type: the payload is
     a complete card and the board store already replaces a card wholesale by id.
 

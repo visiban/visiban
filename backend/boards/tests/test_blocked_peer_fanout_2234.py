@@ -171,12 +171,46 @@ class ServiceTests(_Fixture):
         self.assertEqual(len(self._frames(mock_broadcast, "card.updated")), CAP)
         self.assertEqual(self._frames(mock_broadcast, "card.bulk_updated"), [])
 
-    def test_the_parents_are_still_pinged_above_the_cap(self):
-        peers = sorted(self._peers(CAP + 1))
-        with patch("boards.services.card_links.announce_children_changed") as ping, patch(BROADCAST):
-            with self.captureOnCommitCallbacks(execute=True):
-                svc._broadcast_blocked_peers(self.board.pk, peers, self.owner, None, None)
-        ping.assert_called_once_with(peers, actor_id=self.owner.pk)
+    def _parented_peers(self, n):
+        """``n`` peers (blocked by ``self.blocker``), each the child of its own parent on a parent board."""
+        from boards.models import CardParentLink
+        pboard = Board.objects.create(name="Parents", owner=self.owner, cards_can_have_children=True)
+        pcol = Column.objects.create(board=pboard, name="P", position=0)
+        plane = Swimlane.objects.create(board=pboard, name="PL", position=0)
+        self.board.cards_can_have_children = False
+        self.board.save(update_fields=["cards_can_have_children"])
+        peers = sorted(self._peers(n))
+        parents = Card.objects.bulk_create([
+            Card(board=pboard, column=pcol, swimlane=plane, title=f"parent {i}", position=i,
+                 created_by=self.owner)
+            for i in range(n)
+        ])
+        CardParentLink.objects.bulk_create([
+            CardParentLink(parent=par, child_id=pid) for par, pid in zip(parents, peers)
+        ])
+        return pboard, peers, {p.pk for p in parents}
+
+    def _ping_frames(self, pboard):
+        rows = BoardEvent.objects.filter(board_id=pboard.pk)
+        return (
+            [r.data for r in rows.filter(event="card.children_changed")],
+            [r.data for r in rows.filter(event="card.children_bulk_changed")],
+        )
+
+    def test_the_parents_are_bounded_above_the_cap_to_one_reload_per_parent_board(self):
+        pboard, peers, _parents = self._parented_peers(CAP + 1)
+        self._run(lambda: svc._broadcast_blocked_peers(self.board.pk, peers, self.owner, None, None))
+        per_parent, bulk = self._ping_frames(pboard)
+        self.assertEqual(per_parent, [])
+        self.assertEqual(bulk, [{"parent_ids": [], "reload": True}])
+
+    def test_the_parents_keep_a_ping_each_at_the_cap(self):
+        pboard, peers, parents = self._parented_peers(CAP)
+        self._run(lambda: svc._broadcast_blocked_peers(self.board.pk, peers, self.owner, None, None))
+        per_parent, bulk = self._ping_frames(pboard)
+        self.assertEqual({d["parent_id"] for d in per_parent}, parents)
+        self.assertEqual(len(per_parent), CAP)
+        self.assertEqual(bulk, [])
 
     def test_the_event_is_registered_and_subscribable(self):
         from webhooks.models import SUBSCRIBABLE_EVENT_TYPES
