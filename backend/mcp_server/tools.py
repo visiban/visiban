@@ -111,6 +111,11 @@ def _board_health_payload(board, health_map=None):
                 "id": source["id"],
                 "name": source["name"],
                 "changed_at": _rest_datetime(source["changed_at"]),
+                # #2250: the REST shape, always withheld here. MCP has no
+                # per-source-group access decision, and a note is more
+                # sensitive than the enum, so the detail never rides MCP.
+                "changed_by": None,
+                "note": None,
             }
         ),
         "health_status_origin": origin,
@@ -856,9 +861,11 @@ def _swimlanes_payload(board, role):
     )
     results = []
     for s in swimlanes:
-        # Not gated on board.health_auto_enabled: the lane list endpoint does
-        # not either (every write path clears the column when auto goes off).
-        computed = valid_health_status(s.computed_health_status)
+        # Gated on board.health_auto_enabled like the REST lane serializer
+        # (SwimlaneSerializer._computed), which since #2248 always has the
+        # board loaded: every write path clears the column when auto goes
+        # off, so this only matters for a row left by a raw ORM write.
+        computed = valid_health_status(s.computed_health_status) if board.health_auto_enabled else None
         pinned = valid_health_status(s.health_status)
         effective = pinned or computed
         origin = "manual" if pinned else ("computed" if computed else None)

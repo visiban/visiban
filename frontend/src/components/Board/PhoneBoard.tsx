@@ -28,8 +28,8 @@ import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
 import HealthStatusControl from "../Common/HealthStatusControl";
 import type { HealthStatus } from "../../constants/healthStatus";
-import { laneHealthAuto, laneHealthFields } from "../../utils/healthStatus";
-import { patchSwimlane } from "../../api/boards";
+import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/healthStatus";
+import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from "../../api/boards";
 import { stepOrder } from "../../utils/phoneReorder";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
@@ -150,25 +150,34 @@ function PhoneLaneHealth({ lane, boardId, isAdmin, autoEnabled, onSwimlaneUpdate
   triggerRef.current = trigger;
   const onOpenChange = useCallback((o: boolean) => setOpenAs(o ? triggerRef.current : null), []);
   const clearFocus = useCallback(() => setFocus(false), []);
-  const save = useCallback(async (next: HealthStatus | null) => {
-    const updated = await patchSwimlane(boardId, lane.id, { health_status: next });
+  const save = useCallback(async (next: HealthStatus | null, note?: string | null) => {
+    // Detailed mode passes a note: the confirm action is its one writer (#2248).
+    const updated = note === undefined
+      ? await patchSwimlane(boardId, lane.id, { health_status: next })
+      : await setSwimlaneHealthStatus(boardId, lane.id, { status: next, note });
     onSwimlaneUpdated?.(updated);
     // The new trigger (pill or icon) takes focus when the save swaps them.
     if (lanePillVisible(updated, autoEnabled) !== lanePillVisible(lane, autoEnabled)) setFocus(true);
     return { effective_health_status: laneHealthFields(updated).effective_health_status };
   }, [boardId, lane, onSwimlaneUpdated, autoEnabled]);
+  const confirm = useCallback(async (status: HealthStatus, note: string | null) => {
+    onSwimlaneUpdated?.(await setSwimlaneHealthStatus(boardId, lane.id, { status, note }));
+  }, [boardId, lane.id, onSwimlaneUpdated]);
+  const fetchHistory = useCallback(() => getSwimlaneHealthHistory(boardId, lane.id), [boardId, lane.id]);
   if (!pillVisible && !isAdmin && openAs === null) return null;
   return (
     <span className="inline-flex items-center" data-testid="phone-lane-health">
       <HealthStatusControl
         entityKind="swimlane"
-        mode="basic"
+        mode="detailed"
         entityName={lane.name}
         parentName={null}
         canEdit={isAdmin}
         scope="lane"
         trigger={trigger}
         onSave={save}
+        onConfirm={confirm}
+        fetchHistory={fetchHistory}
         onAnnounce={setAnnouncement}
         autoFocus={focus}
         onAutoFocused={clearFocus}
@@ -176,6 +185,7 @@ function PhoneLaneHealth({ lane, boardId, isAdmin, autoEnabled, onSwimlaneUpdate
         auto={laneHealthAuto(lane, autoEnabled)}
         className="!min-h-11 !min-w-11 !opacity-100"
         {...laneHealthFields(lane)}
+        {...laneHealthDetail(lane)}
       />
       <span role="status" aria-live="polite" className="sr-only">{announcement}</span>
     </span>

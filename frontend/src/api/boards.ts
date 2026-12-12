@@ -547,6 +547,18 @@ export const disableBoardSharing = (boardId: number) =>
 export const setBoardHealthStatus = (id: number, data: { status: HealthStatus | null; note?: string | null }) =>
   client.post<Board>(`/api/v1/boards/${id}/health-status/`, data).then((r) => r.data);
 
+/**
+ * Set or confirm a lane's pin (#2248): the explicit action, the only writer of
+ * a note and of a same-value reconfirm. Board admins only. Returns the lane.
+ */
+export const setSwimlaneHealthStatus = (
+  boardId: number, swimlaneId: number, data: { status: HealthStatus | null; note?: string | null },
+) => client.post<Swimlane>(`/api/v1/boards/${boardId}/swimlanes/${swimlaneId}/health-status/`, data).then((r) => r.data);
+
+/** A lane's last 20 health status changes, newest first (#2248). Any board role. */
+export const getSwimlaneHealthHistory = (boardId: number, swimlaneId: number) =>
+  client.get<HealthHistory>(`/api/v1/boards/${boardId}/swimlanes/${swimlaneId}/health-history/`).then((r) => r.data);
+
 /** The board's last 20 health status changes, newest first (#2242). Any board role. */
 export const getBoardHealthHistory = (id: number) =>
   client.get<HealthHistory>(`/api/v1/boards/${id}/health-history/`).then((r) => r.data);

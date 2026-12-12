@@ -283,7 +283,9 @@ class BoardHealthHistoryTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         body = _client(owner).get(self.url).json()
         self.assertEqual(body["effective_health_status"], "at_risk")
-        self.assertEqual(set(body["health_status_source"]), {"id", "name", "changed_at"})
+        # #2250 added changed_by and note, always present; this caller is a
+        # group admin, so authorized for the source's detail on a GET.
+        self.assertEqual(set(body["health_status_source"]), {"id", "name", "changed_at", "changed_by", "note"})
         self.assertIsNotNone(body["health_status_source"]["changed_at"])
         # The board's own fields describe the board, not the group.
         self.assertIsNone(body["health_status_changed_by"])
@@ -369,6 +371,11 @@ HEALTH_WRITER_PINS = {
     "groups.views.GroupViewSet.perform_create": frozenset({"record_if_changed"}),
     "groups.views.GroupViewSet.perform_update": frozenset({"record_if_changed", "recheck_parent_under_lock"}),
     "groups.views.GroupViewSet.health_status": frozenset({"record_health_change", "select_for_update"}),
+    # #2248: lane pins.
+    "boards.views.swimlanes.SwimlaneViewSet.perform_create": frozenset({"record_if_changed"}),
+    "boards.views.swimlanes.SwimlaneViewSet.perform_update": frozenset({"record_if_changed", "lock_board_and_row_or_404"}),
+    "boards.views.swimlanes.SwimlaneViewSet.health_status": frozenset({"record_health_change", "lock_board_and_row_or_404"}),
+    "boards.admin.SwimlaneAdmin._after_save": frozenset({"record_if_changed"}),
 }
 
 

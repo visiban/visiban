@@ -29,9 +29,9 @@ interface Props extends HealthFields, Partial<HealthAttribution> {
    */
   onSave: (next: HealthStatus | null, note?: string | null) => Promise<{ effective_health_status: HealthStatus | null }>;
   /**
-   * "detailed" (default for boards and groups, #2242) or "basic" (no note,
-   * Confirm or History). A swimlane (#2243) is always "basic": lanes keep no
-   * history, so `entityKind="swimlane"` ignores a "detailed" request.
+   * "detailed" (the default, #2242) or "basic" (no note, Confirm or History).
+   * Lanes are detailed since #2248 (they keep a history); "basic" stays for
+   * a caller that passes no `onConfirm`.
    */
   mode?: "detailed" | "basic";
   /** Reconfirm the unchanged status with an optional note (POST .../health-status/). */
@@ -70,7 +70,7 @@ interface Props extends HealthFields, Partial<HealthAttribution> {
    * trigger (set <-> unset) never destroys an open editor and its draft.
    */
   onOpenChange?: (open: boolean) => void;
-  /** #2244: when the status shown is due for review; past it the "Not reviewed" cue shows. Boards and groups only. */
+  /** #2244: when the status shown is due for review; past it the "Not reviewed" cue shows. Lanes too since #2248 (pins only). */
   health_review_due_at?: string | null;
   /**
    * #2245: the auto health facts while the board's auto health is on (for a
@@ -112,8 +112,7 @@ export default function HealthStatusControl({
   const demoMode = useInstanceFlags().demo_mode;
   const fields: HealthFields = { health_status, effective_health_status, health_status_source, health_status_origin };
   const isLane = entityKind === "swimlane";
-  // Lanes are basic whatever the caller asks for (#2242 is board/group only).
-  const mode = isLane ? "basic" : requestedMode;
+  const mode = requestedMode;
   const detailed = mode === "detailed";
   const attribution: HealthAttribution | null = detailed
     ? { health_status_changed_at, health_status_changed_by, health_status_note }
@@ -192,11 +191,13 @@ export default function HealthStatusControl({
     </span>
   ) : null;
   // "Not reviewed in N days" (#2244), for every viewer who sees the status.
-  // Lanes have no review clock.
-  const reviewCue = isLane || display.value === "none" ? null : healthReviewCue({
+  // A lane's pin has one too (#2248); a computed value never does. A lane
+  // always gets the compact "Nd" form: its label panel, a collapsed lane and
+  // the phone lane header are too narrow for the sentence (ux-review, #2248).
+  const reviewCue = display.value === "none" ? null : healthReviewCue({
     ...fields, health_review_due_at, health_status_changed_at,
   });
-  const reviewBadge = reviewCue ? <HealthReviewCueBadge cue={reviewCue} compact={collapseLabel ? "below-md" : false} actionable={canEdit && !demoMode} /> : null;
+  const reviewBadge = reviewCue ? <HealthReviewCueBadge cue={reviewCue} compact={isLane ? true : collapseLabel ? "below-md" : false} actionable={canEdit && !demoMode} /> : null;
   // Always mounted, so a change of its text is announced (frontend/CLAUDE.md § Inline status messages).
   const liveRegion = <span role="status" aria-live="polite" className="sr-only">{announcement}</span>;
 

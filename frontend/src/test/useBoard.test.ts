@@ -403,6 +403,25 @@ describe('useBoard', () => {
     expect(result.current.board!.archived_card_count).toBe(0)
   })
 
+  it('board.updated keeps the held source detail only while it describes the same set (#2250)', async () => {
+    const setter = { id: 9, username: 'priya', display_name: 'Priya', avatar_url: '' }
+    const held = { id: 4, name: 'Eng', changed_at: '2026-12-01T00:00:00Z', changed_by: setter, note: 'vendor slip' }
+    mockGetBoardFull.mockResolvedValue(makeBoard({ health_status_source: held } as Partial<BoardFull>))
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+
+    // Same group, same set: the broadcast's nulls do not erase the detail.
+    act(() => { result.current.mergeBoardState({ health_status_source: { ...held, changed_by: null, note: null } }) })
+    expect(result.current.board!.health_status_source).toEqual(held)
+    // An unrelated patch leaves the source alone.
+    act(() => { result.current.mergeBoardState({ name: 'Renamed' }) })
+    expect(result.current.board!.health_status_source).toEqual(held)
+    // A newer set: the incoming nulls win until the next load.
+    const newer = { ...held, changed_at: '2026-12-02T00:00:00Z', changed_by: null, note: null }
+    act(() => { result.current.mergeBoardState({ health_status_source: newer }) })
+    expect(result.current.board!.health_status_source).toEqual(newer)
+  })
+
   it('a board default change moves the columns that follow it (#2919)', async () => {
     const base = makeBoard()
     mockGetBoardFull.mockResolvedValue(makeBoard({

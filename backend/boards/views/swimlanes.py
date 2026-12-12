@@ -15,11 +15,16 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import require_json_object
+from visiban.request_shape import OFFSET_QUERY_PARAMETER, parse_offset, require_json_object
+from groups.health import valid_health_status
+from groups.health_history import history_page, record_health_change, record_if_changed
+from groups.serializers import HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer
 
 from .. import broadcast as _broadcast
 from ..services.health_compute import rollup_board_health
-from ..models import Board, BoardMembership, Card, Column, Swimlane, SwimlaneCustomFieldDefinition
+from ..models import (
+    Board, BoardMembership, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, SwimlaneHealthChange,
+)
 from ..permissions import SITE_ADMIN
 from ..serializers import (
     SwimlaneSerializer, SwimlaneAdminSerializer, _swimlane_custom_field_prefetch,
@@ -50,7 +55,7 @@ def _refetch_swimlane(swimlane):
     """
     return (
         Swimlane.objects.filter(pk=swimlane.pk)
-        .prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+        .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
         .first()
         or swimlane
     )
@@ -212,7 +217,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
         # join — same reasoning as _card_queryset().
         if getattr(self, "swagger_fake_view", False):
             return Swimlane.objects.none()  # schema generation (#1788)
-        return Swimlane.objects.filter(board=self._board()).prefetch_related(
+        return Swimlane.objects.filter(board=self._board()).select_related("board", "health_status_changed_by").prefetch_related(
             _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch()
         )
 
@@ -267,6 +272,11 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                     apply_swimlane_custom_field_values(
                         swimlane=swimlane, pairs=field_pairs, actor=self.request.user
                     )
+                # A lane created with a pin records it (#2248): from none,
+                # no note (only the confirm action carries one).
+                record_if_changed(
+                    swimlane, change_model=SwimlaneHealthChange, from_status=None, user=self.request.user,
+                )
                 if serializer.validated_data.get("health_status"):
                     # A lane created with a pin feeds an auto board's roll-up
                     # at once, as a PATCH of the pin does (#2245); the board
@@ -322,7 +332,15 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 _require_live_limit_columns(board, serializer.validated_data)
                 old_name = serializer.instance.name
                 old_enforcement = serializer.instance.limit_enforcement
+                # Read after the refresh under the lock, so concurrent writers
+                # record a consistent from -> to chain (#2248).
+                old_health = serializer.instance.health_status
                 swimlane = serializer.save()
+                # PATCH/PUT record only a change, never a note or a
+                # same-value reconfirm: that is the confirm action's (#2242).
+                record_if_changed(
+                    swimlane, change_model=SwimlaneHealthChange, from_status=old_health, user=self.request.user,
+                )
                 # #2584: audited like the board's enforce_* toggles.
                 from ..services.setting_changes import record_swimlane_enforcement_change
                 record_swimlane_enforcement_change(
@@ -369,6 +387,84 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
             raise ValidationError(
                 {"name": "A swimlane with this name already exists on this board."}
             ) from None
+
+    def _require_lane_admin(self):
+        """Board admins and site admins only; anyone without board access got 404 already."""
+        _, role = self._board_and_role()
+        if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            raise PermissionDenied
+
+    @extend_schema(
+        summary="Set or confirm a swimlane's health status",
+        description=(
+            "The explicit set-or-confirm action for a lane pin (#2248), as POST "
+            "/boards/{id}/health-status/ is for the board. Records a history row even "
+            "when the status is unchanged (a reconfirm, which refreshes "
+            "health_status_changed_at and so the review cue), and is the only writer "
+            "that stores a note. status null clears the pin; clearing when no pin is "
+            "set is a 400. Board admins only. Broadcasts swimlane.updated. Response: "
+            "the lane, as GET /boards/{board_pk}/swimlanes/{id}/."
+        ),
+        request=HealthStatusWriteSerializer,
+        responses={200: SwimlaneAdminSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="health-status")
+    def health_status(self, request, board_pk=None, pk=None):
+        # Admin check before the body is validated (#2009); get_object() then
+        # scopes the lane to this board (a lane of another board is a 404).
+        self._require_lane_admin()
+        lane = self.get_object()
+        body = HealthStatusWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        status_value = body.validated_data["status"]
+        note = body.validated_data.get("note")
+        board = self._board()
+        with transaction.atomic():
+            # Board row, then the lane (#1602), as every lane write; ``from``
+            # is read from the locked, refreshed row.
+            lock_board_and_row_or_404(board, Swimlane, lane.pk)
+            lane.refresh_from_db()
+            current = valid_health_status(lane.health_status)
+            if status_value is None and current is None:
+                raise ValidationError({"status": ["Nothing set here to confirm."]})
+            record_health_change(
+                lane, change_model=SwimlaneHealthChange, from_status=current,
+                to_status=status_value, user=request.user, note=note,
+            )
+            if current != status_value:
+                # A pin feeds an auto board's roll-up (#2245); no-op when auto is off.
+                rollup_board_health(board)
+            fresh = _refetch_swimlane(lane)
+            # Public serializer for the broadcast (viewer-role recipients).
+            _broadcast.record_board_event(
+                board.id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(fresh).data,
+                actor_id=request.user.id,
+            )
+        return Response(SwimlaneAdminSerializer(fresh, context=self.get_serializer_context()).data)
+
+    @extend_schema(
+        summary="List a swimlane's health status changes",
+        # A collection, so not the generated *_retrieve name (#1874).
+        operation_id="api_v1_swimlanes_health_history_list",
+        description=(
+            "The lane's health status changes (#2248), newest first, at most 20; "
+            "has_more is true when older ones exist. kind manual is a pin set or "
+            "reconfirm (from_status equals to_status), kind computed a change of the "
+            "auto status (changed_by null, reason set). Any board role may read."
+        ),
+        parameters=[OFFSET_QUERY_PARAMETER],
+        responses={200: HealthHistorySerializer},
+    )
+    @action(detail=True, methods=["get"], url_path="health-history", pagination_class=None)
+    def health_history(self, request, board_pk=None, pk=None):
+        # get_object() is scoped to this board, which _board_and_role() only
+        # resolves for a caller with access: anyone else gets 404 (IDOR).
+        lane = self.get_object()
+        rows, has_more = history_page(SwimlaneHealthChange.objects.filter(swimlane=lane), parse_offset(request))
+        return Response({
+            "results": HealthStatusChangeSerializer(rows, many=True).data,
+            "has_more": has_more,
+        })
 
     def perform_destroy(self, instance):
         board, role = self._board_and_role()
@@ -607,7 +703,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 # refuse once and hand back the current order, so the admin
                 # decides again on what is really there (#2699).
                 current = SwimlaneSerializer(
-                    board.swimlanes.order_by("position").prefetch_related(
+                    board.swimlanes.order_by("position").select_related("board", "health_status_changed_by").prefetch_related(
                         _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch()
                     ),
                     many=True,
@@ -636,7 +732,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                     id_to_lane[swimlane_id].position = pos
             Swimlane.objects.bulk_update(list(id_to_lane.values()), ["position"])
             lanes_data = SwimlaneSerializer(
-                board.swimlanes.order_by("position").prefetch_related(
+                board.swimlanes.order_by("position").select_related("board", "health_status_changed_by").prefetch_related(
                     _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch()
                 ),
                 many=True,

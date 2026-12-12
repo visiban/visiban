@@ -13,7 +13,7 @@ from groups.broadcast import broadcast_group_event as _broadcast_group_event
 
 from . import broadcast as _broadcast
 from .models import (
-    Board, BoardHealthChange, BoardMembership, Column, Swimlane, Label, Card, CardMovement,
+    Board, BoardHealthChange, BoardMembership, Column, Swimlane, SwimlaneHealthChange, Label, Card, CardMovement,
     CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardGateTransition, Notification,
 )
 from .serializers import (
@@ -1237,7 +1237,12 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
 
     form = SwimlaneAdminForm
     # #2245: written only by boards.services.health_compute.
-    readonly_fields = ("computed_health_status", "health_computed_at", "health_computed_counts")
+    # #2248: the pin's last-change columns are written only by
+    # groups.health_history; attribution must not be editable.
+    readonly_fields = (
+        "computed_health_status", "health_computed_at", "health_computed_counts",
+        "health_status_changed_at", "health_status_changed_by", "health_status_note",
+    )
     event_created = _broadcast.EVT_SWIMLANE_CREATED
     event_updated = _broadcast.EVT_SWIMLANE_UPDATED
     event_deleted = _broadcast.EVT_SWIMLANE_DELETED
@@ -1265,6 +1270,8 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
         return {"swimlane_uid": obj.uid}
 
     def save_model(self, request, obj, form, change):
+        # Read by _after_save for the pin's history row (#2248).
+        obj._health_actor = request.user
         super().save_model(request, obj, form, change)
         # #2584: an added lane is audited against the unset default, as on the
         # REST create.
@@ -1323,11 +1330,15 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
         # every request.
         # The name too, for the rename ping in save_model (#2500), and the
         # limit enforcement, for its audit row (#2584), from the same read.
-        obj._health_old_board_id, obj._rename_old_name, obj._old_limit_enforcement = (
+        # And the pin, for its history row (#2248).
+        (
+            obj._health_old_board_id, obj._rename_old_name, obj._old_limit_enforcement,
+            obj._health_old_status,
+        ) = (
             Swimlane.objects.filter(pk=obj.pk)
-            .values_list("board_id", "name", "limit_enforcement").first()
+            .values_list("board_id", "name", "limit_enforcement", "health_status").first()
             if change else None
-        ) or (None, None, None)
+        ) or (None, None, None, None)
         if obj._health_old_board_id is not None and obj._health_old_board_id not in locked:
             Board.objects.select_for_update(no_key=True).filter(pk=obj._health_old_board_id).first()
 
@@ -1359,8 +1370,17 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
         and the board it left re-derives its roll-up without the lane. Both
         roll-ups are no-ops on a board with auto off.
         """
+        from groups.health_history import record_if_changed
+
         from .services.health_compute import compute_board_health, rollup_board_health
 
+        # #2248: a changed pin is recorded, attributed to the admin user, as
+        # the lane PATCH records it (no note, no same-value row). Before the
+        # roll-up and the mixin's broadcast, so both read the new columns.
+        record_if_changed(
+            obj, change_model=SwimlaneHealthChange,
+            from_status=getattr(obj, "_health_old_status", None), user=getattr(obj, "_health_actor", None),
+        )
         old_board_id = getattr(obj, "_health_old_board_id", None)
         if old_board_id is not None and old_board_id != obj.board_id:
             computed = {"computed_health_status": None, "health_computed_at": None, "health_computed_counts": None}
@@ -1558,7 +1578,11 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             None if change else (False, obj.health_off_track_cards, obj.staleness_threshold_days)
         )
         old_name = None
+        old_review_days = None
         if change:
+            old_review_days = (
+                Board.objects.filter(pk=obj.pk).values_list("health_review_days", flat=True).first()
+            )
             # Read from the locked row (#2242), like old_group_id above. The
             # auto health settings too (#2245), for apply_auto_health_change,
             # and the name, for the rename ping below (#2500).
@@ -1648,6 +1672,12 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             record_if_changed(
                 obj, change_model=BoardHealthChange, from_status=old_health_status, user=request.user,
             )
+        if change and obj.health_review_days != old_review_days:
+            # The REST PATCH's re-send of pinned lanes (#2248): their review
+            # cue is computed from this setting on read.
+            from .services.stages import record_pinned_lane_updates
+
+            record_pinned_lane_updates(obj.pk, request.user.pk)
         if change:
             # An owner or group change can end the admin standing of the
             # share link's enabler (#1865). The refresh is defensive: it keeps

@@ -573,6 +573,22 @@ export interface Swimlane {
   /** #2245 — the open-card counts behind `computed_health_status`. */
   health_computed_counts: HealthComputedCounts | null;
   /**
+   * #2248 — last set or confirm of the pin (`POST .../swimlanes/{id}/health-status/`
+   * or a PATCH that changed it), read-only; null when never recorded. The
+   * server always sends all four; optional like `default_team_members` so a
+   * lane built client-side (fixtures, optimistic rows) need not, and read
+   * through `laneHealthDetail`, which maps a missing key to null.
+   */
+  health_status_changed_at?: string | null;
+  health_status_changed_by?: BoardUser | null;
+  health_status_note?: string | null;
+  /**
+   * #2248 — when the pin is due for review: `health_status_changed_at` plus the
+   * board's `health_review_days`. Null for no pin, a computed status, or the
+   * setting off. Render with `healthReviewCue`.
+   */
+  health_review_due_at?: string | null;
+  /**
    * #2211 — user ids of the lane's default team, in team order. The first
    * eligible member is pre-assigned to new cards and children (#2206 G).
    * Optional: absent on the public share.
@@ -2037,6 +2053,15 @@ export interface HealthStatusSource {
   name: string;
   /** When the source group's own status was last set (#2242); null if never recorded. */
   changed_at: string | null;
+  /**
+   * #2250 — who last set the source group's status, and the note given. Sent
+   * (non-null) only on a single-board read for a reader with full access to
+   * that group; null otherwise, and always null in lists and `board.updated`.
+   * Non-null therefore means authorized: render it, with no "hidden" text
+   * when null. Optional so a source built client-side need not carry them.
+   */
+  changed_by?: BoardUser | null;
+  note?: string | null;
 }
 
 /** One row of `GET .../health-history/` (#2242). `from_status === to_status` is a reconfirm. */

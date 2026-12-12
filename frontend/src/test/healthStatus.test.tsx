@@ -9,7 +9,7 @@ import {
   HEALTH_STATUS_STYLES, HEALTH_STATUS_VALUES, HEALTH_STATUS_LABELS, NO_STATUS_LABEL,
 } from '../constants/healthStatus'
 import {
-  getHealthDisplay, healthReviewCue, healthStatusAnnouncement, healthStatusErrorMessage, healthTitle,
+  getHealthDisplay, healthReviewCue, healthStatusAnnouncement, healthStatusErrorMessage, healthTitle, mergeHealthSource,
 } from '../utils/healthStatus'
 import type { HealthStatus, HealthStatusSource } from '../types'
 
@@ -412,14 +412,24 @@ describe('health review cue (#2244)', () => {
     expect(within(cue).getByText('Not reviewed in 18 days')).toHaveClass('sr-only', 'md:not-sr-only')
   })
 
-  it('is absent from the control within the window and for lanes', () => {
+  it('is absent from the control within the window; a lane pin past due shows it (#2248)', () => {
     const fields = {
       ...own('at_risk'), health_status_changed_at: new Date(Date.now() - 18 * DAY).toISOString(),
       health_review_due_at: new Date(Date.now() - DAY).toISOString(),
     }
     const lane = renderControl({ ...fields, entityKind: 'swimlane' })
-    expect(screen.queryByText(/Not reviewed/)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-health-review-cue]')).not.toBeNull()
     lane.unmount()
+    // A lane always gets the compact form, expanded (collapseLabel) or not:
+    // "18d" at every width, the sentence for screen readers only.
+    for (const extra of [{ collapseLabel: true }, { shapeOnly: true }, {}]) {
+      const view = renderControl({ ...fields, entityKind: 'swimlane', ...extra })
+      const cue = document.querySelector('[data-health-review-cue]') as HTMLElement
+      expect(within(cue).getByText('18d')).not.toHaveClass('md:hidden')
+      expect(within(cue).getByText('Not reviewed in 18 days')).toHaveClass('sr-only')
+      expect(within(cue).getByText('Not reviewed in 18 days')).not.toHaveClass('md:not-sr-only')
+      view.unmount()
+    }
     renderControl({ ...fields, health_review_due_at: new Date(Date.now() + 3 * DAY).toISOString() })
     expect(screen.queryByText(/Not reviewed/)).not.toBeInTheDocument()
     expect(document.querySelector('[data-health-review-cue]')).toBeNull()
@@ -465,5 +475,30 @@ describe('HealthStatusPopover docs link (#2593)', () => {
     await user.click(trigger())
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('link', { name: 'Learn more about health status, opens docs' })).toHaveAttribute('href', docsUrl('health.status'))
+  })
+})
+
+describe('mergeHealthSource (#2250)', () => {
+  const setter = { id: 9, username: 'priya', display_name: 'Priya', avatar_url: '' }
+  const held: HealthStatusSource = { id: 4, name: 'Eng', changed_at: '2026-12-01T00:00:00Z', changed_by: setter, note: 'n' }
+  const bare: HealthStatusSource = { ...held, changed_by: null, note: null }
+
+  it('keeps held detail for the same source id and changed_at', () => {
+    expect(mergeHealthSource(held, bare)).toEqual(held)
+  })
+  it('takes the incoming value for another source, a newer set, or no source', () => {
+    expect(mergeHealthSource(held, { ...bare, id: 5 })).toEqual({ ...bare, id: 5 })
+    expect(mergeHealthSource(held, { ...bare, changed_at: '2026-12-02T00:00:00Z' })).toEqual({ ...bare, changed_at: '2026-12-02T00:00:00Z' })
+    expect(mergeHealthSource(held, null)).toBeNull()
+    expect(mergeHealthSource(null, bare)).toEqual(bare)
+    expect(mergeHealthSource(undefined, bare)).toEqual(bare)
+  })
+  it('incoming detail (an HTTP response) always wins', () => {
+    const fresh = { ...held, note: 'newer note' }
+    expect(mergeHealthSource(held, fresh)).toEqual(fresh)
+  })
+  it('a held source without detail stays null, never undefined', () => {
+    const { changed_by: _b, note: _n, ...noKeys } = held
+    expect(mergeHealthSource(noKeys, bare)).toEqual(bare)
   })
 })

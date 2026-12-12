@@ -22,7 +22,10 @@ from accounts.permissions import TokenHasScope
 from groups.broadcast import broadcast_group_event as _broadcast_group_event
 from groups.health import valid_health_status
 from groups.health_history import history_page, record_health_change, record_if_changed
-from groups.serializers import HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer
+from groups.serializers import (
+    HEALTH_SOURCE_DETAIL, HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
+    health_source_detail,
+)
 from groups.services import lock_group_for_board_placement
 from visiban.permissions import (
     MustNotHavePendingPasswordChange,
@@ -375,6 +378,11 @@ class BoardViewSet(
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
+        # #2250: the source group's setter and note on a single-board read
+        # (GET) and the caller's own PATCH/PUT response, for a caller with
+        # full access to that group. Never on list: that stays one query.
+        if self.action in ("retrieve", "update", "partial_update"):
+            context[HEALTH_SOURCE_DETAIL] = True
         # When ?expand=group is requested on a list response, build a one-query
         # ancestor map so GroupBriefSerializer.get_ancestors() can resolve every
         # ancestor without walking parent pointers per board (#919).
@@ -626,6 +634,7 @@ class BoardViewSet(
             old_off_track_cards = board.health_off_track_cards
             old_staleness_days = board.staleness_threshold_days
             old_name = board.name
+            old_review_days = board.health_review_days
             # #1923 / #2584: the enforcement toggles, read from the locked row.
             old_settings = setting_changes.snapshot_board_settings(board)
             # What a parent board's Children mode shows about this board (#2654).
@@ -656,6 +665,12 @@ class BoardViewSet(
                 old_staleness_days=old_staleness_days, user=self.request.user,
             )
             board_id = board.id
+            if board.health_review_days != old_review_days:
+                # Each pinned lane's cue is computed from this setting on
+                # read (#2248); see record_pinned_lane_updates.
+                from ..services.stages import record_pinned_lane_updates
+
+                record_pinned_lane_updates(board_id, self.request.user.id)
             if board.group_id != old_group_id:
                 # A group-derived admin role can end with the group change; a
                 # share link enabled through it ends with it (#1865), as on
@@ -736,15 +751,33 @@ class BoardViewSet(
         # annotations (_member_count, _card_count, _is_starred) rather than
         # triggering per-field subqueries from the bare post-save instance (#647).
         annotated = self.get_queryset().get(pk=board_id)
+        # Built without HEALTH_SOURCE_DETAIL on purpose (#2250): this payload
+        # is persisted and fanned out to every board member, so it must not
+        # carry the actor's view of the source group's setter and note.
         board_data = BoardSerializer(annotated, context={"request": self.request}).data
         # The persist + on-commit fanout lives in services.board_events
         # (#2245) so the request-less auto health job sends the same sequence.
         from ..services.board_events import record_board_updated
 
-        return record_board_updated(
+        shared = record_board_updated(
             board_id, board_data, old_group_id=old_group_id, new_group_id=annotated.group_id,
             actor_id=self.request.user.id,
         )
+        return self._with_source_detail(shared)
+
+    def _with_source_detail(self, board_data):
+        """A copy of ``board_data`` with the source group's detail for this caller (#2250).
+
+        For the actor's own response only. Copies rather than mutates: the
+        dict passed in may be the one the on-commit fanout will send.
+        """
+        source = board_data.get("health_status_source")
+        if not source:
+            return board_data
+        return {
+            **board_data,
+            "health_status_source": {**source, **health_source_detail(self.request.user, source)},
+        }
 
     @extend_schema(
         summary="Recompute the board's auto health status now",
@@ -797,7 +830,7 @@ class BoardViewSet(
         # fixed number of queries however many the board has.
         lanes = (
             Swimlane.objects.filter(board_id=board.pk)
-            .prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
+            .select_related("board", "health_status_changed_by").prefetch_related(_swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch())
             .order_by("position", "pk")
         )
         return Response({
@@ -1415,7 +1448,11 @@ class BoardViewSet(
         # ``card_parent_viewer`` opts the cards into ``parent`` (#1104), resolved
         # for this caller; see CARD_PARENTS_CONTEXT_KEY.
         return Response(BoardFullSerializer(
-            board, context={"request": request, "role": role, "card_parent_viewer": request.user},
+            board, context={
+                "request": request, "role": role, "card_parent_viewer": request.user,
+                # #2250: a single-board read; see HEALTH_SOURCE_DETAIL.
+                HEALTH_SOURCE_DETAIL: True,
+            },
         ).data)
 
     @extend_schema(

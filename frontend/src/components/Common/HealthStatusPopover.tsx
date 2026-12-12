@@ -25,9 +25,8 @@ type Draft = HealthStatus | "inherit";
 export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAttribution> {
   /**
    * `"swimlane"` (#2243): no Inherit choice (parentName is always null, so the
-   * reset is "No status"), a line saying the lane is separate from the board,
-   * and none of the board/group extras: a lane has no note or history yet, so
-   * it is always "basic" whatever `mode` the caller passes (#2242).
+   * reset is "No status") and a line saying the lane is separate from the
+   * board. Since #2248 a lane has a note, Confirm and History in "detailed" mode.
    */
   entityKind: HealthEntityKind;
   entityName: string;
@@ -152,8 +151,14 @@ function setLine(fields: HealthFields, attribution: Partial<HealthAttribution>):
     return healthSetLine(attribution.health_status_changed_at ?? null, attribution.health_status_changed_by ?? null);
   }
   const display = getHealthDisplay(fields);
-  const when = healthSetWhen(fields.health_status_source?.changed_at ?? null);
-  return display.inheritedFrom && when ? `${display.inheritedFrom} set this ${when}.` : "";
+  const source = fields.health_status_source;
+  const when = healthSetWhen(source?.changed_at ?? null);
+  if (!display.inheritedFrom || !when) return "";
+  // #2250: the setter is sent only to a reader with full access to the
+  // source group, so a non-null one is always safe to show.
+  return source?.changed_by
+    ? `${display.inheritedFrom} set this ${when} (${healthSetterName(source.changed_by)}).`
+    : `${display.inheritedFrom} set this ${when}.`;
 }
 
 function RadioCard({ name, value, checked, onSelect, shape, label, description, inputRef }: {
@@ -205,9 +210,7 @@ export default function HealthStatusPopover({
   auto = null, onRecompute,
 }: HealthStatusPopoverProps) {
   const fields: HealthFields = { health_status, effective_health_status, health_status_source, health_status_origin };
-  // A lane is always basic (#2243 ships no lane history), so a caller cannot
-  // switch the note, Confirm or History on for one by accident.
-  const mode = entityKind === "swimlane" ? "basic" : requestedMode;
+  const mode = requestedMode;
   const detailed = mode === "detailed";
   const showHistory = detailed && fetchHistory !== undefined;
   // readOnly is only ever passed for a viewer who cannot edit (detailed
@@ -427,6 +430,12 @@ export default function HealthStatusPopover({
           {detailed && health_status !== null && health_status_note && (
             <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_note}>
               {health_status_note}
+            </p>
+          )}
+          {/* #2250: the source group's note, sent only to readers with full access to that group. */}
+          {detailed && health_status === null && health_status_source?.note && getHealthDisplay(fields).inheritedFrom && (
+            <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_source.note} data-testid="health-source-note">
+              {health_status_source.note}
             </p>
           )}
           {auto && (
