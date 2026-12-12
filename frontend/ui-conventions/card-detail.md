@@ -142,7 +142,7 @@ A parent card's children all live on **one** board, and no UI path may split the
 
 An unknown utility such as `text-warning-text`, `text-primary-text` or `bg-primary-bg` compiles to nothing: no build error, no test failure, and the control silently loses its color or fill. Before using a semantic token in new code, confirm it is in `tailwind.config.js` `theme.extend.colors`. Warning text on a tint is `text-warning-on-tint`; link text is `text-info`; a primary fill is `bg-button-primary hover:bg-button-primary-hover`.
 
-**Links (#3066).** There is no `link` color: `text-link` compiled to nothing and rendered in the body color. A text link or link-styled button is `text-info`, underlined always (`underline underline-offset-2`) or on hover (`hover:underline`), with `hover:text-info-on-tint` where the link sits on a plain surface. `src/test/colorUtilityTokens3066.test.ts` scans every `.tsx` under `src/` (not `src/test/`) and fails on a `text-`, `bg-` or `border-` color name that is neither a `theme.extend.colors` key nor a stock Tailwind name. It cannot see `ring-`, `fill-`, `stroke-` or arbitrary-value utilities, or a class assembled from string parts, so those still need the manual check above.
+Links are `text-info` and underlined, never `text-link` (#3066); see `frontend/ui-conventions/controls-and-settings.md` § Links.
 
 A full-screen phone sheet's footer buttons and text inputs carry `max-sm:min-h-11`; the desktop `py-1.5` size is not enough below 640px.
 

@@ -129,7 +129,7 @@ function ChangesPill({ count, laneName, phone, onShow }: { count: number; laneNa
     <div role="status" aria-live="polite" className={shown > 0 ? "px-3 pt-2" : "sr-only"}>
       {shown > 0 && (
         <button type="button" data-changes-pill onClick={onShow} className={`${FOCUS} ${tgt} px-3 rounded-full border border-info text-sm text-fg bg-surface hover:bg-surface-hover`}>
-          {changesPillText(shown, laneName, phone)} · <span className="text-info">Show</span>
+          {changesPillText(shown, laneName, phone)} · <span className="text-info underline">Show</span>
         </button>
       )}
     </div>
@@ -949,7 +949,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                               }}
                               className={`${FOCUS} ${tgt} text-left rounded border border-dashed border-line-strong px-2 text-xs text-fg-secondary hover:text-fg`}
                             >
-                              {planned.length} planned · <span className="text-info">{plannedShown ? "Hide" : "Show"}</span>
+                              {planned.length} planned · <span className="text-info underline">{plannedShown ? "Hide" : "Show"}</span>
                             </button>
                           )}
                           {kids.length === 0 && planned.length === 0 && (
@@ -1259,7 +1259,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
             <span className="text-sm text-fg">{grouped.size} empty lanes</span>
             <span className="min-w-0 break-words text-[13px] text-fg-secondary">{emptyLaneNames(emptyLanes.map((l) => l.name))}</span>
-            <span className="ml-auto px-2 text-[13px] text-info">{showEmptyLanes ? "Hide" : "Show"}</span>
+            <span className="ml-auto px-2 text-[13px] text-info underline">{showEmptyLanes ? "Hide" : "Show"}</span>
           </button>
         </div>
       )}
