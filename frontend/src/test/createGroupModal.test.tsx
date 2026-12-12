@@ -47,15 +47,16 @@ describe('CreateGroupModal', () => {
   // Rendering
   // ----------------------------------------------------------------
 
-  it('renders with title "New Group" when no parent is provided', () => {
+  it('renders with title "New group" when no parent is provided', () => {
     render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
-    expect(screen.getByText('New Group')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
   })
 
   it('renders title reflecting the parent group name when parentGroup is provided', () => {
-    const parent = makeGroup({ name: 'Engineering' })
+    const parent = makeGroup({ name: 'Engineering' , can_place_boards: true })
     render(<CreateGroupModal parentGroup={parent} onCreated={onCreated} onClose={onClose} />)
-    expect(screen.getByText('New subgroup of "Engineering"')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
+    expect(screen.getByText(/Will be created at/).parentElement).toHaveTextContent('Engineering')
   })
 
   it('renders Name input and Create button', () => {
@@ -112,7 +113,7 @@ describe('CreateGroupModal', () => {
   })
 
   it('passes the parent group id when Enter is pressed in a subgroup modal', async () => {
-    const parent = makeGroup({ id: 7, name: 'Engineering' })
+    const parent = makeGroup({ id: 7, name: 'Engineering' , can_place_boards: true })
     const created = makeGroup({ id: 99, name: 'Frontend', parent: 7 })
     mockCreateGroup.mockResolvedValue(created)
 
@@ -209,7 +210,7 @@ describe('CreateGroupModal', () => {
   })
 
   it('hides the breadcrumb "/" dividers from assistive tech in the post-creation state (#2012)', async () => {
-    const parent = makeGroup({ id: 5, name: 'Engineering' })
+    const parent = makeGroup({ id: 5, name: 'Engineering' , can_place_boards: true })
     mockCreateGroup.mockResolvedValue(makeGroup({ id: 6, name: 'Ops' }))
     render(<CreateGroupModal parentGroup={parent} onCreated={onCreated} onClose={onClose} />)
     const user = userEvent.setup()
@@ -292,7 +293,7 @@ describe('CreateGroupModal', () => {
     const parentCreated = makeGroup({ id: 5, name: 'Infra' })
     mockCreateGroup.mockResolvedValueOnce(parentCreated)
 
-    render(<CreateGroupModal parentGroup={makeGroup({ id: 2, name: 'Platform' })} onCreated={onCreated} onClose={onClose} />)
+    render(<CreateGroupModal parentGroup={makeGroup({ id: 2, name: 'Platform' , can_place_boards: true })} onCreated={onCreated} onClose={onClose} />)
     const user = userEvent.setup()
 
     await user.type(screen.getByPlaceholderText('e.g. Backend'), 'Infra')

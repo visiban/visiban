@@ -68,6 +68,7 @@ A group has an optional short **description**, shown under its name. Admins clic
 - **Search** (<kbd>/</kbd>) matches group names. Each match keeps its parent groups on screen, dimmed, so you can see where it lives.
 - **Filters:** All, Starred, I'm admin (shown only if you administer a group), At risk / Off track, Not reviewed 14d+ (groups that set their own status and have not set or confirmed it in 14 days or more), and Empty (no boards and no subgroups). Counts cover the whole tree and combine with search.
 - **Detail panel:** selecting a row shows its path, health and review cue, your role and where it comes from, members, boards and subgroups. Selecting does not leave the page; **Open group** does. Group admins also get **New subgroup**, **New board** (where they may place boards) and **Settings**; the members section has a **View all** link to the group page.
+- **Add subgroups in place:** on a row you administer, hover or focus it and press its **Add subgroup** button (or press <kbd>N</kbd> on the selected row). An input opens under the group's subgroups: <kbd>Enter</kbd> creates and stays for the next sibling, <kbd>Tab</kbd> indents under the group you just created, <kbd>Esc</kbd> finishes. New rows are tinted and tagged **Created**. At level 6 <kbd>Tab</kbd> is ignored and the row says "Level 6 of 6 · limit". If the server refuses a name, your text stays and the reason shows under the input. A group cannot be added under a row at level 6.
 - **Keyboard:** see [Keyboard shortcuts](keyboard-shortcuts.md#groups-page).
 - **Live updates:** while a group is selected, a rename, a health change, a new subgroup under it, a deletion or a star you make elsewhere shows up without a reload. Changes to groups you have not selected appear the next time the page loads.
 - **Command palette:** <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) finds groups too, listed above boards with their path, health and board count. Press <kbd>Tab</kbd> to show only groups.
@@ -192,11 +193,12 @@ The header's connection indicator has the same [five states](realtime.md#connect
 
 The navigation drawer (header menu button or `[`) shows your groups as a tree with board counts, alongside starred and personal boards (1.3+; see [Navigation](navigation.md)). Create boards and groups from [Home](navigation.md#home) and the group page.
 
-### Create Group modal
+### New group dialog
 
 | Field | Notes |
 |---|---|
 | **Name** | Required |
 | **Description** | Optional, with a character counter |
+| **Parent group** | A searchable tree with a **Top level** option. It starts on the group you had selected (or Top level when you cannot add under it). A group you cannot pick says why: **Not an admin here** (creating a subgroup needs admin on the parent), or **Would exceed 6 levels** (a parent at level 6 has no room). A path preview and a level pill ("Level 4 of 6") follow your choice. The server checks both rules again when you create. |
 
 After you create a group or subgroup, the modal stays open for subgroups: type a name and click **+ Add** (or press Enter) to create each at once, at any depth, then click **Done**.

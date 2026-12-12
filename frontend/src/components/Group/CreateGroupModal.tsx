@@ -1,14 +1,18 @@
-import { useState, useRef } from "react";
+import { useCallback, useMemo, useState, useRef } from "react";
 import { createGroup } from "../../api/groups";
 import type { Group } from "../../types";
 import ModalWrapper from "../shared/ModalWrapper";
 import { isImeComposing } from "../../utils/imeComposition";
 import { CheckIcon } from "../Common/StatusIcons";
+import { useShellNavData } from "../../contexts/ShellNavContext";
+import { createParentReason, groupLevel, levelLabel, pathWithSelf, MAX_GROUP_LEVEL } from "../../utils/groupParents";
+import GroupParentPicker from "./GroupParentPicker";
 
 const DESCRIPTION_MAX = 500;
 const DESCRIPTION_WARN = 450;
 
 interface Props {
+  /** The parent the picker starts on, when the viewer may place a group under it; otherwise Top level. */
   parentGroup?: Group;
   onCreated: (group: Group) => void;
   onClose: () => void;
@@ -28,6 +32,18 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The picker reads the shell's full group list; a parent handed in by the opener is merged in so it is always listed.
+  const { groups: shellGroups } = useShellNavData();
+  const groups = useMemo(
+    () => (parentGroup && !shellGroups.some((g) => g.id === parentGroup.id) ? [...shellGroups, parentGroup] : shellGroups),
+    [shellGroups, parentGroup],
+  );
+  const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+  const disabledReason = useCallback((g: Group) => createParentReason(g, byId), [byId]);
+  const [parentId, setParentId] = useState<number | null>(
+    parentGroup && createParentReason(byId.get(parentGroup.id) ?? parentGroup, byId) === null ? parentGroup.id : null,
+  );
+  const parent = parentId !== null ? byId.get(parentId) ?? null : null;
   const inputRef = useRef<HTMLInputElement>(null);
 
   // --- Post-creation phase state ---
@@ -44,7 +60,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       const group = await createGroup({
         name: name.trim(),
         description: description.trimEnd() || undefined,
-        parent: parentGroup?.id ?? null,
+        parent: parentId,
       });
       onCreated(group);
       // Transition to post-creation state so the user can add subgroups
@@ -92,11 +108,10 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   // Build ancestor breadcrumb for the post-creation state so the user
   // knows exactly where in the hierarchy subgroups will be created.
   const breadcrumbParts: { id: number; name: string }[] = [];
-  if (parentGroup) {
-    if (parentGroup.ancestors) {
-      breadcrumbParts.push(...parentGroup.ancestors);
-    }
-    breadcrumbParts.push({ id: parentGroup.id, name: parentGroup.name });
+  if (parent) {
+    // A parent the list cannot walk (not loaded) still carries its own ancestors.
+    if (parent.parent !== null && !byId.has(parent.parent) && parent.ancestors) breadcrumbParts.push(...parent.ancestors);
+    breadcrumbParts.push(...pathWithSelf(parent, byId).map((g) => ({ id: g.id, name: g.name })));
   }
   if (createdGroup) {
     breadcrumbParts.push({ id: createdGroup.id, name: createdGroup.name });
@@ -184,16 +199,27 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
   }
 
   // --- Creating phase ---
-  const title = parentGroup ? `New subgroup of "${parentGroup.name}"` : "New Group";
+  const level = parent ? groupLevel(parent, byId) + 1 : 1;
+  const previewPath = parent ? pathWithSelf(parent, byId) : [];
+  const label = "block text-sm font-medium text-fg mb-1.5";
+  const field = "w-full bg-surface border border-line rounded-md px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted transition";
 
   return (
     <ModalWrapper
-        restoreFocusTo={restoreFocusTo}
-        open={true} onClose={onClose} title={title} maxWidth="max-w-sm">
-      <div className="flex flex-col gap-3">
+      restoreFocusTo={restoreFocusTo}
+      open={true}
+      onClose={onClose}
+      title="New group"
+      subtitle="Groups hold boards and people. Members of the parent get access automatically."
+      maxWidth="max-w-[600px]"
+      noPadding
+      headerBorder
+    >
+      <div className="flex flex-col gap-4 px-6 py-4 max-h-[70dvh] overflow-y-auto">
         <div>
-          <label className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">Name *</label>
+          <label htmlFor="create-group-name" className={label}>Name</label>
           <input
+            id="create-group-name"
             ref={inputRef}
             autoFocus
             value={name}
@@ -203,35 +229,57 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               // surfaces it via `error`.
               if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); void handleCreate(); }
             }}
-            placeholder={parentGroup ? "e.g. Backend" : "e.g. Engineering"}
-            className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted transition"
+            placeholder={parent ? "e.g. Backend" : "e.g. Engineering"}
+            className={field}
           />
         </div>
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="block text-xs font-medium text-fg-tertiary uppercase tracking-wide">Description <span className="text-fg-muted">(optional)</span></label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="create-group-description" className={label}>Description <span className="font-normal text-fg-muted">(optional)</span></label>
             <span className={`text-xs ${descriptionCountColor}`}>{description.length}/{DESCRIPTION_MAX}</span>
           </div>
           <textarea
+            id="create-group-description"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What is this group for?"
-            className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted resize-none transition"
+            className={`${field} resize-none`}
           />
         </div>
-        <p className="text-xs h-4">
+        <div>
+          <span id="create-group-parent-label" className={label}>Parent group</span>
+          <GroupParentPicker groups={groups} value={parentId} onChange={setParentId} disabledReason={disabledReason} label="Parent group" />
+          <p className="text-xs text-fg-tertiary mt-1.5">Defaults to the group you had selected. Grayed-out groups say why you can&rsquo;t pick them.</p>
+          <div role="status" className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-fg-secondary">
+            <span>Will be created at</span>
+            {(previewPath.length ? previewPath.map((g) => g.name) : ["Top level"]).map((segment, i) => (
+              <span key={i} className="inline-flex items-center gap-1.5 min-w-0">
+                <span aria-hidden="true" className="text-fg-tertiary">&rsaquo;</span>
+                <span className="break-words">{segment}</span>
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span aria-hidden="true" className="text-fg-tertiary">&rsaquo;</span>
+              <span className="font-semibold text-fg break-words">{name.trim() || "Untitled group"}</span>
+            </span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${level >= MAX_GROUP_LEVEL ? "bg-warning/20 text-warning-on-tint" : "bg-info/20 text-info-on-tint"}`}>
+              {levelLabel(level)}
+            </span>
+          </div>
+        </div>
+        <p className="text-xs min-h-4" role="alert">
           {error && <span className="text-danger">{error}</span>}
         </p>
       </div>
-      <div className="flex items-center justify-end gap-3 mt-5">
+      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line">
         <button onClick={onClose} className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
         <button
           onClick={handleCreate}
           disabled={!name.trim() || saving || description.length > DESCRIPTION_MAX}
           className="text-sm font-medium bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          {saving ? "Creating…" : parentGroup ? "Create Subgroup" : "Create Group"}
+          {saving ? "Creating…" : "Create group"}
         </button>
       </div>
     </ModalWrapper>

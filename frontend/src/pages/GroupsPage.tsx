@@ -4,6 +4,7 @@ import type { Group, User } from "../types";
 import Navbar from "../components/Layout/Navbar";
 import { Button, FilterPill, PageHeading } from "../components/Page";
 import GroupTree, { GroupTreeHeader } from "../components/Group/Browser/GroupTree";
+import useInlineGroupAdd from "../hooks/useInlineGroupAdd";
 import GroupDetailPanel from "../components/Group/Browser/GroupDetailPanel";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
 import { useShellNavData } from "../contexts/ShellNavContext";
@@ -87,6 +88,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   }, [addGroup, removeGroup, byId, user.id]);
   useGroupSocket(selected && !selected.navigation_only ? selected.id : null, onGroupEvent);
 
+  const inlineAdd = useInlineGroupAdd({ rows, byId, expand: (id) => toggle(id, false), addGroup });
   const startSubgroup = useCallback((group: Group) => setCreating({ parent: group }), []);
 
   useEffect(() => {
@@ -97,14 +99,13 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         e.preventDefault();
         searchRef.current?.focus();
       } else if (e.key === "n" && selected && selected.can_place_boards && !selected.navigation_only) {
-        // #3030 re-points this at the inline add row.
         e.preventDefault();
-        startSubgroup(selected);
+        inlineAdd.start(selected);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, startSubgroup]);
+  }, [selected, inlineAdd]);
 
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
@@ -125,7 +126,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         <PageHeading
           title="Groups"
           description={loading ? undefined : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
-          actions={<Button variant="primary" onClick={() => setCreating({})}>New group</Button>}
+          actions={<Button variant="primary" onClick={() => setCreating({ parent: selected ?? undefined })}>New group</Button>}
         />
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-[340px] max-sm:w-full">
@@ -190,6 +191,20 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                   onToggle={(id, collapse) => { if (!filtering) toggle(id, collapse); }}
                   onOpen={(id) => { if (!byId.get(id)?.navigation_only) void navigate(`/groups/${id}`); }}
                   onStar={onStar}
+                  createdIds={inlineAdd.createdIds}
+                  rowAfter={inlineAdd.rowAfter}
+                  rowActions={(row) => inlineAdd.canAdd(row.node.group) && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`Add subgroup to ${row.node.group.name}`}
+                      title="Add subgroup (n)"
+                      onClick={(e) => { e.stopPropagation(); setSelectedId(row.node.group.id); inlineAdd.start(row.node.group); }}
+                      className="ml-2 w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 inline-flex items-center justify-center rounded border border-line bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    >
+                      <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true" focusable="false"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                    </button>
+                  )}
                 />
               )}
             </div>
