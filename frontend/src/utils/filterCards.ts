@@ -49,6 +49,27 @@ export function hasActiveClientFilters(filters: FilterState): boolean {
 }
 
 /**
+ * #1309 — how many card filter dimensions the join combines: the same list
+ * filterCards builds a predicate for (search excluded; it always narrows). The
+ * And / Or switch and the "Matching any" chip only mean something at 2 or more.
+ */
+export function cardJoinDimensionCount(filters: FilterState): number {
+  return [
+    filters.assigneeIds.length > 0,
+    filters.labelIds.length > 0,
+    filters.priorities.length > 0,
+    !!filters.blockedOnly,
+    filters.plannedFilter !== undefined,
+    filters.entryFilter !== undefined,
+    filters.dueDate !== null || isDueRangeActive(filters.dueRange),
+    (filters.subColumnIds?.length ?? 0) > 0,
+    (filters.trackStates?.length ?? 0) > 0,
+    filters.parentFilter !== undefined,
+    filters.parentLaneFilter !== undefined,
+  ].filter(Boolean).length + Object.values(filters.customFields).filter((cf) => isCustomFieldFilterActive(cf)).length;
+}
+
+/**
  * Drop label ids that no longer exist on the board from a filter (#1888).
  * A saved/persisted/URL filter can name a deleted label; it would match no
  * card, and FilterBar shows no chip for it, so the board looks empty with

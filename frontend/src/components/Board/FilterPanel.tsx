@@ -11,7 +11,7 @@ import { entryFilterLabel } from "../../utils/entryFilter";
 import { boardHasEntryRequirements } from "../../utils/entryRequirements";
 import { formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
-import LaneFilterPopover from "./LaneFilterPopover";
+import LaneFilterPopover, { JoinToggle } from "./LaneFilterPopover";
 import FilterResultCount from "./FilterResultCount";
 import FilterRowEditor, { EDITOR_FOCUSABLE, useFilterOptions } from "./FilterRowEditor";
 import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
@@ -27,7 +27,7 @@ import { FilterBarSwitch } from "./HideFilterBarButton";
 import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
 import { DEFAULT_LANE_DETAILS_CAP } from "../../utils/laneBand";
-import { filterCards } from "../../utils/filterCards";
+import { cardJoinDimensionCount, filterCards } from "../../utils/filterCards";
 import { applyValueHit, matchRange, searchFields, valueHitKey, type BuiltinFacetOptions, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
@@ -1088,6 +1088,14 @@ export default function FilterPanel({
                   </button>
                 )}
               </div>
+              {/* #1309 — how the active filters combine; only meaningful with 2 or more. Search and lane
+                  filters always narrow, so they are not counted and the copy says "filters". */}
+              {cardJoinDimensionCount(filters) >= 2 && (
+                <div className="flex items-center gap-2 px-0.5 py-1">
+                  <span aria-hidden="true" className="text-xs text-fg-secondary">Match filters with</span>
+                  <JoinToggle label="Match filters with" join={filters.cardJoin ?? "and"} onChange={(j) => { const { cardJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, cardJoin: "or" } : rest); }} />
+                </div>
+              )}
               {foldedActive
                 ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary truncate">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
                 : <ul aria-label="Active filters" className="space-y-0.5">{activeRows.map((row) => renderRow(row, "active"))}</ul>}

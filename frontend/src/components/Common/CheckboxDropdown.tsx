@@ -63,10 +63,14 @@ export interface CheckboxDropdownProps<T extends string | number> {
   menuMode?: "portal" | "inline";
   /** #2659 — extra trigger classes (e.g. `w-full justify-between` in a form row). */
   triggerClassName?: string;
+  /** #1850 — open the menu once, on mount (a control the user just added). */
+  openOnMount?: boolean;
+  /** #1850 — bump to close the menu from outside. */
+  closeSignal?: number;
 }
 
 function CheckboxDropdownInner<T extends string | number>(
-  { label, options, selected, onChange, onOpenChange, badge, hideSelectionSummary, escapePriority, placeholder, ariaLabel, menuMode = "portal", triggerClassName = "" }: CheckboxDropdownProps<T>,
+  { label, options, selected, onChange, onOpenChange, badge, hideSelectionSummary, escapePriority, placeholder, ariaLabel, menuMode = "portal", triggerClassName = "", openOnMount = false, closeSignal = 0 }: CheckboxDropdownProps<T>,
   forwardedRef: React.Ref<HTMLButtonElement>,
 ) {
   const [open, setOpenState] = useState(false);
@@ -98,6 +102,18 @@ function CheckboxDropdownInner<T extends string | number>(
   );
 
   useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
+
+  // #1850 — a control the user just added opens at once (through the trigger's own
+  // click path, so the menu anchors exactly as on a click), and a caller can close
+  // this menu by bumping closeSignal (the "+ Custom fields" picker, so its menu does
+  // not stay open over the control it just added).
+  useEffect(() => {
+    if (openOnMount) triggerRef.current?.click();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: a later prop change must not reopen it
+  }, []);
+  useEffect(() => {
+    if (closeSignal > 0) setOpen(false);
+  }, [closeSignal, setOpen]);
 
   useEffect(() => {
     if (!open) return;
