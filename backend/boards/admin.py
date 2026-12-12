@@ -1578,7 +1578,11 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             None if change else (False, obj.health_off_track_cards, obj.staleness_threshold_days)
         )
         old_name = None
+        old_review_days = None
         if change:
+            old_review_days = (
+                Board.objects.filter(pk=obj.pk).values_list("health_review_days", flat=True).first()
+            )
             # Read from the locked row (#2242), like old_group_id above. The
             # auto health settings too (#2245), for apply_auto_health_change,
             # and the name, for the rename ping below (#2500).
@@ -1668,6 +1672,12 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             record_if_changed(
                 obj, change_model=BoardHealthChange, from_status=old_health_status, user=request.user,
             )
+        if change and obj.health_review_days != old_review_days:
+            # The REST PATCH's re-send of pinned lanes (#2248): their review
+            # cue is computed from this setting on read.
+            from .services.stages import record_pinned_lane_updates
+
+            record_pinned_lane_updates(obj.pk, request.user.pk)
         if change:
             # An owner or group change can end the admin standing of the
             # share link's enabler (#1865). The refresh is defensive: it keeps

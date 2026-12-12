@@ -666,17 +666,11 @@ class BoardViewSet(
             )
             board_id = board.id
             if board.health_review_days != old_review_days:
-                # Each pinned lane's health_review_due_at is computed from this
-                # setting on read (#2248), so an open lane view would keep a
-                # stale cue; announce the lanes that carry a pin. Unpinned
-                # lanes have no cue, so nothing about them changed.
-                from ..services.stages import record_lane_updates
+                # Each pinned lane's cue is computed from this setting on
+                # read (#2248); see record_pinned_lane_updates.
+                from ..services.stages import record_pinned_lane_updates
 
-                pinned = [
-                    pk for pk, st in Swimlane.objects.filter(board_id=board_id).values_list("pk", "health_status")
-                    if valid_health_status(st)
-                ]
-                record_lane_updates(board_id, pinned, self.request.user.id)
+                record_pinned_lane_updates(board_id, self.request.user.id)
             if board.group_id != old_group_id:
                 # A group-derived admin role can end with the group change; a
                 # share link enabled through it ends with it (#1865), as on

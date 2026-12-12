@@ -547,8 +547,8 @@ each surface that delivers them:
   `boards/views/boards.py`) may carry the detail; REST lists (boards, groups,
   the group tree) and the dashboard never set the marker, so both are null; the
   WebSocket `board.updated` payload and change-feed replay are built without the
-  marker, so both are always null; MCP is null, as its serializers never set the
-  marker; board export carries no health source at all. A new surface that
+  marker, so both are always null; MCP is null, as it builds its payload by hand and
+  hard-codes `None` for both keys (`mcp_server/tools.py`); board export carries no health source at all. A new surface that
   serializes a board and wants the detail has to set the marker itself; none
   gets it by default. Tests:
   `boards/tests/test_health_source_detail_2250.py`.

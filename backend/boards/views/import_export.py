@@ -51,6 +51,8 @@ from ..models import (
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
+from groups.health import valid_health_status
+
 from .. import broadcast as _broadcast
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
@@ -3427,6 +3429,15 @@ class BoardImportExportMixin:
                     # Lane health status (#2243); a file from before 1.3
                     # has no key and imports as "no status".
                     health_status=sw.get("health_status"),
+                    # A pin is credited to the importer, not the file, as on
+                    # the board above: it starts its review clock and shows
+                    # the cue (#2248). No history row.
+                    health_status_changed_at=(
+                        django_timezone.now() if valid_health_status(sw.get("health_status")) else None
+                    ),
+                    health_status_changed_by=(
+                        request.user if valid_health_status(sw.get("health_status")) else None
+                    ),
                     limit_column_ids=(
                         sorted({column_map[name].pk for name in sw["limit_columns"]})
                         if sw.get("limit_columns") else None

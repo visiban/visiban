@@ -319,6 +319,24 @@ def record_lane_updates(board_id, lane_ids, actor_id):
         )
 
 
+def record_pinned_lane_updates(board_id, actor_id):
+    """Re-send every lane that carries a manual health pin (#2248).
+
+    A pinned lane's ``health_review_due_at`` is computed from the board's
+    ``health_review_days`` on read, so a change to that setting leaves an open
+    lane view with a stale cue. Unpinned lanes have no cue, so nothing about
+    them changed. One helper for the REST PATCH and the Django admin so the two
+    write paths cannot drift.
+    """
+    from groups.health import valid_health_status
+
+    pinned = [
+        pk for pk, st in Swimlane.objects.filter(board_id=board_id).values_list("pk", "health_status")
+        if valid_health_status(st)
+    ]
+    record_lane_updates(board_id, pinned, actor_id)
+
+
 def save_stage(*, actor, board, column_id, data):
     """Save a column's stage settings atomically; return ``(column, remapped, lanes)``.
 

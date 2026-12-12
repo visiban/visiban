@@ -12,6 +12,7 @@ always present, null when withheld.
 No-leak matrix (a)..(j), absent-input guards, and query counts.
 """
 import json
+from unittest import mock
 
 from django.db import connection
 from django.test import TestCase
@@ -260,6 +261,25 @@ class SourceDetailAbsentInputTests(_Fixture):
         from boards.serializers import PublicBoardSerializer
 
         self.assertNotIn("health_status_source", PublicBoardSerializer(self.board).data)
+
+
+class ListsNeverResolveDetailTests(_Fixture):
+    """The lists must not even call the resolver: a count comparison cannot fail."""
+
+    def test_list_surfaces_never_call_health_source_detail(self):
+        user = self._group_member(self.eng, "sd_nolookup")
+        urls = (
+            "/api/v1/boards/",
+            f"/api/v1/groups/{self.eng.pk}/boards/",
+            f"/api/v1/groups/{self.parent.pk}/descendant-boards/",
+            "/api/v1/groups/",
+        )
+        with mock.patch("groups.serializers.health_source_detail", side_effect=AssertionError("resolved")):
+            for url in urls:
+                r = _client(user).get(url)
+                self.assertEqual(r.status_code, 200, url)
+                self.assertNotIn(NOTE, r.content.decode(), url)
+                self.assertNotIn(SETTER_NAME, r.content.decode(), url)
 
 
 class SourceDetailQueryCountTests(_Fixture):

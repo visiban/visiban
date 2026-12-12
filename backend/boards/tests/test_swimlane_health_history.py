@@ -317,18 +317,72 @@ class LaneReviewCueTests(_Base):
             self.assertEqual(len(data), 1)
             self.assertIsNotNone(data[0]["health_review_due_at"])
             self.assertEqual(data[0]["health_status_changed_by"]["id"], self.admin.pk)
-        # Collapse (its own refetch) and reorder.
+        # Collapse (its own refetch).
         with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
-            r = _client(self.admin).post(f"{self.base}collapse/", {"is_collapsed": True}, format="json")
-        if r.status_code == 200:
-            data = [f["data"] for f in frames if f["event"] == "swimlane.updated"]
-            self.assertIsNotNone(data[0]["health_review_due_at"])
+            r = _client(self.admin).patch(f"{self.base}set-collapsed/", {"is_collapsed": True}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        data = [f["data"] for f in frames if f["event"] == "swimlane.updated"]
+        self.assertEqual(len(data), 1)
+        self.assertIsNotNone(data[0]["health_review_due_at"])
+        # Reorder: the response rows and the swimlane.reordered frame carry it.
+        other = Swimlane.objects.create(board=self.board, name="Other", position=1)
+        with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
+            r = _client(self.admin).post(
+                f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/",
+                {"order": [other.pk, self.lane.pk]}, format="json",
+            )
+        self.assertEqual(r.status_code, 200, r.content)
+        pinned = next(row for row in r.json() if row["id"] == self.lane.pk)
+        self.assertIsNotNone(pinned["health_review_due_at"])
+        reordered = [f["data"] for f in frames if f["event"] == "swimlane.reordered"]
+        self.assertEqual(len(reordered), 1)
+        framed = next(row for row in reordered[0]["swimlanes"] if row["id"] == self.lane.pk)
+        self.assertIsNotNone(framed["health_review_due_at"])
+        # Custom field write that broadcasts lanes (a dimension delete's cascade).
+        from boards.views.custom_fields import CustomFieldDefinitionViewSet
+
+        request = RequestFactory().delete("/")
+        request.user = self.admin
+        view = CustomFieldDefinitionViewSet()
+        view.request = request
+        with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
+            view._broadcast_tracks_removed(self.board.pk, [], [self.lane.pk])
+        data = [f["data"] for f in frames if f["event"] == "swimlane.updated"]
+        self.assertEqual(len(data), 1)
+        self.assertIsNotNone(data[0]["health_review_due_at"])
         full = _client(self.admin).get(f"/api/v1/boards/{self.board.pk}/full/").json()
         lane = next(lane for lane in full["swimlanes"] if lane["id"] == self.lane.pk)
         self.assertIsNotNone(lane["health_review_due_at"])
         listed = _client(self.admin).get(f"/api/v1/boards/{self.board.pk}/swimlanes/").json()
         rows = listed["results"] if isinstance(listed, dict) else listed
         self.assertIsNotNone(next(r for r in rows if r["id"] == self.lane.pk)["health_review_due_at"])
+
+
+class AdminReviewDaysResendTests(_Base):
+    def test_admin_save_resends_pinned_lanes_only(self):
+        from django.contrib import admin as dj_admin
+
+        from boards.admin import BoardAdmin
+
+        self._post({"status": "at_risk"})
+        unpinned = Swimlane.objects.create(board=self.board, name="Free", position=1)
+        staff = User.objects.create_superuser(username="lh_root", password="pw")
+        request = RequestFactory().post("/")
+        request.user = staff
+        model_admin = BoardAdmin(Board, dj_admin.site)
+        board = Board.objects.get(pk=self.board.pk)
+        board.health_review_days = 5
+        with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
+            model_admin.save_model(request, board, None, True)
+        lane_ids = [f["data"]["id"] for f in frames if f["event"] == "swimlane.updated"]
+        self.assertEqual(lane_ids, [self.lane.pk])
+        self.assertNotIn(unpinned.pk, lane_ids)
+        # An unrelated admin edit does not re-send.
+        board = Board.objects.get(pk=self.board.pk)
+        board.name = "Renamed"
+        with _capture_frames() as frames, self.captureOnCommitCallbacks(execute=True):
+            model_admin.save_model(request, board, None, True)
+        self.assertFalse([f for f in frames if f["event"] == "swimlane.updated"])
 
 
 class LaneComputedHistoryTests(_Base):
@@ -426,4 +480,8 @@ class LaneImportExportTests(_Base):
         lanes = Swimlane.objects.filter(board_id=new_id)
         self.assertTrue(lanes.exists())
         self.assertFalse(SwimlaneHealthChange.objects.filter(swimlane__in=lanes).exists())
-        self.assertFalse(lanes.filter(health_status_changed_at__isnull=False).exists())
+        # An imported pin is credited to the importer (as a board's is) and so
+        # gets the review cue, but writes no history row (#2248).
+        pinned = lanes.get(name=self.lane.name)
+        self.assertIsNotNone(pinned.health_status_changed_at)
+        self.assertEqual(pinned.health_status_changed_by_id, self.admin.pk)
