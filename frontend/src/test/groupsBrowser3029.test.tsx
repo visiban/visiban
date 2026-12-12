@@ -372,6 +372,6 @@ describe('GroupsPage (#3029)', () => {
     expect(await screen.findByText('Boards didn’t load.')).toBeInTheDocument()
     unmount()
     renderPage([], true)
-    expect(screen.getByText('Loading groups…')).toBeInTheDocument()
+    expect(screen.getByText('Loading groups')).toBeInTheDocument()
   })
 })

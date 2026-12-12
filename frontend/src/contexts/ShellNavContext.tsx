@@ -33,6 +33,10 @@ export function useNavDrawer(): NavDrawerValue | null {
  */
 export interface ShellNavData {
   loading: boolean;
+  /** The groups and boards load failed; `groups` is then stale or empty, not "no groups". */
+  loadFailed?: boolean;
+  /** Re-run the groups and boards load (the Groups page's Retry). */
+  reloadNav?: () => void;
   groups: Group[];
   boards: Board[];
   starredBoards: Board[];

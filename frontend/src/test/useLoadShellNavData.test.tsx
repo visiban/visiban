@@ -44,6 +44,19 @@ describe('useLoadShellNavData (#2473)', () => {
     expect(result.current.recentBoards).toEqual([])
   })
 
+  it('a failed load is reported, and reloadNav recovers (#3035)', async () => {
+    mockListGroups.mockRejectedValueOnce(new Error('down'))
+    const { result } = renderHook(() => useLoadShellNavData(user, 0), { wrapper: wrapAt('/groups') })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.loadFailed).toBe(true)
+    act(() => result.current.reloadNav())
+    expect(result.current.loading).toBe(true)
+    expect(result.current.loadFailed).toBe(false)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.loadFailed).toBe(false)
+    expect(result.current.groups).toHaveLength(1)
+  })
+
   it('addBoard shows a new board and records its visit; removeBoard drops it everywhere (#2473)', async () => {
     const { result } = renderHook(() => useLoadShellNavData(user, 0), { wrapper: wrapAt('/') })
     await waitFor(() => expect(result.current.loading).toBe(false))
