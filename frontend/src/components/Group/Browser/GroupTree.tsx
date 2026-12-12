@@ -31,7 +31,8 @@ function Highlight({ name, match }: { name: string; match: [number, number] | nu
   );
 }
 
-function StarGlyph({ filled }: { filled: boolean }) {
+/** Outline or filled star, decorative; also Home's Starred groups rows (#3029). */
+export function StarGlyph({ filled }: { filled: boolean }) {
   return (
     <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden="true" focusable="false">
       <path d="M8 1.5 9.9 5.6l4.4.5-3.3 3 .9 4.4L8 11.3l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />

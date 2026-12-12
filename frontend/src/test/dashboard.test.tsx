@@ -134,7 +134,7 @@ describe('Dashboard', () => {
     mockListBoards.mockResolvedValue([sprint])
     renderDashboard()
     expect(await screen.findByRole('heading', { name: 'All boards' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Groups' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your groups' })).toBeInTheDocument()
     expect(screen.getByTestId('groups-empty')).toHaveTextContent('No groups yet')
   })
 
@@ -345,7 +345,7 @@ describe('Dashboard', () => {
       const user = userEvent.setup()
       renderDashboard()
       const button = await screen.findByRole('button', { name: 'New group' })
-      expect(screen.getByRole('region', { name: 'Groups' })).not.toContainElement(button)
+      expect(screen.getByRole('region', { name: 'Your groups' })).not.toContainElement(button)
       expect(screen.getAllByRole('button', { name: 'New group' })).toHaveLength(1)
       await user.click(button)
       expect(screen.getByText('New Group')).toBeInTheDocument()
@@ -497,7 +497,7 @@ describe('Dashboard', () => {
     ])
     renderDashboard()
     expect(await screen.findByText('Engineering')).toBeInTheDocument()
-    expect(screen.getByText('2 boards · 3 members')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Engineering/ })).toHaveAttribute('href', '/groups/1')
   })
 
   describe('join group modal — token extraction', () => {
@@ -1051,7 +1051,7 @@ describe('Dashboard — phones and tablets (#3040)', () => {
     renderDashboard()
     const attention = await screen.findByRole('region', { name: 'Needs attention' })
     const boards = screen.getByRole('region', { name: 'All boards' })
-    const groups = screen.getByRole('region', { name: 'Groups' })
+    const groups = screen.getByRole('region', { name: 'Your groups' })
     expect(precedes(attention, boards)).toBe(aboveBoards)
     expect(precedes(boards, groups)).toBe(true)
     expect(screen.getAllByRole('region', { name: 'Needs attention' })).toHaveLength(1)

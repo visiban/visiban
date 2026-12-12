@@ -7,6 +7,7 @@ import { useEscapeStack } from "../hooks/useEscapeStack";
 import { useConfirmFocusReturn } from "../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../hooks/useConfirmAnnouncement";
 import { useGroupSocket } from "../hooks/useGroupSocket";
+import { useRecentGroupsPref } from "../hooks/useRecentGroupsPref";
 import type { BoardEvent } from "../hooks/useBoardSocket";
 import ConnectionStatus from "../components/Common/ConnectionStatus";
 import Avatar from "../components/Common/Avatar";
@@ -452,6 +453,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     // The state hooks' members are stable callbacks; groupId is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above
   }, [groupId]);
+
+  // Home's Recent groups (#3029): a visit counts once the group has loaded,
+  // so a 404 or forbidden id is never recorded.
+  const { recordVisit: recordRecentGroup } = useRecentGroupsPref(user.id);
+  const loadedGroupId = group?.id;
+  useEffect(() => {
+    if (loadedGroupId != null) recordRecentGroup(loadedGroupId);
+  }, [loadedGroupId, recordRecentGroup]);
 
   const flagAnimate = useCallback((id: number) => {
     setAnimateBoardIds((prev) => {

@@ -653,7 +653,7 @@ row instead of replacing it, so the user stays without access.
 
 The group `member_preview` (`groups/serializers.py` `GroupSerializer.get_member_preview`,
 `groups/counts.py` `prefetch_member_preview`) also reads direct membership rows
-outside the enum, for the home page avatar stack: at most five per group, the
+outside the enum, for group avatar previews (Home no longer draws them since #3029): at most five per group, the
 public user shape only, blanked for a navigation-only group and when the
 context carries neither `group_access` nor a request.
 

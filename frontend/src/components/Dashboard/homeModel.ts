@@ -159,10 +159,10 @@ export function boardProvenanceCaption(board: Board): string {
 }
 
 /**
- * Boards and subgroups with stale or blocked cards, or overdue for a health review, worst
+ * Boards and groups with stale or blocked cards, or overdue for a health review, worst
  * first: blocked count, then stale count, then days overdue, each highest first. Board- and
- * subgroup-level only; card-level rows wait for #1358. A top-level group is not listed: the
- * Groups card already shows it.
+ * group-level only; card-level rows wait for #1358. Top-level groups are listed too: since
+ * #3029 the Your groups card shows only starred and recent groups, so it no longer covers them.
  */
 export function needsAttention(boards: Board[], groups: Group[], now: number = Date.now()): AttentionItem[] {
   const items: AttentionItem[] = [];
@@ -185,7 +185,7 @@ export function needsAttention(boards: Board[], groups: Group[], now: number = D
     items.push({ kind: "board", id: b.id, name: b.name, meta, severity: blocked > 0 ? "danger" : "warning", blocked, stale, overdueDays: cue?.days ?? 0 });
   }
   for (const g of groups) {
-    if (g.parent === null || g.navigation_only) continue;
+    if (g.navigation_only) continue;
     const cue = healthReviewCue(g, now);
     if (!cue) continue;
     items.push({ kind: "group", id: g.id, name: g.name, meta: `Health status ${cue.text.replace(/^Not/, "not")}`, severity: "warning", blocked: 0, stale: 0, overdueDays: cue.days });
@@ -235,20 +235,6 @@ export function capSideList<T>(items: readonly T[], expanded: boolean, cap: numb
 /** The "Show all" toggle's text: "Show all N" while capped, "Show fewer" once expanded (#2487). */
 export function sideListToggleLabel(total: number, expanded: boolean): string {
   return expanded ? "Show fewer" : `Show all ${total}`;
-}
-
-/** Avatars a group row's stack draws before its "+N" badge (#2487). */
-export const GROUP_AVATAR_LIMIT = 3;
-
-/**
- * A group row's avatar stack (#2487): the members the server previewed (`member_preview`, first
- * by join date), or the owner alone on an older server that sends none, capped at
- * `GROUP_AVATAR_LIMIT`; `more` is how many members the "+N" badge stands for. Never negative.
- */
-export function groupAvatarStack(group: Pick<Group, "owner" | "member_count" | "member_preview">): { users: Group["owner"][]; more: number } {
-  const preview = group.member_preview && group.member_preview.length > 0 ? group.member_preview : [group.owner];
-  const users = preview.slice(0, GROUP_AVATAR_LIMIT);
-  return { users, more: Math.max(0, group.member_count - users.length) };
 }
 
 /** A board's stage bar (#2483): the stages that hold cards, and the first and last stage names. */

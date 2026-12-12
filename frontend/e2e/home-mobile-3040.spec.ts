@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 async function openHome(page: Page) {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'All boards' }).getByRole('listitem')).toHaveCount(BOARDS.length)
-  await expect(page.getByRole('region', { name: 'Groups' }).getByRole('listitem')).toHaveCount(5)
+  await expect(page.getByRole('region', { name: 'Your groups' }).getByRole('listitem')).toHaveCount(5)
 }
 
 const box = async (locator: Locator) => (await locator.boundingBox())!
@@ -86,7 +86,7 @@ for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     test('lists Needs attention above All boards, capped at three', async ({ page }) => {
       await openHome(page)
       const tops: number[] = []
-      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Groups']) {
+      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Your groups']) {
         tops.push((await box(page.getByRole('region', { name }))).y)
       }
       expect((await box(page.getByRole('heading', { name: /^Good / }))).y).toBeLessThan(tops[0])
