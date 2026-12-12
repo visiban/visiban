@@ -272,6 +272,8 @@ describe('inline add on the Groups page (#3030)', () => {
     await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
     await u.tab()
     expect(createGroup).not.toHaveBeenCalled()
+    // the empty row is not left orphaned once focus leaves it
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull())
   })
 
   it('keeps the text and shows the server message when a create is refused', async () => {

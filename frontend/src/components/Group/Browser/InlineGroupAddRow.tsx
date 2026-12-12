@@ -10,6 +10,8 @@ const Kbd = ({ children }: { children: ReactNode }) => (
   <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-secondary">{children}</kbd>
 );
 
+const Dot = () => <span aria-hidden="true">·</span>;
+
 /**
  * The inline "add subgroup" row (#3030), rendered after a tree row. Enter
  * creates and stays for a sibling, Tab indents under the group just created,
@@ -63,6 +65,8 @@ export default function InlineGroupAddRow({ depth, level, parentName, value, err
         aria-describedby={hintId}
         placeholder="Subgroup name"
         onChange={(e) => onChange(e.target.value)}
+        // An empty row left behind by Tab or a click elsewhere ends the session, so none is orphaned.
+        onBlur={() => { if (!value.trim()) onDone(); }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isImeComposing(e)) {
             e.preventDefault();
@@ -71,18 +75,18 @@ export default function InlineGroupAddRow({ depth, level, parentName, value, err
             e.preventDefault();
           }
         }}
-        className="w-[300px] max-w-full h-7 px-2 bg-surface border border-primary-emphasis ring-2 ring-primary-emphasis rounded text-sm text-fg placeholder:text-fg-muted focus:outline-none"
+        className="w-[300px] max-w-full h-7 max-sm:h-11 [@media(pointer:coarse)]:h-11 px-2 bg-surface border border-primary-emphasis ring-2 ring-primary-emphasis rounded text-sm text-fg placeholder:text-fg-muted focus:outline-none"
       />
-      <span id={hintId} role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
+      <span id={hintId} className="flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
         {atLimit ? (
           <>
-            <span className="text-warning-on-tint font-semibold">{levelLabel(level)}</span>
+            <span role="status" className="text-warning-on-tint font-semibold">{levelLabel(level)}</span>
             <span>Tab can&rsquo;t indent further</span>
-            <Kbd>Enter</Kbd> create <Kbd>Esc</Kbd> done
+            <Kbd>Enter</Kbd> create <Dot /> <Kbd>Esc</Kbd> done
           </>
         ) : (
           <>
-            <Kbd>Enter</Kbd> create <Kbd>Tab</Kbd> indent <Kbd>Esc</Kbd> done
+            <Kbd>Enter</Kbd> create <Dot /> <Kbd>Tab</Kbd> indent <Dot /> <Kbd>Esc</Kbd> done
           </>
         )}
       </span>

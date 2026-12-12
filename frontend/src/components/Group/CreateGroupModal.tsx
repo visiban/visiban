@@ -248,10 +248,10 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           />
         </div>
         <div>
-          <span id="create-group-parent-label" className={label}>Parent group</span>
+          <span className={label}>Parent group</span>
           <GroupParentPicker groups={groups} value={parentId} onChange={setParentId} disabledReason={disabledReason} label="Parent group" />
           <p className="text-xs text-fg-tertiary mt-1.5">Defaults to the group you had selected. Grayed-out groups say why you can&rsquo;t pick them.</p>
-          <div role="status" className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-fg-secondary">
+          <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-fg-secondary">
             <span>Will be created at</span>
             {(previewPath.length ? previewPath.map((g) => g.name) : ["Top level"]).map((segment, i) => (
               <span key={i} className="inline-flex items-center gap-1.5 min-w-0">
@@ -263,7 +263,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
               <span aria-hidden="true" className="text-fg-tertiary">&rsaquo;</span>
               <span className="font-semibold text-fg break-words">{name.trim() || "Untitled group"}</span>
             </span>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${level >= MAX_GROUP_LEVEL ? "bg-warning/20 text-warning-on-tint" : "bg-info/20 text-info-on-tint"}`}>
+            <span role="status" className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${level >= MAX_GROUP_LEVEL ? "bg-warning/20 text-warning-on-tint" : "bg-info/20 text-info-on-tint"}`}>
               {levelLabel(level)}
             </span>
           </div>
