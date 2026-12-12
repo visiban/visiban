@@ -280,7 +280,7 @@ class JoinVsGroupDeleteTests(_GroupDeleteRaceBase):
 
         def transfer():
             with transaction.atomic():
-                transfer_group_ownership(self.group_id, heir.pk, expected_owner_id=self.sender.pk)
+                transfer_group_ownership(self.group_id, heir.pk, expected_owner_id=self.sender.pk, actor=self.sender)
                 _checkpoint()
             return "transferred"
 

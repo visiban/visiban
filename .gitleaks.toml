@@ -20,6 +20,10 @@ description = "Visiban false-positive allowlist — doc examples and test fixtur
 # strings which are documentation examples, test fixtures, or generated
 # artifacts, not secrets.
 paths = [
+  # Leak-check sentinels planted to prove they never appear in logs or payloads (#3036); never a credential.
+  '''(^|/)backend/groups/tests/test_group_managed_by_3036\.py$''',
+  # Leak-check sentinel planted to prove it never appears in logs (#3036); never a credential.
+  '''(^|/)backend/groups/tests/test_group_signals_3036\.py$''',
   # npm lockfiles carry sha512-/integrity checksum values on every dependency.
   '''(^|/)package-lock\.json$''',
   # Example env file exists precisely to show placeholder values

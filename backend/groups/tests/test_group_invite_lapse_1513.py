@@ -24,6 +24,9 @@ class ReparentRevokesLapsedLinksTests(TestCase):
         GroupMembership.objects.create(group=self.old_root, user=self.ancestor_admin, role="admin")
         GroupMembership.objects.create(group=self.moved, user=self.actor, role="admin")
         GroupMembership.objects.create(group=self.new_root, user=self.actor, role="admin")
+        # Moving a group needs admin of its current parent chain (#3036); the
+        # links under test are the ancestor admin's, so this changes none of them.
+        GroupMembership.objects.create(group=self.old_root, user=self.actor, role="admin")
         # Admin only through the old ancestor chain (member below).
         GroupMembership.objects.create(group=self.moved, user=self.ancestor_admin, role="member")
         self.inherited, _ = GroupInviteLink.generate(self.child, self.ancestor_admin)

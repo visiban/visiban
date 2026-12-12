@@ -369,7 +369,7 @@ HEALTH_WRITER_PINS = {
     "boards.admin.BoardAdmin.save_model": frozenset({"record_if_changed"}),
     "groups.views.GroupViewSet.boards": frozenset({"record_if_changed"}),
     "groups.views.GroupViewSet.perform_create": frozenset({"record_if_changed"}),
-    "groups.views.GroupViewSet.perform_update": frozenset({"record_if_changed", "recheck_parent_under_lock"}),
+    "groups.views.GroupViewSet.perform_update": frozenset({"record_if_changed", "reparent_group", "select_for_update"}),
     "groups.views.GroupViewSet.health_status": frozenset({"record_health_change", "select_for_update"}),
     # #2248: lane pins.
     "boards.views.swimlanes.SwimlaneViewSet.perform_create": frozenset({"record_if_changed"}),

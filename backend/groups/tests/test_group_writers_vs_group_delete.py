@@ -76,7 +76,7 @@ class LockHelperUnitTests(TestCase):
 
     def test_transfer_of_a_missing_group_raises_group_gone(self):
         with self.assertRaises(GroupGone) as ctx:
-            transfer_group_ownership(self.group.pk + 10_000, self.owner.pk)
+            transfer_group_ownership(self.group.pk + 10_000, self.owner.pk, actor=self.owner)
         self.assertEqual(str(ctx.exception), "This group no longer exists.")
 
 
