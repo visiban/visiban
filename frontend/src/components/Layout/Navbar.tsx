@@ -97,8 +97,11 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     if (n.board_id) {
       // #863: a webhook_disabled notice opens the board's Webhooks settings.
       // The link names no subscription; the tab focuses the first Stopped row.
+      // #3033: the needs-reassignment notice opens the queue filtered to its board.
       const url = n.action_type === "webhook_disabled"
         ? `/boards/${n.board_id}?settings=webhooks`
+        : n.action_type === "needs_reassignment"
+          ? `/needs-reassignment?board=${n.board_id}`
         : n.card_id
           // Only a mention recorded as coming from a comment opens the Comments and history tab (#2203).
           // A description mention, or one from before the source was recorded, stays on the
@@ -306,7 +309,8 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
                       <p className="text-xs text-fg-tertiary mt-0.5">{relativeTime(n.created_at)}</p>
                       {n.board_id && !n.card_id && (
                         <p className="text-xs text-info mt-0.5">
-                          {n.action_type === "webhook_disabled" ? "Open board settings →" : "View board →"}
+                          {n.action_type === "webhook_disabled" ? "Open board settings →"
+                            : n.action_type === "needs_reassignment" ? "Review cards →" : "View board →"}
                         </p>
                       )}
                     </button>

@@ -16,6 +16,37 @@ export interface BoardUser {
   avatar_url: string;
 }
 
+/** Why a card is in the Needs reassignment queue (#3033): the assignee lost access
+ * to the board, or can still view it but is no longer assignable (a viewer). */
+export type NeedsReassignmentReason = "no_access" | "view_only";
+
+/** One row of `GET /api/v1/needs-reassignment/` (#3033). Mirrors `NeedsReassignmentRowSerializer`. */
+export interface NeedsReassignmentRow {
+  card: { id: number; title: string };
+  board: { id: number; name: string };
+  assignee: BoardUser;
+  reason: NeedsReassignmentReason;
+}
+
+/** `GET /api/v1/needs-reassignment/` (#3033). `boards` counts every flagged card per administered board. */
+export interface NeedsReassignmentPage {
+  count: number;
+  page: number;
+  page_size: number;
+  results: NeedsReassignmentRow[];
+  boards: { id: number; name: string; count: number }[];
+}
+
+/** Why the bulk assign skipped a card (#3033). */
+export type NeedsReassignmentSkipCode = "not_found" | "forbidden" | "not_assignable" | "not_flagged";
+
+/** One per-card result of `POST /api/v1/needs-reassignment/assign/` (#3033). */
+export interface NeedsReassignmentAssignResult {
+  card_id: number;
+  status: "assigned" | "skipped";
+  code: NeedsReassignmentSkipCode | null;
+}
+
 /** Public pre-login instance config from GET /api/v1/auth/site-config/. */
 export interface SiteConfig {
   registration_open: boolean;

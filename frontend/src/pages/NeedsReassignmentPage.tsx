@@ -1,0 +1,447 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import axios from "axios";
+import Navbar from "../components/Layout/Navbar";
+import Avatar from "../components/Common/Avatar";
+import ModalWrapper from "../components/shared/ModalWrapper";
+import Spinner from "../components/Common/Spinner";
+import { InfoIcon, LockIcon } from "../components/Common/StatusIcons";
+import { Button, EmptyState, FilterPill, ListWell, PageHeading } from "../components/Page";
+import { bulkAssignNeedsReassignment, listNeedsReassignment } from "../api/reassignment";
+import { getBoardFull } from "../api/boards";
+import { isAssignableMember } from "../utils/assignableMembers";
+import { memberName } from "../utils/swimlaneDefaultTeam";
+import type {
+  BoardUser, NeedsReassignmentAssignResult, NeedsReassignmentPage, NeedsReassignmentRow,
+  NeedsReassignmentSkipCode, User,
+} from "../types";
+
+interface Props {
+  user: User;
+  onLogout: () => void;
+  onUserUpdated: (user: User) => void;
+}
+
+/** Why the server skipped a card, shown on that card's row (#3033, § Bulk operations). */
+const SKIP_MESSAGES: Record<NeedsReassignmentSkipCode, string> = {
+  not_found: "Not changed: this card was closed or you can no longer see its board.",
+  forbidden: "Not changed: you are no longer an admin on this board.",
+  not_assignable: "Not changed: that person can't be assigned on this board.",
+  not_flagged: "Not changed: someone already reassigned this card.",
+};
+
+/** Columns, defined once (ux-design note: 190 / 250 / 150 beside a flexible Card column). */
+const GRID = "md:grid md:grid-cols-[40px_minmax(0,1fr)_190px_250px_150px] md:items-center";
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function parseId(v: string | null): number | null {
+  if (!v || !/^\d+$/.test(v)) return null;
+  return Number(v);
+}
+
+/** The "No access" / "View only" chip: neutral, never dashed (dashed means inherited in this design). */
+function ReasonChip({ reason }: { reason: NeedsReassignmentRow["reason"] }) {
+  const noAccess = reason === "no_access";
+  return (
+    <span
+      title={noAccess ? "Assignee no longer has access" : "Assignee can view this board but can no longer be assigned"}
+      className="inline-flex items-center gap-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold bg-fg-muted/20 text-muted-on-tint"
+    >
+      {noAccess && <LockIcon size={12} />}
+      {noAccess ? "No access" : "View only"}
+    </span>
+  );
+}
+
+interface PickerTarget {
+  /** Dialog title. */
+  title: string;
+  cardIds: number[];
+  /** Boards of those cards: the people offered are assignable on every one of them. */
+  boardIds: number[];
+  /** Offer "Unassign" (single card and selection; "Assign all to…" names a person). */
+  allowUnassign: boolean;
+  returnFocus: HTMLElement | null;
+}
+
+/**
+ * The "Needs reassignment" queue (#3033, artboard 10): open cards whose assignee is no
+ * longer assignable on the card's board, for every board the viewer administers. The flag is
+ * derived on the server at read time, so this page never decides who is flagged; it lists,
+ * filters per board (`?board=`, also the digest and bell link), and reassigns through the
+ * bulk endpoint, which re-checks each card under its row lock (compare-and-set) and answers
+ * per card. A single row uses the same endpoint with one card so a stale row can never
+ * overwrite a reassignment someone else already made.
+ */
+export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }: Props) {
+  const [params, setParams] = useSearchParams();
+  const board = parseId(params.get("board"));
+  const group = parseId(params.get("group"));
+  const page = parseId(params.get("page")) ?? 1;
+
+  const [data, setData] = useState<NeedsReassignmentPage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [skipped, setSkipped] = useState<Record<number, NeedsReassignmentSkipCode>>({});
+  const [status, setStatus] = useState("");
+  const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Needs reassignment – Visiban";
+    return () => { document.title = previous; };
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setError(null);
+    listNeedsReassignment({ board, group, page })
+      .then((d) => { if (live) setData(d); })
+      .catch((e: unknown) => {
+        if (!live) return;
+        const code = axios.isAxiosError(e) ? e.response?.status : undefined;
+        setData(null);
+        setError(
+          code === 404 ? "This board doesn't exist, or you can't see it."
+            : code === 403 ? "Only board admins can see the cards that need reassignment on this board."
+              : "Couldn't load the cards that need reassignment.",
+        );
+      })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [board, group, page, reload]);
+
+  const rows = useMemo(() => data?.results ?? [], [data]);
+  const total = data ? data.boards.reduce((n, b) => n + b.count, 0) : 0;
+  const pageCount = data ? Math.max(1, Math.ceil(data.count / data.page_size)) : 1;
+
+  // A row that left the list can't stay selected.
+  useEffect(() => {
+    const ids = new Set(rows.map((r) => r.card.id));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [rows]);
+
+  const setFilter = (next: { board?: number | null; page?: number }) => {
+    const p = new URLSearchParams(params);
+    if ("board" in next) {
+      if (next.board == null) p.delete("board"); else p.set("board", String(next.board));
+      p.delete("page");
+    }
+    if (next.page !== undefined) {
+      if (next.page <= 1) p.delete("page"); else p.set("page", String(next.page));
+    }
+    setSkipped({});
+    setParams(p);
+  };
+
+  const toggle = (id: number) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.card.id));
+  const someSelected = !allSelected && rows.some((r) => selected.has(r.card.id));
+
+  const openPicker = (target: Omit<PickerTarget, "returnFocus">, from: HTMLElement | null) =>
+    setPicker({ ...target, returnFocus: from });
+
+  const boardsOf = (subset: NeedsReassignmentRow[]) => [...new Set(subset.map((r) => r.board.id))];
+
+  const apply = useCallback(async (target: PickerTarget, assigneeId: number | null) => {
+    const results: NeedsReassignmentAssignResult[] = await bulkAssignNeedsReassignment(target.cardIds, assigneeId);
+    const failed = results.filter((r) => r.status === "skipped");
+    const done = results.length - failed.length;
+    setSkipped(Object.fromEntries(failed.map((r) => [r.card_id, (r.code ?? "not_found") as NeedsReassignmentSkipCode])));
+    // § Bulk operations: keep the cards that were not changed selected.
+    setSelected(new Set(failed.map((r) => r.card_id)));
+    const verb = assigneeId === null ? "Unassigned" : "Reassigned";
+    setStatus(
+      failed.length === 0
+        ? `${verb} ${plural(done, "card", "cards")}.`
+        : `${verb} ${done} of ${plural(results.length, "card", "cards")}. ${plural(failed.length, "card was", "cards were")} not changed; the reason is on each row.`,
+    );
+    setPicker(null);
+    // The changed rows leave the list: focus moves to the heading before they unmount.
+    headingRef.current?.focus();
+    setReload((n) => n + 1);
+  }, []);
+
+  const selectedRows = rows.filter((r) => selected.has(r.card.id));
+  const noSelectionReasonId = "needs-reassignment-no-selection";
+
+  const actions = (
+    <>
+      <Button
+        variant="secondary"
+        disabled={rows.length === 0}
+        className="max-sm:flex-1"
+        onClick={(e) => openPicker({
+          title: `Assign ${plural(rows.length, "card", "cards")} to…`,
+          cardIds: rows.map((r) => r.card.id),
+          boardIds: boardsOf(rows),
+          allowUnassign: false,
+        }, e.currentTarget)}
+      >
+        Assign all to…
+      </Button>
+      <Button
+        variant="primary"
+        className="max-sm:flex-1"
+        aria-disabled={selectedRows.length === 0 || undefined}
+        aria-describedby={selectedRows.length === 0 ? noSelectionReasonId : undefined}
+        onClick={(e) => {
+          if (selectedRows.length === 0) return;
+          openPicker({
+            title: `Reassign ${plural(selectedRows.length, "selected card", "selected cards")}`,
+            cardIds: selectedRows.map((r) => r.card.id),
+            boardIds: boardsOf(selectedRows),
+            allowUnassign: true,
+          }, e.currentTarget);
+        }}
+      >
+        Reassign selected
+      </Button>
+      <span id={noSelectionReasonId} className="sr-only">Select one or more cards first.</span>
+    </>
+  );
+
+  return (
+    <div className="h-full bg-page flex flex-col">
+      <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Needs reassignment" }]} />
+      <main className="flex-1 min-h-0 overflow-y-auto">
+        <div className="mx-auto w-full flex flex-col gap-4 px-4 py-5 sm:px-6">
+          <PageHeading
+            title="Needs reassignment"
+            headingRef={headingRef}
+            accessory={data && (
+              <span data-testid="needs-reassignment-count" className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning/20 text-warning-on-tint">
+                {plural(total, "card", "cards")}
+              </span>
+            )}
+            actions={<div className="flex items-center gap-2 max-sm:w-full">{actions}</div>}
+          />
+
+          <div role="note" className="flex items-start gap-2 rounded-lg px-4 py-2.5 text-sm text-fg bg-primary/15 border border-primary-emphasis/40">
+            <InfoIcon className="mt-0.5 text-info" />
+            <span>
+              These cards are assigned to people who can no longer be assigned on their board. Board admins get a daily
+              digest and a bell notice until the list is empty.
+            </span>
+          </div>
+
+          <p role="status" aria-live="polite" className={status ? "text-sm text-fg-secondary" : "sr-only"}>{status}</p>
+
+          {data && data.boards.length > 0 && (
+            <div role="group" aria-label="Filter by board" className="flex flex-wrap gap-2">
+              <FilterPill label="All" count={total} selected={board === null} onClick={() => setFilter({ board: null })} />
+              {data.boards.map((b) => (
+                <FilterPill key={b.id} label={b.name} count={b.count} selected={board === b.id} onClick={() => setFilter({ board: b.id })} />
+              ))}
+            </div>
+          )}
+
+          {error ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-danger" role="alert">
+              <span>{error}</span>
+              <Button variant="secondary" onClick={() => { headingRef.current?.focus(); setReload((n) => n + 1); }}>Retry</Button>
+            </div>
+          ) : loading && !data ? (
+            <div role="status" aria-busy="true" aria-label="Loading cards" className="flex flex-col gap-1 rounded-[10px] border border-line bg-canvas p-1">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-hover animate-pulse" />)}
+            </div>
+          ) : rows.length === 0 ? (
+            <EmptyState
+              testId="needs-reassignment-empty"
+              title="No cards need reassignment"
+              description="A card shows up here when its assignee loses access to the board or becomes a viewer."
+            />
+          ) : (
+            <ListWell>
+              <div role="table" aria-label="Cards that need reassignment" aria-busy={loading || undefined} className="flex flex-col">
+                <div role="rowgroup" className="max-md:sr-only">
+                  <div role="row" className={`${GRID} min-h-12 px-4 py-1.5 border-b border-line-subtle text-xs font-medium uppercase tracking-wider text-fg-tertiary`}>
+                    <span role="columnheader" className="flex items-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all cards on this page"
+                        className="accent-primary w-4 h-4 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"
+                        checked={allSelected}
+                        ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                        onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.card.id)))}
+                      />
+                    </span>
+                    <span role="columnheader">Card</span>
+                    <span role="columnheader">Board</span>
+                    <span role="columnheader">Was assigned to</span>
+                    <span role="columnheader"><span className="sr-only">Actions</span></span>
+                  </div>
+                </div>
+                <div role="rowgroup">
+                  {rows.map((r) => (
+                    <div
+                      role="row"
+                      key={r.card.id}
+                      data-testid="needs-reassignment-row"
+                      className={`${GRID} max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)] max-md:gap-x-2 max-md:gap-y-1 min-h-12 max-md:min-h-14 px-4 max-md:px-2 py-1.5 max-md:py-3 border-b border-line-subtle last:border-b-0 text-sm text-fg`}
+                    >
+                      <span role="cell" className="flex items-center max-md:row-span-4 max-md:items-start max-md:justify-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${r.card.title}`}
+                          className="accent-primary w-4 h-4 max-md:w-11 max-md:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"
+                          checked={selected.has(r.card.id)}
+                          onChange={() => toggle(r.card.id)}
+                        />
+                      </span>
+                      <span role="cell" className="min-w-0 break-words font-medium md:font-normal">
+                        {r.card.title}
+                        {skipped[r.card.id] && (
+                          <span className="block text-xs text-danger mt-0.5" data-testid="needs-reassignment-skip">{SKIP_MESSAGES[skipped[r.card.id]]}</span>
+                        )}
+                      </span>
+                      <span role="cell" className="min-w-0 break-words text-fg-secondary md:text-fg">
+                        <span className="md:sr-only text-fg-tertiary">Board: </span>{r.board.name}
+                      </span>
+                      <span role="cell" className="min-w-0 flex flex-wrap items-center gap-2">
+                        <span className="md:sr-only text-fg-tertiary">Was assigned to</span>
+                        <Avatar user={r.assignee} size="sm" />
+                        <span className="min-w-0 break-words">{memberName(r.assignee)}</span>
+                        <ReasonChip reason={r.reason} />
+                      </span>
+                      <span role="cell" className="md:flex md:justify-end max-md:col-start-2 max-md:mt-1">
+                        <Button
+                          variant="secondary"
+                          className="max-md:w-full max-md:min-h-11"
+                          aria-label={`Reassign ${r.card.title}`}
+                          onClick={(e) => openPicker({
+                            title: `Reassign “${r.card.title}”`,
+                            cardIds: [r.card.id],
+                            boardIds: [r.board.id],
+                            allowUnassign: true,
+                          }, e.currentTarget)}
+                        >
+                          Reassign
+                        </Button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </ListWell>
+          )}
+
+          {data && pageCount > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm text-fg-secondary">
+              <Button variant="secondary" disabled={page <= 1} onClick={() => setFilter({ page: page - 1 })}>Previous</Button>
+              <span>Page {page} of {pageCount}</span>
+              <Button variant="secondary" disabled={page >= pageCount} onClick={() => setFilter({ page: page + 1 })}>Next</Button>
+            </nav>
+          )}
+        </div>
+      </main>
+      {picker && <AssigneePickerDialog target={picker} onClose={() => setPicker(null)} onPick={(id) => apply(picker, id)} />}
+    </div>
+  );
+}
+
+/**
+ * The people a card set may go to: members assignable on every board in the set, from each
+ * board's roster (`/boards/:id/full/` `members`, filtered with `isAssignableMember`, which
+ * mirrors the server's `_get_assignable_member_ids`, #1905). The server re-checks each card.
+ */
+export function AssigneePickerDialog({ target, onClose, onPick }: {
+  target: PickerTarget;
+  onClose: () => void;
+  onPick: (assigneeId: number | null) => Promise<void>;
+}) {
+  const [people, setPeople] = useState<BoardUser[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const boardKey = target.boardIds.join(",");
+
+  useEffect(() => {
+    let live = true;
+    Promise.all(target.boardIds.map((id) => getBoardFull(id)))
+      .then((boards) => {
+        if (!live) return;
+        const sets = boards.map((b) => new Map(b.members.filter(isAssignableMember).map((m) => [m.user.id, m.user])));
+        const [first, ...rest] = sets;
+        const both = [...(first?.values() ?? [])].filter((u) => rest.every((s) => s.has(u.id)));
+        both.sort((a, b) => memberName(a).localeCompare(memberName(b)));
+        setPeople(both);
+      })
+      .catch(() => { if (live) setLoadError(true); });
+    return () => { live = false; };
+    // boardKey stands for target.boardIds, which is a fresh array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the joined board ids
+  }, [boardKey]);
+
+  const pick = async (id: number | null) => {
+    if (busy) return;
+    setBusy(true);
+    setSaveError(false);
+    try {
+      await onPick(id);
+    } catch {
+      setSaveError(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalWrapper
+      open
+      onClose={onClose}
+      title={target.title}
+      subtitle={target.boardIds.length > 1 ? "Only people who can be assigned on every one of these boards are listed." : undefined}
+      maxWidth="max-w-md"
+      restoreFocusTo={target.returnFocus}
+    >
+      {loadError ? (
+        <p role="alert" className="text-sm text-danger">Couldn&apos;t load the people on this board. Close and try again.</p>
+      ) : people === null ? (
+        <div role="status" className="flex items-center gap-2 text-sm text-fg-secondary"><Spinner size="sm" /> Loading people…</div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          {people.length === 0 && (
+            <p className="text-sm text-fg-secondary">
+              {target.boardIds.length > 1
+                ? "No one can be assigned on every one of these boards. Filter to one board, or reassign cards one at a time."
+                : "No one else can be assigned on this board."}
+            </p>
+          )}
+          <ul aria-label="People" className="flex flex-col max-h-80 overflow-y-auto">
+            {people.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void pick(p.id)}
+                  className="w-full flex items-center gap-2 rounded px-2 py-1.5 min-h-10 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
+                >
+                  <Avatar user={p} size="sm" />
+                  <span className="min-w-0 break-words">{memberName(p)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {saveError && <p role="alert" className="text-sm text-danger">Couldn&apos;t save. Try again.</p>}
+          {target.allowUnassign && (
+            <div className="mt-2 pt-3 border-t border-line-subtle flex justify-end">
+              <Button variant="secondary" disabled={busy} onClick={() => void pick(null)}>Unassign</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </ModalWrapper>
+  );
+}

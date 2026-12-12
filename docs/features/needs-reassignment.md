@@ -23,15 +23,25 @@ Nothing is stored on the card. The list is worked out from current access every 
 
 Only board admins, and only for boards where they are an admin right now. A group admin sees the boards their group role makes them admin of; a board where they hold a lower explicit role is left out. Members, collaborators and viewers see an empty queue.
 
-Open it from the bell notice, from the digest email, or at `/needs-reassignment`. Filter by board with the chips at the top.
+Open it from the bell notice (**Review cards →** opens the queue filtered to that board), from the digest email, or at `/needs-reassignment`. Filter by board with the chips at the top; each chip shows how many cards that board has, and **All** shows the total. Add `?board=<id>` to the address to open it on one board. The list shows 50 cards per page.
 
 ## Reassigning
 
-- **Reassign** on a row opens the assignee picker for that card's board. It lists only people who can be assigned there.
-- **Unassign** clears the assignee.
-- Select rows and use **Reassign selected**, or **Assign all to…** for every card in the current filter. Each card is checked on its own: a card whose board doesn't allow the person you picked, or one someone else already reassigned, is skipped and reported, and the rest are still assigned.
+- **Reassign** on a row opens a picker of the people who can be assigned on that card's board (members, collaborators and admins; never viewers). Pick a person to assign the card to them, or choose **Unassign** to leave it with no assignee.
+- Tick the box at the start of a row (or the box in the header for every card on the page) and use **Reassign selected**. When the selected cards are on more than one board, the picker lists only people who can be assigned on every one of those boards. **Reassign selected** stays inactive until at least one card is selected.
+- **Assign all to…** assigns every card on the current page of the current filter to one person.
+
+Each card is checked on its own when you save, under a lock on that card. A card is skipped, and keeps its place in the list with the reason on its row, when:
+
+- the person you picked can't be assigned on that card's board;
+- someone already reassigned the card, or its assignee got access back;
+- you are no longer an admin of its board, or the card was archived.
+
+The other cards are still assigned, and the skipped ones stay selected so you can try again with someone else. A status line under the banner says how many cards changed.
 
 Every change is recorded in the card's activity with your name, and connected boards update in real time.
+
+On a phone each card is a stacked row: the card title, its board, who it was assigned to, and a full-width **Reassign** button.
 
 ## Bell notice and daily digest
 
