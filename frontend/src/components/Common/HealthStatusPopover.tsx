@@ -261,7 +261,7 @@ export default function HealthStatusPopover({
   };
   const top = useAnchoredPlacement(panelRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
-    deps: [error, historyOpen, history, auto !== null, health_status],
+    deps: [error, historyOpen, history, auto !== null, health_status, sourceNoteOpen],
     onResize: dismissForLayout,
     onOutsideScroll: dismissForLayout,
   });
