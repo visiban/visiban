@@ -7,14 +7,14 @@ import { agingReference, agingTint } from "./agingTint";
 
 export const MAX_STALE_DAYS = 36500;
 
-/** The exact AC-13 messages, identical to `boards/services/staleness.py`. */
+/** The exact AC-13 messages (canvas artboard 6, #3056), identical to `boards/services/staleness.py`. */
 export const STALE_DAYS_MESSAGES = {
   required: "Enter a number of days.",
-  zero: "Enter 1 day or more.",
-  negative: "Days can't be negative. Enter 1 day or more.",
-  tooMany: `Enter ${MAX_STALE_DAYS} days or fewer.`,
-  notANumber: "Enter whole days as a number, like 14.",
-  partOfDay: "Enter whole days. Part of a day isn't allowed.",
+  zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  negative: "Enter a whole number of days, like 14.",
+  tooMany: `At most ${MAX_STALE_DAYS} days (100 years).`,
+  notANumber: "Enter a whole number of days, like 14.",
+  partOfDay: "Whole days only.",
 } as const;
 
 export type ParsedStaleDays = { days: number | null; error: null } | { days: null; error: string };

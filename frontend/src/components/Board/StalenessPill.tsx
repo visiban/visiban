@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Tooltip from "../Common/Tooltip";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -13,6 +14,10 @@ interface Props {
   onChangeColumn?: () => void;
   /** "Edit all columns": opens Board settings › Rules & limits. */
   onEditAll?: () => void;
+  /** "Show stale cards": turns the Stale Show chip on. Offered to every reader. */
+  onShowStale?: () => void;
+  /** Phone (#3056): the icon only, a 44x44 hit area around the 24px drawn pill. */
+  phone?: boolean;
 }
 
 const PANEL_WIDTH = 280;
@@ -32,12 +37,11 @@ function ClockGlyph({ never }: { never: boolean }) {
  * column. The word drops first on a narrow header, then the number; the icon stays (container
  * queries on the header). Non-modal anchored popover, the pattern of `CommitmentPopover`.
  */
-export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll }: Props) {
+export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const never = days === null;
-  return (
-    <>
+  const button = (
       <button
         ref={triggerRef}
         type="button"
@@ -51,13 +55,21 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           setRect((prev) => (prev ? null : r));
         }}
         onDoubleClick={(e) => e.stopPropagation()}
-        className="shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:-my-3"
+        className={phone
+          ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -m-2.5 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis"
+          : "shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:-my-3"}
       >
-        <ClockGlyph never={never} />
-        <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>
-        {!never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
-        {never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
+        {phone ? (
+          <span data-testid="column-stale-pill-drawn" className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-line-strong"><ClockGlyph never={never} /></span>
+        ) : <ClockGlyph never={never} />}
+        {!phone && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">{never ? "Never" : "Stale"}</span>}
+        {!phone && !never && <span aria-hidden="true" className="hidden [@container(min-width:200px)]:inline tabular-nums">{days}d</span>}
+        {!phone && never && <span aria-hidden="true" className="hidden [@container(min-width:240px)]:inline">stale</span>}
       </button>
+  );
+  return (
+    <>
+      <Tooltip content={`${never ? "Never goes stale" : `Stale after ${days} days`} (set on this column)`} disabled={rect !== null}>{button}</Tooltip>
       {rect && (
         <StalenessPopover
           columnName={columnName}
@@ -69,6 +81,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           onDismiss={() => setRect(null)}
           onChangeColumn={onChangeColumn}
           onEditAll={onEditAll}
+          onShowStale={onShowStale}
         />
       )}
     </>
@@ -81,7 +94,7 @@ interface PopoverProps extends Props {
   onDismiss: () => void;
 }
 
-function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll }: PopoverProps) {
+function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, triggerRef, onDismiss, onChangeColumn, onEditAll, onShowStale }: PopoverProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const top = useAnchoredPlacement(panelRef, {
@@ -139,18 +152,14 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       <h2 id={titleId} className="text-sm font-semibold text-fg">
         {days === null ? "Never goes stale" : `Stale after ${days} days`}
       </h2>
-      <p className="text-xs text-fg-secondary">
-        {days === null ? `Cards in ${columnName} are never marked stale.` : `${columnName} has its own number.`}
-        {` The board default is ${boardDays} days. Age counts from when a card entered the column.`}
-      </p>
-      {isAdmin ? (
-        <div className="flex flex-col">
-          {onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}
-          {onEditAll && <button type="button" className={actionClass} onClick={run(onEditAll)}>Edit all columns</button>}
-        </div>
-      ) : (
-        <p className="text-xs text-fg-tertiary">Only board admins can change this.</p>
-      )}
+      <p className="text-xs text-fg-secondary">Set on this column. Board default is {boardDays} days.</p>
+      <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
+      <div className="flex flex-col">
+        {onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
+        {isAdmin && onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}
+        {isAdmin && onEditAll && <button type="button" className={actionClass} onClick={run(onEditAll)}>Edit all columns</button>}
+      </div>
+      {!isAdmin && <p className="text-xs text-fg-tertiary">Only board admins can change this.</p>}
     </div>
     </div>,
     document.body,

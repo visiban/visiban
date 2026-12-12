@@ -5426,6 +5426,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               commitmentColumnId={commitmentColumnId}
               commitmentInProgress={commitmentInProgress}
               onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
+              onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
+              onShowStale={() => setShowChips(["stale"])}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
@@ -5516,6 +5518,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
                     boardStalenessDays={board.staleness_threshold_days ?? 14}
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
+                    onShowStale={() => setShowChips(["stale"])}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
