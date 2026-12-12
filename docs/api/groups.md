@@ -236,7 +236,7 @@ A row whose `from_status` equals `to_status` is a reconfirm. A `null` status mea
       "actor": {"id": 3, "username": "priya", "display_name": "Priya", "avatar_url": ""},
       "group": {"id": 18, "name": "Payments", "visible": true},
       "from_parent": {"id": 7, "name": "Platform", "visible": true},
-      "to_parent": {"id": null, "name": null, "visible": false},
+      "to_parent": {"id": 11, "name": "Core services", "visible": true},
       "subject_user": null,
       "from_role": null,
       "to_role": null,

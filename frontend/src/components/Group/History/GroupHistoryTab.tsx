@@ -69,9 +69,12 @@ function detail(e: GroupHistoryEntry): ReactNode {
   return <>{groupName(e.from_parent)} → <span className="font-semibold text-fg">{groupName(e.to_parent)}</span></>;
 }
 
-function UndoButton({ entry, onUndo, busy }: { entry: GroupHistoryEntry; onUndo: () => void; busy: boolean }) {
-  const left = useCountdownSeconds(entry.undo_deadline);
-  if (left <= 0) return null;
+/**
+ * The row's "Undo · Ns". `left` comes from the tab's single clock read, the same one that decides
+ * the row is live, so the label and the row's liveness can never disagree. (A countdown of its
+ * own here once kept "Undo · 1s" on screen after the tab had closed the window.)
+ */
+function UndoButton({ left, onUndo, busy }: { left: number; onUndo: () => void; busy: boolean }) {
   return (
     <Button variant="secondary" onClick={onUndo} aria-disabled={busy || undefined}>
       {`Undo · ${left}s`}
@@ -143,12 +146,14 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
   const newestMoveId = all.find((e) => e.event === "group.moved" && e.group.id === groupId)?.id;
   // The window closes on the clock, not on the next fetch: the countdown re-renders the tab each
   // second, and at 0 the row loses its highlight and Undo gives way to Move back… with no reload.
-  const nearestDeadline = all.find((e) => secondsLeft(e.undo_deadline) > 0)?.undo_deadline ?? null;
-  // The hook's state only drives re-renders. Its first value is 0 until its effect runs after the
-  // entries load, so liveness is read from the clock, never from that value (else the first paint
-  // after a fetch shows no Undo).
+  // One clock read per render drives everything below: which row is live, its highlight, and the
+  // seconds on its Undo button. The hook only schedules the re-renders: once a second while a window
+  // is open, and once more when it closes, even if that is already past when its effect runs.
+  const nowMs = Date.now();
+  const leftFor = (e: GroupHistoryEntry) => secondsLeft(e.undo_deadline, nowMs);
+  const nearestDeadline = all.find((e) => leftFor(e) > 0)?.undo_deadline ?? null;
   useCountdownSeconds(nearestDeadline);
-  const isLive = (e: GroupHistoryEntry) => secondsLeft(e.undo_deadline) > 0;
+  const isLive = (e: GroupHistoryEntry) => leftFor(e) > 0;
   const undoLive = all.some((e) => isLive(e));
   const wasLive = useRef(false);
   useEffect(() => {
@@ -191,7 +196,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
                         <p className="mt-1 text-xs text-fg-tertiary">{countsLine(e)}</p>
                       )}
                     </div>
-                    {live && <div className="shrink-0"><UndoButton entry={e} onUndo={() => undo(e)} busy={busy} /></div>}
+                    {live && <div className="shrink-0"><UndoButton left={leftFor(e)} onUndo={() => undo(e)} busy={busy} /></div>}
                     {canMoveBack && (
                       <div className="shrink-0"><Button variant="secondary" onClick={() => onMoveBack(e)}>Move back…</Button></div>
                     )}
@@ -213,12 +218,14 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
               <li key={t} className="px-2.5 py-1.5 text-sm text-fg">{t}</li>
             ))}
           </ListWell>
-          <div className="mt-6">
-            <SectionLabel as="h3">After the 10 seconds</SectionLabel>
-            <p className="text-xs leading-relaxed text-fg-secondary">
-              Undo becomes <span className="font-semibold text-fg">Move back…</span>, a new move with its own confirmation. If people were added to the new parent in the meantime, the confirmation shows them.
-            </p>
-          </div>
+          {onMoveBack && (
+            <div className="mt-6">
+              <SectionLabel as="h3">After the 10 seconds</SectionLabel>
+              <p className="text-xs leading-relaxed text-fg-secondary">
+                Undo becomes <span className="font-semibold text-fg">Move back…</span>, a new move with its own confirmation. If people were added to the new parent in the meantime, the confirmation shows them.
+              </p>
+            </div>
+          )}
         </aside>
       </div>
     </div>

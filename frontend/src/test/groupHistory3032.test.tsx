@@ -58,6 +58,25 @@ describe("secondsLeft / useCountdownSeconds", () => {
     act(() => { vi.advanceTimersByTime(3_500); });
     expect(result.current).toBe(0);
   });
+
+  it("arms the countdown in the commit that paints it, and re-renders a deadline that passed before the effect", () => {
+    const d = new Date(NOW + 1_000).toISOString();
+    let jump = false;
+    const { result, rerender } = renderHook(({ deadline }) => {
+      const v = useCountdownSeconds(deadline);
+      // The clock passes the deadline between this render and its effect.
+      if (jump) { jump = false; vi.setSystemTime(NOW + 2_000); }
+      return v;
+    }, { initialProps: { deadline: null as string | null } });
+    expect(result.current).toBe(0);
+    jump = true;
+    rerender({ deadline: d });
+    expect(result.current).toBe(0);
+    vi.setSystemTime(NOW);
+    rerender({ deadline: new Date(NOW + 3_000).toISOString() });
+    expect(result.current).toBe(3);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+  });
 });
 
 describe("GroupHistoryTab", () => {
@@ -95,6 +114,7 @@ describe("GroupHistoryTab", () => {
     render(<GroupHistoryTab groupId={7} onMoveBack={onMoveBack} />);
     expect(await screen.findByRole("button", { name: "Undo · 1s" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Move back…" })).not.toBeInTheDocument();
+    expect(screen.getByText("After the 10 seconds")).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1_500); });
     expect(screen.queryByRole("button", { name: /Undo/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("group-history-entry-1").className).not.toContain("bg-primary-emphasis/20");
@@ -108,6 +128,8 @@ describe("GroupHistoryTab", () => {
     render(<GroupHistoryTab groupId={7} />);
     expect(await screen.findByText(/moved this group/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Move back|Undo/ })).not.toBeInTheDocument();
+    // The aside promises Move back… only where the page offers it.
+    expect(screen.queryByText("After the 10 seconds")).not.toBeInTheDocument();
   });
 
   it("undoes from the row, reloads, and reports a refusal in the status slot", async () => {
