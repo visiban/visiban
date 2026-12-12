@@ -138,7 +138,7 @@ for (const theme of ['light', 'dark'] as const) {
       await detail.getByRole('list', { name: 'Subgroups of Engineering' }).getByRole('button', { name: 'Backend' }).click()
       await expect(page).toHaveURL(new RegExp(`in=${eng.id}&group=${backend.id}`))
       await expect(page.getByRole('heading', { level: 2, name: 'Engineering' })).toBeVisible()
-      await page.getByRole('button', { name: 'Back' }).click()
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`in=${acme.id}&group=${eng.id}`))
       await detail.getByRole('list', { name: 'Subgroups of Engineering' }).getByRole('button', { name: 'Backend' }).click()
       await page.goBack()
