@@ -105,6 +105,20 @@ def suppress_notification_email():
         _suppressed = previous
 
 
+def notification_email_enabled():
+    """Whether notification email may be sent at all right now.
+
+    The one master switch every notification-mail sender checks before building
+    a message: ``NOTIFICATION_EMAIL_ENABLED=false`` (documented in
+    ``docs/administration/email.md`` as stopping all notification mail) and the
+    ``suppress_notification_email()`` block. Senders that bypass
+    ``deliver_notification_emails`` (the needs-reassignment digest) call this
+    directly, so the switch cannot be skipped by a sender that builds its own
+    messages.
+    """
+    return not _suppressed and getattr(settings, "NOTIFICATION_EMAIL_ENABLED", True)
+
+
 def _flatten(text):
     """Collapse all whitespace in a user-supplied string to single spaces.
 
@@ -419,7 +433,7 @@ def deliver_notification_emails(notifications, context=None):
     ``context`` is the structured event detail shared by the batch; only the
     ``webhook_disabled`` body reads it (subscription id and reason code).
     """
-    if _suppressed or not getattr(settings, "NOTIFICATION_EMAIL_ENABLED", True):
+    if not notification_email_enabled():
         return 0
 
     targets = eligible_recipients(notifications)

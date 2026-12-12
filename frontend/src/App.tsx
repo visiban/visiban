@@ -47,6 +47,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SettingsPage from "./pages/SettingsPage";
 import AdminPage from "./pages/AdminPage";
+import NeedsReassignmentPage from "./pages/NeedsReassignmentPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import UnavailablePage from "./pages/UnavailablePage";
 import type { HealthStatus, ImportSummary, User } from "./types";
@@ -318,6 +319,7 @@ function AuthenticatedRoutes({ user, onLogout, onUserUpdated, onStarToggled }: {
         <Route path="/boards/:id" element={<BoardProvider><BoardPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></BoardProvider>} />
         <Route path="/settings" element={<SettingsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
         <Route path="/admin" element={<AdminPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
+        <Route path="/needs-reassignment" element={<NeedsReassignmentPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
         {/* /login is a real URL (bookmarks, the demo's Cloudflare challenge);
             an already-signed-in visitor goes to the dashboard, not a 404. */}
         <Route path="/login" element={<Navigate to="/" replace />} />

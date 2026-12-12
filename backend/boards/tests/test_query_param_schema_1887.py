@@ -209,7 +209,9 @@ class QueryParameterSchemaTests(TestCase):
 
         #1975's four operations returned ``{count, offset, page_size, results}``
         or ``{count, next, previous, results}`` and declared no ``offset``, so
-        a generated client could read page one and nothing after it.
+        a generated client could read page one and nothing after it. ``page``
+        counts too: a page-numbered envelope (``{count, page, page_size,
+        results}``, #3033) reaches its next page by it.
         """
         components = self.schema["components"]["schemas"]
         missing = []
@@ -224,6 +226,6 @@ class QueryParameterSchemaTests(TestCase):
             if "results" not in body.get("properties", {}) or path in _BOUNDED_RESULTS_ENVELOPES:
                 continue
             declared = {p["name"] for p in operation.get("parameters", []) if p["in"] == "query"}
-            if not declared & {"offset", "cursor", "after"}:
+            if not declared & {"offset", "cursor", "after", "page"}:
                 missing.append(path)
         self.assertEqual(missing, [])

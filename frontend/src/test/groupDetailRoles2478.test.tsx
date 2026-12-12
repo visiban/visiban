@@ -186,6 +186,17 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(screen.getByRole('button', { name: '+ New subgroup' })).toBeInTheDocument()
     })
 
+    it('links to the Needs reassignment queue filtered to this group (#3033)', async () => {
+      renderPage(setup({ owner: admin }, admin))
+      await h2('Engineering')
+      expect(screen.getByRole('link', { name: 'Cards needing reassignment' }))
+        .toHaveAttribute('href', '/needs-reassignment?group=1')
+      // Phones get the same entry in the header overflow menu.
+      fireEvent.click(screen.getByRole('button', { name: 'Group actions' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Cards needing reassignment' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/needs-reassignment?group=1')
+    })
+
     it('Manage opens Group settings on Members and Back to group returns', async () => {
       renderPage(setup({ owner: admin }, admin))
       await h2('Engineering')
@@ -324,6 +335,9 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       for (const name of ['Invite', 'Group settings', 'Rename group', '+ New subgroup', 'New board', 'Import']) {
         expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
       }
+      // #3033: the reassignment queue entry is for admins of this group only.
+      expect(screen.queryByRole('link', { name: 'Cards needing reassignment' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: 'Cards needing reassignment' })).not.toBeInTheDocument()
       // The name is plain heading text, not a rename button; the description is read-only.
       expect(screen.queryByRole('button', { name: 'Engineering' })).not.toBeInTheDocument()
       expect(screen.getByText('Platform work').closest('button')).toBeNull()
