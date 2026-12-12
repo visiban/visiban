@@ -150,11 +150,13 @@ Update group fields. Both `PUT` and `PATCH` are accepted. Requires group admin.
 
 **Changing `parent`** *(1.2+)*. Sending the group's current `parent` value is not a change and needs nothing beyond group admin. A change is accepted only when, in this order:
 
-1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is the group's owner, an admin of one of its current ancestor groups, or has access to all content. An admin of the group itself, without one of those, cannot change its parent. A top-level group has no ancestors, so only its owner (or a user with access to all content) can move it under another group.
+1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is an admin of one of its current ancestor groups, or has access to all content. An admin of the group itself cannot change its parent, and *(1.3+, #3036)* neither can its owner without one of those. A top-level group has no ancestors, so *(1.3+)* an admin of the group itself (or a user with access to all content) can move it under another group; before 1.3 only its owner could.
 2. **Admin of the new parent** — when moving under another group: the caller is also an admin of the new parent group (directly or through one of its ancestors), the same check `POST /api/v1/groups/` applies to a new subgroup.
 3. **Structure** — the new parent is not the group itself or one of its subgroups, and the resulting tree is at most 6 levels deep, counting the moved group's own subgroups.
 
 Changing `parent` revokes unused invite links in the moved subtree whose creator no longer administers the link's group through the new ancestor chain (see [Invite links](#invite-links)).
+
+*(1.3+, #3036)* After those rules pass, an installed extension can still refuse the move (a directory-managed group, for example): `403 Forbidden` with `{"detail": "<reason>", "code": "group_move_refused"}`, and nothing in the request is saved. Without an extension this never happens.
 
 **Errors:**
 
