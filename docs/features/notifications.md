@@ -152,7 +152,7 @@ For now, you are watching a card when you **created it** or **are assigned to it
 
 ## Needs reassignment notices
 
-*(1.3+)* Board admins get one bell notice per board while the board has cards whose assignee can no longer be assigned there, and an optional daily digest email. See [Needs reassignment](needs-reassignment.md). The notice carries a count only (`action_type` `needs_reassignment`, no card), and is cleared when the queue is empty.
+*(1.3+)* Board admins get one bell notice per board while the board has cards whose assignee can no longer be assigned there, and an optional daily digest email. See [Needs reassignment](needs-reassignment.md). The notice carries a count only (`action_type` `needs_reassignment`, no card), and is cleared when the queue is empty. Clicking it (**Review cards →**) opens the Needs reassignment queue filtered to that board.
 
 ## Staleness notifications
 
