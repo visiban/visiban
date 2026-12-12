@@ -1229,6 +1229,7 @@ Each result object fields:
 | `notes` | string | Optional notes recorded at move time |
 | `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | *Added in 1.3* (#1102). The [gate position](cards.md#new-read-fields) at each end of the movement; `null` where that end's column is not a gated stage. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822; earlier rows keep `null`) |
 | `entry_unmet` | array / null | *Added in 1.3* (#2655). The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
+| `card_deleted` | boolean | *Added in 1.3* (#1831). Read-only, never `null`. `true` when the card was hard-deleted; `card_uid`/`card_title` are then the snapshot stored on the movement and the card endpoints answer `404`. `false` on a live card |
 | `imported_from_username` | string / null | *Since 1.2.* `null` unless the record was created by a board import with history; then `moved_by` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
 
 **Errors:** `404 Not Found` if the board does not exist or the caller has no access to it.

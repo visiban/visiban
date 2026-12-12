@@ -596,6 +596,7 @@ Since 1.3 (#2225), the role is checked before the body's shape: a caller below m
 | `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
 | `imported_from_username` | string / null | *Since 1.2.* Always `null` here; set only on records created by a board import with history (see the history endpoints below) |
 | `notes` | string | Optional notes recorded at move time (empty string by default) |
+| `card_deleted` | boolean | *Added in 1.3* (#1831). Read-only, never `null`. `true` when the card was hard-deleted; `card_uid`/`card_title` are then the snapshot stored on the movement and the card endpoints answer `404`. `false` on a live card |
 
 The `movement` key is **absent** from the response when only the position changed within the same cell (no column or swimlane change) — a `CardMovement` record is created, and the `movement` key included, only when the card actually changes column or swimlane.
 
