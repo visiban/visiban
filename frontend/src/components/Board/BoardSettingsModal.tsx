@@ -329,23 +329,37 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [confirmDiscardStaleness, setConfirmDiscardStaleness] = useState(false);
   const stalenessDirty = isStalenessDraftDirty(stalenessDraft, board.staleness_threshold_days);
   useEffect(() => { if (!stalenessDirty) setConfirmDiscardStaleness(false); }, [stalenessDirty]);
-  const guardedClose = useCallback(() => {
-    if (webhookCloseGuardRef.current?.(onClose)) return;
-    if (fieldSetGuardRef.current?.(onClose)) return;
+  // The three guards chain: webhook secret, then field set draft, then the stale-threshold draft. Each guard gets the
+  // NEXT link as its continuation (never the raw `onClose`), so confirming one prompt cannot skip a later one.
+  const closeAfterGuards = useCallback(() => {
     if (stalenessDirty) { setConfirmDiscardStaleness(true); return; }
     onClose();
   }, [onClose, stalenessDirty]);
-  // Cancel and Escape both land here; focus goes to the Rules & limits tab (the panel on a phone), never <body>.
-  const cancelStalenessDiscard = useCallback(() => {
-    setConfirmDiscardStaleness(false);
-    (document.getElementById("board-settings-tab-rules") ?? panelRef.current)?.focus();
-  }, []);
-  // Escape 40.65 (controls-and-settings.md dirty-draft rule): dismisses only this prompt, above ModalWrapper's 40, so
-  // Escape cancels the prompt instead of calling onClose; false when it is not showing.
+  const closeAfterWebhookGuard = useCallback(() => {
+    if (fieldSetGuardRef.current?.(closeAfterGuards)) return;
+    closeAfterGuards();
+  }, [closeAfterGuards]);
+  const guardedClose = useCallback(() => {
+    if (webhookCloseGuardRef.current?.(closeAfterWebhookGuard)) return;
+    closeAfterWebhookGuard();
+  }, [closeAfterWebhookGuard]);
+  // #1367: Cancel and Escape return focus to what opened the prompt. Close, Escape and the backdrop all end on the
+  // modal's Close button (Back to board on a phone sheet); the Rules & limits tab is only the fallback, never <body>.
+  const staleCloseTrigger = useConfirmFocusReturn<string>(confirmDiscardStaleness && stalenessDirty ? "staleness-close" : null);
+  useEffect(() => {
+    if (!confirmDiscardStaleness) return;
+    const opener = document.querySelector<HTMLElement>('[aria-labelledby="board-settings-title"] button[aria-label="Close"], [aria-labelledby="board-settings-title"] button[aria-label="Back to board"]')
+      ?? document.getElementById("board-settings-tab-rules");
+    staleCloseTrigger("staleness-close")(opener);
+  }, [confirmDiscardStaleness, staleCloseTrigger]);
+  const cancelStalenessDiscard = useCallback(() => setConfirmDiscardStaleness(false), []);
+  // Escape 40.63 (controls-and-settings.md dirty-draft rule; its own level, below the entry-requirements prompt at
+  // 40.65 which can be open at the same time): dismisses only this prompt, above ModalWrapper's 40, so Escape cancels
+  // the prompt instead of calling onClose; false when it is not showing.
   useEscapeStack(() => {
     if (!confirmDiscardStaleness || !stalenessDirty) return false;
     cancelStalenessDiscard();
-  }, 40.65);
+  }, 40.63);
   const selectTab = (next: Tab, afterSwitch?: () => void) => {
     if (next === tab) {
       afterSwitch?.();
@@ -2435,7 +2449,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               focusFirstStopped={webhookDeepLinkLive}
               currentUserHasPassword={currentUserHasPassword}
               registerCloseGuard={registerWebhookCloseGuard}
-              onRequestClose={onClose}
+              onRequestClose={closeAfterWebhookGuard}
               remoteChange={webhookChange}
               reconnectSignal={webhookReconnectSignal}
               socketStatus={webhookSocketStatus}
@@ -2485,7 +2499,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   ))}
                 </fieldset>
                 <button
-                  onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } onClose(); }}
+                  onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } guardedClose(); }}
                   className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
                   {/* The toolbar's Export glyph, shared from ./toolbarIcons (#2713); aria-hidden, so the name stays "Export JSON". */}
