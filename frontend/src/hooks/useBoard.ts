@@ -11,6 +11,7 @@ import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, tripped
 import { dropUnknownLabels } from "../utils/cardLabels";
 import { isStaleCard } from "../utils/cardVersion";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
+import { mergeHealthSource } from "../utils/healthStatus";
 import type { EntryUnmetItem, CardChildrenRollup, BoardFull, BoardMembership, Card, CardParent, CardSiblingPosition, EffectiveBoardMember, Column, Swimlane, Label, CustomFieldDefinition, CustomFieldSet, SwimlaneCustomFieldDefinition } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
@@ -1792,7 +1793,12 @@ export function useBoard() {
     // BoardView starts on a self role change, including when that reload fails.
     const { archived_card_count: _ignored, ...rest } = patch;
     writeBoard((b) => {
-      const next = dropEmptyRollupsOnChildCardsOff(b, { ...b, ...rest });
+      // #2250: a broadcast's source carries no setter/note; keep the held
+      // detail while it describes the same set (mergeHealthSource).
+      const merged = 'health_status_source' in rest
+        ? { ...rest, health_status_source: mergeHealthSource(b.health_status_source, rest.health_status_source ?? null) }
+        : rest;
+      const next = dropEmptyRollupsOnChildCardsOff(b, { ...b, ...merged });
       if (next.staleness_threshold_days !== b.staleness_threshold_days && next.staleness_threshold_days !== undefined) {
         next.columns = withBoardStaleDays(next.columns, next.staleness_threshold_days);
       }

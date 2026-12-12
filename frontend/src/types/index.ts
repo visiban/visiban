@@ -2053,6 +2053,15 @@ export interface HealthStatusSource {
   name: string;
   /** When the source group's own status was last set (#2242); null if never recorded. */
   changed_at: string | null;
+  /**
+   * #2250 — who last set the source group's status, and the note given. Sent
+   * (non-null) only on a single-board read for a reader with full access to
+   * that group; null otherwise, and always null in lists and `board.updated`.
+   * Non-null therefore means authorized: render it, with no "hidden" text
+   * when null. Optional so a source built client-side need not carry them.
+   */
+  changed_by?: BoardUser | null;
+  note?: string | null;
 }
 
 /** One row of `GET .../health-history/` (#2242). `from_status === to_status` is a reconfirm. */

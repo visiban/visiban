@@ -182,6 +182,31 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('inherited source detail (#2250): setter and note show only when sent', async () => {
+    const user = userEvent.setup()
+    renderControl({
+      health_status: null, effective_health_status: 'at_risk',
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note: 'vendor slip' },
+      health_status_changed_at: null, health_status_changed_by: null,
+    })
+    const dialog = await openDialog(user)
+    expect(within(dialog).getByText('Eng set this 2d ago (Priya).')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('health-source-note')).toHaveTextContent('vendor slip')
+  })
+
+  it('inherited source detail (#2250): withheld nulls render no placeholder', async () => {
+    const user = userEvent.setup()
+    renderControl({
+      health_status: null, effective_health_status: 'at_risk',
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: null, note: null },
+      health_status_changed_at: null, health_status_changed_by: null,
+    })
+    const dialog = await openDialog(user)
+    expect(within(dialog).getByText('Eng set this 2d ago.')).toBeInTheDocument()
+    expect(within(dialog).queryByTestId('health-source-note')).toBeNull()
+    expect(within(dialog).queryByText(/hidden|redacted/i)).toBeNull()
+  })
+
   it('a failed confirm keeps the popover open with the message', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn().mockRejectedValue({ response: { status: 403 } })

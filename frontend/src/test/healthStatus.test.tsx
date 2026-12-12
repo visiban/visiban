@@ -9,7 +9,7 @@ import {
   HEALTH_STATUS_STYLES, HEALTH_STATUS_VALUES, HEALTH_STATUS_LABELS, NO_STATUS_LABEL,
 } from '../constants/healthStatus'
 import {
-  getHealthDisplay, healthReviewCue, healthStatusAnnouncement, healthStatusErrorMessage, healthTitle,
+  getHealthDisplay, healthReviewCue, healthStatusAnnouncement, healthStatusErrorMessage, healthTitle, mergeHealthSource,
 } from '../utils/healthStatus'
 import type { HealthStatus, HealthStatusSource } from '../types'
 
@@ -465,5 +465,30 @@ describe('HealthStatusPopover docs link (#2593)', () => {
     await user.click(trigger())
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('link', { name: 'Learn more about health status, opens docs' })).toHaveAttribute('href', docsUrl('health.status'))
+  })
+})
+
+describe('mergeHealthSource (#2250)', () => {
+  const setter = { id: 9, username: 'priya', display_name: 'Priya', avatar_url: '' }
+  const held: HealthStatusSource = { id: 4, name: 'Eng', changed_at: '2026-12-01T00:00:00Z', changed_by: setter, note: 'n' }
+  const bare: HealthStatusSource = { ...held, changed_by: null, note: null }
+
+  it('keeps held detail for the same source id and changed_at', () => {
+    expect(mergeHealthSource(held, bare)).toEqual(held)
+  })
+  it('takes the incoming value for another source, a newer set, or no source', () => {
+    expect(mergeHealthSource(held, { ...bare, id: 5 })).toEqual({ ...bare, id: 5 })
+    expect(mergeHealthSource(held, { ...bare, changed_at: '2026-12-02T00:00:00Z' })).toEqual({ ...bare, changed_at: '2026-12-02T00:00:00Z' })
+    expect(mergeHealthSource(held, null)).toBeNull()
+    expect(mergeHealthSource(null, bare)).toEqual(bare)
+    expect(mergeHealthSource(undefined, bare)).toEqual(bare)
+  })
+  it('incoming detail (an HTTP response) always wins', () => {
+    const fresh = { ...held, note: 'newer note' }
+    expect(mergeHealthSource(held, fresh)).toEqual(fresh)
+  })
+  it('a held source without detail stays null, never undefined', () => {
+    const { changed_by: _b, note: _n, ...noKeys } = held
+    expect(mergeHealthSource(noKeys, bare)).toEqual(bare)
   })
 })

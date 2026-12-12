@@ -275,6 +275,59 @@ class HealthStatusSourceSerializer(serializers.Serializer):
         read_only=True, allow_null=True,
         help_text="When the source group's own status was last set (#2242); null if never recorded.",
     )
+    changed_by = BoardUserSerializer(
+        read_only=True, allow_null=True,
+        help_text=(
+            "Who last set the source group's status (#2250). Filled only on a single-board "
+            "read (GET /boards/{id}/, /full/, and the caller's own board write response) "
+            "for a caller with full access to the source group: a member of it or of a "
+            "group above it, or an account that can access all content. Null otherwise, "
+            "and always null in lists, the dashboard, and board.updated events."
+        ),
+    )
+    note = serializers.CharField(
+        read_only=True, allow_null=True,
+        help_text="The note given with the source group's last set (#2250); same visibility as changed_by.",
+    )
+
+
+#: Serializer context key (#2250). Only ``True`` lets ``health_status_source``
+#: carry the source group's ``changed_by`` and ``note``, and only for a viewer
+#: with full access to that group. Opt-in, never opt-out: a payload persisted
+#: or fanned out to other viewers (board.updated, the change feed, MCP,
+#: exports) is built without it, so it can never carry one viewer's
+#: authorization to everyone. Set by the single-board reads only.
+HEALTH_SOURCE_DETAIL = "health_source_detail"
+_SOURCE_DETAIL_WITHHELD = {"changed_by": None, "note": None}
+
+
+def health_source_detail(user, source):
+    """``{changed_by, note}`` of the ``source`` group for ``user``, or both null (#2250).
+
+    ``source`` is a resolved ``health_status_source`` dict (the NEAREST group
+    that sets a status; a farther ancestor's note is never consulted). The
+    predicate is ``user_has_group_access``: membership in the source group or
+    an ancestor of it, or ``can_access_all_content``. A group owner who is not
+    a member, a board-only member, and a member of a descendant group are
+    navigation-only on the source and get nulls, as ``GroupSerializer``
+    withholds the group's own fields from them. Absent input (no source, no
+    user, anonymous) is withheld. Costs two queries (the group with its
+    parent chain and setter, and the membership check), so only single-board
+    reads call it.
+    """
+    if not source or not getattr(user, "is_authenticated", False):
+        return dict(_SOURCE_DETAIL_WITHHELD)
+    group = (
+        Group.objects.select_related("health_status_changed_by", *_PARENT_CHAIN_RELATED)
+        .filter(pk=source["id"]).first()
+    )
+    if group is None or not user_has_group_access(user, group):
+        return dict(_SOURCE_DETAIL_WITHHELD)
+    setter = group.health_status_changed_by
+    return {
+        "changed_by": BoardUserSerializer(setter).data if setter is not None else None,
+        "note": group.health_status_note,
+    }
 
 
 class HealthStatusListSerializer(serializers.ListSerializer):
@@ -397,7 +450,21 @@ class HealthStatusFieldsMixin(serializers.Serializer):
 
     @extend_schema_field(HealthStatusSourceSerializer(allow_null=True))
     def get_health_status_source(self, obj):
-        return self._health(obj)[1]
+        source = self._health(obj)[1]
+        if source is None:
+            return None
+        # #2250: both keys always present, null unless this serializer was
+        # explicitly asked for the detail (HEALTH_SOURCE_DETAIL is True) and
+        # the requesting user has full access to the source group. A new
+        # dict: the resolver's cached one is never mutated.
+        detail = _SOURCE_DETAIL_WITHHELD
+        if self.context.get(HEALTH_SOURCE_DETAIL) is True:
+            request = self.context.get("request")
+            cache = self.__dict__.setdefault("_source_detail_cache", {})
+            if source["id"] not in cache:
+                cache[source["id"]] = health_source_detail(getattr(request, "user", None), source)
+            detail = cache[source["id"]]
+        return {**source, **detail}
 
     # Read by the ``health_status_origin`` field the board serializers
     # declare (#2245); groups do not publish an origin.

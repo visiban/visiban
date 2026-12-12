@@ -226,7 +226,10 @@ class ListSwimlanesTests(CrudToolsTestCase):
                 self.assertEqual(
                     {k: mcp[lane.id][k] for k in keys}, {k: rest[lane.id][k] for k in keys}, (auto, lane.name),
                 )
-            expected = ("off_track", "computed")
+            # A computed value left on a board with auto off (only a raw ORM
+            # write can) is not published, over REST or MCP (#2248: the REST
+            # lane list now always has the board loaded).
+            expected = ("off_track", "computed") if auto else (None, None)
             self.assertEqual(
                 (mcp[self.other_swimlane.id]["effective_health_status"],
                  mcp[self.other_swimlane.id]["health_status_origin"]),

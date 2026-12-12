@@ -151,8 +151,14 @@ function setLine(fields: HealthFields, attribution: Partial<HealthAttribution>):
     return healthSetLine(attribution.health_status_changed_at ?? null, attribution.health_status_changed_by ?? null);
   }
   const display = getHealthDisplay(fields);
-  const when = healthSetWhen(fields.health_status_source?.changed_at ?? null);
-  return display.inheritedFrom && when ? `${display.inheritedFrom} set this ${when}.` : "";
+  const source = fields.health_status_source;
+  const when = healthSetWhen(source?.changed_at ?? null);
+  if (!display.inheritedFrom || !when) return "";
+  // #2250: the setter is sent only to a reader with full access to the
+  // source group, so a non-null one is always safe to show.
+  return source?.changed_by
+    ? `${display.inheritedFrom} set this ${when} (${healthSetterName(source.changed_by)}).`
+    : `${display.inheritedFrom} set this ${when}.`;
 }
 
 function RadioCard({ name, value, checked, onSelect, shape, label, description, inputRef }: {
@@ -424,6 +430,12 @@ export default function HealthStatusPopover({
           {detailed && health_status !== null && health_status_note && (
             <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_note}>
               {health_status_note}
+            </p>
+          )}
+          {/* #2250: the source group's note, sent only to readers with full access to that group. */}
+          {detailed && health_status === null && health_status_source?.note && getHealthDisplay(fields).inheritedFrom && (
+            <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_source.note} data-testid="health-source-note">
+              {health_status_source.note}
             </p>
           )}
           {auto && (

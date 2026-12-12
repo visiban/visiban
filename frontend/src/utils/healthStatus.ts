@@ -56,6 +56,25 @@ export function laneHealthFields(
 }
 
 /**
+ * Merge an incoming `health_status_source` over the one held (#2250).
+ * `board.updated` never carries the source group's setter and note (they are
+ * per-reader), so a broadcast would otherwise erase detail the reader's own
+ * GET loaded. Keep the held detail only while it still describes the same
+ * set: same source group `id` and same `changed_at`. Anything else (another
+ * group, a newer set, no source) takes the incoming value, nulls included,
+ * and the detail returns on the next board load. Incoming detail (an HTTP
+ * response) always wins.
+ */
+export function mergeHealthSource(
+  held: HealthStatusSource | null | undefined, incoming: HealthStatusSource | null,
+): HealthStatusSource | null {
+  if (!incoming || !held) return incoming;
+  if (incoming.changed_by || incoming.note) return incoming;
+  if (held.id !== incoming.id || held.changed_at !== incoming.changed_at) return incoming;
+  return { ...incoming, changed_by: held.changed_by ?? null, note: held.note ?? null };
+}
+
+/**
  * A lane pin's attribution and review clock (#2248), for `HealthStatusControl`
  * in detailed mode. `?? null` so a payload from before #2248 (a cached board,
  * an older server) reads as "never recorded" rather than undefined.
