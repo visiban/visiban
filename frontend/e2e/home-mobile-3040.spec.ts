@@ -204,3 +204,30 @@ for (const width of [1280, 768, 390, 320]) {
     if (width >= 1280) expect((await box(caption)).width).toBeLessThanOrEqual(144)
   })
 }
+
+// #3028: a long group name wraps inside the status column; it never squeezes the name column or
+// overflows the row (below xl the column sizes to its content, so the caption is capped at 9rem).
+for (const width of [1280, 1024, 768, 390, 320]) {
+  test(`long inherited caption keeps the row intact at ${width}px`, async ({ page }) => {
+    const source = { id: 9, name: 'Platform Engineering Leadership Group', changed_at: null }
+    const boards = BOARDS.map((b, i) => (i === 0
+      ? { ...b, effective_health_status: 'on_track', health_status_origin: 'inherited', health_status_source: source }
+      : b))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) => route.fulfill(list(boards)))
+    await page.setViewportSize({ width, height: 900 })
+    await openHome(page)
+    const row = page.getByRole('region', { name: 'All boards' }).getByRole('listitem').first()
+    const caption = row.getByText(/inherited from/)
+    await expect(caption).toBeVisible()
+    const column = caption.locator('xpath=..')
+    expect((await box(column)).width).toBeLessThanOrEqual(144)
+    const nameWidth = (await box(row.getByRole('button', { name: /^Platform operations board/ }))).width
+    // The caption must cost the name nothing: the same as a row without one. At 320px the
+    // "Updated ..." line alone leaves the name 67px whatever the caption says, so 80 is for wider screens.
+    const plain = page.getByRole('region', { name: 'All boards' }).getByRole('listitem').nth(1)
+    const plainWidth = (await box(plain.getByRole('button', { name: /^Platform operations board/ }))).width
+    expect(nameWidth).toBeGreaterThanOrEqual(plainWidth - 1)
+    if (width >= 390) expect(nameWidth).toBeGreaterThanOrEqual(80)
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
+}

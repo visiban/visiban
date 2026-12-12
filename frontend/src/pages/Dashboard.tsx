@@ -402,7 +402,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
-            <ProvenanceCaption board={b} className="text-fg-tertiary text-right break-words max-w-full xl:whitespace-normal" />
+            <ProvenanceCaption board={b} className="text-fg-tertiary text-right break-words max-w-24 sm:max-w-36 whitespace-normal" />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>
           <OverflowMenu

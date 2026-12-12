@@ -253,6 +253,19 @@ describe('Home status page (#2474)', () => {
       expect(tile('Calc')).not.toHaveTextContent(/set by hand|inherited/)
     })
 
+    it('tiles separate the counts from the caption: sr-only comma for readers, hidden dot for sight', async () => {
+      mockListBoards.mockResolvedValue(boards())
+      renderHome({ recentBoards: recentsOf([1, 2]) })
+      const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
+      const tile = (name: string) => within(jump).getAllByRole('listitem').find((r) => r.textContent?.includes(name))!
+      // textContent includes sr-only text, so these hold only if the ", " separator is in the DOM.
+      expect(tile('Hand').textContent).toMatch(/blocked\W*, set by hand/)
+      expect(tile('Inh').textContent).toMatch(/blocked\W*, inherited from Platform/)
+      const dots = Array.from(tile('Hand').querySelectorAll('span')).filter((n) => n.textContent === '· ')
+      expect(dots.length).toBeGreaterThan(0)
+      for (const d of dots) expect(d).toHaveAttribute('aria-hidden', 'true')
+    })
+
     it('tiles without counts or without a status get no caption', async () => {
       mockListBoards.mockResolvedValue(boards())
       renderHome({ recentBoards: recentsOf([4, 5]) })
