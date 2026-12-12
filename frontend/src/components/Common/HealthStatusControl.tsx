@@ -191,11 +191,13 @@ export default function HealthStatusControl({
     </span>
   ) : null;
   // "Not reviewed in N days" (#2244), for every viewer who sees the status.
-  // A lane's pin has one too (#2248); a computed value never does.
+  // A lane's pin has one too (#2248); a computed value never does. A lane
+  // always gets the compact "Nd" form: its label panel, a collapsed lane and
+  // the phone lane header are too narrow for the sentence (ux-review, #2248).
   const reviewCue = display.value === "none" ? null : healthReviewCue({
     ...fields, health_review_due_at, health_status_changed_at,
   });
-  const reviewBadge = reviewCue ? <HealthReviewCueBadge cue={reviewCue} compact={collapseLabel ? "below-md" : false} actionable={canEdit && !demoMode} /> : null;
+  const reviewBadge = reviewCue ? <HealthReviewCueBadge cue={reviewCue} compact={isLane ? true : collapseLabel ? "below-md" : false} actionable={canEdit && !demoMode} /> : null;
   // Always mounted, so a change of its text is announced (frontend/CLAUDE.md § Inline status messages).
   const liveRegion = <span role="status" aria-live="polite" className="sr-only">{announcement}</span>;
 

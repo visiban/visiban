@@ -420,6 +420,16 @@ describe('health review cue (#2244)', () => {
     const lane = renderControl({ ...fields, entityKind: 'swimlane' })
     expect(document.querySelector('[data-health-review-cue]')).not.toBeNull()
     lane.unmount()
+    // A lane always gets the compact form, expanded (collapseLabel) or not:
+    // "18d" at every width, the sentence for screen readers only.
+    for (const extra of [{ collapseLabel: true }, { shapeOnly: true }, {}]) {
+      const view = renderControl({ ...fields, entityKind: 'swimlane', ...extra })
+      const cue = document.querySelector('[data-health-review-cue]') as HTMLElement
+      expect(within(cue).getByText('18d')).not.toHaveClass('md:hidden')
+      expect(within(cue).getByText('Not reviewed in 18 days')).toHaveClass('sr-only')
+      expect(within(cue).getByText('Not reviewed in 18 days')).not.toHaveClass('md:not-sr-only')
+      view.unmount()
+    }
     renderControl({ ...fields, health_review_due_at: new Date(Date.now() + 3 * DAY).toISOString() })
     expect(screen.queryByText(/Not reviewed/)).not.toBeInTheDocument()
     expect(document.querySelector('[data-health-review-cue]')).toBeNull()

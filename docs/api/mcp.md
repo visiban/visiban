@@ -281,7 +281,7 @@ Returns every board the authenticated user can access.
 | `updated_at` | string | ISO 8601 timestamp. |
 | `health_status` | string or null | The board's own manual health status: `on_track`, `at_risk`, `off_track`, or `null`. Read-only. *Added in 1.3 (#2249).* |
 | `effective_health_status` | string or null | The status shown: the board's own pin, else its computed status (auto health on), else the nearest group's, else `null`. *Added in 1.3 (#2249).* |
-| `health_status_source` | object or null | `{id, name, changed_at}` of the group supplying an inherited status; `null` when the board's own pin or computed status applies. *Added in 1.3 (#2249).* |
+| `health_status_source` | object or null | `{id, name, changed_at, changed_by, note}` of the group supplying an inherited status; `null` when the board's own pin or computed status applies. Since #2250 `changed_by` and `note` are always `null` over MCP (the REST detail is withheld here). *Added in 1.3 (#2249).* |
 | `health_status_origin` | string or null | `manual`, `computed`, `inherited` or `null`. *Added in 1.3 (#2249).* |
 
 The health fields are read-only and sent to every role, exactly as the REST board endpoints serve them; there is no MCP tool that writes a health status.
@@ -690,7 +690,7 @@ A read-only board snapshot: metadata, columns, swimlanes, up to 200 active cards
 | `labels` | array | `{id, uid, name, color}` objects, one per label defined on the board (`uid` since 1.3). A card's `labels` stay an array of names, which are unique per board; map them to a `uid` through this list. |
 | `health_status` | string or null | The board's own manual health status. Read-only. Same as in `list_boards`. *Added in 1.3 (#2249).* |
 | `effective_health_status` | string or null | The status shown: the board's pin, else its computed status, else the nearest group's, else `null`. *Added in 1.3 (#2249).* |
-| `health_status_source` | object or null | `{id, name, changed_at}` of the group supplying an inherited status, else `null`. *Added in 1.3 (#2249).* |
+| `health_status_source` | object or null | `{id, name, changed_at, changed_by, note}` of the group supplying an inherited status, else `null`. `changed_by` and `note` are always `null` over MCP (#2250). *Added in 1.3 (#2249).* |
 | `health_status_origin` | string or null | `manual`, `computed`, `inherited` or `null`. *Added in 1.3 (#2249).* |
 
 !!! note

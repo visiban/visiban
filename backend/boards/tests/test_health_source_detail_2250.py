@@ -274,10 +274,10 @@ class SourceDetailQueryCountTests(_Fixture):
         with CaptureQueriesContext(connection) as without_note:
             client.get("/api/v1/boards/")
         self.assertEqual(len(with_note.captured_queries), len(without_note.captured_queries))
-        # GET board: at most two extra queries (source group + membership) when inheriting.
+        # GET board: at most two extra queries (source group + membership) when inheriting (#2250).
         with CaptureQueriesContext(connection) as inheriting:
             client.get(self.url)
         Board.objects.filter(pk=self.board.pk).update(health_status="on_track")
         with CaptureQueriesContext(connection) as own:
             client.get(self.url)
-        self.assertLessEqual(len(inheriting.captured_queries) - len(own.captured_queries), 3)
+        self.assertLessEqual(len(inheriting.captured_queries) - len(own.captured_queries), 2)
