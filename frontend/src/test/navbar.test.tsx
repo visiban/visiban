@@ -323,6 +323,25 @@ describe('Navbar — hosted demo (#1193)', () => {
   })
 })
 
+describe('Navbar — needs reassignment notice (#3033)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetUnreadCount.mockResolvedValue(1)
+    mockListNotifications.mockResolvedValue([
+      { id: 3, verb: '4 cards on Ops need reassignment', actor: null, card_id: null, card_title: null, board_id: 9, board_name: 'Ops', action_type: 'needs_reassignment', mention_source: null, target_available: true, read: false, created_at: new Date().toISOString() },
+    ])
+  })
+
+  it('opens the queue filtered to its board, not the board itself', async () => {
+    const user = userEvent.setup()
+    renderNavbarWithRoutes({ user: fakeUser })
+    await user.click(screen.getByTitle('Notifications'))
+    expect(await screen.findByText('Review cards →')).toBeInTheDocument()
+    await user.click(screen.getByText('4 cards on Ops need reassignment'))
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/needs-reassignment?board=9')
+  })
+})
+
 describe('Navbar menu button and breadcrumb (#2473)', () => {
   it('renders no menu button outside the shell', () => {
     renderNavbar()
