@@ -8337,6 +8337,13 @@ class CSVImportOptionsSerializer(ImportOptionsSerializer):
     shift_dates_from = None
     shift_dates = None
     shift_dates_to = None
+    # #1527: type ``Custom:`` / ``Swimlane Custom:`` columns from their cells
+    # instead of always creating ``text`` fields. Opt-in, and absent unless
+    # sent (so ``options_applied`` is unchanged for existing clients): a
+    # field's type is frozen once it holds values (#1121), so a wrong guess
+    # could not be undone after the import. CSV only; the JSON file carries
+    # each field's type.
+    infer_field_types = _StrictBooleanField(required=False)
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

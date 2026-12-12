@@ -1368,6 +1368,55 @@ def _csv_custom_columns(fieldnames):
     return card_cols, lane_cols, error, warnings
 
 
+# Opt-in field type inference for CSV import (#1527; decision record
+# ``csv-custom-field-type-inference`` in docs/architecture/decisions.md).
+# Deliberately narrow: a field's type is frozen once it holds a value (#1121),
+# so a column typed wrongly here could never be retyped without deleting its
+# values. Only shapes that the type's normalizer stores byte-for-byte are
+# accepted, so inference changes a field's type and never a value.
+_CSV_INFER_MIN_CELLS = 3
+# A plain decimal: no ``+``, no exponent, and no leading zero, so an identifier
+# like ``007`` or a ZIP code like ``02134`` stays text. ``-`` is allowed because
+# a number field's canonical negative value is exported unsanitized (#1449),
+# while a text field's ``-5`` is exported as ``5``.
+_CSV_INFER_NUMBER_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?")
+_CSV_INFER_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _csv_is_iso_date(value):
+    """True for a real calendar date written exactly as ``YYYY-MM-DD``."""
+    if not _CSV_INFER_DATE_RE.fullmatch(value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:  # well-formed but impossible, e.g. 2026-02-30
+        return False
+    return True
+
+
+def _infer_csv_field_type(values):
+    """The custom field type a CSV column's non-empty cells all share, or ``text``.
+
+    Conservative on purpose (#1527): at least ``_CSV_INFER_MIN_CELLS``
+    non-empty cells, and every one of them must have the canonical shape of
+    the type (``true``/``false``; a plain decimal; ``YYYY-MM-DD``). One cell
+    that does not fit keeps the whole column text, so no value is dropped.
+    ``url``, ``dropdown`` and ``multi_select`` are never inferred: a link is
+    still readable as text, while choices inferred from the values seen would
+    guess at a vocabulary the file does not carry.
+    """
+    values = [v for v in values if v]
+    if len(values) < _CSV_INFER_MIN_CELLS:
+        return "text"
+    if all(v in ("true", "false") for v in values):
+        return "checkbox"
+    if all(_CSV_INFER_NUMBER_RE.fullmatch(v) for v in values):
+        return "number"
+    if all(_csv_is_iso_date(v) for v in values):
+        return "date"
+    return "text"
+
+
 def _swimlane_values_from_rows(rows, lane_cols):
     """Collapse the repeated row-field cells of a CSV into one value per swimlane.
 
@@ -4401,7 +4450,10 @@ class BoardImportExportMixin:
         the CSV export) restore card and swimlane custom field values (#1449).
         A CSV carries no field type, so each becomes a ``text`` definition and
         each cell is stored exactly as written; JSON is the lossless format for
-        field types and choices.
+        field types and choices. With the opt-in ``infer_field_types`` option
+        (#1527) a column whose non-empty cells all have one type's canonical
+        shape becomes a ``number``, ``checkbox`` or ``date`` field instead,
+        listed in ``import_summary.inferred_field_types``.
         """
         try:
             raw = file.read().decode("utf-8")
@@ -4466,15 +4518,43 @@ class BoardImportExportMixin:
             )
 
         # Custom field columns (#1449). Validated before the transaction, like
-        # the JSON path's definitions, with the same per-board rules: every
-        # derived definition is a ``text`` field, since a CSV has no type.
+        # the JSON path's definitions, with the same per-board rules. A CSV has
+        # no type, so every derived definition is a ``text`` field unless the
+        # client opted in to ``infer_field_types`` (#1527), which types a
+        # column only when every non-empty cell already has that type's
+        # canonical shape, and reports each inference back.
         card_cols, lane_cols, _err, csv_warnings = _csv_custom_columns(
             reader.fieldnames
         )
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        lane_values, lane_warnings = _swimlane_values_from_rows(rows, lane_cols)
+        infer_types = options.get("infer_field_types") is True
+        inferred_field_types = []
+
+        def _column_type(header, cells):
+            if not infer_types:
+                return "text"
+            field_type = _infer_csv_field_type(cells)
+            if field_type != "text":
+                inferred_field_types.append({"column": header, "field_type": field_type})
+            return field_type
+
+        card_types = [
+            _column_type(h, (_cell(row, h) for row in rows)) for h, _ in card_cols
+        ]
+        # A swimlane value is repeated on every card row of its lane (#1140),
+        # so the evidence is one value per lane, not one per row: a single
+        # number copied onto ten rows is still one observation.
+        lane_types = [
+            _column_type(h, (by_field.get(n, "") for by_field in lane_values.values()))
+            for h, n in lane_cols
+        ]
         card_field_defs, _err = _validate_import_field_definitions(
-            [{"name": n, "field_type": "text"} for _, n in card_cols],
+            [
+                {"name": n, "field_type": t}
+                for (_, n), t in zip(card_cols, card_types)
+            ],
             CustomFieldDefinitionSerializer,
             CustomFieldDefinition,
             "show_on_card",  # pragma: no mutate -- CSV-derived definitions never set show_on_card, so the pinned count is 0 whatever the attribute is called
@@ -4483,7 +4563,10 @@ class BoardImportExportMixin:
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
         lane_field_defs, _err = _validate_import_field_definitions(
-            [{"name": n, "field_type": "text"} for _, n in lane_cols],
+            [
+                {"name": n, "field_type": t}
+                for (_, n), t in zip(lane_cols, lane_types)
+            ],
             SwimlaneCustomFieldDefinitionSerializer,
             SwimlaneCustomFieldDefinition,
             "show_on_row",  # pragma: no mutate -- CSV-derived definitions never set show_on_row, so the pinned count is 0 whatever the attribute is called
@@ -4491,7 +4574,6 @@ class BoardImportExportMixin:
         )
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        lane_values, lane_warnings = _swimlane_values_from_rows(rows, lane_cols)
         csv_warnings.extend(lane_warnings)
 
         # Validate each row has required fields and a parseable Due Date when present.
@@ -4875,6 +4957,10 @@ class BoardImportExportMixin:
             "skipped": skipped,
             "warnings": _cap_warnings(csv_warnings),
         }
+        if infer_types:
+            # Always present when inference was asked for, empty when nothing
+            # was typed, so a client can tell "nothing inferred" from "not asked".
+            import_summary["inferred_field_types"] = inferred_field_types
         return Response(_import_envelope(board_data, import_summary), status=status.HTTP_201_CREATED)
 
     # Schema only (#1783). The action is a file download

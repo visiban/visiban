@@ -1680,6 +1680,12 @@ Three more options are not include flags. They move the file's dates (see [Date 
 | `shift_dates` | boolean, JSON only, optional, default `true` | `false` turns all shifting off: the file's dates are imported exactly as written, its `date_anchor` is not read, and `shift_dates_to` is ignored. Sending it with `shift_dates_from` is a contradiction and is rejected. Added in 1.2 (#1949). Echoed in `options_applied` when sent. |
 | `shift_dates_to` | `YYYY-MM-DD` string, JSON only, optional, default today (UTC) | The day to move dates *to*: the shifted board is dated around this day instead of today. Used only when dates shift (an explicit `shift_dates_from` or the file's `date_anchor`); otherwise ignored. It may be earlier than the source date, which moves dates back. Must not be in the future (UTC) or more than 10 years ago, so imported history never lands after the moment of import. Added in 1.2 (#1949). Echoed in `options_applied` and `import_options` when sent and applied. |
 
+One more option is CSV only and is not an include flag either:
+
+| Key | Type | Effect |
+|---|---|---|
+| `infer_field_types` | boolean, CSV only, optional, default `false` | *Added in 1.3* (#1527). Types each `Custom:` and `Swimlane Custom:` column from its cells instead of creating a `text` field; see [Custom fields in a CSV import](#custom-fields-in-a-csv-import). Echoed in `options_applied` and `import_options` when sent. A JSON import refuses it as an unknown option, since a JSON file carries each field's type. |
+
 **Yes, but:** A CSV import rejects all three as unknown options: dates in a CSV are always imported as written.
 
 #### Date shifting
@@ -1715,7 +1721,7 @@ An invalid `options` field returns `400 Bad Request` before anything is created,
 |---|---|
 | `'options' is not valid JSON.` | The field does not parse as JSON. |
 | `'options' must be a JSON object.` | It parses, but not to an object (for example `[]` or `true`). |
-| `Invalid 'options': Unknown import option(s): x.` | A key other than the five above, `shift_dates_from`, `shift_dates`, and `shift_dates_to` — or, for a CSV file, other than `labels` and `cards`. |
+| `Invalid 'options': Unknown import option(s): x.` | A key other than the five above, `shift_dates_from`, `shift_dates`, and `shift_dates_to` — or, for a CSV file, other than `labels`, `cards` and `infer_field_types`. |
 | `Invalid 'options': 'shift_dates_from': shift_dates_from cannot be in the future.` | The date is after today (UTC). |
 | `Invalid 'options': 'shift_dates_from': shift_dates_from cannot be more than 10 years ago.` | The date is more than 10 years back. |
 | `Invalid 'options': 'shift_dates_from': Date has wrong format. Use one of these formats instead: YYYY-MM-DD.` | The value is not a `YYYY-MM-DD` string (`null` reads `This field may not be null.`). |
@@ -1747,16 +1753,38 @@ Values (`custom_field_values` on each card and swimlane, keyed by field name) go
 A CSV import reads the `Custom: <name>` and `Swimlane Custom: <name>` columns the CSV
 export writes, so card and swimlane field values survive a CSV round trip.
 
-- **Every field becomes a `text` field.** A CSV carries no field type, so nothing is
-  inferred: a number, date, dropdown or checkbox column imports as text, and dropdown
-  choices, number formatting and pin settings are not restored. **JSON is the lossless
-  format** for field definitions; use it when types matter. A multi-select cell such as
-  `UI; DB` is stored as that plain text, not parsed into entries.
+- **Every field becomes a `text` field by default.** A CSV carries no field type, so a
+  number, date, dropdown or checkbox column imports as text, and dropdown choices, number
+  formatting and pin settings are not restored. **JSON is the lossless format** for field
+  definitions; use it when types matter. A multi-select cell such as `UI; DB` is stored as
+  that plain text, not parsed into entries.
+- **Opt-in type inference** (*added in 1.3*, #1527). With the import option
+  `infer_field_types: true`, a column becomes a `number`, `checkbox` or `date` field when
+  it has at least three non-empty cells and **every** non-empty cell has that type's
+  exported shape:
+    - `checkbox`: exactly `true` or `false` (lowercase);
+    - `number`: a plain decimal such as `5`, `-8` or `13.50`, with no `+`, exponent, digit
+      grouping or leading zero, so identifiers like `007` and ZIP codes like `02134` stay text;
+    - `date`: a real calendar date written `YYYY-MM-DD`.
+
+  Anything else keeps the column text: one cell that does not fit (`n/a`, `1/2`,
+  `2026-02-30`, a formula the export left as `1+1`), or fewer than three values. A
+  swimlane column counts one value per swimlane, not one per card row, because the export
+  repeats a lane's value on every row. `url`, `dropdown` and `multi_select` are never
+  inferred. The inference changes a field's type, never a value: every typed cell is
+  stored exactly as written. A field's type cannot be changed once it holds values, so a
+  column typed wrongly cannot be fixed after the import; that is why the option is off by
+  default. The response lists every typed column in
+  `import_summary.inferred_field_types`, for example
+  `[{"column": "Custom: Points", "field_type": "number"}]` (empty when nothing was typed;
+  absent when the option was not `true`).
 - **Cells are stored exactly as exported.** The export removes leading formula characters
   (`=`, `+`, `-`, `@`, tab, carriage return) from text values so a spreadsheet cannot run
   them, and that removal is irreversible: a text value `=1+1` is exported, and re-imported,
   as `1+1`. The importer does not un-escape and does not sanitize. (Number and checkbox
-  values are written as stored, so a number such as `-5` keeps its sign.)
+  values are written as stored, so a number such as `-5` keeps its sign, and with
+  `infer_field_types` a number field's negative values come back as numbers. A text
+  field's `-5` is exported as `5`, so it can come back as a number field holding `5`.)
 - **Definitions** are created in header order, subject to the same limits as a JSON file:
   at most 30 card fields and 30 swimlane fields, unique names, validated as the field APIs
   validate them. A violation returns `400 Bad Request` and creates nothing, as does the
@@ -1837,7 +1865,7 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
 
 | Field | Description |
 |---|---|
-| `import_summary.options_applied` | All five options as resolved, including dependents that followed `cards`, plus `shift_dates_from` (a `YYYY-MM-DD` string) when it was sent or the file's `date_anchor` was used in its place, `shift_dates` when it was sent, and `shift_dates_to` when it was sent and dates moved. A CSV import reports `comments`, `checklist`, and `history` equal to `cards`. |
+| `import_summary.options_applied` | All five options as resolved, including dependents that followed `cards`, plus `shift_dates_from` (a `YYYY-MM-DD` string) when it was sent or the file's `date_anchor` was used in its place, `shift_dates` when it was sent, and `shift_dates_to` when it was sent and dates moved; on a CSV import, `infer_field_types` when it was sent. A CSV import reports `comments`, `checklist`, and `history` equal to `cards`. |
 | `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. Since 1.3 (#2761) `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped (#2832). `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
 
 The `board.created` event for the new board carries the resolved options as an additional `import_options` field.
@@ -1848,7 +1876,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 
 | Status | Body | When |
 |---|---|---|
-| `400 Bad Request` | `{"detail": "...", "code": "..."}` | File is missing, empty, has an unsupported extension, exceeds the upload size limit (`MAX_UPLOAD_SIZE_BYTES`, default 10 MB — the same env var and default as [card attachment uploads](cards.md#attachments), and distinct from the Trello importer's own `IMPORT_MAX_SIZE_BYTES`), is not valid JSON/CSV, or references columns/swimlanes that fail validation. Also returned when `options` is not valid JSON, is not an object, has an unknown key, has a non-boolean value, sets `comments`, `checklist`, or `history` to `true` with `cards` set to `false`, or — for a CSV file — has any key other than `labels` and `cards`. A CSV file also returns `400` for a cell over the [CSV cell limits](#csv-cell-limits), a NUL byte, or an impossible `Due Date`. |
+| `400 Bad Request` | `{"detail": "...", "code": "..."}` | File is missing, empty, has an unsupported extension, exceeds the upload size limit (`MAX_UPLOAD_SIZE_BYTES`, default 10 MB — the same env var and default as [card attachment uploads](cards.md#attachments), and distinct from the Trello importer's own `IMPORT_MAX_SIZE_BYTES`), is not valid JSON/CSV, or references columns/swimlanes that fail validation. Also returned when `options` is not valid JSON, is not an object, has an unknown key, has a non-boolean value, sets `comments`, `checklist`, or `history` to `true` with `cards` set to `false`, or — for a CSV file — has any key other than `labels`, `cards` and `infer_field_types`. A CSV file also returns `400` for a cell over the [CSV cell limits](#csv-cell-limits), a NUL byte, or an impossible `Due Date`. |
 | `401 Unauthorized` | `{"detail": "Authentication credentials were not provided.", "code": "not_authenticated"}` | Caller is not authenticated. |
 | `403 Forbidden` | `{"detail": "...", "code": "permission_denied"}` | `group_id` was supplied for a group the caller can see but is not an admin of. Since 1.2; before 1.2 a caller who was not a member of the group received `403`, and any member could import. |
 | `404 Not Found` | `{"detail": "...", "code": "not_found"}` | `group_id` does not match a group that exists and is visible to the caller. *(1.2+)* Also returned, with nothing created, when the group is deleted while the import runs; a group delete that arrives while an import into it is in flight waits for it and then detaches the new board from the group (#1719). |

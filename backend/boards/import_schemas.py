@@ -54,6 +54,16 @@ class ImportOptionsAppliedSerializer(serializers.Serializer):
             "YYYY-MM-DD; present only when it was sent and the import shifted dates (JSON import only)."
         ),
     )
+    infer_field_types = serializers.BooleanField(
+        required=False, help_text="Present only when it was sent (CSV import only, #1527).",
+    )
+
+
+class ImportInferredFieldTypeSerializer(serializers.Serializer):
+    """One custom field column a CSV import typed from its cells (#1527)."""
+
+    column = serializers.CharField(help_text="The CSV header, e.g. 'Custom: Points'.")
+    field_type = serializers.ChoiceField(choices=["number", "checkbox", "date"])
 
 
 class ImportSkippedCountsSerializer(serializers.Serializer):
@@ -107,6 +117,14 @@ class ImportSummarySerializer(serializers.Serializer):
         help_text=(
             "JSON import only: facts about the restore that lost nothing from the file, e.g. that the "
             "export restriction was reset to the default because a file does not carry it (#2973)."
+        ),
+    )
+    inferred_field_types = ImportInferredFieldTypeSerializer(
+        many=True, required=False,
+        help_text=(
+            "CSV import with infer_field_types only (#1527): the custom field columns created with a "
+            "type other than text, in header order (card columns, then swimlane columns). Present "
+            "(possibly empty) whenever the option was true; every other column became a text field."
         ),
     )
 
