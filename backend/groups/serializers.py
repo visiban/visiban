@@ -1507,3 +1507,97 @@ class HealthHistorySerializer(serializers.Serializer):
     has_more = serializers.BooleanField(
         read_only=True, help_text="True when older changes exist beyond the 20 returned.",
     )
+
+
+class GroupHistoryGroupRefSerializer(serializers.Serializer):
+    """A group named on a History row, resolved against what the viewer may see (#3032).
+
+    ``visible`` false means the viewer may not see that group (or it was
+    deleted): ``id`` and ``name`` are then null. No name is ever stored on the
+    row, so none can leak.
+    """
+
+    id = serializers.IntegerField(allow_null=True)
+    name = serializers.CharField(allow_null=True)
+    visible = serializers.BooleanField()
+
+
+class GroupHistoryEntrySerializer(serializers.Serializer):
+    """One row of ``GET /groups/{id}/history/`` (#3032).
+
+    Context: ``visible_group_ids`` (the ids the viewer may see or navigate)
+    and ``group_names`` (``{id: name}`` for those ids). A missing
+    ``visible_group_ids`` resolves every group as not visible (absent-input
+    guard, #1075), never as visible. ``viewer_id`` decides ``can_undo``; a
+    missing viewer can undo nothing.
+    """
+
+    id = serializers.IntegerField()
+    event = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    source = serializers.CharField()
+    actor = BoardUserSerializer(allow_null=True)
+    group = serializers.SerializerMethodField()
+    from_parent = serializers.SerializerMethodField()
+    to_parent = serializers.SerializerMethodField()
+    subject_user = BoardUserSerializer(allow_null=True)
+    from_role = serializers.CharField(allow_null=True)
+    to_role = serializers.CharField(allow_null=True)
+    groups_moved = serializers.IntegerField(allow_null=True)
+    boards_moved = serializers.IntegerField(allow_null=True)
+    access_lost = serializers.IntegerField(allow_null=True)
+    access_gained = serializers.IntegerField(allow_null=True)
+    access_changed = serializers.IntegerField(allow_null=True)
+    cards_affected = serializers.IntegerField(allow_null=True)
+    card_assignment = serializers.CharField(allow_null=True)
+    undoes = serializers.IntegerField(source="undoes_id", allow_null=True)
+    undone_at = serializers.DateTimeField(allow_null=True)
+    undo_deadline = serializers.SerializerMethodField()
+
+    def _ref(self, group_id):
+        if group_id is None:
+            return None
+        visible = self.context.get("visible_group_ids")
+        names = self.context.get("group_names") or {}
+        if visible is None or group_id not in visible or group_id not in names:
+            return {"id": None, "name": None, "visible": False}
+        return {"id": group_id, "name": names[group_id], "visible": True}
+
+    @extend_schema_field(GroupHistoryGroupRefSerializer)
+    def get_group(self, obj):
+        return self._ref(obj.group_id)
+
+    @extend_schema_field(GroupHistoryGroupRefSerializer(allow_null=True))
+    def get_from_parent(self, obj):
+        return self._ref(obj.from_parent_id)
+
+    @extend_schema_field(GroupHistoryGroupRefSerializer(allow_null=True))
+    def get_to_parent(self, obj):
+        return self._ref(obj.to_parent_id)
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_undo_deadline(self, obj):
+        """When the viewer's own undo window closes, or null when they cannot undo this row.
+
+        The window shown is ``UNDO_WINDOW_SECONDS``; the server accepts a short
+        grace past it for latency. Only the move's actor, only an un-undone
+        move that is still the group's latest (``latest_move_ids`` context).
+        """
+        from datetime import timedelta
+
+        from .models import GroupHistoryEvent
+        from .moves import UNDO_WINDOW_SECONDS
+
+        viewer_id = self.context.get("viewer_id")
+        latest = self.context.get("latest_move_ids") or set()
+        if (
+            viewer_id is None
+            or obj.event != GroupHistoryEvent.MOVED
+            or obj.actor_id != viewer_id
+            or obj.undone_at is not None
+            or obj.pk not in latest
+        ):
+            return None
+        return serializers.DateTimeField().to_representation(
+            obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS)
+        )

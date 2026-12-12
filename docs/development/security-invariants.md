@@ -191,6 +191,7 @@ canonical wording.
 | Admin actions | `accounts/admin_views.py` `AdminInviteLinkRevokeView.delete` | Revocation sets `revoked_at` on the link |
 | Password reset link (REST) | `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer.save` | Single use, decided under the user row lock (`reset_link_still_valid` on the locked row) |
 | Password reset link (HTML) | `accounts/forms.py` `VisibanResetPasswordKeyForm.save` | Single use, decided under the user row lock; the page shows its invalid-link page for a link that no longer validates, and a submit that overlaps another is refused |
+| Group move undo | `groups/views.py` `GroupViewSet.history_undo`, `groups/moves.py` `reparent_group(undo_of=...)` / `_consume_undo` | Conditional `UPDATE ... SET undone_at WHERE undone_at IS NULL` (also: the move's own actor, inside the 10 s window plus 5 s grace, still the group's latest move) checked by row count, taken after the pk-ordered group chain lock (chain first, then the History row) and inside the move's transaction, so a later authority or guard refusal rolls the claim back. A partial unique constraint on `undoes` backs it. Concurrent test: `groups/tests/test_group_history_3032.py` `ConcurrentUndoTests` |
 
 ## Rule 5: User references resolve against active users, and imports within the caller's scope
 

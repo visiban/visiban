@@ -847,3 +847,91 @@ class GroupHealthChange(HealthStatusChangeBase):
         indexes = [
             models.Index(fields=["group", "-changed_at", "-id"], name="group_health_change_idx"),
         ]
+
+
+class GroupHistoryEvent(models.TextChoices):
+    """The closed event set of a group's History tab (#3032).
+
+    Pinned by ``groups/tests/test_group_history_event_enum_pinned_3032.py``.
+    Anything broader (arbitrary diffs, retention, export) is the Enterprise
+    compliance log, not this table.
+    """
+
+    MOVED = "group.moved", "Group moved"
+    ROLE_CHANGED = "group.role_changed", "Role changed"
+
+
+class GroupHistoryEntry(models.Model):
+    """One immutable History row: a move of the group or a member's role change (#3032).
+
+    Written only by ``groups.moves.reparent_group`` and
+    ``groups.services.set_member_role``, in the same transaction as the change.
+    Rows are deleted with the group and are never imported or exported.
+
+    ``from_parent_id`` and ``to_parent_id`` are plain integers, not foreign
+    keys: null means top level, and an id that no longer resolves means a group
+    that was since deleted. A SET_NULL foreign key would make a deleted parent
+    look like top level. No group name is stored; the read path resolves names
+    against what the viewer may see, so a stored name cannot leak.
+
+    The access and card counts stay null until the move confirmation supplies
+    the access diff.
+    """
+
+    class CardAssignment(models.TextChoices):
+        KEEP_FLAG = "keep_flag", "Keep and flag"
+        UNASSIGN = "unassign", "Unassign now"
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="history_entries")
+    event = models.CharField(max_length=32, choices=GroupHistoryEvent.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    source = models.CharField(max_length=16)
+    created_at = models.DateTimeField(db_default=Now())
+    from_parent_id = models.IntegerField(null=True, blank=True)
+    to_parent_id = models.IntegerField(null=True, blank=True)
+    subject_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    from_role = models.CharField(max_length=20, null=True, blank=True)
+    to_role = models.CharField(max_length=20, null=True, blank=True)
+    groups_moved = models.PositiveIntegerField(null=True, blank=True)
+    boards_moved = models.PositiveIntegerField(null=True, blank=True)
+    access_lost = models.PositiveIntegerField(null=True, blank=True)
+    access_gained = models.PositiveIntegerField(null=True, blank=True)
+    access_changed = models.PositiveIntegerField(null=True, blank=True)
+    cards_affected = models.PositiveIntegerField(null=True, blank=True)
+    card_assignment = models.CharField(max_length=16, null=True, blank=True, choices=CardAssignment.choices)
+    undoes = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="undone_by",
+    )
+    undone_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "group_history"
+        indexes = [
+            models.Index(fields=["group", "-created_at", "-id"], name="group_history_group_idx"),
+            models.Index(fields=["from_parent_id"], name="group_history_from_parent_idx"),
+            models.Index(fields=["to_parent_id"], name="group_history_to_parent_idx"),
+        ]
+        constraints = [
+            # A move is undone at most once (consume-once, security invariants Rule 4).
+            models.UniqueConstraint(
+                fields=["undoes"], condition=Q(undoes__isnull=False), name="group_history_undoes_once",
+            ),
+        ]
+
+
+class GroupMoveUnassignment(models.Model):
+    """A card a move unassigned ("Unassign now"), kept so undo can restore it (#3032).
+
+    Internal: never serialized, never exported.
+    """
+
+    entry = models.ForeignKey(GroupHistoryEntry, on_delete=models.CASCADE, related_name="unassignments")
+    card = models.ForeignKey("boards.Card", on_delete=models.CASCADE, related_name="+")
+    previous_assignee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        db_table = "group_move_unassignments"

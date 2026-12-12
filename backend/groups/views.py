@@ -49,6 +49,7 @@ from .serializers import (
     HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
+    GroupHistoryEntrySerializer,
     _ALLOWED_PRIORITY_SLUGS, _MAX_ALLOWED_PRIORITIES_LENGTH,
 )
 
@@ -142,6 +143,13 @@ def _sanitize_group_allowed_priorities(value):
             deduped.append(p)
     return deduped
 
+
+# Group History (#3032): rows per page, and the undo refusals built in the view.
+GROUP_HISTORY_LIMIT = 50
+UNDO_NOT_ACTOR_CODE = "undo_not_actor"
+UNDO_NOT_ACTOR_MESSAGE = "Only the person who made this move can undo it. Use Move back instead."
+UNDO_PARENT_GONE_CODE = "undo_parent_gone"
+UNDO_PARENT_GONE_MESSAGE = "The group this was moved from no longer exists."
 
 # Pending emailed invite links per group (#731) — separate from the 5 shareable
 # links, because each one is single-use and addressed to one person.
@@ -941,6 +949,117 @@ class GroupViewSet(viewsets.ModelViewSet):
             "results": HealthStatusChangeSerializer(rows, many=True).data,
             "has_more": has_more,
         })
+
+    def _history_context(self, request, rows):
+        """Serializer context for History rows: names only for groups the viewer may see (#3032)."""
+        from .models import GroupHistoryEntry, GroupHistoryEvent, get_accessible_group_ids
+
+        accessible = set(get_accessible_group_ids(request.user))
+        named = {g for r in rows for g in (r.group_id, r.from_parent_id, r.to_parent_id) if g is not None}
+        visible = named & accessible
+        names = dict(Group.objects.filter(pk__in=visible).values_list("pk", "name"))
+        moved_groups = {r.group_id for r in rows if r.event == GroupHistoryEvent.MOVED}
+        latest = set()
+        for gid in moved_groups:
+            last = (
+                GroupHistoryEntry.objects.filter(group_id=gid, event=GroupHistoryEvent.MOVED)
+                .order_by("-id").values_list("pk", flat=True).first()
+            )
+            if last is not None:
+                latest.add(last)
+        return {
+            "visible_group_ids": set(names),
+            "group_names": names,
+            "viewer_id": request.user.pk,
+            "latest_move_ids": latest,
+        }
+
+    @extend_schema(
+        summary="List a group's History",
+        description=(
+            "Group admins only. Newest first, 50 per page (`offset`, `has_more`). "
+            "The closed event set: `group.moved` (this group, or a group moved into "
+            "or out of it) and `group.role_changed`. Rows are immutable."
+        ),
+        parameters=[OFFSET_QUERY_PARAMETER],
+        responses={200: inline_serializer("GroupHistoryPage", {
+            "results": GroupHistoryEntrySerializer(many=True),
+            "has_more": drf_serializers.BooleanField(),
+        })},
+    )
+    @action(detail=True, methods=["get"], url_path="history", pagination_class=None)
+    def history(self, request, pk=None):
+        from .models import GroupHistoryEntry
+
+        group = self.get_object()
+        _require_group_admin(request.user, group)
+        offset = parse_offset(request)
+        qs = (
+            GroupHistoryEntry.objects.filter(
+                Q(group_id=group.pk) | Q(from_parent_id=group.pk) | Q(to_parent_id=group.pk)
+            )
+            .select_related("actor", "subject_user")
+            .order_by("-created_at", "-id")
+        )
+        rows = list(qs[offset : offset + GROUP_HISTORY_LIMIT + 1])
+        has_more = len(rows) > GROUP_HISTORY_LIMIT
+        rows = rows[:GROUP_HISTORY_LIMIT]
+        return Response({
+            "results": GroupHistoryEntrySerializer(rows, many=True, context=self._history_context(request, rows)).data,
+            "has_more": has_more,
+        })
+
+    @extend_schema(
+        summary="Undo a group move",
+        description=(
+            "Only the person who made the move, within 10 seconds (plus a short "
+            "server grace), and only while it is the group's latest move. The undo "
+            "is a new move, authorized and guarded in full, with its own History "
+            "row. Consumed once: a second undo answers 409 `undo_used`."
+        ),
+        request=None,
+        responses={201: GroupHistoryEntrySerializer},
+    )
+    @action(detail=True, methods=["post"], url_path=r"history/(?P<entry_id>[0-9]+)/undo")
+    def history_undo(self, request, pk=None, entry_id=None):
+        from rest_framework.exceptions import NotFound
+
+        from .models import GroupHistoryEntry, GroupHistoryEvent
+        from .moves import GroupMoveRefused, UndoRefused, reparent_group
+
+        group = self.get_object()
+        _require_group_admin(request.user, group)
+        entry = GroupHistoryEntry.objects.filter(
+            pk=entry_id, group_id=group.pk, event=GroupHistoryEvent.MOVED,
+        ).first()
+        if entry is None:
+            raise NotFound
+        if entry.actor_id is None or entry.actor_id != request.user.pk:
+            return Response(
+                {"detail": UNDO_NOT_ACTOR_MESSAGE, "code": UNDO_NOT_ACTOR_CODE},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        target = None
+        if entry.from_parent_id is not None:
+            target = Group.objects.filter(pk=entry.from_parent_id).first()
+            if target is None:
+                return Response(
+                    {"detail": UNDO_PARENT_GONE_MESSAGE, "code": UNDO_PARENT_GONE_CODE},
+                    status=status.HTTP_409_CONFLICT,
+                )
+        try:
+            with transaction.atomic():
+                result = reparent_group(group, target, actor=request.user, source="api", undo_of=entry)
+                self._broadcast_group_updated(request, group.pk)
+        except UndoRefused as exc:
+            return Response({"detail": exc.reason, "code": exc.code}, status=status.HTTP_409_CONFLICT)
+        except GroupMoveRefused as exc:
+            return Response({"detail": exc.reason, "code": exc.code}, status=status.HTTP_403_FORBIDDEN)
+        created = GroupHistoryEntry.objects.select_related("actor", "subject_user").get(pk=result.history_entry_id)
+        return Response(
+            GroupHistoryEntrySerializer(created, context=self._history_context(request, [created])).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     def destroy(self, request, *args, **kwargs):
         group = self.get_object()

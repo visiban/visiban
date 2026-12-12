@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from groups import hooks
 from groups.models import Group, GroupMembership
+from groups.models import GroupHistoryEntry
 from groups.moves import SYSTEM, reparent_group
 from groups.services import set_member_role, transfer_group_ownership
 from groups.signals import group_member_role_changed, group_moved
@@ -64,7 +65,7 @@ class GroupMovedSignalTests(TestCase):
             "new_parent_id": self.target.pk,
             "actor_id": self.user.pk,
             "source": "api",
-            "history_entry_id": None,
+            "history_entry_id": GroupHistoryEntry.objects.get(group=self.group, event="group.moved").pk,
             "undo_of_entry_id": None,
         }])
 
@@ -141,7 +142,7 @@ class GroupMemberRoleChangedSignalTests(TestCase):
             "new_role": ADMIN,
             "actor_id": self.owner.pk,
             "source": "api",
-            "history_entry_id": None,
+            "history_entry_id": GroupHistoryEntry.objects.get(group=self.group, event="group.role_changed").pk,
         }])
 
     def test_same_role_sends_nothing(self):

@@ -93,6 +93,20 @@ A board row's **⋯** menu holds **Move to another group** (group admins) and **
 
 **Group settings** is in the header and at `/groups/{id}?tab=settings`, with **Find a setting** above six sections: **Members**, **Invite links**, **Health status review**, **Board defaults**, **Shared labels**, and **Danger zone**. Each has its own address, such as `?tab=settings&section=danger-zone`. Non-admins who open one see the group page.
 
+Group admins also get page tabs: **Overview** (the content above), **History** and **Settings**, each at its own address (`?tab=history`, `?tab=settings`). Members who are not admins see only the Overview.
+
+### History
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member. A move entry records who moved it and when, the old and new parent, how many groups and boards moved, and, when the move confirmation supplied them, the counts of access lost, gained and changed and the card-assignment choice. **All**, **Moves** and **Access changes** filter the list.
+
+Entries can't be edited or deleted. They are deleted with the group and are never included in an import or export. A parent group you can't see is shown as "a group you can't see", never by name.
+
+**Undo a move.** For 10 seconds after a move, the person who made it can undo it: from the toast (**Undo**, or ⌘Z / Ctrl+Z when focus is not in a text field) or from the newest History entry (**Undo · Ns**). Only that person can undo, and only while it is still the group's latest move. An undo is a new move: it is checked against your rights and the move rules again, adds its own History entry, and gives back cards the move unassigned (**Unassign now**) to their previous assignee when that person can be assigned on the board again and nobody has assigned the card since. Share and invite links a move revoked stay revoked.
+
+After the 10 seconds, and for every other admin, the action reads **Move back…**: an ordinary move with its own confirmation and its own History entry.
+
 **Yes, but:** if you can see a group only because you belong to one of its subgroups, you get its name and nothing else: no counts, health status, or members.
 
 ## Ancestor breadcrumb chain

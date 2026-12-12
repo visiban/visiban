@@ -387,6 +387,18 @@ def set_member_role(membership, new_role, *, actor, source):
     membership.role = new_role
     membership.save(update_fields=["role"])
     if old_role != new_role:
+        from .models import GroupHistoryEntry, GroupHistoryEvent
+
+        # The group's History row (#3032), in the caller's transaction.
+        entry = GroupHistoryEntry.objects.create(
+            group_id=membership.group_id,
+            event=GroupHistoryEvent.ROLE_CHANGED,
+            actor=None if actor is SYSTEM else actor,
+            source=source,
+            subject_user_id=membership.user_id,
+            from_role=old_role,
+            to_role=new_role,
+        )
         send_after_commit(
             group_member_role_changed,
             "group_member_role_changed",
@@ -396,7 +408,7 @@ def set_member_role(membership, new_role, *, actor, source):
             new_role=new_role,
             actor_id=None if actor is SYSTEM else getattr(actor, "pk", None),
             source=source,
-            history_entry_id=None,
+            history_entry_id=entry.pk,
         )
     return membership
 
