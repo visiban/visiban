@@ -863,7 +863,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         status_value = body.validated_data["status"]
         note = body.validated_data.get("note")
         with transaction.atomic():
-            # The same group-row lock a PATCH takes (recheck_parent_under_lock),
+            # The same group-row lock a PATCH takes (perform_update),
             # then ``from`` read from the reloaded row.
             if not Group.objects.select_for_update().filter(pk=group.pk).exists():
                 from rest_framework.exceptions import NotFound

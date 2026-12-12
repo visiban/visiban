@@ -237,3 +237,35 @@ class GroupMoveGuardUnderLockTests(TransactionTestCase):
         self.x.refresh_from_db()
         self.y.refresh_from_db()
         self.assertEqual((self.x.parent_id, self.y.parent_id), (self.y.pk, None))
+
+
+class CheckParentChangeAbsentActorTests(TestCase):
+    """The move rules deny when there is no actor to judge (#1075)."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner3036", password="pw")
+        self.root = Group.objects.create(name="Root", owner=self.owner)
+        self.group = Group.objects.create(name="Team", owner=self.owner, parent=self.root)
+
+    def test_missing_anonymous_or_lookalike_actor_is_refused(self):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.serializers import check_parent_change
+
+        class Lookalike:
+            pk = None
+            is_authenticated = False
+            can_access_all_content = True
+
+        for actor in (None, AnonymousUser(), Lookalike()):
+            with self.subTest(actor=type(actor).__name__), self.assertRaises(PermissionDenied):
+                check_parent_change(None, self.group, actor)
+
+    def test_serializer_without_a_request_is_refused(self):
+        from rest_framework.exceptions import PermissionDenied
+
+        from groups.serializers import GroupSerializer
+
+        with self.assertRaises(PermissionDenied):
+            GroupSerializer(self.group, context={})._check_parent_change(None, self.group)
