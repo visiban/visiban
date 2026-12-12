@@ -96,6 +96,10 @@ swimlane_custom_field_value_changed = Signal()
 #                 comment_added → comment_id, comment_body
 #                 webhook_disabled → subscription_id, reason (#863; never the
 #                              URL or any response from the receiver)
+#                 needs_reassignment → source ("needs_reassignment"; #3033,
+#                              card is None and the verb is a count only. Fired
+#                              when a bell row is first created, not on the
+#                              in-place count updates that follow)
 #               Treat every key as optional and absent-by-default: keys may be
 #               added, and no key may be removed or retyped without a major bump.
 #
