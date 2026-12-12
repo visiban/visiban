@@ -237,6 +237,45 @@ class QueueEndpointTests(TestCase):
         self.assertIn(self.client.get(URL).status_code, (401, 403))
         self.assertIn(self.client.post(ASSIGN_URL, {}, format="json").status_code, (401, 403))
 
+    def test_group_filter_the_caller_cannot_see_matches_nothing(self):
+        # A stranger's group holding a board with a flagged card: naming it must not
+        # surface that board, and must not answer differently from an empty group.
+        stranger = _user("stranger")
+        secret = Group.objects.create(name="Secret", owner=stranger)
+        self.board_hidden.group = secret
+        self.board_hidden.save(update_fields=["group"])
+        res = self._get(self.admin, group=secret.pk)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["count"], 0)
+        self.assertEqual(res.json()["boards"], [])
+        self.assertNotIn(b"Hidden card", res.content)
+        self.assertEqual(self._get(self.admin, group=999999).json()["count"], 0)
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_mode_refuses_the_bulk_assign(self):
+        res = self._assign(self.admin, [self.c1.pk], self.member.pk)
+        self.assertEqual(res.status_code, 403)
+        self.c1.refresh_from_db()
+        self.assertEqual(self.c1.assignee_id, self.gone.pk)
+        # The queue itself is a read and stays open in the demo.
+        self.assertEqual(self._get(self.admin).status_code, 200)
+
+    def test_pat_scopes(self):
+        from accounts.models import PersonalAccessToken
+
+        self.client.force_authenticate(None)
+        _, read_only = PersonalAccessToken.generate(self.admin, "ro", scopes=["read"])
+        body = {"card_ids": [self.c1.pk], "assignee_id": self.member.pk}
+        auth = {"HTTP_AUTHORIZATION": f"Token {read_only}"}
+        self.assertEqual(self.client.get(URL, **auth).status_code, 200)
+        self.assertEqual(self.client.post(ASSIGN_URL, body, format="json", **auth).status_code, 403)
+        self.c1.refresh_from_db()
+        self.assertEqual(self.c1.assignee_id, self.gone.pk)
+        _, writer = PersonalAccessToken.generate(self.admin, "rw", scopes=["read", "write"])
+        res = self.client.post(ASSIGN_URL, body, format="json", HTTP_AUTHORIZATION=f"Token {writer}")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["results"], [{"card_id": self.c1.pk, "status": "assigned", "code": None}])
+
     def _assign(self, user, card_ids, assignee_id):
         self.client.force_authenticate(user)
         return self.client.post(
