@@ -97,34 +97,34 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
           pending.current += 1;
           // A create that settles after Esc or a new session belongs to a session that is gone:
           // only the global tree state (the group and its Created tag) outlives it.
-          const token = session.current;
+          const sessionAtStart = session.current;
           chain.current = chain.current.then(async () => {
             try {
               const g = await createGroup({ name, parent: parent.id });
-              if (token === session.current) {
+              if (sessionAtStart === session.current) {
                 last.current = g;
                 createdHere.current += 1;
               }
               setCreatedIds((prev) => new Set(prev).add(g.id));
               addGroup(g);
             } catch (err) {
-              if (token === session.current) {
+              if (sessionAtStart === session.current) {
                 // Keep what was typed (unless a new name was started) and say why.
                 if (!valueRef.current) draft(name);
                 setError(createError(err));
               }
             } finally {
-              if (token === session.current) pending.current -= 1;
+              if (sessionAtStart === session.current) pending.current -= 1;
             }
           });
         }}
         onTab={() => {
           if (createdHere.current === 0 && pending.current === 0) return false;
           // Wait for the creates in flight, so the indent has the new group's id.
-          const token = session.current;
+          const sessionAtStart = session.current;
           void chain.current.then(() => {
             const g = last.current;
-            if (!g || token !== session.current) return;
+            if (!g || sessionAtStart !== session.current) return;
             // Text typed but not submitted stays in the box: Tab indents, it does not create or clear.
             const typed = valueRef.current;
             reset();
