@@ -2022,7 +2022,7 @@ Both endpoints are scoped to the boards where **your current role is board admin
 
 Rows are ordered by board id, then card id, so pages are stable.
 
-Lists flagged cards, oldest queue order as the server returns it, 50 per page.
+Lists flagged cards, 50 per page. If you administer no board, the result is an empty list (`count` `0`), not an error. A page past the end returns an empty `results`.
 
 | Query param | Type | Required | Description |
 |---|---|---|---|
@@ -2062,7 +2062,7 @@ A non-integer `board`, `group` or `page` answers `400` with the field name as th
 | `results[].reason` | string | `no_access` (assignee has no access to the board) or `view_only` (assignee can see the board but not edit). The set may grow; treat an unrecognized value as a generic reason. |
 | `boards` | array | Per-board facet `{id, name, count}`, sorted by name. Counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected. |
 
-Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered), `404` (`board` not accessible).
+Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered, or a token without the `read` scope), `404` (`board` not accessible).
 
 ### `POST /api/v1/needs-reassignment/assign/`
 
@@ -2096,4 +2096,4 @@ Reassigns, or unassigns, up to 100 flagged cards in one call. Each change goes t
 
 `code` is `null` when `status` is `assigned`.
 
-Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id` (`{"card_ids": "..."}` / `{"assignee_id": "Required; null unassigns."}`); `401`.
+Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id` (`{"card_ids": "..."}` / `{"assignee_id": "Required; null unassigns."}`); `401`; `403` for a token without the `write` scope, or on a `DEMO_MODE` instance (`code: "demo_read_only"`). Per-card refusals are never an HTTP error; they come back as `skipped` rows.
