@@ -49,20 +49,25 @@ def resolve_managed_by(group_ids):
             break
         try:
             mapping = provider(tuple(pending))
+            # Read inside the try: a Mapping whose reads raise is a provider
+            # failure too, and must not 500 the group list.
+            values = (
+                {gid: mapping.get(gid) for gid in pending} if isinstance(mapping, Mapping) else None
+            )
         except Exception as exc:  # noqa: BLE001 - an add-on must not fail the response
             logger.error(
                 "managed_by provider %s raised %s; treating its groups as unmanaged",
                 _provider_name(provider), type(exc).__name__,
             )
             continue
-        if not isinstance(mapping, Mapping):
+        if values is None:
             logger.error(
                 "managed_by provider %s returned %s, not a mapping; ignored",
                 _provider_name(provider), type(mapping).__name__,
             )
             continue
         for gid in pending:
-            value = mapping.get(gid)
+            value = values[gid]
             if value is None:
                 continue
             label = _clean_label(value)

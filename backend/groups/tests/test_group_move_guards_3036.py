@@ -111,6 +111,19 @@ class GroupMoveGuardTests(TestCase):
             self._patch({"parent": self.target.pk})
         self.assertEqual(seen, [(self.group.pk, self.root.pk, self.target.pk, self.mover)])
 
+    def test_guard_gets_the_reloaded_row_not_the_callers_stale_instance(self):
+        root2 = Group.objects.create(name="Root2", owner=self.mover)
+        GroupMembership.objects.create(group=root2, user=self.mover, role=ADMIN)
+        stale = Group.objects.get(pk=self.group.pk)
+        Group.objects.filter(pk=stale.pk).update(parent=root2)
+        seen = []
+        with guards(lambda g, p, a: seen.append((g, g.parent_id))):
+            result = reparent_group(stale, self.target, actor=self.mover, source="api")
+        self.assertTrue(result.moved)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][1], root2.pk)
+        self.assertIsNot(seen[0][0], stale)
+
     def test_guard_runs_on_a_move_to_top_level(self):
         seen = []
         with guards(lambda g, p, a: seen.append(p) or "Not to top level."):

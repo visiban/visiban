@@ -1,5 +1,6 @@
 """The read-only ``managed_by`` group field and its provider hook (#3036)."""
 
+from collections.abc import Mapping
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -12,6 +13,7 @@ from groups.models import Group, GroupMembership
 from groups.serializers import GroupSerializer
 
 ADMIN = GroupMembership.Role.ADMIN
+SECRET = "secret-7319.58"
 
 
 def providers(*fns):
@@ -55,6 +57,24 @@ class ManagedByFieldTests(TestCase):
         # Root is navigation-only for this user: never passed, always null.
         self.assertEqual(calls, [sorted([self.a.pk, self.b.pk])])
         self.assertIsNone(rows[self.root.pk]["managed_by"])
+
+    def test_subgroup_endpoints_call_each_provider_once(self):
+        child = Group.objects.create(name="Child", owner=self.user, parent=self.a)
+        GroupMembership.objects.create(group=child, user=self.user, role=ADMIN)
+        for path in ("subgroups/", "subgroups/paged/"):
+            calls = []
+
+            def provider(ids, calls=calls):
+                calls.append(sorted(ids))
+                return {child.pk: "Okta"}
+
+            with self.subTest(path=path), providers(provider):
+                r = self.client.get(f"/api/v1/groups/{self.a.pk}/{path}")
+                self.assertEqual(r.status_code, 200, r.content)
+                rows = r.json()
+                rows = rows["results"] if isinstance(rows, dict) else rows
+                self.assertEqual([row["managed_by"] for row in rows], ["Okta"])
+                self.assertEqual(calls, [[child.pk]])
 
     def test_navigation_only_group_is_null_even_when_a_provider_names_it(self):
         with providers(lambda ids: {self.root.pk: "Okta"}):
@@ -116,3 +136,22 @@ class ResolveManagedByTests(TestCase):
     def test_non_mapping_result_is_ignored(self):
         with providers(lambda ids: [(1, "Okta")]), self.assertLogs("groups.managed_by", "ERROR"):
             self.assertEqual(resolve_managed_by([1]), {})
+
+    def test_mapping_whose_reads_raise_is_a_provider_error(self):
+        class Exploding(Mapping):
+            def __getitem__(self, key):
+                raise RuntimeError(SECRET)
+
+            def get(self, key, default=None):
+                raise RuntimeError(SECRET)
+
+            def __iter__(self):
+                return iter(())
+
+            def __len__(self):
+                return 0
+
+        with providers(lambda ids: Exploding()), self.assertLogs("groups.managed_by", "ERROR") as logs:
+            self.assertEqual(resolve_managed_by([1]), {})
+        self.assertIn("RuntimeError", logs.output[0])
+        self.assertNotIn(SECRET, "\n".join(logs.output))
