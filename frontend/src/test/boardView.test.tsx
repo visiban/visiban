@@ -2469,6 +2469,14 @@ describe('BoardView', () => {
       expect(screen.queryByTestId(`insert-below-${lanes()[0].id}`)).not.toBeInTheDocument()
     })
 
+    it('an unloaded role (current_user_role undefined) gets neither: the guard denies when its input is absent (#1075)', async () => {
+      await render3026({ current_user_role: undefined })
+      expect(screen.getByTestId(`swim-${lanes()[0].id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-above-${lanes()[0].id}`)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-below-${lanes()[0].id}`)).not.toBeInTheDocument()
+    })
+
     it('a viewer gets neither', async () => {
       await render3026({ current_user_role: 'viewer' })
       expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
