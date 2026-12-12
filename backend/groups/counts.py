@@ -44,7 +44,14 @@ def annotate_group_counts(qs):
         _subgroup_count=_count(
             Group.objects.filter(parent=OuterRef("pk")), "parent"
         ),
-        _custom_direct_count=_count(raising_direct_memberships(), "group"),
+        # A root group has no ancestor to inherit from, so nothing can be
+        # "custom" there: answer 0 without the subquery (PostgreSQL's CASE
+        # skips the unused branch), still one query for the whole list.
+        _custom_direct_count=Case(
+            When(parent_id__isnull=True, then=Value(0)),
+            default=_count(raising_direct_memberships(), "group"),
+            output_field=IntegerField(),
+        ),
     )
 
 

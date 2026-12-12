@@ -15,7 +15,9 @@ import ast
 from pathlib import Path
 from unittest import mock
 
+from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -198,6 +200,48 @@ class MemberRowSourceFieldTests(_Tree):
 
 
 class CustomDirectCountTests(_Tree):
+    def _queries(self, url, params=None):
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(url, params or {})
+        self.assertEqual(response.status_code, 200, response.content)
+        return len(ctx.captured_queries), response.json()
+
+    def test_group_list_query_count_same_for_2_and_10_groups(self):
+        def build(n):
+            Group.objects.filter(name__startswith="P-").delete()
+            for i in range(n):
+                root = Group.objects.create(name=f"P-{i}", owner=self.owner)
+                GroupMembership.objects.create(group=root, user=self.owner, role=Role.ADMIN)
+                Group.objects.create(name=f"P-{i}-sub", owner=self.owner, parent=root)
+
+        build(1)
+        small, small_body = self._queries("/api/v1/groups/", {"page_size": 100})
+        build(5)
+        large, large_body = self._queries("/api/v1/groups/", {"page_size": 100})
+        self.assertGreater(len(large_body["results"]), len(small_body["results"]) + 5)
+        self.assertEqual(small, large)
+
+    def test_root_groups_report_zero_custom_direct(self):
+        # Short-circuited by the Case on parent_id, never a wrong number.
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.ADMIN)
+        self.assertEqual(self._counts()[self.root.pk], 0)
+
+    def test_members_paged_query_count_does_not_grow_with_members(self):
+        url = f"/api/v1/groups/{self.team.pk}/members/paged/"
+
+        def add(n):
+            GroupMembership.objects.filter(user__username__startswith="m3034-").delete()
+            for i in range(n):
+                u, _ = User.objects.get_or_create(username=f"m3034-{i}")
+                GroupMembership.objects.create(group=self.team, user=u, role=Role.MEMBER)
+
+        add(2)
+        small, small_body = self._queries(url, {"page_size": 50})
+        add(12)
+        large, large_body = self._queries(url, {"page_size": 50})
+        self.assertGreater(len(large_body["results"]), len(small_body["results"]) + 5)
+        self.assertEqual(small, large)
+
     def _counts(self):
         response = self.client.get("/api/v1/groups/")
         self.assertEqual(response.status_code, 200, response.content)
