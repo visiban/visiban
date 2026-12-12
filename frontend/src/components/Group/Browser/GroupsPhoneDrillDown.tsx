@@ -155,7 +155,7 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
         ))}
       </div>
       <p role="status" className="text-xs font-medium uppercase tracking-wider text-fg-tertiary">
-        {filtering ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${plural(children.length, "subgroup")} · tap to open, › to go deeper`}
+        {filtering ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${level ? plural(children.length, "subgroup") : plural(children.length, "group")} · tap a group to open it, the arrow shows its subgroups`}
       </p>
       <div className="flex-1 min-h-0">
         {list.length === 0 && filtering ? (
@@ -200,6 +200,7 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
                       <StarGlyph filled={g.is_starred} />
                     </button>
                   )}
+                  {!hasKids.has(g.id) && <span aria-hidden="true" className="w-11 shrink-0" />}
                   {hasKids.has(g.id) && (
                     <button
                       type="button"
@@ -220,7 +221,7 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
       {canAddHere && (
         <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-page border-t border-line">
           <Button variant="primary" fullWidth className="min-h-11" onClick={() => onCreate(level ?? undefined)}>
-            {level ? `+ New subgroup in ${level.name}` : "+ New group"}
+            {level ? <span className="truncate">{`+ New subgroup in ${level.name}`}</span> : "+ New group"}
           </Button>
         </div>
       )}
