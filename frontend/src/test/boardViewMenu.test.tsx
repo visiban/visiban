@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardViewMenu from '../components/Board/BoardViewMenu'
 import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
@@ -58,6 +58,15 @@ function HandoffHarness({ initialRequest = 0 }: { initialRequest?: number }) {
 const panel = () => within(screen.getByRole('dialog', { name: 'View options' }))
 
 describe('BoardViewMenu', () => {
+  it('keyboard focus shows the shared tooltip "View", and there is no native title (#3041)', async () => {
+    setup()
+    expect(trigger()).not.toHaveAttribute('title')
+    act(() => { trigger().focus() })
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent('View')
+    expect(trigger()).toHaveAttribute('aria-describedby', tip.id)
+  })
+
   it('is an icon button at phone width with a 44px target and its name kept (#2333)', () => {
     setup()
     // jsdom has no media queries, so pin the phone classes: the label collapses to sr-only

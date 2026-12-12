@@ -148,11 +148,16 @@ vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
     <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
   ),
 }))
-vi.mock('../components/Common/Tooltip', () => ({
-  /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
-  default: ({ content, children }: { content: string; children: React.ReactElement<any> }) =>
-    React.cloneElement(children, { 'data-tooltip': content }),
-}))
+// A test double that stamps data-tooltip; `realTooltip.on` swaps in the real component for the focus test (#3041).
+const realTooltip = vi.hoisted(() => ({ on: false }))
+vi.mock('../components/Common/Tooltip', async () => {
+  const { default: RealTooltip } = await vi.importActual<typeof import('../components/Common/Tooltip')>('../components/Common/Tooltip')
+  return {
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
+    default: (props: { content: string; children: React.ReactElement<any>; disabled?: boolean }) =>
+      realTooltip.on ? <RealTooltip {...props} /> : React.cloneElement(props.children, { 'data-tooltip': props.content }),
+  }
+})
 vi.mock('../components/Board/BulkActionToolbar', () => ({
   default: () => <div data-testid="bulk-toolbar" />,
 }))
@@ -330,6 +335,42 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     chrome.collapsed = false
     render(<BoardView />)
     expect(screen.getByTestId('board-toolbar-end-slot')).toContainElement(screen.getByRole('button', { name: 'Add column' }))
+  })
+
+  it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
+    chrome.collapsed = false
+    render(<BoardView />)
+    const add = screen.getByTestId('toolbar-add-column')
+    expect(add).toHaveAttribute('data-tooltip', 'Add column')
+    expect(add).not.toHaveAttribute('title')
+    expect(add).toHaveAttribute('aria-label', 'Add column')
+  })
+
+  it('keyboard focus on + Column shows the real shared tooltip "Add column" (#3041)', async () => {
+    chrome.collapsed = false
+    realTooltip.on = true
+    try {
+      render(<BoardView />)
+      const add = screen.getByTestId('toolbar-add-column')
+      act(() => { add.focus() })
+      const tip = await screen.findByRole('tooltip')
+      expect(tip).toHaveTextContent('Add column')
+      expect(add).toHaveAttribute('aria-describedby', tip.id)
+    } finally { realTooltip.on = false }
+  })
+
+  it('an admin gets a visible "+ Add swimlane" after the last lane that opens the dialog; a phone gets none here (#3026)', async () => {
+    chrome.collapsed = false
+    const { unmount } = render(<BoardView />)
+    const btn = screen.getByTestId('add-swimlane-after-last')
+    expect(btn).toHaveTextContent('Add swimlane')
+    expect(btn).not.toHaveAttribute('tabindex', '-1')
+    await userEvent.click(btn)
+    expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
+    unmount()
+    env.phone = true
+    render(<BoardView />)
+    expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
   })
 
   it('Summary switches the tab and hands focus to the current tab a frame later', async () => {
