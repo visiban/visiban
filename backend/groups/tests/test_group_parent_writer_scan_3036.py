@@ -29,6 +29,14 @@ PARENT_ALLOWLIST = {
     "groups/views.py:perform_update": "re-attaches the loaded parent after the move",
 }
 ROLE_WRITERS = {"groups/services.py:set_member_role"}
+# ``update_or_create(defaults={"role": ...})`` is a role write; ``get_or_create`` is
+# add-only (it never changes an existing row) and is not flagged.
+ROLE_ALLOWLIST = {
+    # The owner always holds the admin role (#2114), so for an existing row this
+    # rewrites admin to admin; it only creates a missing row. The real role change
+    # in an ownership transfer goes through ``set_member_role`` just above it.
+    "groups/services.py:transfer_group_ownership": "no-op admin write for the previous owner's row",
+}
 
 
 def _str_constants(node):
@@ -52,6 +60,13 @@ def _writes(tree, names):
                     hit = isinstance(n.args[1], ast.Constant) and n.args[1].value in names
                 elif attr == "update":
                     hit = any(k.arg in names for k in n.keywords)
+                elif attr == "update_or_create":
+                    hit = any(
+                        k.arg == "defaults"
+                        and isinstance(k.value, ast.Dict)
+                        and any(isinstance(key, ast.Constant) and key.value in names for key in k.value.keys)
+                        for k in n.keywords
+                    )
                 elif attr == "save":
                     hit = any(k.arg == "update_fields" and _str_constants(k.value) & names for k in n.keywords)
                 elif attr == "bulk_update":
@@ -98,7 +113,7 @@ class GroupParentWriterScanTests(SimpleTestCase):
     def test_only_set_member_role_writes_a_group_role(self):
         # Scoped to the groups app: board memberships have a ``role`` too.
         found = _scan({"role"}, groups_only=True)
-        stray = {k: v for k, v in found.items() if k not in ROLE_WRITERS}
+        stray = {k: v for k, v in found.items() if k not in ROLE_WRITERS and k not in ROLE_ALLOWLIST}
         self.assertEqual(stray, {}, "write GroupMembership.role through groups.services.set_member_role")
         self.assertIn("groups/services.py:set_member_role", found)
 
@@ -113,4 +128,8 @@ class GroupParentWriterScanTests(SimpleTestCase):
         ):
             with self.subTest(source=source):
                 self.assertEqual([n for n, _ in _innermost_writes(ast.parse(source), PARENT_NAMES)], ["f"])
+        role_src = "def f(g):\n    GroupMembership.objects.update_or_create(group=g, defaults={'role': 'admin'})\n"
+        self.assertEqual([n for n, _ in _innermost_writes(ast.parse(role_src), {"role"})], ["f"])
+        get_src = "def f(g):\n    GroupMembership.objects.get_or_create(group=g, defaults={'role': 'admin'})\n"
+        self.assertEqual(list(_innermost_writes(ast.parse(get_src), {"role"})), [])
         self.assertEqual(list(_innermost_writes(ast.parse("def f():\n    Group.objects.create(parent=None)\n"), PARENT_NAMES)), [])

@@ -576,7 +576,6 @@ class GroupBriefSerializer(serializers.ModelSerializer):
         return [{"id": g.id, "name": g.name} for g in reversed(obj.ancestors())]
 
 
-# default_board_member_role (#1430) and allowed_priorities (#1429) are
 def check_parent_change(value, group, actor):
     """Raise unless the caller may set ``group.parent`` to ``value``.
 
@@ -646,6 +645,7 @@ def check_parent_change(value, group, actor):
         )
 
 
+# default_board_member_role (#1430) and allowed_priorities (#1429) are
 # deprecated: kept for API compatibility (1.0 contract forbids removing a
 # serializer field), flagged in the schema.
 @extend_schema_serializer(deprecate_fields=["default_board_member_role", "allowed_priorities"])

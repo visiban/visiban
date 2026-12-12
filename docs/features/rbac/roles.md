@@ -42,8 +42,8 @@ Five roles control access at the group, board, and site level; the tables below 
 | **Groups** | | | | | |
 | Create top-level group | ✓ | ✓ | ✓ | — | — |
 | Create subgroup | ✓ | ✓ *(of parent)* | — | — | — |
-| Move group under another group | ✓ | owner, or admin of a current parent group; plus admin of the new parent | — | — | — |
-| Make a subgroup top-level | ✓ | owner, or admin of a current parent group | — | — | — |
+| Move group under another group | ✓ | admin of a current parent group (for a top-level group, admin of the group itself), plus admin of the new parent; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
+| Make a subgroup top-level | ✓ | admin of a current parent group; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
 | Delete group | ✓ | owner only | — | — | — |
 | Manage group members | ✓ | ✓ | — | — | — |
 | View group & boards | ✓ | ✓ | ✓ | ✓ | ✓ |
