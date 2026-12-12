@@ -673,7 +673,6 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
       )}
       <SingleSelectDropdown<number>
         label="Pin a lane"
-        ariaLabel="Pin a lane"
         className="w-full"
         escapePriority={26}
         options={lanes.filter((l) => !pinSet.has(l.id)).map((l) => ({ value: l.id, label: l.name }))}
