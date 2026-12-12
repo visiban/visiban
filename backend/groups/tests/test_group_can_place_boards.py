@@ -257,6 +257,9 @@ class CanPlaceBoardsBroadcastTests(TestCase):
         self.assertGreaterEqual(len(group_frames), 5)
         for frame in group_frames:
             self.assertNotIn("can_place_boards", frame["data"], frame["event"])
+            # #3029: the viewer's role is per-recipient too.
+            self.assertNotIn("current_user_role", frame["data"], frame["event"])
+            self.assertNotIn("current_user_role_source", frame["data"], frame["event"])
         # Other group-shaped fields still arrive.
         self.assertTrue(all("navigation_only" in f["data"] for f in group_frames))
 

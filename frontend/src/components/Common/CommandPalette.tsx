@@ -5,7 +5,10 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useRecentBoardsPref } from "../../hooks/useRecentBoardsPref";
 import { listBoards } from "../../api/boards";
-import type { Board, BoardFull, Card, Column } from "../../types";
+import type { Board, BoardFull, Card, Column, Group } from "../../types";
+import { useShellNavData } from "../../contexts/ShellNavContext";
+import { HealthListingPill } from "./HealthStatusPill";
+import { paletteGroupMatches, type PaletteGroupMatch } from "../../utils/groupsBrowser";
 import {
   PALETTE_COMMAND_LABELS, assignChoices, moveChoices, priorityChoices, paletteCardActions,
   type CardActionDetail, type CardActionEntry, type CardTargetInfo,
@@ -26,6 +29,19 @@ function priorityLevel(p: string | null | undefined): PriorityLevel {
   if (p === "medium") return "medium";
   if (p === "low") return "low";
   return "none";
+}
+
+/** Bold, tinted match inside a palette title (#3029; the Groups tree's `mark` style). */
+function PaletteHighlight({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="bg-info/30 font-bold rounded-sm text-inherit">{text.slice(at, at + query.length)}</mark>
+      {text.slice(at + query.length)}
+    </>
+  );
 }
 
 export interface StaticAction {
@@ -51,7 +67,7 @@ const STATIC_ACTIONS: StaticAction[] = [
   { id: "settings", label: "Open board settings", boardOnly: true },
 ];
 
-type ResultKind = "card-action" | "choice" | "card" | "board" | "action";
+type ResultKind = "card-action" | "choice" | "card" | "group" | "board" | "action";
 
 /** A second-level list behind a `…` card command (columns, people, priorities). */
 type ChoiceKind = "move" | "assign" | "priority";
@@ -62,6 +78,8 @@ interface ResultItem {
   key: string;
   card?: Card;
   board?: Board;
+  /** #3029: a group result, with its path and how it matched. */
+  group?: PaletteGroupMatch;
   action?: StaticAction & { entry?: CardActionEntry };
   choice?: Choice;
   /** Resolved column name for cards */
@@ -137,6 +155,9 @@ export default function CommandPalette({
   const [drill, setDrill] = useState<CardTargetInfo | null>(null);
   const [sub, setSub] = useState<ChoiceKind | null>(null);
   const [announce, setAnnounce] = useState("");
+  // #3029: Tab narrows the results to groups (and back).
+  const [groupsOnly, setGroupsOnly] = useState(false);
+  const { groups: shellGroups } = useShellNavData();
   const target = drill ?? (boardMode ? cardTarget : null);
   const targetHeaderId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -154,6 +175,7 @@ export default function CommandPalette({
     setDrill(null);
     setSub(null);
     setAnnounce("");
+    setGroupsOnly(false);
     setLoadingBoards(true);
     listBoards()
       .then((b) => {
@@ -233,6 +255,14 @@ export default function CommandPalette({
         });
       }
     }
+
+    // Groups (#3029): ranked above boards, typed query only, navigation-only
+    // groups left out (owner decision 2026-12-12). Tab narrows to them.
+    const groupMatches = q === "" ? [] : paletteGroupMatches(shellGroups as Group[], q);
+    for (const match of groupMatches) {
+      items.push({ kind: "group", key: `group-${match.group.id}`, group: match });
+    }
+    if (groupsOnly) return items.filter((i) => i.kind === "group");
 
     // Boards — empty query surfaces starred (alpha) then recents (MRU, excluding
     // already-starred and intersected with the accessible board set). Non-empty
@@ -332,6 +362,11 @@ export default function CommandPalette({
         // synchronously, and any failure is handled by its own error boundary.
         void navigate(path);
       }
+    } else if (item.kind === "group" && item.group) {
+      onClose();
+      const path = `/groups/${item.group.group.id}`;
+      if (newTab) window.open(path, "_blank", "noreferrer");
+      else void navigate(path);
     } else if (item.kind === "card-action" && item.action?.entry && target) {
       const entry = item.action.entry;
       if (!entry.enabled) {
@@ -389,6 +424,14 @@ export default function CommandPalette({
           resetLevel();
         }
       }
+    } else if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !drill && !sub && query.trim() !== "") {
+      // Tab narrows to groups and back (#3029); Shift+Tab still leaves the input.
+      e.preventDefault();
+      setGroupsOnly((prev) => {
+        setAnnounce(prev ? "Showing all results" : "Showing only groups");
+        return !prev;
+      });
+      setActiveIndex(0);
     } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && query === "" && (sub || drill)) {
       e.preventDefault();
       backOut();
@@ -396,6 +439,8 @@ export default function CommandPalette({
   // resetLevel/backOut only touch local state.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- resetLevel/backOut touch only local state
   }, [results, activeIndex, activate, resolveCardActions, query, sub, drill]);
+
+  const q1 = query.trim();
 
   if (!open) return null;
 
@@ -463,8 +508,10 @@ export default function CommandPalette({
                 ? "No matching card actions"
                 : !boardMode && boards.length === 0 && query.trim() === ""
                 ? "You don't have any boards yet."
+                : groupsOnly && query.trim() !== ""
+                ? "No groups match. Press Tab to show all results."
                 : query.trim() === "" && boards.length > 0
-                ? (boardMode ? "Start typing to search boards and cards" : "Start typing to jump to a board")
+                ? (boardMode ? "Start typing to search boards and cards" : "Start typing to search boards and groups")
                 : "No results"}
             </p>
           )}
@@ -475,6 +522,7 @@ export default function CommandPalette({
 
             const label =
               item.kind === "card" ? item.card!.title
+              : item.kind === "group" ? item.group!.group.name
               : item.kind === "board" ? item.board!.name
               : item.kind === "choice" ? item.choice!.label
               : item.action!.label;
@@ -496,8 +544,53 @@ export default function CommandPalette({
               item.kind === "card-action" ? "Card actions"
               : item.kind === "choice" ? (sub === "move" ? "Columns" : sub === "assign" ? "People" : "Priorities")
               : item.kind === "card" ? "Cards"
+              : item.kind === "group" ? "Groups"
               : item.kind === "board" ? "Boards"
               : "Actions";
+
+            if (item.kind === "group" && item.group) {
+              const { group, path, inDescription } = item.group;
+              return (
+                <div key={item.key}>
+                  {showHeader && (
+                    <div className="px-3 pt-2 pb-0.5 text-xs uppercase tracking-wide text-fg-muted select-none">Groups</div>
+                  )}
+                  <button
+                    id={`palette-item-${item.key}`}
+                    role="option"
+                    aria-selected={isActive}
+                    data-active={isActive}
+                    onClick={() => activate(item)}
+                    onMouseEnter={() => setActiveIndex(i)}
+                    className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 flex items-center gap-2 transition ${
+                      isActive ? "bg-surface-hover/60" : "hover:bg-surface-hover/40"
+                    }`}
+                  >
+                    <span aria-hidden="true" className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded border border-line text-fg-tertiary">
+                      <svg viewBox="0 0 16 16" className="w-4 h-4" focusable="false">
+                        <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                    <span className="flex flex-col min-w-0 flex-1">
+                      <span className={`text-sm break-words ${isActive ? "text-fg" : "text-fg-secondary"}`}>
+                        <PaletteHighlight text={group.name} query={q1} />
+                      </span>
+                      <span className="text-xs text-fg-muted break-words">
+                        {path.length > 0 ? path.map((p) => p.name).join(" › ") : "Top-level group"}
+                        {inDescription && <> · matched &ldquo;{q1}&rdquo; in description</>}
+                      </span>
+                    </span>
+                    <HealthListingPill fields={group} className="shrink-0" />
+                    <span className="text-xs text-fg-secondary shrink-0 tabular-nums">
+                      {group.board_count} {group.board_count === 1 ? "board" : "boards"}
+                    </span>
+                    {isActive && (
+                      <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted shrink-0 max-sm:hidden">↵ Open</kbd>
+                    )}
+                  </button>
+                </div>
+              );
+            }
 
             return (
               <div key={item.key}>
@@ -587,6 +680,8 @@ export default function CommandPalette({
             <>
               <span>↵ open</span>
               <span>⌘↵ new tab</span>
+              {q1 !== "" && <span>⇥ {groupsOnly ? "show all" : "show only groups"}</span>}
+              {q1 !== "" && !groupsOnly && <span>Groups appear above boards when they match</span>}
               {boardMode && resolveCardActions && <span>→ card actions</span>}
             </>
           )}

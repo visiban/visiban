@@ -24,17 +24,17 @@ vi.mock('../api/boards', () => ({
   unstarBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('../api/groups', () => ({ listGroups: vi.fn() }))
+vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
 vi.mock('../api/notifications', () => ({
   getUnreadCount: vi.fn().mockResolvedValue(0), listNotifications: vi.fn().mockResolvedValue([]), markAllRead: vi.fn(), markRead: vi.fn(),
 }))
 vi.mock('../api/auth', () => ({ getVersion: vi.fn().mockResolvedValue('0.3.0') }))
 
 import { listBoards, starBoard, unstarBoard } from '../api/boards'
-import { listGroups } from '../api/groups'
+import { listAllGroups } from '../api/groups'
 
 const mockListBoards = listBoards as ReturnType<typeof vi.fn>
-const mockListGroups = listGroups as ReturnType<typeof vi.fn>
+const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockStar = starBoard as ReturnType<typeof vi.fn>
 const mockUnstar = unstarBoard as ReturnType<typeof vi.fn>
 
@@ -360,18 +360,16 @@ describe('Home status page (#2474)', () => {
   })
 
   describe('Groups and Needs attention', () => {
-    it('lists groups with board and member counts', async () => {
+    it('links each listed group to its page, leaving navigation-only groups out', async () => {
       mockListBoards.mockResolvedValue([mk(1)])
       mockListGroups.mockResolvedValue([
         { id: 9, name: 'Eng', parent: null, navigation_only: false, owner: user, member_count: 1, board_count: 1 },
         { id: 10, name: 'Hidden', parent: null, navigation_only: true, owner: user, member_count: 0, board_count: 0 },
       ])
-      const u = userEvent.setup()
       renderHome()
-      expect(await screen.findByText('1 board · 1 member')).toBeInTheDocument()
-      expect(screen.queryByText('Hidden')).not.toBeInTheDocument()
-      await u.click(screen.getByRole('button', { name: /^Eng/ }))
-      expect(mockNavigate).toHaveBeenCalledWith('/groups/9')
+      const section = await screen.findByRole('region', { name: 'Your groups' })
+      expect(within(section).getByRole('link', { name: 'Eng 1 board' })).toHaveAttribute('href', '/groups/9')
+      expect(within(section).queryByText('Hidden')).not.toBeInTheDocument()
     })
 
     it('ranks boards and subgroups worst first with a severity dot and meta line', async () => {
@@ -414,37 +412,88 @@ describe('Home status page (#2474)', () => {
     expect(screen.getByTestId('home-skeleton')).toBeInTheDocument()
   })
 
-  describe('side lists and group avatars (#2487)', () => {
+  describe('Your groups card (#3029, artboard 11) and side lists (#2487)', () => {
     const grp = (id: number, extra: Record<string, unknown> = {}) => ({
-      id, name: `G${String(id).padStart(2, '0')}`, parent: null, navigation_only: false, owner: user, member_count: 1, board_count: 0, ...extra,
+      id, name: `G${String(id).padStart(2, '0')}`, parent: null, parent_name: null, navigation_only: false, owner: user, member_count: 1, board_count: 0,
+      is_starred: false, effective_health_status: null, ...extra,
     })
+    const recentKey = `user:prefs:recent-groups:${user.id}`
+    beforeEach(() => localStorage.clear())
 
-    it('caps Groups at five with a Show all toggle that expands and collapses in place', async () => {
+    it('caps Starred at five with a Show all toggle that expands and collapses in place', async () => {
       const u = userEvent.setup()
       mockListBoards.mockResolvedValue([mk(1)])
-      mockListGroups.mockResolvedValue(Array.from({ length: 7 }, (_, i) => grp(i + 1)))
+      mockListGroups.mockResolvedValue(Array.from({ length: 7 }, (_, i) => grp(i + 1, { is_starred: true })))
       renderHome()
-      const section = await screen.findByRole('region', { name: 'Groups' })
-      expect(within(section).getAllByRole('listitem')).toHaveLength(5)
+      const section = await screen.findByRole('region', { name: 'Your groups' })
+      const starred = within(section).getByRole('list', { name: 'Starred' })
+      expect(within(starred).getAllByRole('listitem')).toHaveLength(5)
       const toggle = within(section).getByRole('button', { name: 'Show all 7' })
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
       expect(toggle).toHaveAttribute('aria-controls', 'home-groups-list')
-      expect(toggle).toHaveAccessibleDescription('Groups')
+      expect(toggle).toHaveAccessibleDescription('Starred')
       await u.click(toggle)
-      expect(within(section).getAllByRole('listitem')).toHaveLength(7)
+      expect(within(starred).getAllByRole('listitem')).toHaveLength(7)
       const fewer = within(section).getByRole('button', { name: 'Show fewer' })
       expect(fewer).toHaveAttribute('aria-expanded', 'true')
       expect(fewer).toHaveFocus()
       await u.click(fewer)
-      expect(within(section).getAllByRole('listitem')).toHaveLength(5)
+      expect(within(starred).getAllByRole('listitem')).toHaveLength(5)
     })
 
-    it('shows no toggle when a side list fits under the cap', async () => {
+    it('shows no toggle when Starred fits under the cap', async () => {
       mockListBoards.mockResolvedValue([mk(1)])
-      mockListGroups.mockResolvedValue([grp(1), grp(2)])
+      mockListGroups.mockResolvedValue([grp(1, { is_starred: true }), grp(2)])
       renderHome()
-      const section = await screen.findByRole('region', { name: 'Groups' })
+      const section = await screen.findByRole('region', { name: 'Your groups' })
       expect(within(section).queryByRole('button', { name: /^Show/ })).not.toBeInTheDocument()
+    })
+
+    it('with nothing starred says so, and Recent is filled by name before any visit', async () => {
+      mockListBoards.mockResolvedValue([mk(1)])
+      mockListGroups.mockResolvedValue(Array.from({ length: 7 }, (_, i) => grp(7 - i)))
+      renderHome()
+      const section = await screen.findByRole('region', { name: 'Your groups' })
+      expect(within(section).getByTestId('groups-starred-empty')).toHaveTextContent('Star a group to pin it here.')
+      expect(within(section).queryByRole('list', { name: 'Starred' })).not.toBeInTheDocument()
+      const recent = within(section).getByRole('list', { name: 'Recent' })
+      expect(within(recent).getAllByRole('link').map((l) => l.textContent)).toEqual(['G010 boards', 'G020 boards', 'G030 boards', 'G040 boards', 'G050 boards'])
+    })
+
+    it('lists recent visits newest first, and prunes groups no longer visible', async () => {
+      localStorage.setItem(recentKey, JSON.stringify([3, 99, 1]))
+      mockListBoards.mockResolvedValue([mk(1)])
+      mockListGroups.mockResolvedValue([grp(1), grp(2), grp(3, { parent: 1, parent_name: 'G01' })])
+      renderHome()
+      const recent = within(await screen.findByRole('region', { name: 'Your groups' })).getByRole('list', { name: 'Recent' })
+      expect(within(recent).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/groups/3', '/groups/1'])
+      expect(within(recent).getByText('in G01')).toBeInTheDocument()
+      await waitFor(() => expect(JSON.parse(localStorage.getItem(recentKey) ?? '[]')).toEqual([3, 1]))
+    })
+
+    it('keeps the recent list when the groups load fails', async () => {
+      localStorage.setItem(recentKey, JSON.stringify([3]))
+      mockListBoards.mockResolvedValue([mk(1)])
+      mockListGroups.mockRejectedValue(new Error('down'))
+      renderHome()
+      expect(await screen.findByText("Couldn't load groups.")).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem(recentKey) ?? '[]')).toEqual([3])
+    })
+
+    it('names a flagged health word, counts every visible group, and links to the browser', async () => {
+      mockListBoards.mockResolvedValue([mk(1)])
+      mockListGroups.mockResolvedValue([
+        grp(1, { is_starred: true, board_count: 8, effective_health_status: 'at_risk' }),
+        grp(2, { board_count: 1, effective_health_status: 'on_track' }),
+        grp(3, { navigation_only: true }),
+      ])
+      renderHome()
+      const section = await screen.findByRole('region', { name: 'Your groups' })
+      const starred = within(section).getByRole('list', { name: 'Starred' })
+      expect(within(starred).getByRole('link')).toHaveTextContent('G018 boards · At risk')
+      expect(within(section).getByRole('link', { name: 'G02 1 board' })).toBeInTheDocument()
+      expect(within(section).getByText('3 groups you can see')).toBeInTheDocument()
+      expect(within(section).getByRole('link', { name: 'Browse all groups' })).toHaveAttribute('href', '/groups')
     })
 
     it('caps Needs attention at five with its own toggle', async () => {
@@ -458,27 +507,6 @@ describe('Home status page (#2474)', () => {
       expect(toggle).toHaveAccessibleDescription('Needs attention')
       await u.click(toggle)
       expect(within(section).getAllByRole('listitem')).toHaveLength(6)
-    })
-
-    it('draws member_preview avatars (at most three) and a +N for the rest', async () => {
-      mockListBoards.mockResolvedValue([mk(1)])
-      const members = [1, 2, 3, 4].map((id) => ({ id, username: `u${id}`, display_name: `User ${id}`, avatar_url: '' }))
-      mockListGroups.mockResolvedValue([grp(1, { member_count: 9, member_preview: members })])
-      renderHome()
-      const section = await screen.findByRole('region', { name: 'Groups' })
-      const stack = within(section).getByTestId('group-avatar-stack')
-      expect(stack).toHaveAttribute('aria-hidden', 'true')
-      expect(stack.children).toHaveLength(4)
-      expect(stack).toHaveTextContent('+6')
-    })
-
-    it('falls back to the owner alone when the server sends no member_preview', async () => {
-      mockListBoards.mockResolvedValue([mk(1)])
-      mockListGroups.mockResolvedValue([grp(1, { member_count: 3 })])
-      renderHome()
-      const stack = within(await screen.findByRole('region', { name: 'Groups' })).getByTestId('group-avatar-stack')
-      expect(stack.children).toHaveLength(2)
-      expect(stack).toHaveTextContent('+2')
     })
   })
 })

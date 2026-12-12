@@ -189,6 +189,14 @@ describe('NavDrawer (#2473)', () => {
     expect(screen.getByRole('link', { name: /^Sub\s*,\s*group/ })).toHaveClass('group')
   })
 
+  it('All groups links to /groups and is the current page there (#3029)', () => {
+    renderDrawer({ path: '/groups' })
+    const link = screen.getByRole('link', { name: 'All groups' })
+    expect(link).toHaveAttribute('href', '/groups')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+  })
+
   it('is a modal dialog with Home, Starred, Groups (with counts), Personal boards and a footer', () => {
     renderDrawer()
     const drawer = screen.getByRole('dialog', { name: 'Main navigation' })

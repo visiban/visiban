@@ -7,7 +7,7 @@ import type { Board, Group, User } from '../types'
 const mockListGroups = vi.fn()
 const mockListBoards = vi.fn()
 const mockListStarred = vi.fn()
-vi.mock('../api/groups', () => ({ listGroups: () => mockListGroups() }))
+vi.mock('../api/groups', () => ({ listAllGroups: () => mockListGroups() }))
 vi.mock('../api/boards', () => ({ listAllBoards: () => mockListBoards(), listStarredBoards: () => mockListStarred() }))
 
 import { useLoadShellNavData } from '../hooks/useLoadShellNavData'

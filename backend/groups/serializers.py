@@ -16,7 +16,7 @@ from .models import (
     HEALTH_NOTE_MAX_LENGTH, HealthChangeKind,
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
     _GROUP_TRAVERSAL_MAX_DEPTH, user_has_group_access,
-    user_is_group_admin,
+    user_is_group_admin, group_role_resolver,
 )
 from .health import (
     HealthStatus, build_health_map, resolve_health_origin, resolve_review_due_at, valid_health_status,
@@ -645,6 +645,13 @@ def check_parent_change(value, group, actor):
         )
 
 
+class GroupRoleSourceSerializer(serializers.Serializer):
+    """Schema of ``current_user_role_source`` (#3029): the ancestor group holding the viewer's membership."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
 # default_board_member_role (#1430) and allowed_priorities (#1429) are
 # deprecated: kept for API compatibility (1.0 contract forbids removing a
 # serializer field), flagged in the schema.
@@ -659,7 +666,7 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
     # group's response fail schema conformance (#1119).
     parent_name = serializers.SerializerMethodField(allow_null=True)
     member_count = serializers.SerializerMethodField()
-    # Additive and optional to read (#2487): the home page's Groups avatar stack.
+    # Additive and optional to read (#2487): the former Home avatar stack, kept for API compatibility.
     member_preview = serializers.SerializerMethodField(
         help_text=(
             "Up to the first five direct members of the group (by join date), "
@@ -688,6 +695,24 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             "(create, move or import a board into it): they are a group admin "
             "of it or of one of its ancestors, or have can_access_all_content. "
             "Same predicate the server enforces on those writes."
+        ),
+    )
+    current_user_role = serializers.SerializerMethodField(
+        help_text=(
+            "The requesting user's role on this group (#3029): the role of the "
+            "nearest membership in it or its ancestors within the capped walk, "
+            "which boards in the group inherit; \"site_admin\" for "
+            "can_access_all_content; null with no membership and on a "
+            "navigation-only group. It is the nearest role, not admin "
+            "eligibility: an admin role further up the chain can still make "
+            "can_place_boards true when this value is a lower role. Display only."
+        ),
+    )
+    current_user_role_source = serializers.SerializerMethodField(
+        help_text=(
+            "The ancestor group ({id, name}) holding the membership behind "
+            "current_user_role; null when that membership is on this group, "
+            "for site_admin, and when there is none."
         ),
     )
     # Schema-only declaration — see AllowedPrioritiesField. Mirrors the kwargs
@@ -723,10 +748,13 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
             "is_starred", "navigation_only", "can_place_boards", "member_preview",
             "health_status", "effective_health_status", "health_status_source",
             *HEALTH_HISTORY_FIELDS, *HEALTH_REVIEW_FIELDS, "managed_by",
+            # #3029: the viewer's role here and the group it comes from.
+            "current_user_role", "current_user_role_source",
         ]
         read_only_fields = [
             "owner", "created_at", "shared_labels", "is_starred", "navigation_only",
             "can_place_boards", "member_preview", "managed_by",
+            "current_user_role", "current_user_role_source",
         ]
         list_serializer_class = HealthStatusListSerializer
         # Schema-only (#1077): see visiban/field_enforcement.py.
@@ -786,6 +814,10 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         "health_review_due_at": None,
         # #3036: which directory manages a group the viewer cannot see is withheld.
         "managed_by": None,
+        # #3029: a navigation-only group has no membership in its chain, so
+        # these are null anyway; listed so the guarantee does not rest on that.
+        "current_user_role": None,
+        "current_user_role_source": None,
     }
 
     def _is_navigation_only(self, obj) -> bool:
@@ -889,6 +921,45 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         if user is None or not user.is_authenticated:
             return False
         return user_is_group_admin(user, obj)
+
+    def _current_user_role(self, obj):
+        """``(role, source_group)`` for the viewer on ``obj`` (#3029), memoized per serializer.
+
+        Uses ``group_role`` (``group_role_resolver``) from the context when the
+        view passes it, so a list costs one membership query in total. Without
+        it, an authenticated request user gets a one-group resolver (one
+        query); with no viewer the answer is ``(None, None)``: a serializer
+        built without context reports no role rather than guessing one.
+        """
+        cache = self.__dict__.setdefault("_current_user_role_cache", {})
+        if obj.pk in cache:
+            return cache[obj.pk]
+        context = self.context or {}
+        role_of = context.get("group_role")
+        if role_of is None:
+            request = context.get("request")
+            user = getattr(request, "user", None)
+            role_of = (
+                group_role_resolver(user)
+                if user is not None and user.is_authenticated
+                else (lambda group: (None, None))
+            )
+        result = role_of(obj)
+        cache[obj.pk] = result
+        return result
+
+    @extend_schema_field(serializers.ChoiceField(
+        choices=[*GroupMembership.Role.values, "site_admin"], allow_null=True,
+    ))
+    def get_current_user_role(self, obj):
+        """The viewer's role from the nearest membership in the chain, ``site_admin``, or null."""
+        return self._current_user_role(obj)[0]
+
+    @extend_schema_field(GroupRoleSourceSerializer(allow_null=True))
+    def get_current_user_role_source(self, obj):
+        """``{id, name}`` of the ancestor group holding the viewer's membership; null when direct or none."""
+        source = self._current_user_role(obj)[1]
+        return None if source is None else {"id": source.pk, "name": source.name}
 
     def get_member_count(self, obj) -> int:
         # Use annotation from GroupViewSet.get_queryset() when available to avoid

@@ -54,7 +54,7 @@ export async function routeAuth(page: Page): Promise<void> {
   await page.route('**/api/v1/boards/flows/', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ links: [] }) }),
   )
-  await page.route(/\/api\/v1\/groups\/(\?starred=true)?$/, (route) =>
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, results: [] }) }),
   )
   // The Activity drawer reads saved board-order changes from the change feed (#2699). Unmocked, the read

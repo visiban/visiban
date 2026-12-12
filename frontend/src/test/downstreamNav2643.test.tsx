@@ -16,7 +16,7 @@ vi.mock('../api/boards', () => ({
   listStarredBoards: vi.fn(() => Promise.resolve([])),
   listBoardFlows: () => mockListBoardFlows(),
 }))
-vi.mock('../api/groups', () => ({ listGroups: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/groups', () => ({ listAllGroups: vi.fn(() => Promise.resolve([])) }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => false }))
 
 function board(id: number, name: string, group: number | null): Board {

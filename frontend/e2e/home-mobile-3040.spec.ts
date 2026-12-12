@@ -28,7 +28,8 @@ const GROUPS = Array.from({ length: 6 }, (_, i) => ({
   board_count: 1,
   subgroup_count: 0,
   navigation_only: false,
-  is_starred: false,
+  // Starred, so the Your groups card's Starred list (#3029) is long enough for its Show all toggle.
+  is_starred: true,
 }))
 
 const list = (results: unknown[]) => ({
@@ -49,7 +50,7 @@ test.beforeEach(async ({ page }) => {
 async function openHome(page: Page) {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'All boards' }).getByRole('listitem')).toHaveCount(BOARDS.length)
-  await expect(page.getByRole('region', { name: 'Groups' }).getByRole('listitem')).toHaveCount(5)
+  await expect(page.getByRole('region', { name: 'Your groups' }).getByRole('list', { name: 'Starred' }).getByRole('listitem')).toHaveCount(5)
 }
 
 const box = async (locator: Locator) => (await locator.boundingBox())!
@@ -60,7 +61,7 @@ function controls(page: Page, width: number): Record<string, Locator> {
   const row = page.getByRole('region', { name: 'All boards' }).getByRole('listitem').first()
   const found: Record<string, Locator> = {
     menu: banner.getByRole('button', { name: 'Open navigation' }),
-    search: banner.getByRole('button', { name: /^Jump to a board/ }),
+    search: banner.getByRole('button', { name: /^Search boards and groups/ }),
     import: banner.getByRole('button', { name: 'Import' }),
     bell: banner.getByRole('button', { name: /^Notifications/ }),
     account: banner.getByRole('button', { name: /Account menu/ }),
@@ -86,7 +87,7 @@ for (const [width, height] of [[390, 844], [768, 1024]] as const) {
     test('lists Needs attention above All boards, capped at three', async ({ page }) => {
       await openHome(page)
       const tops: number[] = []
-      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Groups']) {
+      for (const name of ['Jump back in', 'Needs attention', 'All boards', 'Your groups']) {
         tops.push((await box(page.getByRole('region', { name }))).y)
       }
       expect((await box(page.getByRole('heading', { name: /^Good / }))).y).toBeLessThan(tops[0])
@@ -152,7 +153,7 @@ for (const width of [320, 640]) {
         .filter(({ box }) => box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5))
         .map(({ name }) => name))
       expect(outside).toEqual([])
-      const search = page.getByRole('banner').getByRole('button', { name: /^Jump to a board/ })
+      const search = page.getByRole('banner').getByRole('button', { name: /^Search boards and groups/ })
       expect((await box(search)).width).toBeGreaterThanOrEqual(44)
     })
   })
@@ -164,7 +165,7 @@ test.describe('fine pointer at 1280px', () => {
   test('keeps the desktop sizes and the side column', async ({ page }) => {
     await openHome(page)
     const found = controls(page, 1280)
-    // The page heading has no New group from lg: it sits in the Groups card.
+    // The page heading has no New group from lg: it sits in the Your groups card.
     const heights: Record<string, number> = { menu: 36, search: 38, import: 36, newBoard: 36, bell: 24, account: 32, newGroup: 36, showAllAttention: 36, showAllGroups: 36, overflow: 36, star: 36, filterPill: 34 }
     found.showAllAttention = page.getByRole('region', { name: 'Needs attention' }).getByRole('button', { name: 'Show all 6' })
     for (const [name, height] of Object.entries(heights)) {

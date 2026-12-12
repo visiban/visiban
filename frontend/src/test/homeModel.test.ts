@@ -3,7 +3,7 @@ import type { Board, Group } from '../types'
 import {
   boardProvenanceCaption, boardSignals, filterBoards, statusProvenance, filterCounts, greeting, isAtRisk, needsAttention, openedAgo, phoneSummary,
   recentTiles, sortBoards, summarize, summaryClauses,
-  SIDE_LIST_CAP, GROUP_AVATAR_LIMIT, capSideList, groupAvatarStack, sideListToggleLabel, stageBar,
+  SIDE_LIST_CAP, capSideList, sideListToggleLabel, stageBar,
 } from '../components/Dashboard/homeModel'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -131,13 +131,13 @@ describe('needsAttention', () => {
     expect(items.map((i) => i.meta)).toEqual(['2 stale', expect.stringMatching(/^Health status not reviewed in \d+ days$/)])
   })
 
-  it('includes overdue subgroups but not top-level groups or navigation-only ones', () => {
+  it('includes overdue groups, top-level ones too (#3029), but not navigation-only ones', () => {
     const g = (id: number, parent: number | null, extra: Record<string, unknown> = {}) => group(id, {
       parent, effective_health_status: 'at_risk', health_status: 'at_risk', health_status_source: null,
       health_status_changed_at: new Date(now - 18 * DAY).toISOString(), health_review_due_at: new Date(now - 4 * DAY).toISOString(), ...extra,
     } as Partial<Group>)
     const items = needsAttention([], [g(1, null), g(2, 1), g(3, 1, { navigation_only: true })], now)
-    expect(items.map((i) => [i.kind, i.id])).toEqual([['group', 2]])
+    expect(items.map((i) => [i.kind, i.id])).toEqual([['group', 1], ['group', 2]])
   })
 
   it('adds the review cue after counts when a board has both', () => {
@@ -176,16 +176,7 @@ describe('side list caps and the group avatar stack (#2487)', () => {
     expect(sideListToggleLabel(7, true)).toBe('Show fewer')
   })
 
-  it('groupAvatarStack uses member_preview, capped, and never a negative +N', () => {
-    const owner = { id: 1, username: 'o', display_name: 'O', avatar_url: '' }
-    const m = (id: number) => ({ id, username: `u${id}`, display_name: '', avatar_url: '' })
-    expect(groupAvatarStack({ owner, member_count: 10, member_preview: [m(1), m(2), m(3), m(4), m(5)] })).toEqual({ users: [m(1), m(2), m(3)], more: 7 })
-    expect(groupAvatarStack({ owner, member_count: 1 })).toEqual({ users: [owner], more: 0 })
-    expect(groupAvatarStack({ owner, member_count: 2, member_preview: [] })).toEqual({ users: [owner], more: 1 })
-    // A navigation-only or stale count below the preview length is clamped at 0.
-    expect(groupAvatarStack({ owner, member_count: 0, member_preview: [m(1), m(2)] }).more).toBe(0)
-    expect(GROUP_AVATAR_LIMIT).toBe(3)
-  })
+
 })
 
 describe('stage bar (#2483)', () => {

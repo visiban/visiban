@@ -16,7 +16,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
-      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
+      "Reorder lanes (on a lane's handle)", 'Card sheet', 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette', 'Groups page',
     ])
   })
 
@@ -61,6 +61,10 @@ describe('KeyboardShortcutsOverlay', () => {
       'Esc | In an open card, cancel the open edit or prompt, then close the card',
       '⌘Enter | In the override reason box, submit the reason',
       '⌘Enter | In the bulk-add checklist box, add the items',
+    ]))
+    expect(rows('Groups page')).toEqual(expect.arrayContaining([
+      'Home / End | First or last group',
+      'Esc | In the search box, clear the search',
     ]))
     expect(rows('Command palette')).toContain('⌘Enter | Open a board result in a new tab')
     expect(rows('Children mode')).toEqual([
@@ -122,7 +126,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings[0]).toBe('Everywhere')
-    for (const copy of ['Jump to a board or action', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
+    for (const copy of ['Search boards and groups', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
       expect(screen.getByText(copy)).toBeInTheDocument()
     }
     expect(screen.getByText('Board views')).toBeInTheDocument()

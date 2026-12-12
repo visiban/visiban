@@ -2336,7 +2336,7 @@ export interface Group {
   parent_name: string | null;
   member_count: number;
   /**
-   * #2487: up to the first five direct members, by join date (the home page's avatar stack).
+   * #2487: up to the first five direct members, by join date (the former Home avatar stack; no longer used by Home, kept for API compatibility).
    * Optional for older servers; empty on a navigation-only group. `member_count` is the total.
    */
   member_preview?: BoardUser[];
@@ -2366,9 +2366,23 @@ export interface Group {
   /**
    * True when the caller may place a board in this group (create, move or
    * import into it): group admin of it or an ancestor, or a user with
-   * can_access_all_content. Same rule the server enforces on those writes.
+   * can_access_all_content. Same rule the server enforces on those writes,
+   * and the same predicate as creating a subgroup here (#3029).
    */
   can_place_boards: boolean;
+  /**
+   * #3029: the caller's role here, from the nearest membership in this group
+   * or its ancestors (what boards in it inherit); "site_admin" for
+   * can_access_all_content; null with no membership or on a navigation-only
+   * group. Display only. Optional for older servers.
+   */
+  current_user_role?: BoardRole | "site_admin" | null;
+  /**
+   * #3029: the ancestor group holding the membership behind
+   * `current_user_role`; null when it is on this group, for site_admin, or
+   * when there is none (an inherited role draws the dashed Admin chip).
+   */
+  current_user_role_source?: { id: number; name: string } | null;
   /**
    * Health status (#1133). `health_status` is this entity's own value (null =
    * inherit); `effective_health_status` is what applies (own value, else the

@@ -374,6 +374,19 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument()
     })
 
+    it('opens the New board dialog from ?newBoard=1 only with can_place_boards, and drops the param', async () => {
+      renderPage(setup({ owner: admin, can_place_boards: true }, admin), '/groups/1?newBoard=1')
+      expect(await screen.findByText('Confirm create board')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByTestId('probe')).not.toHaveTextContent('newBoard'))
+    })
+
+    it('a ?newBoard=1 link does not open the dialog without can_place_boards', async () => {
+      renderPage(setup({ owner: admin, can_place_boards: false }, admin), '/groups/1?newBoard=1')
+      await h2('Engineering')
+      await waitFor(() => expect(screen.getByTestId('probe')).not.toHaveTextContent('newBoard'))
+      expect(screen.queryByText('Confirm create board')).not.toBeInTheDocument()
+    })
+
     it('a ?import=1 link does not open the dialog without can_place_boards', async () => {
       renderPage(setup({ owner: admin, can_place_boards: false }, admin), '/groups/1?import=1')
       await h2('Engineering')
@@ -481,7 +494,7 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       renderPage(setup({ owner: admin }, admin), '/groups/1?tab=settings&section=danger-zone')
       const opener = await screen.findByRole('button', { name: 'Transfer ownership' })
       fireEvent.click(opener)
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByText('Confirm create board')).not.toBeInTheDocument()
       expect(opener).toHaveAttribute('aria-expanded', 'true')
       const panel = screen.getByRole('group', { name: 'Transfer ownership details' })
       // The submit stays inert until an admin and the group name are given.

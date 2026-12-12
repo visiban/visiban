@@ -57,6 +57,21 @@ All four roles are valid on groups and boards. Every board in the group inherits
 
 A group has an optional short **description**, shown under its name. Admins click it to edit, then press **Enter** (or click outside) to save, or **Escape** to cancel. It is the `description` field in `GET /api/v1/groups/{id}/`, writable with `PUT /api/v1/groups/{id}/` by a group admin.
 
+## The Groups page
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> **All groups** in the navigation drawer opens `/groups`: every group you can see, as one tree.
+
+- **Tree:** each row shows the group's health, boards, members, your role and a star. Names wrap and are never cut off. Collapse a parent with its chevron; what you collapse is remembered on this browser. A collapsed parent says what is wrong below it, for example "1 off track · 4 at risk below" (counting statuses set on those subgroups, not inherited ones).
+- **Health shapes:** a solid shape is a status set on that group; a hollow outline of the same shape is a status inherited from a parent. A group with no status shows nothing in the Health column.
+- **Admin chip:** a solid chip means you are an admin of that group directly; a dashed chip means the admin right comes from a parent group (or from site-wide access).
+- **Navigation only:** a parent you can see only because you belong to one of its subgroups shows its name, muted, with a lock and "Navigation only". Its boards, members and health stay hidden.
+- **Search** (<kbd>/</kbd>) matches group names. Each match keeps its parent groups on screen, dimmed, so you can see where it lives.
+- **Filters:** All, Starred, I'm admin (shown only if you administer a group), At risk / Off track, Not reviewed 14d+ (groups that set their own status and have not set or confirmed it in 14 days or more), and Empty (no boards and no subgroups). Counts cover the whole tree and combine with search.
+- **Detail panel:** selecting a row shows its path, health and review cue, your role and where it comes from, members, boards and subgroups. Selecting does not leave the page; **Open group** does. Group admins also get **New subgroup**, **New board** (where they may place boards) and **Settings**; the members section has a **View all** link to the group page.
+- **Keyboard:** see [Keyboard shortcuts](keyboard-shortcuts.md#groups-page).
+- **Live updates:** while a group is selected, a rename, a health change, a new subgroup under it, a deletion or a star you make elsewhere shows up without a reload. Changes to groups you have not selected appear the next time the page loads.
+- **Command palette:** <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) finds groups too, listed above boards with their path, health and board count. Press <kbd>Tab</kbd> to show only groups.
+
 ## The group page and Group settings
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

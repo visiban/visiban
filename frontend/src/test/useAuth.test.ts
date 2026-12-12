@@ -160,6 +160,9 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     localStorage.setItem('user:prefs:recent-boards:1', JSON.stringify([{ id: 5, name: 'Secret' }]))
     localStorage.setItem('user:prefs:recent-boards', JSON.stringify([{ id: 6, name: 'Legacy' }]))
     localStorage.setItem('user:prefs:theme', 'dark')
+    // #3029: the Groups browser's collapse state and Home's recent group ids are per account.
+    localStorage.setItem('user:prefs:recent-groups:1', '[3]')
+    localStorage.setItem('user:prefs:groups-collapsed:1', '[4]')
     // #2692: the Filter panel's Recent values name people and labels, so they go with the session.
     localStorage.setItem('board:7:user:9:recent', JSON.stringify([{ kind: 'assignee', value: '2' }]))
   })
@@ -173,6 +176,8 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     expect(localStorage.getItem('user:prefs:recent-boards:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:recent-boards')).toBeNull()
     expect(localStorage.getItem('board:7:user:9:recent')).toBeNull()
+    expect(localStorage.getItem('user:prefs:recent-groups:1')).toBeNull()
+    expect(localStorage.getItem('user:prefs:groups-collapsed:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:theme')).toBe('dark')
   })
 
@@ -197,6 +202,8 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     expect(localStorage.getItem('user:prefs:recent-boards:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:recent-boards')).toBeNull()
     expect(localStorage.getItem('board:7:user:9:recent')).toBeNull()
+    expect(localStorage.getItem('user:prefs:recent-groups:1')).toBeNull()
+    expect(localStorage.getItem('user:prefs:groups-collapsed:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:theme')).toBe('dark')
     expect(result.current.user).toBeNull()
   })

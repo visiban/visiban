@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { listBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
-import { listGroups } from "../api/groups";
+import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
 import OverflowMenu from "../components/Layout/OverflowMenu";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
@@ -14,8 +14,9 @@ import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
 import TrelloImportModal from "../components/Board/TrelloImportModal";
 import OnboardingEmptyState from "../components/Dashboard/OnboardingEmptyState";
 import ModalWrapper from "../components/shared/ModalWrapper";
-import Avatar from "../components/Common/Avatar";
-import { Button, CardHeading, FilterPill, ListRow, ListWell, OverviewLayout, PageHeading, StatusPill } from "../components/Page";
+import { StarGlyph } from "../components/Group/Browser/GroupTree";
+import { MAX_RECENT_GROUPS, useRecentGroupsPref } from "../hooks/useRecentGroupsPref";
+import { Button, CardHeading, FilterPill, ListRow, ListWell, OverviewLayout, PageHeading, SectionLabel, StatusPill } from "../components/Page";
 import type { StatusTone } from "../components/Page";
 import { HEALTH_STATUS_LABELS } from "../constants/healthStatus";
 import type { Board, Group, ImportOptions, User } from "../types";
@@ -32,7 +33,7 @@ import StageBar from "../components/Dashboard/StageBar";
 import {
   EMPTY_COPY, boardProvenanceCaption, NO_DATA_TITLE, boardSignals, filterBoards, filterCounts, firstName, greeting, needsAttention, openedAgo,
   phoneSummary, recentTiles, sortBoards, summarize, summaryClauses, type BoardFilter,
-  SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, groupAvatarStack, sideListToggleLabel,
+  SIDE_LIST_CAP, STACKED_ATTENTION_CAP, capSideList, sideListToggleLabel,
 } from "../components/Dashboard/homeModel";
 
 interface Props {
@@ -54,6 +55,31 @@ function SideListToggle({ total, expanded, onToggle, controls, headingId, cap = 
     <Button variant="quiet" className="mt-2 w-full" aria-expanded={expanded} aria-controls={controls} aria-describedby={headingId} onClick={onToggle}>
       {sideListToggleLabel(total, expanded)}
     </Button>
+  );
+}
+
+/** One Home "Your groups" row (#3029, artboard 11): 44 px, name, parent, board count and a flagged health word. */
+function HomeGroupRow({ group, starred = false }: { group: Group; starred?: boolean }) {
+  const health = group.effective_health_status;
+  return (
+    <li className="border-b border-line">
+      <Link
+        to={`/groups/${group.id}`}
+        className="flex min-h-11 items-center gap-3 px-[18px] py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+      >
+        {/* Decorative: the Starred section label carries the meaning. */}
+        {starred && <span className="shrink-0 text-warning"><StarGlyph filled /></span>}
+        {/* The parent wraps as a unit under a long name, never "in" alone at a line end. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <span className="min-w-0 break-words text-sm text-fg">{group.name}</span>
+          {group.parent_name && <span className="min-w-0 break-words text-xs text-fg-secondary">in {group.parent_name}</span>}
+        </span>
+        <span className="shrink-0 whitespace-nowrap text-xs text-fg-secondary">
+          {group.board_count} {group.board_count === 1 ? "board" : "boards"}
+          {(health === "at_risk" || health === "off_track") && ` · ${HEALTH_STATUS_LABELS[health]}`}
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -178,7 +204,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       .then((b) => { if (isCurrent()) setBoards(b); })
       .catch(() => fail("Failed to load boards."))
       .finally(() => { if (isCurrent()) setLoadingBoards(false); });
-    const groupsRound = listGroups()
+    const groupsRound = listAllGroups()
       .then((g) => { if (isCurrent()) setGroups(g); })
       .catch(() => fail("Failed to load groups."))
       .finally(() => { if (isCurrent()) setLoadingGroups(false); });
@@ -308,6 +334,19 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     () => groups.filter((g) => !g.navigation_only).slice().sort((a, b) => a.name.localeCompare(b.name)),
     [groups],
   );
+  // Home's Your groups card (#3029, artboard 11): Starred, then Recent.
+  const { recentGroupIds, pruneByIds: pruneRecentGroups } = useRecentGroupsPref(user.id);
+  const starredGroups = useMemo(() => listedGroups.filter((g) => g.is_starred), [listedGroups]);
+  const recentGroups = useMemo(() => {
+    const byId = new Map(listedGroups.map((g) => [g.id, g]));
+    const visited = recentGroupIds.map((id) => byId.get(id)).filter((g): g is Group => g !== undefined);
+    // Never empty (AC9b): before the first group visit, Recent lists the first groups by name.
+    return visited.length > 0 ? visited : listedGroups.slice(0, MAX_RECENT_GROUPS);
+  }, [listedGroups, recentGroupIds]);
+  // Forget groups the user can no longer see, but only from a list that actually loaded.
+  useEffect(() => {
+    if (!loadingGroups && !loadFailed) pruneRecentGroups(new Set(groups.map((g) => g.id)));
+  }, [groups, loadingGroups, loadFailed, pruneRecentGroups]);
   const counts = useMemo(() => filterCounts(boards), [boards]);
   const visibleBoards = useMemo(() => sortBoards(filterBoards(boards, filter)), [boards, filter]);
   const attention = useMemo(() => needsAttention(boards, groups), [boards, groups]);
@@ -507,52 +546,51 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
 
   const aside = isEmpty ? undefined : (
     <>
-      <section aria-labelledby="home-groups-heading" className="bg-surface border border-line rounded-[10px] p-[18px] ">
-        <div className="flex items-center justify-between gap-2">
-          <CardHeading as="h2" id="home-groups-heading">Groups</CardHeading>
+      <section aria-labelledby="home-groups-heading" className="flex flex-col overflow-hidden bg-surface border border-line rounded-[10px]">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-[18px] py-3">
+          <CardHeading as="h2" id="home-groups-heading">Your groups</CardHeading>
           {/* The empty state carries its own button, so this one waits for a list (or a failed load). */}
           {!stackedRail && !loadingGroups && (listedGroups.length > 0 || loadFailed) && newGroupButton}
         </div>
         {loadingGroups ? (
-          <div className="mt-3 h-16 rounded-lg bg-surface-hover animate-pulse" aria-hidden="true" />
+          <div className="m-[18px] h-16 rounded-lg bg-surface-hover animate-pulse" aria-hidden="true" />
         ) : listedGroups.length === 0 ? (
-          loadFailed ? <p className="mt-2 text-sm text-fg-secondary">Couldn't load groups.</p> : (
-            <>
-              <p data-testid="groups-empty" className="mt-2 text-sm text-fg-secondary">No groups yet. Create one to collaborate with others.</p>
-              <Button variant="secondary" onClick={requestNewGroup} {...demoCreateGroup} className={`mt-3 ${demoCreateGroup.className ?? ""}`}>Create a group</Button>
-            </>
-          )
+          <div className="px-[18px] pb-[18px]">
+            {loadFailed ? <p className="mt-3 text-sm text-fg-secondary">Couldn't load groups.</p> : (
+              <>
+                <p data-testid="groups-empty" className="mt-3 text-sm text-fg-secondary">No groups yet. Create one to collaborate with others.</p>
+                <Button variant="secondary" onClick={requestNewGroup} {...demoCreateGroup} className={`mt-3 ${demoCreateGroup.className ?? ""}`}>Create a group</Button>
+              </>
+            )}
+          </div>
         ) : (
           <>
-          <ul id="home-groups-list" className="mt-3 flex flex-col gap-2">
-            {capSideList(listedGroups, showAllGroups).map((g) => {
-              const stack = groupAvatarStack(g);
-              return (
-              <li key={g.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/groups/${g.id}`)}
-                  className="w-full text-left rounded-lg border border-line bg-canvas px-3 py-2 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  <span className="block break-words text-sm font-medium text-fg">{g.name}</span>
-                  <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-fg-secondary">
-                    <span>
-                      {g.board_count} {g.board_count === 1 ? "board" : "boards"} · {g.member_count} {g.member_count === 1 ? "member" : "members"}
-                    </span>
-                    {/* Decorative: the member count in the meta line carries the words. */}
-                    <span data-testid="group-avatar-stack" className="flex items-center -space-x-1" aria-hidden="true">
-                      {stack.users.map((u) => <Avatar key={u.id} user={u} size="xs" className="ring-2 ring-canvas" />)}
-                      {stack.more > 0 && (
-                        <span className="h-6 min-w-6 px-1 rounded-full bg-surface-hover text-xs leading-6 text-center text-fg-secondary ring-2 ring-canvas">+{stack.more}</span>
-                      )}
-                    </span>
-                  </span>
-                </button>
-              </li>
-              );
-            })}
-          </ul>
-          <SideListToggle total={listedGroups.length} expanded={showAllGroups} onToggle={() => setShowAllGroups((v) => !v)} controls="home-groups-list" headingId="home-groups-heading" />
+            <div className="px-[18px] pt-3 pb-1"><SectionLabel id="home-groups-starred">Starred</SectionLabel></div>
+            {starredGroups.length === 0 ? (
+              <p data-testid="groups-starred-empty" className="border-b border-line px-[18px] pb-3 text-sm text-fg-secondary">Star a group to pin it here.</p>
+            ) : (
+              <>
+                <ul id="home-groups-list" aria-labelledby="home-groups-starred">
+                  {capSideList(starredGroups, showAllGroups).map((g) => <HomeGroupRow key={g.id} group={g} starred />)}
+                </ul>
+                {starredGroups.length > SIDE_LIST_CAP && (
+                  <div className="border-b border-line px-[18px] pb-2">
+                    <SideListToggle total={starredGroups.length} expanded={showAllGroups} onToggle={() => setShowAllGroups((v) => !v)} controls="home-groups-list" headingId="home-groups-starred" />
+                  </div>
+                )}
+              </>
+            )}
+            <div className="px-[18px] pt-3 pb-1"><SectionLabel id="home-groups-recent">Recent</SectionLabel></div>
+            <ul aria-labelledby="home-groups-recent" className="[&>li:last-child]:border-b-0">
+              {recentGroups.map((g) => <HomeGroupRow key={g.id} group={g} />)}
+            </ul>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-[18px] py-2">
+              <span className="text-xs text-fg-secondary">{groups.length} {groups.length === 1 ? "group" : "groups"} you can see</span>
+              <Link to="/groups" className="inline-flex min-h-11 items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">
+                Browse all groups
+                <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </Link>
+            </div>
           </>
         )}
       </section>

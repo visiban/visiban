@@ -46,7 +46,9 @@ List all groups accessible to the current user: groups they belong to, their sub
       "shared_labels": [],
       "is_starred": false,
       "navigation_only": true,
-      "can_place_boards": false
+      "can_place_boards": false,
+      "current_user_role": null,
+      "current_user_role_source": null
     }
   ]
 }
@@ -99,6 +101,8 @@ Get group details.
 | `navigation_only` | boolean | *(1.2+)* `true` when the requesting user has no access to this group itself and it is returned only so navigation (tree, breadcrumbs) keeps working; its fields are withheld. See [Ancestor groups](#ancestor-groups-navigation-only). |
 | `can_place_boards` | boolean | *(1.2+)* `true` when the requesting user may place a board in this group — create one through [`POST /groups/{id}/boards/`](#post-apiv1groupsidboards), move one in with `POST /boards/{id}/move-group/`, or import one into it. See [Board placement](#board-placement-can_place_boards). |
 | `managed_by` | string\|null | *(1.3+, #3036)* Read-only, display only. Plain-text label (at most 64 characters) of the directory that manages this group, supplied by an installed extension that keeps groups in sync with it (for example `"Okta"`); `null` when nothing manages it, which is always the case without such an extension. Render it as plain text. `null` for [navigation-only](#ancestor-groups-navigation-only) groups. Returned on every group payload (list, retrieve, `/subgroups/`, create, update, `board-defaults`, `transfer-ownership`, the invite join response and the `group.created` / `group.updated` events). |
+| `current_user_role` | string\|null | *(1.3+)* Read-only, display only. The requesting user's role from the nearest membership in this group or one of its ancestors (within the capped walk), which boards in the group inherit: `"admin"`, `"member"`, `"collaborator"`, `"viewer"`, or `"site_admin"` for a user with access to all content. `null` with no membership and always `null` on a navigation-only group. It is the nearest role, not admin eligibility: use `can_place_boards` to decide whether the user may administer the group. See [Current user role](#current-user-role-current_user_role). |
+| `current_user_role_source` | object\|null | *(1.3+)* Read-only. `{ "id", "name" }` of the ancestor group holding the membership behind `current_user_role`. `null` when that membership is on this group, for `site_admin`, when there is no membership, and on a navigation-only group. |
 | `health_status` | string\|null | *(1.3+)* The group's own health status: `"on_track"`, `"at_risk"` or `"off_track"`, or `null` to inherit from the nearest ancestor group that sets one (default: `null`). Writable by a group admin; any other value returns `400 Bad Request`. See [Health Status](../features/health-status.md). |
 | `effective_health_status` | string\|null | *(1.3+)* Read-only. `health_status` when set, otherwise the `health_status` of the nearest ancestor that sets one (at most six groups up), otherwise `null`. Computed on every read: a change to a group applies at once to every subgroup and board below it that does not set its own value. |
 | `health_status_source` | object\|null | *(1.3+)* Read-only. `{ "id", "name", "changed_at", "changed_by", "note" }` of the ancestor group that supplies `effective_health_status`; `null` when `health_status` is set on this group or nothing applies. `changed_at` (#2242) is when that group's own status was last set, or `null`. `changed_by` and `note` (#2250) are always `null` on group payloads: the setter and note of an inherited status are sent only on a single-board read, see [`health_status_source` on boards](boards.md#get-apiv1boardsid). |
@@ -124,6 +128,22 @@ Placing a board in a group requires the group admin role on that group or on one
 ```
 
 (Other fields omitted.) The value describes the requesting user, so it is REST-only: `group.*` WebSocket event payloads do not carry `can_place_boards`, because one frame goes to every subscriber of the group. Re-read it over REST when a group event arrives.
+
+#### Current user role (`current_user_role`)
+
+> **Added in 1.3**
+
+`current_user_role` tells a client which role the requesting user holds in a group, so a groups browser can show an access badge without a request per row. It is the role of the nearest membership in the group or its ancestors (within the capped walk); boards in the group inherit it. `current_user_role_source` names the ancestor group when the membership is inherited. Both are returned on every REST response that carries a group object (list, retrieve, `/subgroups/`, `/subgroups/paged/`, create, update, `board-defaults`, `transfer-ownership`, and the invite join response), and both are `null` on a navigation-only group. For example, a member of `Engineering` reading its subgroup `Platform`:
+
+```json
+{ "id": 2, "name": "Platform", "parent": 1, "navigation_only": false,
+  "current_user_role": "member",
+  "current_user_role_source": { "id": 1, "name": "Engineering" } }
+```
+
+(Other fields omitted.) The value describes the requesting user, so it is REST-only: `group.*` WebSocket event payloads do not carry either field. Re-read them over REST when a group event arrives. They are for display only; the server enforces access itself.
+
+`current_user_role` is the *nearest* role, which is not the same as admin rights. A user who is an admin of `Engineering` and a viewer directly on `Platform` reads `"viewer"` on `Platform`, while `can_place_boards` there is still `true`, because group admin rights are checked against every group up the chain. Decide what to offer from `can_place_boards`, and use `current_user_role` only to label where access comes from.
 
 #### Ancestor groups (navigation-only)
 

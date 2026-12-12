@@ -222,6 +222,21 @@ describe('GroupDetail', () => {
     expect(document.querySelector('[role="status"]')).not.toBeNull()
   })
 
+  it("records the visit in Home's recent groups once the group loads, and not on a failed load (#3029)", async () => {
+    localStorage.removeItem(`user:prefs:recent-groups:${fakeUser.id}`)
+    mockGetGroup.mockRejectedValueOnce(new Error('fail'))
+    mockGetGroupMembers.mockResolvedValue([])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    const failed = renderGroupDetail()
+    expect(await screen.findByText('Failed to load group')).toBeInTheDocument()
+    expect(localStorage.getItem(`user:prefs:recent-groups:${fakeUser.id}`)).toBeNull()
+    failed.unmount()
+    mockGetGroup.mockResolvedValue(fakeGroup)
+    renderGroupDetail()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(`user:prefs:recent-groups:${fakeUser.id}`) ?? '[]')).toEqual([fakeGroup.id]))
+  })
+
   it('shows error on failure', async () => {
     mockGetGroup.mockRejectedValue(new Error('fail'))
     mockGetGroupMembers.mockRejectedValue(new Error('fail'))

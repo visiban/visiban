@@ -26,7 +26,9 @@ export function useNavbarSearchLabel(boardsOnly = false): NavbarSearchLabel {
   if (!boardsOnly && matchPath("/boards/:id", pathname)) {
     return { placeholder: "Search cards, people, labels, fields", ariaLabel: `Search cards, people, labels, fields, ${chip}`, title: `Search cards (${mod})` };
   }
-  // Off a board the palette searches only boards and actions (#2473), so the
-  // copy never promises cards or people there.
-  return { placeholder: "Jump to a board or action", ariaLabel: `Jump to a board or action, ${chip}`, title: `Jump to a board or action (${mod})` };
+  // Off a board the palette searches boards, groups (#3029) and actions
+  // (#2473), so the copy never promises cards or people there. "Search boards
+  // and groups" is the approved Groups design's header copy (owner decision
+  // 2026-12-12).
+  return { placeholder: "Search boards and groups", ariaLabel: `Search boards and groups, ${chip}`, title: `Search boards and groups (${mod})` };
 }

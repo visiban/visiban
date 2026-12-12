@@ -18,7 +18,7 @@ vi.mock('../api/boards', () => ({
   // The import modal fetches the sample list on open (#1452); empty = gallery unavailable.
   listSampleBoards: vi.fn().mockResolvedValue([]),
   getSampleBoardFile: vi.fn(),
-  listGroups: vi.fn().mockResolvedValue([]),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   moveBoardToGroup: vi.fn(),
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
@@ -64,7 +64,7 @@ vi.mock('../api/boards', () => ({
 }))
 
 vi.mock('../api/groups', () => ({
-  listGroups: vi.fn().mockResolvedValue([]),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   createGroup: vi.fn(),
 }))
 
@@ -72,13 +72,13 @@ vi.mock('../api/auth', () => ({
   changePassword: vi.fn(),
 }))
 
-import { createGroup, listGroups } from '../api/groups'
+import { createGroup, listAllGroups } from '../api/groups'
 import { changePassword } from '../api/auth'
 import { createColumn, updateColumn, moveBoardToGroup, createSwimlane } from '../api/boards'
 
 const mockCreateGroup = createGroup as ReturnType<typeof vi.fn>
 const mockChangePassword = changePassword as ReturnType<typeof vi.fn>
-const mockListGroups = listGroups as ReturnType<typeof vi.fn>
+const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
 const mockCreateColumn = createColumn as ReturnType<typeof vi.fn>
 const mockUpdateColumn = updateColumn as ReturnType<typeof vi.fn>
 const mockMoveBoardToGroup = moveBoardToGroup as ReturnType<typeof vi.fn>
@@ -342,10 +342,10 @@ describe('MoveBoardModal', () => {
     expect(screen.getByText('Move')).not.toBeDisabled()
   })
 
-  // #1373 — the listGroups() call used to be a floating promise: a rejection
+  // #1373 — the listAllGroups() call used to be a floating promise: a rejection
   // left `groups` empty and `loading` false, rendering the same "No groups
   // available" message as a board with genuinely zero groups.
-  it('shows a load error distinct from the empty state when listGroups fails', async () => {
+  it('shows a load error distinct from the empty state when listAllGroups fails', async () => {
     mockListGroups.mockRejectedValueOnce(new Error('network error'))
     render(<MoveBoardModal board={fakeBoard} onMoved={vi.fn()} onClose={vi.fn()} />)
     expect(await screen.findByText('Could not load groups. Please try again.')).toBeInTheDocument()

@@ -37,7 +37,7 @@ interface ShortcutSection {
 const globalShortcutSection = (): ShortcutSection => ({
   heading: "Everywhere",
   rows: [
-    { key: formatShortcut({ mod: true, key: "K" }), description: "Jump to a board or action" },
+    { key: formatShortcut({ mod: true, key: "K" }), description: "Search boards and groups" },
     { key: "[", description: "Open or close the navigation drawer" },
     { key: "G U", sequence: ["G", "U"], description: "Open the account menu" },
     { key: "?", description: "Show this help" },
@@ -176,6 +176,20 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       rows: [
         { key: "→ / ←", description: "Show a card result's actions / go back" },
         { key: modEnter, description: "Open a board result in a new tab" },
+      ],
+    },
+    {
+      // #3029: the Groups page (/groups).
+      heading: "Groups page",
+      rows: [
+        { key: "/", description: "Search groups" },
+        { key: "↑ ↓", description: "Move between groups" },
+        { key: "→ ←", description: "Expand or collapse a group, or go to its first subgroup or its parent" },
+        { key: "Home / End", description: "First or last group" },
+        { key: "Enter", description: "Open the selected group" },
+        { key: "S", description: "Star or unstar the selected group" },
+        { key: "N", description: "Start a subgroup under the selected group" },
+        { key: "Esc", description: "In the search box, clear the search" },
       ],
     },
   ];

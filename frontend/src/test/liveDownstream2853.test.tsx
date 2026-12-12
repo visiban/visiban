@@ -15,7 +15,7 @@ vi.mock('../api/boards', () => ({
   listStarredBoards: vi.fn(() => Promise.resolve([])),
   listBoardFlows: () => mockListBoardFlows(),
 }))
-vi.mock('../api/groups', () => ({ listGroups: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/groups', () => ({ listAllGroups: vi.fn(() => Promise.resolve([])) }))
 
 const board = (id: number, name: string, group: number | null) =>
   ({ id, name, group, effective_health_status: null }) as unknown as Board

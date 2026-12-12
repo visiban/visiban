@@ -158,13 +158,13 @@ describe("GlobalCommandPalette — off-board mode (no BoardProvider)", () => {
   it("shows the boards-and-actions placeholder on the Dashboard", () => {
     renderOffBoard("/");
     fireEvent.keyDown(document, { key: "k", metaKey: true });
-    expect(screen.getByPlaceholderText('Jump to a board or action')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search boards and groups')).toBeInTheDocument();
   });
 
   it("shows the same boards-and-actions placeholder on Settings/Admin", () => {
     renderOffBoard("/settings");
     fireEvent.keyDown(document, { key: "k", metaKey: true });
-    expect(screen.getByPlaceholderText('Jump to a board or action')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search boards and groups')).toBeInTheDocument();
   });
 
   it("lists boards (fetched via listBoards) in the results", async () => {

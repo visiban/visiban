@@ -214,7 +214,7 @@ test.describe('Marketing snapshots', () => {
 
   test('01 — Dashboard', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Groups' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('heading', { name: 'Your groups' })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByText('Partner Launch Tracker').first()).toBeVisible()
     await shoot(page, '01-dashboard')
   })

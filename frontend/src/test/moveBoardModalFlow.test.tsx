@@ -3,10 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import MoveBoardModal from '../components/Board/MoveBoardModal'
-import { listGroups } from '../api/groups'
+import { listAllGroups } from '../api/groups'
 import { moveBoardToGroup } from '../api/boards'
 
-vi.mock('../api/groups', () => ({ listGroups: vi.fn() }))
+vi.mock('../api/groups', () => ({ listAllGroups: vi.fn() }))
 vi.mock('../api/boards', () => ({ moveBoardToGroup: vi.fn() }))
 
 // #1900 — MoveBoardModal write flow, blocked rows, keyboard and failure copy.
@@ -23,7 +23,7 @@ function setup(group: number | null = null) {
 
 describe('MoveBoardModal flow', () => {
   beforeEach(() => {
-    vi.mocked(listGroups).mockReset().mockResolvedValue([g(1, 'Eng', null), g(2, 'Locked', null, false), g(3, 'Platform', 1)])
+    vi.mocked(listAllGroups).mockReset().mockResolvedValue([g(1, 'Eng', null), g(2, 'Locked', null, false), g(3, 'Platform', 1)])
     vi.mocked(moveBoardToGroup).mockReset()
   })
 
@@ -60,14 +60,14 @@ describe('MoveBoardModal flow', () => {
   })
 
   it('the board\'s current group reads "Current group" and a blocked parent opens onto a placeable child', async () => {
-    vi.mocked(listGroups).mockResolvedValue([g(1, 'Eng', null, false), g(3, 'Platform', 1)])
+    vi.mocked(listAllGroups).mockResolvedValue([g(1, 'Eng', null, false), g(3, 'Platform', 1)])
     setup(1)
     expect(await screen.findByText('Current group')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Platform/ })).toBeInTheDocument()
   })
 
   it('expands and collapses a parent group', async () => {
-    vi.mocked(listGroups).mockResolvedValue([g(1, 'Eng', null, false), g(3, 'Platform', 1, false)])
+    vi.mocked(listAllGroups).mockResolvedValue([g(1, 'Eng', null, false), g(3, 'Platform', 1, false)])
     const user = userEvent.setup()
     setup()
     await user.click(await screen.findByRole('button', { name: 'Expand Eng' }))
@@ -116,13 +116,13 @@ describe('MoveBoardModal flow', () => {
   })
 
   it('shows a load error when groups cannot be fetched', async () => {
-    vi.mocked(listGroups).mockRejectedValue(new Error('down'))
+    vi.mocked(listAllGroups).mockRejectedValue(new Error('down'))
     setup()
     expect(await screen.findByText('Could not load groups. Please try again.')).toBeInTheDocument()
   })
 
   it('shows an empty note when there are no groups', async () => {
-    vi.mocked(listGroups).mockResolvedValue([])
+    vi.mocked(listAllGroups).mockResolvedValue([])
     setup()
     expect(await screen.findByText('No groups available.')).toBeInTheDocument()
   })

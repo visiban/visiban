@@ -1287,7 +1287,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   }],
   ['Create group (created phase)', /created$/, {
     start: '/',
-    setup: async (page) => { await page.route('**/api/v1/groups/', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { ...GROUP_2407, id: 8, name: 'Ops' } }) : r.fallback()) },
+    setup: async (page) => { await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { ...GROUP_2407, id: 8, name: 'Ops' } }) : r.fallback()) },
   }, async (page) => {
     await page.getByRole('button', { name: 'Create a group' }).dispatchEvent('click')
     await page.getByPlaceholder('e.g. Engineering').fill('Ops')

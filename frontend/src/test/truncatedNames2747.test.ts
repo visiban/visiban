@@ -122,7 +122,7 @@ const WRAPPED: Record<string, string[]> = {
   // Untitled clips found by the #2883 audit: names that now wrap in lists, menus and cards.
   'components/Layout/BoardSwitcher.tsx': ['{o.name}'],
   'components/Layout/NavDrawer.tsx': ['{b.name}', '{d.name}', '{node.group.name}'],
-  'pages/Dashboard.tsx': ['{b.name}', '{g.name}', '{a.name}', '{group}'],
+  'pages/Dashboard.tsx': ['{b.name}', '{group.name}', '{a.name}', '{group}'],
   'components/Board/FilterPanel.tsx': ['{hl(h.name, nameNeedle)}', '{t.value}'],
   'components/Board/DimensionMatrixView.tsx': ['{def.name}', '{entry}', '{row.title}'],
   'components/Board/MovementHistoryView.tsx': ['{movement.card_title}'],
