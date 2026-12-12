@@ -1574,7 +1574,8 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.queryByText('Discard your unsaved stale threshold changes?')).not.toBeInTheDocument()
     expect(document.body).not.toHaveFocus()
-    expect(screen.getByRole('tab', { name: /^Rules & limits/ })).toHaveFocus()
+    // Escape came from the keyboard with the prompt opened by Escape: focus lands on the modal's Close button (#1367).
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
   })
 
   it('closes without asking when the threshold draft is unchanged (#3056)', async () => {
