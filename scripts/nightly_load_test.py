@@ -40,6 +40,7 @@ cursor page, as a one-board user (#1805).
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
   - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
+  - share_link_board        GET  /api/share/{token}/  with no credentials  (#3054, 500 cards, each in an open column with movement history)
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
@@ -514,6 +515,10 @@ _CHILDREN_VIEW_SCENARIOS = ("children_view",)
 # #2858: the computed-values results read, on its own 5,000-card board with the maximum 8 definitions.
 # #2664: and the Summary tab's read of the same board's Summary widgets.
 _COMPUTED_VALUES_SCENARIOS = ("computed_values_results", "computed_values_summary_results")
+# #3054: the public share-link read of a 500-card board whose every card has movement history, so the
+# per-card column-entry clock (#2917) is on the path. Needs SHARE_BOARD_CACHE_TTL_SECONDS=0 on the server.
+_SHARE_LINK_SCENARIOS = ("share_link_board",)
+SHARE_LINK_MIN_CARDS = 500
 # ComputedValueDefinition.MAX_PER_BOARD; the fixture check refuses a board with fewer.
 COMPUTED_VALUES_DEFINITIONS = 8
 # The fixture's Summary widgets (#2664): one per grouping.
@@ -567,7 +572,7 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
-    + _COMPUTED_VALUES_SCENARIOS
+    + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
 )
 
 
@@ -786,6 +791,30 @@ def _check_computed_values_fixture(definitions):
             f"The computed-values board has {found}, not {COMPUTED_VALUES_DEFINITIONS} and "
             f"{COMPUTED_VALUES_SUMMARY_WIDGETS}. Seed with "
             "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
+        )
+
+
+def _share_link_endpoints(base_url, token):
+    """The scenario measured on the share-link board (#3054), name -> URL.
+
+    The real public endpoint: unversioned, no credentials, the token is the whole credential. The
+    token comes from ``POST boards/{id}/share/`` at run time, never from the fixture or this file.
+    """
+    return {"share_link_board": f"{base_url}/api/share/{token}/"}
+
+
+def _check_share_link_fixture(body, minimum=SHARE_LINK_MIN_CARDS):
+    """Raise unless the public share body carries at least *minimum* cards (#3054).
+
+    A short board would time a cheaper read than the budget was set against, and an error body
+    has no ``cards`` at all.
+    """
+    cards = body.get("cards") if isinstance(body, dict) else None
+    if not isinstance(cards, list) or len(cards) < minimum:
+        found = len(cards) if isinstance(cards, list) else "no cards list"
+        raise RuntimeError(
+            f"The share-link board's public body has {found}, fewer than {minimum} cards. Seed with "
+            "`manage.py seed_demo_data --force --scale N --share-link-board` (#3054)."
         )
 
 
@@ -1351,6 +1380,19 @@ def _self_test():
         failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
     if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
         failures.append("the computed-values scenario must be measured as the analytics user")
+    # #3054: the share-link scenario reads the real public endpoint, is measured as the analytics
+    # user (who issues the token), and its fixture check refuses a short or error body.
+    if _share_link_endpoints("https://x", "tok") != {"share_link_board": "https://x/api/share/tok/"}:
+        failures.append("_share_link_endpoints must name the unversioned public /api/share/<token>/ read")
+    if set(_share_link_endpoints("https://x", "tok")) != set(_SHARE_LINK_SCENARIOS):
+        failures.append("_share_link_endpoints and _SHARE_LINK_SCENARIOS disagree")
+    if not set(_SHARE_LINK_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the share-link scenario must be measured as the analytics user")
+    for _body, _ok in (({"cards": [{}] * SHARE_LINK_MIN_CARDS}, True),
+                       ({"cards": [{}] * (SHARE_LINK_MIN_CARDS - 1)}, False),
+                       ({"detail": "Not found."}, False), ([], False)):
+        if bool(_raises(_check_share_link_fixture, _body)) == _ok:
+            failures.append(f"_check_share_link_fixture on {_body!r:.40} must {'pass' if _ok else 'raise'}")
     _summary = [{"placement": "summary"}] * COMPUTED_VALUES_SUMMARY_WIDGETS
     for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS + _summary, True),
                        ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1) + _summary, False),
@@ -1432,7 +1474,7 @@ def _self_test():
     if not _raises(_filter_ids, _fcards, {}):
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
-                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS):
+                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -3967,6 +4009,27 @@ def run(args):
         values_defs.raise_for_status()
         _check_computed_values_fixture(values_defs.json())
         fixture["computed_values_board_id"] = values_board["id"]
+        # #3054: issue a share link as the board's admin through the real endpoint, read it with no
+        # credentials, and revoke it after the timed requests. SHARE_BOARD_CACHE_TTL_SECONDS=0 is
+        # set on the CI job, so each request builds the body.
+        share_board = _find_board(analytics_session, base_url, args.share_link_board_name)
+        issued = analytics_session.post(f"{base_url}/api/v1/boards/{share_board['id']}/share/", json={}, timeout=30)
+        issued.raise_for_status()
+        share_token = issued.json().get("share_token")
+        if not share_token:
+            raise RuntimeError("POST boards/{id}/share/ returned no share_token (#3054).")
+        public_session = requests.Session()
+        try:
+            _share_urls = _share_link_endpoints(base_url, share_token)
+            first = public_session.get(next(iter(_share_urls.values())), timeout=60)
+            first.raise_for_status()
+            _check_share_link_fixture(first.json())
+            fixture["share_link_board_id"] = share_board["id"]
+            for name, url in _share_urls.items():
+                measure(name, lambda url=url: _time_requests(public_session, url, args.iterations, args.warmup),
+                        args.iterations, args.warmup)
+        finally:
+            analytics_session.delete(f"{base_url}/api/v1/boards/{share_board['id']}/share/", timeout=30)
         fixture["aged_board_id"] = aged_board["id"]
         fixture["aged_archived_cards"] = archived_count
         fixture["linked_board_id"] = linked_board["id"]
@@ -4099,6 +4162,7 @@ def main():
     parser.add_argument("--aged-board-name", default="Visiban Load Test Aged Board")
     parser.add_argument("--linked-board-name", default="Visiban Load Test Linked Board")
     parser.add_argument("--children-view-board-name", default="Visiban Load Test Children View Board")
+    parser.add_argument("--share-link-board-name", default="Visiban Load Test Share Link Board")
     parser.add_argument("--computed-values-board-name", default="Visiban Load Test Computed Values Board")
     parser.add_argument(
         "--min-aged-archived", type=int, default=1000,

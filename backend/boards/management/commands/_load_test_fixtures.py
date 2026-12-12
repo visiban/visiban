@@ -37,6 +37,7 @@ import datetime
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils import timezone
 
 from boards.models import (
     Board,
@@ -67,6 +68,9 @@ LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Chil
 #: ``COMPUTED_VALUES_SUMMARY_WIDGETS`` Summary widgets (#2664) that ``computed_values_summary_results``
 #: reads with ``?placement=summary``. Each scenario reads one placement, as the web app does.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
+LOAD_TEST_SHARE_LINK_BOARD_NAME = "Visiban Load Test Share Link Board"
+# #3054: the public share read of a 500-card board; every card sits in an open column and has movement history.
+SHARE_LINK_CARDS = 500
 COMPUTED_VALUES_CARDS = 5000
 COMPUTED_VALUES_LANES = 10
 #: #2664: one widget per grouping (column/sum, swimlane/count, dropdown field/average).
@@ -446,3 +450,49 @@ def seed_computed_values_board(owner, create_columns):
         for i, (name, aggregate, field, group_by, group_field) in enumerate(widgets)
     ])
     return board, len(specs) + len(widgets)
+
+
+def seed_share_link_board(owner, create_columns):
+    """Create the #3054 fixture: a 500-card board for the public share-link read.
+
+    The share payload computes the column-entry clock per card (``_annotate_column_entered_at``,
+    #2917), and that subquery only does work for a card with movement history that is not archived
+    and not in a done column. So every card here sits in an open column and has a creation movement
+    into the first open column plus, when it sits further along, a transition into its own column,
+    dated 1 to 10 days ago. No share token is seeded: the scenario issues it through the real
+    ``POST boards/{id}/share/`` as the owner, so no credential is committed. Owned by ``owner`` alone,
+    like the other fixtures. Returns ``(board, movement_count)``.
+    """
+    board = Board.objects.create(
+        name=LOAD_TEST_SHARE_LINK_BOARD_NAME,
+        description="Public share-link load-test fixture (#3054). Not for demos.",
+        owner=owner,
+        staleness_threshold_days=7,
+    )
+    BoardMembership.objects.create(board=board, user=owner, role=BoardMembership.Role.ADMIN)
+    open_columns = [c for c in create_columns(board) if not c.is_done]
+    lane = Swimlane.objects.create(board=board, name="Shared", position=0)
+    cards = Card.objects.bulk_create([
+        Card(board=board, column=open_columns[i % len(open_columns)], swimlane=lane,
+             title=f"Shared {i + 1}", position=i, created_by=owner)
+        for i in range(SHARE_LINK_CARDS)
+    ], batch_size=1000)
+    now = timezone.now()
+    first = open_columns[0]
+    moves, moved_at = [], []
+    for i, card in enumerate(cards):
+        common = dict(card=card, board=board, card_uid=card.uid, card_title=card.title, moved_by=owner,
+                      movement_type=CardMovement.MovementType.MOVE)
+        moves.append(CardMovement(to_column=first, to_column_name=first.name, to_column_uid=first.uid, **common))
+        moved_at.append(now - datetime.timedelta(days=30))
+        if card.column_id != first.pk:
+            col = card.column
+            moves.append(CardMovement(from_column=first, from_column_name=first.name, from_column_uid=first.uid,
+                                      to_column=col, to_column_name=col.name, to_column_uid=col.uid, **common))
+            moved_at.append(now - datetime.timedelta(days=i % 10 + 1))
+    CardMovement.objects.bulk_create(moves, batch_size=_BULK_BATCH)
+    # moved_at is auto_now_add, so the insert stamped "now"; write the dated value back.
+    for mv, when in zip(moves, moved_at):
+        mv.moved_at = when
+    CardMovement.objects.bulk_update(moves, ["moved_at"], batch_size=_BULK_BATCH)
+    return board, len(moves)

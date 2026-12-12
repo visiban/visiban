@@ -55,12 +55,13 @@ python manage.py seed_demo_data --wipe --force --seed 42
 | `--aged-generations N` | `0` | Adds a separate board with N archived generations |
 | `--linked-boards` | off | Adds the card-parent-link fixture |
 | `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions (#2858) |
+| `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card (#3054) |
 | `--export` | | Retired: the command refuses to run |
 
 **Yes, but:**
 
 - **`--reset-database`** needs both `--demo-site` and `--force`.
-- **`--extra-boards`, `--aged-generations`, `--linked-boards` and `--computed-values-board`** require `--scale` above 1.
+- **`--extra-boards`, `--aged-generations`, `--linked-boards`, `--computed-values-board` and `--share-link-board`** require `--scale` above 1.
 - **`--export`:** the sample files come from `backend/boards/seed_data/generate_seed_data.py`.
 
 !!! info "Large fixture for load testing"
