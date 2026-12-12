@@ -156,8 +156,80 @@ for (const width of [640, 767]) {
   })
 }
 
+test.describe('breadcrumb trail at 640px with a coarse pointer', () => {
+  test.use({ viewport: { width: 640, height: 900 }, hasTouch: true, isMobile: true })
+
+  test('a long group and board name never overlap the Home crumb or other header controls', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page, {
+      ...BOARD_FULL,
+      name: 'Sales Pipeline Q4 Roadmap Enterprise Accounts',
+      group: 7,
+      group_name: 'Platform Engineering and Customer Operations',
+    } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const banner = page.getByRole('banner')
+    await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
+    const controls = banner.locator('a:visible, button:visible')
+    const n = await controls.count()
+    const boxes: { name: string; b: { x: number; y: number; width: number; height: number } }[] = []
+    for (let i = 0; i < n; i++) {
+      const c = controls.nth(i)
+      const b = await c.boundingBox()
+      if (b && b.width > 0) boxes.push({ name: (await c.getAttribute('aria-label')) ?? (await c.innerText()).trim(), b })
+    }
+    expect(boxes.length).toBeGreaterThan(4)
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i].b
+        const c = boxes[j].b
+        const overlapX = Math.min(a.x + a.width, c.x + c.width) - Math.max(a.x, c.x)
+        const overlapY = Math.min(a.y + a.height, c.y + c.height) - Math.max(a.y, c.y)
+        expect.soft(overlapX > 0.5 && overlapY > 0.5, `${boxes[i].name} overlaps ${boxes[j].name}`).toBe(false)
+      }
+    }
+  })
+})
+
 test.describe('fine pointer at 1280px', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
+
+
+  test('keeps the desktop sizes on the board header, switcher, palette and drawer', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD_FULL, group: 7, group_name: 'Platform' } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const banner = page.getByRole('banner')
+    await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
+    // Exact to 0.5px. Text-sized widths (star, health, board name, Home) vary with the font, so
+    // those are pinned by height only.
+    const expectSize = async (name: string, locator: Locator, width: number | null, height: number) => {
+      await expect(locator, name).toBeVisible()
+      const b = await box(locator)
+      if (width !== null) expect.soft(Math.abs(b.width - width), `${name} width ${b.width}`).toBeLessThanOrEqual(0.5)
+      expect.soft(Math.abs(b.height - height), `${name} height ${b.height}`).toBeLessThanOrEqual(0.5)
+    }
+    await expectSize('rename', banner.getByRole('button', { name: 'Rename board' }), 28, 28)
+    await expectSize('star', banner.getByRole('button', { name: /^(Star|Unstar) board/ }), null, 20)
+    await expectSize('health', banner.getByRole('button', { name: /^Health status/ }), null, 24)
+    await expectSize('boardName', banner.getByRole('button', { name: /switch board$/ }), null, 36)
+    await expectSize('home crumb', banner.getByRole('link', { name: 'Home' }), null, 20)
+    await expectSize('menu', banner.getByRole('button', { name: 'Open navigation' }), 62, 36)
+
+    await banner.getByRole('button', { name: /switch board$/ }).click()
+    await expectSize('switcher option', page.getByRole('option').first(), 350, 36)
+    await page.keyboard.press('Escape')
+
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('visiban:open-palette')))
+    await expect(page.getByRole('listbox', { name: 'Results' })).toBeVisible()
+    await expectSize('palette search', page.getByRole('dialog', { name: /./ }).last().getByRole('combobox'), null, 20)
+    await expectSize('palette row', page.getByRole('listbox', { name: 'Results' }).getByRole('option').first(), 478, 34)
+    await page.keyboard.press('Escape')
+
+    await banner.getByRole('button', { name: 'Open navigation' }).click()
+    await expectSize('drawer row', page.getByRole('dialog', { name: /navigation/i }).getByRole('link').first(), 283, 36)
+    await expectSize('close drawer', page.getByRole('button', { name: 'Close navigation' }), 36, 36)
+  })
 
   test('keeps the desktop sizes', async ({ page }) => {
     await routeHome(page)
