@@ -1204,14 +1204,14 @@ describe('f_join reload keeps the stored filters (#1309)', () => {
     const b = boardWithFields()
     store(b, 'or')
     const f = await open(b, '')
-    expect(Object.keys(f.customFields)).toEqual(['2', '3'])
+    expect(Object.keys(f.customFields as object)).toEqual(['2', '3'])
     expect(f.cardJoin).toBe('or')
   })
   it('a lone ?f_join=or keeps the stored custom-field filters and sets Or', async () => {
     const b = boardWithFields()
     store(b, 'and')
     const f = await open(b, '?f_join=or')
-    expect(Object.keys(f.customFields)).toEqual(['2', '3'])
+    expect(Object.keys(f.customFields as object)).toEqual(['2', '3'])
     expect(f.cardJoin).toBe('or')
   })
   it('another f_* param keeps URL-wins and still applies Or from f_join', async () => {
