@@ -269,7 +269,7 @@ A row whose `from_status` equals `to_status` is a reconfirm. A `null` status mea
 | `from_role`, `to_role` | string / null | Role before and after (`group.role_changed`); otherwise `null`. |
 | `groups_moved`, `boards_moved` | integer / null | Counts carried along by a move. |
 | `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move. |
-| `cards_affected` | integer / null | Cards affected by a move. |
+| `cards_affected` | integer / null | Cards affected by a move, or, on a row created by an undo (`undoes` set), cards the undo restored to their previous assignee. |
 | `card_assignment` | string / null | How card assignments were handled for a move. |
 | `undoes` | integer / null | For a row created by an undo, the id of the move it reverted; otherwise `null`. |
 | `undone_at` | string / null | When this move was undone, or `null`. |

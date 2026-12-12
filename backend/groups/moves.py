@@ -241,13 +241,17 @@ def _restore_unassigned_cards(entry, actor):
     restored = 0
     for row in rows:
         board = boards.get(row.card.board_id)
-        if board is None or snapshot.reason(board.pk, row.previous_assignee_id) is not None:
+        if board is None:
             continue
         try:
             locked = card_services.lock_card_for_write(row.card_id)
         except CardServiceError:
             continue
         if locked.assignee_id is not None or locked.archived_at is not None or locked.board_id != board.pk:
+            continue
+        # Checked under the card lock (after the board locks), so the doc'd
+        # lock order holds and the assignee check is not stale at the write.
+        if snapshot.reason(board.pk, row.previous_assignee_id) is not None:
             continue
         card = locked
         previous_assignee_id = row.previous_assignee_id

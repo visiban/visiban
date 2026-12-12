@@ -30,8 +30,9 @@ function countsLine(e: GroupHistoryEntry): string | null {
   if (e.access_lost !== null || e.access_gained !== null || e.access_changed !== null) {
     parts.push(`Access: ${e.access_lost ?? 0} lost, ${e.access_gained ?? 0} gained, ${e.access_changed ?? 0} changed role`);
   }
-  if (e.cards_affected !== null) {
-    parts.push(e.card_assignment === "unassign"
+  if (e.cards_affected !== null && (e.undoes === null || e.cards_affected > 0)) {
+    if (e.undoes !== null) parts.push(`Cards: ${e.cards_affected} restored`);
+    else parts.push(e.card_assignment === "unassign"
       ? `Cards: ${e.cards_affected} unassigned`
       : `Cards: ${e.cards_affected} flagged for reassignment`);
   }

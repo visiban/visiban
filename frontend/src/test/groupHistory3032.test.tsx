@@ -108,6 +108,19 @@ describe("GroupHistoryTab", () => {
     expect(screen.getByText("Boards: 5 moved")).toBeInTheDocument();
   });
 
+  it("words an undo row's count as restored, and omits it at zero", async () => {
+    const undoRow = (n: number) => entry({ undoes: 4, undo_deadline: null, card_assignment: null, access_lost: null, access_gained: null, access_changed: null, cards_affected: n });
+    api.getGroupHistory.mockResolvedValue({ results: [undoRow(2)], has_more: false });
+    const { unmount } = render(<GroupHistoryTab groupId={7} />);
+    expect(await screen.findByText("Cards: 2 restored")).toBeInTheDocument();
+    expect(screen.queryByText(/flagged for reassignment/)).not.toBeInTheDocument();
+    unmount();
+    api.getGroupHistory.mockResolvedValue({ results: [undoRow(0)], has_more: false });
+    render(<GroupHistoryTab groupId={7} />);
+    await screen.findByText(/Undid|undid|moved/i);
+    expect(screen.queryByText(/Cards:/)).not.toBeInTheDocument();
+  });
+
   it("turns Undo into Move back… on the clock, without a reload", async () => {
     const onMoveBack = vi.fn();
     api.getGroupHistory.mockResolvedValue({ results: [entry({ undo_deadline: new Date(NOW + 1_000).toISOString() })], has_more: false });
