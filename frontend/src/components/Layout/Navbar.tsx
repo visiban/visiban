@@ -101,7 +101,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
       const url = n.action_type === "webhook_disabled"
         ? `/boards/${n.board_id}?settings=webhooks`
         : n.action_type === "needs_reassignment"
-          ? `/needs-reassignment?board=${n.board_id}`
+        ? `/needs-reassignment?board=${n.board_id}`
         : n.card_id
           // Only a mention recorded as coming from a comment opens the Comments and history tab (#2203).
           // A description mention, or one from before the source was recorded, stays on the

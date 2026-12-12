@@ -158,13 +158,15 @@ class Command(BaseCommand):
         if getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") == "mandatory" and recipients:
             from allauth.account.models import EmailAddress
 
-            verified = set(
-                EmailAddress.objects.filter(user_id__in=recipients, verified=True)
-                .values_list("user_id", "email")
-            )
+            # A set of (user id, lowercased address): one membership test per recipient.
+            verified = {
+                (v_uid, v_email.lower())
+                for v_uid, v_email in EmailAddress.objects.filter(
+                    user_id__in=recipients, verified=True
+                ).values_list("user_id", "email")
+            }
             recipients = {
-                uid: u for uid, u in recipients.items()
-                if any(v_uid == uid and v_email.lower() == u.email.lower() for v_uid, v_email in verified)
+                uid: u for uid, u in recipients.items() if (uid, u.email.lower()) in verified
             }
         if not recipients:
             return 0
