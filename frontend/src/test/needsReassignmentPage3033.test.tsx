@@ -142,6 +142,7 @@ describe('Needs reassignment page (#3033)', () => {
     expect(btn).toHaveAccessibleDescription('Select one or more cards first.')
     await user.click(btn)
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Select one or more cards first.', { selector: 'p' })).toBeInTheDocument()
   })
 
   it('selection across boards offers the people assignable on both, and a partial result keeps the skipped card selected with its reason', async () => {
@@ -176,6 +177,23 @@ describe('Needs reassignment page (#3033)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Assign 3 cards to…' })
     await within(dialog).findByRole('list', { name: 'People' })
     expect(within(dialog).queryByRole('button', { name: 'Unassign' })).toBeNull()
+  })
+
+  it('closing the picker without saving returns focus to its opener', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    const opener = await screen.findByRole('button', { name: 'Reassign Postmortem' })
+    await user.click(opener)
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('keeps the board chips (and All) when the filtered board has no cards left', async () => {
+    mockList.mockResolvedValue(page({ count: 0, results: [], boards: [] }))
+    renderAt('/needs-reassignment?board=7')
+    expect(await screen.findByRole('button', { name: 'All 0' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('select all toggles every row on the page', async () => {

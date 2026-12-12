@@ -92,6 +92,10 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   const [status, setStatus] = useState("");
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Set when a save closes the picker: the changed rows (and maybe the opener) unmount on
+  // the reload, so focus moves to the heading once it lands (and the dialog falls back to
+  // the heading if its opener is already gone at close).
+  const savedRef = useRef(false);
 
   useEffect(() => {
     const previous = document.title;
@@ -104,7 +108,16 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
     setLoading(true);
     setError(null);
     listNeedsReassignment({ board, group, page })
-      .then((d) => { if (live) setData(d); })
+      .then((d) => {
+        if (!live) return;
+        setData(d);
+        // After a save the dialog returned focus to its opener, which may be a row this
+        // reload removes: hand focus to the heading, a survivor, so it never drops to body.
+        if (savedRef.current) {
+          savedRef.current = false;
+          headingRef.current?.focus();
+        }
+      })
       .catch((e: unknown) => {
         if (!live) return;
         const code = axios.isAxiosError(e) ? e.response?.status : undefined;
@@ -153,8 +166,10 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.card.id));
   const someSelected = !allSelected && rows.some((r) => selected.has(r.card.id));
 
-  const openPicker = (target: Omit<PickerTarget, "returnFocus">, from: HTMLElement | null) =>
+  const openPicker = (target: Omit<PickerTarget, "returnFocus">, from: HTMLElement | null) => {
+    savedRef.current = false;
     setPicker({ ...target, returnFocus: from });
+  };
 
   const boardsOf = (subset: NeedsReassignmentRow[]) => [...new Set(subset.map((r) => r.board.id))];
 
@@ -171,9 +186,10 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
         ? `${verb} ${plural(done, "card", "cards")}.`
         : `${verb} ${done} of ${plural(results.length, "card", "cards")}. ${plural(failed.length, "card was", "cards were")} not changed; the reason is on each row.`,
     );
+    // The changed rows leave the list: the dialog restores focus to the heading, not the
+    // opener (which may be one of those rows).
+    savedRef.current = true;
     setPicker(null);
-    // The changed rows leave the list: focus moves to the heading before they unmount.
-    headingRef.current?.focus();
     setReload((n) => n + 1);
   }, []);
 
@@ -197,11 +213,14 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
       </Button>
       <Button
         variant="primary"
-        className="max-sm:flex-1"
+        className="max-sm:flex-1 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
         aria-disabled={selectedRows.length === 0 || undefined}
         aria-describedby={selectedRows.length === 0 ? noSelectionReasonId : undefined}
         onClick={(e) => {
-          if (selectedRows.length === 0) return;
+          if (selectedRows.length === 0) {
+            setStatus("Select one or more cards first.");
+            return;
+          }
           openPicker({
             title: `Reassign ${plural(selectedRows.length, "selected card", "selected cards")}`,
             cardIds: selectedRows.map((r) => r.card.id),
@@ -245,9 +264,9 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
             </span>
           </div>
 
-          <p role="status" aria-live="polite" className={status ? "text-sm text-fg-secondary" : "sr-only"}>{status}</p>
+          <p role="status" aria-live="polite" aria-atomic="true" title={status || undefined} className={status ? "text-sm text-fg-secondary line-clamp-2" : "sr-only"}>{status}</p>
 
-          {data && data.boards.length > 0 && (
+          {data && (data.boards.length > 0 || board !== null) && (
             <div role="group" aria-label="Filter by board" className="flex flex-wrap gap-2">
               <FilterPill label="All" count={total} selected={board === null} onClick={() => setFilter({ board: null })} />
               {data.boards.map((b) => (
@@ -320,10 +339,10 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
                         )}
                       </span>
                       <span role="cell" className="min-w-0 break-words text-fg-secondary lg:text-fg">
-                        <span className="lg:sr-only text-fg-tertiary">Board: </span>{r.board.name}
+                        <span className="lg:hidden text-fg-tertiary">Board: </span>{r.board.name}
                       </span>
                       <span role="cell" className="min-w-0 flex flex-wrap items-center gap-2">
-                        <span className="lg:sr-only text-fg-tertiary">Was assigned to</span>
+                        <span className="lg:hidden text-fg-tertiary">Was assigned to</span>
                         <Avatar user={r.assignee} size="sm" />
                         <span className="min-w-0 break-words">{memberName(r.assignee)}</span>
                         <ReasonChip reason={r.reason} />
@@ -359,7 +378,14 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
           )}
         </div>
       </main>
-      {picker && <AssigneePickerDialog target={picker} onClose={() => setPicker(null)} onPick={(id) => apply(picker, id)} />}
+      {picker && (
+        <AssigneePickerDialog
+          target={picker}
+          restoreFocusTo={() => (savedRef.current ? headingRef.current : picker.returnFocus)}
+          onClose={() => setPicker(null)}
+          onPick={(id) => apply(picker, id)}
+        />
+      )}
     </div>
   );
 }
@@ -369,8 +395,10 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
  * board's roster (`/boards/:id/full/` `members`, filtered with `isAssignableMember`, which
  * mirrors the server's `_get_assignable_member_ids`, #1905). The server re-checks each card.
  */
-export function AssigneePickerDialog({ target, onClose, onPick }: {
+export function AssigneePickerDialog({ target, restoreFocusTo, onClose, onPick }: {
   target: PickerTarget;
+  /** Where focus goes on close: the opener, or the heading after a save removed rows. */
+  restoreFocusTo: () => HTMLElement | null;
   onClose: () => void;
   onPick: (assigneeId: number | null) => Promise<void>;
 }) {
@@ -416,7 +444,7 @@ export function AssigneePickerDialog({ target, onClose, onPick }: {
       title={target.title}
       subtitle={target.boardIds.length > 1 ? "Only people who can be assigned on every one of these boards are listed." : undefined}
       maxWidth="max-w-md"
-      restoreFocusTo={target.returnFocus}
+      restoreFocusTo={restoreFocusTo}
     >
       {loadError ? (
         <p role="alert" className="text-sm text-danger">Couldn&apos;t load the people on this board. Close and try again.</p>
@@ -438,7 +466,7 @@ export function AssigneePickerDialog({ target, onClose, onPick }: {
                   type="button"
                   disabled={busy}
                   onClick={() => void pick(p.id)}
-                  className="w-full flex items-center gap-2 rounded px-2 py-1.5 min-h-10 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
+                  className="w-full flex items-center gap-2 rounded px-2 py-1.5 min-h-11 text-left text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-60"
                 >
                   <Avatar user={p} size="sm" />
                   <span className="min-w-0 break-words">{memberName(p)}</span>
