@@ -395,7 +395,7 @@ This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{
 | `slug` | Stable identifier (used by integrations) — snake_case, e.g. `sales_pipeline`, `simple_kanban` |
 | `lane_label` | Label for the "first swimlane" step in board creation (e.g. "Account", "Project") |
 | `lane_placeholder` | Placeholder text shown in the swimlane name input |
-| `columns_json` | Native JSON array of column objects that will be created: `{name, color, position}`, plus `is_done: true` on a template's terminal column(s) (e.g. "Done", "Closed Won") — omitted (not `false`) on every other column. Since 1.3 a column may also carry a [`policy`](#column-policy-since-13), applied to the new column; a malformed one is dropped rather than failing board creation. Since 1.3 (#2913) a column may also carry `staleness_threshold_days` and `never_stale`, with the [column rules](#column-staleness-since-13); an invalid value falls back to the default (board threshold, `false`). |
+| `columns_json` | Native JSON array of column objects that will be created: `{name, color, position}`, plus `is_done: true` on a template's terminal column(s) (e.g. "Done", "Closed Won") — omitted (not `false`) on every other column. Since 1.3 a column may also carry a [`policy`](#column-policy-since-13), applied to the new column; a malformed one is dropped rather than failing board creation. Since 1.3 (#2913) a column may also carry `staleness_threshold_days` and `never_stale`, with the [column rules](#column-staleness-since-13); an invalid value falls back to the default (board threshold, `false`). Since 1.3 (#1102, #1921) a column may also carry `sub_columns` and `tracks`, lists of names; each track becomes a [dimension](../features/dimension-fields.md#dimension-fields-13) dropdown field, shared by name across columns. A template creates no cards, so it carries no card content such as [dimension plans](cards.md#dimension-plans-since-13) (#2715, proposed; see [Technology Decisions](../architecture/decisions.md#dimension-plans-templates-csv)). |
 
 Available templates: **Sales Pipeline**, **Customer Support**, **Customer Success**, **Simple Kanban**, **Product Roadmap**, **Project Delivery**, **Content Production**, **Hiring & Recruiting**, **Legal & Compliance**, **Infrastructure & DevOps**, **Blank Board**.
 
@@ -1380,6 +1380,8 @@ Since 1.2, one column is **appended** per [custom field](#custom-fields-since-12
 
 Also since 1.2, one column is appended per [swimlane custom field](#swimlane-custom-fields-since-12), after the `Custom: ` block, headed `Swimlane Custom: <field name>`. A row field's value repeats on every card row of its swimlane, so the CSV stays one row per card. The distinct `Swimlane Custom: ` prefix (rather than reusing `Custom: `) is required: a card field and a row field may share a `name`, and a shared prefix would produce identical headers. A field with `is_admin_only: true` produces no column for an exporter below `admin`, so its existence is not disclosed (the rule `contact_email`/`notes` already follow in this export).
 
+A [dimension](../features/dimension-fields.md#dimension-fields-13)'s value is an ordinary `Custom: <field name>` column. Its [plan](cards.md#dimension-plans-since-13) (owner, next action, target date) has no column, by proposal pending owner sign-off (#2715; see [Technology Decisions](../architecture/decisions.md#dimension-plans-templates-csv)). The JSON export carries plans.
+
 ### `GET /api/v1/boards/{id}/export/?format=json`
 Export the board as JSON (`application/json`). Same permissions as the CSV variant: board membership and the `export_min_role` threshold. Owners and site admins always bypass.
 
@@ -1411,7 +1413,7 @@ Since 1.2 the payload also carries the board's `custom_fields` schema and each c
 
 Since 1.3 (#2651) each card also carries `custom_field_values_changed_at`, keyed the same way: when each value last changed, as an ISO 8601 timestamp or `null` when unknown. JSON import restores it with the value, so a moved board keeps each dimension's age in state; a missing, malformed or future time imports as `null`. A file without the key imports every value with `null`. CSV export and import do not carry it.
 
-Since 1.3 (#2704) each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. JSON import restores plans with the `cards` option, recorded as updated by the importer. The owner resolves like a card's `assignee` (only users the importer can already see); an owner that does not resolve imports as `null` (Unassigned). An entry naming no imported dimension field, or whose `next_action` is not a string of at most 200 characters, is dropped; a `target_date` that is not `YYYY-MM-DD` imports as `null`; an entry left empty is not stored. Each entry counts toward the 50,000-row limit. CSV export and import do not carry plans, and board templates carry none.
+Since 1.3 (#2704) each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. JSON import restores plans with the `cards` option, recorded as updated by the importer. The owner resolves like a card's `assignee` (only users the importer can already see); an owner that does not resolve imports as `null` (Unassigned). An entry naming no imported dimension field, or whose `next_action` is not a string of at most 200 characters, is dropped; a `target_date` that is not `YYYY-MM-DD` imports as `null`; an entry left empty is not stored. Each entry counts toward the 50,000-row limit. CSV export and import do not carry plans, and board templates carry none, by proposal pending owner sign-off (#2715; see [Technology Decisions](../architecture/decisions.md#dimension-plans-templates-csv)): a CSV import creates no dimension field for a plan to attach to, and a template creates no cards. JSON is the format that carries plans.
 
 Also since 1.2, each card carries `external_ref` (`{ provider, ref, url }`, or `null` when unset). On import it is restored after validation against the same rules as the card API; invalid entries are silently dropped. CSV export and import do not carry it.
 
@@ -1795,6 +1797,13 @@ export writes, so card and swimlane field values survive a CSV round trip.
   importer takes the first non-empty cell per lane and field; a later, different value is
   ignored and reported once as a warning. Swimlane values import whatever the `cards`
   option says; card values follow it.
+- **No dimensions and no plans.** A CSV does not say a field was a
+  [dimension](../features/dimension-fields.md#dimension-fields-13), so a dimension's column
+  imports as an ordinary field, and no [dimension plan](cards.md#dimension-plans-since-13)
+  is created. A header the importer does not know, such as a hand-added plan column, is
+  ignored (#2715, proposed; see
+  [Technology Decisions](../architecture/decisions.md#dimension-plans-templates-csv)).
+  Use JSON to keep dimensions and their plans.
 - **Blank cells** create no value. A value longer than 500 characters, one containing a NUL
   (`\x00`) byte, or one an extension validator refuses, is dropped with a warning and the import proceeds.
 

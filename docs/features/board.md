@@ -21,7 +21,7 @@ Check **Set as my default board** to have the new board open when you log in.
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 
-Templates apply once, at creation. Afterward you can rename, reorder, add, or remove columns freely.
+Templates apply once, at creation. Afterward you can rename, reorder, add, or remove columns freely. A template creates no cards, so it carries no card content such as [dimension plans](dimension-fields.md#dimension-plans-owner-next-action-target-date).
 
 ### Inline board rename
 

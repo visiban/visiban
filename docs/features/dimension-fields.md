@@ -103,7 +103,7 @@ Each dimension on a card can carry an owner (an assignable board member), a next
 - The JSON board export carries each card's plans under `dimension_plans`, keyed by dimension name, and JSON import restores them.
 - An owner is matched the same way a card's assignee is: only against people the importer can already see. An owner who can't be matched imports as Unassigned, never as a guessed user.
 - A malformed entry, or one naming no imported dimension, is dropped.
-- CSV export and import and board templates do not carry plans.
+- CSV export and import and board templates do not carry plans, by proposal pending owner sign-off (#2715; see the [decision record](../architecture/decisions.md#dimension-plans-templates-csv)). A CSV import brings a dimension back as an ordinary field, so a plan would have nothing to attach to, and a template creates no cards. A [sample board](../getting-started/sample-boards.md) is a JSON import, so its plans come in with their next actions and target dates moved along with the rest of the board.
 
 ## Dimensions in the card sheet
 
