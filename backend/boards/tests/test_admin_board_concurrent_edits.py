@@ -60,6 +60,15 @@ def page_data(response, *, row_version=True, **overrides):
             data[name] = [str(v) for v in value]
         elif value is not None:
             data[name] = str(value)
+    # A read-only inline (e.g. the lane health history, #3052) still renders a
+    # management form, and a browser posts it back; without it the admin
+    # rejects the whole submission as tampered.
+    for inline in response.context.get("inline_admin_formsets") or []:
+        management = inline.formset.management_form
+        for name in management.fields:
+            value = management[name].value()
+            if value is not None:
+                data[f"{inline.formset.prefix}-{name}"] = str(value)
     for name, value in overrides.items():
         if value is False:
             data.pop(name, None)
