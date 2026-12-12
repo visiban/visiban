@@ -38,6 +38,7 @@ type StateName =
   | 'analytics breakdown'
   | 'analytics drill drawer'
   | 'analytics swimlanes'
+  | 'summary with widgets'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -285,6 +286,40 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await expect(page.getByRole('button', { name: 'Load more' })).toBeVisible()
     await expect(page.getByText('Platform backlog').first()).toBeVisible()
     await scan(page, 'group detail page')
+  })
+
+  // #2664 — Summary widgets above the swimlane table, with a board filter on so the notice, its
+  // Clear filter button and the "of shown" / "whole board" suffixes are scanned too.
+  test('summary with widgets', async ({ page }) => {
+    const region = { id: 6, uid: 'cfuid00006', name: 'Region', field_type: 'dropdown', choices: ['North', 'South'], position: 0, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z' }
+    const widget = (id: number, label: string, over: Record<string, unknown>) => ({
+      id, uid: `cv${id}`, position: id, label, aggregate: 'count', field: null, card_scope: 'all', scope_label: null, scope_column_ids: [],
+      filter_mode: 'follow', placement: 'summary', group_by: 'column', group_field: null, created_at: '', updated_at: '', ...over,
+    })
+    const widgets = [widget(1, 'Cards by column', {}), widget(2, 'Cards by Region', { group_by: 'field', group_field: 6, filter_mode: 'whole_lane' })]
+    const json = (body: unknown) => (route: import('@playwright/test').Route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.addInitScript((id) => {
+      localStorage.setItem(`board:${id}:filters`, JSON.stringify({
+        search: '', assigneeIds: [], labelIds: [], priorities: ['urgent'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [],
+      }))
+    }, BOARD_FULL.id)
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [region] } as unknown as typeof BOARD_FULL)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, json({ swimlanes: [], extension_panels: [] }))
+    await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/results/`), json([
+      { id: 1, uid: 'cv1', shown_only: true, group_by: 'column', lanes: [], groups: BOARD_FULL.columns.map((c, i) => ({ kind: 'column', id: c.id, choice: null, value: i, cards: i, without_number: 0 })) },
+      { id: 2, uid: 'cv2', shown_only: false, group_by: 'field', lanes: [], groups: [
+        { kind: 'choice', id: null, choice: 'North', value: 2, cards: 2, without_number: 0 },
+        { kind: 'other', id: null, choice: null, value: 1, cards: 1, without_number: 0 },
+        { kind: 'none', id: null, choice: null, value: null, cards: 0, without_number: 0 },
+      ] },
+    ]))
+    await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/(\\?.*)?$`), json(widgets))
+    await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
+    await expect(page.getByRole('table', { name: /Cards by Region/ }).getByRole('row').filter({ hasText: 'North' })).toContainText('2', { timeout: 10_000 })
+    await expect(page.getByTestId('summary-filter-notice')).toBeVisible()
+    await scan(page, 'summary with widgets')
   })
 
   test('member management modal', async ({ page }) => {

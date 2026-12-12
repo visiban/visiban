@@ -39,7 +39,8 @@ cursor page, as a one-board user (#1805).
   - board_movements_exclude_type, board_movements_swimlane  filtered first pages (#2785)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
-  - computed_values_results GET  .../{computed-values board}/computed-values/results/  (#2858, 5,000 cards, 8 definitions)
+  - computed_values_results GET  .../{computed-values board}/computed-values/results/?placement=swimlane  (#2858, 5,000 cards, 8 definitions)
+  - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -511,9 +512,12 @@ _AGED_SCENARIOS = (
 _LINKED_SCENARIOS = ("linked_board_full", "linked_card_list")
 _CHILDREN_VIEW_SCENARIOS = ("children_view",)
 # #2858: the computed-values results read, on its own 5,000-card board with the maximum 8 definitions.
-_COMPUTED_VALUES_SCENARIOS = ("computed_values_results",)
+# #2664: and the Summary tab's read of the same board's Summary widgets.
+_COMPUTED_VALUES_SCENARIOS = ("computed_values_results", "computed_values_summary_results")
 # ComputedValueDefinition.MAX_PER_BOARD; the fixture check refuses a board with fewer.
 COMPUTED_VALUES_DEFINITIONS = 8
+# The fixture's Summary widgets (#2664): one per grouping.
+COMPUTED_VALUES_SUMMARY_WIDGETS = 3
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
@@ -760,20 +764,27 @@ def _linked_endpoints(base_url, board_id):
 
 
 def _computed_values_endpoints(base_url, board_id):
-    """The scenario measured on the computed-values board (#2858), name -> URL.
+    """The scenarios measured on the computed-values board (#2858, #2664), name -> URL.
 
-    No ``cards`` or ``hidden`` filter: the read the board makes when no filter is on, which
-    evaluates every definition over every card.
+    No ``cards`` or ``hidden`` filter: the reads the web app makes when no filter is on, which
+    evaluate every definition of one placement over every card. The band reads the swimlane
+    values and the Summary tab its widgets, each with its own ``placement``.
     """
-    return {"computed_values_results": f"{base_url}/api/v1/boards/{board_id}/computed-values/results/"}
+    root = f"{base_url}/api/v1/boards/{board_id}/computed-values/results/"
+    return {"computed_values_results": f"{root}?placement=swimlane",
+            "computed_values_summary_results": f"{root}?placement=summary"}
 
 
 def _check_computed_values_fixture(definitions):
-    """Raise unless the computed-values board has the maximum number of definitions (#2858)."""
-    if not isinstance(definitions, list) or len(definitions) != COMPUTED_VALUES_DEFINITIONS:
-        count = len(definitions) if isinstance(definitions, list) else definitions
+    """Raise unless the computed-values board has the maximum swimlane values and its Summary widgets (#2858, #2664)."""
+    def count(placement):
+        return sum(1 for d in definitions if isinstance(d, dict) and d.get("placement", "swimlane") == placement)
+    if (not isinstance(definitions, list) or count("swimlane") != COMPUTED_VALUES_DEFINITIONS
+            or count("summary") != COMPUTED_VALUES_SUMMARY_WIDGETS):
+        found = f"{count('swimlane')} swimlane values and {count('summary')} Summary widgets" if isinstance(definitions, list) else definitions
         raise RuntimeError(
-            f"The computed-values board has {count} definitions, not {COMPUTED_VALUES_DEFINITIONS}. Seed with "
+            f"The computed-values board has {found}, not {COMPUTED_VALUES_DEFINITIONS} and "
+            f"{COMPUTED_VALUES_SUMMARY_WIDGETS}. Seed with "
             "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
         )
 
@@ -1332,15 +1343,18 @@ def _self_test():
     # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
     # refuses anything but the maximum number of definitions.
     if _computed_values_endpoints("https://x", 9) != {
-        "computed_values_results": "https://x/api/v1/boards/9/computed-values/results/"
+        "computed_values_results": "https://x/api/v1/boards/9/computed-values/results/?placement=swimlane",
+        "computed_values_summary_results": "https://x/api/v1/boards/9/computed-values/results/?placement=summary",
     }:
-        failures.append("_computed_values_endpoints must name the unfiltered computed-values results read")
+        failures.append("_computed_values_endpoints must name the unfiltered results read of each placement")
     if set(_computed_values_endpoints("https://x", 9)) != set(_COMPUTED_VALUES_SCENARIOS):
         failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
     if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
         failures.append("the computed-values scenario must be measured as the analytics user")
-    for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS, True), ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1), False),
-                       ({"results": []}, False)):
+    _summary = [{"placement": "summary"}] * COMPUTED_VALUES_SUMMARY_WIDGETS
+    for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS + _summary, True),
+                       ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1) + _summary, False),
+                       ([{}] * COMPUTED_VALUES_DEFINITIONS, False), ({"results": []}, False)):
         if bool(_raises(_check_computed_values_fixture, _defs)) == _ok:
             failures.append(f"_check_computed_values_fixture on {len(_defs)} definitions must {'pass' if _ok else 'raise'}")
     _cards = [{"id": i, "gates_passed": 0} for i in range(4)] + [{"id": 10 + i, "gates_passed": 2} for i in range(5)]

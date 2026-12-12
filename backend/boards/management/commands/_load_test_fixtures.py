@@ -63,11 +63,15 @@ LOAD_TEST_PARENT_BOARD_PREFIX = "Visiban Load Test Parent Board"
 LOAD_TEST_CHILDREN_VIEW_BOARD_NAME = "Visiban Load Test Children View Board"
 LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Child Board"
 #: #2858: the board ``computed_values_results`` reads: 5,000 live cards and the most computed-value
-#: swimlane values a board may have (``ComputedValueDefinition.MAX_PER_BOARD``, 8). Summary widgets
-#: (#2664) are not seeded, so the read measures the band's worst case, not the 16-definition one.
+#: swimlane values a board may have (``ComputedValueDefinition.MAX_PER_BOARD``, 8), plus
+#: ``COMPUTED_VALUES_SUMMARY_WIDGETS`` Summary widgets (#2664) that ``computed_values_summary_results``
+#: reads with ``?placement=summary``. Each scenario reads one placement, as the web app does.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
 COMPUTED_VALUES_CARDS = 5000
 COMPUTED_VALUES_LANES = 10
+#: #2664: one widget per grouping (column/sum, swimlane/count, dropdown field/average).
+COMPUTED_VALUES_SUMMARY_WIDGETS = 3
+COMPUTED_VALUES_REGIONS = ("North", "South", "East", "West")
 
 #: Gap between archived generations. A generation is the board's active cards
 #: copied back in time, so N generations at this spacing is a board that has
@@ -370,8 +374,10 @@ def seed_computed_values_board(owner, create_columns):
     every swimlane on each call, and the web app will re-read it on each card event, so its cost
     is cards x definitions. Every card has a value in both number fields (10,000 value rows), half
     the cards carry the scope label, and the 8 definitions cover every aggregate and every card
-    scope (all, open, label, columns), so each evaluation path runs. Owned by ``owner`` alone, like
-    the other fixtures (see the module docstring). Returns ``(board, definition_count)``.
+    scope (all, open, label, columns), so each evaluation path runs. #2664 adds a dropdown field
+    (a value on 9 of every 10 cards, so the "No value" group is not empty) and one Summary widget
+    per grouping. Owned by ``owner`` alone, like the other fixtures (see the module docstring).
+    Returns ``(board, definition_count)``, counting both placements.
     """
     board = Board.objects.create(
         name=LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
@@ -397,9 +403,16 @@ def seed_computed_values_board(owner, create_columns):
     number = CustomFieldDefinition.FieldType.NUMBER
     points = CustomFieldDefinition.objects.create(board=board, name="Points", field_type=number, position=0)
     hours = CustomFieldDefinition.objects.create(board=board, name="Hours", field_type=number, position=1)
+    region = CustomFieldDefinition.objects.create(
+        board=board, name="Region", field_type=CustomFieldDefinition.FieldType.DROPDOWN,
+        choices_json=list(COMPUTED_VALUES_REGIONS), position=2,
+    )
+    regions = len(COMPUTED_VALUES_REGIONS)
     CustomFieldValue.objects.bulk_create(
         [CustomFieldValue(card=card, field_definition=points, value=str(i % 13)) for i, card in enumerate(cards)]
-        + [CustomFieldValue(card=card, field_definition=hours, value=str((i % 40) / 2)) for i, card in enumerate(cards)],
+        + [CustomFieldValue(card=card, field_definition=hours, value=str((i % 40) / 2)) for i, card in enumerate(cards)]
+        + [CustomFieldValue(card=card, field_definition=region, value=COMPUTED_VALUES_REGIONS[i % regions])
+           for i, card in enumerate(cards) if i % 10 != 9],
         batch_size=2000,
     )
     agg, scope = ComputedValueDefinition.Aggregate, ComputedValueDefinition.CardScope
@@ -416,9 +429,20 @@ def seed_computed_values_board(owner, create_columns):
          {"scope_label": label, "filter_mode": ComputedValueDefinition.FilterMode.WHOLE_LANE}),
     ]
     assert len(specs) == ComputedValueDefinition.MAX_PER_BOARD
+    group, summary = ComputedValueDefinition.GroupBy, ComputedValueDefinition.Placement.SUMMARY
+    widgets = [
+        ("Points by column", agg.SUM, points, group.COLUMN, None),
+        ("Cards by lane", agg.COUNT, None, group.SWIMLANE, None),
+        ("Avg hours by region", agg.AVERAGE, hours, group.FIELD, region),
+    ]
+    assert len(widgets) == COMPUTED_VALUES_SUMMARY_WIDGETS
     ComputedValueDefinition.objects.bulk_create([
         ComputedValueDefinition(board=board, position=i, label=name, aggregate=aggregate, field=field,
                                 card_scope=card_scope, **extra)
         for i, (name, aggregate, field, card_scope, extra) in enumerate(specs)
+    ] + [
+        ComputedValueDefinition(board=board, position=len(specs) + i, label=name, aggregate=aggregate, field=field,
+                                card_scope=scope.ALL, placement=summary, group_by=group_by, group_field=group_field)
+        for i, (name, aggregate, field, group_by, group_field) in enumerate(widgets)
     ])
-    return board, len(specs)
+    return board, len(specs) + len(widgets)

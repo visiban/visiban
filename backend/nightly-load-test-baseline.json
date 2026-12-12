@@ -503,12 +503,21 @@
     },
     "computed_values_results": {
       "method": "GET",
-      "path": "/api/v1/boards/{computed_values_id}/computed-values/results/",
+      "path": "/api/v1/boards/{computed_values_id}/computed-values/results/?placement=swimlane",
       "measured_p95_ms": null,
       "measured_p99_ms": null,
       "budget_p95_ms": null,
       "pending_budget": "#2870",
-      "note": "The computed-values results read (#1851, #2858) on its own 5,000-card board with the maximum 8 definitions (seed_demo_data --computed-values-board): two number fields with a value on every card, half the cards labeled, and every aggregate and card scope. No cards or hidden filter, so every definition is evaluated over every card. The web app will re-read it on each card event. Not measured yet: the budget comes from the first NUC run (#2870)."
+      "note": "The band's computed-values results read (#1851, #2858; ?placement=swimlane since #2664, as the web app sends) on its own 5,000-card board with the maximum 8 swimlane values (seed_demo_data --computed-values-board): two number fields with a value on every card, half the cards labeled, and every aggregate and card scope. No cards or hidden filter, so every definition is evaluated over every card. The web app will re-read it on each card event. Not measured yet: the budget comes from the first NUC run (#2870)."
+    },
+    "computed_values_summary_results": {
+      "method": "GET",
+      "path": "/api/v1/boards/{computed_values_id}/computed-values/results/?placement=summary",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2870",
+      "note": "The Summary tab's widget read (#2664) on the computed-values board: its 3 Summary widgets (Points summed by column, a card count by swimlane, average Hours by the Region dropdown, whose No value group has a tenth of the cards) over 5,000 cards. The web app makes it once per Summary visit and on each card event while Summary is open, coalesced. Not measured yet: the budget comes from the first NUC run, with computed_values_results (#2870)."
     },
     "dimension_matrix": {
       "method": "GET",

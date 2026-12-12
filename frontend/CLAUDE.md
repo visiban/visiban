@@ -346,6 +346,8 @@ Analytics structure, charts, summary tables and timeline/history rendering.
 - **History labels that quote user text** — A History label that quotes user text caps that text at 40 characters, then shows the values. → `frontend/ui-conventions/analytics-and-history.md`
 - **Summary and analytics table layout** — Wide Summary and Analytics tables pin their first column sticky-left. → `frontend/ui-conventions/analytics-and-history.md`
 - **Extension panels (Summary tab)** — `SummaryView` renders enterprise `extension_panels` after the swimlane table, nothing when none. → `frontend/ui-conventions/analytics-and-history.md`
+- **Summary widgets (#2664)** — Widget tables sit above the Summary swimlane table; over 12 groups scroll in a region, a count of 0 is 0, no total for an average, and the filter notice clears with Undo. → `frontend/ui-conventions/analytics-and-history.md`
+- **Group by pills (Summary widgets, #2664)** — Group by is a pill radio group like Calculation; Dropdown field reveals a small SelectDropdown, and with no dropdown fields it stays visible, aria-disabled, with a hint saying why. → `frontend/ui-conventions/controls-and-settings.md`
 - **Analytics / split-panel scroll layout** — A pinned section above a scrolling list uses an `overflow-hidden` flex column, never outer `overflow-auto`. → `frontend/ui-conventions/analytics-and-history.md`
 - **System event visual treatment in timeline views** — Timeline dot and border treatment per event type in `ActivityTabPanel` and `MovementHistoryView`. → `frontend/ui-conventions/analytics-and-history.md`
 - **Charts (#448, #2028)** — Charts are hand-rolled SVG on `components/Common/Chart.tsx`; no chart library. → `frontend/ui-conventions/analytics-and-history.md`

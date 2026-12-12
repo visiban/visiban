@@ -39,6 +39,21 @@ A History row wraps its text (#2747; it also carries the full text in `title`), 
 - A real numeric `0` renders as `0` (a producer's zero is data, unlike the swimlane metric columns); only `null` renders the muted `—`. Panel tables are exempt from the pinned first column rule: they are narrow (at most 12 columns) and scroll inside their own `overflow-x-auto`.
 - The payload shape is a public, additive-only contract (`docs/api/boards.md` "Extension panel payload"): add optional fields or a new `type` name, never change an existing one.
 
+## Summary widgets (#2664)
+
+- Summary widgets render **above** the swimlane table, first inside `SummaryView`'s scroll root, through its `before` slot. `SummaryView` stays unaware of widgets; BoardView builds them. The swimlane table's loading and error states render below `before`, so neither hides the other.
+- One card per widget (`SummaryWidgetTable`): `role="group"` labeled by its `<h3>`, a meta line, then a real `<table>` with an `sr-only` caption, `th scope="col"` headers and a `th scope="row"` group name. Cards sit in an auto-fill grid (`minmax(min(20rem,100%),1fr)`, `items-start`). No zebra striping, sort controls or hover tint: a row has no action.
+- A table with **more than 12 groups** becomes a focusable `role="region"` capped at 28rem with a sticky header and total row; at 12 or fewer it never scrolls vertically and is not a tab stop. Deterministic by count, never measured.
+- Numbers: `formatComputedValue`, `font-mono tabular-nums`, never wrapping. A sum, average, minimum or maximum with no numbers is the muted `—` with an `sr-only` "no values"; a **count of 0 and a Cards cell of 0 are real 0s**.
+- Total row: Total (sum, count), Lowest overall (min), Highest overall (max), computed client-side from the groups. **No total row for an average.**
+- While a filter is on, the h3 carries the suffix `of shown` (follow) or `whole board` (a Summary widget's `whole_lane` mode; bands keep "whole lane"). Words, never symbols or chips.
+- The section's status wrapper (`role="status"`, always mounted) holds one notice at a time: failed > filter unavailable > filter on > removed. The filter notice is an info-tinted box stating the shown count, with a neutral Secondary **Clear filter** that runs BoardView's `clearCardFilters` (same Undo toast as Show all cards) and lands focus on the section's `h2` (`data-summary-widgets-heading`, `tabIndex={-1}`), never `<body>`. It is not a toolbar row: Summary has no tier-2 toolbar.
+
+- While a widget's results load, its table keeps every group the board already knows (columns, swimlanes or the field's choices) with a `bg-surface-active` placeholder per numeric cell, `aria-busy` on the table and no total row. A re-read while the view stays open keeps the old numbers and underlines a changed cell (`decoration-primary-emphasis`, static, 2s) with no announcement. Leaving the view (the other tab) drops the numbers: returning shows the placeholders again and underlines nothing.
+- One failure notice per section, never one per widget; on failure no cards render (a dash means "no numbers", not "unknown"). Its Retry stays (busy) until the read lands, then focus lands on the section heading.
+- A widget that cannot show numbers replaces its table with one sentence ("Not shown while the board filter is on…", "… is no longer a dropdown field…"); an admin also gets a text button `Edit {label}` (44px on phones) that opens the widget's form.
+- With no widgets, a member sees nothing (no heading, no space) and an admin a `role="note"` neutral box with a Secondary **Add a widget**; with widgets, an admin gets a Quiet **Edit widgets** beside the h2.
+
 ## Analytics / split-panel scroll layout
 
 When a panel contains a fixed reference section (toolbar + table) and a scrollable list below it:

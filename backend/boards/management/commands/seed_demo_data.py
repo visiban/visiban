@@ -649,8 +649,9 @@ class Command(BaseCommand):
             action="store_true",
             help=(
                 "Also seed the computed-values fixture (#2858): a 5,000-card board with two "
-                "number fields and the maximum 8 computed-value definitions, for the "
-                "computed_values_results scenario. Requires --scale > 1. Off by default."
+                "number fields, a dropdown field, the maximum 8 swimlane values and (#2664) "
+                "3 Summary widgets, one per grouping, for the computed_values_results and "
+                "computed_values_summary_results scenarios. Requires --scale > 1. Off by default."
             ),
         )
         parser.add_argument(
