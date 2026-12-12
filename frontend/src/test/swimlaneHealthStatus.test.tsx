@@ -98,6 +98,17 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(document.querySelector('[data-health-status]')).toBeNull()
   })
 
+  it('the unset icon shows the shared Tooltip on keyboard focus and has no native title (#3068)', async () => {
+    const user = userEvent.setup()
+    render(<SwimlaneRow {...defaultProps()} />)
+    const icon = screen.getByRole('button', { name: 'Set health status for lane Customer A' })
+    expect(icon).not.toHaveAttribute('title')
+    icon.focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Set health status')
+    expect(icon).toHaveAccessibleName('Set health status for lane Customer A')
+    await user.keyboard('{Escape}')
+  })
+
   it('the unset icon sits in the name-side slot, before Focus and the lane menu (#2353)', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     const name = screen.getByTestId('swimlane-name')

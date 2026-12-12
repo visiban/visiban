@@ -85,6 +85,17 @@ describe('HealthStatusPill (#1133)', () => {
     expect(btn).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('a collapsed pill keeps its own description with the Tooltip hidden and shown (#3068, #2245)', async () => {
+    const user = userEvent.setup()
+    render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." description="Computed 3h ago" onClick={() => {}} />)
+    const btn = screen.getByRole('button', { name: 'Health status: Off track' })
+    expect(btn).toHaveAccessibleDescription('Computed 3h ago')
+    await user.hover(btn)
+    await screen.findByRole('tooltip')
+    expect(btn).toHaveAccessibleDescription(/Computed 3h ago/)
+    expect(btn).toHaveAccessibleDescription(/Lane health status: Off track\./)
+  })
+
   it('a collapsed pill names itself with the shared Tooltip on hover and focus, and has no native title (#3068)', async () => {
     const user = userEvent.setup()
     render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." onClick={() => {}} />)

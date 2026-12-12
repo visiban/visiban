@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import tw from '../../tailwind.config.js?raw'
 import { describe, expect, it } from 'vitest'
 
-// #3066: `text-info` was used about 20 times but Tailwind has no `link` color, so it generated no
+// #3066: `text-link` was used about 20 times but Tailwind has no `link` color, so it generated no
 // CSS and links rendered in the body color. A utility whose color name is neither a key in
 // tailwind.config.js `theme.extend.colors` nor a stock Tailwind name emits nothing, silently.
 const themeKeys = new Set([...tw.matchAll(/^\s*"?([a-z][a-z0-9-]*)"?\s*:\s*"rgb\(/gm)].map((m) => m[1]))
@@ -12,12 +12,12 @@ const themeKeys = new Set([...tw.matchAll(/^\s*"?([a-z][a-z0-9-]*)"?\s*:\s*"rgb\
 // `color`, `height` and `input` only occur in comments and prose ('border-color', 'text-height'), never as classes.
 // Names that are real Tailwind utilities in the text-/bg-/border- families but not theme colors.
 const STOCK =
-  /^(xs|sm|base|lg|[2-9]?xl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|transparent|current|inherit|white|black|none|auto|fixed|local|scroll|cover|contain|repeat|no-repeat|repeat-x|repeat-y|repeat-round|repeat-space|clip-padding|clip-border|clip-content|bottom|top|left-top|left-bottom|right-top|right-bottom|gradient-to-[a-z]+|linear|clip-text|blend-[a-z-]+|origin-[a-z-]+|opacity-\d+|color|height|input|solid|dashed|dotted|double|hidden|collapse|separate|spacing|t|r|b|l|x|y|s|e|tl|tr|bl|br|\d+|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)$/
+  /^(only|xs|sm|base|lg|[2-9]?xl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|transparent|current|inherit|white|black|none|auto|fixed|local|scroll|cover|contain|repeat|no-repeat|repeat-x|repeat-y|repeat-round|repeat-space|clip-padding|clip-border|clip-content|bottom|top|left-top|left-bottom|right-top|right-bottom|gradient-to-[a-z]+|linear|clip-text|blend-[a-z-]+|origin-[a-z-]+|opacity-\d+|color|height|input|solid|dashed|dotted|double|hidden|collapse|separate|spacing|t|r|b|l|x|y|s|e|tl|tr|bl|br|\d+|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)$/
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f)
-    return statSync(p).isDirectory() ? files(p) : /\.tsx$/.test(f) ? [p] : []
+    return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx)$/.test(f) ? [p] : []
   })
 }
 

@@ -365,7 +365,7 @@ describe('SelectDropdown', () => {
       const trigger = screen.getByRole('combobox')
       expect(trigger).toBeDisabled()
       expect(trigger).toHaveAttribute('title', 'Test reason')
-      expect(trigger).toHaveAttribute('aria-label', 'Test reason')
+      expect(trigger).toHaveAttribute('aria-label', 'Option A, Test reason')
     })
 
     it('does not set title or aria-label when disabled with no disabledReason', () => {

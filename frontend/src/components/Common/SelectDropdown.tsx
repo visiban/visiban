@@ -303,7 +303,7 @@ export default function SelectDropdown<T extends string>({
         disabled={disabled}
         title={disabled && disabledReason ? disabledReason : undefined}
         aria-label={
-          disabled && disabledReason ? disabledReason : ariaLabel ? `${label}, ${ariaLabel}` : undefined
+          disabled && disabledReason ? `${label}, ${disabledReason}` : ariaLabel ? `${label}, ${ariaLabel}` : undefined
         }
         aria-describedby={describedBy}
         aria-haspopup="listbox"

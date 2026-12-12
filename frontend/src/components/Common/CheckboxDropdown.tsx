@@ -53,7 +53,7 @@ export interface CheckboxDropdownProps<T extends string | number> {
    * filter-bar summary unchanged.
    */
   placeholder?: string;
-  /** #2659 — trigger accessible name prefix: `aria-label="<ariaLabel>: <trigger text>"`. */
+  /** #2659 — trigger accessible name suffix: `aria-label="<trigger text>, <ariaLabel>"` (#3067, visible text first). */
   ariaLabel?: string;
   /**
    * #2659 — `inline` keeps the menu in the host's DOM tree (AnchoredMenuPanel
@@ -179,7 +179,7 @@ function CheckboxDropdownInner<T extends string | number>(
         aria-controls={menuId}
         // Built from displayLabel, the text actually painted, then a real space before the
         // badge, so the name starts with the visible words in order (WCAG 2.5.3, #2467).
-        aria-label={showBadge ? `${displayLabel}, ${badge} active` : ariaLabel ? `${ariaLabel}: ${displayLabel}` : undefined}
+        aria-label={showBadge ? `${displayLabel}, ${badge} active` : ariaLabel ? `${displayLabel}, ${ariaLabel}` : undefined}
         className={`bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
           selected.length > 0
             ? "border-primary-soft text-info"
