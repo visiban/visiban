@@ -151,8 +151,10 @@ class NeedsReassignmentListView(APIView):
         # Facet counts are over the group scope, not the board filter, so the
         # chips keep their counts when one is selected.
         scope = administered_boards(request.user, group_id=group_id)
-        if board_id is not None:
-            # Raises 404/403 for a board outside the caller's reach.
+        if board_id is not None and board_id not in {b.pk for b in scope}:
+            # Not an administered board in scope: raises 404 (no access) or
+            # 403 (visible, not admin); a board it administers outside the
+            # group filter simply matches nothing.
             administered_boards(request.user, board_id=board_id)
         by_id = {b.pk: b for b in scope}
         flagged = cards_needing_reassignment(scope)
@@ -278,6 +280,9 @@ def bulk_assign(request, card_ids, assignee_id):
         if assignee_id is not None and administered
         else None
     )
+    # The card PATCH only accepts an active assignee (CardSerializer); the bulk
+    # path must not be a way around that.
+    assignee_active = assignee_id is None or User.objects.filter(pk=assignee_id, is_active=True).exists()
 
     results = []
     for card_id in card_ids:
@@ -289,7 +294,9 @@ def bulk_assign(request, card_ids, assignee_id):
         if role not in _ADMIN_ROLES:
             results.append({"card_id": card_id, "status": "skipped", "code": "forbidden"})
             continue
-        if snapshot is not None and snapshot.reason(card.board_id, assignee_id) is not None:
+        if not assignee_active or (
+            snapshot is not None and snapshot.reason(card.board_id, assignee_id) is not None
+        ):
             results.append({"card_id": card_id, "status": "skipped", "code": "not_assignable"})
             continue
         hint = flagged.get(card_id)
@@ -320,6 +327,21 @@ def _assign_one(request, board, role, card_id, flagged_assignee_id, assignee_id)
             return "not_found"
         if card.assignee_id != flagged_assignee_id:
             return "not_flagged"
+        # Compare-and-set on the derived flag, not just the assignee id: access
+        # may have come back (or the caller been demoted, or the new assignee
+        # lost access) between the pre-check and this lock. Re-derive all three
+        # for this one card now; a fixed handful of queries, capped by
+        # MAX_BULK_CARDS.
+        locked_board = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=board.pk)
+        role = get_board_roles(request.user, [locked_board]).get(board.pk)
+        if role not in _ADMIN_ROLES:
+            return "forbidden"
+        if not cards_needing_reassignment([locked_board], card_ids=[card_id]):
+            return "not_flagged"
+        if assignee_id is not None and AccessSnapshot(
+            [locked_board], user_ids={assignee_id}
+        ).reason(board.pk, assignee_id) is not None:
+            return "not_assignable"
 
         def apply():
             card.assignee_id = assignee_id
@@ -330,12 +352,12 @@ def _assign_one(request, board, role, card_id, flagged_assignee_id, assignee_id)
         try:
             card_services.update_card(
                 actor=request.user,
-                board=board,
-                role=role,
+                board=locked_board,
+                role=role,  # re-resolved under the board lock above
                 card=card,
                 submitted={"assignee_id": assignee_id},
                 apply=apply,
-                render=lambda c: _refetched_card_data(c, request, board),
+                render=lambda c: _refetched_card_data(c, request, locked_board),
             )
         except CardNotFound:
             return "not_found"
