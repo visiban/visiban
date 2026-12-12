@@ -90,30 +90,31 @@ export default function GroupAccessTab({
           </div>
           <p role="status" className="sr-only">{`Showing ${rows.length} of ${members.length} people`}</p>
           {error && <p role="alert" className="mx-4 mt-3 text-sm text-danger">{error}</p>}
-          <table className="w-full text-sm">
-            <thead className="max-md:sr-only">
-              <tr className="border-b border-line text-left">
-                <th scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Person</th>
-                <th scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Effective role</th>
-                <th scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Source</th>
-                <th scope="col" className="px-4 py-2"><span className="sr-only">Action</span></th>
+          <table role="table" className="w-full text-sm max-sm:block" data-testid="access-people-table">
+            <caption className="sr-only">People with access to this group</caption>
+            <thead role="rowgroup" className="max-sm:sr-only">
+              <tr role="row" className="border-b border-line text-left">
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Person</th>
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Effective role</th>
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary">Source</th>
+                <th role="columnheader" scope="col" className="px-4 py-2"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-sm:block">
               {rows.map((m) => {
                 const change = directRoleChange(m);
                 const source = m.inherited_from_group ?? null;
                 const name = m.user.display_name || m.user.username;
                 const locked = m.is_site_admin === true && !viewerIsSiteAdmin;
                 return (
-                  <tr key={`${m.is_inherited ? "i" : "d"}-${m.user.id}`} className="border-b border-line max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-1 max-md:py-3 max-md:px-4">
-                    <td className="px-4 py-2.5 max-md:p-0 max-md:w-full">
+                  <tr role="row" key={`${m.is_inherited ? "i" : "d"}-${m.user.id}`} className="border-b border-line max-sm:flex max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3 max-sm:px-4">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full">
                       <span className="flex items-center gap-2 min-w-0">
                         <Avatar user={m.user} size="sm" />
                         <span className="text-fg break-words min-w-0">{name}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 max-md:p-0">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
                       <span className="text-fg">{m.has_all_content_access ? "Full access" : label(m.role)}</span>
                       {change && m.inherited_role && (
                         <span className="block text-xs text-fg-tertiary">
@@ -121,12 +122,12 @@ export default function GroupAccessTab({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 max-md:p-0">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
                       {m.is_inherited
                         ? <AccessBadge variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
                         : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "lowers"} inherited role` : "Direct"} />}
                     </td>
-                    <td className="px-4 py-2.5 max-md:p-0 max-md:w-full text-right max-md:text-left">
+                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full text-right max-sm:text-left">
                       {!m.is_inherited ? (
                         locked ? null : editing === m.user.id ? (
                           <select
