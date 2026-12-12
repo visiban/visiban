@@ -170,7 +170,7 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''}>
         {swimlane.name}
@@ -178,6 +178,8 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
         <button data-testid={`exit-focus-btn-${swimlane.id}`} onClick={() => onExitFocus?.()}>ExitFocusMock</button>
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
+        {onInsertSwimlane && <button data-testid={`insert-above-${swimlane.id}`} onClick={() => onInsertSwimlane('above')}>AddAboveMock</button>}
+        {onInsertSwimlane && <button data-testid={`insert-below-${swimlane.id}`} onClick={() => onInsertSwimlane('below')}>AddBelowMock</button>}
         {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={onEditFieldOrder}>EditOrderMock</button>}
         {onToggleCardSelection && <button data-testid={`select-card-1-${swimlane.id}`} onClick={() => onToggleCardSelection(1)}>SelectCardMock</button>}
         {onOpenCardMenu && (cards ?? []).map((c) => (
@@ -2441,6 +2443,61 @@ describe('BoardView', () => {
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseUp(window, { clientX: 100 })
     expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
+  })
+
+  // #3026 — the always-visible "+ Add swimlane" after the last lane, and the lane menu's above / below items:
+  // admin-only, on the desktop Cards grid, with a lane to sit under. Each absent-input case builds the gate without it.
+  describe('add-swimlane entry points (#3026)', () => {
+    const lanes = () => makeBoard().swimlanes
+    const render3026 = async (over: Partial<BoardFull> = {}, user: User = fakeUser, wrapper?: React.ComponentType<{ children: React.ReactNode }>) => {
+      mockBoardContextValue = defaultContext({ board: makeBoard(over) })
+      render(<BoardView currentUser={user} />, wrapper ? { wrapper } : undefined)
+      await act(async () => {})
+    }
+
+    it('control: an admin gets the button and the lane menu items', async () => {
+      await render3026()
+      expect(screen.getByTestId('add-swimlane-after-last')).toBeInTheDocument()
+      expect(screen.getByTestId(`insert-above-${lanes()[0].id}`)).toBeInTheDocument()
+    })
+
+    it('a non-admin gets neither the button nor the Add swimlane above / below items', async () => {
+      await render3026({ current_user_role: 'member' })
+      expect(screen.getByTestId(`swim-${lanes()[0].id}`)).toBeInTheDocument()
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-above-${lanes()[0].id}`)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-below-${lanes()[0].id}`)).not.toBeInTheDocument()
+    })
+
+    it('a viewer gets neither', async () => {
+      await render3026({ current_user_role: 'viewer' })
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-below-${lanes()[0].id}`)).not.toBeInTheDocument()
+    })
+
+    it('maintenance mode (canEdit false) hides both', async () => {
+      await render3026({}, { ...fakeUser, is_site_admin: false }, flagsWrapper({ maintenance_mode: true }))
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+      expect(screen.queryByTestId(`insert-above-${lanes()[0].id}`)).not.toBeInTheDocument()
+    })
+
+    it('a board with no lanes shows the empty state\'s "+ Add swimlane", not the after-last button', async () => {
+      await render3026({ swimlanes: [] })
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Add swimlane/ })).toBeInTheDocument()
+    })
+
+    it('Matrix mode draws no button', async () => {
+      mockSearchParams = new URLSearchParams('layout=matrix')
+      await render3026()
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+    })
+
+    it('Children mode draws no button', async () => {
+      mockSearchParams = new URLSearchParams('show=children')
+      await render3026({ cards_can_have_children: true })
+      expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+    })
   })
 
   // #3025 — a board with columns had no visible or keyboard way to add another one.
@@ -6131,6 +6188,22 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       await user.click(screen.getAllByTestId('row-sep-insert')[0])
       await user.click(screen.getByTestId('confirm-add-swimlane'))
       expect(reorderSwimlanes).toHaveBeenCalledWith([20, 30, 21, 22])
+      mockCreatedLane = null
+    })
+
+    // #3026 — the lane menu's Add swimlane above / below uses the BOARD index (Zed 0, Alpha 1, Mid 2), not the sorted view's.
+    it.each([
+      ['below', 21, [20, 21, 30, 22]],
+      ['above', 22, [20, 21, 30, 22]],
+      ['below', 20, [20, 30, 21, 22]], // Zed draws last under the name sort but is first on the board
+      ['above', 20, [30, 20, 21, 22]],
+    ] as const)('Add swimlane %s lane %i inserts at its board-order position (#3026)', async (where, laneId, expected) => {
+      mockCreatedLane = sortLane(30, 'Fresh') as never
+      const reorderSwimlanes = setup('lsort=name')
+      const user = userEvent.setup()
+      await user.click(screen.getByTestId(`insert-${where}-${laneId}`))
+      await user.click(screen.getByTestId('confirm-add-swimlane'))
+      expect(reorderSwimlanes).toHaveBeenCalledWith(expected)
       mockCreatedLane = null
     })
 

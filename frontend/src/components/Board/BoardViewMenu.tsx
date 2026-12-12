@@ -4,6 +4,7 @@ import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { formatShortcut } from "../../utils/platform";
 import ActiveMark from "../Common/ActiveMark";
+import Tooltip from "../Common/Tooltip";
 import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useLiveAnnouncer, laneStateMessage, columnStateMessage } from "../../hooks/useLiveAnnouncer";
@@ -328,6 +329,8 @@ export default function BoardViewMenu(props: Props) {
 
   return (
     <>
+      {/* #3041: the label is sr-only on phones, so the shared Tooltip names the icon (focus and hover); no native title. */}
+      <Tooltip content="View" disabled={open}>
       <button
         ref={triggerRef}
         type="button"
@@ -348,6 +351,7 @@ export default function BoardViewMenu(props: Props) {
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </button>
+      </Tooltip>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="view-menu-lanes-status">{laneAnnouncement}</span>
       {panel && createPortal(panel, document.body)}
     </>
