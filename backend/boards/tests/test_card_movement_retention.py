@@ -135,8 +135,14 @@ class HardDeleteKeepsHistoryTests(_BoardFixture):
         self._delete_card(card)
         after = self._history()
         self.assertEqual(after["count"], 1)
-        # Byte-identical: same row, same keys, same values as while the card lived.
-        self.assertEqual(after["results"], before)
+        # Same row, same keys, same values as while the card lived, apart from
+        # ``card_deleted`` (#1831), which says the card is gone.
+        self.assertIs(before[0]["card_deleted"], False)
+        self.assertIs(after["results"][0]["card_deleted"], True)
+        self.assertEqual(
+            [{**r, "card_deleted": None} for r in after["results"]],
+            [{**r, "card_deleted": None} for r in before],
+        )
         self.assertEqual(after["results"][0]["card_uid"], uid)
         self.assertEqual(after["results"][0]["card_title"], "Doomed")
 

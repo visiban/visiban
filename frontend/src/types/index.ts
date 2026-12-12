@@ -1750,6 +1750,13 @@ export interface CardMovement {
    * other row; absent from servers older than 1.3.
    */
   entry_unmet?: EntryUnmetItem[] | null;
+  /**
+   * #1831 — true once the card was hard-deleted: `card_uid` and `card_title`
+   * are then the snapshot kept on this row and no card endpoint serves that
+   * uid (404), so do not link to it. Always a boolean from a 1.3 server;
+   * absent from older servers (treat absent as false).
+   */
+  card_deleted?: boolean;
 }
 
 export type CardActivityEventType =

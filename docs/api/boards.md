@@ -1203,7 +1203,8 @@ With neither `moved_after` nor `moved_before`, the full history is returned (no 
       "from_gates_open": null,
       "to_gates_passed": null,
       "entry_unmet": null,
-      "imported_from_username": null
+      "imported_from_username": null,
+      "card_deleted": false
     }
   ]
 }

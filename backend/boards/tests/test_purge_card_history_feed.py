@@ -930,6 +930,8 @@ class EveryPayloadFieldIsClassifiedTests(TestCase):
         # #2655: the Warn record names requirements and fields (board
         # configuration, like the column names above), never a card's value.
         "entry_unmet",
+        # #1831: whether the card was hard-deleted; a boolean, no user text.
+        "card_deleted",
     }
     EXTERNAL_REF_STRUCTURE = {"provider"}
     # #1104: ``parent`` carries the parent card's title (user text), but it is opt-in
