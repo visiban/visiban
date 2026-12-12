@@ -63,7 +63,10 @@ from .models import (
     get_registration_mode,
     validate_docs_base_url,
     record_access_flag_changes,
+    record_account_state_change,
     record_email_settings_changes,
+    record_invite_link_created,
+    record_invite_link_revoked,
     record_email_test,
     record_site_setting_changes,
     snapshot_email_setting,
@@ -1249,14 +1252,17 @@ def apply_access_loss_revocations(target, actor, prior):
     admin user form so the routes cannot drift apart. ``set_site_admin --revoke`` shares the
     locked read (:func:`lock_user_row`) but revokes unconditionally. Call inside the
     transaction that saves the change.
+
+    Returns how many pending site invite links were revoked, which a
+    deactivation's audit row records (#1129).
     """
     if prior["is_active"] and not target.is_active:
         # Deactivating must revoke the user's invite links exactly like the
         # dedicated deactivate endpoint (#1510): they were refused at
         # preview/join already, but stayed is_active=True in the admin lists
         # and kept counting toward the per-group active-link cap.
-        AdminUserDeactivateView._revoke_invite_links(target, actor)
-        return
+        return AdminUserDeactivateView._revoke_invite_links(target, actor)
+    site_links_revoked = 0
     if (prior["is_site_admin"] and not target.is_site_admin) or (
         prior["can_access_all_content"] and not target.can_access_all_content
     ):
@@ -1271,7 +1277,7 @@ def apply_access_loss_revocations(target, actor, prior):
         # (registry Rule 2). Redemption re-checks the creator regardless;
         # revoking here also takes the links off the admin list and the
         # active-link cap.
-        revoke_site_invite_links(target)
+        site_links_revoked = revoke_site_invite_links(target)
     if (
         target.is_active
         and prior["can_access_all_content"]
@@ -1283,6 +1289,7 @@ def apply_access_loss_revocations(target, actor, prior):
         # still a group admin by membership are kept).
         from groups.views import _revoke_lapsed_admin_invite_links
         _revoke_lapsed_admin_invite_links(target)
+    return site_links_revoked
 
 
 class GuardRefusal(NamedTuple):
@@ -1637,7 +1644,17 @@ class AdminUserDetailView(APIView):
                 # were refused at preview/join already, but stayed
                 # is_active=True in the admin lists and kept counting toward
                 # the per-group active-link cap.
-                apply_access_loss_revocations(target, request.user, prior)
+                site_links_revoked = apply_access_loss_revocations(
+                    target, request.user, prior
+                )
+                # is_active in either direction (#1129), in this transaction.
+                record_account_state_change(
+                    prior=prior,
+                    target=target,
+                    actor=request.user,
+                    source=AdminActionLog.Source.ADMIN_API,
+                    site_invite_links_revoked=site_links_revoked,
+                )
 
         return Response(AdminUserSerializer(target).data)
 
@@ -1726,6 +1743,11 @@ class AdminInviteLinkListCreateView(APIView):
             expires_at=expires_at,
             single_use=data.get("single_use", False),
         )
+        # Same transaction as the link (the view is @transaction.atomic): a
+        # failed audit write leaves no link behind (#1129).
+        record_invite_link_created(
+            link, actor=request.user, source=AdminActionLog.Source.ADMIN_API
+        )
         logger.info(
             "invite_link.created pk=%d prefix=%s created_by=%d single_use=%s expires_at=%s",
             link.pk, link.prefix, request.user.pk, link.single_use, link.expires_at,
@@ -1809,6 +1831,9 @@ class AdminInviteLinkSendView(APIView):
                 delivery=InviteLink.Delivery.EMAIL,
                 recipient_email=data["email"],
             )
+            record_invite_link_created(
+                link, actor=request.user, source=AdminActionLog.Source.ADMIN_API
+            )
             logger.info(
                 "invite_link.created pk=%d prefix=%s created_by=%d single_use=%s delivery=email",
                 link.pk, link.prefix, request.user.pk, link.single_use,
@@ -1827,9 +1852,21 @@ class AdminInviteLinkSendView(APIView):
         )
         if error_code is not None:
             invite_email.refund_send_throttles(recorded_throttles)
-            InviteLink.objects.filter(pk=link.pk, revoked_at__isnull=True).update(
-                revoked_at=timezone.now()
-            )
+            # The link was committed (and its creation recorded) before the
+            # send, so its revocation is recorded too (#1129), together with
+            # the revoke. The row count guards a concurrent admin revoke that
+            # already recorded one.
+            with transaction.atomic():
+                revoked = InviteLink.objects.filter(
+                    pk=link.pk, revoked_at__isnull=True
+                ).update(revoked_at=timezone.now())
+                if revoked:
+                    record_invite_link_revoked(
+                        link,
+                        actor=request.user,
+                        source=AdminActionLog.Source.ADMIN_API,
+                        reason="email_failed",
+                    )
             logger.info(
                 "invite_link.revoked pk=%d prefix=%s revoked_by=%d reason=email_failed",
                 link.pk, link.prefix, request.user.pk,
@@ -1877,9 +1914,17 @@ class AdminInviteLinkRevokeView(APIView):
             ),
         },
     )
+    @transaction.atomic
     def delete(self, request, pk):
         try:
-            link = InviteLink.objects.select_related("created_by").get(pk=pk)
+            # Locked so two concurrent revokes cannot both pass the check
+            # below and each record a revocation (#1129); the audit row shares
+            # this transaction with the revoke.
+            link = (
+                InviteLink.objects.select_for_update(of=("self",))
+                .select_related("created_by")
+                .get(pk=pk)
+            )
         except InviteLink.DoesNotExist:
             return Response({"detail": "Invite link not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1891,6 +1936,9 @@ class AdminInviteLinkRevokeView(APIView):
 
         link.revoked_at = timezone.now()
         link.save(update_fields=["revoked_at"])
+        record_invite_link_revoked(
+            link, actor=request.user, source=AdminActionLog.Source.ADMIN_API
+        )
         logger.info(
             "invite_link.revoked pk=%d prefix=%s revoked_by=%d",
             link.pk, link.prefix, request.user.pk,
@@ -2250,7 +2298,16 @@ class AdminUserDeactivateView(APIView):
 
         self._announce_owner_transfers(moved_board_ids, request)
 
-        self._revoke_invite_links(target, request.user)
+        site_links_revoked = self._revoke_invite_links(target, request.user)
+        # The view is @transaction.atomic, so a failed write rolls the
+        # deactivation, the transfers and the revocations back together.
+        record_account_state_change(
+            prior={"is_active": True},
+            target=target,
+            actor=request.user,
+            source=AdminActionLog.Source.ADMIN_API,
+            site_invite_links_revoked=site_links_revoked,
+        )
 
         logger.info(
             "user.deactivated pk=%d deactivated_by=%d transfers=%s",
@@ -2265,7 +2322,9 @@ class AdminUserDeactivateView(APIView):
         """Delete the user's PATs and DRF auth token, revoke every pending site, board and group invite they created, and clear the share links they enabled.
 
         Shared by the deactivate endpoint and ``PATCH is_active=false`` (#1510)
-        so the two deactivation paths cannot drift apart.
+        so the two deactivation paths cannot drift apart. Returns how many
+        pending site invite links were revoked, for the deactivation's audit
+        row (#1129).
         """
         # Security: revoke all personal access tokens so a deactivated user
         # cannot retain API access via previously issued tokens — and cannot
@@ -2278,7 +2337,7 @@ class AdminUserDeactivateView(APIView):
         revoke_auth_token(target)
 
         # Security: a departing admin's unused invite links must not remain valid.
-        revoke_site_invite_links(target)
+        site_links_revoked = revoke_site_invite_links(target)
 
         # Same for the board invites they sent (#1444): a deactivated sender's
         # pending invites must stop working, not merely fail the sender
@@ -2293,6 +2352,7 @@ class AdminUserDeactivateView(APIView):
         # board channel.
         from boards.services.share_links import revoke_lapsed_share_links
         revoke_lapsed_share_links(enabler=target)
+        return site_links_revoked
 
     @staticmethod
     def _revoke_group_invite_links(target):

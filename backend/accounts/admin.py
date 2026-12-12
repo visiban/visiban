@@ -26,6 +26,7 @@ from .models import (
     SiteSetting,
     User,
     record_access_flag_changes,
+    record_account_state_change,
     record_site_setting_changes,
     snapshot_site_setting,
 )
@@ -540,7 +541,15 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             super().save_model(request, obj, form, change)
             if stored is not None:
                 prior = access_state(stored)
-                apply_access_loss_revocations(obj, request.user, prior)
+                site_links_revoked = apply_access_loss_revocations(obj, request.user, prior)
+                # is_active in either direction (#1129).
+                record_account_state_change(
+                    prior=prior,
+                    target=obj,
+                    actor=request.user,
+                    source=AdminActionLog.Source.DJANGO_ADMIN,
+                    site_invite_links_revoked=site_links_revoked,
+                )
                 # This form does not carry either flag; they move with superuser
                 # status (accounts/signals.py), which has updated obj by now.
                 record_access_flag_changes(

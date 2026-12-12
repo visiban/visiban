@@ -157,6 +157,10 @@ and an audit log an admin can edit is not evidence of anything.
 | `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `user.all_content_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `user.all_content_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `user.deactivated` | `{"target_id": 42, "target_username": "jordan", "site_invite_links_revoked": 2}` *(1.3+; the count of the account's pending site invite links revoked with it)* |
+| `user.reactivated` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `invite_link.created` | `{"invite_id": 7, "delivery": "link", "single_use": false, "expires_at": "2026-12-18T12:00:00+00:00"}` *(1.3+; `delivery` is `link` or `email`; `expires_at` is `null` for a link that never expires)* |
+| `invite_link.revoked` | `{"invite_id": 7, "delivery": "link", "reason": "admin"}` *(1.3+; `reason` is `admin`, or `email_failed` when an emailed invite could not be sent)* |
 
 **Yes, but:** new action types may be added in any minor release; treat an unrecognized `action` as an
 opaque string rather than failing on it.
@@ -204,10 +208,35 @@ opaque string rather than failing on it.
     Superuser status has no entry of its own: turning it on for an account that already holds
     both flags writes nothing.
 
-!!! warning "What this log does *not* record yet"
-    The instance-wide settings, the password events, the card-history purges and the access-flag
-    changes listed above are covered. Deactivating a user, and creating or revoking invite links,
-    are **not** recorded — so this is not yet a complete record of privileged activity.
+!!! note "Account deactivation and site invite links *(1.3+)*"
+    `user.deactivated` and `user.reactivated` record each actual change of an account's
+    `is_active`, in the same transaction as the change; a request that sets the value it already
+    holds writes no entry. Entries by route:
+
+    | Route | `source` | Actor |
+    |---|---|---|
+    | [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) | `admin_api` | The acting admin |
+    | [`PATCH /api/v1/admin/users/{id}/`](#patch-apiv1adminusersid) with `is_active` | `admin_api` | The acting admin |
+    | Changing **Active** in the [Django admin](../administration/django-admin.md) user form | `django_admin` | The acting admin |
+
+    Deactivating an account revokes its pending site invite links. Those revocations are counted
+    in the `user.deactivated` entry's `site_invite_links_revoked`, not recorded one entry each.
+
+    `invite_link.created` records a site invite link created with
+    [`POST /api/v1/admin/invite-links/`](#post-apiv1admininvite-links) (`delivery` `link`) or sent with
+    [`POST /api/v1/admin/invite-links/send/`](#post-apiv1admininvite-linkssend) (`delivery` `email`).
+    `invite_link.revoked` records a revoke with
+    [`DELETE /api/v1/admin/invite-links/{id}/`](#delete-apiv1admininvite-linksid) (`reason` `admin`) and
+    the automatic revoke of an emailed invite whose email could not be sent (`reason`
+    `email_failed`). `metadata` identifies the link by its `id` only: the token, its prefix and the
+    recipient's email address are never recorded. Board and group invite links are not recorded
+    here. Changes made before 1.3 were not recorded, and no entries are backfilled.
+
+!!! warning "What this log does *not* record"
+    The instance-wide settings, the password events, the card-history purges, the access-flag
+    changes, account deactivation and reactivation, and site invite links listed above are
+    covered. Deleting a user, board and group invite links, and anything outside this list are
+    **not** recorded, so this is not a complete record of privileged activity.
     Do not read an absence of entries as evidence that no admin action took place.
 
 !!! warning "The acting admin's username is retained indefinitely"
@@ -221,7 +250,9 @@ opaque string rather than failing on it.
     password management commands (`ensure_site_admin`, `createsuperuser`, `changepassword`,
     `provision_fuzz_token`), the `set_site_admin` and `purge_card_history` management commands, and the Django admin. A change made straight through the ORM (`manage.py shell`) has no actor to
     record and leaves no row, so an empty log means "no audited path made this change" — not
-    "nothing happened". That includes a superuser regaining a flag someone cleared in the database:
+    "nothing happened". The same goes for an account's `is_active` and for site invite links:
+    setting either from the shell, a data migration or any other raw ORM write is not recorded.
+    That includes a superuser regaining a flag someone cleared in the database:
     the next save of the account restores it (for example at sign-in), and unless that save came through a route above it writes no entry. A flag restored this way during a `PATCH /api/v1/admin/users/{id}/` is logged under that request's actor.
 
 ---
