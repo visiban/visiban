@@ -279,7 +279,7 @@ A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the
 
 ### `POST /api/v1/groups/{id}/history/{entry_id}/undo/`
 
-*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row. No request body.
+*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row; being the group's latest move, it can itself be undone by the same person within its own window. When the move unassigned cards (`card_assignment: "unassign"`), each card that is still unassigned and not archived, and whose previous assignee is assignable on its board again, is reassigned to them as an ordinary card update: a `card.updated` event, an activity row and the assignee's notification. No request body.
 
 **Response `201 Created`:** the new History row, in the shape above (its `undoes` is `entry_id`).
 
