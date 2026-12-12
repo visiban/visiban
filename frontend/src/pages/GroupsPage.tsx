@@ -19,7 +19,7 @@ import { getGroup, starGroup, unstarGroup } from "../api/groups";
 import { useGroupSocket } from "../hooks/useGroupSocket";
 import type { BoardEvent } from "../hooks/useBoardSocket";
 import {
-  GROUP_CHIPS, buildBrowserTree, chipCounts, deepestLevel, groupPath, visibleRows, type GroupChip,
+  GROUP_CHIPS, buildBrowserTree, chipCounts, deepestLevel, groupPath, resolveUrlPosition, visibleRows, type GroupChip,
 } from "../utils/groupsBrowser";
 
 /** Escape in the search box clears the query (registry in hooks/useEscapeStack.ts). */
@@ -41,7 +41,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   onUserUpdated: (user: User) => void;
 }) {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { groups, loading, loadFailed, reloadNav, addGroup, removeGroup } = useShellNavData();
   const phone = useIsPhoneViewport();
   const { collapsed, toggle } = useGroupTreeCollapse(user.id);
@@ -65,26 +65,48 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // The I'm admin chip is absent for viewers who administer nothing.
   const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || manageable > 0);
   // The phone drill-down carries its own title row (level name, Back), in place of the page heading.
-  const phoneDrill = phone && !loading && !loadFailed && groups.length > 0;
+  const phoneDrill = phone && !loadFailed && (loading || groups.length > 0);
   const canCreate = manageable > 0 || !!user.is_site_admin;
   const filtering = query.trim() !== "" || chip !== "all";
   const matchCount = rows.filter((r) => !r.context).length;
+
+  // The URL is the position on every width (`?group=` the open detail, else `?in=` the level), so a
+  // shared link and a resize between phone and wide keep one source of truth.
+  const urlCurrent = resolveUrlPosition(params, byId).current;
+  const urlId = urlCurrent?.id ?? null;
+  useEffect(() => {
+    if (!phone && urlId !== null) setSelectedId(urlId);
+  }, [phone, urlId]);
 
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
   // Not on a phone: the wide tree is not rendered there, so its first row is invisible.
   useEffect(() => {
     if (phone || rows.length === 0) return;
-    if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) {
-      setSelectedIdRaw(rows[0].node.group.id);
-      // The chosen row is gone (deleted or filtered out): the fallback is automatic again.
-      setUserSelected(false);
-    }
-  }, [phone, rows, selectedId]);
+    if (selectedId !== null && rows.some((r) => r.node.group.id === selectedId)) return;
+    // The link's position wins over the first row (both effects run on the same render).
+    const fromUrl = urlId !== null && rows.some((r) => r.node.group.id === urlId);
+    if (fromUrl) { setSelectedId(urlId); return; }
+    setSelectedIdRaw(rows[0].node.group.id);
+    // The chosen row is gone (deleted or filtered out): the fallback is automatic again.
+    setUserSelected(false);
+  }, [phone, rows, selectedId, urlId]);
 
-  // On a phone the drill-down owns the position: the open detail (`?group=`), else the level (`?in=`).
-  // The socket and the n shortcut follow it, never the hidden wide tree's selection.
-  const phoneId = Number(params.get("group")) || Number(params.get("in")) || null;
-  const selected = phone ? (phoneId !== null ? byId.get(phoneId) ?? null : null) : selectedId !== null ? byId.get(selectedId) ?? null : null;
+  // A pick in the wide tree is written to `?group=` (replace: browsing rows is not navigation).
+  const selectWide = useCallback((id: number) => {
+    setSelectedId(id);
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.set("group", String(id));
+      return p;
+    }, { replace: true });
+  }, [setParams]);
+
+  // On a phone the drill-down owns the position: the same resolution it uses (an unresolvable
+  // `?group` falls back to the level). The socket and n follow it, never the hidden wide tree.
+  const selected = phone ? urlCurrent : selectedId !== null ? byId.get(selectedId) ?? null : null;
+  // One predicate for the phone root's "+ New group" bar and n: the root has no level, and
+  // top-level New group stays open to every signed-in user (owner decision).
+  const phoneRootCreate = phoneDrill && !loading && urlCurrent === null;
 
   const onStar = useCallback((group: Group) => {
     const next = !group.is_starred;
@@ -125,7 +147,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         e.preventDefault();
         // The wide tree adds inline; the phone drill-down has no tree row, so it opens the modal.
         if (phone) startSubgroup(selected); else inlineAdd.start(selected);
-      } else if (e.key === "n" && phone && !selected && canCreate) {
+      } else if (e.key === "n" && phoneRootCreate) {
         // Phone root: the only visible add is a top-level group.
         e.preventDefault();
         setCreating({});
@@ -133,7 +155,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, inlineAdd, startSubgroup, phone, canCreate]);
+  }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate]);
 
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
@@ -166,7 +188,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             <GroupsEmptyState onCreate={() => setCreating({})} />
           </section>
         ) : phoneDrill ? (
-          <GroupsPhoneDrillDown user={user} groups={groups} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} />
+          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} />
         ) : (
           <>
           <div className="flex flex-wrap items-center gap-2">
@@ -198,9 +220,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 <kbd aria-hidden="true" className="[@media(pointer:coarse)]:hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</kbd>
               )}
             </div>
-            {/* Hidden while loading: "All 0" would read as "no groups". */}
-            {!loading && chips.map((c) => (
-              <FilterPill key={c.key} label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
+            {/* While loading the chips stay, without counts: "All 0" would read as "no groups". */}
+            {chips.map((c) => (
+              <FilterPill key={c.key} label={c.label} count={loading ? undefined : counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
             ))}
             <span role="status" className="text-sm text-fg-secondary">
               {filtering && rows.length > 0 ? `${countOf(matchCount, "match", "matches")} in ${countOf(rows.length, "row")}` : ""}
@@ -221,7 +243,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                     filtering={filtering}
                     rows={rows}
                     selectedId={selectedId}
-                    onSelect={setSelectedId}
+                    onSelect={selectWide}
                     onToggle={(id, collapse) => { if (!filtering) toggle(id, collapse); }}
                     onOpen={(id) => { if (!byId.get(id)?.navigation_only) void navigate(`/groups/${id}`); }}
                     onStar={onStar}
@@ -261,7 +283,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 subgroups={groups.filter((g) => g.parent === selected.id).sort((a, b) => a.name.localeCompare(b.name))}
                 onStar={onStar}
                 onStartSubgroup={startSubgroup}
-                onSelect={setSelectedId}
+                onSelect={selectWide}
               />
             )}
           </div>

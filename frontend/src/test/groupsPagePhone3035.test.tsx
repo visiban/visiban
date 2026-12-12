@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import type { Group, User } from '../types'
 import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '../contexts/ShellNavContext'
@@ -58,10 +58,75 @@ function renderPage(over: Partial<ShellNavData> = {}, entry = '/groups') {
 describe('Groups page selection and loading (#3035)', () => {
   beforeEach(() => { phone = false; socketGroupId = null })
 
-  it('hides the filter chips while loading so "All 0" never reads as no groups', () => {
+  it('keeps the filter chips while loading, without counts, and the search usable', () => {
     renderPage({ groups: [], loading: true })
-    expect(screen.queryByRole('button', { name: /All/ })).toBeNull()
-    expect(screen.queryByText(/Starred/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Starred' })).toBeInTheDocument()
+    expect(screen.queryByText('0')).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: 'eng' } })
+    expect(screen.getByRole('searchbox', { name: 'Search groups' })).toHaveValue('eng')
+  })
+
+  it('phone: loading renders the drill-down skeleton, not the wide layout', () => {
+    phone = true
+    renderPage({ groups: [], loading: true })
+    expect(screen.getByRole('heading', { level: 2, name: 'Groups' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search all groups' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
+    expect(screen.getByText('Loading groups')).toBeInTheDocument()
+    expect(screen.queryByRole('tree')).toBeNull()
+  })
+
+  it('phone: an unresolvable ?group falls back to the ?in level for the socket and n', () => {
+    phone = true
+    renderPage({}, '/groups?in=2&group=9999')
+    expect(socketGroupId).toBe(2)
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(screen.getByRole('dialog')).toHaveTextContent('Create under Engineering')
+  })
+
+  it('phone: a read-only viewer at the root gets n for top-level New group, matching the bar', () => {
+    phone = true
+    renderPage({ groups: READ_ONLY }, '/groups')
+    expect(screen.getByRole('button', { name: '+ New group' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(screen.getByRole('dialog')).toHaveTextContent('Create under root')
+  })
+
+  it('phone: choosing a subgroup in a detail sets its parent as the level, one entry, and Back replays it', () => {
+    phone = true
+    renderPage({}, '/groups?in=1&group=2')
+    fireEvent.click(screen.getByRole('button', { name: /Backend/ }))
+    expect(screen.getByTestId('where')).toHaveTextContent('in=2')
+    expect(screen.getByTestId('where')).toHaveTextContent('group=3')
+    expect(screen.getByRole('heading', { level: 2, name: 'Engineering' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/groups?in=1&group=2')
+  })
+
+  it('wide: a deep link honors ?group, else ?in, and a pick writes ?group', () => {
+    renderPage({}, '/groups?in=2&group=3')
+    expect(socketGroupId).toBe(3)
+    expect(screen.getByRole('complementary', { name: 'Backend details' })).toBeInTheDocument()
+  })
+
+  it('wide: ?in alone selects that level, and picking a row writes ?group', () => {
+    renderPage({}, '/groups?in=2')
+    expect(socketGroupId).toBe(2)
+    fireEvent.click(within(screen.getByRole('tree')).getByText('Backend'))
+    expect(screen.getByTestId('where')).toHaveTextContent('group=3')
+    expect(socketGroupId).toBe(3)
+  })
+
+  it('resizing keeps one source of truth: a wide pick is the phone detail', () => {
+    const wide = renderPage({}, '/groups?in=2')
+    fireEvent.click(within(screen.getByRole('tree')).getByText('Backend'))
+    const where = screen.getByTestId('where').textContent ?? '';
+    wide.unmount()
+    phone = true
+    renderPage({}, where)
+    expect(socketGroupId).toBe(3)
+    expect(screen.getByRole('complementary', { name: 'Backend details' })).toBeInTheDocument()
   })
 
   it('phone: the socket follows the drill-down, not the hidden wide tree', () => {

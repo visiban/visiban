@@ -58,9 +58,6 @@ test.beforeEach(async ({ page }) => {
 })
 
 const SHOTS = 'test-results/3035-shots'
-// The first test against a cold dev server pays for the dependency pre-bundle.
-test.beforeEach(() => { test.setTimeout(60_000) })
-// The detail wrapper fades in from scale(0.97); measuring mid-animation reads 43 px for a 44 px target.
 
 // The app marks the theme as synced after the first load and then trusts the account's
 // (light) value, so a second goto would drop back to light. Clearing the sentinel on every
@@ -86,6 +83,9 @@ async function noAxeViolations(page: import('@playwright/test').Page) {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 320, 768]) {
+    // Touch and a coarse pointer, as the phone plan asks: the 44 px targets only apply there.
+    test.describe(`touch ${width}`, () => {
+    test.use({ hasTouch: true, isMobile: false })
     test(`phone drill-down and detail at ${width} (${theme})`, async ({ page }) => {
       await forceTheme(page, theme)
       await page.setViewportSize({ width, height: 844 })
@@ -131,6 +131,19 @@ for (const theme of ['light', 'dark'] as const) {
       await noAxeViolations(page)
       await page.goBack()
       await expect(page.getByRole('complementary')).toHaveCount(0)
+
+      // A subgroup chosen inside a detail opens at its own level; in-page Back and hardware Back agree.
+      await page.goto(`/groups?in=${acme.id}&group=${eng.id}`)
+      const detail = page.getByRole('complementary', { name: 'Engineering details' })
+      await detail.getByRole('list', { name: 'Subgroups of Engineering' }).getByRole('button', { name: 'Backend' }).click()
+      await expect(page).toHaveURL(new RegExp(`in=${eng.id}&group=${backend.id}`))
+      await expect(page.getByRole('heading', { level: 2, name: 'Engineering' })).toBeVisible()
+      await page.getByRole('button', { name: 'Back' }).click()
+      await expect(page).toHaveURL(new RegExp(`in=${acme.id}&group=${eng.id}`))
+      await detail.getByRole('list', { name: 'Subgroups of Engineering' }).getByRole('button', { name: 'Backend' }).click()
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`in=${acme.id}&group=${eng.id}`))
+    })
     })
   }
 
@@ -176,6 +189,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.getByRole('searchbox', { name: 'Search groups' }).fill('kubernetez')
     await expect(page.getByText('No groups match “kubernetez”')).toBeVisible()
+    await settle(page)
     await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/no-results-${theme}.png` })
     await noAxeViolations(page)
@@ -183,15 +197,58 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`loading keeps the row grid and hides the chips (${theme})`, async ({ page }) => {
+  test(`loading keeps the row grid and the chips, without counts (${theme})`, async ({ page }) => {
     await forceTheme(page, theme)
     await page.setViewportSize({ width: 1440, height: 700 })
     await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, async (r) => { await new Promise((x) => setTimeout(x, 3000)); await r.fulfill(json({ count: 0, results: [] })) })
     await page.goto('/groups')
     await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Loading groups' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'All', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^All \d/ })).toHaveCount(0)
     await expectTheme(page, theme)
     await page.screenshot({ path: `${SHOTS}/loading-${theme}.png` })
+    await noAxeViolations(page)
+  })
+
+  test(`phone loading renders the drill-down skeleton, and the list lands without a jump (${theme})`, async ({ page }) => {
+    await forceTheme(page, theme)
+    await page.setViewportSize({ width: 390, height: 844 })
+    let release: () => void = () => {}
+    const gate = new Promise<void>((x) => { release = x })
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, async (r) => { await gate; await r.fulfill(json({ count: GROUPS.length, results: GROUPS })) })
+    await page.goto('/groups')
+    await expect(page.getByRole('status').filter({ hasText: 'Loading groups' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Groups' })).toBeVisible()
+    await expect(page.getByRole('tree')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^All \d/ })).toHaveCount(0)
+    const search = page.getByRole('searchbox', { name: 'Search all groups' })
+    const before = (await search.boundingBox())!.y
+    const skeletonRow = (await page.getByRole('status').filter({ hasText: 'Loading groups' }).locator('div[aria-hidden]').first().boundingBox())!
+    expect(skeletonRow.height).toBeGreaterThanOrEqual(56)
+    await expectTheme(page, theme)
+    await page.screenshot({ path: `${SHOTS}/phone-loading-${theme}.png` })
+    release()
+    await expect(page.getByRole('list', { name: 'Groups' })).toBeVisible()
+    expect((await search.boundingBox())!.y).toBe(before)
+  })
+
+  test(`phone empty, error and no results (${theme})`, async ({ page }) => {
+    await forceTheme(page, theme)
+    await page.setViewportSize({ width: 390, height: 844 })
+    listed = []
+    await page.goto('/groups')
+    await expect(page.getByText('Groups hold your boards and your people')).toBeVisible()
+    await noAxeViolations(page)
+    listStatus = 500
+    await page.goto('/groups')
+    await expect(page.getByText('Couldn’t load your groups')).toBeVisible()
+    await noAxeViolations(page)
+    listStatus = 200
+    listed = GROUPS
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await page.getByRole('searchbox', { name: 'Search all groups' }).fill('kubernetez')
+    await expect(page.getByText('No groups match “kubernetez”')).toBeVisible()
+    await settle(page)
     await noAxeViolations(page)
   })
 }

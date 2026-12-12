@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { Group, User } from "../../../types";
 import { Button, FilterPill } from "../../Page";
 import HealthStatusShape from "../../Common/HealthStatusShape";
@@ -9,7 +9,7 @@ import GroupDetailPanel from "./GroupDetailPanel";
 import { GroupsNoResults } from "./GroupsBrowserStatus";
 import { StarGlyph } from "./GroupTree";
 import {
-  GROUP_CHIPS, adminBadgeFor, chipCounts, groupPath, matchRange, matchesChip, navigationOnlyTip,
+  GROUP_CHIPS, adminBadgeFor, chipCounts, groupPath, matchRange, matchesChip, navigationOnlyTip, resolveUrlPosition,
 } from "../../../utils/groupsBrowser";
 
 const SHAPE_COLOR = { on_track: "text-success", at_risk: "text-warning", off_track: "text-danger" } as const;
@@ -17,6 +17,23 @@ const TOUCH = "w-11 h-11 shrink-0 inline-flex items-center justify-center rounde
 
 function plural(n: number, one: string): string {
   return `${n} ${one}${n === 1 ? "" : "s"}`;
+}
+
+/** Loading rows: the real list's 56 px rows in the same bordered card. */
+function PhoneSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="bg-surface border border-line rounded-lg overflow-hidden">
+      <span className="sr-only">Loading groups</span>
+      {[40, 52, 32, 44, 36, 48].map((w, i) => (
+        <div key={i} aria-hidden="true" className="flex items-center min-h-14 pl-4 pr-3 border-b border-line-subtle last:border-b-0">
+          <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+            <span className="h-3.5 rounded bg-surface-hover motion-safe:animate-pulse" style={{ width: `${w * 2}%`, maxWidth: "100%" }} />
+            <span className="h-3 w-2/3 rounded bg-surface-hover motion-safe:animate-pulse" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
@@ -34,9 +51,11 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
  * hardware Back button and a shared link both work. The wide-screen tree,
  * with its columns and keyboard model, is not rendered here.
  */
-export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onStar, onCreate }: {
+export default function GroupsPhoneDrillDown({ user, groups, loading = false, canCreateTop, onStar, onCreate }: {
   user: User;
   groups: Group[];
+  /** First load: the same heading, search, chips (no counts) and 56 px skeleton rows, so nothing jumps when data lands. */
+  loading?: boolean;
   /** Whether the viewer administers anything: gates the Admin chip and the subgroup bar's wording. */
   canCreateTop: boolean;
   onStar: (group: Group) => void;
@@ -44,6 +63,8 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
   onCreate: (parent?: Group) => void;
 }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<(typeof GROUP_CHIPS)[number]["key"]>("all");
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -53,13 +74,9 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
   const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
   const counts = useMemo(() => chipCounts(groups), [groups]);
   const chips = GROUP_CHIPS.filter((c) => c.key !== "admin" || counts.admin > 0);
+  const showCount = !loading;
 
-  const idParam = (k: string): Group | null => {
-    const n = Number(params.get(k));
-    return Number.isInteger(n) && n > 0 ? byId.get(n) ?? null : null;
-  };
-  const level = idParam("in");
-  const detail = idParam("group");
+  const { level, detail } = resolveUrlPosition(params, byId);
   const levelId = level?.id ?? null;
   const children = useMemo(
     () => groups.filter((g) => (g.parent !== null && byId.has(g.parent) ? g.parent : null) === levelId).sort((a, b) => a.name.localeCompare(b.name)),
@@ -74,13 +91,14 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
   }, [groups, filtering, query, chip]);
   const list = filtering ? matches : children;
 
+  // Every move is one history entry, tagged so in-page Back can replay the hardware Back.
   const go = (next: { in?: number | null; group?: number | null }) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) {
       if (v === null || v === undefined) p.delete(k);
       else p.set(k, String(v));
     }
-    setParams(p);
+    setParams(p, { state: { phoneNav: true } });
   };
 
   // Moving between levels: heading takes focus (a screen reader hears where it is);
@@ -95,7 +113,9 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
   }, [view]);
 
   const back = () => {
-    if (detail) { leftRow.current = detail.id; go({ group: null }); }
+    // A move made in this view: Back is the history step, so it lands exactly where the hardware Back does.
+    if (detail && (location.state as { phoneNav?: boolean } | null)?.phoneNav) { leftRow.current = detail.id; void navigate(-1); }
+    else if (detail) { leftRow.current = detail.id; go({ group: null }); }
     else if (level) { leftRow.current = level.id; go({ in: level.parent !== null && byId.has(level.parent) ? level.parent : null }); }
   };
 
@@ -114,7 +134,8 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
           subgroups={groups.filter((g) => g.parent === detail.id).sort((a, b) => a.name.localeCompare(b.name))}
           onStar={onStar}
           onStartSubgroup={(g) => onCreate(g)}
-          onSelect={(id) => go({ group: id })}
+          // A subgroup (or a path chip) opens at its own level: ?in is its parent, so the heading and Back agree.
+          onSelect={(id) => { const t = byId.get(id); go({ in: t && t.parent !== null && byId.has(t.parent) ? t.parent : null, group: id }); }}
         />
       </div>
     );
@@ -141,24 +162,32 @@ export default function GroupsPhoneDrillDown({ user, groups, canCreateTop, onSta
           ))}
         </nav>
       )}
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search all groups"
-        aria-label="Search all groups"
-        className="w-full h-11 px-3 bg-surface border border-line rounded-md text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-      />
+      <div className="relative">
+        <svg viewBox="0 0 16 16" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-tertiary" aria-hidden="true" focusable="false">
+          <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search all groups"
+          aria-label="Search all groups"
+          className="w-full h-11 pl-9 pr-3 bg-surface border border-line rounded-md text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        />
+      </div>
       <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1" role="group" aria-label="Filter groups">
         {chips.map((c) => (
-          <span key={c.key} className="shrink-0 whitespace-nowrap"><FilterPill label={c.label} count={counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} /></span>
+          <span key={c.key} className="shrink-0 whitespace-nowrap"><FilterPill label={c.label} count={showCount ? counts[c.key] : undefined} selected={chip === c.key} onClick={() => setChip(c.key)} /></span>
         ))}
       </div>
       <p role="status" className="text-xs font-medium uppercase tracking-wider text-fg-tertiary">
-        {filtering ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${level ? plural(children.length, "subgroup") : plural(children.length, "group")} · tap a group to open it, the arrow shows its subgroups`}
+        {loading ? "\u00a0" : filtering ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${level ? plural(children.length, "subgroup") : plural(children.length, "group")} · tap a group to open it, the arrow shows its subgroups`}
       </p>
       <div className="flex-1 min-h-0">
-        {list.length === 0 && filtering ? (
+        {loading ? (
+          <PhoneSkeleton />
+        ) : list.length === 0 && filtering ? (
           <GroupsNoResults
             query={query}
             canCreate={canCreateTop}

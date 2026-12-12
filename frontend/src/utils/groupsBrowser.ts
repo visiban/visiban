@@ -252,3 +252,20 @@ export function paletteGroupMatches(groups: Group[], query: string, limit = 5): 
     || a.match.group.name.localeCompare(b.match.group.name));
   return scored.slice(0, limit).map((s) => s.match);
 }
+
+/** A `?in=` / `?group=` value as a group the viewer can see, else null. */
+export function resolveGroupParam(raw: string | null, byId: Map<number, Group>): Group | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? byId.get(n) ?? null : null;
+}
+
+/**
+ * The URL position (`?group=` the open detail, `?in=` the level), shared by
+ * the phone drill-down and the page so the two can never disagree: a `?group`
+ * that does not resolve (deleted over the socket, no access) falls back to the level.
+ */
+export function resolveUrlPosition(params: URLSearchParams, byId: Map<number, Group>): { level: Group | null; detail: Group | null; current: Group | null } {
+  const level = resolveGroupParam(params.get("in"), byId);
+  const detail = resolveGroupParam(params.get("group"), byId);
+  return { level, detail, current: detail ?? level };
+}
