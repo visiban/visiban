@@ -463,6 +463,7 @@ class LaneImportExportTests(_Base):
         import json
 
         Column.objects.create(board=self.board, name="To Do", position=0)
+        Swimlane.objects.create(board=self.board, name="Free lane", position=99)
         self._post({"status": "at_risk", "note": "secret-note-7319.58"})
         r = _client(self.admin).get(f"/api/v1/boards/{self.board.pk}/export/?format=json")
         self.assertEqual(r.status_code, 200)
@@ -485,3 +486,8 @@ class LaneImportExportTests(_Base):
         pinned = lanes.get(name=self.lane.name)
         self.assertIsNotNone(pinned.health_status_changed_at)
         self.assertEqual(pinned.health_status_changed_by_id, self.admin.pk)
+        # Absent input: a lane with no status gets no credit and no review clock.
+        free = lanes.get(name="Free lane")
+        self.assertIsNone(free.health_status)
+        self.assertIsNone(free.health_status_changed_at)
+        self.assertIsNone(free.health_status_changed_by_id)
