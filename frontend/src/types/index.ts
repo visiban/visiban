@@ -3482,6 +3482,13 @@ export interface FlowAttentionItem {
   blocked_days?: number | null;
   /** Never null from the server now (a card with no movement counts from its creation date); kept `number | null` for compatibility. */
   unmoved_days: number | null;
+  /**
+   * Days since the card entered its current column (#2917), the figure `stalled` is decided on.
+   * Null only for a card the service cannot place in a column.
+   */
+  column_age_days: number | null;
+  /** The current column's effective stale threshold in days; null for a never-stale or done column (#2917). */
+  stale_threshold_days: number | null;
   /** Never empty, in the order blocked, past_p85, stalled. */
   reasons: FlowAttentionReason[];
   /**

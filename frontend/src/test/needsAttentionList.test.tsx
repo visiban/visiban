@@ -8,7 +8,7 @@ const swimlanes = [{ id: 1, name: 'Mobile' }, { id: 2, name: 'Platform' }]
 const columns = [{ uid: 'c-review', name: 'Review' }, { uid: 'c-doing', name: 'In progress' }]
 
 const item = (n: number, over: Partial<FlowAttentionItem> = {}): FlowAttentionItem => ({
-  card_uid: `uid-${n}`, column_uid: 'c-review', swimlane_id: 1, age_days: n, unmoved_days: null, reasons: ['past_p85'], block_reason: null, ...over,
+  card_uid: `uid-${n}`, column_uid: 'c-review', swimlane_id: 1, age_days: n, unmoved_days: null, column_age_days: null, stale_threshold_days: null, reasons: ['past_p85'], block_reason: null, ...over,
 })
 const payload = (items: FlowAttentionItem[]): FlowAttention => ({
   definition: 'd',
@@ -183,3 +183,38 @@ describe('Needs attention precision (#2297)', () => {
     expect(badge).toHaveTextContent('8.5d')
   })
 })
+
+describe('Needs attention time in column (#3055)', () => {
+  it('says the days in the column against that column\'s own threshold', () => {
+    renderIt([item(1, { age_days: null, unmoved_days: 20, column_age_days: 14.2, stale_threshold_days: 14, reasons: ['stalled'] })])
+    expect(screen.getByRole('listitem')).toHaveTextContent('Review · Mobile · 14.2 days in Review, stale after 14')
+  })
+
+  it('combines with the other reasons and keeps the age figure', () => {
+    renderIt([item(1, { age_days: 30, column_age_days: 9, stale_threshold_days: 7, reasons: ['past_p85', 'stalled'] })])
+    const row = screen.getByRole('listitem')
+    expect(row).toHaveTextContent('past 19 days, 9 days in Review, stale after 7')
+    expect(row).toHaveTextContent('30.0d')
+  })
+
+  it('falls back to the unmoved text for a never-stale column (null threshold)', () => {
+    renderIt([item(1, { age_days: null, unmoved_days: 9, column_age_days: 9, stale_threshold_days: null, reasons: ['stalled'] })])
+    expect(screen.getByRole('listitem')).toHaveTextContent('no movement for 9 days')
+  })
+
+  it('falls back when the column age is null (planned card)', () => {
+    renderIt([item(1, { age_days: null, unmoved_days: 5, column_age_days: null, stale_threshold_days: 7, reasons: ['stalled'] })])
+    expect(screen.getByRole('listitem')).toHaveTextContent('no movement for 5 days')
+  })
+
+  it('names the column generically when it is unknown to the page', () => {
+    renderIt([item(1, { column_uid: 'c-gone', age_days: null, unmoved_days: 9, column_age_days: 9, stale_threshold_days: 7, reasons: ['stalled'] })])
+    expect(screen.getByRole('listitem')).toHaveTextContent('9 days in its column, stale after 7')
+  })
+
+  it('shows no time in column for a card that is only blocked or past p85', () => {
+    renderIt([item(1, { column_age_days: 3, stale_threshold_days: 7, reasons: ['past_p85'] })])
+    expect(screen.getByRole('listitem')).not.toHaveTextContent('in Review')
+  })
+})
+
