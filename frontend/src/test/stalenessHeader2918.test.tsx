@@ -43,6 +43,33 @@ describe("StalenessPill (#2918)", () => {
     expect(screen.getByTestId("column-stale-empty")).toHaveTextContent("No cards in Proposal right now.");
   });
 
+  it("never-stale popover reads the canvas copy: no clock sentence, no count line, admin links", () => {
+    render(<StalenessPill columnName="Backlog" days={null} boardDays={7} isAdmin cardCount={0} onChangeColumn={vi.fn()} onEditAll={vi.fn()} />);
+    open();
+    const dialog = screen.getByRole("dialog", { name: "Never goes stale" });
+    expect(dialog).toHaveTextContent("Cards in Backlog show no Stale callout or aging cue, however long they wait. Board default is 7 days.");
+    expect(dialog).not.toHaveTextContent("Set on this column");
+    expect(dialog).not.toHaveTextContent("The clock starts");
+    expect(screen.queryByTestId("column-stale-empty")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change for Backlog" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit all columns" })).toBeInTheDocument();
+  });
+
+  it("uses the singular for a 1-day threshold and board default", () => {
+    render(<StalenessPill columnName="Review" days={1} boardDays={1} isAdmin={false} />);
+    expect(screen.getByRole("button", { name: "Review: stale after 1 day, custom" })).toBeInTheDocument();
+    open();
+    expect(screen.getByRole("dialog", { name: "Stale after 1 day" })).toHaveTextContent("Set on this column. Board default is 1 day.");
+  });
+
+  it("lifts the popover actions to 44px below sm and on coarse pointers", () => {
+    render(<StalenessPill columnName="Review" days={14} boardDays={7} isAdmin onChangeColumn={vi.fn()} onShowStale={vi.fn()} />);
+    open();
+    const cls = screen.getByRole("button", { name: "Show stale cards" }).className;
+    expect(cls).toContain("max-sm:min-h-11");
+    expect(cls).toContain("[@media(pointer:coarse)]:min-h-11");
+  });
+
   it("tells a member only admins can change a never-stale column", () => {
     render(<StalenessPill columnName="Parked" days={null} boardDays={7} isAdmin={false} />);
     open();

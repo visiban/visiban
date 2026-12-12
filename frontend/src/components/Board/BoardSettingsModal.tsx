@@ -335,6 +335,17 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     if (stalenessDirty) { setConfirmDiscardStaleness(true); return; }
     onClose();
   }, [onClose, stalenessDirty]);
+  // Cancel and Escape both land here; focus goes to the Rules & limits tab (the panel on a phone), never <body>.
+  const cancelStalenessDiscard = useCallback(() => {
+    setConfirmDiscardStaleness(false);
+    (document.getElementById("board-settings-tab-rules") ?? panelRef.current)?.focus();
+  }, []);
+  // Escape 40.65 (controls-and-settings.md dirty-draft rule): dismisses only this prompt, above ModalWrapper's 40, so
+  // Escape cancels the prompt instead of calling onClose; false when it is not showing.
+  useEscapeStack(() => {
+    if (!confirmDiscardStaleness || !stalenessDirty) return false;
+    cancelStalenessDiscard();
+  }, 40.65);
   const selectTab = (next: Tab, afterSwitch?: () => void) => {
     if (next === tab) {
       afterSwitch?.();
@@ -1338,7 +1349,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               tone="warning"
               message="Discard your unsaved stale threshold changes?"
               actionLabel="Discard"
-              onCancel={() => setConfirmDiscardStaleness(false)}
+              onCancel={cancelStalenessDiscard}
               onConfirm={onClose}
             />
           </div>

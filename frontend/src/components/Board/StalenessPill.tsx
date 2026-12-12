@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Tooltip from "../Common/Tooltip";
+import { daysText } from "../../utils/stalenessSettings";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
@@ -49,7 +50,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
-        aria-label={never ? `${columnName}: never goes stale` : `${columnName}: stale after ${days} days, custom`}
+        aria-label={never ? `${columnName}: never goes stale` : `${columnName}: stale after ${daysText(days)}, custom`}
         data-testid="column-stale-pill"
         onClick={(e) => {
           e.stopPropagation();
@@ -71,7 +72,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
   );
   return (
     <>
-      <Tooltip content={`${never ? "Never goes stale" : `Stale after ${days} days`} (set on this column)`} disabled={rect !== null}>{button}</Tooltip>
+      <Tooltip content={`${never ? "Never goes stale" : `Stale after ${daysText(days)}`} (set on this column)`} disabled={rect !== null}>{button}</Tooltip>
       {rect && (
         <StalenessPopover
           columnName={columnName}
@@ -132,7 +133,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
 
   // Focus goes to the pill first: the modal opened next restores focus to its opener on close.
   const run = (action: () => void) => () => { triggerRef.current?.focus(); onDismiss(); action(); };
-  const actionClass = "text-left text-sm text-info rounded px-1 py-1 hover:bg-surface-hover [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+  const actionClass = "text-left text-sm text-info rounded px-1 py-1 hover:bg-surface-hover max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
   // Portaled: the header is a size container, which would otherwise contain a `fixed` child.
   // The wrapper keeps portal-bubbled clicks off the header's rename and double-click handlers.
@@ -153,11 +154,17 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
       }}
     >
       <h2 id={titleId} className="text-sm font-semibold text-fg">
-        {days === null ? "Never goes stale" : `Stale after ${days} days`}
+        {days === null ? "Never goes stale" : `Stale after ${daysText(days)}`}
       </h2>
-      <p className="text-xs text-fg-secondary">Set on this column. Board default is {boardDays} days.</p>
-      <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
-      {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
+      {days === null ? (
+        <p className="text-xs text-fg-secondary">Cards in {columnName} show no Stale callout or aging cue, however long they wait. Board default is {daysText(boardDays)}.</p>
+      ) : (
+        <>
+          <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardDays)}.</p>
+          <p className="text-xs text-fg-secondary">The clock starts when a card enters {columnName}. Moving it to another swimlane or sub-column doesn&apos;t restart it.</p>
+          {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
+        </>
+      )}
       <div className="flex flex-col">
         {onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
         {isAdmin && onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}

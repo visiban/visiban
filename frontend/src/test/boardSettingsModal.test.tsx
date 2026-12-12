@@ -1553,9 +1553,28 @@ describe('BoardSettingsModal — Rules tab staleness threshold', () => {
     expect(screen.getByText('Discard your unsaved stale threshold changes?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByText('Discard your unsaved stale threshold changes?')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveFocus()
     await user.keyboard('{Escape}')
     await user.click(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Discard' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape dismisses the discard prompt without closing, and focus stays out of body (#3056)', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
+    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
+    const input = screen.getByRole('textbox', { name: /stale card threshold/i })
+    await user.clear(input)
+    await user.type(input, '21')
+    await user.keyboard('{Escape}')
+    expect(screen.getByText('Discard your unsaved stale threshold changes?')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByText('Discard your unsaved stale threshold changes?')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveFocus()
+    expect(screen.getByRole('tab', { name: /^Rules & limits/ })).toHaveFocus()
   })
 
   it('closes without asking when the threshold draft is unchanged (#3056)', async () => {

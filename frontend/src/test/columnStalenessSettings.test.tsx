@@ -500,6 +500,7 @@ describe("ColumnStalenessField hints (#3056, canvas artboard 6)", () => {
     ["", "Uses board default (7 days)."],
     ["14", "Stale after 14 days. Board default is 7 days."],
     [" 14 ", "Stale after 14 days. Board default is 7 days."],
+    ["1", "Stale after 1 day. Board default is 7 days."],
     ["36500", "Stale after 36500 days. If you mean never, use Never goes stale."],
   ])("%j reads %j", (value, hint) => {
     renderField(value);

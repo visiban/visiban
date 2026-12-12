@@ -3018,6 +3018,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return prev;
     }, { replace: true });
   }, [setSearchParams]);
+  // #3056: "Show stale cards" turns the Stale chip on beside whichever Show chips are already on (several can be).
+  const showStaleChip = useCallback(() => {
+    setShowChips(showChips.includes("stale") ? showChips : [...showChips, "stale"]);
+  }, [showChips, setShowChips]);
 
   // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
   // children; BoardView never renders on a public share link, so a shared board has no Show control.
@@ -5427,7 +5431,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               commitmentInProgress={commitmentInProgress}
               onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
               onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
-              onShowStale={() => setShowChips(["stale"])}
+              onShowStale={showStaleChip}
               onToggleSwimlane={toggleCollapsedSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
@@ -5518,7 +5522,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     onOpenCommitmentSetting={isAdmin && !demoMode ? openCommitmentSetting : undefined}
                     boardStalenessDays={board.staleness_threshold_days ?? 14}
                     onOpenStalenessSetting={isAdmin && !demoMode ? openStalenessSetting : undefined}
-                    onShowStale={() => setShowChips(["stale"])}
+                    onShowStale={showStaleChip}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
