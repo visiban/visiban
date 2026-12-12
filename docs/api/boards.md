@@ -1497,6 +1497,12 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
   "health_off_track_cards": 3,
   "staleness_threshold_days": 7,
   "stale_warning_pct": 50,
+  "allowed_priorities": ["low", "medium", "high"],
+  "enforce_wip_limits": true,
+  "enforce_wip_hard": false,
+  "card_density": "standard",
+  "show_wip_at_limit": true,
+  "show_row_chip_field_names": false,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
   "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
