@@ -31,7 +31,10 @@ const SKIP_MESSAGES: Record<NeedsReassignmentSkipCode, string> = {
 };
 
 /** Columns, defined once (ux-design note: 190 / 250 / 150 beside a flexible Card column). */
-const GRID = "md:grid md:grid-cols-[40px_minmax(0,1fr)_190px_250px_150px] md:items-center";
+const GRID = "lg:grid lg:grid-cols-[40px_minmax(0,1fr)_190px_250px_150px] lg:items-center";
+
+/** A 16px native checkbox in a 44px hit area on phones, tablets and coarse pointers (#3024). */
+const CHECK_HIT = "inline-flex items-center justify-center cursor-pointer max-lg:w-11 max-lg:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -218,16 +221,21 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Needs reassignment" }]} />
       <main className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full flex flex-col gap-4 px-4 py-5 sm:px-6">
-          <PageHeading
-            title="Needs reassignment"
-            headingRef={headingRef}
-            accessory={data && (
-              <span data-testid="needs-reassignment-count" className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning/20 text-warning-on-tint">
-                {plural(total, "card", "cards")}
-              </span>
-            )}
-            actions={<div className="flex items-center gap-2 max-sm:w-full">{actions}</div>}
-          />
+          {/* The actions take their own full-width line on phones instead of squeezing the title. */}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            <div className="min-w-0 flex-1 max-sm:basis-full">
+              <PageHeading
+                title="Needs reassignment"
+                headingRef={headingRef}
+                accessory={data && (
+                  <span data-testid="needs-reassignment-count" className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning/20 text-warning-on-tint">
+                    {plural(total, "card", "cards")}
+                  </span>
+                )}
+              />
+            </div>
+            <div className="flex items-center gap-2 max-sm:w-full">{actions}</div>
+          </div>
 
           <div role="note" className="flex items-start gap-2 rounded-lg px-4 py-2.5 text-sm text-fg bg-primary/15 border border-primary-emphasis/40">
             <InfoIcon className="mt-0.5 text-info" />
@@ -266,17 +274,19 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
           ) : (
             <ListWell>
               <div role="table" aria-label="Cards that need reassignment" aria-busy={loading || undefined} className="flex flex-col">
-                <div role="rowgroup" className="max-md:sr-only">
+                <div role="rowgroup" className="max-lg:sr-only">
                   <div role="row" className={`${GRID} min-h-12 px-4 py-1.5 border-b border-line-subtle text-xs font-medium uppercase tracking-wider text-fg-tertiary`}>
                     <span role="columnheader" className="flex items-center">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all cards on this page"
-                        className="accent-primary w-4 h-4 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"
-                        checked={allSelected}
-                        ref={(el) => { if (el) el.indeterminate = someSelected; }}
-                        onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.card.id)))}
-                      />
+                      <label className={CHECK_HIT}>
+                        <input
+                          type="checkbox"
+                          aria-label="Select all cards on this page"
+                          className="accent-primary w-4 h-4"
+                          checked={allSelected}
+                          ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                          onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.card.id)))}
+                        />
+                      </label>
                     </span>
                     <span role="columnheader">Card</span>
                     <span role="columnheader">Board</span>
@@ -290,36 +300,38 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
                       role="row"
                       key={r.card.id}
                       data-testid="needs-reassignment-row"
-                      className={`${GRID} max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)] max-md:gap-x-2 max-md:gap-y-1 min-h-12 max-md:min-h-14 px-4 max-md:px-2 py-1.5 max-md:py-3 border-b border-line-subtle last:border-b-0 text-sm text-fg`}
+                      className={`${GRID} max-lg:grid max-lg:grid-cols-[44px_minmax(0,1fr)] max-lg:gap-x-2 max-lg:gap-y-1 min-h-12 max-lg:min-h-14 px-4 max-lg:px-2 py-1.5 max-lg:py-3 border-b border-line-subtle last:border-b-0 text-sm text-fg`}
                     >
-                      <span role="cell" className="flex items-center max-md:row-span-4 max-md:items-start max-md:justify-center">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${r.card.title}`}
-                          className="accent-primary w-4 h-4 max-md:w-11 max-md:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"
-                          checked={selected.has(r.card.id)}
-                          onChange={() => toggle(r.card.id)}
-                        />
+                      <span role="cell" className="flex items-center max-lg:row-span-4 max-lg:items-start max-lg:justify-center">
+                        <label className={CHECK_HIT} data-testid="needs-reassignment-select">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${r.card.title}`}
+                            className="accent-primary w-4 h-4"
+                            checked={selected.has(r.card.id)}
+                            onChange={() => toggle(r.card.id)}
+                          />
+                        </label>
                       </span>
-                      <span role="cell" className="min-w-0 break-words font-medium md:font-normal">
+                      <span role="cell" className="min-w-0 break-words font-medium lg:font-normal">
                         {r.card.title}
                         {skipped[r.card.id] && (
                           <span className="block text-xs text-danger mt-0.5" data-testid="needs-reassignment-skip">{SKIP_MESSAGES[skipped[r.card.id]]}</span>
                         )}
                       </span>
-                      <span role="cell" className="min-w-0 break-words text-fg-secondary md:text-fg">
-                        <span className="md:sr-only text-fg-tertiary">Board: </span>{r.board.name}
+                      <span role="cell" className="min-w-0 break-words text-fg-secondary lg:text-fg">
+                        <span className="lg:sr-only text-fg-tertiary">Board: </span>{r.board.name}
                       </span>
                       <span role="cell" className="min-w-0 flex flex-wrap items-center gap-2">
-                        <span className="md:sr-only text-fg-tertiary">Was assigned to</span>
+                        <span className="lg:sr-only text-fg-tertiary">Was assigned to</span>
                         <Avatar user={r.assignee} size="sm" />
                         <span className="min-w-0 break-words">{memberName(r.assignee)}</span>
                         <ReasonChip reason={r.reason} />
                       </span>
-                      <span role="cell" className="md:flex md:justify-end max-md:col-start-2 max-md:mt-1">
+                      <span role="cell" className="lg:flex lg:justify-end max-lg:col-start-2 max-lg:mt-1">
                         <Button
                           variant="secondary"
-                          className="max-md:w-full max-md:min-h-11"
+                          className="max-lg:w-full max-lg:min-h-11"
                           aria-label={`Reassign ${r.card.title}`}
                           onClick={(e) => openPicker({
                             title: `Reassign “${r.card.title}”`,
