@@ -7780,12 +7780,20 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         only ``equals``; the client writes ``equals: ""`` for every non-eq op so
         that SPA sees an inactive filter rather than a wrong one).
 
+        #3051 — a non-eq op with a non-empty ``equals`` is a 400, as #1847 does
+        for date/text/list: a pre-#2357 SPA would apply that ``equals`` as an
+        exact match and show a wrong filter. Write-only: a row stored before
+        this check still lists unchanged (see decisions.md, "Saved-filter number
+        operators require an empty legacy equals").
+
         Bounds are opaque strings here — nothing server-side applies a card
         filter, so the client decides what a non-numeric bound means. A min
         greater than max is a valid (empty-result) filter, not a 400.
         """
         err = serializers.ValidationError
         op = self._cf_op("number", entry, self._CF_NUMBER_OPS, "eq")
+        if op != "eq" and entry["equals"]:
+            raise err("state_json.customFields number equals must be empty unless op is eq.")
         self._validate_operand_strings("number", entry, ("min", "max"))
         # Whitespace-only counts as blank, matching the client's finiteBound.
         if op == "between" and not (entry.get("min", "").strip() or entry.get("max", "").strip()):

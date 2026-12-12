@@ -707,6 +707,63 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
 
+    def test_non_eq_op_with_filled_equals_rejected(self):
+        """#3051 — a pre-#2357 SPA reads only ``equals``, so a range or
+        empty/not-empty entry that left it filled would show that SPA a wrong
+        "= <n>" filter. Same rule #1847 applies to date, text and list entries."""
+        cases = {
+            "between": {"kind": "number", "equals": "3", "op": "between", "min": "1", "max": "5"},
+            "between one bound": {"kind": "number", "equals": "3", "op": "between", "min": "1"},
+            "empty": {"kind": "number", "equals": "3", "op": "empty"},
+            "not_empty": {"kind": "number", "equals": "0", "op": "not_empty"},
+            # Whitespace counts as filled, matching the date/text/list guards.
+            "whitespace equals": {"kind": "number", "equals": " ", "op": "empty"},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._post(entry, name=f"Mismatch{i}")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    r.data["detail"], "state_json.customFields number equals must be empty unless op is eq."
+                )
+        self.assertFalse(SavedFilter.objects.filter(board=self.board).exists())
+
+    def test_eq_and_absent_op_keep_their_equals(self):
+        """The legacy operator (explicit or absent) is the one that uses
+        ``equals``; a non-eq op with ``equals: ""`` is accepted."""
+        for i, entry in enumerate((
+            {"kind": "number", "equals": "5"},
+            {"kind": "number", "equals": "5", "op": "eq"},
+            {"kind": "number", "equals": "", "op": "eq"},
+            {"kind": "number", "equals": "", "op": "between", "min": "1", "max": "5"},
+            {"kind": "number", "equals": "", "op": "empty"},
+        )):
+            with self.subTest(entry=entry):
+                r = self._post(entry, name=f"Ok{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
+    def test_fixture_non_eq_entries_leave_equals_empty(self):
+        """The shared fixture the SPA parity test also reads keeps the rule."""
+        for entry in _filter_fixture()["numberFilterValidEntries"]:
+            if entry.get("op", "eq") != "eq":
+                with self.subTest(entry=entry):
+                    self.assertEqual(entry["equals"], "")
+
+    def test_stored_mismatched_entry_still_lists(self):
+        """The check runs on write only: a row saved before #3051 (1.3 alphas
+        accepted it) still lists unchanged, so no reader breaks."""
+        entry = {"kind": "number", "equals": "3", "op": "between", "min": "1", "max": "5"}
+        saved = SavedFilter.objects.create(
+            user=self.user,
+            board=self.board,
+            name="Stored",
+            state_json={**EMPTY_FILTER_STATE, "customFields": {"7": entry}},
+        )
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        listed = next(f for f in r.data if f["id"] == saved.id)
+        self.assertEqual(listed["state_json"]["customFields"]["7"], entry)
+
     def test_date_entries_unchanged(self):
         """The legacy date entry (no op) and its equals string check are the same
         as before #2357; #1847's date operators are covered below."""
