@@ -236,6 +236,13 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: MCP_SERVER_ENABLED
   value: "true"
 {{- end }}
+{{- /* PAT_REFUSE_LEGACY_TOKENS (#1571). null (and a 1.2 values file with no key)
+  renders nothing, so the backend default applies; true or false is passed
+  through, so an operator can still opt out once the default flips. */}}
+{{- if not (kindIs "invalid" $ctx.Values.backend.settings.patRefuseLegacyTokens) }}
+- name: PAT_REFUSE_LEGACY_TOKENS
+  value: {{ $ctx.Values.backend.settings.patRefuseLegacyTokens | quote }}
+{{- end }}
 {{- /* Opt-in PostgreSQL connection pool (#1958). Rendered only when enabled: the
   backend defaults it off, so the default render stays byte-identical. */}}
 {{- /* default dict: `helm upgrade --reuse-values` from 1.2 has no dbPool key, and reading .enabled off nil is a render failure. */}}

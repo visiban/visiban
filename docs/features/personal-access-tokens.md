@@ -83,7 +83,13 @@ Tokens that already existed when your instance upgraded to 1.2 have **no scopes 
 
 The MCP server refuses them: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access tokens, or use `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`; see [MCP Server](mcp-server.md#generating-a-bearer-token)).
 
-Replace pre-1.2 tokens with scoped ones as you rotate them.
+Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
+
+- Every REST response to one carries a `Deprecation: @1793404800` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
+- A site administrator can list the remaining ones, with their owners, through [`GET /api/v1/admin/legacy-tokens/`](../api/admin.md#get-apiv1adminlegacy-tokens).
+- An operator can refuse them now by setting `PAT_REFUSE_LEGACY_TOKENS=true` (Helm: `backend.settings.patRefuseLegacyTokens`). A refused token gets `401 Unauthorized` on the REST API, the MCP server and an open WebSocket.
+
+The switch is off in 1.3. **It is planned to turn on by default in 1.4.0**; setting `PAT_REFUSE_LEGACY_TOKENS=false` will keep legacy tokens working until 2.0, when the option goes away. To check whether a token is affected, look for the "Legacy: full REST access" label in Settings > Access tokens.
 
 ### What a scope cannot do
 

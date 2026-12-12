@@ -11,7 +11,7 @@ Changes take effect within about 60 seconds, with no restart.
 
 **Why it matters:** every endpoint here changes the whole instance, so a non-admin call fails with `403 Forbidden`.
 
-**Go deeper:** [Site settings](#site-settings), [Action log](#action-log), [Email settings](#email-settings), [Maintenance mode](#maintenance-mode), [Users](#users), [Invite links](#invite-links), [Board invites](#board-invites).
+**Go deeper:** [Site settings](#site-settings), [Action log](#action-log), [Email settings](#email-settings), [Maintenance mode](#maintenance-mode), [Users](#users), [Invite links](#invite-links), [Board invites](#board-invites), [Legacy tokens](#legacy-tokens).
 
 **The big picture:** site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
@@ -154,9 +154,13 @@ and an audit log an admin can edit is not evidence of anything.
 | `user.password_disabled` | `{"target_id": 42, "target_username": "jordan"}` |
 | `card_history.purged` | `{"selector": {"card_uid": "3f9a0c1d2e4b5a69", "board_id": 42, "board_uid": "a1b2c3d4e5f60718", "since": null, "before": "2026-01-01T00:00:00+00:00", "include_live_cards": false}, "deleted_count": 12, "deleted_block_count": 2, "redacted_event_count": 30}` (written with `source` `cli` by the `purge_card_history` command; `deleted_count` counts movement records, `deleted_block_count`, added in 1.3 (#1149), block records, and `redacted_event_count`, added in 1.3 (#1816), the change-feed events redacted; the two newer keys are absent from entries written by 1.2; with the superuser named by its `--actor` option as the actor, unlike the commands above; selector keys not given are `null`; purged titles and notes are never recorded) |
 | `user.site_admin_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
-| `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan", "site_invite_links_revoked": 2}` *(1.3+; `site_invite_links_revoked`, the count of the account's pending site invite links revoked with the demotion, is present when the change came from the admin API, the Django admin or `set_site_admin --revoke`, and absent when the demotion came with a deactivation, whose `user.deactivated` entry carries it)* |
 | `user.all_content_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `user.all_content_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `user.deactivated` | `{"target_id": 42, "target_username": "jordan", "site_invite_links_revoked": 2}` *(1.3+; the count of the account's pending site invite links revoked with it)* |
+| `user.reactivated` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `invite_link.created` | `{"invite_id": 7, "delivery": "link", "single_use": false, "expires_at": "2026-12-18T12:00:00+00:00"}` *(1.3+; `delivery` is `link` or `email`; `expires_at` is `null` for a link that never expires)* |
+| `invite_link.revoked` | `{"invite_id": 7, "delivery": "link", "reason": "admin"}` *(1.3+; `reason` is `admin`, or `email_failed` when an emailed invite could not be sent)* |
 
 **Yes, but:** new action types may be added in any minor release; treat an unrecognized `action` as an
 opaque string rather than failing on it.
@@ -204,10 +208,35 @@ opaque string rather than failing on it.
     Superuser status has no entry of its own: turning it on for an account that already holds
     both flags writes nothing.
 
-!!! warning "What this log does *not* record yet"
-    The instance-wide settings, the password events, the card-history purges and the access-flag
-    changes listed above are covered. Deactivating a user, and creating or revoking invite links,
-    are **not** recorded — so this is not yet a complete record of privileged activity.
+!!! note "Account deactivation and site invite links *(1.3+)*"
+    `user.deactivated` and `user.reactivated` record each actual change of an account's
+    `is_active`, in the same transaction as the change; a request that sets the value it already
+    holds writes no entry. Entries by route:
+
+    | Route | `source` | Actor |
+    |---|---|---|
+    | [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) | `admin_api` | The acting admin |
+    | [`PATCH /api/v1/admin/users/{id}/`](#patch-apiv1adminusersid) with `is_active` | `admin_api` | The acting admin |
+    | Changing **Active** in the [Django admin](../administration/django-admin.md) user form | `django_admin` | The acting admin |
+
+    Deactivating an account revokes its pending site invite links. Those revocations are counted
+    in the `user.deactivated` entry's `site_invite_links_revoked`, not recorded one entry each.
+
+    `invite_link.created` records a site invite link created with
+    [`POST /api/v1/admin/invite-links/`](#post-apiv1admininvite-links) (`delivery` `link`) or sent with
+    [`POST /api/v1/admin/invite-links/send/`](#post-apiv1admininvite-linkssend) (`delivery` `email`).
+    `invite_link.revoked` records a revoke with
+    [`DELETE /api/v1/admin/invite-links/{id}/`](#delete-apiv1admininvite-linksid) (`reason` `admin`) and
+    the automatic revoke of an emailed invite whose email could not be sent (`reason`
+    `email_failed`). `metadata` identifies the link by its `id` only: the token, its prefix and the
+    recipient's email address are never recorded. Board and group invite links are not recorded
+    here. Changes made before 1.3 were not recorded, and no entries are backfilled.
+
+!!! warning "What this log does *not* record"
+    The instance-wide settings, the password events, the card-history purges, the access-flag
+    changes, account deactivation and reactivation, and site invite links listed above are
+    covered. Deleting a user, board and group invite links, and anything outside this list are
+    **not** recorded, so this is not a complete record of privileged activity.
     Do not read an absence of entries as evidence that no admin action took place.
 
 !!! warning "The acting admin's username is retained indefinitely"
@@ -221,8 +250,61 @@ opaque string rather than failing on it.
     password management commands (`ensure_site_admin`, `createsuperuser`, `changepassword`,
     `provision_fuzz_token`), the `set_site_admin` and `purge_card_history` management commands, and the Django admin. A change made straight through the ORM (`manage.py shell`) has no actor to
     record and leaves no row, so an empty log means "no audited path made this change" — not
-    "nothing happened". That includes a superuser regaining a flag someone cleared in the database:
+    "nothing happened". The same goes for an account's `is_active` and for site invite links:
+    setting either from the shell, a data migration or any other raw ORM write is not recorded.
+    That includes a superuser regaining a flag someone cleared in the database:
     the next save of the account restores it (for example at sign-in), and unless that save came through a route above it writes no entry. A flag restored this way during a `PATCH /api/v1/admin/users/{id}/` is logged under that request's actor.
+
+---
+
+## Legacy tokens
+
+### `GET /api/v1/admin/legacy-tokens/`
+
+> **Added in 1.3** (#1571)
+
+List every unexpired personal access token created before 1.2 (no scopes recorded), across all
+users, so an administrator can ask each owner to replace theirs before
+`PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](authentication.md#legacy-tokens)).
+Read-only: an administrator cannot revoke another user's token here yet (#3045); an admin UI tab for this list is tracked in #3044.
+
+Site-admin only. A personal access token needs the `admin` and `read` scopes. Anonymous requests
+get `401`; a user who is not a site admin, or a token without the `admin` scope, gets `403`.
+
+A token with an empty scope list (`[]`) is not a legacy token and is not listed. Expired tokens are
+not listed, since they can no longer authenticate. Ordered by `last_used_at`, most recent first,
+never-used tokens last.
+
+**Query parameters**
+
+| Param | Description |
+|---|---|
+| `offset` / `page_size` | Standard pagination (default 50, max 200). |
+
+**Response `200 OK`**
+
+```json
+{
+  "count": 1,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 17,
+      "name": "ci-deploy",
+      "prefix": "vbn_3f9a",
+      "owner": {"id": 42, "username": "jordan"},
+      "created_at": "2026-03-02T10:15:00Z",
+      "last_used_at": "2026-12-10T08:01:12Z",
+      "expires_at": null
+    }
+  ]
+}
+```
+
+`prefix` is the same non-secret display prefix the owner sees in their own token list.
+`last_used_at` and `expires_at` are `null` for a token never used or that never expires. The owner's
+email address is not included.
 
 ---
 
@@ -534,6 +616,8 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 
 Deactivate a user account and transfer ownership of any boards they own to other members.
 
+*(1.3+)* An actual deactivation is recorded in the [action log](#action-log) as `user.deactivated` (with `site_invite_links_revoked`), in the same transaction.
+
 **Watch out:** Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](boards.md#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](boards.md#board-sharing) the user enabled, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2.md), #1939).
 
 *(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websockets.md#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](websockets.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
@@ -686,6 +770,8 @@ links were left out (`false` otherwise).
 
 Create a new invite link.
 
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.created` (`delivery` `link`).
+
 **Permission:** `IsSiteAdmin`.
 
 **Request body** — all fields are optional.
@@ -734,6 +820,8 @@ The response includes a one-time `raw_token` field. Note that the [group](groups
 
 Email a single-use registration invite to one address.
 
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.created` (`delivery` `email`); the recipient address is not stored. If the email cannot be sent the link is revoked and an `invite_link.revoked` entry with `reason` `email_failed` follows.
+
 **Permission:** `IsSiteAdmin`.
 
 **Request body**
@@ -772,6 +860,8 @@ The server mints a link with `single_use: true` and `delivery: "email"` and send
 ### `DELETE /api/v1/admin/invite-links/{id}/`
 
 Revoke an invite link immediately. The link can no longer be used for registration.
+
+*(1.3+)* Recorded in the [action log](#action-log) as `invite_link.revoked` (`reason` `admin`).
 
 !!! note "Differs from the other revoke endpoints"
     This route deliberately keeps its 1.1 contract: `200 OK` with the revoked link and `400` on a repeat revoke. The board-scoped, group-scoped and [`admin/board-invite-links`](#delete-apiv1adminboard-invite-linksid) revokes answer `204` with no body, `404` on a repeat revoke and `400` for a used invite. The two conventions stay different for all of 1.x because changing a shipped status code would break 1.1 clients (#1912).

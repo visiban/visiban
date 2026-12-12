@@ -111,7 +111,10 @@ def _connect_user_signals():
                         can_access_all_content=False,
                     )
                 # Deactivation has its own routes; compare only the other flags.
-                apply_access_loss_revocations(
+                # The count is left on the instance for the route that saved it
+                # (the Django admin form), whose own revocation pass then finds
+                # nothing left to revoke; it records the count (#1129).
+                instance._site_invite_links_revoked = apply_access_loss_revocations(
                     instance, None, {**prior, "is_active": instance.is_active}
                 )
             return

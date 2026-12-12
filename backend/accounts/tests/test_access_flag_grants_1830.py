@@ -97,9 +97,12 @@ class AccessFlagTestCase(TestCase):
         self.assertEqual(row.source, source)
         self.assertEqual(row.actor_id, actor.pk if actor else None)
         self.assertEqual(row.actor_username, actor.username if actor else "")
-        self.assertEqual(
-            row.metadata, {"target_id": target.pk, "target_username": target.username}
-        )
+        expected = {"target_id": target.pk, "target_username": target.username}
+        if action == Action.USER_SITE_ADMIN_REVOKED:
+            # A demotion row also carries the count of site invite links it
+            # revoked (#1129); these cases have none pending, so it is 0.
+            expected["site_invite_links_revoked"] = 0
+        self.assertEqual(row.metadata, expected)
 
 
 class AllContentGrantRefusalTests(AccessFlagTestCase):

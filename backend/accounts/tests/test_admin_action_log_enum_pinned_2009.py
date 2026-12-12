@@ -40,6 +40,12 @@ PINNED_ACTIONS = {
     "user.site_admin_revoked",
     "user.all_content_granted",
     "user.all_content_revoked",
+    # #1129: account state and site invite lifecycle (instance control plane;
+    # board and group invites are deliberately not here).
+    "user.deactivated",
+    "user.reactivated",
+    "invite_link.created",
+    "invite_link.revoked",
 }
 
 

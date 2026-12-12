@@ -179,7 +179,7 @@ The following list endpoints use the standard envelope and accept `offset` and `
 - `GET /boards/{id}/columns/`, `swimlanes/`, `labels/`, `custom-fields/`, `swimlane-custom-fields/`, and `export-history/`
 - `GET /groups/{id}/descendant-boards/paged/` (see [Groups API](groups.md#get-apiv1groupsiddescendant-boardspaged))
 - `GET /groups/{id}/members/paged/`, `subgroups/paged/` and `boards/paged/` *(1.3+)* (see [Groups API](groups.md))
-- `GET /admin/users/`, `GET /admin/action-log/`, and `GET /admin/board-invite-links/` (see the [Admin API](admin.md))
+- `GET /admin/users/`, `GET /admin/action-log/`, `GET /admin/legacy-tokens/` *(1.3+)*, and `GET /admin/board-invite-links/` (see the [Admin API](admin.md))
 
 Some list endpoints deliberately **do not** use it. Check the endpoint's own page before parsing the response:
 

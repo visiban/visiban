@@ -1086,7 +1086,8 @@ class AdminActionLog(models.Model):
     There is deliberately no pruner. ``BoardEvent`` has one because it records
     every board mutation; this table records deliberate admin actions (instance
     settings, administrator-set account passwords, operator card-history
-    purges, ``card_history.purged``, and access-flag changes) and grows slowly, so a retention job would be machinery with
+    purges, ``card_history.purged``, access-flag changes, account deactivation
+    and reactivation, and site invite link creation and revocation) and grows slowly, so a retention job would be machinery with
     nothing to do. Retention *policy* tooling is an enterprise concern per the
     open-core boundary — if volume ever justifies pruning (e.g. once #785 adds
     impersonation events), that is the point to revisit, not before.
@@ -1100,6 +1101,12 @@ class AdminActionLog(models.Model):
     ``maintenance_mode`` command, Django admin) is instrumented; a raw ORM write
     is not. An empty log therefore means "no audited path made this change",
     not "nothing happened".
+
+    The same holds for account state and site invite links (#1129): a
+    ``User.is_active`` or ``InviteLink`` write from the shell, a data migration
+    or any raw ORM caller has no actor and records nothing. The audited paths
+    are the admin API, the Django admin user form and the management commands
+    named on each action.
     """
 
     class Action(models.TextChoices):
@@ -1161,6 +1168,20 @@ class AdminActionLog(models.Model):
         USER_SITE_ADMIN_REVOKED = "user.site_admin_revoked", "Site admin revoked"
         USER_ALL_CONTENT_GRANTED = "user.all_content_granted", "All-content access granted"
         USER_ALL_CONTENT_REVOKED = "user.all_content_revoked", "All-content access revoked"
+        # An account deactivated or reactivated by an administrator (#1129), by
+        # record_account_state_change. The metadata names the target account;
+        # a deactivation also counts the pending site invite links it revoked
+        # (one row per deactivation, never one per link).
+        USER_DEACTIVATED = "user.deactivated", "User deactivated"
+        USER_REACTIVATED = "user.reactivated", "User reactivated"
+        # A site invite link created (shareable or emailed) or revoked by an
+        # administrator (#1129), by record_invite_link_created and
+        # record_invite_link_revoked. The metadata names the link by id only:
+        # never its token, prefix or recipient address. Board and group invites
+        # are board/group lifecycle, not instance control plane, and are not
+        # recorded here (docs/architecture/open-core-boundary.md).
+        INVITE_LINK_CREATED = "invite_link.created", "Site invite link created"
+        INVITE_LINK_REVOKED = "invite_link.revoked", "Site invite link revoked"
 
     class Source(models.TextChoices):
         """Which operator path performed the action."""
@@ -1248,7 +1269,9 @@ class AdminActionLog(models.Model):
         )
 
 
-def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
+def record_access_flag_changes(
+    *, prior, target, actor=None, source, site_invite_links_revoked=None
+) -> list:
     """Append a row for each instance-wide access flag that changed on *target* (#1830).
 
     ``prior`` holds the stored ``is_site_admin`` and ``can_access_all_content``
@@ -1261,10 +1284,15 @@ def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
 
     Callers invoke this in the transaction that saves the change, so a
     rolled-back change leaves no row claiming it happened. Only the target's id
-    and username are stored.
+    and username are stored, plus, on a ``user.site_admin_revoked`` row, the
+    ``site_invite_links_revoked`` count when the caller passes one (the number
+    of pending site invite links the demotion revoked). A demotion that comes
+    with a deactivation leaves the count to the ``user.deactivated`` row, so one
+    revocation is never counted twice.
     """
     Action = AdminActionLog.Action
     rows = []
+    deactivated = bool(prior.get("is_active")) and not target.is_active
     for flag, granted, revoked in (
         ("is_site_admin", Action.USER_SITE_ADMIN_GRANTED, Action.USER_SITE_ADMIN_REVOKED),
         (
@@ -1275,15 +1303,93 @@ def record_access_flag_changes(*, prior, target, actor=None, source) -> list:
     ):
         now = getattr(target, flag)
         if prior[flag] != now:
+            metadata = {"target_id": target.pk, "target_username": target.username}
+            if (
+                flag == "is_site_admin"
+                and not now
+                and site_invite_links_revoked is not None
+                and not deactivated
+            ):
+                metadata["site_invite_links_revoked"] = site_invite_links_revoked
             rows.append(
                 AdminActionLog.record(
                     action=granted if now else revoked,
                     source=source,
                     actor=actor,
-                    metadata={"target_id": target.pk, "target_username": target.username},
+                    metadata=metadata,
                 )
             )
     return rows
+
+
+def record_account_state_change(
+    *, prior, target, actor=None, source, site_invite_links_revoked=0
+):
+    """Append a row when *target*'s ``is_active`` changed; return it or ``None`` (#1129).
+
+    The sibling of :func:`record_access_flag_changes` for account state, with
+    the same contract: ``prior`` holds the stored ``is_active`` read under the
+    row lock before the change, *target* holds the saved value, and the two are
+    diffed so a resubmitted value writes nothing. Callers invoke this in the
+    transaction that saves the change, so a rolled-back deactivation leaves no
+    row claiming it happened.
+
+    A deactivation revokes the account's pending site invite links
+    (``revoke_site_invite_links``); their number goes into this row's metadata
+    as ``site_invite_links_revoked`` rather than as one
+    ``invite_link.revoked`` row per link, so the log records the one decision
+    an administrator made. Only the target's id and username are stored.
+    """
+    if prior["is_active"] == target.is_active:
+        return None
+    Action = AdminActionLog.Action
+    metadata = {"target_id": target.pk, "target_username": target.username}
+    if not target.is_active:
+        metadata["site_invite_links_revoked"] = site_invite_links_revoked
+    return AdminActionLog.record(
+        action=Action.USER_REACTIVATED if target.is_active else Action.USER_DEACTIVATED,
+        source=source,
+        actor=actor,
+        metadata=metadata,
+    )
+
+
+def record_invite_link_created(link, *, actor, source) -> "AdminActionLog":
+    """Append an ``invite_link.created`` row for site invite *link* (#1129).
+
+    Call in the transaction that creates the link. The metadata identifies the
+    link by id and describes its terms; the raw token, its prefix and an
+    emailed link's recipient address are never recorded (CLAUDE.md: no tokens
+    or PII in logs), so the row cannot be used to redeem or to target anyone.
+    """
+    return AdminActionLog.record(
+        action=AdminActionLog.Action.INVITE_LINK_CREATED,
+        source=source,
+        actor=actor,
+        metadata={
+            "invite_id": link.pk,
+            "delivery": link.delivery,
+            "single_use": link.single_use,
+            "expires_at": link.expires_at.isoformat() if link.expires_at else None,
+        },
+    )
+
+
+def record_invite_link_revoked(link, *, actor, source, reason="admin") -> "AdminActionLog":
+    """Append an ``invite_link.revoked`` row for site invite *link* (#1129).
+
+    ``reason`` is ``"admin"`` for an administrator's revoke and
+    ``"email_failed"`` when an emailed invite is revoked because it could not
+    be sent. Revocations that follow from a deactivation or demotion are not
+    recorded here: the row for that change carries the count. Call in the
+    transaction that revokes the link.
+    """
+    return AdminActionLog.record(
+        action=AdminActionLog.Action.INVITE_LINK_REVOKED,
+        source=source,
+        actor=actor,
+        metadata={"invite_id": link.pk, "delivery": link.delivery, "reason": reason},
+    )
 
 
 def record_site_setting_changes(*, before: dict, after, actor, source) -> list:

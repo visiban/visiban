@@ -401,7 +401,7 @@ curl -s https://your-instance.example.com/api/v1/admin/settings/ \
 
 For a request authenticated with a PAT:
 
-1. If the token has **no scopes recorded** (`scopes: null` — created before 1.2), it is allowed anywhere on the REST API, exactly as before 1.2. It is refused by `/mcp`.
+1. If the token has **no scopes recorded** (`scopes: null` — created before 1.2), it is allowed anywhere on the REST API, exactly as before 1.2, unless the operator has set `PAT_REFUSE_LEGACY_TOKENS` (see [Legacy tokens](#legacy-tokens)). It is refused by `/mcp`.
 2. If the token's scope list is **empty** (`[]`), every request is refused. An empty list is an explicit grant of nothing, not a wildcard.
 3. Otherwise the token must hold every scope the endpoint requires, per the table above.
 
@@ -420,6 +420,27 @@ Tokens created before 1.2 retain the old behavior here and can still mint and re
 ### Session-only account-security endpoints
 
 A few account-security operations ignore token scopes: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
+
+### Legacy tokens
+
+> **Added in 1.3** (#1571)
+
+Tokens created before 1.2 (`scopes: null`) are deprecated. The `Deprecation` value is an RFC 9745 date, the 1.2.0 GA (2026-10-31). Every REST response to a request authenticated with one carries:
+
+```http
+Deprecation: @1793404800
+Link: <https://docs.visiban.com/features/personal-access-tokens/#tokens-created-before-12>; rel="deprecation"
+```
+
+There is no `Sunset` header: the cutoff is tied to a release, not a date. Each use is also logged on the server as `pat.legacy_token_used pat_id=<id> user_id=<id>`, at most once per token per hour; the token value is never logged.
+
+When the operator sets `PAT_REFUSE_LEGACY_TOKENS=true`, a legacy token is refused on the REST API, the MCP server and an open WebSocket's credential re-check. REST answers `401 Unauthorized`:
+
+```json
+{"detail": "This token was created before scoped tokens and is no longer accepted. Create a new token with scopes."}
+```
+
+An expired legacy token, or one whose owner is inactive, keeps its own `401` message. The switch is off in 1.3. It is planned to turn on by default in 1.4.0, and setting it to `false` will keep legacy tokens working until 2.0. Site admins can list the remaining legacy tokens with [`GET /api/v1/admin/legacy-tokens/`](admin.md#get-apiv1adminlegacy-tokens).
 
 ### Scopes never widen access
 

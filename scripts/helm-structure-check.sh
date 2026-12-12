@@ -2374,6 +2374,32 @@ check_feature_flags() {
 }
 
 # ---------------------------------------------------------------------------
+# 17b. PAT_REFUSE_LEGACY_TOKENS passes through only when set (#1571).
+# ---------------------------------------------------------------------------
+check_pat_refuse_legacy_tokens() {
+  section "17b. PAT_REFUSE_LEGACY_TOKENS is absent when null and renders true/false when set (#1571)"
+  local got bad=0 value
+  got="$(backend_env_value PAT_REFUSE_LEGACY_TOKENS)"
+  if [ -n "$got" ]; then
+    fail "PAT_REFUSE_LEGACY_TOKENS renders by default (null), expected absent: $got"; bad=1
+  fi
+  for value in true false; do
+    got="$(backend_env_value PAT_REFUSE_LEGACY_TOKENS --set "backend.settings.patRefuseLegacyTokens=$value")"
+    if [ "$got" = "RENDER-ERROR" ]; then
+      fail "backend.settings.patRefuseLegacyTokens=$value does not render"; bad=1
+      continue
+    fi
+    if ! grep -qE "^deployment/backend=$value\$" <<< "$got"; then
+      fail "backend.settings.patRefuseLegacyTokens=$value: the backend container does not get PAT_REFUSE_LEGACY_TOKENS=$value: ${got:-<none>}"; bad=1
+    fi
+    if grep -vqE "=$value\$" <<< "$got"; then
+      fail "backend.settings.patRefuseLegacyTokens=$value renders a different value: $got"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "PAT_REFUSE_LEGACY_TOKENS is absent when backend.settings.patRefuseLegacyTokens is null, and renders true or false in the backend container when set"
+}
+
+# ---------------------------------------------------------------------------
 # 18. The opt-in DB connection pool renders only when enabled (#1958).
 # ---------------------------------------------------------------------------
 check_db_pool() {
@@ -2539,6 +2565,7 @@ run_all_checks() {
   check_postgres_password_guard
   check_num_proxies_default
   check_feature_flags
+  check_pat_refuse_legacy_tokens
   check_db_pool
   check_git_lens_max_pages
   check_sweep_webhook_secrets_fallback

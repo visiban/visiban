@@ -321,6 +321,12 @@ GIT_LENS_MAX_PAGES = env.str("GIT_LENS_MAX_PAGES", default="3")
 # entirely, so /mcp does not exist and the MCP SDK is never imported.
 MCP_SERVER_ENABLED = env.bool("MCP_SERVER_ENABLED", default=False)
 
+# Refuse personal access tokens created before 1.2 (scopes IS NULL) with a 401,
+# on REST and MCP alike (#1571). Off in 1.3, the notice release; the default is
+# planned to flip to on in 1.4.0, and setting it to false will keep the old
+# behavior until 2.0. See docs/features/personal-access-tokens.md.
+PAT_REFUSE_LEGACY_TOKENS = env.bool("PAT_REFUSE_LEGACY_TOKENS", default=False)
+
 # Host allowlist for the MCP transport's DNS-rebinding protection. Defaults to
 # ALLOWED_HOSTS; set this explicitly when ALLOWED_HOSTS is "*", which cannot
 # serve as a rebinding allowlist (see mcp_server/server.py).
@@ -429,6 +435,9 @@ MIDDLEWARE = [
     # Stash invite tokens in the Django session before OAuth redirects so that
     # the SocialRegistrationAdapter can validate them on the callback.
     "accounts.middleware.OAuthInviteTokenMiddleware",
+    # Deprecation and Link headers on responses to a pre-1.2 (unscoped) personal
+    # access token (#1571). Only reads a flag PATAuthentication sets.
+    "accounts.middleware.LegacyTokenDeprecationMiddleware",
 ]
 
 ROOT_URLCONF = "visiban.urls"
