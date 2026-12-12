@@ -40,6 +40,11 @@ test.describe('custom field filter operators and match any (#1847, #1309)', () =
     await expect(page.getByText('Early launch', { exact: true })).toHaveCount(0)
     await expect(page.getByText('Late Bob', { exact: true })).toHaveCount(0)
 
+    // The panel's Active section lists the filters that were active when it opened: reopen it.
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(panel).toHaveCount(0)
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(panel).toBeVisible()
     await panel.getByRole('group', { name: 'Match filters with' }).getByRole('button', { name: 'Or' }).click()
     await expect(page.getByText('Early launch', { exact: true })).toBeVisible()
     await expect(page.getByText('Late Bob', { exact: true })).toBeVisible()
