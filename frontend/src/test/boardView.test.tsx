@@ -3592,7 +3592,10 @@ describe('BoardView', () => {
       // Controls that left the toolbar are not direct buttons any more.
       expect(screen.queryByRole('button', { name: 'Show archived cards' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Export board' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /^Overlay/ })).not.toBeInTheDocument()
+      // #3049: the name is "<value>, Overlay" (visible text first), so match the suffix
+      expect(screen.queryByRole('button', { name: /, Overlay$/ })).not.toBeInTheDocument()
+      // Positive control: the same matcher finds the Overlay control once the View panel is open
+      expect(openViewPanel().getByRole('button', { name: /, Overlay$/ })).toBeInTheDocument()
     })
 
     it('Archived is reachable from the View menu and shows an active mark when toggled', async () => {

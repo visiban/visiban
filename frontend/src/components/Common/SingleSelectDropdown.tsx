@@ -150,6 +150,25 @@ export interface SingleSelectDropdownProps<T extends string | number> {
 
 const MIN_MENU_WIDTH = 140;
 
+/**
+ * #3049 — accessible name for a trigger with an `ariaLabel`. WCAG 2.5.3 (Label
+ * in Name): the name must BEGIN with the visible text. A string `triggerPrefix`
+ * is visible text ("Sort: Slowest first") and already names the control, so the
+ * name is that exact visible text (+ detail) and `ariaLabel` is not appended.
+ * Otherwise (no prefix, or an icon node) the visible text is `displayLabel` and
+ * the `ariaLabel` context follows it: "<label>[, <detail>], <ariaLabel>".
+ */
+function triggerNameFor(
+  ariaLabel: string,
+  displayLabel: string,
+  detail: string | undefined,
+  prefix: ReactNode,
+): string {
+  const detailPart = detail ? `, ${detail}` : "";
+  if (typeof prefix === "string" && prefix !== "") return `${prefix} ${displayLabel}${detailPart}`;
+  return `${displayLabel}${detailPart}, ${ariaLabel}`;
+}
+
 export default function SingleSelectDropdown<T extends string | number>({
   label,
   options: allOptions,
@@ -483,7 +502,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         title={triggerTitle}
         aria-label={
           ariaLabel !== undefined
-            ? `${displayLabel}${ariaLabelDetail ? `, ${ariaLabelDetail}` : ""}, ${ariaLabel}`
+            ? triggerNameFor(ariaLabel, displayLabel, ariaLabelDetail, triggerPrefix)
             : undefined
         }
         className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${

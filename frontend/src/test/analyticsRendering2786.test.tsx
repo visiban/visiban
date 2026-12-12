@@ -185,7 +185,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
 
   it.each([
     ['Date range', /, Date range$/, 'Last 30 days'],
-    ['Group lanes by', /, Group lanes by$/, 'Team'],
+    ['Group lanes by', /^Group lanes by:/, 'Team'],
   ])('says a failed %s change is not on screen in the Swimlanes view', async (_, control, option) => {
     const user = userEvent.setup()
     render(<AnalyticsView {...wider} />)
