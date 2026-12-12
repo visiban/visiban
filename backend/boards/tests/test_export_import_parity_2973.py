@@ -476,7 +476,9 @@ class RegistryCoverageTests(TestCase):
             _unclassified_foreign(found, reg.EXEMPT_FOREIGN_MODELS), set(),
             "a model outside boards now links to a Board or Card: add it to EXEMPT_FOREIGN_MODELS",
         )
-        self.assertEqual(set(reg.EXEMPT_FOREIGN_MODELS) - found, set(), "stale foreign-model entry")
+        # An optional app (git_lens, GIT_LENS_ENABLED) may be absent from this run.
+        stale = {m for m in set(reg.EXEMPT_FOREIGN_MODELS) - found if apps.is_installed(m.split(".")[0])}
+        self.assertEqual(stale, set(), "stale foreign-model entry")
 
     def test_an_absent_foreign_registry_entry_fails(self):
         # Absent-input case (#1075): dropping an entry must surface the model.

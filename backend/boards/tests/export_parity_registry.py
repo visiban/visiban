@@ -81,6 +81,8 @@ EXEMPT_FOREIGN_MODELS = {
     "webhooks.WebhookSubscription": (
         INSTANCE, "endpoint URLs and signing secrets of this server; the importer re-creates none",
     ),
+    # Installed only with GIT_LENS_ENABLED; the guard tolerates its absence.
+    "git_lens.LensConnection": (INSTANCE, "a provider connection and its credentials on this server (#1338)"),
     "accounts.User": (INSTANCE, "a user's own default_board pointer, an account setting of this server"),
 }
 
