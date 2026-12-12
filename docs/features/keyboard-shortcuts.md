@@ -62,7 +62,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | <kbd>N</kbd> | Add a subgroup under the selected group, in a row of the tree (group admins) |
 | <kbd>Esc</kbd> | In the search box, clear the search; in the add row, finish |
 
-In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd> indents under the group you just created, <kbd>Esc</kbd> finishes.
+In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd> indents under the group you just created and keeps any name you had typed but not yet submitted, <kbd>Esc</kbd> finishes (and cancels an indent still waiting on a create).
 
 ## Board view: switch the active sub-tab
 

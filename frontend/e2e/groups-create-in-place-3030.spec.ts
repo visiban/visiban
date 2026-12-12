@@ -153,5 +153,11 @@ test('New group dialog on a phone: picker rows and footer stay inside 390px with
   const chevrons = dialog.locator('[role="tree"] button[aria-hidden="true"]')
   expect(await chevrons.count()).toBeGreaterThan(0)
   for (const c of await chevrons.all()) await touch(c)
+  // A parent row's chevron overlaps its padding (-mx-3) at 44px, so its name must still start where a
+  // leaf sibling's name does; without the negative margin the names stagger by the chevron's growth.
+  const nameX = async (re: RegExp) => (await dialog.getByRole('treeitem', { name: re }).first().locator('.break-words').first().boundingBox())!.x
+  const parentX = await nameX(/Acme Corp/)
+  const leafX = await nameX(/Open source community/)
+  expect(Math.abs(parentX - leafX)).toBeLessThanOrEqual(1)
   await page.screenshot({ path: `${SHOTS}/05-new-group-dialog-phone.png` })
 })

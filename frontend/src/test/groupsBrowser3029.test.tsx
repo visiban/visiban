@@ -287,11 +287,16 @@ describe('GroupsPage (#3029)', () => {
     expect(screen.getByText('group page')).toBeInTheDocument()
   })
 
-  it('n opens the inline add row under an administered selection; New group defaults its parent to the selection', () => {
+  it('n opens the inline add row under an administered selection; New group offers a parent only for a selection the user made', () => {
     renderPage()
     fireEvent.keyDown(document.body, { key: 'n' })
     expect(screen.getByRole('textbox', { name: 'New subgroup name, under Acme Corp' })).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
+    // The first row was selected automatically, not chosen: New group starts at the top level.
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Create under root')
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    fireEvent.click(screen.getAllByRole('treeitem')[0])
     fireEvent.click(screen.getByRole('button', { name: 'New group' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Create under Acme Corp')
   })

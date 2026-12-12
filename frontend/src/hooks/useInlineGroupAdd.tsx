@@ -36,9 +36,12 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
   const createdHere = useRef(0);
+  // Bumped by every reset (start, Esc, indent): a Tab waiting on an in-flight create checks it,
+  // so finishing the session cancels the pending indent instead of reopening the row.
+  const session = useRef(0);
   const draft = useCallback((v: string) => { valueRef.current = v; setValue(v); }, []);
   // Stable: only refs and state setters inside, so the callbacks below list it honestly.
-  const reset = useCallback(() => { last.current = null; createdHere.current = 0; pending.current = 0; chain.current = Promise.resolve(); draft(""); setError(null); }, [draft]);
+  const reset = useCallback(() => { session.current += 1; last.current = null; createdHere.current = 0; pending.current = 0; chain.current = Promise.resolve(); draft(""); setError(null); }, [draft]);
 
   const canAdd = useCallback(
     (g: Group) => !g.navigation_only && g.can_place_boards && groupLevel(g, byId) < MAX_GROUP_LEVEL,
@@ -111,10 +114,14 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
         onTab={() => {
           if (createdHere.current === 0 && pending.current === 0) return false;
           // Wait for the creates in flight, so the indent has the new group's id.
+          const token = session.current;
           void chain.current.then(() => {
             const g = last.current;
-            if (!g) return;
+            if (!g || token !== session.current) return;
+            // Text typed but not submitted stays in the box: Tab indents, it does not create or clear.
+            const typed = valueRef.current;
             reset();
+            draft(typed);
             setParentId(g.id);
           });
           return true;

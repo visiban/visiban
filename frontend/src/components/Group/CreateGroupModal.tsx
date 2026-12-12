@@ -213,7 +213,6 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
       subtitle="Groups hold boards and people. Members of the parent get access automatically."
       maxWidth="max-w-[600px]"
       noPadding
-      headerBorder
     >
       <div className="flex flex-col gap-4 px-6 py-4 max-h-[70dvh] overflow-y-auto">
         <div>
@@ -250,7 +249,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
         <div>
           <span className={label}>Parent group</span>
           <GroupParentPicker groups={groups} value={parentId} onChange={setParentId} disabledReason={disabledReason} label="Parent group" />
-          <p className="text-xs text-fg-tertiary mt-1.5">Defaults to the group you had selected. Grayed-out groups say why you can&rsquo;t pick them.</p>
+          <p className="text-xs text-fg-tertiary mt-1.5">Defaults to the group you selected, if any. Grayed-out groups say why you can&rsquo;t pick them.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-fg-secondary">
             <span>Will be created at</span>
             {(previewPath.length ? previewPath.map((g) => g.name) : ["Top level"]).map((segment, i) => (
@@ -268,7 +267,8 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
             </span>
           </div>
         </div>
-        <p className="text-xs min-h-4" role="alert">
+        {/* Live region stays mounted but takes no room until there is a message. */}
+        <p className={`text-xs ${error ? "" : "-mt-4"}`} role="alert">
           {error && <span className="text-danger">{error}</span>}
         </p>
       </div>

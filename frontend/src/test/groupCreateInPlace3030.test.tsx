@@ -276,6 +276,47 @@ describe('inline add on the Groups page (#3030)', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull())
   })
 
+  it('Esc while a Tab waits on an in-flight create finishes the session; the create still counts', async () => {
+    const u = userEvent.setup()
+    let release: (v: Group) => void = () => {}
+    createGroup.mockImplementationOnce(() => new Promise<Group>((res) => { release = res }))
+    render(<Host initial={TREE} />)
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    await u.type(nameBox('Eng'), 'Slow{Enter}')
+    fireEvent.keyDown(nameBox('Eng'), { key: 'Tab' })
+    fireEvent.keyDown(nameBox('Eng'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull())
+    release(g(300, 'Slow', 2))
+    const created = await screen.findByRole('treeitem', { name: /Slow/ })
+    expect(within(created).getByText('Created')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /New subgroup name/ })).toBeNull()
+  })
+
+  it('Tab keeps text that was typed but not submitted when it indents under the last created group', async () => {
+    const u = userEvent.setup()
+    render(<Host initial={TREE} />)
+    await u.click(screen.getByRole('button', { name: 'Add subgroup to Eng' }))
+    await u.type(nameBox('Eng'), 'First{Enter}')
+    await screen.findByRole('treeitem', { name: /First/ })
+    await u.type(nameBox('Eng'), 'Draft')
+    await u.tab()
+    const nested = await screen.findByRole('textbox', { name: 'New subgroup name, under First' })
+    expect(nested).toHaveValue('Draft')
+    expect(createGroup).toHaveBeenCalledTimes(1)
+  })
+
+  it('New group starts on Top level until the user selects a group; the automatic first row is not a choice', async () => {
+    const u = userEvent.setup()
+    render(<Host initial={TREE} />)
+    const status = () => screen.getByText(/Will be created at/).parentElement!
+    await u.click(screen.getByRole('button', { name: /^New group$/ }))
+    expect(status()).toHaveTextContent('Will be created at›Top level›Untitled group')
+    await u.click(screen.getByRole('button', { name: 'Cancel' }))
+    await u.click(screen.getByRole('treeitem', { name: /Platform/ }))
+    await u.click(screen.getByRole('button', { name: /^New group$/ }))
+    expect(status()).toHaveTextContent('Will be created at›Acme›Eng›Platform›Untitled group')
+  })
+
   it('keeps the text and shows the server message when a create is refused', async () => {
     const u = userEvent.setup()
     createGroup.mockRejectedValueOnce({ response: { data: { name: ['A group with this name already exists here.'] } } })

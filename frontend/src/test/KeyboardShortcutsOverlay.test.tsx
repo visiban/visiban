@@ -64,7 +64,8 @@ describe('KeyboardShortcutsOverlay', () => {
     ]))
     expect(rows('Groups page')).toEqual(expect.arrayContaining([
       'Home / End | First or last group',
-      'Esc | In the search box, clear the search',
+      'Esc | In the search box, clear the search; in the add row, finish',
+      'N | Add a subgroup under the selected group, in a row of the tree (group admins)',
     ]))
     expect(rows('Command palette')).toContain('⌘Enter | Open a board result in a new tab')
     expect(rows('Children mode')).toEqual([

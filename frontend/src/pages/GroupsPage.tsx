@@ -41,7 +41,11 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const { collapsed, toggle } = useGroupTreeCollapse(user.id);
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<GroupChip>("all");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedIdRaw] = useState<number | null>(null);
+  // True once the user (click, keyboard, URL) chose the selection; the automatic first-row
+  // selection leaves it false, so "New group" does not claim a parent nobody picked.
+  const [userSelected, setUserSelected] = useState(false);
+  const setSelectedId = useCallback((id: number | null) => { setUserSelected(true); setSelectedIdRaw(id); }, []);
   const [creating, setCreating] = useState<{ parent?: Group } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -58,7 +62,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
   useEffect(() => {
     if (rows.length === 0) return;
-    if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) setSelectedId(rows[0].node.group.id);
+    if (selectedId === null || !rows.some((r) => r.node.group.id === selectedId)) setSelectedIdRaw(rows[0].node.group.id);
   }, [rows, selectedId]);
 
   const selected = selectedId !== null ? byId.get(selectedId) ?? null : null;
@@ -126,7 +130,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         <PageHeading
           title="Groups"
           description={loading ? undefined : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
-          actions={<Button variant="primary" onClick={() => setCreating({ parent: selected ?? undefined })}>New group</Button>}
+          actions={<Button variant="primary" onClick={() => setCreating({ parent: userSelected ? selected ?? undefined : undefined })}>New group</Button>}
         />
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-[340px] max-sm:w-full">

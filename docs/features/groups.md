@@ -199,6 +199,6 @@ The navigation drawer (header menu button or `[`) shows your groups as a tree wi
 |---|---|
 | **Name** | Required |
 | **Description** | Optional, with a character counter |
-| **Parent group** | A searchable tree with a **Top level** option. It starts on the group you had selected (or Top level when you cannot add under it). A group you cannot pick says why: **Not an admin here** (creating a subgroup needs admin on the parent), or **Would exceed 6 levels** (a parent at level 6 has no room). A path preview and a level pill ("Level 4 of 6") follow your choice. The server checks both rules again when you create. |
+| **Parent group** | A searchable tree with a **Top level** option. It starts on the group you selected yourself, by click or keyboard (or on Top level when you have not chosen one or cannot add under it). A group you cannot pick says why: **Not an admin here** (creating a subgroup needs admin on the parent), or **Would exceed 6 levels** (a parent at level 6 has no room). A path preview and a level pill ("Level 4 of 6") follow your choice. The server checks both rules again when you create. |
 
 After you create a group or subgroup, the modal stays open for subgroups: type a name and click **+ Add** (or press Enter) to create each at once, at any depth, then click **Done**.

@@ -19,9 +19,11 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate }
 })
 
+// The dialog's parent is changeable (#3030): the test picks where the created group lands.
+let createdParent: number | null = 1
 vi.mock('../components/Group/CreateGroupModal', () => ({
   default: ({ onCreated }: { onCreated: (g: Group) => void }) => (
-    <button onClick={() => onCreated({ ...fakeGroup, id: 12, name: 'Fresh', parent: 1 })}>Confirm create subgroup</button>
+    <button onClick={() => onCreated({ ...fakeGroup, id: 12, name: 'Fresh', parent: createdParent })}>Confirm create subgroup</button>
   ),
 }))
 
@@ -376,6 +378,21 @@ describe('GroupDetail resync of group, subgroups and members (#2136)', () => {
     fireEvent.click(screen.getByText('Confirm create subgroup'))
     await reread.answer([sub(10, 'Platform'), sub(11, 'Mobile'), sub(12, 'Fresh')])
     expect(screen.getAllByText('Fresh')).toHaveLength(1)
+  })
+
+  it('lists a created group under Subgroups only when it is a direct child of this group (#3030)', async () => {
+    await loadGroup()
+    createdParent = null
+    fireEvent.click(screen.getByRole('button', { name: '+ New subgroup' }))
+    fireEvent.click(screen.getByText('Confirm create subgroup'))
+    expect(screen.queryByText('Fresh')).toBeNull()
+    createdParent = 99
+    fireEvent.click(screen.getByText('Confirm create subgroup'))
+    expect(screen.queryByText('Fresh')).toBeNull()
+    createdParent = fakeGroup.id
+    fireEvent.click(screen.getByText('Confirm create subgroup'))
+    expect(screen.getAllByText('Fresh')).toHaveLength(1)
+    createdParent = 1
   })
 
   it('applies is_starred from a group re-read', async () => {

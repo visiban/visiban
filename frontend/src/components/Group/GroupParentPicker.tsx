@@ -145,12 +145,12 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
                   <span className="w-px bg-line" />
                 </span>
               ))}
-              {row.hasChildren && !filtering ? (
+              {row.hasChildren ? (
                 <button
                   type="button"
                   tabIndex={-1}
                   aria-hidden="true"
-                  onClick={(e) => { e.stopPropagation(); toggle(g.id, !row.expanded); }}
+                  onClick={(e) => { e.stopPropagation(); if (!filtering) toggle(g.id, !row.expanded); }}
                   className="w-5 h-5 max-sm:w-11 max-sm:h-11 max-sm:-mx-3 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-mx-3 shrink-0 inline-flex items-center justify-center rounded text-fg-tertiary hover:text-fg"
                 >
                   <svg viewBox="0 0 12 12" className={`w-3 h-3 transition-transform duration-150 motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`} aria-hidden="true" focusable="false">
