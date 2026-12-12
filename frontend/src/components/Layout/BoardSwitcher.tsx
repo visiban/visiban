@@ -106,7 +106,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
         aria-label={`${board.name}, switch board`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex items-center gap-1 min-w-0 max-w-[18rem] h-9 max-sm:h-11 px-1.5 rounded-md text-sm font-semibold text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="inline-flex items-center gap-1 min-w-0 max-w-[18rem] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md text-sm font-semibold text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >
         <span className="truncate">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
@@ -142,7 +142,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onInputKey}
-                className="w-full h-9 max-sm:h-11 px-3 text-sm rounded-md bg-sunken border border-line-strong text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 px-3 text-sm rounded-md bg-sunken border border-line-strong text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
             </div>
             <div id={listId} role="listbox" aria-label="Boards" className="flex-1 overflow-y-auto py-1">
@@ -171,7 +171,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(o.id); }
                         }}
                         onMouseEnter={() => setActive(i)}
-                        className={`flex items-center gap-2.5 min-h-9 max-sm:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
+                        className={`flex items-center gap-2.5 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
                           i === active ? "bg-surface-hover text-fg" : "text-fg-secondary"
                         }`}
                       >

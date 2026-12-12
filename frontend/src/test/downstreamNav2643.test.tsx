@@ -208,6 +208,25 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(value.reloadFlows).toHaveBeenLastCalledWith(true)
   })
 
+  it('lifts the downstream toggle, row, Show all and Retry to 44px on a coarse pointer (#3043)', () => {
+    const coarseH = '[@media(pointer:coarse)]:min-h-11'
+    const many = Array.from({ length: 7 }, (_, i) => board(100 + i, `Child ${i}`, 11))
+    const { unmount } = renderDrawer(navData({
+      boards: [...boards, ...many],
+      flows: many.map((b) => ({ upstream: 1, downstream: b.id })),
+    }))
+    const toggle = screen.getByRole('button', { name: '7 downstream boards of Sales Pipeline' })
+    expect(toggle.className).toContain('[@media(pointer:coarse)]:h-11')
+    expect(toggle.className).toContain('[@media(pointer:coarse)]:min-w-11')
+    fireEvent.click(toggle)
+    const list = screen.getByRole('list', { name: 'Downstream of Sales Pipeline' })
+    expect(within(list).getAllByRole('link')[0].className).toContain(coarseH)
+    expect(within(list).getByRole('button', { name: /^Show all 7/ }).className).toContain(coarseH)
+    unmount()
+    renderDrawer(navData({ flows: [], flowsStatus: 'failed' }))
+    expect(screen.getByRole('button', { name: 'Retry' }).className).toContain('[@media(pointer:coarse)]:h-11')
+  })
+
   describe('slow load', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
