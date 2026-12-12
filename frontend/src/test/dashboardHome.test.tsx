@@ -240,7 +240,10 @@ describe('Home status page (#2474)', () => {
       expect(row('Inh')).toHaveTextContent('inherited from Platform')
       for (const n of ['Calc', 'NoData', 'NoStatus']) expect(row(n)).not.toHaveTextContent(/set by hand|inherited/)
       const pill = within(row('Hand')).getByText('On track')
-      expect(pill.compareDocumentPosition(within(row('Hand')).getByText('set by hand')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const caption = within(row('Hand')).getByText('set by hand')
+      expect(pill.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Visible to screen readers: not hidden and not sr-only.
+      expect(caption.closest('[aria-hidden="true"], .sr-only')).toBeNull()
     })
 
     it('tiles show the same words inside the tile button', async () => {
@@ -253,7 +256,7 @@ describe('Home status page (#2474)', () => {
       expect(tile('Calc')).not.toHaveTextContent(/set by hand|inherited/)
     })
 
-    it('tiles separate the counts from the caption: sr-only comma for readers, hidden dot for sight', async () => {
+    it('tiles separate the counts from the caption: sr-only comma for readers, own line for sight', async () => {
       mockListBoards.mockResolvedValue(boards())
       renderHome({ recentBoards: recentsOf([1, 2]) })
       const jump = (await screen.findByRole('heading', { name: 'Jump back in' })).closest('section')!
@@ -261,9 +264,11 @@ describe('Home status page (#2474)', () => {
       // textContent includes sr-only text, so these hold only if the ", " separator is in the DOM.
       expect(tile('Hand').textContent).toMatch(/blocked\W*, set by hand/)
       expect(tile('Inh').textContent).toMatch(/blocked\W*, inherited from Platform/)
-      const dots = Array.from(tile('Hand').querySelectorAll('span')).filter((n) => n.textContent === '· ')
-      expect(dots.length).toBeGreaterThan(0)
-      for (const d of dots) expect(d).toHaveAttribute('aria-hidden', 'true')
+      // No visible dot: the caption is its own line, so a narrow tile never wraps onto a leading separator.
+      expect(Array.from(tile('Hand').querySelectorAll('span')).filter((n) => n.textContent === '· ')).toHaveLength(0)
+      const cap = within(tile('Hand')).getByText('set by hand')
+      expect(cap).toHaveClass('block')
+      expect(within(tile('Hand')).getByRole('button')).toHaveAccessibleName(/set by hand/)
     })
 
     it('tiles without counts or without a status get no caption', async () => {

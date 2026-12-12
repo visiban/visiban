@@ -91,8 +91,8 @@ function ProvenanceCaption({ board, className = "", separated = false }: { board
   if (!text) return null;
   return (
     <span className={`text-xs ${className}`}>
-      {/* Beside other stats it needs the separator SignalsText uses, or it reads as a third statistic. */}
-      {separated && <><span aria-hidden="true">· </span><span className="sr-only">, </span></>}
+      {/* On its own line under other stats, so no visible dot (it would start a wrapped line); readers still get the comma. */}
+      {separated && <span className="sr-only">, </span>}
       {text}
     </span>
   );
@@ -402,7 +402,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0 xl:w-36 xl:whitespace-nowrap">
             <BoardStatusPill board={b} />
-            <ProvenanceCaption board={b} className="text-fg-tertiary text-right break-words max-w-24 sm:max-w-36 whitespace-normal" />
+            <ProvenanceCaption board={b} className="block w-0 min-w-full text-fg-tertiary text-right break-words whitespace-normal" />
             <span className="text-xs text-fg-tertiary">Updated {formatRelativeTime(b.updated_at)}</span>
           </div>
           <OverflowMenu
@@ -634,8 +634,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-secondary">
                         <span className="tabular-nums">Cards {b.card_count}</span>
                         <SignalsText board={b} />
-                        <ProvenanceCaption board={b} separated className="text-fg-tertiary" />
                       </span>
+                      <ProvenanceCaption board={b} separated className="mt-1 block text-fg-tertiary" />
                       {openedAgo(entry.openedAt) && (
                         <span className="mt-1 block text-xs text-fg-tertiary">Opened {openedAgo(entry.openedAt)}</span>
                       )}
