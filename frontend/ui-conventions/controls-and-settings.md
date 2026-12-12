@@ -455,3 +455,9 @@ A number **value** box (card and swimlane field editors, number filters, the ent
 
 - A widget's **Group by** is a radio group styled as the Calculation pills (`sr-only` inputs in pill labels, arrow keys move). `Dropdown field` reveals a `SelectDropdown size="sm"` directly under the pills.
 - With no dropdown fields on the board, the `Dropdown field` pill stays visible with `aria-disabled="true"` and `aria-describedby` on a `text-xs text-fg-muted` hint saying why and where to add one (the blocked-choice exception): never removed, never `disabled`.
+
+## Column stale threshold (per-column staleness, #3056)
+
+- **Validation copy has one source: canvas artboard 6.** `STALE_DAYS_MESSAGES` (`utils/stalenessSettings.ts`) and `MSG_*` in `backend/boards/services/staleness.py` stay byte-identical. A valid value gets a live hint under the field (`Stale after 14 days. Board default is 7 days.`, `Uses board default (7 days).`, and at 36500 `If you mean never, use Never goes stale.`); surrounding spaces are trimmed on blur.
+- **The column pill is icon-only on a phone.** `StalenessPill phone` draws a 24px pill inside a 44x44 button (negative margin, so the row gains no height); the word and the number never show there.
+- **Board settings asks before closing with an unsaved threshold draft.** Close, Escape and the backdrop show an `InlineConfirm` (`tone="warning"`, action `Discard`); a section switch keeps the draft and does not ask.
