@@ -236,10 +236,13 @@ export default function HealthStatusPopover({
   // #3053: the "Show more" toggle follows measured overflow, not a character
   // count (long unbroken tokens clamp short notes; wide panels fit long ones).
   const [sourceNoteOverflows, setSourceNoteOverflows] = useState(false);
-  const sourceNoteRef = useRef<HTMLParagraphElement>(null);
+  // State, not a ref object: the clamped <p> can mount later with unchanged text
+  // (a remote update clears the own status while the popover is open), and the
+  // measuring effect must run when the element appears.
+  const [sourceNoteEl, setSourceNoteEl] = useState<HTMLParagraphElement | null>(null);
   const sourceNoteText = health_status_source?.note ?? null;
   useLayoutEffect(() => {
-    const el = sourceNoteRef.current;
+    const el = sourceNoteEl;
     if (!el) return;
     // Expanded: nothing is clipped, so keep the last verdict (the user must be able to collapse).
     if (sourceNoteOpen) return;
@@ -249,7 +252,7 @@ export default function HealthStatusPopover({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [sourceNoteText, sourceNoteOpen]);
+  }, [sourceNoteEl, sourceNoteText, sourceNoteOpen]);
   // The time the set line describes, for the exact time on hover (#2242).
   const attributionTime = health_status !== null
     ? (health_status_changed_at ?? null)
@@ -276,7 +279,7 @@ export default function HealthStatusPopover({
   };
   const top = useAnchoredPlacement(panelRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
-    deps: [error, historyOpen, history, auto !== null, health_status, sourceNoteOpen],
+    deps: [error, historyOpen, history, auto !== null, health_status, sourceNoteOpen, sourceNoteOverflows],
     onResize: dismissForLayout,
     onOutsideScroll: dismissForLayout,
   });
@@ -462,7 +465,7 @@ export default function HealthStatusPopover({
               {/* #3053: clamped to three lines; "Show more" reaches the rest on touch, where `title` does not. */}
               <p
                 className={`text-xs text-fg-secondary break-words ${sourceNoteOpen ? "" : "line-clamp-3"}`}
-                ref={sourceNoteRef}
+                ref={setSourceNoteEl}
                 title={health_status_source.note}
                 data-testid="health-source-note"
               >

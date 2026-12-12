@@ -10,12 +10,19 @@ import type { BoardUser, HealthHistory, HealthStatus, HealthStatusSource } from 
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 import client from '../api/client'
+import { useAnchoredPlacement } from '../hooks/useAnchoredPlacement'
 import { getBoardHealthHistory, setBoardHealthStatus } from '../api/boards'
 import { getGroupHealthHistory, setGroupHealthStatus } from '../api/groups'
 
 const NOW = new Date('2026-11-14T12:00:00Z')
 const PRIYA: BoardUser = { id: 3, username: 'priya', display_name: 'Priya', avatar_url: '' }
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000).toISOString()
+
+// Wraps the real hook so a test can read the deps the popover passes (#3053).
+vi.mock('../hooks/useAnchoredPlacement', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useAnchoredPlacement')>()
+  return { ...actual, useAnchoredPlacement: vi.fn(actual.useAnchoredPlacement) }
+})
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
 afterEach(() => { vi.useRealTimers() })
@@ -116,6 +123,9 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     const note = within(dialog).getByRole('textbox', { name: 'Note (optional)' })
     expect(note).toHaveValue('')
     expect(within(dialog).getByText('0/280')).toBeInTheDocument()
+    // Groups (and boards) keep the tooltip wording; only lanes say "here" (#3053).
+    expect(within(dialog).getByText(/Shown in the tooltip and history\./)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Shown here and in the history/)).toBeNull()
     await user.type(note, 'a{Shift>}{Enter}{/Shift}b')
     expect(note).toHaveValue('ab')
     await user.click(note)
@@ -258,6 +268,32 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
       expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
       scrollH = 70
       rerenderWith(withNote('now a much longer note that overflows'))
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument())
+    })
+
+    it('re-places the panel when the measured toggle appears (#3053)', async () => {
+      scrollH = 70; clientH = 36
+      const user = userEvent.setup()
+      vi.mocked(useAnchoredPlacement).mockClear()
+      renderControl(withNote('Vendor slipped the API delivery again.'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument()
+      const lastDeps = (c: unknown[]) => ((c[1] as { deps: unknown[] }).deps)
+      const calls = vi.mocked(useAnchoredPlacement).mock.calls.map((c) => lastDeps(c))
+      // The overflow flag is a placement dep: its false to true flip changes the deps.
+      expect(calls.some((d) => d[d.length - 1] === false)).toBe(true)
+      expect(calls[calls.length - 1][calls[0].length - 1]).toBe(true)
+    })
+
+    it('measures a clamped note that mounts later with the same text', async () => {
+      scrollH = 70; clientH = 36
+      const user = userEvent.setup()
+      const note = 'Vendor slipped the API delivery again.'
+      const source = withNote(note).health_status_source
+      const { rerenderWith } = renderControl({ ...own('at_risk'), health_status_source: source })
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByTestId('health-source-note')).toBeNull()
+      rerenderWith(withNote(note))
       await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument())
     })
   })
