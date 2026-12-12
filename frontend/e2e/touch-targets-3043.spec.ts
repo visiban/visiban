@@ -109,6 +109,11 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       if (width >= 640) header.home = banner.getByRole('link', { name: 'Home' })
       await expectHitAreas(header, 44)
 
+      // The switcher's option rows (BoardSwitcher) take the same lift.
+      await header.boardName.click()
+      await expectHitAreas({ switcherOption: page.getByRole('option').first() }, 44)
+      await page.keyboard.press('Escape')
+
       await page.evaluate(() => window.dispatchEvent(new CustomEvent('visiban:open-palette')))
       const palette = page.getByRole('dialog', { name: /./ }).last()
       await expect(page.getByRole('listbox', { name: 'Results' })).toBeVisible()
@@ -135,11 +140,13 @@ for (const width of [640, 767]) {
   test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
   test(`the board header controls are 44px at ${width}px with a coarse pointer`, async ({ page }) => {
     await routeAuth(page)
-    await routeBoard(page)
+    // A group-bearing board, so the breadcrumb has a Home link to measure.
+    await routeBoard(page, { ...BOARD_FULL, group: 7, group_name: 'Platform' } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const banner = page.getByRole('banner')
     await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
     await expectHitAreas({
+      home: banner.getByRole('link', { name: 'Home' }),
       rename: banner.getByRole('button', { name: 'Rename board' }),
       star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
       health: banner.getByRole('button', { name: /^Health status/ }),
