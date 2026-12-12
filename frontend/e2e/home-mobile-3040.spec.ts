@@ -165,7 +165,7 @@ test.describe('fine pointer at 1280px', () => {
   test('keeps the desktop sizes and the side column', async ({ page }) => {
     await openHome(page)
     const found = controls(page, 1280)
-    // The page heading has no New group from lg: it sits in the Groups card.
+    // The page heading has no New group from lg: it sits in the Your groups card.
     const heights: Record<string, number> = { menu: 36, search: 38, import: 36, newBoard: 36, bell: 24, account: 32, newGroup: 36, showAllAttention: 36, showAllGroups: 36, overflow: 36, star: 36, filterPill: 34 }
     found.showAllAttention = page.getByRole('region', { name: 'Needs attention' }).getByRole('button', { name: 'Show all 6' })
     for (const [name, height] of Object.entries(heights)) {
