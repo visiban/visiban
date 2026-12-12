@@ -1,10 +1,11 @@
 // #2913 MR-D: staleness settings helpers, the Edit column field, Column details
 // and the Rules & limits table.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import BoardSettingsStalenessSection from "../components/Board/BoardSettingsStalenessSection";
+import ColumnStalenessField from "../components/Board/ColumnStalenessField";
 import EditColumnModal from "../components/Board/EditColumnModal";
 import ColumnDetailsModal from "../components/Board/ColumnDetailsModal";
 import {
@@ -485,5 +486,32 @@ describe("ColumnDetailsModal", () => {
   it("says only 'Board default' when the board value is unknown", () => {
     render(<ColumnDetailsModal column={column(1, "A")} boardDays={undefined} onClose={vi.fn()} />);
     expect(screen.getByText("Board default")).toBeInTheDocument();
+  });
+});
+
+describe("ColumnStalenessField hints (#3056, canvas artboard 6)", () => {
+  const renderField = (days: string, error: string | null = null) => {
+    const onDaysChange = vi.fn();
+    render(<ColumnStalenessField idPrefix="t" days={days} never={false} onDaysChange={onDaysChange} onNeverChange={vi.fn()} onBlur={vi.fn()} onEnter={vi.fn()} error={error} boardDays={7} isDone={false} inputRef={() => {}} />);
+    return onDaysChange;
+  };
+
+  it.each([
+    ["", "Uses board default (7 days)."],
+    ["14", "Stale after 14 days. Board default is 7 days."],
+    [" 14 ", "Stale after 14 days. Board default is 7 days."],
+    ["36500", "Stale after 36500 days. If you mean never, use Never goes stale."],
+  ])("%j reads %j", (value, hint) => {
+    renderField(value);
+    expect(screen.getByTestId("column-staleness-live-hint")).toHaveTextContent(hint);
+  });
+
+  it("shows no live hint while the value is invalid, and trims spaces on blur", () => {
+    const onDaysChange = renderField(" 14 ");
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onDaysChange).toHaveBeenCalledWith("14");
+    cleanup();
+    renderField("0");
+    expect(screen.queryByTestId("column-staleness-live-hint")).not.toBeInTheDocument();
   });
 });

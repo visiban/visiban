@@ -1,6 +1,6 @@
 // "Stale after [ ] days" on Edit column › Settings (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
-import { daysText, staleTag } from "../../utils/stalenessSettings";
+import { MAX_STALE_DAYS, daysText, parseStaleDays, staleTag } from "../../utils/stalenessSettings";
 import { boardStaleDays } from "../../utils/staleness";
 
 interface Props {
@@ -25,6 +25,15 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
   const hintId = `${idPrefix}-stale-hint`;
   const errorId = `${idPrefix}-stale-error`;
   const tag = staleTag(days, never);
+  const liveId = `${idPrefix}-stale-live-hint`;
+  // #3056 (canvas artboard 6): a valid value says what it means; the cap nudges toward "Never goes stale".
+  const parsed = parseStaleDays(days, true);
+  let liveHint: string | null = null;
+  if (!never && !isDone && !error && !parsed.error) {
+    if (parsed.days === null) liveHint = boardDays === undefined ? null : `Uses board default (${daysText(boardDays)}).`;
+    else if (parsed.days === MAX_STALE_DAYS) liveHint = `Stale after ${daysText(parsed.days)}. If you mean never, use Never goes stale.`;
+    else liveHint = boardDays === undefined ? `Stale after ${daysText(parsed.days)}.` : `Stale after ${daysText(parsed.days)}. Board default is ${daysText(boardDays)}.`;
+  }
   return (
     <div className="flex flex-col gap-1.5" data-testid="column-staleness-field">
       <div className="flex flex-wrap items-center gap-2">
@@ -38,10 +47,10 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
           disabled={never || isDone}
           placeholder={boardDays?.toString() ?? ""}
           onChange={(e) => onDaysChange(e.target.value)}
-          onBlur={onBlur}
+          onBlur={() => { if (days !== days.trim()) onDaysChange(days.trim()); onBlur(); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) onEnter(); }}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${errorId} ${hintId}` : hintId}
+          aria-describedby={`${error ? `${errorId} ` : ""}${hintId}${liveHint ? ` ${liveId}` : ""}`}
           className={`w-20 bg-surface border rounded px-3 py-1.5 max-sm:min-h-11 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted disabled:opacity-40 disabled:cursor-not-allowed ${error ? "border-danger" : "border-line"}`}
         />
         <span className="text-sm text-fg-tertiary">days</span>
@@ -59,6 +68,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
           ? "Cards in a done column are never flagged stale on the board. This setting applies if the column stops counting as completed."
           : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it. Empty uses the board default."}
       </p>
+      {liveHint && <p id={liveId} data-testid="column-staleness-live-hint" className="text-xs text-fg-secondary">{liveHint}</p>}
       {/* Below the checkbox and hint: appearing on blur must not move the click target. */}
       {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
       {!isDone && tag === "Custom" && (

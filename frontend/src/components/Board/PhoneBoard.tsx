@@ -507,6 +507,7 @@ export default function PhoneBoard({
               onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
+              cardCount={count}
             />
           )}
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}

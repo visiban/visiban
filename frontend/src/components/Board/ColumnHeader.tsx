@@ -609,6 +609,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
+              cardCount={cardCount}
             />
           )}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
