@@ -962,7 +962,7 @@ The fix removes the retained part. It doesn't remove the startup part: about 190
 
 ### The p50 drift
 
-`card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is also tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
+`card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is tracked in [#3064](https://gitlab.com/visiban/visiban/-/issues/3064).
 
 ## The December 2026 `card_search` tail after the fix — #3008
 
@@ -980,7 +980,7 @@ Before the fix, `card_search` ran p50 77-92 / p95 80-116 / p99 185-244ms. So p50
 
 ### Why more requests hit a collection
 
-CPython 3.12 runs a full collection only when the objects promoted into the oldest generation since the last full collection exceed a quarter of the objects that survived it (`long_lived_pending > long_lived_total / 4`, in `Modules/gcmodule.c`). The `board_full` response that #3007 stopped retaining was about 107,000 of those survivors. Removing it lowered the bar, while each `card_search` request still promotes about as many objects as before, so full collections came round sooner.
+CPython 3.12 runs a full collection only when the objects promoted into the oldest generation since the last full collection exceed a quarter of the objects that survived it (`long_lived_pending > long_lived_total / 4`, in `Modules/gcmodule.c`). The `board_full` response that #3007 stopped retaining was about 107,000 of those survivors. Removing it lowered the bar, while each `card_search` request still promotes about as many objects as before, so full collections came around sooner.
 
 Measured locally on a scale-20 fixture (PostgreSQL 17, the Django test client in one process with `visiban.asgi` loaded, `DEBUG=True`, `board_list`, `board_full`, then three windows of `card_search`, each 45 requests with the first 5 discarded, per-request collector pauses from `gc.callbacks`). Each arm is a fresh process, and the three arms ran interleaved, twice, so each row covers six `card_search` windows. "Before" is the #3007 patch uninstalled (`schema_view_ref.uninstall()`) in the same tree, so only the retention differs:
 
