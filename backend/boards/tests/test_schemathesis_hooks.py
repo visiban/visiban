@@ -29,7 +29,7 @@ from boards.models import (
     SwimlaneCustomFieldDefinition,
 )
 from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
-from groups.models import Group, GroupInviteLink, GroupLabel
+from groups.models import Group, GroupHistoryEntry, GroupHistoryEvent, GroupInviteLink, GroupLabel
 
 
 def _fake_context(path, method="GET"):
@@ -72,6 +72,7 @@ class LoadRealIdsTests(TestCase):
                 "reference_id": None,
                 "group_invite_link_id": None,
                 "group_label_id": None,
+                "group_history_entry_id": None,
                 "relation_id": None,
                 "board_join_token": None,
                 "group_join_token": None,
@@ -123,6 +124,17 @@ class LoadRealIdsTests(TestCase):
         self.assertEqual(ids["group_pk"], group.id)
         self.assertEqual(ids["group_invite_link_id"], invite_link.id)
         self.assertEqual(ids["group_label_id"], group_label.id)
+        self.assertIsNone(ids["group_history_entry_id"])  # no entry yet
+
+    def test_populates_group_history_entry_id_3032(self):
+        owner = _make_user()
+        group = Group.objects.create(name="Demo Group", owner=owner)
+        _make_board(owner, name="Visiban Demo Board", group=group)
+        entry = GroupHistoryEntry.objects.create(group=group, event=GroupHistoryEvent.MOVED, actor=owner)
+
+        ids = _hooks()._load_real_ids()
+
+        self.assertEqual(ids["group_history_entry_id"], entry.id)
 
     def test_group_pk_is_none_when_board_has_no_group(self):
         owner = _make_user()
@@ -597,6 +609,7 @@ class MapPathParametersTests(TestCase):
             "attachment_id": 15,
             "group_invite_link_id": 17,
             "group_label_id": 19,
+            "group_history_entry_id": 23,
         }
         self.addCleanup(setattr, hooks, "_IDS", self._original_ids)
 
@@ -684,6 +697,11 @@ class MapPathParametersTests(TestCase):
         result = _hooks().map_path_parameters(context, params)
 
         self.assertEqual(result, {"id": 9, "label_id": 19})
+
+    def test_history_undo_route_gets_a_real_entry_3032(self):
+        context = _fake_context("/api/v1/groups/{id}/history/{entry_id}/undo/")
+        result = _hooks().map_path_parameters(context, {"id": "g", "entry_id": "e"})
+        self.assertEqual(result, {"id": 9, "entry_id": 23})
 
     def test_group_routes_added_in_1570_get_a_real_group(self):
         for path, params, expected in (
