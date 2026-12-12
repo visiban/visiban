@@ -1203,7 +1203,8 @@ With neither `moved_after` nor `moved_before`, the full history is returned (no 
       "from_gates_open": null,
       "to_gates_passed": null,
       "entry_unmet": null,
-      "imported_from_username": null
+      "imported_from_username": null,
+      "card_deleted": false
     }
   ]
 }
@@ -1228,6 +1229,7 @@ Each result object fields:
 | `notes` | string | Optional notes recorded at move time |
 | `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | *Added in 1.3* (#1102). The [gate position](cards.md#new-read-fields) at each end of the movement; `null` where that end's column is not a gated stage. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822; earlier rows keep `null`) |
 | `entry_unmet` | array / null | *Added in 1.3* (#2655). The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
+| `card_deleted` | boolean | *Added in 1.3* (#1831). Read-only, never `null`. `true` when the card was hard-deleted; `card_uid`/`card_title` are then the snapshot stored on the movement and the card endpoints answer `404`. `false` on a live card |
 | `imported_from_username` | string / null | *Since 1.2.* `null` unless the record was created by a board import with history; then `moved_by` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
 
 **Errors:** `404 Not Found` if the board does not exist or the caller has no access to it.
@@ -1385,7 +1387,17 @@ Export the board as JSON (`application/json`). Same permissions as the CSV varia
 
 **Response shape:**
 
-The top-level `schema_version` is always `2` in 1.1+ exports. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
+The top-level `schema_version` is always `2` in every export since 1.0.0-rc.11, so in every 1.x release. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
+
+Version history (owner rule, #2973): a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable, and the test suite imports a fixture file of each (`backend/boards/tests/fixtures/board_export_v<N>.json`).
+
+| `schema_version` | Written by | Change |
+|---|---|---|
+| 0 | pre-1.0 releases before 1.0.0-rc.9 | No `schema_version` key. |
+| 1 | pre-1.0 only: `seed_template_boards --export` and the seed files of 1.0.0-rc.9 and rc.10 (#321) | Board, columns, swimlanes, labels and cards, with assignees and activity. No released 1.x version writes it. |
+| 2 | 1.0.0-rc.11 and later, so every 1.x release including 1.0.0 | Adds `archived_at` per card, `movement_type`, movement `notes` and comment `created_at`. Every later key is additive within 2. |
+
+Since 1.3 (#2973) the payload also carries `allowed_priorities` (list of priority values, deprecated like the board field), `enforce_wip_limits`, `enforce_wip_hard`, `card_density` (`comfortable`, `standard` or `dense`), `show_wip_at_limit` and `show_row_chip_field_names`, after the staleness keys (`staleness_threshold_days`, 1 to 36500 with a stored `0` kept, and `stale_warning_pct`, 0 to 100; see the Staleness paragraph under [Export and import](#export-and-import), #2913). Additive: `schema_version` stays `2`. Import restores them, validated as the board `PATCH` validates them: a value out of range or of the wrong type fails the import with `400` naming the key, and an absent or `null` key keeps the default, which is how an earlier export imports. `export_min_role` is never exported, and an import ignores it if a file carries it: the imported board starts at the default. See [What a JSON backup carries](../features/export-import.md#what-a-json-backup-carries).
 
 Each card also carries `movements` (`{from_column, to_column, from_swimlane, to_swimlane, moved_by, moved_at, notes, movement_type}`, one per `CardMovement`) and `activities` (`{event_type, from_value, to_value, actor, created_at}`, one per `CardActivity`) arrays, mirroring the [movements](cards.md#history) and [activities](cards.md#history) endpoints. `moved_by`/`actor` are usernames, not user objects, and `null` once the acting user is deleted. Since 1.2 both also carry `imported_from_username` (additive; `schema_version` stays `2`): `null` for history recorded on the board, and the source username for a row that came from an earlier import. Each card's `comments` (`{author, body, created_at}`) carry it too since 1.2, with the same meaning (#1702). Since 1.3 (#2199) each activity also carries `item_text`: the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, and the custom field's name on `custom_field_changed` entries (#1921) and on the dimension plan entries (#2703), `null` otherwise (additive; `schema_version` stays `2`). On import a missing `item_text` is `null`; a present one must be `null` or a string of at most 500 characters, otherwise the import fails with `400`. Since 1.3 (#2594) each activity also carries `assigned_by`: the username of who assigned the card on an assignee `override_used` entry, `null` otherwise (additive; `schema_version` stays `2`). Import ignores it: like `actor`, history is not attributed to an account on the file's word, so an imported override entry names no assigner. Since 1.3 (#2571) each activity also carries `column_name`: the name of the column the override applied to (a move's destination, otherwise the card's own column) on an `override_used` entry, `null` otherwise (additive; `schema_version` stays `2`). Import restores it on `override_used` entries only; a present value must be `null` or a string of at most 255 characters, otherwise the import fails with `400`. Since 1.3 (#2052), a movement whose column or swimlane was deleted carries its recorded name instead of `null`; `schema_version` stays `2`.
 
@@ -1414,6 +1426,8 @@ On JSON import with `history` on, each entry's movements, activities, blocks and
 Since 1.3 (#1448), a top-level `relations` array, last in the payload, carries the board's [card relations](cards.md#relations-since-12): `{from, kind, to}`, where `kind` is `blocks` ("`from` blocks `to`") or `relates_to` (symmetric, written lower card id first), and `from` / `to` are **0-based indexes into this file's `cards` array**. A card in the file has no other key: it carries no id or UID, and a title (even with its swimlane) need not be unique, while the importer creates the cards in file order, so an index names the same card in the file and on the new board. This follows the file's existing cross-reference, a gate transition's `movement_index`. A tool that reorders, inserts or removes entries of `cards` must rewrite `relations` to match. Cards are in `position` order, ties by card id, so the indexes are reproducible. Additive: `schema_version` stays `2`, the key follows the 1.x compatibility rules like every other export key, and an importer that predates it ignores it; it is `[]` when the board has no relations. Archived cards are in `cards`, so relations to them are kept.
 
 On JSON import, relations are restored after the cards are created, with the `cards` option (with `cards` off they are counted in `import_summary.skipped.relations`), under the importing user. A file without `relations` imports without relations. `relations` must be an array (otherwise `400`) of at most 10,000 entries (`400` with code `limit_exceeded`), and each entry counts toward the 50,000-row limit. Its entries are lenient, like `external_ref`: an entry that is not an object, has an unknown `kind`, names an index that is not an integer or is outside `cards`, or relates a card to itself is dropped, not fatal. So is any entry the [relations API](cards.md#relations-since-12) would refuse: a duplicate, the reverse of a `relates_to` already listed, and the second half of a direct `blocks` cycle (A blocks B and B blocks A; the first listed is kept). Dropped entries are not counted in `skipped`.
+
+`import_summary.notices` (since 1.3, #2973, JSON import only) is an array of strings: facts about the restore that lost nothing from the file. It currently holds one entry, that the board's export restriction (`export_min_role`) was reset to the default because a file does not carry it. Unlike `warnings`, it is present on every JSON import; clients should ignore unknown entries.
 
 Both export formats read the card rows in chunks of 500 (since 1.3, #1962): the cards and their related rows (movements, comments and the rest) are fetched from the database one chunk at a time rather than for the whole board at once. Since 1.3 (#2585) the CSV response is also streamed, one chunk of cards at a time, so the memory used to build it is bounded by the chunk rather than the board (bytes a slow client has not yet read still wait in the reverse proxy's or server's buffer). The bytes are the same as before; the response has no `Content-Length` header. The JSON export is not streamed and stays whole by decision: its document is built in memory before the response is sent (the `relations` indexes and `deleted_card_history` depend on every card having been read), so only its database rows are bounded by the chunk, and `relations` is read in one pass. Each record type in `deleted_card_history` is read in chunks of 500 the same way (since 1.3, #2581), so a type with 500 rows or more adds the same id-list and per-chunk queries; the section's entries are still built whole. A board of fewer than 500 cards reads its cards in the same queries as before chunking; one of 500 cards or more adds one query for the ordered list of card ids and, per further chunk, one card query plus one per related collection. No snapshot is held across chunks, but cards come in the order of that id list, so no card appears twice and a card that exists throughout the export is never skipped, even if cards move meanwhile. A card deleted while the export runs may be left out, and one deleted after it was exported is not also listed in `deleted_card_history`. There is no size limit, so a board that exported before still exports.
 
@@ -1485,6 +1499,12 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
   "health_off_track_cards": 3,
   "staleness_threshold_days": 7,
   "stale_warning_pct": 50,
+  "allowed_priorities": ["low", "medium", "high"],
+  "enforce_wip_limits": true,
+  "enforce_wip_hard": false,
+  "card_density": "standard",
+  "show_wip_at_limit": true,
+  "show_row_chip_field_names": false,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
   "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "sub_columns": [], "tracks": [] }],
   "swimlanes": [

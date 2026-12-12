@@ -1750,6 +1750,13 @@ export interface CardMovement {
    * other row; absent from servers older than 1.3.
    */
   entry_unmet?: EntryUnmetItem[] | null;
+  /**
+   * #1831 — true once the card was hard-deleted: `card_uid` and `card_title`
+   * are then the snapshot kept on this row and no card endpoint serves that
+   * uid (404), so do not link to it. Always a boolean from a 1.3 server;
+   * absent from older servers (treat absent as false).
+   */
+  card_deleted?: boolean;
 }
 
 export type CardActivityEventType =
@@ -3005,6 +3012,9 @@ export interface ImportSummary {
   skipped: ImportSkippedCounts;
   /** CSV import only: values or columns dropped (bounded, at most 21 entries). Absent on JSON and Trello. */
   warnings?: string[];
+  /** JSON import only (#2973): facts about the restore that lost nothing from the file,
+   *  e.g. that the export restriction was reset to the default. Absent on older servers. */
+  notices?: string[];
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.

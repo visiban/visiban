@@ -2700,7 +2700,7 @@ backend-test-git-lens:
     # accounts/tests/test_auth_entry_points.py rides along for the same reason
     # (#1517): it enumerates every mounted view, and among the pytest jobs the
     # lens views exist only here.
-    - coverage run --parallel --data-file=.coverage.git-lens -m pytest git_lens/ accounts/tests/test_demo_mode.py accounts/tests/test_auth_entry_points.py -q
+    - coverage run --parallel --data-file=.coverage.git-lens -m pytest git_lens/ accounts/tests/test_demo_mode.py accounts/tests/test_auth_entry_points.py boards/tests/test_export_import_parity_2973.py::RegistryCoverageTests -q
   artifacts:
     paths:
       - backend/.coverage.*

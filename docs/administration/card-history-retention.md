@@ -19,7 +19,11 @@ Since 1.3, each [block](../features/blocked-cards.md) of a deleted card is kept 
 
 Since 1.3, a deleted card's **activity trail** is kept too (#1799): one record per field change or action (title, priority, weight, assignee, label, due date and custom field changes, checklist item events, blocks and unblocks, and the record that a comment was posted), each with the card's UID and title, the **old and new values** of the change, who made it and when. These values are free text: earlier titles, custom field values, checklist item text, block reasons and resolutions. A description change is recorded without the description's text. The comments themselves are card content and are deleted with the card.
 
-While the card exists, its history shows under its current title. Once it is deleted, each movement shows under the title recorded with it, so a card renamed before deletion appears in the board's **History** view under each earlier title. This is intended: it is what the card was called at each move.
+While the card exists, its history shows under its current title. Once it is deleted, each movement shows under the title recorded with it, so a card renamed before deletion appears in the board's **History** view under each earlier title. This is intended, and was confirmed as a decision in #1831 (2026-12-11): each movement records what the card was called at that move, and deleting the card does not rewrite those records.
+
+**Watch out:** renaming a card does not redact its earlier titles once the card is deleted. A card titled "Terminate J. Smith – perf issues" that is moved, renamed to "HR item" and then deleted shows in **History** under both titles, to every board member, including viewers and people who join later. While the card existed they saw only "HR item". To remove an earlier title, erase the card's history with `purge_card_history --card <uid>` (see [Purging retained history](#purging-retained-history)).
+
+Since 1.3, each movement in the API carries `card_deleted` (#1831): `true` once the card was deleted, so `card_uid` and `card_title` are the recorded snapshot and the card itself no longer opens.
 
 **Yes, but:** two exceptions.
 
@@ -43,6 +47,12 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
 - **Attachment files** in media storage. Since 1.2, deleting a card, its column, its swimlane or its board, or deleting it in the Django admin, removes its attachment files after the delete commits. Files from deletes made before upgrading, or whose removal failed (for example, storage was down at the time), stay until you run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files). Deleting a user does not remove their uploads: the file stays with its card.
 - **Copies outside the instance:** notification emails already sent, deliveries to installed extensions, board exports downloaded before a purge, and any copies made of them.
 - **Database backups** taken before the purge.
+
+## Moving a card to another board in the Django admin
+
+The Django admin's card form can change a card's board (the API and the app cannot). The card's movement, activity, block and gate-transition records move with it to the new board, so the card keeps its whole timeline, cycle time, blocked time and metrics there. Members of the destination board can then read the source board's column names, movement notes and block and gate reasons in the card's history. Since 1.3 the admin shows a warning after such a save, naming the destination board and counting every record that moved (#1831).
+
+This is a decision (#1831, 2026-12-11), not an oversight: leaving the records on the source board would split the card's timeline and show a live card as deleted. If the source board's history must not reach the destination board's members, purge it with `purge_card_history --card <uid>` before the move, or do not move the card.
 
 ## Purging retained history
 

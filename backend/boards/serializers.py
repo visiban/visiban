@@ -3202,6 +3202,22 @@ class _MovementCardField(serializers.CharField):
         return getattr(movement, f"card_{self._card_attr}")
 
 
+class _MovementCardDeletedField(serializers.BooleanField):
+    """``card_deleted`` on a movement (#1831): true once the card was hard-deleted.
+
+    Reads the ``card_id`` column only, never the ``card`` relation, so it adds
+    no query. When true, ``card_uid`` and ``card_title`` come from the row's
+    snapshot and the card endpoints answer 404 for that uid, so a client knows
+    not to link to it. Always a boolean, never null.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(source="*", read_only=True, **kwargs)
+
+    def to_representation(self, movement):
+        return movement.card_id is None
+
+
 class EntryUnmetItemSerializer(serializers.Serializer):
     """One unmet entry requirement (#1923): ids, operator, operand and names,
     never a card's value. The shape of a 409's ``unmet``, a Warn write's
@@ -3249,6 +3265,7 @@ class CardMovementSerializer(serializers.ModelSerializer):
     # unchanged.
     card_uid = _MovementCardField("uid")
     card_title = _MovementCardField("title")
+    card_deleted = _MovementCardDeletedField()
     entry_unmet = _MovementEntryUnmetField()
 
     class Meta:
@@ -3271,10 +3288,14 @@ class CardMovementSerializer(serializers.ModelSerializer):
             # into a ``warn`` column with unmet entry requirements (#1923);
             # null on every other row. Ids, operators and names, never values.
             "entry_unmet",
+            # Additive (#1831): true when the card was hard-deleted, so
+            # card_uid / card_title are the row's snapshot and no card
+            # endpoint serves that uid any more.
+            "card_deleted",
         ]
         read_only_fields = [
             "imported_from_username", "from_gates_passed", "from_gates_open", "to_gates_passed",
-            "entry_unmet",
+            "entry_unmet", "card_deleted",
         ]
 
 

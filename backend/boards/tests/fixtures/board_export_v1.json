@@ -1,0 +1,61 @@
+{
+  "_comment": "Schema version 1 (#2973): written only before 1.0, by seed_template_boards --export and the seed files of 1.0.0-rc.9/rc.10 (#321); every 1.x release writes 2. Hand-written to the v1 shape. Board name, description, columns, swimlanes, labels and cards; no custom fields, history or 1.1+ keys.",
+  "schema_version": 1,
+  "name": "Version 1 board",
+  "description": "Exported by Visiban 1.0",
+  "columns": [
+    {
+      "name": "To do",
+      "position": 0,
+      "color": "#64748b",
+      "wip_limit": null
+    },
+    {
+      "name": "Doing",
+      "position": 1,
+      "color": "#3b82f6",
+      "wip_limit": 2
+    },
+    {
+      "name": "Done",
+      "position": 2,
+      "color": "#22c55e",
+      "wip_limit": null
+    }
+  ],
+  "swimlanes": [
+    {
+      "name": "General",
+      "position": 0,
+      "color": "#e2e8f0"
+    }
+  ],
+  "labels": [
+    {
+      "name": "Bug",
+      "color": "#ef4444"
+    }
+  ],
+  "cards": [
+    {
+      "title": "First",
+      "description": "",
+      "column": "To do",
+      "swimlane": "General",
+      "priority": "medium",
+      "position": 0,
+      "labels": [
+        "Bug"
+      ]
+    },
+    {
+      "title": "Second",
+      "description": "Started",
+      "column": "Doing",
+      "swimlane": "General",
+      "priority": "high",
+      "position": 0,
+      "labels": []
+    }
+  ]
+}

@@ -43,6 +43,31 @@ A JSON export also carries the board's [computed values](computed-values.md) (th
 
 A JSON export also carries the board's time zone, commitment column, swimlane rollup field, default view preset, health settings (the manual status and its note, "Review status every N days", and auto health with its threshold), **Enforce weight limits** and whether the weight limits were [switched to card counts](board.md#turning-weight-off-on-a-board-with-weight-limits) (so an imported board keeps them switched and can restore them), each swimlane's default team, and the staleness settings (1.3+: the board's **Stale after** days and its heatmap warning percentage, and each column's own staleness days and **Never stale** switch), and a JSON import (and so a duplicate made by exporting and importing) restores them. Columns and fields are matched by name. A commitment column or rollup field the file does not define is left unset, and a default-team person the importer cannot see (someone they share no board or group with) is left off the team; both are counted in the notice shown after the import. The health pin is attributed to the person importing, and health history, the setting-change log and the override log are not carried. A file from before 1.3 imports with the defaults (7 days, 50%, and every column following the board). A column's staleness days must be whole days from 1 to 36500, or the import is refused with the same message as the column setting. The board's own **Stale after** days accepts 0 as exported (the board setting accepts it, so a valid export re-imports); any other value outside 1 to 36500 is refused. CSV carries no board settings. Field details: [Boards API](../api/boards.md).
 
+#### What a JSON backup carries
+
+A JSON export is a backup of one board's configuration and cards. Since 1.3 a test (`backend/boards/tests/test_export_import_parity_2973.py`, #2973) checks every field of every board and card model against a registry, so a new setting cannot be left out of the backup unnoticed.
+
+**Carried:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage (#2913) and (#2973) allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names); columns with their limits, policies, staleness days and **Never stale** switch, sub-columns, tracks and entry requirements; swimlanes with their limits, health pin, team, fields and track exceptions; labels; card and swimlane custom fields, dimensions and field sets; computed values; cards with their fields, dimension plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history; and the retained history of deleted cards.
+
+**Not carried, by design:**
+
+- who may export the board (`export_min_role`): the export restriction is not in the file, so an imported board starts at the default (anyone with read access can export). The import notice tells you so ("The export restriction was reset to the default..."); set it again under **Board settings → Export**;
+- members, invites, share links, the owner and the group: the importer becomes the owner and adds members on the new server;
+- ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
+- whether a swimlane is collapsed: view state, so an imported board opens expanded.
+
+**Not carried yet:** card links and attachments (files, titles, descriptions, pins; #2897), and parent/child links and the default child board, which name cards and boards on another board (#2972).
+
+#### Schema versions
+
+The file's `schema_version` changes only when a key is removed, renamed, becomes required or changes meaning. New keys that an older importer ignores and a newer importer defaults when absent stay in the current version. Every earlier version stays importable; the test suite imports a file of each one.
+
+| `schema_version` | Written by | Change |
+|---|---|---|
+| 0 | pre-1.0 releases before 1.0.0-rc.9 | No `schema_version` key. |
+| 1 | pre-1.0 only: `seed_template_boards --export` and the seed files of 1.0.0-rc.9 and rc.10 (#321) | Board, columns, swimlanes, labels and cards, with assignees and activity. No released 1.x version writes it. |
+| 2 | 1.0.0-rc.11 and later, so every 1.x release including 1.0.0 | Adds `archived_at` per card, `movement_type`, movement `notes` and comment `created_at`. Every key added since (custom fields, history, 1.3 settings) is additive within version 2. |
+
 ### Import
 
 Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.

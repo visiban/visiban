@@ -21,6 +21,7 @@ import csv
 import datetime
 import io
 import json
+from boards.views.import_export import IMPORT_EXPORT_ROLE_RESET_NOTICE
 from unittest import mock
 
 from django.core.cache import cache
@@ -1156,6 +1157,7 @@ class ImportJsonDefaultsTests(ImportBase):
                     "movements": 1,
                     "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
                 },
+                "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
             },
         )
         self.assertEqual(body["card_count"], 1)
@@ -1759,6 +1761,9 @@ class ExportJsonShapeTests(ExportBase):
                 "health_off_track_cards",
                 "staleness_threshold_days",  # #2913, additive
                 "stale_warning_pct",
+                # #2973, additive
+                "allowed_priorities", "enforce_wip_limits",
+                "enforce_wip_hard", "card_density", "show_wip_at_limit", "show_row_chip_field_names",
                 "columns",
                 "swimlanes",
                 "labels",

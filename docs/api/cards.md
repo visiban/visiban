@@ -584,7 +584,8 @@ Since 1.3 (#2225), the role is checked before the body's shape: a caller below m
     "moved_by": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
     "moved_at": "2026-03-15T09:41:22Z",
     "movement_type": "move",
-    "notes": ""
+    "notes": "",
+    "card_deleted": false
   }
 }
 ```
@@ -595,6 +596,7 @@ Since 1.3 (#2225), the role is checked before the body's shape: a caller below m
 | `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
 | `imported_from_username` | string / null | *Since 1.2.* Always `null` here; set only on records created by a board import with history (see the history endpoints below) |
 | `notes` | string | Optional notes recorded at move time (empty string by default) |
+| `card_deleted` | boolean | *Added in 1.3* (#1831). Read-only, never `null`. `true` when the card was hard-deleted; `card_uid`/`card_title` are then the snapshot stored on the movement and the card endpoints answer `404`. `false` on a live card |
 
 The `movement` key is **absent** from the response when only the position changed within the same cell (no column or swimlane change) — a `CardMovement` record is created, and the `movement` key included, only when the card actually changes column or swimlane.
 
@@ -717,7 +719,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 ```
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
-Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
+Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). Since 1.3 (#1831) each record also carries `card_deleted`: a boolean, never null, `true` when the card was hard-deleted. `card_uid` and `card_title` are then the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. Additive, and covered by the 1.0 compatibility promise. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
 Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).

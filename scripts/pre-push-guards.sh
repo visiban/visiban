@@ -51,6 +51,11 @@ GUARDS=(
 "serializer-ts-parity${TAB}serializer-ts-parity${TAB}^(backend/|frontend/src/types/index\\.ts$|scripts/(check-serializer-ts-parity\\.py|_paths\\.py)$)${TAB}needs-django python3 scripts/check-serializer-ts-parity.py --self-test ;; python3 scripts/check-serializer-ts-parity.py"
 "serializer-ts-parity-test${TAB}script-tests:subset${TAB}^(backend/|frontend/src/types/index\\.ts$|scripts/(check-serializer-ts-parity\\.py|_paths\\.py|tests/check-serializer-ts-parity\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/check-serializer-ts-parity.test.sh"
 "api-compat${TAB}api-compat-check${TAB}^(backend/|scripts/compat-baseline/|scripts/(check-api-compat\\.py|_paths\\.py|tests/check-api-compat\\.test\\.sh)$)${TAB}needs-django python3 scripts/check-api-compat.py --self-test ;; sh scripts/ci-hermetic-run.sh bash scripts/tests/check-api-compat.test.sh ;; python3 scripts/check-api-compat.py"
+# backend-test runs the whole pytest suite; this row is the export/import parity guard's
+# read-set (#2973), so a model field added without a backup decision fails before the push.
+# It needs a real database: drop the placeholder DATABASE_URL exported below so the test
+# uses backend/.env (each worktree's own SQLite file).
+"export-import-parity${TAB}backend-test:subset${TAB}^(backend/boards/(models\\.py|views/import_export\\.py|sample_boards/product_roadmap\\.json|tests/(export_parity_registry\\.py|test_export_import_parity_2973\\.py|fixtures/board_export_[^/]*\\.json))$|scripts/check-suppression-issues\\.sh$)${TAB}needs-django cd backend && env -u DATABASE_URL python3 -m pytest boards/tests/test_export_import_parity_2973.py -q -p no:cacheprovider"
 "script-tests-wired${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh --self-test ;; sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh"
 "pre-push-guards-test${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/(pre-push-guards\\.sh|tests/pre-push-guards\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-push-guards.test.sh"
 # Local runs pass --no-fetch: CI's bare call runs `git fetch origin main --depth=100`, which

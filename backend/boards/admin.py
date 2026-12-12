@@ -500,13 +500,36 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                 # attached to the board the card is on now. A queryset update,
                 # so the append-only guard on CardMovement.save() is not hit;
                 # it matches no row unless the board changed.
-                CardMovement.objects.filter(card=obj).exclude(board_id=obj.board_id).update(
+                moved_history = CardMovement.objects.filter(card=obj).exclude(
                     board_id=obj.board_id,
-                )
+                ).update(board_id=obj.board_id)
                 # Same for its activity rows, retained the same way (#1799).
-                CardActivity.objects.filter(card=obj).exclude(board_id=obj.board_id).update(
+                moved_history += CardActivity.objects.filter(card=obj).exclude(
                     board_id=obj.board_id,
-                )
+                ).update(board_id=obj.board_id)
+                # Its block and gate history moves too, further down (#1149,
+                # #1102); count it now, before that update, so the warning
+                # below covers every record that changes board.
+                moved_history += CardBlock.objects.filter(card=obj).exclude(board_id=obj.board_id).count()
+                moved_history += CardGateTransition.objects.filter(card=obj).exclude(
+                    board_id=obj.board_id,
+                ).count()
+                # Decided in #1831 (2026-12-11): the history stays with the
+                # card, so members of the destination board can now read the
+                # source board's column names, movement notes and block and
+                # gate reasons. Staff-only and rare, but say so on the spot
+                # rather than silently.
+                if moved_history:
+                    messages.warning(
+                        request,
+                        f"The card's history ({moved_history} entries: movements, activity, "
+                        f"blocks and gate transitions) moved with it to board \"{obj.board.name}\". "
+                        "Members of that board can now see its earlier column names, movement "
+                        "notes and block and gate reasons.",
+                        # A save_model called without the messages
+                        # middleware (a script, a test) still saves.
+                        fail_silently=True,
+                    )
                 # A card moved to another board leaves its parent/child links
                 # (#1104): a moved child would split its parent's one child
                 # board, and a moved parent may land on a child tier. Both

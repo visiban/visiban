@@ -102,6 +102,13 @@ class ImportSummarySerializer(serializers.Serializer):
             "e.g. an entry requirement naming a field or field set the file does not define (#1923)."
         ),
     )
+    notices = serializers.ListField(
+        child=serializers.CharField(), required=False,
+        help_text=(
+            "JSON import only: facts about the restore that lost nothing from the file, e.g. that the "
+            "export restriction was reset to the default because a file does not carry it (#2973)."
+        ),
+    )
 
 
 class BoardImportResponseSerializer(BoardSerializer):
