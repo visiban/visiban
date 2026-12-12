@@ -89,19 +89,25 @@ describe("GroupHistoryTab", () => {
     expect(screen.getByText("Boards: 5 moved")).toBeInTheDocument();
   });
 
-  it("replaces Undo with nothing after the window, and with Move back… when the page offers it", async () => {
+  it("turns Undo into Move back… on the clock, without a reload", async () => {
     const onMoveBack = vi.fn();
     api.getGroupHistory.mockResolvedValue({ results: [entry({ undo_deadline: new Date(NOW + 1_000).toISOString() })], has_more: false });
-    const { rerender } = render(<GroupHistoryTab groupId={7} />);
+    render(<GroupHistoryTab groupId={7} onMoveBack={onMoveBack} />);
     expect(await screen.findByRole("button", { name: "Undo · 1s" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move back…" })).not.toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(1_500); });
     expect(screen.queryByRole("button", { name: /Undo/ })).not.toBeInTheDocument();
-    api.getGroupHistory.mockResolvedValue({ results: [entry({ undo_deadline: null })], has_more: false });
-    rerender(<GroupHistoryTab groupId={8} onMoveBack={onMoveBack} />);
-    await waitFor(() => expect(api.getGroupHistory).toHaveBeenLastCalledWith(8));
-    rerender(<GroupHistoryTab groupId={7} onMoveBack={onMoveBack} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Move back…" }));
+    expect(screen.getByTestId("group-history-entry-1").className).not.toContain("bg-primary-emphasis/20");
+    fireEvent.click(screen.getByRole("button", { name: "Move back…" }));
     expect(onMoveBack).toHaveBeenCalled();
+    expect(api.getGroupHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no Move back… when the page provides none", async () => {
+    api.getGroupHistory.mockResolvedValue({ results: [entry({ undo_deadline: null })], has_more: false });
+    render(<GroupHistoryTab groupId={7} />);
+    expect(await screen.findByText(/moved this group/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Move back|Undo/ })).not.toBeInTheDocument();
   });
 
   it("undoes from the row, reloads, and reports a refusal in the status slot", async () => {

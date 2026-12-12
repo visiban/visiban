@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getGroupHistory, undoGroupMove } from "../../../api/groups";
-import { useCountdownSeconds } from "../../../hooks/useCountdownSeconds";
+import { secondsLeft, useCountdownSeconds } from "../../../hooks/useCountdownSeconds";
 import type { GroupHistoryEntry, GroupHistoryGroupRef } from "../../../types";
 import { formatRelativeTime } from "../../../utils/date";
 import { Button, FilterPill, ListWell, SectionLabel } from "../../Page";
@@ -141,7 +141,18 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
   const access = all.filter((e) => e.event === "group.role_changed");
   const shown = filter === "moves" ? moves : filter === "access" ? access : all;
   const newestMoveId = all.find((e) => e.event === "group.moved" && e.group.id === groupId)?.id;
-  const undoLive = all.some((e) => e.undo_deadline !== null);
+  // The window closes on the clock, not on the next fetch: the countdown re-renders the tab each
+  // second, and at 0 the row loses its highlight and Undo gives way to Move back… with no reload.
+  const nearestDeadline = all.find((e) => secondsLeft(e.undo_deadline) > 0)?.undo_deadline ?? null;
+  const left = useCountdownSeconds(nearestDeadline);
+  const isLive = (e: GroupHistoryEntry) => left > 0 && secondsLeft(e.undo_deadline) > 0;
+  const undoLive = all.some((e) => isLive(e));
+  const wasLive = useRef(false);
+  useEffect(() => {
+    // The Undo button unmounts when the window closes; a focus it held goes to the heading, never <body>.
+    if (wasLive.current && !undoLive && document.activeElement === document.body) localHeading.current?.focus();
+    wasLive.current = undoLive;
+  }, [undoLive]);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
@@ -153,7 +164,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
             <FilterPill label="Moves" count={moves.length} selected={filter === "moves"} onClick={() => setFilter("moves")} />
             <FilterPill label="Access changes" count={access.length} selected={filter === "access"} onClick={() => setFilter("access")} />
           </div>
-          <div role="status" className="sr-only">{undoLive ? "Undo available for 10 seconds" : ""}</div>
+          <div role="status" className="sr-only">{undoLive ? "Undo available" : ""}</div>
           {rows === null ? (
             <p className="px-4 py-3.5 text-sm text-fg-secondary">Loading history…</p>
           ) : shown.length === 0 ? (
@@ -161,12 +172,13 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
           ) : (
             <ul>
               {shown.map((e) => {
-                const canMoveBack = onMoveBack && e.id === newestMoveId && e.undone_at === null && e.undo_deadline === null;
+                const live = isLive(e);
+                const canMoveBack = onMoveBack && e.id === newestMoveId && e.undone_at === null && !live;
                 return (
                   <li
                     key={e.id}
                     data-testid={`group-history-entry-${e.id}`}
-                    className={`flex gap-4 border-b border-line-subtle px-4 py-3.5 max-sm:flex-col max-sm:gap-1 ${e.undo_deadline ? "bg-primary-emphasis/20" : ""}`}
+                    className={`flex gap-4 border-b border-line-subtle px-4 py-3.5 max-sm:flex-col max-sm:gap-1 ${live ? "bg-primary-emphasis/20" : ""}`}
                   >
                     <time dateTime={e.created_at} className="w-[92px] shrink-0 pt-0.5 text-xs text-fg-tertiary">{when(e.created_at)}</time>
                     <div className="min-w-0 flex-1">
@@ -176,7 +188,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
                         <p className="mt-1 text-xs text-fg-tertiary">{countsLine(e)}</p>
                       )}
                     </div>
-                    {e.undo_deadline && <div className="shrink-0"><UndoButton entry={e} onUndo={() => undo(e)} busy={busy} /></div>}
+                    {live && <div className="shrink-0"><UndoButton entry={e} onUndo={() => undo(e)} busy={busy} /></div>}
                     {canMoveBack && (
                       <div className="shrink-0"><Button variant="secondary" onClick={() => onMoveBack(e)}>Move back…</Button></div>
                     )}

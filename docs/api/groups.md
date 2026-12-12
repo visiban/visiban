@@ -221,6 +221,81 @@ An update that arrives while the group is being deleted waits for the delete to 
 
 A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`. `has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) but this endpoint does not page past the 20 most recent. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
 
+### `GET /api/v1/groups/{id}/history/`
+
+*(1.3+, #3032)* The group's History, newest first, 50 rows per page. Group admins only: `403 Forbidden` for any other member, `404 Not Found` for a group you cannot see, `401 Unauthorized` when unauthenticated. Optional query parameter `offset` (default 0); when `has_more` is `true`, repeat the request with `?offset=50`, `?offset=100`, and so on. The list covers moves of this group and of groups moved into or out of it, plus member role changes. Rows are immutable.
+
+```json
+{
+  "results": [
+    {
+      "id": 412,
+      "event": "group.moved",
+      "created_at": "2026-12-12T17:48:03Z",
+      "source": "api",
+      "actor": {"id": 3, "username": "priya", "display_name": "Priya", "avatar_url": ""},
+      "group": {"id": 18, "name": "Payments", "visible": true},
+      "from_parent": {"id": 7, "name": "Platform", "visible": true},
+      "to_parent": {"id": null, "name": null, "visible": false},
+      "subject_user": null,
+      "from_role": null,
+      "to_role": null,
+      "groups_moved": 2,
+      "boards_moved": 9,
+      "access_lost": 4,
+      "access_gained": 1,
+      "access_changed": 0,
+      "cards_affected": 31,
+      "card_assignment": null,
+      "undoes": null,
+      "undone_at": null,
+      "undo_deadline": "2026-12-12T17:48:13Z"
+    }
+  ],
+  "has_more": false
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | History row id. Use it in the undo path. |
+| `event` | string | Closed set: `group.moved` or `group.role_changed`. |
+| `created_at` | string | ISO 8601 timestamp. |
+| `source` | string | What made the change (for example `api`). |
+| `actor` | object / null | User who made the change; `null` for a system change or a removed account. |
+| `group` | object | The group the row is about (a group reference, below). |
+| `from_parent`, `to_parent` | object / null | Group references for a move: the parent before and after. `null` means top level (no parent), and the field is also `null` on `group.role_changed` rows. |
+| `subject_user` | object / null | The member whose role changed (`group.role_changed`); otherwise `null`. |
+| `from_role`, `to_role` | string / null | Role before and after (`group.role_changed`); otherwise `null`. |
+| `groups_moved`, `boards_moved` | integer / null | Counts carried along by a move. |
+| `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move. |
+| `cards_affected` | integer / null | Cards affected by a move. |
+| `card_assignment` | string / null | How card assignments were handled for a move. |
+| `undoes` | integer / null | For a row created by an undo, the id of the move it reverted; otherwise `null`. |
+| `undone_at` | string / null | When this move was undone, or `null`. |
+| `undo_deadline` | string / null | When the requesting user's undo window closes (10 seconds after the move). `null` unless you made this move, it has not been undone, and it is still the group's latest move. The server accepts a further 5 seconds of grace. |
+
+A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the requesting user may not see that group, or it was deleted, it is `{"id": null, "name": null, "visible": false}`; no name is ever returned for a group the viewer cannot see.
+
+### `POST /api/v1/groups/{id}/history/{entry_id}/undo/`
+
+*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row. No request body.
+
+**Response `201 Created`:** the new History row, in the shape above (its `undoes` is `entry_id`).
+
+| Status | `code` | When |
+|---|---|---|
+| `403 Forbidden` | `undo_not_actor` | Someone other than the move's actor tried to undo it. |
+| `403 Forbidden` | `group_move_refused` | An installed move guard refused the move back; `detail` gives its reason. Losing admin rights on the old parent is a `400` on `parent` instead, as for any move. |
+| `403 Forbidden` | none | Not a group admin. |
+| `404 Not Found` | none | The group is not visible to you, or `entry_id` is not a `group.moved` row of this group. |
+| `409 Conflict` | `undo_expired` | The undo window (and grace) has passed. |
+| `409 Conflict` | `undo_superseded` | A later move of this group exists. |
+| `409 Conflict` | `undo_used` | This move was already undone. Consumed once, including under concurrent requests. |
+| `409 Conflict` | `undo_parent_gone` | The group it was moved from no longer exists. |
+
+The `403` and `409` bodies listed with a `code` are `{"detail": "...", "code": "undo_expired"}`. Unauthenticated requests get `401 Unauthorized`.
+
 ### `DELETE /api/v1/groups/{id}/`
 Delete a group. Requires the group owner, who must also hold an admin membership on the group itself, or a user with access to all content (`can_access_all_content`). The `is_site_admin` flag alone does not grant it. *(1.3+)* The owner must hold an admin membership on the group itself; ownership alone, or a membership on a subgroup or an ancestor, is not enough, and the caller gets the same `403`. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.
 

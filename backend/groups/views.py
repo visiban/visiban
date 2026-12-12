@@ -958,15 +958,18 @@ class GroupViewSet(viewsets.ModelViewSet):
         named = {g for r in rows for g in (r.group_id, r.from_parent_id, r.to_parent_id) if g is not None}
         visible = named & accessible
         names = dict(Group.objects.filter(pk__in=visible).values_list("pk", "name"))
-        moved_groups = {r.group_id for r in rows if r.event == GroupHistoryEvent.MOVED}
-        latest = set()
-        for gid in moved_groups:
-            last = (
-                GroupHistoryEntry.objects.filter(group_id=gid, event=GroupHistoryEvent.MOVED)
-                .order_by("-id").values_list("pk", flat=True).first()
-            )
-            if last is not None:
-                latest.add(last)
+        from django.db.models import Max
+
+        # Only the viewer's own un-undone moves can be undone, so only their
+        # groups need the "latest move" lookup: one grouped query, or none.
+        candidates = {
+            r.group_id for r in rows
+            if r.event == GroupHistoryEvent.MOVED and r.actor_id == request.user.pk and r.undone_at is None
+        }
+        latest = set(
+            GroupHistoryEntry.objects.filter(group_id__in=candidates, event=GroupHistoryEvent.MOVED)
+            .values("group_id").annotate(last=Max("id")).values_list("last", flat=True)
+        ) if candidates else set()
         return {
             "visible_group_ids": set(names),
             "group_names": names,

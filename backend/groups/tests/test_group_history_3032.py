@@ -2,6 +2,7 @@
 import datetime
 import threading
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
@@ -125,7 +126,7 @@ class HistoryReadTests(_Tree, TestCase):
 
     def test_member_who_is_not_admin_is_refused(self):
         r = _client(self.member).get(f"/api/v1/groups/{self.team.pk}/history/")
-        self.assertIn(r.status_code, (403, 404))
+        self.assertEqual(r.status_code, 403)
 
     def test_anonymous_is_refused(self):
         r = APIClient().get(f"/api/v1/groups/{self.team.pk}/history/")
@@ -184,7 +185,27 @@ class UndoTests(_Tree, TestCase):
 
     def test_non_admin_cannot_undo(self):
         r = self.undo(self.entry, user=self.member)
-        self.assertIn(r.status_code, (403, 404))
+        self.assertEqual(r.status_code, 403)
+
+    def test_anonymous_cannot_undo(self):
+        r = APIClient().post(f"/api/v1/groups/{self.team.pk}/history/{self.entry.pk}/undo/")
+        self.assertIn(r.status_code, (401, 403))
+        self.entry.refresh_from_db()
+        self.assertIsNone(self.entry.undone_at)
+
+    def test_system_move_cannot_be_undone(self):
+        reparent_group(self.team, self.root, actor=SYSTEM, source="system")
+        system_entry = GroupHistoryEntry.objects.latest("id")
+        r = self.undo(system_entry)
+        self.assertEqual((r.status_code, r.data["code"]), (403, "undo_not_actor"))
+
+    def test_undo_when_parent_already_restored_keeps_the_claim(self):
+        # A parent changed back without a History row: 409, and nothing consumed.
+        Group.objects.filter(pk=self.team.pk).update(parent=self.platform)
+        r = self.undo(self.entry)
+        self.assertEqual((r.status_code, r.data["code"]), (409, "undo_superseded"))
+        self.entry.refresh_from_db()
+        self.assertIsNone(self.entry.undone_at)
 
     def test_expired_window_is_refused(self):
         GroupHistoryEntry.objects.filter(pk=self.entry.pk).update(
@@ -240,7 +261,12 @@ class UndoTests(_Tree, TestCase):
         GroupMoveUnassignment.objects.create(entry=self.entry, card=restored, previous_assignee=self.member)
         GroupMoveUnassignment.objects.create(entry=self.entry, card=taken, previous_assignee=self.member)
         Card.objects.filter(pk=taken.pk).update(assignee=other)
-        self.assertEqual(self.undo(self.entry).status_code, 201)
+        version = Card.objects.get(pk=restored.pk).version
+        with patch("boards.broadcast.broadcast_board_event") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.undo(self.entry).status_code, 201)
+        updated = [c for c in sent.call_args_list if c.args[1] == "card.updated"]
+        self.assertEqual([c.args[2]["id"] for c in updated], [restored.pk])
+        self.assertEqual(Card.objects.get(pk=restored.pk).version, version + 1)
         restored.refresh_from_db()
         taken.refresh_from_db()
         self.assertEqual(restored.assignee_id, self.member.pk)

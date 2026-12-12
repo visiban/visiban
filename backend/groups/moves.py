@@ -209,29 +209,46 @@ def _restore_unassigned_cards(entry, actor):
     is assignable on that board again after the undo. Links the move revoked
     are never restored.
     """
+    from django.db.models import F
+
+    from boards import broadcast as _broadcast
     from boards.models import Board, Card, CardActivity
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
+    from boards.services.cards import _broadcast_after_commit
     from boards.services.reassignment import AccessSnapshot
+    from boards.views._helpers import render_card_payloads
 
     rows = list(entry.unassignments.select_related("card", "previous_assignee"))
     if not rows:
         return 0
-    boards = Board.objects.filter(pk__in={r.card.board_id for r in rows})
-    snapshot = AccessSnapshot(boards, {r.previous_assignee_id for r in rows})
-    restored = 0
+    boards = {
+        b.pk: b for b in Board.objects.filter(pk__in={r.card.board_id for r in rows})
+        .select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    }
+    snapshot = AccessSnapshot(boards.values(), {r.previous_assignee_id for r in rows})
+    actor_pk = getattr(actor, "pk", None)
+    by_board = {}
     for row in rows:
         if snapshot.reason(row.card.board_id, row.previous_assignee_id) is not None:
             continue
         if Card.objects.filter(pk=row.card_id, assignee__isnull=True).update(
             assignee_id=row.previous_assignee_id,
-            assigned_by_id=getattr(actor, "pk", None),
+            assigned_by_id=actor_pk,
+            # A client drops a card copy older than the one it holds (#1969).
+            version=F("version") + 1,
         ):
             CardActivity.objects.create(
                 card_id=row.card_id, event_type=CardActivity.EventType.ASSIGNEE_CHANGE,
                 from_value="", to_value=row.previous_assignee.username,
                 actor=actor if getattr(actor, "pk", None) else None,
             )
-            restored += 1
-    return restored
+            by_board.setdefault(row.card.board_id, []).append(row.card_id)
+    # card.updated per restored card, recorded in the board feed in this
+    # transaction and published on commit, as every card write does.
+    for board_id, card_ids in by_board.items():
+        for payload in render_card_payloads(boards[board_id], card_ids):
+            _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor_pk)
+    return sum(len(ids) for ids in by_board.values())
 
 
 def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assignment=None):
@@ -286,6 +303,10 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             raise drf_serializers.ValidationError({"parent": exc.detail})
         new_parent_id = new_parent.pk if isinstance(new_parent, Group) else None
         if new_parent_id == old_parent_id:
+            if undo_of is not None:
+                # The parent already changed back by a path that wrote no
+                # History row; raising rolls the claim above back.
+                raise UndoRefused(UNDO_SUPERSEDED)
             return MoveResult(group.pk, old_parent_id, old_parent_id, moved=False)
 
         destination = (
