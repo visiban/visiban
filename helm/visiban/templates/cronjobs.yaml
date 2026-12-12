@@ -32,6 +32,7 @@ Every pod:
       (dict "key" "pruneNotifications" "command" "prune_notifications" "suffix" "prune-notifications")
       (dict "key" "notifyDueSoon" "command" "notify_due_soon" "suffix" "notify-due-soon")
       (dict "key" "notifyStaleCards" "command" "notify_stale_cards" "suffix" "notify-stale-cards")
+      (dict "key" "notifyNeedsReassignment" "command" "notify_needs_reassignment" "suffix" "notify-needs-reassignment" "fallback" (dict "enabled" true "schedule" "30 7 * * *" "args" (list)))
       (dict "key" "computeHealthStatus" "command" "compute_health_status" "suffix" "compute-health-status")
       (dict "key" "sweepWebhookSecrets" "command" "sweep_webhook_secrets" "suffix" "sweep-webhook-secrets" "fallback" (dict "enabled" true "schedule" "0 4 * * *" "args" (list))) }}
 {{- /* `helm upgrade --reuse-values` from a release that predates a job carries no

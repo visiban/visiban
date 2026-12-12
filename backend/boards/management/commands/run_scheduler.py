@@ -69,6 +69,8 @@ JOB_SPECS = (
     JobSpec("prune_notifications", "SCHEDULE_PRUNE_NOTIFICATIONS", "off"),
     JobSpec("notify_due_soon", "SCHEDULE_NOTIFY_DUE_SOON", "07:00"),
     JobSpec("notify_stale_cards", "SCHEDULE_NOTIFY_STALE_CARDS", "08:00"),
+    # Needs reassignment bell notice and admin digest (#3033).
+    JobSpec("notify_needs_reassignment", "SCHEDULE_NOTIFY_NEEDS_REASSIGNMENT", "07:30"),
     # Auto health status (#2245): only acts on boards that turned it on.
     JobSpec("compute_health_status", "SCHEDULE_COMPUTE_HEALTH", "02:00"),
     # Expired previous webhook secrets (#2119): idempotent, no data loss beyond

@@ -728,6 +728,13 @@ scheduledJobs:
     enabled: true
     schedule: "0 8 * * *"
     args: []
+  # Needs reassignment (1.3+): refreshes each board admin's count-only bell
+  # notice and sends the daily digest to admins who opted in to assignment
+  # email. The key name is part of the chart's public values (stable from 1.3).
+  notifyNeedsReassignment:
+    enabled: true
+    schedule: "30 7 * * *"
+    args: []
   # Deletes board change-feed events older than 30 days. The chart does not set
   # BOARD_EVENT_RETENTION_DAYS; change the window with args: ["--days", "N"].
   pruneBoardEvents:

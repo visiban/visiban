@@ -763,6 +763,31 @@
             }
           }
         },
+        "notifyNeedsReassignment": {
+          "description": "manage.py notify_needs_reassignment — bell notice and daily digest for board admins about cards whose assignee is no longer assignable (1.3+).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "description": "Standard 5-field cron expression, interpreted in scheduledJobs.timeZone.",
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "description": "Appended to `python manage.py <command>`.",
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          }
+        },
         "notifyStaleCards": {
           "description": "manage.py notify_stale_cards — staleness notifications for opted-in users.",
           "type": "object",

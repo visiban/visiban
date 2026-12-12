@@ -36,6 +36,7 @@ class LoadJobsTest(SimpleTestCase):
                 ("prune_board_events", datetime.time(3, 0)),
                 ("notify_due_soon", datetime.time(7, 0)),
                 ("notify_stale_cards", datetime.time(8, 0)),
+                ("notify_needs_reassignment", datetime.time(7, 30)),
                 ("compute_health_status", datetime.time(2, 0)),
                 ("sweep_webhook_secrets", datetime.time(4, 0)),
             ],
@@ -164,6 +165,7 @@ class HandleTest(SimpleTestCase):
             "SCHEDULE_PRUNE_BOARD_EVENTS": "off",
             "SCHEDULE_COMPUTE_HEALTH": "off",
             "SCHEDULE_SWEEP_WEBHOOK_SECRETS": "off",
+            "SCHEDULE_NOTIFY_NEEDS_REASSIGNMENT": "off",
         }
         with mock.patch.dict("os.environ", env):
             with self.assertRaisesMessage(CommandError, "switched off"):
