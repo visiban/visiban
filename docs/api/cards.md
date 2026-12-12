@@ -360,7 +360,9 @@ Delete a card. Requires member or above. Returns `404 Not Found` if the card was
 
 Deleting a card also deletes its [relations](#relations-since-12). Broadcasts
 `card.deleted`, plus `card.updated` for every card this one was actively
-blocking, whose `blocker_count` drops as a result.
+blocking, whose `blocker_count` drops as a result. *(1.3+, #2234)* Above 100 such
+cards on one board, that board gets one `card.bulk_updated`
+`{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ---
 
@@ -375,7 +377,7 @@ If the card is already archived this is a no-op — `200 OK` is returned with th
 
 **Response** — full card object with `archived_at` set.
 
-Broadcasts `card.archived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board.
+Broadcasts `card.archived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/unarchive/`
 Unarchive a card. Takes no request body (`force` is a query parameter, below). Clears `archived_at`; the card re-enters its original column and swimlane. It keeps its original position when no live card has taken that slot since; otherwise it goes to the end of the cell. **Minimum role: Member.** Returns `404 Not Found` if the card was deleted concurrently (including a no-op restore of a card that vanished before the response was built, #1585); nothing is saved.
@@ -386,7 +388,7 @@ Unarchive a card. Takes no request body (`force` is a query parameter, below). C
 
 Archived cards do not count toward a column's limits, so a restore is checked like a [move](#wip-weight-limit-enforcement) into the card's column: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, nothing restored. A board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override a soft limit with the optional `?force=true` query parameter; hard mode has no override. Restoring a card that is not archived is still a no-op `200`. *Changed in 1.2 (#1428).*
 
-Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board.
+Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board. *(1.3+, #2234)* Above 100 such cards on one board, that board gets one `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead; see [WebSockets](websockets.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/archived/`
 List all archived cards for the board, newest archived first. Available to all board members including viewers.

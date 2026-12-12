@@ -430,8 +430,26 @@ def _blocked_peer_ids(card):
     )
 
 
+#: Above this many blocked peers on one board, ``_broadcast_blocked_peers``
+#: sends ONE ``card.bulk_updated {"card_ids": [], "reload": true}`` instead of
+#: a ``card.updated`` per peer (#2234). Same number as the 1.3 parent/child
+#: bounds (``card_links.CONTAINER_RENAME_ID_CAP``) and for the same reason:
+#: past it a viewer re-reading the board is cheaper than applying that many
+#: full-card frames, and the frame count stops growing with the write. It is
+#: deliberately not lower: up to it every client, including one that predates
+#: ``card.bulk_updated`` and ignores it, still gets each peer's new
+#: ``blocker_count`` (decision record "Bounded blocked-peer fan-out").
+BLOCKED_PEER_FRAME_CAP = 100
+
+
 def _broadcast_blocked_peers(board_id, peer_ids, actor, render, render_many=None):
     """Publish ``card.updated`` for each card whose blocker_count just moved.
+
+    Above :data:`BLOCKED_PEER_FRAME_CAP` peers it publishes one
+    ``card.bulk_updated`` reload frame instead (#2234) and renders nothing:
+    a card blocking thousands of others must not fan out thousands of frames
+    and change-feed rows. That frame needs no render callback, so it is sent
+    even by a caller that passes none.
 
     Reuses ``card.updated`` rather than inventing an event type: the payload is
     a complete card and the board store already replaces a card wholesale by id.
@@ -455,6 +473,12 @@ def _broadcast_blocked_peers(board_id, peer_ids, actor, render, render_many=None
     # (#2210): ping the parents' boards, ids only, whatever the render path.
     from .card_links import announce_children_changed
     announce_children_changed(peer_ids, actor_id=getattr(actor, "id", None))
+    if len(set(peer_ids)) > BLOCKED_PEER_FRAME_CAP:
+        _broadcast_after_commit(
+            board_id, _broadcast.EVT_CARD_BULK_UPDATED,
+            {"card_ids": [], "reload": True}, getattr(actor, "id", None),
+        )
+        return
     if render_many is not None:
         payloads = render_many(peer_ids)
     elif render is not None:
@@ -526,7 +550,8 @@ def broadcast_blocked_peers_by_board(peers_by_board, actor, render_many):
     ``peers_by_board`` is what ``blocked_peer_ids_by_board`` returned before
     the delete. ``render_many(board_id, card_ids)`` renders one board's peers
     in a single prefetch pass; the caller supplies it so this module still
-    imports no serializer. Each board's frames go to that board's channel.
+    imports no serializer. Each board's frames go to that board's channel,
+    and the :data:`BLOCKED_PEER_FRAME_CAP` bound applies per board (#2234).
 
     Call it inside the deleting transaction, **after** the delete: the peers
     are rendered from that transaction's own view, in which the deleted

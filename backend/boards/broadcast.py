@@ -125,6 +125,17 @@ EVT_CARD_PARENT_CHANGED = "card.parent_changed"
 # per N seconds; the client re-reads now and again after N seconds
 # (``card_links.announce_child_board_counts_changed``).
 EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
+# Additive (#2234): ``{card_ids: [], reload: true}`` on the card's own board
+# when one write changed more cards than it is worth a ``card.updated`` frame
+# each: today, a blocker archived, restored or deleted that blocked more than
+# ``services.cards.BLOCKED_PEER_FRAME_CAP`` cards on one board. Sent INSTEAD of
+# those per-card frames, so the frame count no longer grows with the peers;
+# the client re-reads the board. Up to the cap the per-card ``card.updated``
+# frames are unchanged, so a client that predates this event (and ignores it,
+# as the contract says) only misses the refresh above the cap. Ids only, and
+# ``card_ids`` is always empty while ``reload`` is the only form (decision
+# record "Bounded blocked-peer fan-out", docs/architecture/decisions.md).
+EVT_CARD_BULK_UPDATED = "card.bulk_updated"
 
 EVT_MEMBER_ADDED = "member.added"
 EVT_MEMBER_UPDATED = "member.updated"
@@ -214,6 +225,7 @@ BOARD_CHANNEL_EVENTS: frozenset[str] = frozenset({
     EVT_CARD_CHILDREN_CHANGED,
     EVT_CARD_PARENT_CHANGED,
     EVT_CARD_CHILDREN_BULK_CHANGED,
+    EVT_CARD_BULK_UPDATED,
     EVT_MEMBER_ADDED,
     EVT_MEMBER_UPDATED,
     EVT_MEMBER_REMOVED,

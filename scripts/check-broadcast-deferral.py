@@ -405,7 +405,9 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "carries a different card's full payload, so they cannot be collapsed "
         "into one card.updated — the bound is the number of cards this one "
         "blocked, and the payloads are already rendered in a single prefetch "
-        "pass (see the function's docstring)."
+        "pass (see the function's docstring). Since #2234 the loop runs only "
+        "up to BLOCKED_PEER_FRAME_CAP peers; above it one card.bulk_updated "
+        "reload frame is sent instead, so the fan-out is bounded."
     ),
     "backend/boards/signals.py::prune_swimlane_limit_columns": (
         "One swimlane.updated per swimlane whose limit_column_ids named a "
