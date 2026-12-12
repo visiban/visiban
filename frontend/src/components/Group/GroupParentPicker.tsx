@@ -137,7 +137,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
               onFocus={() => setFocusId(g.id)}
               onClick={disabled ? undefined : () => onChange(g.id)}
               onKeyDown={(e) => onKeyDown(e, index)}
-              className={`flex items-center gap-1 min-h-9 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
+              className={`flex items-center gap-1 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
                 disabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-surface-hover"} ${selected ? "bg-primary-emphasis/20" : ""} ${row.context ? "opacity-75" : ""}`}
             >
               {Array.from({ length: row.node.depth }, (_, i) => (

@@ -28,6 +28,16 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
   const [parentId, setParentId] = useState<number | null>(null);
   const [createdIds, setCreatedIds] = useState<ReadonlySet<number>>(new Set());
   const last = useRef<Group | null>(null);
+  // Draft and serial-create bookkeeping live here, not in the row: the row sits after the
+  // parent's last visible descendant, so each create can move (remount) it.
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const valueRef = useRef("");
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const pending = useRef(0);
+  const createdHere = useRef(0);
+  const draft = (v: string) => { valueRef.current = v; setValue(v); };
+  const reset = () => { last.current = null; createdHere.current = 0; pending.current = 0; chain.current = Promise.resolve(); draft(""); setError(null); };
 
   const canAdd = useCallback(
     (g: Group) => !g.navigation_only && g.can_place_boards && groupLevel(g, byId) < MAX_GROUP_LEVEL,
@@ -36,7 +46,7 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
 
   const start = useCallback((g: Group) => {
     if (!canAdd(g)) return false;
-    last.current = null;
+    reset();
     expand(g.id);
     setParentId(g.id);
     return true;
@@ -46,7 +56,7 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
   parentRef.current = parentId;
   const done = useCallback(() => {
     const from = parentRef.current;
-    last.current = null;
+    reset();
     setParentId(null);
     // Focus goes back to the row the session started under, so the tree keeps its place.
     if (from !== null) setTimeout(() => document.querySelector<HTMLElement>(`[data-group-row="${from}"]`)?.focus(), 0);
@@ -72,22 +82,40 @@ export default function useInlineGroupAdd({ rows, byId, expand, addGroup }: {
         depth={parentDepth + 1}
         level={parentDepth + 2}
         parentName={parent.name}
-        onCreate={async (name) => {
-          try {
-            const g = await createGroup({ name, parent: parent.id });
-            addGroup(g);
-            last.current = g;
-            setCreatedIds((prev) => new Set(prev).add(g.id));
-            return null;
-          } catch (err) {
-            return createError(err);
-          }
+        value={value}
+        error={error}
+        onChange={(v) => { draft(v); setError(null); }}
+        onSubmit={() => {
+          const name = valueRef.current.trim();
+          if (!name) return;
+          draft("");
+          setError(null);
+          pending.current += 1;
+          chain.current = chain.current.then(async () => {
+            try {
+              const g = await createGroup({ name, parent: parent.id });
+              last.current = g;
+              createdHere.current += 1;
+              setCreatedIds((prev) => new Set(prev).add(g.id));
+              addGroup(g);
+            } catch (err) {
+              // Keep what was typed (unless a new name was started) and say why.
+              if (!valueRef.current) draft(name);
+              setError(createError(err));
+            } finally {
+              pending.current -= 1;
+            }
+          });
         }}
-        onIndent={() => {
-          const g = last.current;
-          if (!g) return false;
-          last.current = null;
-          setParentId(g.id);
+        onTab={() => {
+          if (createdHere.current === 0 && pending.current === 0) return false;
+          // Wait for the creates in flight, so the indent has the new group's id.
+          void chain.current.then(() => {
+            const g = last.current;
+            if (!g) return;
+            reset();
+            setParentId(g.id);
+          });
           return true;
         }}
         onDone={done}

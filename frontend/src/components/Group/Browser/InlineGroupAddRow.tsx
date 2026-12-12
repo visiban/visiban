@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useEscapeStack } from "../../../hooks/useEscapeStack";
 import { isImeComposing } from "../../../utils/imeComposition";
 import { MAX_GROUP_LEVEL, levelLabel } from "../../../utils/groupParents";
@@ -17,50 +17,36 @@ const Kbd = ({ children }: { children: ReactNode }) => (
  * group's id; a refused create keeps the text and shows the server's message.
  * `level` is the level the next group lands at.
  */
-export default function InlineGroupAddRow({ depth, level, parentName, onCreate, onIndent, onDone }: {
+export default function InlineGroupAddRow({ depth, level, parentName, value, error, onChange, onSubmit, onTab, onDone }: {
   /** Tree depth of the new row (its parent's depth + 1), for indentation. */
   depth: number;
   level: number;
   parentName: string;
-  /** Resolves with null on success, or the message to show. */
-  onCreate: (name: string) => Promise<string | null>;
-  /** Called after the pending creates settle; false when nothing was created to indent under. */
-  onIndent: () => boolean;
+  /** Draft text and error live with the session (useInlineGroupAdd): the row remounts when a create moves it down the tree. */
+  value: string;
+  error: string | null;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  /** Tab pressed below the limit: true when it was taken (there is a group to indent under). */
+  onTab: () => boolean;
   onDone: () => void;
 }) {
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
-  const pending = useRef(0);
-  const created = useRef(0);
   const atLimit = level >= MAX_GROUP_LEVEL;
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  // Layout effect: a create can move (remount) this row between two keystrokes, and focus
+  // must be back before the next key event, with the caret after what was typed.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
   useEscapeStack(() => {
     if (document.activeElement !== inputRef.current) return false;
     onDone();
     return true;
   }, INLINE_ADD_ESCAPE_PRIORITY);
-
-  const submit = () => {
-    const name = value.trim();
-    if (!name) return;
-    setValue("");
-    setError(null);
-    pending.current += 1;
-    chain.current = chain.current.then(async () => {
-      const message = await onCreate(name);
-      pending.current -= 1;
-      if (message) {
-        // Keep what was typed (unless the user already started a new name) and say why.
-        setValue((cur) => cur || name);
-        setError(message);
-      } else {
-        created.current += 1;
-      }
-    });
-  };
 
   const hintId = "inline-group-add-hint";
   return (
@@ -76,18 +62,13 @@ export default function InlineGroupAddRow({ depth, level, parentName, onCreate, 
         aria-label={`New subgroup name, under ${parentName}`}
         aria-describedby={hintId}
         placeholder="Subgroup name"
-        onChange={(e) => { setValue(e.target.value); setError(null); }}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isImeComposing(e)) {
             e.preventDefault();
-            submit();
-          } else if (e.key === "Tab" && !e.shiftKey) {
-            if (atLimit) {
-              e.preventDefault();
-            } else if (created.current > 0 || pending.current > 0) {
-              e.preventDefault();
-              void chain.current.then(() => { onIndent(); });
-            }
+            onSubmit();
+          } else if (e.key === "Tab" && !e.shiftKey && (atLimit || onTab())) {
+            e.preventDefault();
           }
         }}
         className="w-[300px] max-w-full h-7 px-2 bg-surface border border-primary-emphasis ring-2 ring-primary-emphasis rounded text-sm text-fg placeholder:text-fg-muted focus:outline-none"
