@@ -153,9 +153,9 @@ describe('AnalyticsView: one filter bar drives the page without remounting the c
     let before = calls()
 
     for (const [trigger, option, filters] of [
-      [/^Date range/, 'Last 30 days', { days: 30, swimlaneId: null, labelId: null }],
-      [/^Swimlane/, 'Customer A', { days: 30, swimlaneId: 3, labelId: null }],
-      [/^Label/, 'Urgent', { days: 30, swimlaneId: 3, labelId: 4 }],
+      [/, Date range$/, 'Last 30 days', { days: 30, swimlaneId: null, labelId: null }],
+      [/, Swimlane$/, 'Customer A', { days: 30, swimlaneId: 3, labelId: null }],
+      [/, Label$/, 'Urgent', { days: 30, swimlaneId: 3, labelId: 4 }],
     ] as const) {
       await choose(trigger, option)
       await waitFor(() => expect(vi.mocked(getFlowAttention)).toHaveBeenLastCalledWith(9, filters))
@@ -166,7 +166,7 @@ describe('AnalyticsView: one filter bar drives the page without remounting the c
       expect(mounts).toEqual({ cycle: 1, throughput: 1, cumulative: 1, age: 1 })
       before = calls()
     }
-    expect(screen.getByRole('button', { name: 'Swimlane: Customer A' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Customer A, Swimlane' })).toBeInTheDocument()
   })
 
   it('keeps the title row on the period of the numbers on screen until the new fetch resolves (#2261)', async () => {
@@ -176,7 +176,7 @@ describe('AnalyticsView: one filter bar drives the page without remounting the c
     const before = periodLine()
     let release: (value: Awaited<ReturnType<typeof getFlowBlocked>>) => void = () => {}
     vi.mocked(getFlowBlocked).mockReturnValue(new Promise((resolve) => { release = resolve }))
-    await choose(/^Date range/, 'Last 30 days')
+    await choose(/, Date range$/, 'Last 30 days')
     await waitFor(() => expect(vi.mocked(getFlowBlocked)).toHaveBeenLastCalledWith(9, { days: 30, swimlaneId: null, labelId: null }))
     expect(periodLine()).toBe(before)
     release({ definition: 'd', total: { days: 0, blocks: 0 }, blocked_now: 0, columns: [], reasons: [], reason_count: 0 })

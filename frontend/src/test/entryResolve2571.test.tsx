@@ -218,7 +218,7 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(hintOf(1)).not.toBe('')
     expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
     expect(screen.getByRole('textbox', { name: 'Owner' })).toHaveAccessibleDescription(hintOf(2))
-    expect(screen.getByRole('button', { name: /^Stage: / })).toHaveAccessibleDescription(hintOf(5))
+    expect(screen.getByRole('button', { name: /, Stage$/ })).toHaveAccessibleDescription(hintOf(5))
   })
 
   it('lets the number editor fill the phone sheet, with or without a unit (#2571)', () => {

@@ -7,14 +7,31 @@ import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
 const OPTIONS = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]
 
 describe('SingleSelectDropdown ariaLabel', () => {
-  it('names the trigger "<ariaLabel>: <selected>" when passed', () => {
+  it('names the trigger "<selected>, <ariaLabel>" when passed', () => {
     render(<SingleSelectDropdown label="Pick" ariaLabel="Letter" options={OPTIONS} selected="b" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Letter: Beta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beta, Letter' })).toBeInTheDocument()
   })
 
   it('uses the placeholder label when nothing is selected', () => {
     render(<SingleSelectDropdown label="Pick" ariaLabel="Letter" options={OPTIONS} selected={null} onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Letter: Pick' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pick, Letter' })).toBeInTheDocument()
+  })
+
+  it('a string triggerPrefix is visible text: the name is exactly "<prefix> <selected>" (WCAG 2.5.3)', () => {
+    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort order" options={OPTIONS} selected="b" onChange={vi.fn()} />)
+    const trigger = screen.getByRole('button', { name: 'Sort: Beta' })
+    expect(trigger).toHaveTextContent('Sort:Beta')
+    expect(screen.queryByRole('button', { name: 'Sort: Beta, Sort order' })).not.toBeInTheDocument()
+  })
+
+  it('a string triggerPrefix keeps ariaLabelDetail after the visible text', () => {
+    render(<SingleSelectDropdown label="Pick" triggerPrefix="Sort:" ariaLabel="Sort order" ariaLabelDetail="modified" options={OPTIONS} selected="b" onChange={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Sort: Beta, modified' })).toBeInTheDocument()
+  })
+
+  it('an icon triggerPrefix does not change the name form', () => {
+    render(<SingleSelectDropdown label="Pick" triggerPrefix={<span>*</span>} ariaLabel="Letter" options={OPTIONS} selected="b" onChange={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Beta, Letter' })).toBeInTheDocument()
   })
 
   it('leaves existing callers unchanged: no aria-label, text is the name', () => {

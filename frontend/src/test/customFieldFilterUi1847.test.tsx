@@ -56,7 +56,7 @@ async function openRow(u: ReturnType<typeof userEvent.setup>, name: string) {
 }
 
 async function pick(u: ReturnType<typeof userEvent.setup>, field: string, label: string) {
-  await u.click(screen.getByRole('button', { name: (n: string) => n.startsWith(`${field} operator`) }))
+  await u.click(screen.getByRole('button', { name: (n: string) => n.endsWith(`, ${field} operator`) }))
   await u.click(screen.getByRole('menuitem', { name: label }))
 }
 
@@ -76,7 +76,7 @@ describe('operator editors in the Filter panel (#1847)', () => {
     await openRow(u, 'Launch')
     await pick(u, 'Launch', 'in a period')
     expect(last()!.customFields[1]).toEqual({ kind: 'date', equals: '', op: 'relative', preset: 'overdue' })
-    await u.click(screen.getByRole('button', { name: /^Launch period/ }))
+    await u.click(screen.getByRole('button', { name: /, Launch period$/ }))
     await u.click(screen.getByRole('menuitem', { name: 'next 7 days' }))
     expect(last()!.customFields[1]).toEqual({ kind: 'date', equals: '', op: 'relative', preset: 'next_7' })
   })
@@ -124,7 +124,7 @@ describe('operator editors in the Filter panel (#1847)', () => {
     const u = userEvent.setup()
     setupPanel(EMPTY_FILTER, [5])
     await openRow(u, 'Signed')
-    expect(screen.queryByRole('button', { name: /^Signed operator/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /, Signed operator$/ })).toBeNull()
     expect(screen.getByRole('checkbox', { name: /Yes/ })).toBeInTheDocument()
   })
 })
