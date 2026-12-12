@@ -59,6 +59,7 @@ EXEMPT_MODELS = {
     "BoardEventPruneMark": (INSTANCE, "change-feed pruning bookkeeping"),
     "BoardEventPruneTypeMark": (INSTANCE, "change-feed pruning bookkeeping"),
     "BoardHealthChange": (INSTANCE, "health history is attributed to this server's users; the pin is carried (#2761)"),
+    "SwimlaneHealthChange": (INSTANCE, "health history is attributed to this server's users; the pin and its note are carried (#2248)"),
     "BoardSettingChange": (INSTANCE, "setting audit attributed to this server's users (#2584)"),
     "CardOverride": (
         INSTANCE,
@@ -252,6 +253,11 @@ EXEMPT = {
         "docs/features/export-import.md#what-a-json-backup-carries)",
     ),
     ("Swimlane", "created_at"): _CREATED,
+    ("Swimlane", "health_status_note"): (
+        INSTANCE, "the note belongs to a pin attributed to a user of this server; it is never exported (#2248)"
+    ),
+    ("Swimlane", "health_status_changed_at"): (INSTANCE, "the pin is attributed to the importer (#2248)"),
+    ("Swimlane", "health_status_changed_by"): (INSTANCE, "the pin is attributed to the importer (#2248)"),
     ("Swimlane", "computed_health_status"): (DERIVED, "recomputed by the health job"),
     ("Swimlane", "health_computed_at"): (DERIVED, "recomputed by the health job"),
     ("Swimlane", "health_computed_counts"): (DERIVED, "recomputed by the health job"),
