@@ -388,7 +388,7 @@ describe('ModalWrapper phone touch targets (#2407)', () => {
     expect(panel.className).toContain('max-sm:[&_label:has(input[type=radio])]:min-h-11')
     // #3043: the same lifts on a coarse pointer at any width, including a 44px width for checkbox and radio rows.
     const coarse = '[@media(pointer:coarse)]:'
-    for (const c of ['[&_button]:min-h-11', '[&_button]:min-w-11', '[&_select]:min-h-11', '[&_textarea]:min-h-11', '[&_label:has(input[type=checkbox])]:min-h-11', '[&_label:has(input[type=checkbox])]:min-w-11', '[&_label:has(input[type=radio])]:min-w-11']) {
+    for (const c of ['[&_button:not([data-touch-exempt])]:min-h-11', '[&_button:not([data-touch-exempt])]:min-w-11', '[&_select]:min-h-11', '[&_textarea]:min-h-11', '[&_label:has(input[type=checkbox])]:min-h-11', '[&_label:has(input[type=checkbox])]:min-w-11', '[&_label:has(input[type=radio])]:min-w-11']) {
       expect(panel.className).toContain(coarse + c)
     }
     // A fine pointer on a desktop is unchanged: every lift is scoped to a phone or a coarse pointer.
