@@ -367,6 +367,17 @@ def _unclassified_fields(model, exported, exempt):
     return _model_fields(model) - {"id"} - set(exported) - set(exempt)
 
 
+def _marker(issue):
+    """A ``SUPPRESSED-UNTIL`` marker for a fixture string, built so the literal never appears here.
+
+    scripts/check-suppression-issues.sh greps the whole backend for the marker and
+    fails main once the cited issue closes. A fixture is not a suppression, so it
+    must not read as one: a literal ``#2973`` fixture turned main red the moment
+    #2973 merged.
+    """
+    return "SUPPRESSED-UNTIL(#" + f"{issue})"
+
+
 def _exemption_errors(category, reason):
     """Why an exemption entry is not acceptable; empty when it is."""
     errors = []
@@ -463,11 +474,19 @@ class RegistryCoverageTests(TestCase):
         # Absent-input case (#1075): the helper the check above uses refuses a
         # PENDING reason without the marker, or citing #2973.
         self.assertTrue(_exemption_errors(reg.PENDING, "override records: #2973 follow-up"))
-        self.assertTrue(_exemption_errors(reg.PENDING, "card links: SUPPRESSED-UNTIL(#2973)"))
+        self.assertTrue(_exemption_errors(reg.PENDING, f"card links: {_marker(2973)}"))
         self.assertTrue(_exemption_errors(reg.EXCLUDED, "nobody knows why"))
         self.assertTrue(_exemption_errors("made-up", "a reason"))
         self.assertTrue(_exemption_errors(reg.INSTANCE, "  "))
-        self.assertEqual(_exemption_errors(reg.PENDING, "card links: SUPPRESSED-UNTIL(#2897)"), [])
+        self.assertEqual(_exemption_errors(reg.PENDING, f"card links: {_marker(2897)}"), [])
+
+    def test_fixtures_here_carry_no_literal_suppression_marker(self):
+        # The suppressions-check scan reads this file too; a literal marker in a
+        # fixture fails main when its issue closes, as #2973's did.
+        source = Path(__file__).read_text()
+        self.assertEqual(re.findall(r"SUPPRESSED-UNTIL\(#[0-9]*\)", source), [])
+        # ...while the helper still builds a marker the registry check accepts.
+        self.assertRegex(_marker(2897), r"^SUPPRESSED-UNTIL\(#2897\)$")
 
     def test_every_foreign_model_linking_to_a_board_or_card_is_classified(self):
         found = _foreign_models()

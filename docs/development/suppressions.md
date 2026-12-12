@@ -45,6 +45,8 @@ The `suppressions-check` CI job (`scripts/check-suppression-issues.sh`) greps th
 - **Passes silently** on an open issue.
 - **Never touches** a plain `-- reason` suppression with no marker.
 
+The scan is a plain text grep over `backend`, `frontend/src` and `frontend/e2e`, so it cannot tell a suppression from a string that merely spells out a marker. A test fixture or docstring that contains a real `SUPPRESSED-UNTIL(#N)` fails `main` when that issue closes, which is what happened when #2973 merged. Build such a string at runtime instead; `_marker()` in `backend/boards/tests/test_export_import_parity_2973.py` shows how.
+
 The same job also scans `backend/nightly-load-test-baseline.json` for pending budgets (#1812). An `endpoints` entry with `"budget_p95_ms": null` and `"pending_budget": "#NNNN"` is measured nightly but not gated (see [Pending budgets](nightly-load-test.md#pending-budgets)). That makes it a temporary exemption exactly like a `SUPPRESSED-UNTIL` marker, so the check applies the same rules:
 
 - It fails, naming the endpoint and the issue, when the cited issue is closed or not returned by the tracker, and fails open on an inconclusive lookup.
