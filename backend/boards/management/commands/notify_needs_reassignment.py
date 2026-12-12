@@ -11,7 +11,8 @@ For every board with at least one card whose assignee is no longer assignable
 * **One digest email per admin**, grouped per board, listing at most
   ``PER_BOARD_CAP`` cards per board and ``TOTAL_CAP`` in all, the rest as
   "and N more" with a link to the queue. Sent only to admins who opted in to
-  assignment email (``email_notif_card_assigned``) and whose address passes the
+  assignment notices (both the in-app ``notif_card_assigned`` toggle and
+  ``email_notif_card_assigned``, as for every assignment email) and whose address passes the
   same gates as notification email.
 
 Recipients are re-derived at send time: active, admin of the board right now
@@ -36,6 +37,7 @@ from accounts.models import User
 from boards.models import Board, Card, Notification
 from boards.notifications_email import (
     _address_is_sendable,
+    _flatten,
     _flatten_subject,
     _frontend_url,
     _send_batch,
@@ -158,7 +160,9 @@ class Command(BaseCommand):
         recipients = {
             uid: active[uid]
             for uid in boards_by_admin
-            if active[uid].email_notif_card_assigned and _address_is_sendable(active[uid].email)
+            if active[uid].notif_card_assigned
+            and active[uid].email_notif_card_assigned
+            and _address_is_sendable(active[uid].email)
         }
         if getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") == "mandatory" and recipients:
             from allauth.account.models import EmailAddress
@@ -195,8 +199,8 @@ class Command(BaseCommand):
                 rows = by_board[pk]
                 shown = rows[:min(PER_BOARD_CAP, budget)]
                 budget -= len(shown)
-                lines.append(f"{board_names[pk]} ({len(rows)})")
-                lines.extend(f"  - {titles.get(r.card_id, '')}" for r in shown)
+                lines.append(f"{_flatten(board_names[pk])} ({len(rows)})")
+                lines.extend(f"  - {_flatten(titles.get(r.card_id, ''))}" for r in shown)
                 if len(rows) > len(shown):
                     lines.append(f"  and {len(rows) - len(shown)} more: {queue_url(pk)}")
                 lines.append("")
@@ -206,6 +210,12 @@ class Command(BaseCommand):
                     subject=_flatten_subject(f"{total} card(s) need reassignment"),
                     body="\n".join(lines),
                     to=[user.email],
+                    headers={
+                        # Same headers as every other notification email
+                        # (notifications_email.send_notification_emails).
+                        "List-Unsubscribe": f"<{_frontend_url()}/settings>",
+                        "Auto-Submitted": "auto-generated",
+                    },
                 )
             )
         # Synchronous: this is a one-shot command, so a daemon thread could be

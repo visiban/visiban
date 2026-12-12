@@ -249,6 +249,17 @@ describe('Needs reassignment page (#3033)', () => {
     expect(await screen.findAllByTestId('needs-reassignment-row')).toHaveLength(3)
   })
 
+  it('steps back to the last page that exists when the current page was emptied', async () => {
+    mockList.mockImplementation((args: { page: number }) => Promise.resolve(
+      args.page > 1 ? page({ count: 3, page: args.page, results: [] }) : page(),
+    ))
+    renderAt('/needs-reassignment?page=2')
+    expect(await screen.findAllByTestId('needs-reassignment-row')).toHaveLength(3)
+    expect(screen.queryByTestId('needs-reassignment-empty')).not.toBeInTheDocument()
+    expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, page: 1 })
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/needs-reassignment$/)
+  })
+
   it('pages through a long queue', async () => {
     const user = userEvent.setup()
     mockList.mockResolvedValue(page({ count: 120 }))

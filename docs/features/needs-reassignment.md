@@ -31,13 +31,13 @@ Open it from the bell notice (**Review cards →** opens the queue filtered to t
 - Tick the box at the start of a row (or the box in the header for every card on the page) and use **Reassign selected**. When the selected cards are on more than one board, the picker lists only people who can be assigned on every one of those boards. **Reassign selected** stays inactive until at least one card is selected.
 - **Assign all to…** assigns every card on the current page of the current filter to one person.
 
-Each card is checked on its own when you save, under a lock on that card. A card is skipped, and keeps its place in the list with the reason on its row, when:
+Each card is checked on its own when you save, under a lock on that card. A card is skipped when:
 
 - the person you picked can't be assigned on that card's board;
 - someone already reassigned the card, or its assignee got access back;
 - you are no longer an admin of its board, or the card was archived.
 
-The other cards are still assigned, and the skipped ones stay selected so you can try again with someone else. A status line under the banner says how many cards changed.
+The other cards are still assigned. Only a card skipped because the person you picked can't be assigned there keeps its place in the list, with the reason on its row and still selected, so you can try again with someone else. The other skipped cards drop out of the list when it reloads. A status line under the banner says how many cards changed.
 
 Every change is recorded in the card's activity with your name, and connected boards update in real time.
 
@@ -47,4 +47,4 @@ On a phone each card is a stacked row: the card title, its board, who it was ass
 
 The `notify_needs_reassignment` [scheduled job](../administration/scheduled-jobs.md) (07:30 UTC by default) keeps one bell notice per board admin per board, such as "3 cards need reassignment". It holds a count, never card titles. It is updated in place, comes back as unread when the count changes, and disappears when the board's queue is empty or you stop being an admin of that board. The notice changes only when the job runs, so it can be up to a day behind: a card reassigned or a queue emptied in the meantime still shows the old count until the next run, and an admin who is demoted keeps the count-only notice until then. The queue itself is always current, and opening it from a stale notice shows only the boards you administer now. A large move never sends one notification per card.
 
-Admins who turned on **email for card assignments** in their notification preferences also get one digest email per day while any of their boards has cards to reassign. It is grouped by board and lists at most 20 cards per board and 50 in total; the rest appear as "and N more" with a link to the queue.
+Admins who have both **card assignments** and **email for card assignments** turned on in their notification preferences also get one digest email per day while any of their boards has cards to reassign. It is grouped by board and lists at most 20 cards per board and 50 in total; the rest appear as "and N more" with a link to the queue.
