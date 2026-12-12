@@ -1,0 +1,61 @@
+{
+  "_comment": "Schema version 1 (Visiban 1.0, #2973): hand-written to the v1 shape. Board name, description, columns, swimlanes, labels and cards; no custom fields, history or 1.1+ keys.",
+  "schema_version": 1,
+  "name": "Version 1 board",
+  "description": "Exported by Visiban 1.0",
+  "columns": [
+    {
+      "name": "To do",
+      "position": 0,
+      "color": "#64748b",
+      "wip_limit": null
+    },
+    {
+      "name": "Doing",
+      "position": 1,
+      "color": "#3b82f6",
+      "wip_limit": 2
+    },
+    {
+      "name": "Done",
+      "position": 2,
+      "color": "#22c55e",
+      "wip_limit": null
+    }
+  ],
+  "swimlanes": [
+    {
+      "name": "General",
+      "position": 0,
+      "color": "#e2e8f0"
+    }
+  ],
+  "labels": [
+    {
+      "name": "Bug",
+      "color": "#ef4444"
+    }
+  ],
+  "cards": [
+    {
+      "title": "First",
+      "description": "",
+      "column": "To do",
+      "swimlane": "General",
+      "priority": "medium",
+      "position": 0,
+      "labels": [
+        "Bug"
+      ]
+    },
+    {
+      "title": "Second",
+      "description": "Started",
+      "column": "Doing",
+      "swimlane": "General",
+      "priority": "high",
+      "position": 0,
+      "labels": []
+    }
+  ]
+}

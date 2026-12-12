@@ -934,6 +934,55 @@ def _validate_import_parent_settings(data):
     return out, None
 
 
+# #2973: the board behavior and display settings a JSON backup carries since
+# 1.3. Every key is additive: an older importer ignores it, and a file without
+# it (any earlier export) keeps the column default. ``export_min_role`` is
+# deliberately not among them: a file must not choose who may export the board
+# it creates (see export_parity_registry.EXEMPT).
+_IMPORT_BOARD_BOOL_SETTINGS = (
+    "enforce_wip_limits", "enforce_wip_hard", "show_wip_at_limit", "show_row_chip_field_names",
+)
+_IMPORT_CARD_DENSITIES = ("comfortable", "standard", "dense")
+
+
+def _validate_import_board_behavior(data):
+    """Return ``(board_kwargs, error_detail)`` for the settings carried since #2973.
+
+    Same rules as the board PATCH (``BoardSerializer``), so a file cannot plant
+    a value the API refuses: a known card density, a list of known priorities
+    (deduplicated in order, as the PATCH does), strict booleans. The staleness
+    threshold and warning percentage are validated with the other 1.3 board
+    settings in ``_validate_import_board_settings`` (#2913). Absent or null
+    keys leave the column defaults, which is how every export from before 1.3
+    imports.
+    """
+    from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH
+
+    out = {}
+    priorities = data.get("allowed_priorities")
+    if priorities is not None:
+        valid = {p[0] for p in Card.Priority.choices}
+        if (
+            not isinstance(priorities, list)
+            or len(priorities) > MAX_ALLOWED_PRIORITIES_LENGTH
+            or not all(isinstance(v, str) and v in valid for v in priorities)
+        ):
+            return None, "'allowed_priorities' must be a list of priority values: " + str(sorted(valid)) + "."
+        # Dedupe in order, matching BoardSerializer.validate_allowed_priorities.
+        out["allowed_priorities"] = list(dict.fromkeys(priorities))
+    density = data.get("card_density")
+    if density is not None:
+        if density not in _IMPORT_CARD_DENSITIES:
+            return None, "'card_density' must be one of: " + str(sorted(_IMPORT_CARD_DENSITIES)) + "."
+        out["card_density"] = density
+    for key in _IMPORT_BOARD_BOOL_SETTINGS:
+        if data.get(key) is not None:
+            if not isinstance(data[key], bool):
+                return None, f"'{key}' must be true or false."
+            out[key] = data[key]
+    return out, None
+
+
 def _default_team_error(value):
     """A swimlane ``default_team`` (#2761): null, or a list of usernames, at most the API's cap."""
     from ..serializers import SwimlaneAdminSerializer
@@ -3314,6 +3363,10 @@ class BoardImportExportMixin:
         board_settings, board_setting_refs, _err = _validate_import_board_settings(data)
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        board_behavior, _err = _validate_import_board_behavior(data)
+        if _err:
+            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        board_settings.update(board_behavior)
         if board_settings.get("health_status") is not None:
             # A pin is attributed to the importer, not the file; no history row (#2242).
             board_settings["health_status_changed_at"] = django_timezone.now()
@@ -4856,6 +4909,12 @@ class BoardImportExportMixin:
                         "health_off_track_cards": drf_serializers.IntegerField(),
                         "staleness_threshold_days": drf_serializers.IntegerField(),
                         "stale_warning_pct": drf_serializers.IntegerField(),
+                        "allowed_priorities": drf_serializers.ListField(child=drf_serializers.CharField()),
+                        "enforce_wip_limits": drf_serializers.BooleanField(),
+                        "enforce_wip_hard": drf_serializers.BooleanField(),
+                        "card_density": drf_serializers.CharField(),
+                        "show_wip_at_limit": drf_serializers.BooleanField(),
+                        "show_row_chip_field_names": drf_serializers.BooleanField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),
@@ -5256,6 +5315,13 @@ class BoardImportExportMixin:
                 # an import of a file without them gets the model defaults.
                 "staleness_threshold_days": board.staleness_threshold_days,
                 "stale_warning_pct": board.stale_warning_pct,
+                # #2973. Additive; ``export_min_role`` is deliberately not carried.
+                "allowed_priorities": list(board.allowed_priorities or []),
+                "enforce_wip_limits": board.enforce_wip_limits,
+                "enforce_wip_hard": board.enforce_wip_hard,
+                "card_density": board.card_density,
+                "show_wip_at_limit": board.show_wip_at_limit,
+                "show_row_chip_field_names": board.show_row_chip_field_names,
                 "columns": [
                     {
                         "name": col.name,

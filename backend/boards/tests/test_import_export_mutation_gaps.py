@@ -1759,6 +1759,9 @@ class ExportJsonShapeTests(ExportBase):
                 "health_off_track_cards",
                 "staleness_threshold_days",  # #2913, additive
                 "stale_warning_pct",
+                # #2973, additive
+                "allowed_priorities", "enforce_wip_limits",
+                "enforce_wip_hard", "card_density", "show_wip_at_limit", "show_row_chip_field_names",
                 "columns",
                 "swimlanes",
                 "labels",

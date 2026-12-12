@@ -1,0 +1,163 @@
+{
+  "_comment": "Schema version 2 as Visiban 1.2.0 wrote it (#2973). Reconstructed by hand: every key is one the v1.2.0 exporter writes (backend/boards/views/import_export.py at tag v1.2.0), with no 1.3 key. Not a byte copy of a 1.2.0 download.",
+  "schema_version": 2,
+  "name": "Release 1.2.0 board",
+  "description": "Exported by Visiban 1.2.0",
+  "columns": [
+    {
+      "name": "To do",
+      "position": 0,
+      "color": "#64748b",
+      "wip_limit": null,
+      "weight_limit": null,
+      "allow_card_creation": true,
+      "is_done": false
+    },
+    {
+      "name": "Doing",
+      "position": 1,
+      "color": "#3b82f6",
+      "wip_limit": 3,
+      "weight_limit": 10,
+      "allow_card_creation": false,
+      "is_done": false
+    },
+    {
+      "name": "Done",
+      "position": 2,
+      "color": "#22c55e",
+      "wip_limit": null,
+      "weight_limit": null,
+      "allow_card_creation": false,
+      "is_done": true
+    }
+  ],
+  "swimlanes": [
+    {
+      "name": "Web",
+      "position": 0,
+      "color": "#e2e8f0",
+      "custom_field_values": {
+        "Owner team": "Platform"
+      }
+    }
+  ],
+  "labels": [
+    {
+      "name": "Bug",
+      "color": "#ef4444"
+    }
+  ],
+  "custom_fields": [
+    {
+      "name": "Story points",
+      "field_type": "number",
+      "choices": [],
+      "position": 0,
+      "show_on_card": true,
+      "is_required": false,
+      "help_text": "",
+      "number_prefix": "",
+      "number_suffix": " pts",
+      "number_decimals": 0,
+      "choice_colors": {}
+    }
+  ],
+  "swimlane_custom_fields": [
+    {
+      "name": "Owner team",
+      "field_type": "text",
+      "choices": [],
+      "position": 0,
+      "show_on_row": true,
+      "is_admin_only": false,
+      "is_required": false,
+      "help_text": "",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "choice_colors": {}
+    }
+  ],
+  "cards": [
+    {
+      "title": "Ship login",
+      "description": "OAuth",
+      "column": "Doing",
+      "swimlane": "Web",
+      "priority": "high",
+      "assignee": null,
+      "labels": [
+        "Bug"
+      ],
+      "due_date": "2026-11-30",
+      "weight": 2,
+      "position": 0,
+      "created_at": "2026-10-20T09:00:00+00:00",
+      "created_by": "parity2973",
+      "archived_at": null,
+      "custom_field_values": {
+        "Story points": 5
+      },
+      "external_ref": null,
+      "comments": [
+        {
+          "author": "parity2973",
+          "body": "On it",
+          "created_at": "2026-10-21T10:00:00+00:00",
+          "imported_from_username": null
+        }
+      ],
+      "checklist": [
+        {
+          "text": "Tests",
+          "is_checked": true
+        }
+      ],
+      "movements": [
+        {
+          "from_column": "To do",
+          "to_column": "Doing",
+          "from_swimlane": "Web",
+          "to_swimlane": "Web",
+          "moved_by": "parity2973",
+          "moved_at": "2026-10-21T09:00:00+00:00",
+          "notes": "",
+          "movement_type": "move",
+          "imported_from_username": null
+        }
+      ],
+      "activities": [
+        {
+          "event_type": "priority_change",
+          "from_value": "medium",
+          "to_value": "high",
+          "actor": "parity2973",
+          "created_at": "2026-10-21T09:30:00+00:00",
+          "imported_from_username": null
+        }
+      ]
+    },
+    {
+      "title": "Old task",
+      "description": "",
+      "column": "Done",
+      "swimlane": "Web",
+      "priority": "low",
+      "assignee": null,
+      "labels": [],
+      "due_date": null,
+      "weight": 1,
+      "position": 0,
+      "created_at": "2026-10-01T09:00:00+00:00",
+      "created_by": "parity2973",
+      "archived_at": null,
+      "custom_field_values": {},
+      "external_ref": null,
+      "comments": [],
+      "checklist": [],
+      "movements": [],
+      "activities": []
+    }
+  ]
+}

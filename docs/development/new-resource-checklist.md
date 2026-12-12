@@ -15,6 +15,7 @@ The `regression-check` agent maps the diff's new symbols to the rows below and r
 |---|---|
 | A new model | Schemathesis real-id hooks, `COMPONENT_MAP`, Serializer and TS parity |
 | A new models module that holds board- or card-scoped models | `MODEL_MODULES` |
+| A new field or model in the `boards` app | Export parity |
 | A new view action or viewset | `PUBLIC_BY_DESIGN`, `VIEWER_PERMITTED_WRITES`, `AGENT_REVIEWED`, `AGENT_REVIEWED_GUARDS`, `NO_BROADCAST_BY_DESIGN`, `REST_GATE_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
 | A new non-DRF Django view or route | `NON_DRF_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
 | A new view module or directory | `SCOPE_DIRS`, `SCOPE_FILES`, `VIEW_DIRS`, `VIEW_FILES` |
@@ -92,6 +93,7 @@ These live in backend code and tests, not in `scripts/check-*.py`. When the firs
 
 | Registry | Where | Add an entry when | Verify |
 |---|---|---|---|
+| Export parity | `EXPORTED`, `EXEMPT` and `EXEMPT_MODELS` in `backend/boards/tests/export_parity_registry.py`; `backend/boards/tests/fixtures/board_export_schema_keys.json` | A field or model is added to the `boards` app: carry it in the JSON export and import, or exempt it with a category and reason (#2973). A new export key regenerates the snapshot with `UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`; a removed, renamed or re-meant key bumps `schema_version` and adds a `board_export_v<N>.json` fixture | `cd backend && pytest boards/tests/test_export_import_parity_2973.py -q` |
 | Webhook subscribable types | `backend/webhooks/tests/test_dispatch.py::SubscribableTypesTests` and the "Event coverage" list in `docs/api/events.md` | A new event type on the board channel that webhooks may subscribe to | `cd backend && pytest webhooks/tests/test_dispatch.py -q` |
 | Schemathesis real-id hooks | `backend/boards/tests/test_schemathesis_hooks.py` (`LoadRealIdsTests` expected keys) | A new resource with an id path parameter | `cd backend && pytest boards/tests/test_schemathesis_hooks.py -q` |
 | Serializer and TS parity | `frontend/src/types/index.ts` | A new serializer field or TS type alias | `python3 scripts/check-serializer-ts-parity.py` |
