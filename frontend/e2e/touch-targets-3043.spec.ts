@@ -25,7 +25,7 @@ async function routeHome(page: Page, boards: unknown[] = BOARDS) {
 const box = async (locator: Locator) => (await locator.boundingBox())!
 
 /** Soft-assert each named control is at least 44x44 (or exactly the fine-pointer size). */
-async function expectHitAreas(controls: Record<string, Locator>, min: number | null, fine?: Record<string, [number, number]>) {
+async function expectHitAreas(controls: Record<string, Locator>, min: number | null, fine?: Record<string, [number | null, number]>) {
   for (const [name, control] of Object.entries(controls)) {
     await expect(control, name).toBeVisible()
     const b = await box(control)
@@ -33,7 +33,11 @@ async function expectHitAreas(controls: Record<string, Locator>, min: number | n
       expect.soft(b.width, `${name} width`).toBeGreaterThanOrEqual(min)
       expect.soft(b.height, `${name} height`).toBeGreaterThanOrEqual(min)
     } else if (fine?.[name]) {
-      expect.soft([Math.round(b.width), Math.round(b.height)], `${name} size`).toEqual(fine[name])
+      // A null width means a text button: its width follows the font (127px locally, 120px on the CI
+      // runner), so only the height is the desktop-size contract.
+      const [w, h] = fine[name]
+      if (w !== null) expect.soft(Math.round(b.width), `${name} width`).toBe(w)
+      expect.soft(Math.round(b.height), `${name} height`).toBe(h)
     }
   }
 }
@@ -238,7 +242,7 @@ test.describe('fine pointer at 1280px', () => {
     await expectHitAreas({
       close: dialog.getByRole('button', { name: 'Close' }),
       create: dialog.getByRole('button', { name: 'Create Board' }),
-    }, null, { close: [28, 28], create: [127, 36] })
+    }, null, { close: [28, 28], create: [null, 36] })
     expect((await box(dialog.getByRole('textbox').first())).height).toBe(34)
   })
 })
