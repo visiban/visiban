@@ -4,6 +4,7 @@ import { docsUrl } from "../../help/docsUrl";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import type { AdminLegacyToken } from "../../types";
 import { Button, EmptyState, InlineConfirm, ListWell, PageHeading } from "../Page";
 
@@ -24,10 +25,11 @@ function formatDate(iso: string | null, never = "—"): string {
 }
 
 function confirmMessage(row: AdminLegacyToken): string {
-  return `Revoke "${row.name}" (${row.prefix}) owned by ${row.owner.username}? It stops working immediately, and any integration using it will break. This can't be undone.`;
+  return `Revoke "${row.name}" (${row.prefix}) owned by ${row.owner.username}? It stops working immediately and can't be undone. Anything using it will break.`;
 }
 
 export default function LegacyTokensTab() {
+  const isPhone = useIsPhoneViewport();
   const [rows, setRows] = useState<AdminLegacyToken[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
@@ -117,6 +119,30 @@ export default function LegacyTokensTab() {
     }
   };
 
+  const openConfirm = (id: number) => { setRevokeError(null); setNotice(null); setConfirmId(id); };
+  const revokeLabel = (row: AdminLegacyToken) => `Revoke token ${row.prefix} owned by ${row.owner.username}`;
+
+  // One confirm for both layouts (table row and phone card): same state, same focus return.
+  const renderConfirm = (row: AdminLegacyToken) => {
+    const inFlight = revokingId === row.id;
+    const failure = revokeError?.id === row.id ? revokeError.message : null;
+    return (
+      <div className="min-w-0 break-words">
+        <InlineConfirm
+          message={confirmMessage(row)}
+          actionLabel="Revoke token"
+          busy={inFlight}
+          onConfirm={() => void handleRevoke(row)}
+          onCancel={() => { if (inFlight) return; setConfirmId(null); setRevokeError(null); }}
+        />
+        {/* Failure slot only (#2232): the question is announced by useConfirmAnnouncement. */}
+        <p role="status" aria-live="polite" aria-atomic="true" className={failure ? "mt-1 text-xs text-danger" : "sr-only"}>
+          {failure ?? ""}
+        </p>
+      </div>
+    );
+  };
+
   const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 1;
   const currentPage = pageSize > 0 ? Math.floor(offset / pageSize) + 1 : 1;
 
@@ -149,7 +175,7 @@ export default function LegacyTokensTab() {
           description={
             <>
               Every token on this instance has scopes.{" "}
-              <a href={docsUrl("tokens.personal")} target="_blank" rel="noopener noreferrer" className="underline">
+              <a href={docsUrl("tokens.personal")} target="_blank" rel="noopener noreferrer" className="rounded underline hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Personal access tokens<span className="sr-only"> (opens in a new tab)</span>
               </a>
             </>
@@ -158,6 +184,27 @@ export default function LegacyTokensTab() {
       ) : (
         <>
           <ListWell>
+            {isPhone ? rows.map((row) => {
+              const isConfirming = confirmId === row.id;
+              return (
+                <div key={row.id} data-testid="legacy-token-card" className="min-w-0 rounded-lg px-3 py-2 text-sm">
+                  <div className="text-fg break-words">{row.owner.username}</div>
+                  <div className="mt-0.5 text-fg-secondary break-words">{row.name}</div>
+                  <div className="text-xs text-fg-muted font-mono break-all">{row.prefix}</div>
+                  <div className="mt-1 text-xs text-fg-muted">
+                    Created {formatDate(row.created_at)} · Last used {formatDate(row.last_used_at, "Never")} · Expires {formatDate(row.expires_at, "Never")}
+                  </div>
+                  {!isConfirming && (
+                    <div className="mt-2">
+                      <Button variant="quiet" buttonRef={revokeTriggerRef(row.id)} onClick={() => openConfirm(row.id)} aria-label={revokeLabel(row)}>
+                        Revoke
+                      </Button>
+                    </div>
+                  )}
+                  {isConfirming && renderConfirm(row)}
+                </div>
+              );
+            }) : (
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-fg-tertiary text-[13px] uppercase tracking-[0.06em]">
@@ -172,8 +219,6 @@ export default function LegacyTokensTab() {
               <tbody>
                 {rows.map((row) => {
                   const isConfirming = confirmId === row.id;
-                  const inFlight = revokingId === row.id;
-                  const failure = revokeError?.id === row.id ? revokeError.message : null;
                   return (
                     <Fragment key={row.id}>
                       <tr className="hover:bg-surface transition-colors">
@@ -190,8 +235,8 @@ export default function LegacyTokensTab() {
                             <Button
                               variant="quiet"
                               buttonRef={revokeTriggerRef(row.id)}
-                              onClick={() => { setRevokeError(null); setNotice(null); setConfirmId(row.id); }}
-                              aria-label={`Revoke token ${row.prefix} owned by ${row.owner.username}`}
+                              onClick={() => openConfirm(row.id)}
+                              aria-label={revokeLabel(row)}
                             >
                               Revoke
                             </Button>
@@ -201,17 +246,7 @@ export default function LegacyTokensTab() {
                       {isConfirming && (
                         <tr>
                           <td colSpan={6} className="px-3 pb-2">
-                            <InlineConfirm
-                              message={confirmMessage(row)}
-                              actionLabel="Revoke token"
-                              busy={inFlight}
-                              onConfirm={() => void handleRevoke(row)}
-                              onCancel={() => { if (inFlight) return; setConfirmId(null); setRevokeError(null); }}
-                            />
-                            {/* Failure slot only (#2232): the question is announced by useConfirmAnnouncement. */}
-                            <p role="status" aria-live="polite" aria-atomic="true" className={failure ? "mt-1 text-xs text-danger" : "sr-only"}>
-                              {failure ?? ""}
-                            </p>
+                            {renderConfirm(row)}
                           </td>
                         </tr>
                       )}
@@ -220,6 +255,7 @@ export default function LegacyTokensTab() {
                 })}
               </tbody>
             </table>
+            )}
           </ListWell>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-secondary">

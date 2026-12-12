@@ -5,6 +5,9 @@ import LegacyTokensTab from '../components/Admin/LegacyTokensTab'
 import { docsUrl } from '../help/docsUrl'
 import type { AdminLegacyToken } from '../types'
 
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
+
 // #3044 / #3045 — Admin → Legacy tokens: read-only list plus per-row revoke.
 
 vi.mock('../api/auth', () => ({
@@ -41,6 +44,7 @@ function httpError(status: number) {
 describe('LegacyTokensTab (#3044)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    phone.on = false
     mockList.mockResolvedValue(page([]))
   })
 
@@ -91,7 +95,7 @@ describe('LegacyTokensTab (#3044)', () => {
     mockRevoke.mockResolvedValue(undefined)
     render(<LegacyTokensTab />)
     await userEvent.click(await screen.findByRole('button', { name: 'Revoke token vbn_3f9a owned by jordan' }))
-    expect(screen.getByText(/stops working immediately, and any integration using it will break/)).toBeInTheDocument()
+    expect(screen.getByText(/stops working immediately and can't be undone\. Anything using it will break/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Revoke token' }))
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(17))
     await waitFor(() => expect(screen.queryByText('ci-deploy')).not.toBeInTheDocument())
@@ -145,5 +149,43 @@ describe('LegacyTokensTab (#3044)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Revoke token' }))
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ offset: 0 }))
     expect(await screen.findByText('a')).toBeInTheDocument()
+  })
+
+  describe('phone layout (#3044 ux-review)', () => {
+    beforeEach(() => { phone.on = true })
+
+    it('renders stacked cards, not a table, with the details on one line', async () => {
+      mockList.mockResolvedValue(page([tok()]))
+      render(<LegacyTokensTab />)
+      const card = await screen.findByTestId('legacy-token-card')
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(within(card).getByText('jordan')).toBeInTheDocument()
+      expect(within(card).getByText('ci-deploy')).toBeInTheDocument()
+      expect(within(card).getByText('vbn_3f9a')).toBeInTheDocument()
+      expect(card).toHaveTextContent('Created Mar 2, 2026 · Last used Dec 10, 2026 · Expires Never')
+    })
+
+    it('confirms under the card, revokes, and returns focus to the heading', async () => {
+      mockList.mockResolvedValue(page([tok(), tok({ id: 18, prefix: 'vbn_zzzz', owner: { id: 5, username: 'sam' } })]))
+      mockRevoke.mockResolvedValue(undefined)
+      render(<LegacyTokensTab />)
+      await userEvent.click(await screen.findByRole('button', { name: 'Revoke token vbn_3f9a owned by jordan' }))
+      const group = screen.getByRole('group', { name: 'Revoke token' })
+      expect(screen.getAllByTestId('legacy-token-card')[0]).toContainElement(group)
+      expect(group).toHaveTextContent('Revoke "ci-deploy" (vbn_3f9a) owned by jordan?')
+      await userEvent.click(within(group).getByRole('button', { name: 'Revoke token' }))
+      await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(17))
+      await waitFor(() => expect(screen.getAllByTestId('legacy-token-card')).toHaveLength(1))
+      expect(screen.getByRole('heading', { level: 3, name: 'Legacy tokens' })).toHaveFocus()
+    })
+
+    it('Cancel closes the prompt and returns focus to its Revoke button', async () => {
+      mockList.mockResolvedValue(page([tok()]))
+      render(<LegacyTokensTab />)
+      await userEvent.click(await screen.findByRole('button', { name: /Revoke token vbn_3f9a/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(mockRevoke).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByRole('button', { name: /Revoke token vbn_3f9a/ })).toHaveFocus())
+    })
   })
 })
