@@ -15,14 +15,18 @@ not assignable even if a group would grant more), the board owner and
 ``can_access_all_content`` accounts are always assignable, and a user with no
 explicit row is judged by the nearest ancestor group's role. That helper costs
 two to three queries per board; this module resolves any number of boards in a
-**fixed four queries** (``AccessSnapshot`` plus the card scan), because the
+**fixed five queries** (``AccessSnapshot`` plus the card scan), because the
 queue and the digest run over every board a viewer administers. A parity test
 pins the two against each other (``test_reassignment_3033.py``).
 
 Two reasons are reported (owner decision on architect review B):
 
-* ``no_access`` -- the assignee has no role on the board at all. They cannot
-  see the card, so nothing about it may reach them (AC4).
+* ``no_access`` -- the assignee has no role on the board at all, or their
+  account is deactivated (``is_active=False``) even though a board role
+  remains (owner ruling, 2026-12-12: a deactivated account cannot sign in, so
+  it cannot own work either). They cannot see the card, so nothing about it
+  may reach them (AC4). Deactivation outranks every grant, ownership and
+  ``can_access_all_content`` included.
 * ``view_only`` -- the assignee is a viewer. They can still read the card but a
   viewer may not own work, so the card still needs a new assignee.
 """
@@ -45,7 +49,7 @@ class FlaggedCard:
 
 
 class AccessSnapshot:
-    """Every role fact the reassignment rule needs for *boards*, in three queries.
+    """Every role fact the reassignment rule needs for *boards*, in four queries.
 
     *boards* must be loaded with ``GROUP_ANCESTOR_SELECT_RELATED`` so the
     ancestor walk costs no query. *user_ids* narrows the membership reads to the
@@ -64,8 +68,11 @@ class AccessSnapshot:
         self.ancestors = {pk: _group_ancestor_ids(b) for pk, b in self.boards.items()}
         user_filter = {} if user_ids is None else {"user_id__in": list(user_ids)}
 
+        # Active only: a deactivated site admin with no role on the board falls
+        # through the ladder to no_access (one with a role is caught by
+        # inactive_ids below).
         self.site_admin_ids = set(
-            User.objects.filter(can_access_all_content=True).values_list("pk", flat=True)
+            User.objects.filter(can_access_all_content=True, is_active=True).values_list("pk", flat=True)
         )
         self.explicit = {}  # board_id -> {user_id: role}
         if self.boards:
@@ -80,6 +87,19 @@ class AccessSnapshot:
                 group_id__in=group_ids, **user_filter
             ).values_list("group_id", "user_id", "role"):
                 self.group_roles.setdefault(group_id, {})[user_id] = role
+        # Deactivated accounts among the people being judged: with *user_ids*
+        # given, exactly those; with ``None``, everyone the snapshot can grant a
+        # role to (owners, explicit rows, ancestor-group rows), so the read stays
+        # bounded by the boards rather than the instance.
+        if user_ids is None:
+            judged = {b.owner_id for b in self.boards.values() if b.owner_id is not None}
+            judged.update(uid for roles in self.explicit.values() for uid in roles)
+            judged.update(uid for roles in self.group_roles.values() for uid in roles)
+        else:
+            judged = {uid for uid in user_ids if uid is not None}
+        self.inactive_ids = set(
+            User.objects.filter(pk__in=list(judged), is_active=False).values_list("pk", flat=True)
+        ) if judged else set()
         self._board_roles = BoardMembership.Role.values
         self._group_role_values = GroupMembership.Role.values
         self._viewer = BoardMembership.Role.VIEWER
@@ -101,6 +121,9 @@ class AccessSnapshot:
         """
         board = self.boards.get(board_id)
         if board is None or user_id is None:
+            return REASON_NO_ACCESS
+        # Owner ruling: a deactivated account that still holds a role is flagged.
+        if user_id in self.inactive_ids:
             return REASON_NO_ACCESS
         if user_id == board.owner_id or user_id in self.site_admin_ids:
             return None
@@ -148,7 +171,7 @@ class AccessSnapshot:
 def cards_needing_reassignment(boards, *, card_ids=None):
     """Return ``[FlaggedCard]`` for open cards on *boards* whose assignee is not assignable.
 
-    Fixed query count over the whole board set: one card scan plus the three
+    Fixed query count over the whole board set: one card scan plus the four
     ``AccessSnapshot`` reads, however many boards, cards or distinct assignees.
     *card_ids* narrows the scan (the bulk action re-derives the flag for just
     the cards it was asked to change). Ordered by board, then card id, so a
