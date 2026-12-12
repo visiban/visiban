@@ -13,7 +13,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0167_computed_value_group_field_idx'),
+        ('boards', '0169_swimlane_health_changed_by_idx'),
     ]
 
     operations = [
