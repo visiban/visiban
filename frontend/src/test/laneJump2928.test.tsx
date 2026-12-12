@@ -67,6 +67,16 @@ function renderPicker(props: Partial<Parameters<typeof LaneJumpPicker>[0]> = {})
 }
 
 describe('LaneJumpPicker (#2928)', () => {
+  it('keyboard focus shows the shared tooltip with the J / K hint, and there is no native title (#3041)', async () => {
+    renderPicker()
+    const trigger = screen.getByRole('button', { name: 'Go to lane' })
+    expect(trigger).not.toHaveAttribute('title')
+    act(() => { trigger.focus() })
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent('Go to lane (J / K: next / previous lane)')
+    expect(trigger).toHaveAttribute('aria-describedby', tip.id)
+  })
+
   it('opens a non-modal dialog with the lanes in the given order, their counts and states as text', async () => {
     const user = userEvent.setup()
     renderPicker()

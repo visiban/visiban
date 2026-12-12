@@ -122,10 +122,17 @@ The separators between columns and between swimlane rows are interactive inserti
 
 Both handle types highlight in blue when hovered and the "+" affordance is visible across the full extent of the separator: the column highlight extends through every row separator, and the row highlight extends across the full board width.
 
-Separators are mouse-only, so admins also have two keyboard-reachable ways to add a column:
+Separators are mouse-only, so admins also have keyboard-reachable ways to add a column or a swimlane.
 
-- **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**. While the tabs row is tucked away after you scroll down the board, the same action is **Add column** in the **Board** menu.
+To add a column:
+
+- **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**; hover or focus it to see its name. While the tabs row is tucked away after you scroll down the board, the same action is **Add column** in the **Board** menu.
 - **Add column left… / Add column right…** in a column's `⋮` kebab menu insert a column on that side of it.
+
+To add a swimlane (once the board has one; an empty board shows **+ Add swimlane** in its empty state):
+
+- **+ Add swimlane** below the last swimlane appends one at the end.
+- **Add swimlane above… / Add swimlane below…** in a swimlane's `⋮` menu insert one on that side of it.
 
 The far-left separator (before the first board column) follows the same design. There is no swimlane sidebar to resize, so it only inserts a column at the first position on click.
 

@@ -4957,6 +4957,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // and maintenance mode (canEdit false) makes the toolbar read-only. It appends, as that empty state does.
   const openAddColumnAtEnd = () => { setInsertPosition(null); setShowAddColumn(true); };
   const addColumnShown = view === "board" && !isPhone && isAdmin && canEdit && !childrenMode && !matrixMode && board.columns.length > 0;
+  // #3026 — the same gate, plus at least one lane: with none, the empty state's "+ Add swimlane" is the control.
+  const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
+  const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
   const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
   const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
   const toolbarCount = (
@@ -5060,17 +5063,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // stays one line where it was one line, and Board ▾ takes the slot on collapse without a reflow (the
                 // action is then Board ▾'s "Add column"). Its text is sr-only below 1440px, like Go to lane's.
                 <div data-testid="board-toolbar-end-slot" className="min-[1280px]:w-[88px] ml-auto flex justify-end shrink-0">
+                  {/* #3041 — the label is hidden below 1440px, so the shared Tooltip (hover and focus) names it at every width. */}
+                  <Tooltip content="Add column">
                   <button
                     type="button"
                     data-testid="toolbar-add-column"
                     aria-label="Add column"
-                    title="Add column"
                     onClick={openAddColumnAtEnd}
                     className="inline-flex items-center justify-center gap-1 h-9 px-2.5 max-w-[88px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <span aria-hidden="true">+</span>
                     <span className="max-[1439px]:sr-only">Column</span>
                   </button>
+                  </Tooltip>
                 </div>
               ) : (
                 <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
@@ -5628,6 +5633,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                         setInsertPosition(board.columns.findIndex((c) => c.id === colId));
                         setShowAddColumn(true);
                       }}
+                      // #3026 — the lane menu's Add swimlane above / below; board index, not the viewer's sorted/filtered one (#2698).
+                      onInsertSwimlane={addSwimlaneShown ? (where) => {
+                        const at = board.swimlanes.findIndex((s) => s.id === swimlane.id);
+                        openAddSwimlaneAt(where === "above" ? at : at + 1);
+                      } : undefined}
                       hoveredSepIndex={hoveredSepIndex}
                       onSepHoverChange={setHoveredSepIndex}
                       commitmentSepIndex={commitmentSepIndex}
@@ -5715,6 +5725,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   />
                 );
               })()}
+              {/* #3026 — the always-visible, focusable way to add a lane once one exists (the separators' "+" is
+                  mouse-only). Admin-only like #3025's + Column; PhoneBoard has its own button. Pinned to the left
+                  edge so it stays in view when the board scrolls sideways. */}
+              {addSwimlaneShown && (
+                <div className="sticky left-4 w-fit py-2">
+                  <button
+                    type="button"
+                    data-testid="add-swimlane-after-last"
+                    onClick={() => openAddSwimlaneAt(null)}
+                    className="inline-flex items-center justify-center gap-1 h-9 px-2.5 [@media(pointer:coarse)]:min-h-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    <span aria-hidden="true">+</span>
+                    <span>Add swimlane</span>
+                  </button>
+                </div>
+              )}
             </SortableContext>
           )}
           {/* #2324 — below the lanes, each shrunk to its band. */}

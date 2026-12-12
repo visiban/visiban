@@ -882,6 +882,23 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     expect(onEditFieldOrder).toHaveBeenCalledTimes(1)
   })
 
+  it('menu: Add swimlane above / below call onInsertSwimlane, and are absent without it (#3026)', async () => {
+    const onInsertSwimlane = vi.fn()
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} onInsertSwimlane={onInsertSwimlane} />)
+    const user = userEvent.setup()
+    const name = 'Actions for swimlane "Customer A"'
+    await user.click(screen.getByRole('button', { name }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add swimlane above…' }))
+    expect(onInsertSwimlane).toHaveBeenLastCalledWith('above')
+    await user.click(screen.getByRole('button', { name }))
+    await user.click(screen.getByRole('menuitem', { name: 'Add swimlane below…' }))
+    expect(onInsertSwimlane).toHaveBeenLastCalledWith('below')
+    unmount()
+    render(<SwimlaneRow {...defaultProps()} />)
+    await user.click(screen.getByRole('button', { name }))
+    expect(screen.queryByRole('menuitem', { name: 'Add swimlane above…' })).not.toBeInTheDocument()
+  })
+
   it('menu: no field-order item without onEditFieldOrder, and the wrapper holds opacity while open (#2353)', async () => {
     render(<SwimlaneRow {...defaultProps()} />)
     const trigger = screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' })

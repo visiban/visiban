@@ -332,6 +332,29 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(screen.getByTestId('board-toolbar-end-slot')).toContainElement(screen.getByRole('button', { name: 'Add column' }))
   })
 
+  it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
+    chrome.collapsed = false
+    render(<BoardView />)
+    const add = screen.getByTestId('toolbar-add-column')
+    expect(add).toHaveAttribute('data-tooltip', 'Add column')
+    expect(add).not.toHaveAttribute('title')
+    expect(add).toHaveAttribute('aria-label', 'Add column')
+  })
+
+  it('an admin gets a visible "+ Add swimlane" after the last lane that opens the dialog; a phone gets none here (#3026)', async () => {
+    chrome.collapsed = false
+    const { unmount } = render(<BoardView />)
+    const btn = screen.getByTestId('add-swimlane-after-last')
+    expect(btn).toHaveTextContent('Add swimlane')
+    expect(btn).not.toHaveAttribute('tabindex', '-1')
+    await userEvent.click(btn)
+    expect(screen.getByTestId('add-swimlane-modal')).toBeInTheDocument()
+    unmount()
+    env.phone = true
+    render(<BoardView />)
+    expect(screen.queryByTestId('add-swimlane-after-last')).not.toBeInTheDocument()
+  })
+
   it('Summary switches the tab and hands focus to the current tab a frame later', async () => {
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 1 })
     render(<BoardView />)

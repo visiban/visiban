@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { LayoutCompactIcon } from "./toolbarIcons";
+import Tooltip from "../Common/Tooltip";
 import { filterLaneEntries, type LaneJumpEntry } from "../../utils/laneJump";
 
 interface Props {
@@ -194,13 +195,14 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
 
   return (
     <>
+      {/* #3041 — the label is hidden below 1440px (and on phones), so the shared Tooltip names it on hover and focus; no native title. */}
+      <Tooltip content="Go to lane (J / K: next / previous lane)" disabled={open}>
       <button
         ref={triggerRef}
         type="button"
         data-testid="lane-jump-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Go to lane (J / K: next / previous lane)"
         onClick={() => (open ? close(true) : openPicker())}
         className={`inline-flex items-center justify-center gap-1.5 rounded border text-sm shrink-0 transition motion-reduce:transition-none ${focusRing} ${
           phone ? "h-11 w-11" : "h-8 px-2.5 [@media(pointer:coarse)]:min-h-11"
@@ -209,6 +211,7 @@ export default function LaneJumpPicker({ entries, hiddenCount, hideUnmatched = f
         <span aria-hidden="true" className="inline-flex">{LayoutCompactIcon}</span>
         <span className={phone ? "sr-only" : "max-[1439px]:sr-only"}>Go to lane</span>
       </button>
+      </Tooltip>
       {panel && createPortal(panel, document.body)}
     </>
   );
