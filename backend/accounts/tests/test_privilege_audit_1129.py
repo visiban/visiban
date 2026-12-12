@@ -379,6 +379,38 @@ class SiteAdminDemotionCountTests(_Base):
         self.assertEqual(r.status_code, 302)
         self._assert_row(AdminActionLog.Source.DJANGO_ADMIN)
 
+    def _assert_counted_once(self, source):
+        # The demotion rides along with a deactivation: the user.deactivated
+        # row owns the count, so the demotion row must not repeat it.
+        (deactivated,) = _rows((Action.USER_DEACTIVATED,))
+        self.assertEqual(deactivated.source, source)
+        self.assertEqual(deactivated.metadata["site_invite_links_revoked"], 2)
+        (demoted,) = _rows(SITE_ADMIN_REVOKED)
+        self.assertNotIn("site_invite_links_revoked", demoted.metadata)
+
+    def test_patch_deactivation_with_demotion_counts_once(self):
+        r = self.client_api.patch(
+            f"/api/v1/admin/users/{self.target.pk}/",
+            {"is_active": False, "is_site_admin": False},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self._assert_counted_once(AdminActionLog.Source.ADMIN_API)
+
+    def test_django_admin_deactivation_with_demotion_counts_once(self):
+        User.objects.filter(pk=self.target.pk).update(is_superuser=True)
+        root = User.objects.create_superuser(
+            username="root3_1129", email="root3_1129@example.com", password=PW
+        )
+        self.client.force_login(root)
+        self.target.refresh_from_db()
+        r = self.client.post(
+            reverse("admin:accounts_user_change", args=[self.target.pk]),
+            _form_data(self.target, is_superuser="", is_active=""),
+        )
+        self.assertEqual(r.status_code, 302)
+        self._assert_counted_once(AdminActionLog.Source.DJANGO_ADMIN)
+
 
 @skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")
 class ConcurrentInviteRevokeTests(TransactionTestCase):
