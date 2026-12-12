@@ -10,6 +10,7 @@ import EditColumnModal from "../components/Board/EditColumnModal";
 import ColumnDetailsModal from "../components/Board/ColumnDetailsModal";
 import {
   countStaleNow, describeStalenessChange, EMPTY_STALENESS_DRAFT, fieldMessage, parseStaleDays,
+  trimStaleDaysInput,
 } from "../utils/stalenessSettings";
 import type { BoardFull, BoardSettingChange, Card, Column } from "../types";
 
@@ -514,5 +515,57 @@ describe("ColumnStalenessField hints (#3056, canvas artboard 6)", () => {
     cleanup();
     renderField("0");
     expect(screen.queryByTestId("column-staleness-live-hint")).not.toBeInTheDocument();
+  });
+});
+
+describe("pasted units are trimmed on blur (#3056, canvas artboard 6)", () => {
+  it.each([["14 days", "14"], ["14d", "14"], ["14 day", "14"], [" 14 Days ", "14"], ["14", "14"]])("trimStaleDaysInput(%j) is %j", (raw, out) => {
+    expect(trimStaleDaysInput(raw)).toBe(out);
+  });
+
+  it("keeps a word number an error, and the parser itself is unchanged (the server parser is not widened)", () => {
+    expect(trimStaleDaysInput("two weeks")).toBe("two weeks");
+    expect(parseStaleDays("14 days", true).error).toBe(M.notANumber);
+    expect(parseStaleDays("two weeks", true).error).toBe(M.notANumber);
+  });
+
+  it("the Edit column field trims a pasted unit and shows no error", () => {
+    const onDaysChange = vi.fn();
+    const onBlur = vi.fn();
+    render(<ColumnStalenessField idPrefix="t" days="14 days" never={false} onDaysChange={onDaysChange} onNeverChange={vi.fn()} onBlur={onBlur} onEnter={vi.fn()} error={null} boardDays={7} isDone={false} inputRef={() => {}} />);
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onDaysChange).toHaveBeenCalledWith("14");
+    expect(onBlur).toHaveBeenCalledWith("14");
+  });
+
+  it("a Rules & limits row shows the live hint, trims '14 days' on blur and keeps 'two weeks' an error", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(days("Review"), "14 days");
+    await user.tab();
+    expect(days("Review")).toHaveValue("14");
+    expect(days("Review")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByTestId("stale-hint-2")).toHaveTextContent("Stale after 14 days. Board default is 14 days.");
+    expect(days("Review")).toHaveAccessibleDescription("Stale after 14 days. Board default is 14 days.");
+    await user.clear(days("Review"));
+    await user.type(days("Review"), "two weeks");
+    await user.tab();
+    expect(days("Review")).toHaveValue("two weeks");
+    expect(days("Review")).toHaveAccessibleDescription(M.notANumber);
+    expect(screen.queryByTestId("stale-hint-2")).not.toBeInTheDocument();
+  });
+
+  it("the Board default field shows the live hint and trims a pasted unit", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.clear(boardField());
+    await user.type(boardField(), "21");
+    expect(screen.getByTestId("stale-hint-board")).toHaveTextContent("Stale after 21 days.");
+    await user.type(boardField(), "d");
+    await user.tab();
+    expect(boardField()).toHaveValue("21");
+    expect(boardField()).not.toHaveAttribute("aria-invalid");
+    await user.click(save());
+    expect(onSaveBoardDays).toHaveBeenCalledWith(21);
   });
 });

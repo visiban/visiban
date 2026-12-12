@@ -9,7 +9,7 @@ import type { BoardFull, BoardSettingChange, Column } from "../../types";
 import { isImeComposing } from "../../utils/imeComposition";
 import {
   countStaleNow, describeStalenessChange, fieldMessage, parseStaleDays, resolveDraftDays,
-  daysText, savedColumnStaleness, staleTag, EMPTY_STALENESS_DRAFT, type StalenessDraft,
+  daysText, savedColumnStaleness, staleDaysLiveHint, staleTag, trimStaleDaysInput, EMPTY_STALENESS_DRAFT, type StalenessDraft,
 } from "../../utils/stalenessSettings";
 import { boardStaleDays, effectiveStaleDays } from "../../utils/staleness";
 
@@ -111,9 +111,25 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     onDraftChange((prev) => ({ ...prev, columns: withColumn(prev.columns, c, next) }));
   };
 
-  const blurBoard = () => setError("board", boardDirty ? boardParsed.error : null);
-  const blurColumn = (c: Column) =>
-    setError(c.id, columnDirty(c) ? parseStaleDays(valueOf(c).days, true).error : null);
+  // Blur drops spaces and a pasted unit ("14 days") silently, then validates what is left (#3056).
+  const blurBoard = () => {
+    const next = trimStaleDaysInput(boardText);
+    if (next !== boardText) onDraftChange((prev) => ({ ...prev, board: next === String(savedBoard) ? undefined : next }));
+    setError("board", next !== String(savedBoard) ? parseStaleDays(next, false).error : null);
+  };
+  const blurColumn = (c: Column) => {
+    const v = valueOf(c);
+    const next = { ...v, days: trimStaleDaysInput(v.days) };
+    if (next.days !== v.days) onDraftChange((prev) => ({ ...prev, columns: withColumn(prev.columns, c, next) }));
+    const base = baseOf(c);
+    const changed = next.never !== base.never || next.days !== base.days;
+    setError(c.id, changed ? parseStaleDays(next.days, true).error : null);
+  };
+  const columnHint = (c: Column) => {
+    const v = valueOf(c);
+    return !v.never && columnDirty(c) && !errors[c.id] ? staleDaysLiveHint(parseStaleDays(v.days, true), boardParsed.days ?? undefined) : null;
+  };
+  const boardHint = boardDirty && !errors.board ? staleDaysLiveHint(boardParsed, undefined) : null;
 
   // Enter or ↓ moves to the next column's days field, skipping locked rows (AC-8).
   const order: FieldKey[] = ["board", ...editable.map((c) => c.id)];
@@ -233,6 +249,8 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
     const v = valueOf(c);
     const errorId = `stale-error-${c.id}`;
     const error = errors[c.id];
+    const hint = columnHint(c);
+    const hintId = `stale-hint-${c.id}`;
     return (
       <>
         <input
@@ -242,7 +260,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
           enterKeyHint={editable[editable.length - 1]?.id === c.id ? "done" : "next"}
           aria-label={`Stale after, ${c.name}, days`}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={`${error ? `${errorId} ` : ""}${hint ? hintId : ""}`.trim() || undefined}
           value={v.days}
           disabled={v.never}
           readOnly={saving}
@@ -252,6 +270,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
           onKeyDown={onFieldKeyDown(c.id)}
           className={`${INPUT} ${error ? "border-danger" : "border-line"}`}
         />
+        {hint && <p id={hintId} data-testid={`stale-hint-${c.id}`} className="text-xs text-fg-secondary mt-1">{hint}</p>}
         {errorText(c.id, errorId)}
       </>
     );
@@ -319,7 +338,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
               aria-label="Stale card threshold: Board default"
               readOnly={saving}
               aria-invalid={errors.board ? true : undefined}
-              aria-describedby={errors.board ? "stale-error-board" : undefined}
+              aria-describedby={`${errors.board ? "stale-error-board " : ""}${boardHint ? "stale-hint-board" : ""}`.trim() || undefined}
               value={boardText}
               onChange={(e) => editBoard(e.target.value)}
               onBlur={blurBoard}
@@ -329,7 +348,10 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
             <span className="text-sm text-fg-tertiary">days</span>
           </div>
           {/* Reserved, so an error on blur does not move what is being clicked. */}
-          <div className="min-h-5">{errorText("board", "stale-error-board")}</div>
+          <div className="min-h-5">
+            {boardHint && <p id="stale-hint-board" data-testid="stale-hint-board" className="text-xs text-fg-secondary mt-1">{boardHint}</p>}
+            {errorText("board", "stale-error-board")}
+          </div>
         </div>
       ) : (
         <p className="text-sm text-fg-secondary">Board default: {daysText(savedBoard)}</p>

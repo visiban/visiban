@@ -1,6 +1,6 @@
 // "Stale after [ ] days" on Edit column › Settings (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
-import { MAX_STALE_DAYS, daysText, parseStaleDays, staleTag } from "../../utils/stalenessSettings";
+import { daysText, parseStaleDays, staleDaysLiveHint, staleTag, trimStaleDaysInput } from "../../utils/stalenessSettings";
 import { boardStaleDays } from "../../utils/staleness";
 
 interface Props {
@@ -9,7 +9,8 @@ interface Props {
   never: boolean;
   onDaysChange: (value: string) => void;
   onNeverChange: (value: boolean) => void;
-  onBlur: () => void;
+  /** Called with the normalized value (spaces and a pasted unit dropped). */
+  onBlur: (days: string) => void;
   onEnter: () => void;
   error: string | null;
   /** The board default, when known; shown as the placeholder and in the link. */
@@ -28,12 +29,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
   const liveId = `${idPrefix}-stale-live-hint`;
   // #3056 (canvas artboard 6): a valid value says what it means; the cap nudges toward "Never goes stale".
   const parsed = parseStaleDays(days, true);
-  let liveHint: string | null = null;
-  if (!never && !isDone && !error && !parsed.error) {
-    if (parsed.days === null) liveHint = boardDays === undefined ? null : `Uses board default (${daysText(boardDays)}).`;
-    else if (parsed.days === MAX_STALE_DAYS) liveHint = `Stale after ${daysText(parsed.days)}. If you mean never, use Never goes stale.`;
-    else liveHint = boardDays === undefined ? `Stale after ${daysText(parsed.days)}.` : `Stale after ${daysText(parsed.days)}. Board default is ${daysText(boardDays)}.`;
-  }
+  const liveHint = !never && !isDone && !error ? staleDaysLiveHint(parsed, boardDays) : null;
   return (
     <div className="flex flex-col gap-1.5" data-testid="column-staleness-field">
       <div className="flex flex-wrap items-center gap-2">
@@ -47,7 +43,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
           disabled={never || isDone}
           placeholder={boardDays?.toString() ?? ""}
           onChange={(e) => onDaysChange(e.target.value)}
-          onBlur={() => { if (days !== days.trim()) onDaysChange(days.trim()); onBlur(); }}
+          onBlur={() => { const next = trimStaleDaysInput(days); if (days !== next) onDaysChange(next); onBlur(next); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) onEnter(); }}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${error ? `${errorId} ` : ""}${hintId}${liveHint ? ` ${liveId}` : ""}`}

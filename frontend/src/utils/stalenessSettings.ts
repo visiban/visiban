@@ -38,6 +38,22 @@ export function parseStaleDays(raw: string, allowEmpty: boolean): ParsedStaleDay
   return { days: n, error: null };
 }
 
+/** Blur normalization (#3056, canvas artboard 6): surrounding spaces and a pasted trailing unit ("14 days",
+ *  "14d") are dropped silently. Client-side only: the server parser is unchanged, and "two weeks" stays an error. */
+export function trimStaleDaysInput(raw: string): string {
+  const value = raw.trim();
+  const m = /^(\d+)\s*(?:d|day|days)$/i.exec(value);
+  return m ? m[1] : value;
+}
+
+/** The live line under a days field for an already-parsed, error-free value (#3056): says what the value means. */
+export function staleDaysLiveHint(parsed: ParsedStaleDays, boardDays: number | undefined): string | null {
+  if (parsed.error) return null;
+  if (parsed.days === null) return boardDays === undefined ? null : `Uses board default (${daysText(boardDays)}).`;
+  if (parsed.days === MAX_STALE_DAYS) return `Stale after ${daysText(parsed.days)}. If you mean never, use Never goes stale.`;
+  return boardDays === undefined ? `Stale after ${daysText(parsed.days)}.` : `Stale after ${daysText(parsed.days)}. Board default is ${daysText(boardDays)}.`;
+}
+
 export type StaleTag = "Board default" | "Custom" | "Never";
 
 export function staleTag(days: number | string | null | undefined, never: boolean | undefined): StaleTag {
