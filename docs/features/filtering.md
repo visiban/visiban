@@ -127,7 +127,7 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | `?f_lanes=` | [Lane filters](#lane-filters) (1.3+): `1.` followed by compact JSON. A malformed value is ignored |
 | `?f_parent=` | [Parent card](child-cards.md#children-tab-parent-side) (1.3+): a parent card id, `any` or `none`. A malformed value is ignored |
 | `?f_parent_lane=` | Parent lane (1.3+): a lane id on a parent board. A malformed value is ignored |
-| `?f_join=or` | Match any (1.3+): **Or** is added to the filters kept in your browser, which stay in force; absent means **And**. On its own it never replaces them |
+| `?f_join=or` | Match any (1.3+): the card filters join with **Or**. Alongside other `f_*` parameters it applies to the filters in the URL, and without `f_join` those join with **And**. On its own it applies **Or** to the filters kept in your browser and never replaces them |
 | `?f_hide_unmatched=1` | [Hide lanes with no matching cards](#lane-filters) (1.3+); any other value reads as off |
 
 The filter state is restored from the URL on page load and persists across reloads. Share the URL with any board member to hand off a pre-filtered view.
