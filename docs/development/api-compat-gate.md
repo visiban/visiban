@@ -103,6 +103,7 @@ The `cd` matters: the script only reads paths under the repository, the system t
 | `BOARD_EVENT_RETENTION_DAYS`, `NOTIFICATION_RETENTION_DAYS` | `<FEATURE>_<NOUN>_<UNIT>` |
 | `NOTIFICATION_EMAIL_ENABLED`, `INVITE_EMAIL_ENABLED`, `GIT_LENS_ENABLED`, `MCP_SERVER_ENABLED` | on/off switch ends in `_ENABLED` |
 | `NOTIFICATION_EMAIL_ASYNC` | mode of a feature that's already on |
+| `GC_FREEZE_AFTER_STARTUP` | deliberate exception to `_ENABLED` (#3008): it names a point in the process lifecycle (what happens after startup), not a feature, so it is not an on/off feature switch; the Helm key mirrors it as `gcFreezeAfterStartup` |
 | `NOTIFICATION_EMAIL_TIMEOUT` | mirrors Django's `EMAIL_TIMEOUT` (seconds) |
 | `EMAIL_TIMEOUT`, `EMAIL_USE_SSL`, `NUM_PROXIES` | upstream Django/DRF names |
 | `GIT_LENS_OUTBOUND_LOG_LEVEL`, `MCP_ALLOWED_HOSTS` | `<FEATURE>_<NOUN>` |

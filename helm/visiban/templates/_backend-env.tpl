@@ -160,6 +160,11 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
   {{- /* #2879. hasKey, not `with`: 0 (glibc's default) is a real value. Without the key (`--reuse-values`) nothing renders and the image's own value of 2 applies. */}}
   value: {{ $ctx.Values.backend.settings.mallocArenaMax | int64 | quote }}
 {{- end }}
+{{- if hasKey $ctx.Values.backend.settings "gcFreezeAfterStartup" }}
+- name: GC_FREEZE_AFTER_STARTUP
+  {{- /* #3008. hasKey, not `with`: false is a real value. Without the key (`--reuse-values`) nothing renders and the backend's own default (on) applies. */}}
+  value: {{ $ctx.Values.backend.settings.gcFreezeAfterStartup | ternary "true" "false" | quote }}
+{{- end }}
 - name: ANALYTICS_MAX_MOVEMENTS
   value: {{ (hasKey $ctx.Values.backend.settings "analyticsMaxMovements" | ternary $ctx.Values.backend.settings.analyticsMaxMovements 150000) | int64 | quote }}
 - name: ANALYTICS_MAX_SECONDS
