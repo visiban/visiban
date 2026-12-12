@@ -128,6 +128,7 @@ class GroupAdmin(admin.ModelAdmin):
                         expected_owner_id=int(request.POST["expected_owner"]),
                         require_admin_role=False,
                         require_active=True,
+                        actor=request.user,
                     )
                     self._broadcast_after_commit(
                         updated.pk, actor_id=request.user.pk,

@@ -188,6 +188,7 @@ def transfer_group_ownership(
     expected_owner_id=None,
     require_admin_role=True,
     require_active=False,
+    actor,
 ):
     """Make ``new_owner_id`` the owner of the group and keep the previous owner as admin.
 
@@ -247,15 +248,55 @@ def transfer_group_ownership(
         group.owner_id = new_owner_id
         group.save(update_fields=["owner_id"])
         if membership.role != GroupMembership.Role.ADMIN:
-            membership.role = GroupMembership.Role.ADMIN
-            membership.save(update_fields=["role"])
-        # The previous owner stays on the group as an admin member.
+            set_member_role(membership, GroupMembership.Role.ADMIN, actor=actor, source="api")
+        # The previous owner stays on the group as an admin member. The owner
+        # always holds the admin role (member removal and demotion refuse the
+        # owner, #2114), so this creates a missing row rather than changing a
+        # role, and is not a role writer for ``set_member_role``.
         GroupMembership.objects.update_or_create(
             group=group,
             user_id=previous_owner_id,
             defaults={"role": GroupMembership.Role.ADMIN},
         )
         return group
+
+
+def set_member_role(membership, new_role, *, actor, source):
+    """Write ``membership.role`` and, when it changed, send ``group_member_role_changed`` on commit.
+
+    The single writer of an existing membership's role (#3036), pinned by
+    ``groups/tests/test_group_parent_writer_scan_3036.py``, so the signal an
+    add-on relies on cannot be skipped by a writer that forgot it. The caller
+    holds the locks and has applied its own rules (owner and last-admin
+    protection) before calling. ``new_role`` is checked against the enum here
+    too (security invariants, Rule 9). ``actor`` is a ``User`` or
+    ``groups.moves.SYSTEM``; ``None`` raises.
+    """
+    from .moves import SYSTEM
+    from .signals import SOURCES, group_member_role_changed, send_after_commit
+
+    if actor is None:
+        raise ValueError("set_member_role needs an actor: a User or groups.moves.SYSTEM.")
+    if source not in SOURCES:
+        raise ValueError(f"set_member_role source must be one of {sorted(SOURCES)}.")
+    if new_role not in GroupMembership.Role.values:
+        raise ValueError("set_member_role: not a GroupMembership role.")
+    old_role = membership.role
+    membership.role = new_role
+    membership.save(update_fields=["role"])
+    if old_role != new_role:
+        send_after_commit(
+            group_member_role_changed,
+            "group_member_role_changed",
+            group_id=membership.group_id,
+            user_id=membership.user_id,
+            old_role=old_role,
+            new_role=new_role,
+            actor_id=None if actor is SYSTEM else getattr(actor, "pk", None),
+            source=source,
+            history_entry_id=None,
+        )
+    return membership
 
 
 class MembershipChangeRefused(Exception):

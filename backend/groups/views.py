@@ -762,9 +762,25 @@ class GroupViewSet(viewsets.ModelViewSet):
         return self._update_with_broadcast(request, group, args=args, kwargs=kwargs)
 
     def perform_update(self, serializer):
-        # Runs inside _update_with_broadcast's transaction: lock and reload the
-        # row, and re-check a parent change against the locked state.
-        serializer.recheck_parent_under_lock(serializer.instance)
+        # Runs inside _update_with_broadcast's transaction. A parent change
+        # goes through the single writer of Group.parent (#3036), which locks
+        # the group and the new parent's chain, re-checks the move rules and
+        # runs the extension guards on the locked rows, then writes. Otherwise
+        # lock the group row, as before. Either way reload the instance, so
+        # save() (which never writes parent) cannot write stale values back.
+        from rest_framework.exceptions import NotFound
+
+        from .moves import reparent_group
+
+        instance = serializer.instance
+        if "parent" in serializer.validated_data:
+            reparent_group(
+                instance, serializer.validated_data["parent"], actor=self.request.user, source="api",
+            )
+        elif not Group.objects.select_for_update().filter(pk=instance.pk).exists():
+            # Deleted while this request queued on the lock (#1719).
+            raise NotFound
+        instance.refresh_from_db()
         # Read from the locked, reloaded row (#2242): PATCH/PUT record a
         # history row only when the value changes, with no note.
         old_health_status = serializer.instance.health_status
@@ -788,16 +804,19 @@ class GroupViewSet(viewsets.ModelViewSet):
         request was authorized before the write, and a parent change can leave
         the caller without visibility of the group afterward.
         """
-        old_parent_id = group.parent_id
-        with transaction.atomic():
-            response = super().update(request, *args, **kwargs)
-            group.refresh_from_db(fields=["parent"])
-            if group.parent_id != old_parent_id:
-                # Inherited admin rights moved with the subtree (#1513).
-                _revoke_lapsed_subtree_invite_links(group)
-                # So did the standing behind share links on its boards (#1865).
-                _revoke_lapsed_subtree_share_links(group.pk)
-            self._broadcast_group_updated(request, group.pk)
+        from .moves import GroupMoveRefused
+
+        try:
+            with transaction.atomic():
+                # A parent change is written by groups.moves.reparent_group
+                # (from perform_update), which also revokes the invite and
+                # share links that lapsed with the move (#1513, #1865).
+                response = super().update(request, *args, **kwargs)
+                self._broadcast_group_updated(request, group.pk)
+        except GroupMoveRefused as exc:
+            # An extension guard refused the move (#3036). Built here, not
+            # raised through the serializer, so ``code`` stays a string.
+            return Response({"detail": exc.reason, "code": exc.code}, status=status.HTTP_403_FORBIDDEN)
         return response
 
     def _broadcast_group_updated(self, request, group_pk):
@@ -1303,6 +1322,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         from .services import (
             MembershipChangeRefused,
             lock_membership_for_removal_or_demotion,
+            set_member_role,
         )
 
         with transaction.atomic():
@@ -1332,8 +1352,9 @@ class GroupViewSet(viewsets.ModelViewSet):
                 return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
             if membership is None:
                 raise NotFound
-            membership.role = role
-            membership.save(update_fields=["role"])
+            # The one writer of a membership's role (#3036): sends
+            # group_member_role_changed on commit when the role changed.
+            set_member_role(membership, role, actor=request.user, source="api")
             # A demoted admin's links must not linger as active (#1510).
             if role != GroupMembership.Role.ADMIN:
                 _revoke_lapsed_admin_invite_links(target_user, group)
@@ -1938,7 +1959,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # check the Django admin transfer applies.
                 group = transfer_group_ownership(
                     group.pk, new_owner_id, expected_owner_id=request.user.id,
-                    require_active=True,
+                    require_active=True, actor=request.user,
                 )
             except GroupGone:
                 # Queued on the row lock behind a delete of the group (#1719).

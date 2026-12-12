@@ -7,7 +7,8 @@ row and updates the entity's denormalized last-change columns
 transaction.
 
 Callers hold the entity's row lock (``lock_board_row_or_404`` for a board,
-``recheck_parent_under_lock`` for a group) and pass ``from_status`` read from
+``GroupViewSet.perform_update``'s group-row lock, or
+``groups.moves.reparent_group``'s for a move) and pass ``from_status`` read from
 the locked, refreshed row, so two concurrent writers record a consistent
 from -> to chain. There is no model ``save()`` hook and no signal on purpose:
 a write that bypasses the service (shell, data migration) is not attributed

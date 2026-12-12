@@ -361,7 +361,7 @@ class GroupMembershipEntryPointTests(SimpleTestCase):
 
     Limits: a static scan of ``backend/`` outside tests and migrations. It
     flags ``GroupMembership...delete()/update()/bulk_update()`` call chains and
-    ``.role = ...`` assignments, and requires the enclosing function to call
+    ``.role = ...`` assignments and calls to ``set_member_role``, and requires the enclosing function to call
     ``lock_membership_for_removal_or_demotion`` or be allowlisted with a
     reason. It does not see database cascades or a membership reached through a
     variable it cannot trace to the model name.
@@ -370,6 +370,9 @@ class GroupMembershipEntryPointTests(SimpleTestCase):
     GUARD = "lock_membership_for_removal_or_demotion"
     ALLOWLIST = {
         "groups/services.py:transfer_group_ownership": "only promotes to admin",
+        # The single role writer (#3036). A call to it counts as a write in the
+        # caller, so every caller is held to the guard rule above instead.
+        "groups/services.py:set_member_role": "the role writer; its callers are scanned",
     }
 
     @staticmethod
@@ -403,6 +406,9 @@ class GroupMembershipEntryPointTests(SimpleTestCase):
                         isinstance(n, ast.Assign)
                         and any(isinstance(t, ast.Attribute) and t.attr == "role" for t in n.targets)
                         and "groups" in rel
+                    ) or (
+                        isinstance(n, ast.Call)
+                        and getattr(n.func, "id", getattr(n.func, "attr", None)) == "set_member_role"
                     )
                     if writes:
                         key = f"{rel}:{fn.name}"

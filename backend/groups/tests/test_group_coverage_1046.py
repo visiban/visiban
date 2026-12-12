@@ -401,7 +401,7 @@ class UpdateMemberSameRolePatchTests(TestCase):
         """Sanity check: PATCH with a *different* role must trigger a broadcast."""
         with patch("groups.views.transaction.on_commit") as mock_commit, \
              patch("groups.broadcast.broadcast_group_event") as mock_bcast:
-            mock_commit.side_effect = lambda fn: fn()
+            mock_commit.side_effect = lambda fn, **kwargs: fn()
             r = self._patch_role("admin")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         # The broadcast may be any group event — we just confirm at least one fired.
