@@ -58,7 +58,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
         }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={phone
-          ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -m-2.5 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis"
+          ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -m-2.5 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           : "shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:-my-3"}
       >
         {phone ? (
