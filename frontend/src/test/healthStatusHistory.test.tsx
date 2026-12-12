@@ -29,7 +29,7 @@ function renderControl(props: Partial<React.ComponentProps<typeof HealthStatusCo
   const onSave = props.onSave ?? vi.fn().mockResolvedValue({ effective_health_status: 'at_risk' })
   const onConfirm = props.onConfirm ?? vi.fn().mockResolvedValue({})
   const fetchHistory = props.fetchHistory ?? vi.fn<() => Promise<HealthHistory>>().mockResolvedValue({ results: [], has_more: false })
-  render(
+  const tree = (p: typeof props) => (
     <InstanceFlagsContext.Provider value={DEFAULT_INSTANCE_FLAGS}>
       <HealthStatusControl
         entityKind="group"
@@ -37,14 +37,16 @@ function renderControl(props: Partial<React.ComponentProps<typeof HealthStatusCo
         parentName="Eng"
         canEdit
         {...own('at_risk')}
-        {...props}
+        {...p}
         onSave={onSave}
         onConfirm={onConfirm}
         fetchHistory={fetchHistory}
       />
-    </InstanceFlagsContext.Provider>,
+    </InstanceFlagsContext.Provider>
   )
-  return { onSave, onConfirm, fetchHistory }
+  const view = render(tree(props))
+  const rerenderWith = (p: typeof props) => view.rerender(tree(p))
+  return { onSave, onConfirm, fetchHistory, rerenderWith }
 }
 
 const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -194,34 +196,70 @@ describe('HealthStatusPopover detailed mode (#2242)', () => {
     expect(within(dialog).getByTestId('health-source-note')).toHaveTextContent('vendor slip')
   })
 
-  it('clamps a long inherited source note and reveals it with Show more (#3053)', async () => {
-    const user = userEvent.setup()
-    const long = 'Vendor slipped the API delivery again. '.repeat(6).trim()
-    renderControl({
-      health_status: null, effective_health_status: 'at_risk',
-      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note: long },
+  describe('source note clamp is measured (#3053)', () => {
+    let scrollH = 0
+    let clientH = 0
+    const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => scrollH })
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => clientH })
+    })
+    afterEach(() => {
+      if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight
+      if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight
+    })
+    const withNote = (note: string) => ({
+      health_status: null, effective_health_status: 'at_risk' as const,
+      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note },
       health_status_changed_at: null, health_status_changed_by: null,
     })
-    const dialog = await openDialog(user)
-    const note = within(dialog).getByTestId('health-source-note')
-    expect(note).toHaveClass('line-clamp-3')
-    expect(note).toHaveAttribute('title', long)
-    const more = within(dialog).getByRole('button', { name: 'Show more' })
-    expect(more).toHaveAttribute('aria-expanded', 'false')
-    await user.click(more)
-    expect(note).not.toHaveClass('line-clamp-3')
-    expect(within(dialog).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
-  })
 
-  it('a short inherited source note has no Show more toggle (#3053)', async () => {
-    const user = userEvent.setup()
-    renderControl({
-      health_status: null, effective_health_status: 'at_risk',
-      health_status_source: { id: 1, name: 'Eng', changed_at: daysAgo(2), changed_by: PRIYA, note: 'vendor slip' },
-      health_status_changed_at: null, health_status_changed_by: null,
+    it('an overflowing note is clamped and reveals with Show more', async () => {
+      scrollH = 60; clientH = 36
+      const user = userEvent.setup()
+      const long = 'Vendor slipped the API delivery again. '.repeat(6).trim()
+      renderControl(withNote(long))
+      const dialog = await openDialog(user)
+      const note = within(dialog).getByTestId('health-source-note')
+      expect(note).toHaveClass('line-clamp-3')
+      expect(note).toHaveAttribute('title', long)
+      const more = within(dialog).getByRole('button', { name: 'Show more' })
+      expect(more).toHaveAttribute('aria-expanded', 'false')
+      await user.click(more)
+      expect(note).not.toHaveClass('line-clamp-3')
+      // Expanded: the toggle stays so the user can collapse.
+      expect(within(dialog).getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
     })
-    const dialog = await openDialog(user)
-    expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+
+    it('a note that fits has no toggle, however many characters', async () => {
+      scrollH = 36; clientH = 36
+      const user = userEvent.setup()
+      renderControl(withNote('x'.repeat(130)))
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+    })
+
+    it('a short note that overflows (long token) still gets the toggle', async () => {
+      scrollH = 50; clientH = 36
+      const user = userEvent.setup()
+      renderControl(withNote('short'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument()
+    })
+
+    it('re-measures when the note text changes', async () => {
+      scrollH = 36; clientH = 36
+      const user = userEvent.setup()
+      const { rerenderWith } = renderControl(withNote('fits'))
+      const dialog = await openDialog(user)
+      expect(within(dialog).queryByRole('button', { name: /Show more/ })).toBeNull()
+      scrollH = 70
+      rerenderWith(withNote('now a much longer note that overflows'))
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show more' })).toBeInTheDocument())
+    })
   })
 
   it('inherited source detail (#2250): withheld nulls render no placeholder', async () => {

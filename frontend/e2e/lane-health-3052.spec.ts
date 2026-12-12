@@ -64,9 +64,16 @@ async function exerciseDetailedPopover(page: Page) {
   await expect(dialog.getByTestId('health-review-cue-text')).toContainText('Confirm or change the status to clear this.')
   await expect(dialog).toContainText('Vendor slipped the API delivery')
   await expect(dialog).toContainText('Shown here and in the history.')
+  // The lane band carries the compact review badge ("18d").
+  await expect(page.locator('[data-health-review-cue]').first()).toContainText('18d')
   // History lists the newest row first.
   await dialog.getByRole('button', { name: /History/ }).click()
-  await expect(dialog.getByText('Vendor slipped', { exact: true })).toBeVisible()
+  const newest = dialog.getByText('Vendor slipped', { exact: true })
+  await expect(newest).toBeVisible()
+  const rows = dialog.locator('li').filter({ has: page.locator('time') })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Vendor slipped')
+  await expect(rows.nth(1)).not.toContainText('Vendor slipped')
   await dialog.getByRole('textbox', { name: 'Note (optional)' }).fill('Checked with the vendor')
   await dialog.getByRole('button', { name: 'Confirm status' }).click()
   await expect.poll(() => seen.posts.length).toBe(1)
@@ -87,11 +94,18 @@ test.describe('lane health popover on a phone (#3052)', () => {
   })
 })
 
-// #3053: the lane cue is always the compact "Nd" form; a collapsed lane band
-// must still fit its width at phone and tablet widths.
-for (const width of [320, 390, 768]) {
-  test.describe(`collapsed lane review cue at ${width}px (#3053)`, () => {
-    test.use({ viewport: { width, height: 800 }, hasTouch: width < 768 })
+// #3053: the lane cue is always the compact "Nd" form and must fit its lane
+// band. At 320/390 the board is the phone board (lanes are never collapsed
+// there, the band is `phone-lane-band`); at 768 the desktop band is collapsed
+// to its strip, the case the compact form exists for.
+const CUE_CASES = [
+  { width: 320, phone: true },
+  { width: 390, phone: true },
+  { width: 768, phone: false },
+]
+for (const { width, phone } of CUE_CASES) {
+  test.describe(`${phone ? 'phone lane cue fits' : 'collapsed lane cue fits'} at ${width}px (#3053)`, () => {
+    test.use({ viewport: { width, height: 800 }, hasTouch: phone })
     test('does not overflow horizontally', async ({ page }) => {
       await routeAuth(page)
       await routeBoard(page, board)
@@ -104,19 +118,24 @@ for (const width of [320, 390, 768]) {
       await page.goto(`/boards/${board.id}`)
       const cue = page.locator('[data-health-review-cue]').first()
       await expect(cue).toBeAttached({ timeout: 10_000 })
-      const overflow = await page.evaluate(() => {
+      await expect(cue).toContainText('18d')
+      if (phone) await expect(page.getByTestId('phone-lane-band').first()).toBeVisible()
+      else await expect(page.getByTestId('swimlane-collapsed-strip')).toBeVisible()
+      const bandSelector = phone ? '[data-testid="phone-lane-band"]' : '[data-testid="swimlane-band"]'
+      const overflow = await page.evaluate((sel) => {
         const out: string[] = []
-        for (const el of document.querySelectorAll<HTMLElement>('[data-health-review-cue]')) {
-          // The band is the nearest ancestor with a clipping or bounded width.
-          const band = el.closest<HTMLElement>('[data-testid="swimlane-band"], [data-testid^="phone-lane"]')
-          if (!band) { out.push('no lane band around the cue'); continue }
+        const cues = Array.from(document.querySelectorAll<HTMLElement>("[data-health-review-cue]"))
+        if (cues.length === 0) out.push('no cue rendered')
+        for (const el of cues) {
+          const band = el.closest<HTMLElement>(sel)
+          if (!band) { out.push(`no ${sel} around the cue`); continue }
           const r = el.getBoundingClientRect()
           const b = band.getBoundingClientRect()
           if (r.right > b.right + 1 || r.right > window.innerWidth + 1) out.push(`cue ${r.right} > band ${b.right} / vw ${window.innerWidth}`)
           if (band.scrollWidth > band.clientWidth + 1) out.push(`band scrollWidth ${band.scrollWidth} > ${band.clientWidth}`)
         }
         return out
-      })
+      }, bandSelector)
       expect(overflow).toEqual([])
     })
   })
