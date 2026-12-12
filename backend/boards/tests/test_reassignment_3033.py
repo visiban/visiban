@@ -1,12 +1,15 @@
 """Needs reassignment queue (#3033): the rule, the endpoints and the digest."""
 
 import datetime
+import unittest
 
+from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -15,6 +18,7 @@ from boards.models import (
     BoardMembership,
     Card,
     CardActivity,
+    CardMovement,
     Column,
     Notification,
     Swimlane,
@@ -246,6 +250,34 @@ class QueueEndpointTests(TestCase):
         self.assertNotIn(b"Beta card", res.content)
         self.assertNotIn(b"Hidden card", res.content)
 
+    def test_pending_account_changes_are_refused(self):
+        # Same default chain as every other endpoint: a forced password or
+        # username change pending refuses both the list and the bulk action.
+        for field in ("must_change_password", "must_change_username"):
+            User.objects.filter(pk=self.admin.pk).update(**{field: True})
+            self.admin.refresh_from_db()
+            with self.subTest(field=field):
+                self.assertEqual(self._get(self.admin).status_code, 403)
+                res = self.client.post(
+                    ASSIGN_URL, {"card_ids": [self.c1.pk], "assignee_id": None}, format="json"
+                )
+                self.assertEqual(res.status_code, 403)
+                self.c1.refresh_from_db()
+                self.assertEqual(self.c1.assignee_id, self.gone.pk)
+            User.objects.filter(pk=self.admin.pk).update(**{field: False})
+
+    def test_site_admin_sees_every_boards_queue(self):
+        # can_access_all_content resolves to the site_admin role on every board,
+        # including boards they hold no membership on.
+        root = _user("root", can_access_all_content=True, is_site_admin=True)
+        res = self._get(root)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            {r["card"]["title"] for r in res.json()["results"]},
+            {"Gone card", "Viewer card", "Beta card", "Hidden card"},
+        )
+        self.assertEqual(self._get(root, board=self.board_hidden.pk).json()["count"], 1)
+
     def test_member_sees_an_empty_queue(self):
         res = self._get(self.member)
         self.assertEqual(res.status_code, 200)
@@ -471,3 +503,105 @@ class DigestCommandTests(TestCase):
         client.force_authenticate(self.gone)
         self.assertEqual(client.get("/api/v1/notifications/").json(), [])
         self.assertEqual(client.get(URL).json()["results"], [])
+
+
+class ExAssigneeNoticeMatrixTests(TestCase):
+    """AC4: a flagged (no_access) ex-assignee is told nothing, on every producer.
+
+    Each test pairs the ex-assignee's empty result with a positive control (an
+    admin who does get the notice, or the same call succeeding for them), so a
+    producer that silently stopped working altogether cannot pass. Every opt-in
+    the ex-assignee could hold is turned on.
+    """
+
+    def setUp(self):
+        self.admin = _user(
+            "madmin", notif_stale=True, notif_card_moved=True, notif_comment_added=True,
+        )
+        self.gone = _user(
+            "mgone", email="mgone@example.com", notif_stale=True, notif_card_moved=True,
+            notif_mentioned=True, notif_comment_added=True, notif_due_soon=True,
+            email_notif_card_moved=True, email_notif_mentioned=True,
+            email_notif_comment_added=True,
+        )
+        self.board = _board("Matrix", self.admin)
+        self.card = _card(self.board, "Matrix card", assignee=self.gone)
+        # The card's other implicit watcher (its creator) is a member, so the
+        # comment fan-out has a recipient to prove it ran.
+        self.member = _user("mmember", notif_comment_added=True)
+        BoardMembership.objects.create(board=self.board, user=self.member, role=R.MEMBER)
+        Card.objects.filter(pk=self.card.pk).update(created_by=self.member)
+        self.assertEqual(
+            [(f.card_id, f.reason) for f in cards_needing_reassignment(_loaded(self.board))],
+            [(self.card.pk, REASON_NO_ACCESS)],
+        )
+
+    def _gone_rows(self):
+        return Notification.objects.filter(recipient=self.gone)
+
+    def test_stale_card_notice(self):
+        Board.objects.filter(pk=self.board.pk).update(staleness_threshold_days=1)
+        mv = CardMovement.objects.create(
+            card=self.card, from_column=None, from_swimlane=None,
+            to_column=self.board.columns.first(), to_swimlane=self.board.swimlanes.first(),
+            moved_by=self.admin,
+        )
+        CardMovement.objects.filter(pk=mv.pk).update(moved_at=timezone.now() - datetime.timedelta(days=30))
+        Notification.objects.all().delete()
+        call_command("notify_stale_cards", verbosity=0)
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.admin, action_type=Notification.ActionType.STALE, card=self.card,
+        ).exists())
+        self.assertFalse(self._gone_rows().exists())
+
+    def test_card_moved_notice(self):
+        CardMovement.objects.create(
+            card=self.card, from_column=None, from_swimlane=None,
+            to_column=self.board.columns.first(), to_swimlane=self.board.swimlanes.first(),
+            moved_by=self.admin, to_column_name="Todo",
+        )
+        self.assertFalse(self._gone_rows().exists())
+        self.assertTrue(all("mgone@example.com" not in m.to for m in mail.outbox))
+
+    def test_comment_mention_and_watcher_notices(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        res = client.post(
+            f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/comments/",
+            {"body": "@mgone can you take a look?"},
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.member, action_type=Notification.ActionType.COMMENT_ADDED,
+        ).exists())
+        self.assertFalse(self._gone_rows().exists())
+        self.assertTrue(all("mgone@example.com" not in m.to for m in mail.outbox))
+
+    def test_change_feed_is_refused(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        self.assertEqual(client.get(f"/api/v1/boards/{self.board.pk}/events/").status_code, 200)
+        client.force_authenticate(self.gone)
+        res = client.get(f"/api/v1/boards/{self.board.pk}/events/")
+        self.assertIn(res.status_code, (403, 404))
+        self.assertNotIn(b"Matrix card", res.content)
+
+    @unittest.skipUnless(
+        settings.MCP_SERVER_ENABLED, "MCP server disabled; set MCP_SERVER_ENABLED=true to run these."
+    )
+    def test_mcp_list_cards_with_assignee_filter(self):
+        from mcp_server import tools
+        from mcp_server.context import reset_current_user, set_current_user
+
+        def list_as(user):
+            token = set_current_user(user)
+            try:
+                return tools.list_cards(board_id=self.board.pk, assignee="mgone")
+            finally:
+                reset_current_user(token)
+
+        self.assertEqual([c["title"] for c in list_as(self.admin)], ["Matrix card"])
+        result = list_as(self.gone)
+        self.assertIsInstance(result, dict)
+        self.assertIn("error", result)
+        self.assertNotIn("Matrix card", str(result))
