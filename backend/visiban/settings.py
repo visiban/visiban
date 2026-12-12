@@ -327,6 +327,13 @@ MCP_SERVER_ENABLED = env.bool("MCP_SERVER_ENABLED", default=False)
 # behavior until 2.0. See docs/features/personal-access-tokens.md.
 PAT_REFUSE_LEGACY_TOKENS = env.bool("PAT_REFUSE_LEGACY_TOKENS", default=False)
 
+# gc.freeze() after startup in visiban/asgi.py and visiban/wsgi.py (#3008): moves
+# the ~190,000 objects created at import out of every full garbage collection, the
+# ~35-60ms pause behind the nightly load test's card_search tail. Off under the
+# test runner, because many tests import visiban.asgi and freezing would pin that
+# process's heap; on everywhere else. The env var overrides either default.
+GC_FREEZE_AFTER_STARTUP = env.bool("GC_FREEZE_AFTER_STARTUP", default=not _TESTING)
+
 # Host allowlist for the MCP transport's DNS-rebinding protection. Defaults to
 # ALLOWED_HOSTS; set this explicitly when ALLOWED_HOSTS is "*", which cannot
 # serve as a rebinding allowlist (see mcp_server/server.py).

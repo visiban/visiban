@@ -669,7 +669,7 @@ Why the parts aren't fixed here:
   - Inside Django, that would mean one array parameter with `= ANY(%s)`, a change to how Django builds `prefetch_related` lookups.
   - Visiban could also do it without a Django change: `board_full` loads a single board, so it could fetch each child relation filtered by the board and attach the rows to the cards itself. That would remove the `IN` lists under psycopg2 too.
   - It's untried. The experiment is tracked in [#1813](https://gitlab.com/visiban/visiban/-/issues/1813).
-- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned. **Superseded (#3007):** the `gc.freeze()` decision is tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
+- **The collector.** Tuning it is a process-wide change to every endpoint, not a driver change. As a data point, calling `gc.freeze()` after startup made each arm faster than the same arm with default settings in the same round: by about 53ms under psycopg2 (668ms to 616ms in the table) and about 77ms under psycopg 3 (720ms to 646ms). It shrank the psycopg 3 step from about 45ms to about 24ms (30ms from the table's medians). This is recorded as an observation only. No work on collector tuning is planned. **Superseded (#3007):** the `gc.freeze()` decision is tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008). **Superseded (#3008):** `gc.freeze()` after startup now ships, on by default; see [the December 2026 `card_search` tail after the fix](#the-december-2026-card_search-tail-after-the-fix-3008).
 
 How it was measured, so it can be repeated:
 
@@ -930,7 +930,7 @@ Follow-up: #2559 (stored per-card resting placements).
 
 ## The December 2026 `card_search` tail — #3007
 
-**Verdict: the slow requests are full (generation 2) garbage collections, and about half of each one was spent walking the last `board_full` response, which the process kept alive. That retention is fixed. The rest of the pause is walking the objects Django creates at startup; `gc.freeze()` would remove most of it, and is measured below but not shipped.**
+**Verdict: the slow requests are full (generation 2) garbage collections, and about half of each one was spent walking the last `board_full` response, which the process kept alive. That retention is fixed. The rest of the pause is walking the objects Django creates at startup; `gc.freeze()` would remove most of it, and is measured below but not shipped.** **Superseded (#3008):** the fix made full collections more frequent and the gate kept failing, so `gc.freeze()` now ships; see [the next section](#the-december-2026-card_search-tail-after-the-fix-3008).
 
 The 2026-12-09 run failed `card_search` on both passes (p95 114.1ms, then 169.1ms, budget 100ms) on a quiet host. Across the eight scheduled runs from 12-01 to 12-09, p99 sat at 185-244ms against a p50 of 77-92ms: a few of the 40 timed requests were always about 100-130ms slower, and whether the 38th sample (nearest-rank p95) caught one decided the gate. The same shape shows on `card_search_multi_board`, `card_timeline_counts`, `board_movements_deep` and `cards_archived`, all measured after `board_full`.
 
@@ -963,3 +963,46 @@ The fix removes the retained part. It doesn't remove the startup part: about 190
 ### The p50 drift
 
 `card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is also tracked in [#3008](https://gitlab.com/visiban/visiban/-/issues/3008).
+
+## The December 2026 `card_search` tail after the fix — #3008
+
+**Verdict: the #3007 fix made each full garbage collection shorter but more frequent, so more of the 40 timed `card_search` requests ran one, and the 38th sample (nearest-rank p95) became a collection on every run. `gc.freeze()` after startup now ships, on by default, and removes most of each pause. No budget changed.**
+
+After #3007 merged on 2026-12-09, the scheduled run failed three nights running (12-10, 12-11, 12-12) on `card_search` and `card_search_multi_board` only, on a quiet host (load1 about 0.9, cpu 7% on 12-12):
+
+| Run (main) | `card_search` p50 / p95 / p99 (budget 100ms) | `card_search_multi_board` p50 / p95 / p99 (budget 130ms) |
+|---|---|---|
+| 12-10 (`152589d41`) | 100.7 / 173.5 / 254.8 | 105.0 / 175.7 / 197.7 |
+| 12-11 (`0ce0999c4`) | 79.2 / 139.7 / 191.2 | 104.2 / 160.7 / 165.4 |
+| 12-12 (`48aa419e1`) | 79.4 / 138.8 / 194.8 | 102.8 / 158.8 / 166.4 |
+
+Before the fix, `card_search` ran p50 77-92 / p95 80-116 / p99 185-244ms. So p50 didn't move, which rules out a new per-request cost on the search path (the #3017 serializer change in the same window included), but p95 moved into the slow cluster on every run. The other light scenarios measured after `board_full` show the new pause size on the NUC in their p99: `cards_archived` 79 → 138ms, `board_movements` 54 → 118ms, `notifications_list` 35 → 95ms, about 60ms each where it had been about 130ms.
+
+### Why more requests hit a collection
+
+CPython 3.12 runs a full collection only when the objects promoted into the oldest generation since the last full collection exceed a quarter of the objects that survived it (`long_lived_pending > long_lived_total / 4`, in `Modules/gcmodule.c`). The `board_full` response that #3007 stopped retaining was about 107,000 of those survivors. Removing it lowered the bar, while each `card_search` request still promotes about as many objects as before, so full collections came round sooner.
+
+Measured locally on a scale-20 fixture (PostgreSQL 17, the Django test client in one process with `visiban.asgi` loaded, `DEBUG=True`, `board_list`, `board_full`, then three windows of `card_search`, each 45 requests with the first 5 discarded, per-request collector pauses from `gc.callbacks`). Each arm is a fresh process, and the three arms ran interleaved, twice, so each row covers six `card_search` windows. "Before" is the #3007 patch uninstalled (`schema_view_ref.uninstall()`) in the same tree, so only the retention differs:
+
+| Arm | Survivors of a full collection | Full collections per 40 `card_search` | Pause each | `card_search` p50 / p95 | `board_full` p50 |
+|---|---|---|---|---|---|
+| Before #3007 | 294,442-294,458 | 2 in every window | 50-65ms | 31.5-32.8 / 33.9-37.0ms | 535-544ms |
+| #3007 fix | 188,609-188,624 | 3 in every window | 30-36ms (54-56ms for the first after `board_full`) | 30.8-32.7 / 60.2-64.5ms | 539-541ms |
+| Fix and `gc.freeze()` | 9,819-9,834 (179,166 frozen) | 3 in every window | 6-9ms (30-32ms for the first after `board_full`) | 31.6-32.5 / 37.2-40.5ms | 484-495ms |
+
+Two collections in 40 sit at samples 39 and 40, above the nearest-rank p95. Three put one at sample 38, which is the p95. That is the whole regression: the pause halved (on the NUC from about 130ms to about 60ms), but it now always lands in the p95, and 60ms on top of a 79ms p50 is over the 100ms budget. Freezing shrinks the survivor count to about 10,000, which could have made full collections more frequent under the quarter rule; in this measurement it didn't (3 per 40 in both arms), so the generation-1 count threshold is what paces them once the heap is frozen.
+
+### The decision
+
+`gc.freeze()` after startup ships, on by default (`visiban/gc_policy.py`, called at the end of `visiban/asgi.py` and `visiban/wsgi.py`). It reverses #1807's "no work on collector tuning is planned" for this one setting, because the pause it removes lands on every endpoint, not just one scenario, and the change has no feature effect. Nothing else about the collector changes (thresholds stay at Python's defaults).
+
+- **Where it runs.** Production (`daphne visiban.asgi:application`) and the nightly load test (daphne's `runserver`, which loads `ASGI_APPLICATION`) both load `asgi.py`. `freeze_startup_heap()` imports the URLconf, and through it every view and serializer, then runs `gc.collect()` so startup garbage is freed rather than frozen, then `gc.freeze()`.
+- **Where it doesn't.** About 15 test modules import `visiban.asgi`. `GC_FREEZE_AFTER_STARTUP` defaults to off under pytest or `manage.py test` (the same `_TESTING` detection settings already use) and on everywhere else; the environment variable overrides either way. A missing setting means off. `boards/tests/test_gc_freeze_3008.py` loads each entrypoint in a subprocess and asserts it froze, that the switch turns it off, that importing settings alone doesn't freeze, and that the test process never froze.
+- **The cost.** Objects alive at startup are never freed by the collector afterwards. They were never going to be: they are modules, classes, URL patterns and settings. Peak RSS was not measured here; the nightly's peak-RSS budgets will show any change on the NUC.
+- **Turning it off.** `GC_FREEZE_AFTER_STARTUP=false` ([Configuration](../administration/configuration.md#environment-variables)).
+
+### Budgets
+
+Unchanged. The tail was not inherent: it was a collector pause, and it is now about 8ms locally instead of about 31ms. The derivation rule permits a re-derivation only once a tail is shown to be inherent, so none was made. The `card_search` p50 drift (about 67ms at the 2026-11-25 derivation, 77-92ms since) is still unmeasured and still the smaller part of the headroom problem; see [The p50 drift](#the-p50-drift).
+
+**What the next NUC run should show.** `card_search` p95 within a few ms of its pre-#3007 fast cluster (about 85-95ms on a p50 near 79ms), `card_search_multi_board` p95 near 110-115ms, and the p99 of `cards_archived`, `board_movements`, `board_movements_dated`, `card_timeline_counts` and `notifications_list` back near their p95. `board_full` p50 should fall by roughly 50ms. If `card_search` p95 then sits in the high 90s with no collection tail, the remaining gap is the p50 drift, not the collector.
