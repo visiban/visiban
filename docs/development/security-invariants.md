@@ -1226,7 +1226,7 @@ NULL`) carries its owner's full authority. With `PAT_REFUSE_LEGACY_TOKENS` on,
 every transport that accepts a personal access token refuses it with the same
 plain `401`, not only REST; a second transport that kept honoring it would keep
 the unscoped authority the cutoff exists to end. With the setting off, REST
-marks the response `Deprecation: true`.
+marks the response `Deprecation: @1793404800`.
 
 | Surface | Entry point | Enforced via |
 |---|---|---|

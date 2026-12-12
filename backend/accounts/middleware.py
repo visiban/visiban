@@ -52,11 +52,17 @@ class OAuthInviteTokenMiddleware:
         )
 
 
+# RFC 9745 ``Deprecation`` is a structured-field date, ``@<unix-seconds>``: the
+# moment the thing was deprecated. Scoped tokens replaced unscoped ones at the
+# 1.2.0 GA, 2026-10-31T00:00:00Z.
+LEGACY_TOKEN_DEPRECATED_AT_HEADER = "@1793404800"
+
+
 class LegacyTokenDeprecationMiddleware:
     """Mark REST responses to a legacy personal access token as deprecated (#1571).
 
     ``PATAuthentication`` flags the request when the token predates scopes
-    (``scopes IS NULL``); this adds ``Deprecation: true`` and a
+    (``scopes IS NULL``); this adds ``Deprecation: @1793404800`` (RFC 9745) and a
     ``Link: <docs>; rel="deprecation"`` header to the response, so a client
     sees the notice before the cutoff refuses the token. No ``Sunset`` header:
     the cutoff is a release, not a date. A request without the flag (any
@@ -71,7 +77,7 @@ class LegacyTokenDeprecationMiddleware:
         if getattr(request, "_legacy_pat_used", False):
             from .authentication import LEGACY_TOKEN_DOCS_URL
 
-            response["Deprecation"] = "true"
+            response["Deprecation"] = LEGACY_TOKEN_DEPRECATED_AT_HEADER
             # Append: a deprecated endpoint may already carry its own Link
             # (rel="successor-version"), which this must not overwrite.
             link = f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"'

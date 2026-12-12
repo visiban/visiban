@@ -85,7 +85,7 @@ The MCP server refuses them: an agent credential has to be issued deliberately, 
 
 Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
 
-- Every REST response to one carries a `Deprecation: true` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
+- Every REST response to one carries a `Deprecation: @1793404800` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
 - A site administrator can list the remaining ones, with their owners, through [`GET /api/v1/admin/legacy-tokens/`](../api/admin.md#get-apiv1adminlegacy-tokens).
 - An operator can refuse them now by setting `PAT_REFUSE_LEGACY_TOKENS=true` (Helm: `backend.settings.patRefuseLegacyTokens`). A refused token gets `401 Unauthorized` on the REST API, the MCP server and an open WebSocket.
 

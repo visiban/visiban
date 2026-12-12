@@ -425,10 +425,10 @@ A few account-security operations ignore token scopes: a request authenticated w
 
 > **Added in 1.3** (#1571)
 
-Tokens created before 1.2 (`scopes: null`) are deprecated. Every REST response to a request authenticated with one carries:
+Tokens created before 1.2 (`scopes: null`) are deprecated. The `Deprecation` value is an RFC 9745 date, the 1.2.0 GA (2026-10-31). Every REST response to a request authenticated with one carries:
 
 ```http
-Deprecation: true
+Deprecation: @1793404800
 Link: <https://docs.visiban.com/features/personal-access-tokens/#tokens-created-before-12>; rel="deprecation"
 ```
 

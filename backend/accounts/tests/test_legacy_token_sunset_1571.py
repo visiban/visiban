@@ -49,6 +49,35 @@ class _Base(TestCase):
         return client
 
 
+class LegacyTokenMaintenanceBypassTests(_Base):
+    """A refused legacy token must not carry an admin through maintenance mode."""
+
+    def setUp(self):
+        super().setUp()
+        from accounts.models import SiteSetting, invalidate_maintenance_mode_cache
+
+        User.objects.filter(pk=self.user.pk).update(is_site_admin=True)
+        site = SiteSetting.get()
+        site.maintenance_mode = True
+        site.save(update_fields=["maintenance_mode"])
+        invalidate_maintenance_mode_cache()
+        self.addCleanup(invalidate_maintenance_mode_cache)
+
+    def _write(self):
+        return self._client(self.legacy_raw).patch(ME, {"first_name": "x"}, format="json")
+
+    @override_settings(PAT_REFUSE_LEGACY_TOKENS=True)
+    def test_refused_legacy_admin_token_gets_the_maintenance_503(self):
+        r = self._write()
+        self.assertEqual(r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(r.json()["code"], "maintenance_mode")
+
+    @override_settings(PAT_REFUSE_LEGACY_TOKENS=False)
+    def test_legacy_admin_token_passes_maintenance_with_the_switch_off(self):
+        r = self._write()
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+
+
 class LegacyTokenNoticeTests(_Base):
     """Switch off (the 1.3 default): works, logged, deprecation headers."""
 
@@ -73,7 +102,7 @@ class LegacyTokenNoticeTests(_Base):
     def test_legacy_token_still_authenticates_with_deprecation_headers(self):
         r = self._client(self.legacy_raw).get(ME)
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
-        self.assertEqual(r["Deprecation"], "true")
+        self.assertEqual(r["Deprecation"], "@1793404800")  # 2026-10-31T00:00:00Z
         self.assertEqual(r["Link"], f'<{LEGACY_TOKEN_DOCS_URL}>; rel="deprecation"')
         self.assertNotIn("Sunset", r)
 
