@@ -927,7 +927,11 @@ describe('FilterBar — read-only boxes and the Matching any chip open their edi
     const onEditChip = vi.fn()
     render(<FilterBar board={boardWith()} filters={filters()} onChange={vi.fn()} onEditChip={onEditChip} editingChipKey="cf:4" />)
     const box = screen.getByRole('button', { name: /, Security filter$/ })
-    expect(screen.getAllByText('Security').length).toBeGreaterThan(0)
+    // The field label is the box's own caption: the text label associated with the box, not stray text elsewhere
+    expect(box).toHaveAttribute('aria-label', expect.stringMatching(/^.*, Security filter$/))
+    const caption = screen.getAllByText('Security').find((n) => n.closest('[data-chip-field], label, [data-filter-field]') || n.parentElement?.contains(box))
+    expect(caption).toBeDefined()
+    expect(caption!.parentElement).toContainElement(box)
     expect(box).toHaveAttribute('aria-expanded', 'true')
     box.focus()
     await userEvent.setup().keyboard('{Enter}')

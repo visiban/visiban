@@ -137,7 +137,7 @@ describe('Swimlanes view', () => {
       const m: Record<string, number> = { Platform: 14.5, Growth: 11.2, Ops: 9, Legal: 8, Support: 7.5, Design: -1 }
       return m[b] - m[a]
     }))
-    await user.click(screen.getByRole('button', { name: /, Sort$/ }))
+    await user.click(screen.getByRole('button', { name: /^Sort:/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Name' }))
     expect(names()).toEqual(['Design', 'Growth', 'Legal', 'Ops', 'Platform', 'Support'])
   })
@@ -151,9 +151,10 @@ describe('Swimlanes view', () => {
 
   it('shows the Sort and Group lanes by prefixes and checks None by default', async () => {
     const user = await openSwimlanes()
-    expect(screen.getByRole('button', { name: /, Group lanes by$/ })).toHaveTextContent('Group lanes by:')
-    expect(screen.getByRole('button', { name: /, Sort$/ })).toHaveTextContent('Sort:')
-    await user.click(screen.getByRole('button', { name: /, Group lanes by$/ }))
+    // WCAG 2.5.3: the name is exactly the visible text, prefix included
+    expect(screen.getByRole('button', { name: 'Group lanes by: None' })).toHaveTextContent('Group lanes by:')
+    expect(screen.getByRole('button', { name: 'Sort: Slowest first' })).toHaveTextContent('Sort:')
+    await user.click(screen.getByRole('button', { name: /^Group lanes by:/ }))
     expect(screen.getByRole('menuitem', { name: 'None' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('menuitem', { name: 'Team' })).not.toHaveAttribute('aria-current')
   })
@@ -174,7 +175,7 @@ describe('Swimlanes view', () => {
       [row({ id: 1, name: 'A', group: 'x' }), row({ id: 2, name: 'B', group: null })],
       { field_id: 8, field_name: 'Team', field_type: 'dropdown', groups: [{ key: 'x', name: 'Team X' }] },
     ))
-    await user.click(screen.getByRole('button', { name: /, Group lanes by$/ }))
+    await user.click(screen.getByRole('button', { name: /^Group lanes by:/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Team' }))
     expect(await screen.findByRole('heading', { name: 'Team X' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No Team' })).toBeInTheDocument()

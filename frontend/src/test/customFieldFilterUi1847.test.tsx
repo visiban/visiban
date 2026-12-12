@@ -124,7 +124,7 @@ describe('operator editors in the Filter panel (#1847)', () => {
     const u = userEvent.setup()
     setupPanel(EMPTY_FILTER, [5])
     await openRow(u, 'Signed')
-    expect(screen.queryByRole('button', { name: /^Signed operator/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /, Signed operator$/ })).toBeNull()
     expect(screen.getByRole('checkbox', { name: /Yes/ })).toBeInTheDocument()
   })
 })
