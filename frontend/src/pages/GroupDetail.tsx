@@ -50,6 +50,9 @@ import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
+import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
 
@@ -164,7 +167,7 @@ const SG_TEXT_BUTTON = "max-sm:min-h-11 flex items-center gap-2 px-3 py-1.5 text
 export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
   const { id } = useParams<{ id: string }>();
   const groupId = Number(id);
-  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup } = useShellNavData();
+  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups } = useShellNavData();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1360,7 +1363,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
 
   // Group settings (#2478) holds what used to be the page's admin-only Settings tab. It keeps the
   // `?tab=settings` deep link; the section is `?section=` (the layout's own `?tab=` would clash).
-  const view = isAdmin && searchParams.get("tab") === "settings" ? "settings" : "overview";
+  // Access (#3034) is admin-only too, and absent on a navigation-only group.
+  const tabParam = searchParams.get("tab");
+  const view = isAdmin && tabParam === "settings" ? "settings"
+    : isAdmin && tabParam === "access" && group?.navigation_only !== true ? "access" : "overview";
   // A view switch unmounts the control that was pressed; the new view's h2 takes focus (#2478).
   const firstViewRef = useRef(true);
   useEffect(() => {
@@ -2245,8 +2251,31 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               />
             }
           />
+        ) : view === "access" ? (
+          <OverviewLayout heading={<GroupPageTabs active="access" />}>
+            <GroupAccessTab
+              group={group}
+              members={members}
+              subgroups={subgroups}
+              canAdminister={(id) => user.is_site_admin === true || shellGroups.some((g) => g.id === id && g.can_place_boards)}
+              viewerIsSiteAdmin={user.is_site_admin === true}
+              onChangeRole={async (userId, role) => {
+                try {
+                  await updateGroupMemberRole(groupId, userId, role);
+                } catch (err: unknown) {
+                  return roleChangeErrorText(err);
+                }
+                void refetchMembers();
+                return null;
+              }}
+              headingRef={viewHeadingRef}
+            />
+          </OverviewLayout>
         ) : (
-          <OverviewLayout heading={overviewHeading} aside={membersAside}>
+          <OverviewLayout
+            heading={isAdmin && !group.navigation_only ? <>{overviewHeading}<div className="mt-4"><GroupPageTabs active="overview" /></div></> : overviewHeading}
+            aside={membersAside}
+          >
             {boardsSection}
             {subgroupsSection}
           </OverviewLayout>
