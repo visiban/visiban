@@ -257,11 +257,10 @@ test.describe('board redesign baseline', () => {
 
   // Board states (#2394): loading, filter matches nothing, offline, load error and view only. The
   // empty state is `board-state-empty.png` above. Each is held in place by a request or socket that
-  // never answers, or by a fixed URL param, so the frame is stable. components.png and
-  // stages-settings.png are not captured here because they are a component sheet and a settings panel,
-  // not board states. The Stage settings panel was compared with stages-settings.png at 1440px dark and light
-  // under #2278; the differences and their classification are in docs/development/board-redesign.md
-  // § Artboard comparison. components.png has no capture yet.
+  // never answers, or by a fixed URL param, so the frame is stable. components.png is not captured
+  // here because it is a component sheet, not a board state. The Stage settings panel is pinned
+  // below (#2278): dark against stages-settings.png; light checked against light tokens, with no
+  // light reference (owner-accepted 2026-12-13, `Stages.dc.html` has no light variant).
   // Known remaining divergence from the reference (#2450, #2389 landed): the offline banner stays amber
   // while reconnecting on purpose (#2342, danger only once failed), and the Filter panel's second active
   // filter is Overdue, not the reference's APAC lane rule. Column names truncate on one line with the
@@ -330,6 +329,32 @@ test.describe('board redesign baseline', () => {
       await page.evaluate(() => document.fonts.ready)
       await expectShot(page, 'board-state-view-only.png', SHOT)
     })
+  })
+
+  // Stage settings (#2278): the Edit Column dialog's Stage tab, opened from the column menu.
+  test.describe('desktop 1440 stage settings', () => {
+    test.use({ viewport: { width: 1440, height: 900 } })
+
+    for (const theme of ['dark', 'light'] as const) {
+      test(`stage settings ${theme}`, async ({ page }) => {
+        await openBoard(page, theme)
+        // The panel's "N cards will move" summary reads per-sub-column counts; none to report here.
+        await page.route(`**/api/v1/boards/${REDESIGN_BOARD.id}/columns/*/stage-card-counts/`, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sub_columns: [] }) }),
+        )
+        // The kebab is revealed on hover and the column name overlaps it at this width, so open it by keyboard.
+        const kebab = page.getByRole('button', { name: 'Actions for column "Discovery"' })
+        await kebab.focus()
+        await page.keyboard.press('Enter')
+        await page.getByRole('menuitem', { name: 'Stage settings…' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Edit Column' })
+        await expect(dialog).toBeVisible()
+        await expect(dialog.getByText(/sub-column/i).first()).toBeVisible()
+        await page.mouse.move(0, 0)
+        await page.evaluate(() => document.fonts.ready)
+        await expectShot(page, `stage-settings-${theme}.png`, SHOT)
+      })
+    }
   })
 
   test.describe('phone 390', () => {
