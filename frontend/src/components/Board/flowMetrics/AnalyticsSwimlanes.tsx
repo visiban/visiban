@@ -29,6 +29,10 @@ interface Props {
   onOpenSwimlane: (swimlaneId: number) => void;
   /** Reports the filters the numbers on screen were fetched for, and when they arrived (the title row's period). */
   onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
+  /** #3104: the title row's Refresh count; a new value fetches again at once, like a Retry. */
+  refreshToken?: number;
+  /** #3104: whether the request is running, so the title row's Refresh waits for it. */
+  onLoadingChange?: (loading: boolean) => void;
   /** The parents the viewer can open (#2754): the Parent filter narrows this view too (2026-11-29 decision). */
   parents?: FlowParents;
   /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
@@ -161,6 +165,7 @@ const LaneRow = memo(function LaneRow({ row, scale, boardMedian, onOpen }: {
  */
 export default function AnalyticsSwimlanes({
   boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone, parents, onParentRejected,
+  refreshToken = 0, onLoadingChange,
 }: Props) {
   const [data, setData] = useState<FlowSwimlaneComparison | null>(null);
   // What the rows on screen were fetched for, and when they arrived (#2786).
@@ -169,7 +174,9 @@ export default function AnalyticsSwimlanes({
   const [failed, setFailed] = useState(false);
   // Why the last load failed (#2428): busy and too much history have their own copy.
   const [failedKind, setFailedKind] = useState<ReturnType<typeof analyticsErrorKind>>("other");
-  const [attempt, setAttempt] = useState(0);
+  const [retries, setAttempt] = useState(0);
+  // A Retry or a Refresh (#3104) is a new attempt: either goes at once.
+  const attempt = retries + refreshToken;
   const { days, labelId } = filters;
   const parentId = filters.parentId ?? null;
   // #3020: blocked share leaves External blocks out when asked; a refetch key like the rest.
@@ -215,6 +222,7 @@ export default function AnalyticsSwimlanes({
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetched?.filters ?? null, fetched?.at ?? null); }, [fetched, onFetchedFilters]);
+  useLayoutEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
 
   const scale = useMemo(() => (data ? barScale(data) : 1), [data]);
   const finding = data ? findingText(data) : null;

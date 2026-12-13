@@ -63,6 +63,13 @@ interface Props {
   onBreakdownChange?: (breakdown: Breakdown) => void;
   /** Reports the filters the numbers on screen were fetched for, and when they arrived, so the page's title row names that period. */
   onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
+  /**
+   * #3104: the title row's Refresh count. A new value fetches the Overview again at once (and the
+   * heatmap, when its Table view is open or next opens), like a Retry; nothing else refetches on its own.
+   */
+  refreshToken?: number;
+  /** #3104: whether a request for the Overview is running, so the title row's Refresh waits for it. */
+  onLoadingChange?: (loading: boolean) => void;
   /** The parents the viewer can open (#2754), read once by the page: the Parent filter and breakdown entry. */
   parents?: FlowParentsState;
   /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
@@ -149,6 +156,7 @@ export default function AnalyticsOverview({
   boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
   onOpenCard: onOpenCardProp, onEditThresholds, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone, commitmentColumnName,
   parents = { status: "loading" }, onParentRejected, drillLink = null, onDrillLinkChange, onCopyDrillLink,
+  refreshToken = 0, onLoadingChange,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
   const columns = useSameContent(columnsProp);
@@ -175,7 +183,8 @@ export default function AnalyticsOverview({
   // Here, not in the panels, so a panel's Chart | Table choice outlives a refetch.
   const [views, setViews] = useState<Record<string, ChartPanelView>>({});
   const [mode, setModeState] = useState<ViewMode>(() => loadViewMode(boardId));
-  const overview = useAnalyticsOverviewData(boardId, filters, overviewAttempt, grouping, timeZone);
+  // A Refresh (#3104) is one more attempt for each request: it goes at once, not after the filter debounce.
+  const overview = useAnalyticsOverviewData(boardId, filters, overviewAttempt + refreshToken, grouping, timeZone);
   const { results, fetchedFilters, loading } = overview;
   // A parent hidden or moved after the page read the list: the server's one 400 (#2754) hands the
   // page to its "isn't on this board" state rather than a failure line. Read from the requested
@@ -189,10 +198,11 @@ export default function AnalyticsOverview({
   const dataFilters = overview.stale && fetchedFilters ? fetchedFilters : filters;
   // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
   const tableOpen = views.flow === "table";
-  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt: heatmapAttempt, timeZone });
+  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt: heatmapAttempt + refreshToken, timeZone });
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters, overview.fetchedAt); }, [fetchedFilters, overview.fetchedAt, onFetchedFilters]);
+  useLayoutEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
 
   const cycle = results?.cycle.data;
   const throughput = results?.throughput.data;

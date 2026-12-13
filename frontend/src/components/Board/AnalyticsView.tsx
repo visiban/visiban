@@ -10,7 +10,7 @@ import { ANALYTICS_PARAM, analyticsShareUrl, parseDrillLink, writeDrillLink, par
 import type { AnalyticsUrlSource, DrillLink } from "./flowMetrics/analyticsUrlState";
 import { breakdownFields, breakdownFromParam, breakdownToParam } from "./flowMetrics/breakdown";
 import type { Breakdown } from "./flowMetrics/breakdown";
-import { formatDate, resolveZone } from "./flowMetrics/flowFormat";
+import { formatDate, formatTime, resolveZone } from "./flowMetrics/flowFormat";
 import { DEFAULT_DAYS, useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
 import { ParentUnavailableState } from "./flowMetrics/FlowEmptyStates";
 import { parentPluralOf, useFlowParents } from "./flowMetrics/useFlowParents";
@@ -67,9 +67,15 @@ function periodText({ days }: FlowFilters, timeZone: string, fetchedAt: number |
   return `${formatDate(end - days * DAY_MS, timeZone)} – ${formatDate(end, timeZone)}`;
 }
 
-/** Region 1 (#2261): the page title, the board and the period. */
-function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone }: {
+/**
+ * Region 1 (#2261): the page title, the board and the period, then when the numbers on screen were
+ * fetched and Refresh (#3104). Nothing refetches on its own: a board event does not, because every
+ * analytics request is admission-limited on the server, so a page left open says how old it is and
+ * the reader asks for new numbers.
+ */
+function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone, loading, onRefresh }: {
   boardName?: string; filters: FlowFilters; fetchedAt: number | null; headingRef: RefObject<HTMLHeadingElement | null>; timeZone: string;
+  loading: boolean; onRefresh: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
@@ -86,7 +92,23 @@ function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone
           </>
         )}
         {periodText(filters, timeZone, fetchedAt)}
+        {fetchedAt !== null && (
+          <>
+            <span className="text-fg-faint select-none mx-1" aria-hidden="true">·</span>
+            <span className="sr-only">, </span>
+            <span data-testid="analytics-fetched-at">Updated {formatTime(fetchedAt, timeZone)}</span>
+          </>
+        )}
       </p>
+      {/* aria-disabled, not disabled, so focus stays on it while the numbers reload. */}
+      <button
+        type="button"
+        onClick={() => { if (!loading) onRefresh(); }}
+        aria-disabled={loading || undefined}
+        className="self-center px-3 py-1.5 text-sm rounded border border-line-strong bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+      >
+        {loading ? "Refreshing…" : "Refresh"}
+      </button>
     </div>
   );
 }
@@ -123,6 +145,10 @@ export default function AnalyticsView({
   // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
   const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
   const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
+  // #3104: Refresh fetches the view on screen again, once; the view reports when it is loading.
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(() => setRefreshToken((n) => n + 1), []);
   // The Parent filter (#2754). A parent the list does not hold, or that the server refused after the
   // list was read, is not sent: the page shows its one "isn't on this board" state instead. While the
   // list loads (or if it failed) the id is sent, and the server's one 400 decides.
@@ -197,7 +223,8 @@ export default function AnalyticsView({
   return (
     <div className="flex-1 overflow-y-auto bg-page" data-testid="analytics-page">
       <div className="flex flex-col gap-4 p-4 min-w-0">
-        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone} />
+        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone}
+          loading={loading && !parentUnavailable} onRefresh={refresh} />
         <nav aria-label="Analytics views" className="flex gap-6 border-b border-line">
           {([["overview", "Overview"], ["swimlanes", "Swimlanes"]] as const).map(([id, text]) => (
             <a
@@ -237,6 +264,8 @@ export default function AnalyticsView({
             onGroupChange={setGroupId}
             onOpenSwimlane={openSwimlane}
             onFetchedFilters={reportFetched}
+            refreshToken={refreshToken}
+            onLoadingChange={setLoading}
             timeZone={timeZone}
             parents={parents.status === "ready" ? parents.data : undefined}
             onParentRejected={rejectParent}
@@ -259,6 +288,8 @@ export default function AnalyticsView({
           onGoToBoard={onGoToBoard}
           headingRef={headingRef}
           onFetchedFilters={reportFetched}
+          refreshToken={refreshToken}
+          onLoadingChange={setLoading}
           timeZone={timeZone}
           parents={parents}
           onParentRejected={rejectParent}

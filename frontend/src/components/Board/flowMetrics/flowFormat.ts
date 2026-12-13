@@ -64,6 +64,19 @@ export const formatDate = (value: string | number, timeZone = "UTC") => {
   return format.format(new Date(value));
 };
 
+const SHORT_TIMES = new Map<string, Intl.DateTimeFormat>();
+
+/** `1:42 PM`, in the board's resolved zone like every instant on the page (#3104). */
+export const formatTime = (value: number, timeZone = "UTC") => {
+  const zone = resolveZone(timeZone);
+  let format = SHORT_TIMES.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
+    SHORT_TIMES.set(zone, format);
+  }
+  return format.format(new Date(value));
+};
+
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** `85th · 8.1d`: a percentile line's direct label. */

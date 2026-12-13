@@ -32,7 +32,7 @@ Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where c
 
 Time-in-stage and flow data derived from `CardMovement` records, on one scrolling page. From the top:
 
-1. **Title row:** "Analytics", the board name and the period shown, which ends when the numbers on screen were fetched.
+1. **Title row:** "Analytics", the board name and the period shown, which ends when the numbers on screen were fetched. <span class="vb-version" title="Added in 1.3">1.3+</span> Then the time they were fetched ("Updated 1:42 PM", in the board's time zone) and **Refresh**, which fetches the view on screen again with the same filters. The page never refetches on its own when cards move, because the server computes a limited number of Analytics requests at once (see [Analytics limits](../administration/limits.md#analytics-limits)), so a page left open says how old its numbers are instead. While a request is running the button reads **Refreshing…** and does nothing.
 2. **Filter bar:** one **Date range**, **Swimlane** and **Label** selection for the whole page (see [Filters](#filters)), and **Export CSV** for admins.
 3. Four sections, one per question:
     - **What is happening?** The **Bottleneck** panel and four [headline tiles](#headline-tiles).
