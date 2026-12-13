@@ -494,19 +494,20 @@ describe('CreateGroupModal', () => {
 
   it('renders modal for top-level group', () => {
     render(<CreateGroupModal onCreated={vi.fn()} onClose={vi.fn()} />)
-    expect(screen.getByText('New Group')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
   })
 
   it('renders modal for subgroup', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixture reuses fakeBoard's shape loosely to stand in for a group parent
-    const parent = { ...fakeBoard, name: 'Engineering' } as any
+    const parent = { ...fakeBoard, name: 'Engineering', parent: null, can_place_boards: true } as any
     render(<CreateGroupModal parentGroup={parent} onCreated={vi.fn()} onClose={vi.fn()} />)
-    expect(screen.getByText('New subgroup of "Engineering"')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
+    expect(screen.getByText(/Will be created at/).parentElement).toHaveTextContent('Engineering')
   })
 
   it('disables create when name is empty', () => {
     render(<CreateGroupModal onCreated={vi.fn()} onClose={vi.fn()} />)
-    expect(screen.getByText('Create Group')).toBeDisabled()
+    expect(screen.getByText('Create group')).toBeDisabled()
   })
 
   it('calls createGroup and transitions to post-creation state', async () => {
@@ -518,7 +519,7 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal onCreated={onCreated} onClose={onClose} />)
     const user = userEvent.setup()
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Engineering')
-    await user.click(screen.getByText('Create Group'))
+    await user.click(screen.getByText('Create group'))
 
     expect(mockCreateGroup).toHaveBeenCalledWith({ name: 'Engineering', parent: null })
     await waitFor(() => {
@@ -536,12 +537,12 @@ describe('CreateGroupModal', () => {
     const onCreated = vi.fn()
     const onClose = vi.fn()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixture reuses fakeBoard's shape loosely to stand in for a group parent
-    const parent = { ...fakeBoard, id: 1, name: 'Engineering' } as any
+    const parent = { ...fakeBoard, id: 1, name: 'Engineering', parent: null, can_place_boards: true } as any
 
     render(<CreateGroupModal parentGroup={parent} onCreated={onCreated} onClose={onClose} />)
     const user = userEvent.setup()
     await user.type(screen.getByPlaceholderText('e.g. Backend'), 'Backend')
-    await user.click(screen.getByText('Create Subgroup'))
+    await user.click(screen.getByText('Create group'))
 
     await waitFor(() => {
       expect(onCreated).toHaveBeenCalledWith(subgroup)
@@ -567,7 +568,7 @@ describe('CreateGroupModal', () => {
 
     // Create the parent group
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Engineering')
-    await user.click(screen.getByText('Create Group'))
+    await user.click(screen.getByText('Create group'))
     await waitFor(() => expect(screen.getByPlaceholderText('Subgroup name')).toBeInTheDocument())
 
     // Add first subgroup
@@ -590,7 +591,7 @@ describe('CreateGroupModal', () => {
     const subgroup = { id: 5, name: 'Platform', parent: 3 }
     mockCreateGroup.mockResolvedValue(subgroup)
     const parent = {
-      ...fakeBoard, id: 3, name: 'Engineering',
+      ...fakeBoard, id: 3, name: 'Engineering', parent: 1, can_place_boards: true,
       ancestors: [{ id: 1, name: 'Acme Corp' }],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixture reuses fakeBoard's shape loosely to stand in for a group parent
     } as any
@@ -598,7 +599,7 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal parentGroup={parent} onCreated={vi.fn()} onClose={vi.fn()} />)
     const user = userEvent.setup()
     await user.type(screen.getByPlaceholderText('e.g. Backend'), 'Platform')
-    await user.click(screen.getByText('Create Subgroup'))
+    await user.click(screen.getByText('Create group'))
 
     await waitFor(() => {
       // Breadcrumb should show: Acme Corp / Engineering / Platform
@@ -616,7 +617,7 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal onCreated={vi.fn()} onClose={vi.fn()} />)
     const user = userEvent.setup()
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Engineering')
-    await user.click(screen.getByText('Create Group'))
+    await user.click(screen.getByText('Create group'))
 
     await waitFor(() => expect(screen.getByText(/Engineering created/)).toBeInTheDocument())
     // Top-level group has only one breadcrumb part — breadcrumb nav should not render
@@ -631,7 +632,7 @@ describe('CreateGroupModal', () => {
     render(<CreateGroupModal onCreated={vi.fn()} onClose={onClose} />)
     const user = userEvent.setup()
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Engineering')
-    await user.click(screen.getByText('Create Group'))
+    await user.click(screen.getByText('Create group'))
     await waitFor(() => expect(screen.getByText('Done')).toBeInTheDocument())
 
     await user.click(screen.getByText('Done'))

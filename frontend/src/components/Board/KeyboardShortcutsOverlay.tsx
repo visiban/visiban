@@ -188,8 +188,8 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "Home / End", description: "First or last group" },
         { key: "Enter", description: "Open the selected group" },
         { key: "S", description: "Star or unstar the selected group" },
-        { key: "N", description: "Start a subgroup under the selected group" },
-        { key: "Esc", description: "In the search box, clear the search" },
+        { key: "N", description: "Add a subgroup under the selected group, in a row of the tree (group admins)" },
+        { key: "Esc", description: "In the search box, clear the search; in the add row, finish" },
       ],
     },
   ];

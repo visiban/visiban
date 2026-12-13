@@ -228,7 +228,7 @@ describe('GroupsPage (#3029)', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: 'back' } })
     const items = screen.getAllByRole('treeitem')
     expect(items).toHaveLength(3)
-    expect(items[0].querySelectorAll('button')).toHaveLength(1) // the star only; no chevron button
+    expect(items[0].querySelectorAll('button:not([aria-label^="Add subgroup"])')).toHaveLength(1) // the star only; no chevron button
     items[1].focus()
     fireEvent.keyDown(items[1], { key: 'ArrowLeft' })
     await waitFor(() => expect(screen.getAllByRole('treeitem')[0]).toHaveFocus())
@@ -287,13 +287,18 @@ describe('GroupsPage (#3029)', () => {
     expect(screen.getByText('group page')).toBeInTheDocument()
   })
 
-  it('n starts a subgroup under an administered selection; New group opens the root dialog', () => {
+  it('n opens the inline add row under an administered selection; New group offers a parent only for a selection the user made', () => {
     renderPage()
     fireEvent.keyDown(document.body, { key: 'n' })
-    expect(screen.getByRole('dialog')).toHaveTextContent('Create under Acme Corp')
-    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    expect(screen.getByRole('textbox', { name: 'New subgroup name, under Acme Corp' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // The first row was selected automatically, not chosen: New group starts at the top level.
     fireEvent.click(screen.getByRole('button', { name: 'New group' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Create under root')
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    fireEvent.click(screen.getAllByRole('treeitem')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Create under Acme Corp')
   })
 
   it('star toggles optimistically and rolls back on failure', async () => {

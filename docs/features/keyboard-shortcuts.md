@@ -59,8 +59,10 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last group |
 | <kbd>Enter</kbd> | Open the selected group |
 | <kbd>S</kbd> | Star or unstar the selected group |
-| <kbd>N</kbd> | Start a subgroup under the selected group (group admins) |
-| <kbd>Esc</kbd> | In the search box, clear the search |
+| <kbd>N</kbd> | Add a subgroup under the selected group, in a row of the tree (group admins) |
+| <kbd>Esc</kbd> | In the search box, clear the search; in the add row, finish |
+
+In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd> indents under the group you just created and keeps any name you had typed but not yet submitted, <kbd>Esc</kbd> finishes (and cancels an indent still waiting on a create).
 
 ## Board view: switch the active sub-tab
 
@@ -259,7 +261,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
 11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
 12. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
-13. Text being edited on the board (add card, rename, search).
+13. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.
 14. The Matrix cell panel, while focus is inside it.
 15. The navigation drawer, connection status, and the bulk-delete confirmation.
 16. The activity drawer, then the History detail panel.

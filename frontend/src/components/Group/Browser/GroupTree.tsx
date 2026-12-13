@@ -5,6 +5,7 @@ import { LockIcon } from "../../Common/StatusIcons";
 import { NO_STATUS_LABEL, healthLabel } from "../../../constants/healthStatus";
 import Tooltip from "../../Common/Tooltip";
 import { adminBadgeFor, navigationOnlyTip, rollupBelow, type VisibleRow } from "../../../utils/groupsBrowser";
+import { MAX_GROUP_LEVEL } from "../../../utils/groupParents";
 import AccessBadge from "./AccessBadge";
 
 const SHAPE_COLOR = { on_track: "text-success", at_risk: "text-warning", off_track: "text-danger" } as const;
@@ -63,7 +64,7 @@ export function GroupTreeHeader() {
  * `rowActions` is the slot later issues fill (add affordance, grip).
  */
 export default function GroupTree({
-  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowActions, filtering = false,
+  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowActions, rowAfter, createdIds, filtering = false,
 }: {
   rows: VisibleRow[];
   selectedId: number | null;
@@ -73,6 +74,10 @@ export default function GroupTree({
   onStar: (group: Group) => void;
   label: string;
   rowActions?: (row: VisibleRow) => ReactNode;
+  /** An inline row rendered right after a row (the add-subgroup input, #3030); outside the treeitem so it keeps its own keys. */
+  rowAfter?: (row: VisibleRow) => ReactNode;
+  /** Groups created in place this session: tinted and tagged "Created" (#3030). */
+  createdIds?: ReadonlySet<number>;
   /** While search or filters are active the tree is fixed open: Left goes to the parent, the chevron is decoration. */
   filtering?: boolean;
 }) {
@@ -152,6 +157,7 @@ export default function GroupTree({
         const inherited = !!group.health_status_source;
         const badge = adminBadgeFor(group);
         const rollup = row.hasChildren && !row.expanded && !row.context ? rollupBelow(row.node) : null;
+        const created = createdIds?.has(group.id) ?? false;
         const rowEl = (
           <div
             key={group.id}
@@ -166,7 +172,7 @@ export default function GroupTree({
             onDoubleClick={() => onOpen(group.id)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={`group/row relative flex items-center min-h-[34px] [@media(pointer:coarse)]:min-h-11 px-3 text-sm cursor-default focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${
-              selected ? "bg-primary-emphasis/20" : "hover:bg-surface-hover"
+              selected ? "bg-primary-emphasis/20" : created ? "bg-success/10" : "hover:bg-surface-hover"
             } ${row.context ? "opacity-75" : ""}`}
           >
             <div className="flex-1 min-w-0 flex items-center gap-1 py-1.5">
@@ -205,6 +211,10 @@ export default function GroupTree({
                   {rollup.label}
                 </span>
               )}
+              {depth >= MAX_GROUP_LEVEL - 2 && !navOnly && (
+                <span className="ml-2 text-xs text-fg-tertiary whitespace-nowrap">{`Level ${depth + 1} of ${MAX_GROUP_LEVEL}`}</span>
+              )}
+              {created && <span className="ml-2 text-xs font-semibold text-success-on-tint whitespace-nowrap">Created</span>}
               {rowActions?.(row)}
             </div>
             {navOnly ? (
@@ -247,7 +257,9 @@ export default function GroupTree({
         );
         // Tooltip opens on hover and on focus. It replaces the row's aria-describedby when it
         // clones the row, so the tip text also sits sr-only inside the row (it names the lock).
-        return navOnly ? <Tooltip key={group.id} content={navigationOnlyTip(group)} position="top">{rowEl}</Tooltip> : <Fragment key={group.id}>{rowEl}</Fragment>;
+        const after = rowAfter?.(row);
+        const shown = navOnly ? <Tooltip content={navigationOnlyTip(group)} position="top">{rowEl}</Tooltip> : rowEl;
+        return <Fragment key={group.id}>{shown}{after}</Fragment>;
       })}
     </div>
   );

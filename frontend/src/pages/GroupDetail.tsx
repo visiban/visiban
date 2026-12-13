@@ -2308,7 +2308,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         <CreateGroupModal
           parentGroup={group}
           onCreated={(sg) => {
-            writeSubgroups((prev) => (prev.some((g) => g.id === sg.id) ? prev : [...prev, sg]));
+            // The dialog's parent is changeable: only a direct child belongs in this list.
+            if (sg.parent === group.id) writeSubgroups((prev) => (prev.some((g) => g.id === sg.id) ? prev : [...prev, sg]));
             shellAddGroup(sg);
           }}
           onClose={() => setShowCreateSubgroup(false)}

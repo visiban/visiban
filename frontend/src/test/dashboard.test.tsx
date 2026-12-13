@@ -348,7 +348,7 @@ describe('Dashboard', () => {
       expect(screen.getByRole('region', { name: 'Your groups' })).not.toContainElement(button)
       expect(screen.getAllByRole('button', { name: 'New group' })).toHaveLength(1)
       await user.click(button)
-      expect(screen.getByText('New Group')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
     } finally {
       window.matchMedia = original
     }
@@ -361,7 +361,7 @@ describe('Dashboard', () => {
     renderDashboard()
     await user.click(await screen.findByRole('button', { name: 'Create a group' }))
     await user.type(screen.getByPlaceholderText('e.g. Engineering'), 'Ops')
-    await user.click(screen.getByRole('button', { name: 'Create Group' }))
+    await user.click(screen.getByRole('button', { name: 'Create group' }))
     await screen.findByText('Ops created')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByRole('button', { name: 'New group' })).toHaveFocus())
@@ -451,7 +451,7 @@ describe('Dashboard', () => {
     const user = userEvent.setup()
     renderDashboard()
     await user.click(await screen.findByRole('button', { name: 'Create a group' }))
-    expect(screen.getByText('New Group')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New group' })).toBeInTheDocument()
   })
 
   it('hides delete from a non-owner and shows it to an all-content user (#2034)', async () => {
