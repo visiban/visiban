@@ -9,7 +9,7 @@ vi.mock('../api/boards', () => ({ getBoardSummary: vi.fn(), getBoardAnalytics: v
 import { getBoardSummary } from '../api/boards'
 import DwellTable from '../components/Board/flowMetrics/DwellTable'
 import SummaryView from '../components/Board/SummaryView'
-import type { AnalyticsData } from '../types'
+import type { AnalyticsData } from '../components/Board/flowMetrics/heatmap'
 
 const data = {
   days: 30, columns: ['Doing', 'Review'], done_columns: [], board_medians: {},
