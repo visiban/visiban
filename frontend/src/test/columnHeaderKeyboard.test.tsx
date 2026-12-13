@@ -268,13 +268,13 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('#2278 — the header tooltip is gone once the column menu opens the Stage settings dialog', async () => {
+  it('#2278 — the header tooltip is gone once the column menu opens Column settings', async () => {
     const user = userEvent.setup()
     renderHeader()
     await user.hover(screen.getByTestId('column-header-line'))
     expect(screen.getByTestId('column-header-tooltip')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Actions for column "Backlog"/ }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Stage settings…' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByTestId('column-header-tooltip')).not.toBeInTheDocument()
   })
