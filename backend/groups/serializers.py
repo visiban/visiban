@@ -1601,3 +1601,67 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
         return serializers.DateTimeField().to_representation(
             obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS)
         )
+
+
+# ── Move a group from the UI (#3031) ─────────────────────────────────────────
+
+
+class GroupPathItemSerializer(serializers.Serializer):
+    """One group on a move's destination path, root first."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class GroupMoveCountsSerializer(serializers.Serializer):
+    groups = serializers.IntegerField(read_only=True)
+    boards = serializers.IntegerField(read_only=True)
+    direct_members = serializers.IntegerField(read_only=True)
+
+
+class GroupMoveAccessSerializer(serializers.Serializer):
+    lost = serializers.IntegerField(read_only=True)
+    gained = serializers.IntegerField(read_only=True)
+    role_changed = serializers.IntegerField(read_only=True)
+    unchanged = serializers.IntegerField(read_only=True)
+
+
+class GroupMoveLinksSerializer(serializers.Serializer):
+    invite = serializers.IntegerField(read_only=True)
+    share = serializers.IntegerField(read_only=True)
+
+
+class GroupMoveRefusalSerializer(serializers.Serializer):
+    detail = serializers.CharField(read_only=True)
+    code = serializers.CharField(read_only=True)
+
+
+class GroupMovePreviewSerializer(serializers.Serializer):
+    """Response of ``GET /groups/{id}/move-preview/`` (#3031). Advisory: the move recomputes it."""
+
+    new_path = GroupPathItemSerializer(many=True, read_only=True)
+    moves = GroupMoveCountsSerializer(read_only=True)
+    access = GroupMoveAccessSerializer(read_only=True)
+    cards_assigned_to_losers = serializers.IntegerField(read_only=True)
+    unassign_max = serializers.IntegerField(read_only=True)
+    subgroups_at_max_depth = serializers.IntegerField(read_only=True)
+    links_revoked = GroupMoveLinksSerializer(read_only=True)
+    guard_refusal = GroupMoveRefusalSerializer(read_only=True, allow_null=True)
+
+
+class GroupMoveWriteSerializer(serializers.Serializer):
+    """Body of ``POST /groups/{id}/move/`` (#3031). ``parent`` is required: null means top level."""
+
+    parent = serializers.IntegerField(allow_null=True)
+    card_assignment = serializers.ChoiceField(
+        choices=["keep_flag", "unassign"], default="keep_flag", required=False,
+    )
+
+
+class GroupMoveResultSerializer(serializers.Serializer):
+    """Response of ``POST /groups/{id}/move/``: what the undo toast needs."""
+
+    group = GroupSerializer(read_only=True)
+    history_entry_id = serializers.IntegerField(read_only=True)
+    undo_expires_at = serializers.DateTimeField(read_only=True)
+    cards_unassigned = serializers.IntegerField(read_only=True)

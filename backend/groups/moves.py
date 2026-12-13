@@ -106,6 +106,22 @@ UNDO_MESSAGES = {
 }
 
 
+class TooManyToUnassign(Exception):
+    """"Unassign now" would touch more than ``UNASSIGN_MAX_CARDS`` cards (#3031).
+
+    Refused rather than truncated: the caller answers 400 with the exact count
+    and the confirmation offers "Keep and flag" instead.
+    """
+
+    code = "unassign_over_cap"
+
+    def __init__(self, count, cap):
+        super().__init__(f"{count} cards would be unassigned; the most one move can unassign is {cap}.")
+        self.count = count
+        self.cap = cap
+        self.reason = str(self)
+
+
 class UndoRefused(Exception):
     """An undo could not consume its History row; ``code`` is one of the ``UNDO_*`` codes."""
 
@@ -122,6 +138,7 @@ class MoveResult:
     new_parent_id: int | None
     moved: bool
     history_entry_id: int | None = None
+    cards_unassigned: int = 0
 
 
 def _guard_name(guard):
@@ -287,6 +304,78 @@ def _restore_unassigned_cards(entry, actor):
     return restored
 
 
+def _unassign_cards(entry, card_ids, actor):
+    """"Unassign now" (#3031): unassign ``card_ids`` and record each for undo.
+
+    Runs after the parent write, under the group chain lock. Each card is
+    re-judged under its row lock against the post-move state (a fresh
+    ``AccessSnapshot``), so a card reassigned meanwhile, or whose assignee is
+    assignable after all, is left alone. The write goes through
+    ``card_services.update_card``: it records the ``assignee_change`` activity
+    and sends ``card.updated`` on commit, as a manual unassign does. A card
+    the actor may not change there stays assigned (and flagged).
+
+    Lock order, the one ``_restore_unassigned_cards`` documents: group chain,
+    then board rows ``FOR SHARE`` in pk order, then card rows in pk order.
+    """
+    from boards.models import Board, Card
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
+    from boards.services import cards as card_services
+    from boards.services.errors import CardServiceError
+    from boards.services.reassignment import AccessSnapshot
+    from boards.views._helpers import render_card_payloads
+
+    from .models import GroupMoveUnassignment
+
+    card_boards = dict(Card.objects.filter(pk__in=list(card_ids)).values_list("pk", "board_id"))
+    if not card_boards:
+        return 0
+    board_ids = sorted(set(card_boards.values()))
+    for board_id in board_ids:
+        card_services.lock_board_for_card_write(board_id)
+    boards = {
+        b.pk: b for b in Board.objects.filter(pk__in=board_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    }
+    locked_cards = []
+    for card_id in sorted(card_boards):
+        try:
+            locked_cards.append(card_services.lock_card_for_write(card_id))
+        except CardServiceError:
+            continue
+    snapshot = AccessSnapshot(boards.values(), {c.assignee_id for c in locked_cards if c.assignee_id})
+    roles = get_board_roles(actor, list(boards.values()))
+    unassigned = []
+    for card in locked_cards:
+        board = boards.get(card.board_id)
+        if board is None or card.assignee_id is None or card.archived_at is not None:
+            continue
+        if snapshot.reason(board.pk, card.assignee_id) is None:
+            continue
+        previous_assignee_id = card.assignee_id
+
+        def apply(card=card):
+            card.assignee_id = None
+            card.save(update_fields=["assignee", "updated_at"])
+
+        try:
+            card_services.update_card(
+                actor=actor,
+                board=board,
+                role=roles.get(board.pk),
+                card=card,
+                submitted={"assignee_id": None},
+                apply=apply,
+                render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
+                # One move can unassign many cards; nobody is notified per card.
+                notify_assignee=False,
+            )
+        except CardServiceError:
+            continue
+        unassigned.append(GroupMoveUnassignment(entry=entry, card_id=card.pk, previous_assignee_id=previous_assignee_id))
+    GroupMoveUnassignment.objects.bulk_create(unassigned)
+    return len(unassigned)
+
+
 def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assignment=None):
     """Move ``group`` under ``new_parent`` (a Group, or None for top level).
 
@@ -306,7 +395,12 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
     that move (#3032): it is consumed once under the lock (``UndoRefused``
     otherwise), and the move is then authorized and guarded in full like any
     other. ``card_assignment`` is the confirmation's card choice, recorded on
-    the History row.
+    the History row. When given (the move confirmation, #3031), the access
+    diff is recomputed here under the lock, never taken from the client: its
+    counts go on the History row, and ``"unassign"`` unassigns the cards
+    whose assignees the move makes unassignable (``TooManyToUnassign`` above
+    ``access_diff.UNASSIGN_MAX_CARDS``). Without it (a PATCH of ``parent``)
+    the counts stay null and cards are kept and flagged.
     """
     if actor is None:
         raise ValueError("reparent_group needs an actor: a User or groups.moves.SYSTEM.")
@@ -352,6 +446,14 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         )
         run_move_guards(fresh, destination, actor)
 
+        diff = None
+        if card_assignment is not None:
+            from .access_diff import UNASSIGN_MAX_CARDS, compute_access_diff
+
+            diff = compute_access_diff(fresh, destination)
+            if card_assignment == "unassign" and len(diff.unassign_card_ids) > UNASSIGN_MAX_CARDS:
+                raise TooManyToUnassign(len(diff.unassign_card_ids), UNASSIGN_MAX_CARDS)
+
         Group.objects.filter(pk=group.pk).update(parent_id=new_parent_id)
 
         # Admin rights are inherited down the tree, so they moved with the
@@ -377,7 +479,15 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             boards_moved=boards_moved,
             card_assignment=card_assignment,
             undoes=undo_of,
+            access_lost=len(diff.lost_user_ids) if diff else None,
+            access_gained=len(diff.gained_user_ids) if diff else None,
+            access_changed=len(diff.role_changed_user_ids) if diff else None,
+            cards_affected=len(diff.unassign_card_ids) if diff else None,
         )
+        cards_unassigned = 0
+        if diff is not None and card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN and undo_of is None:
+            cards_unassigned = _unassign_cards(entry, diff.unassign_card_ids, actor)
+            GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=cards_unassigned)
         if undo_of is not None and undo_of.card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN:
             restored = _restore_unassigned_cards(undo_of, actor)
             GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=restored)
@@ -393,4 +503,7 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             history_entry_id=entry.pk,
             undo_of_entry_id=getattr(undo_of, "pk", None),
         )
-    return MoveResult(group.pk, old_parent_id, new_parent_id, moved=True, history_entry_id=entry.pk)
+    return MoveResult(
+        group.pk, old_parent_id, new_parent_id, moved=True, history_entry_id=entry.pk,
+        cards_unassigned=cards_unassigned,
+    )

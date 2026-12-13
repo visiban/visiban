@@ -81,6 +81,8 @@ class AccessSnapshot:
             ).values_list("board_id", "user_id", "role"):
                 self.explicit.setdefault(board_id, {})[user_id] = role
         group_ids = {gid for ids in self.ancestors.values() for gid in ids}
+        self._user_ids = None if user_ids is None else set(user_ids)
+        self._loaded_group_ids = frozenset(group_ids)
         self.group_roles = {}  # group_id -> {user_id: role}
         if group_ids:
             for group_id, user_id, role in GroupMembership.objects.filter(
@@ -103,6 +105,31 @@ class AccessSnapshot:
         self._board_roles = BoardMembership.Role.values
         self._group_role_values = GroupMembership.Role.values
         self._viewer = BoardMembership.Role.VIEWER
+
+    def with_ancestors(self, ancestors):
+        """A copy judging the same people on the same boards under other group chains.
+
+        *ancestors* maps board id to the predicted ``[group ids]``, nearest
+        first. Used by a group move's access preview (#3031) to apply this rule
+        to the state after the move without writing it. One membership query
+        for chain groups this snapshot has not read; none when it has them all.
+        """
+        from groups.models import GroupMembership
+
+        clone = object.__new__(type(self))
+        clone.__dict__.update(self.__dict__)
+        clone.ancestors = {pk: list(ancestors.get(pk, ())) for pk in self.boards}
+        clone.group_roles = dict(self.group_roles)
+        wanted = {gid for ids in clone.ancestors.values() for gid in ids}
+        missing = wanted - set(self._loaded_group_ids)
+        if missing:
+            user_filter = {} if self._user_ids is None else {"user_id__in": list(self._user_ids)}
+            for group_id, user_id, role in GroupMembership.objects.filter(
+                group_id__in=missing, **user_filter
+            ).values_list("group_id", "user_id", "role"):
+                clone.group_roles.setdefault(group_id, {})[user_id] = role
+        clone._loaded_group_ids = frozenset(self._loaded_group_ids | missing)
+        return clone
 
     def _inherited_role(self, board_id, user_id):
         # Nearest ancestor wins; an out-of-enum group role is skipped, as in

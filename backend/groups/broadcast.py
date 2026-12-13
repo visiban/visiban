@@ -441,9 +441,12 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
     post-commit. Bounded like ``broadcast_member_inherited_rows`` (depth cap,
     ``INHERITED_ROW_FANOUT_MAX`` frames) and best-effort.
 
-    Not refreshed here: the descendants' ``custom_direct_count`` (a group's
-    count of raising rows can change with the same role change). Pages pick
-    it up on their next group read.
+    Each descendant holding such a row also gets one ``group.updated`` (#3070):
+    the same role change can change whether that row still raises the user
+    above what they inherit, so the group's ``custom_direct_count`` ("Custom
+    (+N direct)") changes too. The payload is built like the admin ownership
+    transfer's (``annotate_group_counts``, full detail for the group's own
+    channel, no viewer fields), one per group, within the same frame cap.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
     from .serializers import direct_member_frame
@@ -468,6 +471,7 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
             .select_related("user", "group").order_by("group_id")[:INHERITED_ROW_FANOUT_MAX]
         )
         frames = [(m.group_id, direct_member_frame(m)) for m in memberships]
+        group_frames = _descendant_group_frames(sorted({gid for gid, _ in frames}))
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
         logger.warning(
             "group member direct-row fan-out dropped: group_id=%s error=%s", group_id, type(exc).__name__,
@@ -475,3 +479,26 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
         return
     for gid, frame in frames:
         broadcast_group_event(gid, EVT_MEMBER_UPDATED, frame, actor_id=actor_id)
+    for gid, payload in group_frames:
+        broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
+
+
+def _descendant_group_frames(group_ids):
+    """``[(group_id, group.updated payload)]`` for ``group_ids``, in one annotated read (#3070)."""
+    if not group_ids:
+        return []
+    from django.db.models import BooleanField, Value
+
+    from .counts import annotate_group_counts
+    from .models import Group
+    from .serializers import GroupSerializer, full_group_access
+
+    groups = (
+        annotate_group_counts(Group.objects.select_related("owner", "parent"))
+        .annotate(_is_starred=Value(False, output_field=BooleanField()))
+        .filter(pk__in=group_ids)
+        .order_by("pk")
+    )
+    # Full detail: each payload goes to that group's own channel, whose
+    # subscribers are its members; there is no request viewer here.
+    return [(g.pk, GroupSerializer(g, context={"group_access": full_group_access}).data) for g in groups]

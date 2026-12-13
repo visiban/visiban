@@ -1,0 +1,215 @@
+"""The access impact of moving a group under another parent (#3031).
+
+One function, ``compute_access_diff``, serves both the advisory move preview
+(``GET /groups/{id}/move-preview/``) and the move itself
+(``groups.moves.reparent_group`` calls it under the chain lock, before the
+write, for the History counts and the "Unassign now" set). The move never
+trusts a diff the client sends back: it recomputes this under the lock.
+
+It is a pure read. The caller authorizes before calling it.
+
+What changes on a move, and why only that: direct (custom) rows inside the
+moved subtree travel with it, and so do explicit board memberships on its
+boards. Only what the subtree inherits from above the moved group changes,
+from the old parent chain to the new one.
+
+- **People (access).** A person's access to the moved group is the highest of
+  their direct role on it and the role they inherit from the nearest ancestor
+  holding one, the rule ``custom_direct_count`` (#3034) uses. ``lost``: had a
+  role, has none after. ``gained``: the reverse. ``role_changed``: a different
+  role after (including a direct role now below a newly inherited admin role,
+  which the owner ruled tolerated, 2026-12-12). ``unchanged``: the same role.
+  Only people holding a row on the moved group or on either chain are judged;
+  site admins see everything through ``can_access_all_content`` and never
+  change.
+- **Cards.** Open cards on the subtree's boards whose assignee is assignable
+  today and would not be after the move, judged with the "needs reassignment"
+  rule (#3033, ``boards.services.reassignment.AccessSnapshot``) on the
+  predicted ancestor chains. Cards that already needed reassignment before the
+  move are not the move's doing and are left alone.
+- **Links.** An estimate of the invite and share links the move revokes: those
+  in the subtree whose creator (or enabler) holds admin on the moved group
+  only through the old chain and not after. The move's own revocation
+  (``_revoke_lapsed_subtree_*``) is authoritative.
+
+Query count is fixed for a subtree (depth is capped at six levels): one query
+per subtree level, one membership read, one board read, one card scan, the
+``AccessSnapshot`` reads and two link counts.
+"""
+
+from dataclasses import dataclass
+
+from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
+
+# "Unassign now" refuses above this many cards rather than truncating: the
+# confirmation offers keep-and-flag instead (architect review, 4).
+UNASSIGN_MAX_CARDS = 500
+
+
+@dataclass(frozen=True)
+class AccessDiff:
+    lost_user_ids: frozenset
+    gained_user_ids: frozenset
+    role_changed_user_ids: frozenset
+    unchanged_count: int
+    unassign_card_ids: tuple
+    subgroups_at_max_depth: int
+    invite_links_revoked: int
+    share_links_revoked: int
+    groups_moved: int
+    boards_moved: int
+    direct_members_moved: int
+
+
+def _chain_ids(parent):
+    """``[parent, grandparent, ...]`` ids from the loaded ``parent`` chain, capped."""
+    ids, node = [], parent
+    while node is not None and len(ids) < _GROUP_TRAVERSAL_MAX_DEPTH:
+        ids.append(node.pk)
+        node = node.parent
+    return ids
+
+
+def subtree_levels(group_id):
+    """``{group_id: depth below the moved group}`` (0 for the group), one query per level."""
+    levels, frontier, depth = {group_id: 0}, [group_id], 0
+    while frontier and depth < _GROUP_TRAVERSAL_MAX_DEPTH:
+        depth += 1
+        frontier = [
+            pk for pk in Group.objects.filter(parent_id__in=frontier).values_list("pk", flat=True)
+            if pk not in levels
+        ]
+        for pk in frontier:
+            levels[pk] = depth
+    return levels
+
+
+def _effective(rank, direct, inherited):
+    """The higher of two roles (either may be None) by ``GROUP_ROLE_RANK``."""
+    if direct is None:
+        return inherited
+    if inherited is None:
+        return direct
+    return direct if rank.get(direct, 0) >= rank.get(inherited, 0) else inherited
+
+
+def _nearest(chain_ids, roles_by_group, user_id):
+    for gid in chain_ids:
+        role = roles_by_group.get(gid, {}).get(user_id)
+        if role is not None:
+            return role
+    return None
+
+
+def compute_access_diff(group, new_parent):
+    """Return the ``AccessDiff`` of moving ``group`` under ``new_parent`` (None: top level).
+
+    Both must be loaded with the ``parent`` chain (``_PARENT_CHAIN_RELATED``)
+    so the chain walks cost no query.
+    """
+    from boards.models import Board, BoardMembership, Card
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids
+    from boards.services.reassignment import AccessSnapshot
+
+    from .services import GROUP_ROLE_RANK
+
+    rank = {str(k): v for k, v in GROUP_ROLE_RANK.items()}
+    old_chain = _chain_ids(group.parent)
+    new_chain = _chain_ids(new_parent)
+    levels = subtree_levels(group.pk)
+    subtree_ids = set(levels)
+
+    # People: one read over the moved group and both chains.
+    allowed = set(GroupMembership.Role.values)
+    roles_by_group = {}
+    for gid, uid, role in GroupMembership.objects.filter(
+        group_id__in={group.pk, *old_chain, *new_chain},
+    ).values_list("group_id", "user_id", "role"):
+        if role in allowed:
+            roles_by_group.setdefault(gid, {})[uid] = role
+    direct = roles_by_group.get(group.pk, {})
+    people = set(direct)
+    for gid in (*old_chain, *new_chain):
+        people.update(roles_by_group.get(gid, {}))
+    lost, gained, changed, unchanged = set(), set(), set(), 0
+    old_admin_only = set()
+    for uid in people:
+        before = _effective(rank, direct.get(uid), _nearest(old_chain, roles_by_group, uid))
+        after = _effective(rank, direct.get(uid), _nearest(new_chain, roles_by_group, uid))
+        if before is not None and after is None:
+            lost.add(uid)
+        elif before is None and after is not None:
+            gained.add(uid)
+        elif before != after:
+            changed.add(uid)
+        elif before is not None:
+            unchanged += 1
+        if before == GroupMembership.Role.ADMIN and after != GroupMembership.Role.ADMIN:
+            old_admin_only.add(uid)
+
+    # Cards: newly unassignable after the move, judged on predicted chains.
+    boards = list(Board.objects.filter(group_id__in=subtree_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED))
+    unassign = ()
+    if boards:
+        rows = list(
+            Card.objects.filter(
+                board_id__in=[b.pk for b in boards], archived_at__isnull=True, assignee_id__isnull=False,
+            ).order_by("pk").values_list("pk", "board_id", "assignee_id")
+        )
+        if rows:
+            snapshot = AccessSnapshot(boards, user_ids={a for _, _, a in rows})
+            predicted = {}
+            for board in boards:
+                actual = _group_ancestor_ids(board)
+                cut = actual.index(group.pk) + 1 if group.pk in actual else len(actual)
+                predicted[board.pk] = (actual[:cut] + new_chain)[:_GROUP_TRAVERSAL_MAX_DEPTH]
+            after = snapshot.with_ancestors(predicted)
+            unassign = tuple(
+                card_id for card_id, board_id, assignee_id in rows
+                if snapshot.reason(board_id, assignee_id) is None
+                and after.reason(board_id, assignee_id) is not None
+            )
+
+    # A subgroup on level six can have no children of its own.
+    new_level = len(new_chain) + 1
+    at_max = sum(1 for d in levels.values() if new_level + d == _GROUP_TRAVERSAL_MAX_DEPTH and d > 0)
+
+    from .models import GroupInviteLink
+
+    invite_revoked = share_revoked = 0
+    if old_admin_only:
+        # Someone holding a direct admin row inside the subtree keeps admin
+        # wherever that row reaches; leave them out of the estimate.
+        keeps = set(
+            GroupMembership.objects.filter(
+                group_id__in=subtree_ids, user_id__in=old_admin_only, role=GroupMembership.Role.ADMIN,
+            ).values_list("user_id", flat=True)
+        )
+        lapsing = old_admin_only - keeps
+        if lapsing:
+            invite_revoked = GroupInviteLink.objects.filter(
+                group_id__in=subtree_ids, created_by_id__in=lapsing, is_active=True, used_at__isnull=True,
+            ).count()
+            share_revoked = (
+                Board.objects.filter(group_id__in=subtree_ids, share_token__isnull=False, share_enabled_by_id__in=lapsing)
+                .exclude(
+                    pk__in=BoardMembership.objects.filter(
+                        role=BoardMembership.Role.ADMIN, user_id__in=lapsing,
+                    ).values("board_id")
+                )
+                .count()
+            )
+
+    return AccessDiff(
+        lost_user_ids=frozenset(lost),
+        gained_user_ids=frozenset(gained),
+        role_changed_user_ids=frozenset(changed),
+        unchanged_count=unchanged,
+        unassign_card_ids=unassign,
+        subgroups_at_max_depth=at_max,
+        invite_links_revoked=invite_revoked,
+        share_links_revoked=share_revoked,
+        groups_moved=len(subtree_ids),
+        boards_moved=len(boards),
+        direct_members_moved=GroupMembership.objects.filter(group_id__in=subtree_ids).values("user_id").distinct().count(),
+    )
