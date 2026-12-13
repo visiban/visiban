@@ -180,11 +180,20 @@ describe('EntryWarnToast Fill in (#2571)', () => {
     const open = vi.fn()
     window.addEventListener('visiban:open-card', open)
     const warning = { cardId: 1, columnName: 'Negotiation', unmet: [ownerReq], seq: 1 }
-    render(<ToastProvider><EntryWarnToast warning={warning} onDismiss={vi.fn()} onFillIn={onFillIn} /></ToastProvider>)
+    render(<ToastProvider><EntryWarnToast canFill warning={warning} onDismiss={vi.fn()} onFillIn={onFillIn} /></ToastProvider>)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Fill in' }))
     expect(onFillIn).toHaveBeenCalledWith(warning)
     expect(open).not.toHaveBeenCalled()
     window.removeEventListener('visiban:open-card', open)
+  })
+})
+
+describe('EntryWarnToast without permission to fill (#3089)', () => {
+  it('shows the warning with no Fill in action', async () => {
+    const warning = { cardId: 1, columnName: 'Negotiation', unmet: [ownerReq], seq: 1 }
+    render(<ToastProvider><EntryWarnToast canFill={false} warning={warning} onDismiss={vi.fn()} onFillIn={vi.fn()} /></ToastProvider>)
+    expect((await screen.findAllByText(/Negotiation/)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Fill in' })).toBeNull()
   })
 })
 

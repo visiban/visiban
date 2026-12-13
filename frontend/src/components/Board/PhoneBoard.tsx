@@ -21,6 +21,7 @@ import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
 import CardItem from "../Card/CardItem";
+import { canEditCardContent } from "../../utils/cardContentAccess";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { STATUS_LABEL, cardBoardStatus } from "../../constants/laneStatus";
@@ -44,6 +45,8 @@ interface Props {
   cards: Card[];
   boardId: number;
   canEdit: boolean;
+  /** May change others' card content (#3089); absent means only the creator may. */
+  canModifyOthers?: boolean;
   /** Cards that pass the filter and the Show chip; null means no filter. */
   filteredCardIds: Set<number> | null;
   collapsedSwimlaneIds: Set<number>;
@@ -212,7 +215,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
  * a one-column view needs none of it.
  */
 export default function PhoneBoard({
-  columns, swimlanes, cards, boardId, canEdit, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
+  columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
@@ -822,11 +825,12 @@ export default function PhoneBoard({
                         inDoneColumn={column.is_done}
                         customFieldDefinitions={customFieldDefinitions}
                         boardId={boardId}
-                        onCardUpdated={canEdit ? onCardUpdated : undefined}
+                        onCardUpdated={canEdit && canEditCardContent(card, currentUserId, canModifyOthers) ? onCardUpdated : undefined}
                         onOpenMenu={onOpenCardMenu}
                         contextTarget={contextTargetCardId === card.id}
                         trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
                         trackStatesSpelledOut
+                        laneNotApplicableIds={lane.not_applicable_field_ids}
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
                         entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
                       />
