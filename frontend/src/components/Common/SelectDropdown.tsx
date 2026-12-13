@@ -317,7 +317,7 @@ export default function SelectDropdown<T extends string>({
 
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
-        <div aria-hidden="true" data-testid="select-sheet-scrim" className="fixed inset-0 z-50 bg-backdrop/60" />,
+        <div aria-hidden="true" data-testid="select-sheet-scrim" className="fixed inset-0 z-[61] bg-backdrop/60" />,
         sheetHost,
       )}
       {open && anchor && createPortal(
@@ -345,8 +345,8 @@ export default function SelectDropdown<T extends string>({
             flexDirection: "column",
           }}
           className={sheet
-            ? "z-50 bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1"}
+            ? "z-[61] bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            : "z-[61] bg-surface border border-line-strong rounded-lg shadow-lg py-1"}
         >
           <div
             id={listboxId}
