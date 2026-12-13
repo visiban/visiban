@@ -88,7 +88,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     }
     pendingWrites.current = [];
     setSelectedId(urlId);
-  }, [phone, urlId]);
+  }, [phone, urlId, setSelectedId]);
 
   // Keep a selection on screen: the first row when nothing (or a hidden row) is selected.
   // Not on a phone: the wide tree is not rendered there, so its first row is invisible.
@@ -116,7 +116,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
       else p.delete("in");
       return p;
     }, { replace: true });
-  }, [setParams, byId]);
+  }, [setParams, byId, setSelectedId]);
 
   // On a phone the drill-down owns the position: the same resolution it uses (an unresolvable
   // `?group` falls back to the level). The socket and n follow it, never the hidden wide tree.
