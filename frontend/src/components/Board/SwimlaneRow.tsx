@@ -227,6 +227,13 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
+// The band's lane actions (#2763), as Children mode's REVEAL (#2862): drawn on band hover or keyboard focus anywhere
+// in the band, while the lane menu is open (its items take focus in a portal), and always where there is no hover.
+// Opacity only, so Tab still reaches them.
+// The wrapper span around the menu is not focusable, so it takes the reveal without `focus:opacity-100` (a no-op there).
+const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100";
+const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
+
 export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -256,6 +263,20 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // as `bandSlots` fit, #2663), and "Details opens the Details grid plus Hidden on band
   // (N = details + hidden the viewer may see). A board with no tiers set resolves them by
   // position (`resolveLaneTiers`), so it no longer keeps the pre-#2439 "N fields" grid.
+  // Copy link (#2763): the `?focus=<lane id>` link (docs/features/swimlanes.md); `laneLink` would switch a recipient into Children mode, or do nothing on a board without it. The state clears itself so the label does not stick.
+  const [copied, setCopied] = useState<null | "ok" | "fail">(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
+  const copyLaneLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/boards/${boardId}?focus=${swimlane.id}`);
+      setCopied("ok");
+    } catch {
+      setCopied("fail");
+    }
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(null), 4000);
+  };
   const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
   // #2211: the lane's default team is the first row behind "+N"; it is not on the band itself.
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
@@ -649,7 +670,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               controls keep their space (opacity, never display:none) so nothing shifts on hover. */}
           <button type="button"
             onClick={() => isFocused ? onExitFocus() : onFocus(swimlane.id)}
-            className={`relative inline-flex items-center justify-center min-w-6 min-h-6 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded shrink-0 hover:bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isFocused ? "!opacity-100 text-info" : "text-fg-tertiary hover:text-fg"}`}
+            className={`relative inline-flex items-center justify-center min-w-6 min-h-6 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded shrink-0 hover:bg-surface-hover ${LANE_REVEAL} transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isFocused ? "!opacity-100 text-info" : "text-fg-tertiary hover:text-fg"}`}
             title={isFocused ? "Exit focus" : `Focus on ${swimlane.name}`}
             // Stable label: aria-pressed carries the state, so a swapped name would announce it twice.
             aria-label={`Focus on ${swimlane.name}`}
@@ -664,6 +685,16 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             </svg>
             <ActiveUnderline active={isFocused} placement="below" />
           </button>
+          <button
+            type="button"
+            onClick={() => void copyLaneLink()}
+            aria-label={copied === "ok" ? undefined : `Copy link to ${swimlane.name}`}
+            data-testid="lane-copy-link"
+            className={`inline-flex items-center min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${copied ? "opacity-100" : LANE_REVEAL} transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          >
+            {copied === "ok" ? "Link copied" : "Copy link"}
+          </button>
+          {copied === "fail" && <span className="text-xs text-danger-on-tint" role="alert">Couldn&apos;t copy the link</span>}
           {childrenAction && (
             // Visible text leads the name (WCAG 2.5.3); the lane name tells the bands' buttons apart.
             <button
@@ -671,7 +702,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               onClick={childrenAction.onOpen}
               aria-label={`Children${childrenAction.inProgress != null ? ` ${inProgressChip(childrenAction.inProgress)}` : ""}, ${swimlane.name}`}
               data-testid="lane-children-action"
-              className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className={`inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${LANE_REVEAL} transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               Children
               {childrenAction.inProgress != null && (
@@ -679,29 +710,32 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               )}
             </button>
           )}
-          {isAdmin && (
-            // A portaled menu breaks focus-within, so the open state is held here to keep the trigger visible.
-            <span
-              className={`shrink-0 inline-flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none ${menuOpen ? "!opacity-100" : ""}`}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <OverflowMenu
-                ariaLabel={`Actions for swimlane "${swimlane.name}"`}
-                triggerClassName={`inline-flex items-center justify-center min-w-6 min-h-6 rounded shrink-0 text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${menuOpen ? "text-info-on-tint bg-info/10" : ""}`}
-                externalOpen={menuOpen}
-                onExternalOpenChange={setMenuOpen}
-                items={[
-                  { id: "edit", label: "Edit swimlane…", onSelect: () => setEditing(true) },
+          {/* The lane menu renders for every role (#2763): Focus and Copy link first, the admin items after.
+              Same reveal as the buttons; the open state is held here because a portaled menu breaks focus-within. */}
+          <span
+            className={`shrink-0 inline-flex ${LANE_REVEAL_WRAP} transition-opacity motion-reduce:transition-none ${menuOpen ? "!opacity-100" : ""}`}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <OverflowMenu
+              ariaLabel={`Actions for swimlane "${swimlane.name}"`}
+              triggerClassName={`inline-flex items-center justify-center min-w-6 min-h-6 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded shrink-0 text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${menuOpen ? "text-info-on-tint bg-info/10" : ""}`}
+              externalOpen={menuOpen}
+              onExternalOpenChange={setMenuOpen}
+              items={[
+                { id: "focus", label: isFocused ? "Exit focus" : "Focus lane", onSelect: () => (isFocused ? onExitFocus() : onFocus(swimlane.id)) },
+                { id: "copy-link", label: "Copy link", onSelect: () => void copyLaneLink() },
+                ...(isAdmin ? [
+                  { id: "edit", label: "Edit swimlane…", separatorBefore: true, onSelect: () => setEditing(true) },
                   ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", onSelect: onEditFieldOrder }] : []),
                   ...(onInsertSwimlane ? [
                     { id: "add-lane-above", label: "Add swimlane above…", separatorBefore: true, onSelect: () => onInsertSwimlane("above") },
                     { id: "add-lane-below", label: "Add swimlane below…", onSelect: () => onInsertSwimlane("below") },
                   ] : []),
-                ]}
-              />
-            </span>
-          )}
-          <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
+                ] : []),
+              ]}
+            />
+          </span>
+          <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}{copied === "ok" ? `Link to ${swimlane.name} copied` : ""}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
           {/* #2940 — the Band fields as "Label value" pairs, after the name and health and before Details.

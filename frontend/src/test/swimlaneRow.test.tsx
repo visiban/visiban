@@ -374,11 +374,12 @@ describe('SwimlaneRow', () => {
     expect(screen.queryByTestId('edit-swimlane-modal')).not.toBeInTheDocument()
   })
 
-  it('hides edit button for non-admin', () => {
+  it('hides the admin items for a non-admin (#2763: the menu itself stays)', async () => {
     const props = defaultProps()
     props.isAdmin = false
     render(<SwimlaneRow {...props} />)
-    expect(screen.queryByRole('button', { name: /^Actions for swimlane/ })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
+    expect(screen.queryByRole('menuitem', { name: 'Edit swimlane…' })).not.toBeInTheDocument()
   })
 
   it('shows card count for collapsed columns', () => {
@@ -908,10 +909,77 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     expect(trigger.parentElement!.parentElement!.className).toContain('!opacity-100')
   })
 
-  it('non-admins still get the Focus button but no menu (#2353)', () => {
-    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+  it('non-admins get the Focus button and a menu with only Focus and Copy link (#2353, #2763)', async () => {
+    const onFocus = vi.fn()
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} onFocus={onFocus} />)
     expect(screen.getByRole('button', { name: 'Focus on Customer A' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByRole('button', { name: /^Actions for swimlane/ })).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Focus lane', 'Copy link'])
+    await user.click(screen.getByRole('menuitem', { name: 'Focus lane' }))
+    expect(onFocus).toHaveBeenCalledWith(20)
+  })
+
+  it('the menu lists Focus and Copy link first, then the admin items; Exit focus when focused (#2763)', async () => {
+    const onExitFocus = vi.fn()
+    render(<SwimlaneRow {...defaultProps()} isFocused onExitFocus={onExitFocus} onEditFieldOrder={vi.fn()} onInsertSwimlane={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Exit focus', 'Copy link', 'Edit swimlane…', 'Change field order…', 'Add swimlane above…', 'Add swimlane below…',
+    ])
+    await user.click(screen.getByRole('menuitem', { name: 'Exit focus' }))
+    expect(onExitFocus).toHaveBeenCalled()
+  })
+
+  it('Copy link (button and menu) writes the lane link and says so (#2763)', async () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const user = userEvent.setup()
+    // userEvent.setup() installs its own clipboard stub; spy on that one.
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
+    // The documented lane link is ?focus=<id>: Children mode's ?show=children&lane= is ignored on a board without it.
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/1?focus=20`)
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Link to Customer A copied')
+    await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/boards/1?focus=20`)
+    unmount()
+    // Same URL on a board with Children mode (childrenAction set): never the mode-switching link.
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} childrenAction={{ inProgress: 3, onOpen: vi.fn() }} />)
+    await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/boards/1?focus=20`)
+  })
+
+  it('the lane menu wrapper reveals without the no-op focus: class; the focusable buttons keep it (#2763)', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const wrap = screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }).parentElement!.parentElement!
+    expect(wrap.className).toContain('group-hover:opacity-100')
+    expect(wrap.className).not.toContain('focus:opacity-100')
+    expect(screen.getByRole('button', { name: 'Copy link to Customer A' }).className).toContain('focus:opacity-100')
+  })
+
+  it('Copy link failure is said on screen (#2763)', async () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'))
+    await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't copy the link")
+  })
+
+  it('the lane actions reveal on hover AND keyboard focus anywhere in the band, and show without hover (#2763)', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const focusBtn = screen.getByRole('button', { name: 'Focus on Customer A' })
+    const copyBtn = screen.getByRole('button', { name: 'Copy link to Customer A' })
+    const menuWrap = screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }).parentElement!.parentElement!
+    for (const el of [focusBtn, copyBtn, menuWrap]) {
+      expect(el.className).toContain('opacity-0')
+      expect(el.className).toContain('group-hover:opacity-100')
+      expect(el.className).toContain('group-focus-within:opacity-100')
+      expect(el.className).toContain('[@media(hover:none)]:opacity-100')
+    }
   })
 
   it('double-clicking the band opens Edit for admins (#2353)', async () => {

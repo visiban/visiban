@@ -129,19 +129,20 @@ describe('Blocked only filter (#1149)', () => {
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTER, blockedOnly: false })
   })
 
-  it('is also a facet under "+ Filter", counted in its badge', async () => {
+  it('is not a "+ Filter" facet: Blocked only is the one entry point (#871)', async () => {
     const onChange = vi.fn()
     const { rerender } = render(<FilterBar board={makeBoard()} filters={EMPTY_FILTER} onChange={onChange} />)
     const user = userEvent.setup()
     await user.click(screen.getByText('+ Filter'))
-    await user.click(screen.getByRole('checkbox', { name: 'Blocked' }))
-    await user.click(screen.getByRole('button', { name: 'Blocked' }))
-    await user.click(screen.getByText('Blocked only (2)'))
-    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, blockedOnly: true })
+    expect(screen.queryByRole('checkbox', { name: 'Blocked' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Assignee' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
+    // An old saved filter / `f_blocked` URL still applies and is counted and shown by the button.
     rerender(<FilterBar board={makeBoard()} filters={{ ...EMPTY_FILTER, blockedOnly: true }} onChange={onChange} />)
     const trigger = screen.getByText('+ Filter').closest('button') as HTMLButtonElement
     expect(trigger).toHaveAttribute('aria-label', '+ Filter, 1 active')
+    expect(screen.getByRole('button', { name: 'Remove Blocked only filter' })).toBeInTheDocument()
   })
 
   it('saved filters restore blockedOnly and default it to off', async () => {
