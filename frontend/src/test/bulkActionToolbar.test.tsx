@@ -1216,7 +1216,7 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
     const onMoveBack = vi.fn().mockResolvedValue(undefined)
     await run([100], 'Done', onMoveBack)
     await userEvent.click(await screen.findByRole('button', { name: 'Move back' }))
-    expect(onMoveBack).toHaveBeenCalledWith(expect.objectContaining({ id: 100, column: 10 }), 11)
+    expect(onMoveBack).toHaveBeenCalledWith(expect.objectContaining({ id: 100, column: 10 }), 11, expect.any(Number), undefined)
   })
 
   it('counts several cards that left early', async () => {

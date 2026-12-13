@@ -1503,6 +1503,20 @@ describe('BoardView', () => {
       expect(cleared.has('f_tracks')).toBe(false)
     })
 
+    it.each([
+      ['a reload of the stored stage filters keeps the whole stored set', 'f_sub=31', 'only'],
+      ['a link naming other sub-columns replaces the stored set', 'f_sub=32', undefined],
+    ])('%s (#3083)', (_name, query, planned) => {
+      // Stored under the board's own key, as usePersistedFilters reads it.
+      localStorage.setItem('board:1:filters', JSON.stringify({ search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, subColumnIds: [31], plannedFilter: 'only' }))
+      mockSearchParams = new URLSearchParams(query)
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect((capturedFilterBarProps.filters as { plannedFilter?: string }).plannedFilter).toBe(planned)
+    })
+
     // #2209 — the Children tab's "Open on <board>" link lands with f_parent set.
     it('reads the Parent filter from ?f_parent=<id>, writes it back, and removes it when cleared', () => {
       mockSearchParams = new URLSearchParams('f_parent=5')
@@ -5996,9 +6010,9 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
 
   describe('Move back on the leave warning (#3084)', () => {
     // The mock move does not change the board, so the test applies it and re-renders, as useBoard would.
-    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true }), apply = true) => {
+    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true }), apply = true, swimlane = 20) => {
       const build = (column: number, gates: number) => defaultContext({
-        board: makeBoard({ columns, cards: [{ ...reviewCard(1, gates), column }] as never }), moveCard: moveSpy,
+        board: makeBoard({ columns, cards: [{ ...reviewCard(1, gates), column, swimlane: column === 12 ? swimlane : 20 }] as never }), moveCard: moveSpy,
       })
       mockBoardContextValue = build(11, 1)
       const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
@@ -6024,7 +6038,14 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     it('does not move a card that has changed since', async () => {
       const { moveSpy, button } = await leave(undefined, false)
       await userEvent.click(button)
-      expect((await screen.findAllByText('Not moved back: the card has changed since.')).length).toBeGreaterThan(0)
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not move a card that changed lane in the destination column', async () => {
+      const { moveSpy, button } = await leave(undefined, true, 21)
+      await userEvent.click(button)
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
       expect(moveSpy).toHaveBeenCalledTimes(1)
     })
 

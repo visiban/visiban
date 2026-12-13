@@ -528,17 +528,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   latestBoardRef.current = boardOrNull;
   // #3084: the leave warning's Move back. Restores column, lane, position and sub-column through the
   // raw move, so going back never raises a second leave warning; a refusal keeps its own toast.
-  const moveBack = useCallback(async (before: Card, toColumnId: number) => {
+  // `toLaneId` and `toGates` are where the warned-about move put the card: anything else is a later change.
+  const moveBack = useCallback(async (before: Card, toColumnId: number, toLaneId: number = before.swimlane, toGates = 0) => {
+    // Dismiss before notifying, so the toast region hands focus back instead of dropping it.
+    const answer = (toast: Parameters<typeof notifyToast>[0]) => {
+      dismissToast(LEAVE_WARNING_KEY);
+      notifyToast({ ...toast, key: LEAVE_WARNING_KEY });
+    };
     const b = latestBoardRef.current;
     const now = b?.cards.find((c) => c.id === before.id);
     const column = b?.columns.find((c) => c.id === before.column);
     if (movesPausedRef.current) {
-      notifyToast({ key: LEAVE_WARNING_KEY, variant: "danger", title: MOVES_PAUSED_REASON });
+      answer({ variant: "danger", title: MOVES_PAUSED_REASON });
       return;
     }
     // Moved again, archived or deleted since: moving "back" would undo someone else's change.
-    if (!now || !column || now.column !== toColumnId) {
-      notifyToast({ key: LEAVE_WARNING_KEY, variant: "info", title: "Not moved back: the card has changed since." });
+    const dest = b?.columns.find((c) => c.id === toColumnId);
+    if (!now || !column || !dest || now.column !== toColumnId || now.swimlane !== toLaneId
+      || cardSubColumnIndex(now, dest) !== cardSubColumnIndex({ gates_passed: toGates }, dest)) {
+      answer({ variant: "info", title: "Not moved back: the card has moved since." });
       return;
     }
     const subs = stageSubColumns(column);
@@ -549,8 +557,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return;
     }
     const sub = subs[gatesPassed]?.name;
-    notifyToast({ key: LEAVE_WARNING_KEY, variant: "success", title: `Moved back to ${column.name}${sub ? `: ${sub}` : ""}.` });
+    answer({ variant: "success", title: `Moved back to ${column.name}${sub ? `: ${sub}` : ""}.` });
   }, [onMoveCardRaw, notifyToast, dismissToast]);
+  // The toast's Move back acts on this board: it must not outlive it.
+  const boardId = boardOrNull?.id;
+  useEffect(() => () => dismissToast(LEAVE_WARNING_KEY), [boardId, dismissToast]);
   // These two are also the one place a single-card move raises the leave
   // warning (#1102): drag, entry checklist, peek, phone, card detail and the
   // forced move all end here. The card menu and bulk toolbar move through
@@ -560,7 +571,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], moveBack);
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
   const forceMoveCardTo = useCallback<typeof forceMoveCardToRaw>(async (...args) => {
@@ -568,7 +579,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], moveBack);
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [forceMoveCardToRaw, notifyToast, moveBack]);
 
@@ -1953,6 +1964,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const dueRange = parseDueRangeParams(fDueFrom, fDueTo);
     const subColumnIds = sanitizeSubColumnIds(fSub?.split(",").filter(Boolean).map(Number));
     const trackStates = sanitizeTrackStates(fTracks?.split(","));
+    // A reload of one's own stage filters keeps the stored set whole: custom-field, Planned and Entry
+    // requirement filters never travel in the URL and would otherwise be dropped.
+    const p = persistedFilters;
+    const onlyStage = [fAssignees, fLabels, fPriorities, fDue, fSearch, fBlocked, fLanes, fHideUnmatched, fParent, fParentLane, fDueFrom, fDueTo].every((x) => x === null)
+      && !p.search && p.assigneeIds.length === 0 && p.labelIds.length === 0 && p.priorities.length === 0 && p.dueDate === null && !p.blockedOnly
+      && !p.laneFilter && p.parentFilter === undefined && p.parentLaneFilter === undefined && !p.dueRange;
+    if (onlyStage && String(subColumnIds ?? "") === String(p.subColumnIds ?? "") && String(trackStates ?? "") === String(p.trackStates ?? "")) {
+      return fJoin === "or" ? { ...p, cardJoin: "or" as const } : p;
+    }
     const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
       ? (fDue as typeof persistedFilters["dueDate"])
       : null;
@@ -2476,7 +2496,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         r.done.forEach((c) => onCardUpdated(c));
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
-        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, moveBack);
+        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, (c, to) => moveBack(c, to, c.swimlane, target.gatesPassed));
         finish(r.failureMessage, successMessage("move", cards, column.name));
         return;
       }

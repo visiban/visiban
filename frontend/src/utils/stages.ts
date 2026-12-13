@@ -101,7 +101,7 @@ export function leaveWarningForMove(
  * bulk toolbar, peek, card detail, the forced move): a `warning` toast after
  * the move succeeded, announced by the toast region's polite live region.
  * Warn and record only (#1102 phase 1): it never blocks or confirms a move.
- * When exactly one card left early, `moveBack` adds a Move back action
+ * When one card was moved and it left early, `moveBack` adds a Move back action
  * (#3084), given that card's pre-move copy. It replaces or dismisses the
  * toast itself (`LEAVE_WARNING_KEY`).
  */
@@ -116,7 +116,8 @@ export function notifyLeaveWarning<T extends Pick<Card, "gates_passed" | "column
   if (!title) return;
   const left = cards.filter((c) => leftWithGatesOpenWarning(c, columns.find((col) => col.id === c.column), toColumnId) !== null);
   const base = { key: LEAVE_WARNING_KEY, variant: "warning" as const, title, testId: "gates-open-warning" };
-  if (moveBack && left.length === 1) {
+  // Only for a one-card move: the title names no card, so in a bulk move it could not say which goes back.
+  if (moveBack && cards.length === 1 && left.length === 1) {
     // `undo` gives the 12 s life and the 5 s guard: the toast holds the only one-click way back.
     notify({ ...base, action: { label: "Move back", pendingLabel: "Moving back…", undo: true, onAction: () => moveBack(left[0], toColumnId) } });
   } else {
