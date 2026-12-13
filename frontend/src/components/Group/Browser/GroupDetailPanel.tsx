@@ -78,6 +78,11 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
     ? { variant: "direct" as const, label: `Custom access · ${customCount} direct` }
     : parent ? { variant: "inherited" as const, label: `Inherits access from ${parent.name}` } : null;
 
+  // Plain wording for everyone else (#3034): where their access comes from, no badges.
+  const memberLine = group.current_user_role
+    ? group.current_user_role_source ? `Access comes from ${group.current_user_role_source.name}` : "You're a direct member"
+    : null;
+
   return (
     <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
       <div className="flex flex-col gap-1">
@@ -128,6 +133,9 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary" data-testid="panel-access-summary">
               <AccessBadge variant={accessSummary.variant} label={accessSummary.label} />
             </div>
+          )}
+          {!canSettings && memberLine && (
+            <p className="text-sm text-fg-secondary" data-testid="panel-access-plain">{memberLine}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <Link to={`/groups/${group.id}`} className={buttonClasses("primary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}>Open group<Glyph d={CHEVRON} /></Link>

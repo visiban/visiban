@@ -16,10 +16,10 @@ type Filter = "all" | "direct" | "inherited";
  * The group page's Access tab (#3034, artboard 8): everyone with access, the
  * role in effect and where it comes from. Group admins only; the page decides.
  * `canAdminister` answers whether the viewer administers a granting ancestor,
- * so an inherited row links there ("Change on X") or says "Ask an X admin".
+ * so an inherited row links there ("Change on X") or says "Ask an admin of X".
  */
 export default function GroupAccessTab({
-  group, members, total, loading = false, loadingMore = false, onLoadMore, descendantCount, subgroups,
+  group, members, total, loading = false, failed = false, onRetry, loadingMore = false, onLoadMore, descendantCount, subgroups,
   canAdminister, viewerIsSiteAdmin, onChangeRole, headingRef,
 }: {
   group: Group;
@@ -29,6 +29,9 @@ export default function GroupAccessTab({
   total: number;
   /** True until the first page answers: skeleton rows, never an empty list. */
   loading?: boolean;
+  /** The first page could not be read: an error with Retry, never an empty list. */
+  failed?: boolean;
+  onRetry?: () => void;
   loadingMore?: boolean;
   /** Present while more pages remain on the server. */
   onLoadMore?: () => void;
@@ -67,6 +70,7 @@ export default function GroupAccessTab({
 
   const custom = group.custom_direct_count ?? 0;
   const isRoot = group.parent == null;
+  const loadFailed = failed && !loading && members.length === 0;
   const hasMore = !!onLoadMore && members.length < total;
   const startEdit = (userId: number, role: BoardRole) => { setError(null); setDraft(role); setEditing(userId); };
   const cancelEdit = (userId: number) => { restoreFocus.current = userId; setEditing(null); setError(null); };
@@ -95,7 +99,7 @@ export default function GroupAccessTab({
           <h3 id="access-people-heading" className="sr-only">People with access</h3>
           <div className="flex flex-wrap items-center gap-2 p-4 border-b border-line">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter people by source">
-              <FilterPill label="All" count={loading ? undefined : total} selected={filter === "all"} onClick={() => setFilter("all")} />
+              <FilterPill label="All" count={loading || loadFailed ? undefined : total} selected={filter === "all"} onClick={() => setFilter("all")} />
               <FilterPill label="Direct" count={loading || hasMore ? undefined : directCount} selected={filter === "direct"} onClick={() => setFilter("direct")} />
               <FilterPill label="Inherited" count={loading || hasMore ? undefined : inheritedCount} selected={filter === "inherited"} onClick={() => setFilter("inherited")} />
             </div>
@@ -114,16 +118,16 @@ export default function GroupAccessTab({
               />
             </div>
           </div>
-          <p role="status" className="sr-only">{loading ? "Loading people" : `Showing ${rows.length} of ${total} people`}</p>
+          <p role="status" className="sr-only">{loading ? "Loading people" : loadFailed ? "Couldn't load people" : `Showing ${rows.length} of ${total} people`}</p>
           {error && <p role="alert" className="mx-4 mt-3 text-sm text-danger">{error}</p>}
           <table role="table" aria-busy={loading || undefined} className="w-full text-sm sm:table-fixed max-sm:block" data-testid="access-people-table">
             <caption className="sr-only">People with access to this group</caption>
             <thead role="rowgroup" className="max-sm:sr-only">
               <tr role="row" className="border-b border-line text-left">
-                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[32%]">Person</th>
-                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[19%]">Effective role</th>
-                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[27%]">Source</th>
-                <th role="columnheader" scope="col" className="px-4 py-2 sm:w-[22%]"><span className="sr-only">Action</span></th>
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[26%]">Person</th>
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[22%]">Effective role</th>
+                <th role="columnheader" scope="col" className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-fg-secondary sm:w-[28%]">Source</th>
+                <th role="columnheader" scope="col" className="px-4 py-2 sm:w-[24%]"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
             <tbody role="rowgroup" className="max-sm:block">
@@ -148,7 +152,7 @@ export default function GroupAccessTab({
                     <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
                       <span className="text-fg">{m.has_all_content_access ? "Full access" : label(m.role)}</span>
                       {change && m.inherited_role && (
-                        <span className="block text-xs text-fg-tertiary">
+                        <span className="block text-xs text-fg-tertiary sm:whitespace-nowrap">
                           {change === "raised" ? "Raised" : "Lowered"} here from {label(m.inherited_role)}
                         </span>
                       )}
@@ -183,7 +187,7 @@ export default function GroupAccessTab({
                             onClick={() => startEdit(m.user.id, m.role)} aria-label={`Change role for ${name}`}>Change role</Button>
                         )
                       ) : source && canAdminister(source.id) ? (
-                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Change on {source.name}</Link>
+                        <Link to={`/groups/${source.id}?tab=access`} className="text-info underline rounded sm:whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Change on {source.name}</Link>
                       ) : (
                         <span className="text-fg-secondary">Ask an admin of {m.inherited_from ?? "the parent group"}</span>
                       )}
@@ -193,7 +197,17 @@ export default function GroupAccessTab({
               })}
             </tbody>
           </table>
-          {!loading && rows.length === 0 && <p className="px-4 py-6 text-sm text-fg-secondary">No people match.</p>}
+          {loadFailed && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-4 py-6 text-sm text-danger" data-testid="access-load-error">
+              <span>Couldn&apos;t load people.</span>
+              {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
+            </div>
+          )}
+          {!loading && !loadFailed && rows.length === 0 && (
+            <p className="px-4 py-6 text-sm text-fg-secondary">
+              {hasMore ? `No match among the ${members.length} loaded. Load more to search the rest.` : "No people match."}
+            </p>
+          )}
           {hasMore && (
             <div className="flex items-center gap-3 px-4 py-3">
               <Button variant="secondary" onClick={onLoadMore} aria-busy={loadingMore || undefined} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load more"}</Button>
@@ -215,7 +229,7 @@ export default function GroupAccessTab({
                     <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" focusable="false">
                       <path d="M1.5 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5h6.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
                     </svg>
-                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center">{sg.name}</Link>
+                    <Link to={`/groups/${sg.id}`} className="flex-1 min-w-0 break-words text-sm text-fg hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 max-sm:inline-flex max-sm:items-center">{sg.name}</Link>
                     {!sg.navigation_only && (n > 0
                       ? <AccessBadge variant="direct" label={`Custom +${n} direct`} />
                       : <AccessBadge variant="inherited" label="Inherits" />)}

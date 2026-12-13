@@ -41,8 +41,24 @@ describe('GroupDetailPanel access line (#3034)', () => {
     expect(screen.queryByTestId('panel-access-summary')).toBeNull()
   })
 
-  it('shows nothing to someone who does not administer the group', () => {
+  it('shows no admin summary to someone who does not administer the group', () => {
     renderPanel(grp({ current_user_role: 'member', custom_direct_count: 2 }), [parent])
     expect(screen.queryByTestId('panel-access-summary')).toBeNull()
+  })
+
+  it('tells a member whose access is inherited where it comes from, in plain words', () => {
+    renderPanel(grp({ current_user_role: 'member', current_user_role_source: { id: 1, name: 'Engineering' } }), [parent])
+    expect(screen.getByTestId('panel-access-plain')).toHaveTextContent('Access comes from Engineering')
+    expect(screen.queryByTestId('panel-access-summary')).toBeNull()
+  })
+
+  it('tells a direct member so', () => {
+    renderPanel(grp({ current_user_role: 'member', current_user_role_source: null }), [parent])
+    expect(screen.getByTestId('panel-access-plain')).toHaveTextContent("You're a direct member")
+  })
+
+  it('shows the plain line to no admin, who gets the badge summary instead', () => {
+    renderPanel(grp({ current_user_role: 'admin' }), [parent])
+    expect(screen.queryByTestId('panel-access-plain')).toBeNull()
   })
 })

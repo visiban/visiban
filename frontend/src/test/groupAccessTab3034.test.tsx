@@ -192,4 +192,27 @@ describe("GroupPageTabs (#3034)", () => {
     expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/?tab=settings");
     expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
+
+  it("says a failed first page failed, with Retry, never an empty list", () => {
+    const retry = vi.fn();
+    renderTab({ members: [], total: 0, failed: true, onRetry: retry });
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load people.");
+    expect(screen.queryByText("No people match.")).toBeNull();
+    expect(screen.queryByText("All 0")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the search only covers the loaded rows while more pages remain", () => {
+    renderTab({ total: 80, onLoadMore: () => {} });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search people" }), { target: { value: "zzz" } });
+    expect(screen.getByText("No match among the 6 loaded. Load more to search the rest.")).toBeInTheDocument();
+    expect(screen.queryByText("No people match.")).toBeNull();
+  });
+
+  it("says No people match once every row is loaded", () => {
+    renderTab();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search people" }), { target: { value: "zzz" } });
+    expect(screen.getByText("No people match.")).toBeInTheDocument();
+  });
 });

@@ -2288,6 +2288,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               members={accessMembers.rows}
               total={accessMembers.total}
               loading={accessMembers.loading}
+              failed={accessMembers.failed}
+              onRetry={accessMembers.retry}
               loadingMore={accessMembers.loadingMore}
               onLoadMore={accessMembers.rows.length < accessMembers.total ? accessMembers.loadMore : undefined}
               descendantCount={descendantCount}

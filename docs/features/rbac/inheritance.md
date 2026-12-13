@@ -58,9 +58,13 @@ Group admins see an **Access** tab on the group page (`?tab=access`). It lists e
 
 - **Role**: the role in effect, with a "raised here" or "lowered here" note on a direct role that differs from the inherited one.
 - **Source**: a solid **Direct** badge, or a dashed **Inherited from** badge naming the granting group.
-- **Action**: **Change role** on direct rows. An inherited row is changed on the group that grants it: it links there ("Change on Acme Corp"), or says "Ask an Acme Corp admin" when you're not an admin of that group.
+- **Action**: **Change role** on direct rows. An inherited row is changed on the group that grants it: it links there ("Change on Acme Corp"), or says "Ask an admin of Acme Corp" when you're not an admin of that group.
 
 Filter the list to **Direct** or **Inherited** people, or search it by name.
+
+The list loads 50 people at a time. Search and the filters cover only the people already loaded; while more remain, an empty result says "No match among the N loaded. Load more to search the rest." If the first page can't be read, the tab says "Couldn't load people." with a **Retry** button.
+
+People who aren't group admins see no Access tab. On the Groups page, the group's side panel tells them where their access comes from ("Access comes from Engineering") or that they're a direct member.
 
 The **Subgroups** list on the tab marks each subgroup **Custom (+N direct)** or **Inherits**. A subgroup is custom only when it has direct roles that **raise** someone above what they inherit. A direct role that repeats an inherited one, such as the admin role a subgroup's creator gets, doesn't make it custom.
 

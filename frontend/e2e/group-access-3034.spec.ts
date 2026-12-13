@@ -126,6 +126,21 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+test('at 1440 the role note and the Change on link stay on one line', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await openAccess(page, 'light')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const table = page.getByTestId('access-people-table')
+  for (const el of [
+    table.getByText('Raised here from Member'),
+    table.getByText('Lowered here from Member'),
+    table.getByRole('link', { name: 'Change on Engineering' }),
+  ]) {
+    // One 12px or 14px line is under 24px tall; a wrapped one is at least twice that.
+    expect((await el.boundingBox())!.height).toBeLessThan(24)
+  }
+})
+
 test('phone widths: the table stacks and nothing overflows', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mock(page, 'admin', 'light')
