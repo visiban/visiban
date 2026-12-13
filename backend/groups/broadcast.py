@@ -447,18 +447,23 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
     (+N direct)") changes too. The payload is built like the admin ownership
     transfer's (``annotate_group_counts``, full detail for the group's own
     channel, no viewer fields), one per group, within the same frame cap.
+    Each such group's parent gets its own ``group.updated`` too (#3081): it
+    lists that group among its subgroups with the same count, and its page
+    refetches them, and its History tab, on that frame.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
     from .serializers import direct_member_frame
 
     try:
         seen = {group_id}
+        parent_of = {}
         frontier = [group_id]
         for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
-            level = [
-                gid for gid in Group.objects.filter(parent_id__in=frontier).values_list("id", flat=True)
-                if gid not in seen
-            ]
+            level = []
+            for gid, pid in Group.objects.filter(parent_id__in=frontier).values_list("id", "parent_id"):
+                if gid not in seen:
+                    level.append(gid)
+                    parent_of[gid] = pid
             if not level:
                 break
             seen.update(level)
@@ -471,7 +476,15 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
             .select_related("user", "group").order_by("group_id")[:INHERITED_ROW_FANOUT_MAX]
         )
         frames = [(m.group_id, direct_member_frame(m)) for m in memberships]
-        group_frames = _descendant_group_frames(sorted({gid for gid, _ in frames}))
+        changed = sorted({gid for gid, _ in frames})
+        # Each changed group's parent lists it among its subgroups with the
+        # same count (#3081): its page refetches them on its own
+        # group.updated. A parent already in ``changed`` gets that frame
+        # anyway; the cap bounds the rest like the frames above.
+        parents = sorted({parent_of[gid] for gid in changed} - set(changed))
+        group_frames = _descendant_group_frames(
+            changed + parents[: max(0, INHERITED_ROW_FANOUT_MAX - len(changed))]
+        )
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
         logger.warning(
             "group member direct-row fan-out dropped: group_id=%s error=%s", group_id, type(exc).__name__,

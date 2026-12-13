@@ -434,7 +434,9 @@ class DescendantCustomCountTests(TestCase):
         frames = {c.args[0]: c.args[2] for c in sent.call_args_list if c.args[1] == "group.updated"}
         # Alice's member row on Team now raises her above the viewer role she inherits.
         self.assertEqual(team_count(frames), 1)
-        self.assertNotIn(eng.pk, frames)
+        # Eng lists Team among its subgroups with that count, so it gets its
+        # own group.updated too (#3081); it holds no row for Alice itself.
+        self.assertEqual(frames[eng.pk]["id"], eng.pk)
         self.assertNotIn(quiet.pk, frames)
         self.assertEqual(
             sum(1 for c in sent.call_args_list if c.args[:2] == (team.pk, "group.updated")), 1,
