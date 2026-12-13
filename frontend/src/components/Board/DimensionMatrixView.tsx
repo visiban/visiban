@@ -14,7 +14,7 @@ import {
   type MatrixDimensionFilter, type MatrixGroup, type MatrixQuery,
 } from "../../utils/dimensionMatrix";
 import DimensionMatrixPeek, { PEEK_WIDTH_PX } from "./DimensionMatrixPeek";
-import { LockIcon, WarningIcon } from "../Common/StatusIcons";
+import { InfoIcon, LockIcon, WarningIcon } from "../Common/StatusIcons";
 import { todayInTimezone } from "../../utils/date";
 import { effectiveStaleDays } from "../../utils/staleness";
 import { instanceTimezone } from "../../utils/instanceTimezone";
@@ -385,7 +385,7 @@ export default function DimensionMatrixView({
 
       {ignoredFilters.length > 0 && (
         <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
-          <span aria-hidden="true">ⓘ </span>
+          <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
           Not applied in Matrix: {ignoredFilters.join(", ")}. The matrix can&apos;t apply these; change them in Filters.
         </p>
       )}
