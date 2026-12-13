@@ -71,6 +71,7 @@ describe('type-to-jump (#3097)', () => {
   })
 
   it('SplitButton: jumps from the chevron into the menu and between items', () => {
+    vi.useFakeTimers()
     render(
       <SplitButton
         primaryLabel="Collapse"
@@ -88,13 +89,16 @@ describe('type-to-jump (#3097)', () => {
     fireEvent.click(chevron)
     key('s')
     expect(names()).toBe('Show all')
-    key('s')
-    expect(names()).toBe('Show all')
+    // Typed on a focused item: it has to move to a different one.
+    act(() => { vi.advanceTimersByTime(TYPEAHEAD_RESET_MS) })
+    key('h')
+    expect(names()).toBe('Hide all')
   })
 
   const options = [{ value: 'a', label: 'Alice' }, { value: 'b', label: 'Bob' }, { value: 'c', label: 'Carol' }]
 
   it('SingleSelectDropdown: jumps from the trigger and between items, typing a whole prefix', () => {
+    vi.useFakeTimers()
     render(<SingleSelectDropdown label="Member" options={options} selected={null} onChange={vi.fn()} />)
     const trigger = screen.getByRole('button')
     trigger.focus()
@@ -103,6 +107,10 @@ describe('type-to-jump (#3097)', () => {
     expect(names()).toContain('Carol')
     key('a')
     expect(names()).toContain('Carol')
+    // Typed on a focused item: it has to move to a different one.
+    act(() => { vi.advanceTimersByTime(TYPEAHEAD_RESET_MS) })
+    key('b')
+    expect(names()).toContain('Bob')
   })
 
   it('SingleSelectDropdown: a searchable menu keeps its search box and does not jump', () => {
