@@ -374,22 +374,27 @@ describe('ColumnHeader — split stage (#2278)', () => {
     expect(screen.queryByTestId('column-sub-counts')).not.toBeInTheDocument()
   })
 
-  it('offers Stage settings… only to a board admin (the stage action is admin-only on the server)', async () => {
+  it('offers Stage only as a section of Column settings… for a board admin, not as its own menu item (#3115)', async () => {
     const user = userEvent.setup()
     renderHeader({ column: stage })
     const trigger = document.querySelector<HTMLElement>('[aria-haspopup="menu"], [aria-haspopup="true"]')!
     await user.click(trigger)
-    expect(await screen.findByText('Stage settings…')).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Column settings…' })).toBeInTheDocument()
+    expect(screen.queryByText('Stage settings…')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
+    expect(screen.getByRole('tab', { name: 'Stage' })).toBeInTheDocument()
   })
 
-  it('opens the Stage tab, not Settings, from the Stage settings… item (#2278)', async () => {
+  it('opens the Stage section from Column settings… (#2278, #3115)', async () => {
     const user = userEvent.setup()
     const lanes = [{ id: 3, name: 'APAC', not_applicable_field_ids: [] }] as unknown as React.ComponentProps<typeof ColumnHeader>['swimlanes']
     const defs = [{ id: 41, name: 'Technical', is_dimension: true }] as unknown as React.ComponentProps<typeof ColumnHeader>['customFieldDefinitions']
     renderHeader({ column: stage, swimlanes: lanes, customFieldDefinitions: defs })
     const trigger = document.querySelector<HTMLElement>('[aria-haspopup="menu"], [aria-haspopup="true"]')!
     await user.click(trigger)
-    await user.click(await screen.findByText('Stage settings…'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
+    expect(screen.queryByTestId('stage-settings-panel')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Stage' }))
     expect(await screen.findByTestId('stage-settings-panel')).toBeInTheDocument()
   })
 
@@ -483,18 +488,26 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
 })
 
 describe('ColumnHeader entry requirements menu item (#1923)', () => {
-  it('offers "Entry requirements…" when wired, and it opens settings for this column', async () => {
+  it('has no "Entry requirements…" item; Column settings › Entering links to Board settings › Rules for this column (#3115)', async () => {
     const onOpen = vi.fn()
     renderHeader({ isAdmin: true, onOpenEntryRequirements: onOpen })
     fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Entry requirements…' }))
+    expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Entering this column' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit in Board settings › Rules' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledWith(column.id)
+    expect(screen.queryByRole('dialog', { name: 'Column settings' })).toBeNull()
   })
 
-  it('omits it when not wired (non-admin or demo)', () => {
+  it('shows no Board settings link when not wired (non-admin or demo)', async () => {
     renderHeader({ isAdmin: true })
     fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
     expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Entering this column' }))
+    expect(screen.queryByRole('button', { name: 'Edit in Board settings › Rules' })).toBeNull()
   })
 })
 

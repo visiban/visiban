@@ -167,19 +167,23 @@ describe('ColumnHeader Policy button (#1101)', () => {
   })
 })
 
-describe('ColumnHeader kebab "Add policy…" (#1101)', () => {
-  it('is offered to an admin on a column with no policy and opens the Policy tab', async () => {
+describe('ColumnHeader kebab, no "Add policy…" item (#1101, #3115)', () => {
+  it('a column with no policy reaches its entry criteria through Column settings… › Entering this column', async () => {
+    // #3115: "Add policy…" only appeared while a column had no policy; the policy now lives in Column settings.
     const user = userEvent.setup()
     renderHeader({ column: makeColumn() })
     await user.click(screen.getByRole('button', { name: 'Actions for column "Review"' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Add policy…' }))
+    expect(screen.queryByRole('menuitem', { name: 'Add policy…' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
     const modal = await screen.findByRole('dialog', { name: 'Column settings' })
+    await user.click(within(modal).getByRole('tab', { name: 'Entering this column' }))
     expect(within(modal).getByRole('tab', { name: 'Entering this column' })).toHaveAttribute('aria-selected', 'true')
-    expect(within(modal).getAllByText('No criteria yet.')).toHaveLength(2)
-    await waitFor(() => expect(within(modal).getByRole('tab', { name: 'Entering this column' })).toHaveFocus())
+    expect(within(modal).getByText('No criteria yet.')).toBeInTheDocument()
+    await user.click(within(modal).getByRole('tab', { name: 'Completion' }))
+    expect(within(modal).getByText('No criteria yet.')).toBeInTheDocument()
   })
 
-  it('is not offered when the column already has a policy', async () => {
+  it('is not offered when the column already has a policy either', async () => {
     const user = userEvent.setup()
     renderHeader()
     await user.click(screen.getByRole('button', { name: 'Actions for column "Review"' }))
@@ -187,7 +191,7 @@ describe('ColumnHeader kebab "Add policy…" (#1101)', () => {
   })
 })
 
-describe('EditColumnModal Policy tab (#1101)', () => {
+describe('Column settings policy sections: Entering and Completion (#1101, #3115)', () => {
   const renderModal = (column: Column, initialTab?: 'settings' | 'policy') => {
     // #3115: the Policy tab became Entering (entry criteria, mode) and Completion (definition of done).
     const initialSection = initialTab === 'policy' ? 'entering' as const : initialTab === 'settings' ? 'general' as const : undefined
@@ -196,28 +200,32 @@ describe('EditColumnModal Policy tab (#1101)', () => {
     return props
   }
 
-  it('opens on Settings by default and switches tabs with the arrow keys', async () => {
+  it('opens on General by default; the rail moves focus with ↑ ↓ Home End and Enter opens a section (#3115)', async () => {
     const user = userEvent.setup()
     renderModal(makeColumn())
-    const settings = screen.getByRole('tab', { name: 'General' })
-    expect(settings).toHaveAttribute('aria-selected', 'true')
+    const general = screen.getByRole('tab', { name: 'General' })
+    expect(general).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('Name *')).toHaveFocus()
-    settings.focus()
-    await user.keyboard('{ArrowRight}')
-    expect(screen.getByRole('tab', { name: 'Entering this column' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Entering this column' })).toHaveFocus()
+    general.focus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    const entering = screen.getByRole('tab', { name: 'Entering this column' })
+    expect(entering).toHaveFocus()
+    // Arrows move focus only; the open section changes on Enter.
+    expect(general).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Enter}')
+    expect(entering).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Entry criteria shown to whoever moves a card in. They never block a move.')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(screen.getByRole('tab', { name: 'Completion' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Definition of done shows as a read-only list in card detail. It never blocks moving out.')
-    await user.keyboard('{ArrowLeft}')
-    expect(settings).toHaveAttribute('aria-selected', 'true')
-    await user.keyboard('{ArrowRight}{ArrowRight}')
-    expect(screen.getByRole('tab', { name: 'Stage' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Stage' })).toHaveFocus()
-    await user.keyboard('{ArrowRight}')
-    expect(settings).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowUp}')
+    expect(entering).toHaveFocus()
     await user.keyboard('{End}')
-    expect(screen.getByRole('tab', { name: 'Stage' })).toHaveAttribute('aria-selected', 'true')
-    await user.keyboard('{Home}')
-    expect(settings).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Stage' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(general).toHaveFocus()
+    await user.keyboard('{End}{Home}')
+    expect(general).toHaveFocus()
   })
 
   it('adds, edits, reorders and removes criteria, then saves the normalized policy', async () => {
@@ -237,13 +245,15 @@ describe('EditColumnModal Policy tab (#1101)', () => {
     await user.click(screen.getByRole('button', { name: 'Move entry criterion 2 up' }))
     expect(screen.getByRole('textbox', { name: 'Entry criterion 1' })).toHaveValue('  Second  ')
     expect(screen.getByText('Entry criterion moved to position 1 of 2.')).toBeInTheDocument()
+    await user.click(screen.getByText('Ask the mover to confirm'))
+    // #3115: the definition of done moved to Completion; the draft keeps the Entering edits across sections.
+    await user.click(screen.getByRole('tab', { name: 'Completion' }))
     await user.click(screen.getByRole('button', { name: 'Add criterion to Definition of done' }))
     await user.type(screen.getByRole('textbox', { name: 'Done criterion 1' }), 'Approved')
     await user.click(screen.getByRole('button', { name: 'Add criterion to Definition of done' }))
     // A blank row is dropped on save.
     await user.click(screen.getByRole('button', { name: 'Remove done criterion 2' }))
     expect(screen.getByText('Done criterion 2 removed.')).toBeInTheDocument()
-    await user.click(screen.getByText('Ask the mover to confirm'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mockUpdateColumn).toHaveBeenCalled())
     expect(mockUpdateColumn.mock.calls[0][2]).toMatchObject({
@@ -315,7 +325,7 @@ describe('EditColumnModal Policy tab (#1101)', () => {
   })
 
   it('ties the definition-of-done helper to its list', () => {
-    renderModal(makeColumn(), 'policy')
+    render(<ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="completion" />)
     expect(screen.getByRole('group', { name: 'Definition of done' })).toHaveAccessibleDescription(
       'Definition of done shows as a read-only list in card detail. It never blocks moving out.',
     )

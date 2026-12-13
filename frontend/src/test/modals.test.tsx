@@ -675,72 +675,34 @@ describe('AddColumnModal', () => {
   })
 })
 
-describe('EditColumnModal', () => {
-  it('renders modal with column data', () => {
-    render(
-      <ColumnSettingsDialog
-        boardId={1}
-        column={fakeColumn}
-        onUpdated={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
-    expect(screen.getByText('Edit Column')).toBeInTheDocument()
+describe('ColumnSettingsDialog (was EditColumnModal)', () => {
+  const renderDialog = (over: Partial<React.ComponentProps<typeof ColumnSettingsDialog>> = {}) => render(
+    <ColumnSettingsDialog
+      boardId={1}
+      column={fakeColumn}
+      onUpdated={vi.fn()}
+      onClose={vi.fn()}
+      {...over}
+    />
+  )
+
+  it('renders the dialog with column data', () => {
+    renderDialog()
+    expect(screen.getByRole('dialog', { name: 'Column settings' })).toBeInTheDocument()
     expect(screen.getByDisplayValue('To Do')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete column…' })).toBeInTheDocument()
   })
 
-  it('delete button is enabled when column has no cards', () => {
-    render(
-      <ColumnSettingsDialog
-        boardId={1}
-        column={fakeColumn}
-        onUpdated={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
-    expect(screen.getByRole('button', { name: 'Delete column…' })).not.toBeDisabled()
+  // #3115: the dialog's own Delete conflicted with the column menu's Delete column…, which is now the only one.
+  it.each(['general', 'limits', 'entering', 'completion', 'stage'] as const)('has no Delete button in the %s section (#3115)', (section) => {
+    renderDialog({ initialSection: section })
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Cannot delete/)).not.toBeInTheDocument()
   })
 
-  it('clicking delete button calls onRequestDelete with the column', async () => {
-    const onRequestDelete = vi.fn()
-    const onClose = vi.fn()
-    render(
-      <ColumnSettingsDialog
-        boardId={1}
-        column={fakeColumn}
-        onUpdated={vi.fn()}
-        onClose={onClose}
-      />
-    )
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete column…' }))
-    expect(onClose).toHaveBeenCalledOnce()
-    expect(onRequestDelete).toHaveBeenCalledWith(fakeColumn)
-  })
-
-  it('delete button is disabled and shows message when cards exist', () => {
-    render(
-      <ColumnSettingsDialog
-        boardId={1}
-        column={fakeColumn}
-        onUpdated={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
-    expect(screen.getByRole('button', { name: 'Delete column…' })).toBeDisabled()
-    expect(screen.getByText('Cannot delete — 3 cards in this column')).toBeInTheDocument()
-  })
-
-  it('shows singular card message when exactly one card exists', () => {
-    render(
-      <ColumnSettingsDialog
-        boardId={1}
-        column={fakeColumn}
-        onUpdated={vi.fn()}
-        onClose={vi.fn()}
-      />
-    )
-    expect(screen.getByText('Cannot delete — 1 card in this column')).toBeInTheDocument()
+  it('has no Delete button in the read-only member form either (#3115)', () => {
+    renderDialog({ readOnly: true })
+    expect(screen.getByRole('dialog', { name: 'Column details' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
   // #1373 — handleSave's updateColumn() call used to be a floating promise:

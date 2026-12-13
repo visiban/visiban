@@ -25,7 +25,7 @@ vi.mock('../api/boards', () => ({
 
 vi.mock('../components/Board/BoardCell', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/EditSwimlaneModal', () => ({ default: () => <div data-testid="edit-modal" /> }))
-vi.mock('../components/Board/EditColumnModal', () => ({ default: () => <div data-testid="edit-column-modal" /> }))
+vi.mock('../components/Board/ColumnSettingsDialog', () => ({ default: () => <div data-testid="column-settings-dialog" /> }))
 
 vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, transform: null, transition: null, isDragging: false }),
@@ -721,7 +721,7 @@ describe('ColumnHeader', () => {
     expect(screen.queryByRole('button', { name: /^Add card to/ })).not.toBeInTheDocument()
   })
 
-  it('double-clicking the header opens EditColumnModal for admin', async () => {
+  it('double-clicking the header opens Column settings for admin', async () => {
     render(
       <ColumnHeader
         column={makeColumn()}
@@ -735,7 +735,7 @@ describe('ColumnHeader', () => {
       />,
     )
     await userEvent.setup().dblClick(screen.getByText('To Do').closest('div[class*="group/col"]')!)
-    expect(screen.getByTestId('edit-column-modal')).toBeInTheDocument()
+    expect(screen.getByTestId('column-settings-dialog')).toBeInTheDocument()
   })
 
   // ---- Column kebab menu (#965) ----
@@ -847,7 +847,7 @@ describe('ColumnHeader', () => {
     expect(screen.getByRole('button', { name: /^Doing/ })).toBeInTheDocument()
   })
 
-  it('kebab → Edit settings opens EditColumnModal', async () => {
+  it('kebab → Column settings… opens Column settings', async () => {
     render(
       <ColumnHeader
         column={makeColumn({ name: 'Doing' })}
@@ -863,7 +863,7 @@ describe('ColumnHeader', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Actions for column "Doing"' }))
     await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
-    expect(screen.getByTestId('edit-column-modal')).toBeInTheDocument()
+    expect(screen.getByTestId('column-settings-dialog')).toBeInTheDocument()
   })
 
   it('kebab → Delete column calls onRequestDelete with the column', async () => {
@@ -901,7 +901,7 @@ describe('ColumnHeader', () => {
       />,
     )
     await userEvent.setup().dblClick(screen.getByText('To Do').closest('div[class*="group/col"]')!)
-    expect(screen.queryByTestId('edit-column-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('column-settings-dialog')).not.toBeInTheDocument()
   })
 
   it('the expanded header has no top accent strip: the meter and count carry the over-limit state (#2270)', () => {

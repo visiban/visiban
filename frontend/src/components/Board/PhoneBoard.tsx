@@ -216,7 +216,7 @@ export default function PhoneBoard({
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
-  onCardAdded, onColumnUpdated, onSwimlaneUpdated, onSwimlaneDeleted,
+  onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
@@ -547,7 +547,8 @@ export default function PhoneBoard({
           )}
       </div>
       {isAdmin && columnActionsOpen && (
-        // Column actions: Column settings, and a direct way to its Stage section (#2368, #3115).
+        // Column actions: Column settings, a direct way to its Stage section (#2368), and Delete column…: the phone
+        // board has no column menu, and the settings dialog's own Delete is gone (#3115), so this is its only delete path.
         <div id={`${uid}-column-actions`} className="flex flex-wrap gap-2" data-testid="phone-column-actions-menu">
           <button
             type="button"
@@ -572,6 +573,18 @@ export default function PhoneBoard({
               <button type="button" className={`${ACTION_BTN} disabled:opacity-40 disabled:cursor-not-allowed`} data-testid="phone-column-earlier" aria-label={`Move column ${column.name} earlier`} disabled={columnIdx <= 0} onClick={() => moveColumn(-1)}>Move earlier</button>
               <button type="button" className={`${ACTION_BTN} disabled:opacity-40 disabled:cursor-not-allowed`} data-testid="phone-column-later" aria-label={`Move column ${column.name} later`} disabled={columnIdx >= ordered.length - 1} onClick={() => moveColumn(1)}>Move later</button>
             </>
+          )}
+          {onRequestDeleteColumn && (
+            <button
+              type="button"
+              data-testid="phone-column-delete"
+              aria-label={`Delete column ${column.name}…`}
+              onClick={() => onRequestDeleteColumn(column)}
+              // Danger outline (a trigger that opens the confirm, frontend/CLAUDE.md § Buttons).
+              className="inline-flex items-center justify-center min-h-11 px-3 text-sm rounded bg-surface border border-danger/40 text-danger font-medium hover:bg-danger/20 hover:text-danger-on-tint focus:outline-none focus:ring-2 focus:ring-danger-emphasis"
+            >
+              Delete column…
+            </button>
           )}
         </div>
       )}

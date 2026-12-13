@@ -368,8 +368,9 @@ describe("concurrent changes by another admin", () => {
   it("a rename does not send back the staleness values the modal opened with", async () => {
     const user = userEvent.setup();
     const props = { boardId: 1, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn() };
-    const { rerender } = render(<ColumnSettingsDialog initialSection="limits" {...props} column={column(1, "A")} />);
-    rerender(<ColumnSettingsDialog {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
+    // #3115: Name is in General; the staleness values it opened with live in Limits & aging.
+    const { rerender } = render(<ColumnSettingsDialog initialSection="general" {...props} column={column(1, "A")} />);
+    rerender(<ColumnSettingsDialog initialSection="general" {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
     await user.type(screen.getByRole("textbox", { name: "Name *" }), "B");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("staleness_threshold_days");
@@ -470,11 +471,12 @@ describe("Edit column › Settings: Stale after", () => {
     expect(await screen.findByText(M.tooMany)).toBeInTheDocument();
   });
 
-  it("locks the field in a done column without claiming its value applies", () => {
+  it("locks the field in a done column and says, per #1845, the board default applies but done cards are left out (#3115)", () => {
     open(column(4, "Done", { is_done: true, staleness_threshold_days: 3 }));
     expect(field()).toBeDisabled();
     expect(screen.queryByRole("checkbox", { name: "Never goes stale" })).toBeNull();
-    expect(screen.getByText(/never flagged stale on the board/)).toBeInTheDocument();
+    expect(screen.getByText(/A done column keeps the board default, and its cards are left out of the stale digest, board health and Needs attention\./)).toBeInTheDocument();
+    expect(screen.queryByText(/never flagged stale/)).toBeNull();
   });
 });
 
@@ -483,7 +485,7 @@ describe("Column settings, read-only member form (was ColumnDetailsModal)", () =
     [column(1, "A"), "14 days · Board default"],
     [served(1, "A", { staleness_threshold_days: 1 }), "1 day · Custom"],
     [column(1, "A", { never_stale: true }), "Never"],
-    [column(1, "A", { is_done: true, staleness_threshold_days: 3 }), "Not flagged stale (done column)"],
+    [column(1, "A", { is_done: true, staleness_threshold_days: 3 }), "Board default (done column)"],
   ])("reads the setting as text", (col, text) => {
     render(<ColumnSettingsDialog readOnly initialSection="limits" boardId={1} onUpdated={vi.fn()} column={col} boardStaleDays={14} onClose={vi.fn()} />);
     expect(screen.getByText(text)).toBeInTheDocument();
