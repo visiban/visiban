@@ -59,6 +59,8 @@ vi.mock('../components/Board/AnalyticsView', () => ({
     <button onClick={() => onGoToBoard({ swimlaneId: 20, labelId: 5, parentId: 77 })}>open on board</button>
   ),
 }))
+vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-mode-stub" /> }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
   default: ({ column }: { column: { id: number; name: string } }) => (
     <div data-testid={`col-${column.id}`}>{column.name}</div>
@@ -274,6 +276,17 @@ describe('BoardView opens on the slice being read (#3103)', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus())
     expect(params().get('view')).toBe('board')
     expect(params().get('f_lanes')).toContain('Customer A')
+  })
+
+  it.each([
+    ['Children', 'show=children', 'children-mode-stub'],
+    ['Matrix', 'layout=matrix', 'matrix-stub'],
+  ])('focuses the board in %s mode too', async (_mode, query, stub) => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards_can_have_children: true }) })
+    mount(`/boards/1?view=summary&${query}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'summary row' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus())
+    expect(screen.getByRole('region', { name: 'Board' })).toContainElement(screen.getByTestId(stub))
   })
 
   it('carries lane, label and parent, replaces their counterparts and keeps the rest, with Undo', async () => {

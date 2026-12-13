@@ -3650,7 +3650,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (!focusBoardRef.current || view !== "board") return;
     focusBoardRef.current = false;
-    document.querySelector<HTMLElement>("[data-board-scroll]")?.focus();
+    // Children and matrix modes have no grid scroller: their wrapper takes the focus. A separate attribute,
+    // so what measures or scrolls [data-board-scroll] never picks them up.
+    document.querySelector<HTMLElement>("[data-board-scroll], [data-board-mode-region]")?.focus();
   }, [view]);
   const openBoardSlice = useCallback((slice?: BoardSlice) => {
     focusBoardRef.current = true;
@@ -5432,7 +5434,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {childrenMode ? (
-        <div className="relative flex-1 flex flex-col min-h-0">
+        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
         {/* The Activity drawer opens over Children mode as it does over the grid (#2763). */}
         <SectionErrorBoundary section="Children mode">
           <ChildrenModeView
@@ -5479,6 +5481,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {activityDrawer}
         </div>
       ) : matrixMode ? (
+        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
         <SectionErrorBoundary section="Dimension matrix">
           <DimensionMatrixView
             board={board}
@@ -5497,6 +5500,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             phone={isPhone}
           />
         </SectionErrorBoundary>
+        </div>
       ) : (
       <SectionErrorBoundary section="Board grid">
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>
