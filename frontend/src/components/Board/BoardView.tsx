@@ -1,4 +1,5 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
+import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
@@ -2078,7 +2079,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // deps: `setFilters` changes with `setSearchParams`, so a captured copy would rebuild the URL from stale params.
   const setFiltersRef = useRef(setFilters);
   setFiltersRef.current = setFilters;
-
   // #852 — search scope ("board" | "all"). URL-persisted via ?scope=all so the
   // selection is link-shareable; absent ⇒ default "board". Selecting "all"
   // opens the command palette (handled in FilterBar) until #191 ships a
@@ -3643,6 +3643,39 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setBarAnnouncement(showFilters ? "Filter bar shown." : activeFilterCount > 0 ? `Filter bar hidden. ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} still on.` : "Filter bar hidden.");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
   }, [showFilters]);
+  // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
+  // read. Each value the slice carries REPLACES its board counterpart: a swimlane replaces the lane
+  // rules (with one "Lane name is" rule), a label replaces the selected labels, a parent replaces the
+  // Parent filter. A value the slice does not carry leaves its counterpart alone, and every other
+  // filter stays. Replacing a filter the reader had set raises the shared Undo toast.
+  // The control that was used unmounts with its view: focus lands on the board, never <body>.
+  const focusBoardRef = useRef(false);
+  useEffect(() => {
+    if (!focusBoardRef.current || view !== "board") return;
+    focusBoardRef.current = false;
+    // Children and matrix modes have no grid scroller: their wrapper takes the focus. A separate attribute,
+    // so what measures or scrolls [data-board-scroll] never picks them up.
+    document.querySelector<HTMLElement>("[data-board-scroll], [data-board-mode-region]")?.focus();
+  }, [view]);
+  const openBoardSlice = useCallback((slice?: BoardSlice) => {
+    focusBoardRef.current = true;
+    const current = effectiveFiltersRef.current;
+    const lane = slice?.swimlaneId == null ? undefined : board.swimlanes.find((s) => s.id === slice.swimlaneId);
+    const next = {
+      ...current,
+      ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
+      ...(slice?.parentId != null && { parentFilter: slice.parentId }),
+      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
+    };
+    const replaced = (had: boolean, before: unknown, after: unknown) => had && JSON.stringify(before) !== JSON.stringify(after);
+    if (replaced(current.labelIds.length > 0, current.labelIds, next.labelIds)
+      || replaced(current.parentFilter !== undefined, current.parentFilter, next.parentFilter)
+      || replaced((current.laneFilter?.items.length ?? 0) > 0, current.laneFilter?.items, next.laneFilter?.items)) {
+      changeWithUndo(next, "Board filters replaced", { apply: (value) => setFilters(value, "board") });
+    } else {
+      setFilters(next, "board");
+    }
+  }, [board.swimlanes, setFilters, changeWithUndo]);
   // #2664 — Show all cards and Summary's Clear filter: the same clear and Undo toast, each landing focus on its own target.
   const clearCardFilters = useCallback((focusTarget: () => HTMLElement | null) => {
     // Lane rules and "hide unmatched" are lane settings, not card filters: clearing keeps them,
@@ -4712,6 +4745,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <SummaryView
             boardId={board.id}
             columns={board.columns.map((c) => c.name)}
+            onOpenSwimlane={(swimlaneId) => openBoardSlice({ swimlaneId })}
             before={
               <SummaryWidgets
                 board={board}
@@ -4771,7 +4805,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // exactly the fields the lane filter offers (same helper, same rule).
             // The lane filter's built-ins (#2336) are text, never a grouping field.
             swimlaneFields={laneFields.flatMap((f) => (typeof f.id === "number" && (f.field_type === "dropdown" || f.field_type === "checkbox") ? [{ id: f.id, name: f.name }] : []))}
-            onGoToBoard={() => setView("board")}
+            onGoToBoard={openBoardSlice}
           />
         </SectionErrorBoundary>
         {selectedCard && (
@@ -5405,7 +5439,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {childrenMode ? (
-        <div className="relative flex-1 flex flex-col min-h-0">
+        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
         {/* The Activity drawer opens over Children mode as it does over the grid (#2763). */}
         <SectionErrorBoundary section="Children mode">
           <ChildrenModeView
@@ -5452,6 +5486,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {activityDrawer}
         </div>
       ) : matrixMode ? (
+        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
         <SectionErrorBoundary section="Dimension matrix">
           <DimensionMatrixView
             board={board}
@@ -5470,6 +5505,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             phone={isPhone}
           />
         </SectionErrorBoundary>
+        </div>
       ) : (
       <SectionErrorBoundary section="Board grid">
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>

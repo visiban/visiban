@@ -32,6 +32,8 @@ interface Props {
   /** The period the numbers on screen were fetched for. */
   filters: FlowFilters;
   /** The period of the Table view's rows: they are fetched on their own (#2778) and stay on screen while a new period loads. */
+  /** #3105: the explicit window the heatmap rows were fetched for, when they lag the filters. */
+  analyticsRange?: Pick<FlowFilters, "fromDate" | "toDate">;
   analyticsDays?: number;
   /** A swimlane or label filter is on: the board-wide WIP limit no longer applies to the counts shown. */
   filtered?: boolean;
@@ -63,13 +65,13 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThresholds, timeZone }: Pick<Props, "analytics" | "mode" | "onModeChange" | "onEditThresholds" | "timeZone"> & { days: number; canExport: boolean }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "onEditThresholds" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string) => (() => void) | null }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
       <div className="flex flex-col gap-3 min-w-0">
         <ViewModeToggle mode={mode} onChange={onModeChange} />
-        <DwellTable data={data} mode={mode} days={days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} />
+        <DwellTable data={data} mode={mode} days={days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} fromDate={fromDate} toDate={toDate} onOpenCell={onOpenCell} />
       </div>
     );
   }
@@ -97,8 +99,16 @@ function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThres
  * period; its period, swimlane and label come from the page's filter bar.
  */
 function FlowSection({
-  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays, onEditThresholds, timeZone,
+  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays, analyticsRange, onEditThresholds, timeZone,
 }: Props) {
+  // #3105: the heatmap names the window its rows were fetched for, like its days.
+  const range = analyticsRange ?? filters;
+  // #3103: a heatmap cell opens its column's drawer, matched by name (the heatmap's key); a done
+  // column, or one the Overview has not loaded, has no drawer and stays plain text.
+  const openCell = (col: string) => {
+    const uid = wipAge?.columns.find((c) => c.column_name === col)?.column_uid;
+    return uid ? () => onOpenColumn(uid) : null;
+  };
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0
     ? grouping.groups.map((g, i) => ({
@@ -117,7 +127,7 @@ function FlowSection({
       help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} />}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} onEditThresholds={onEditThresholds} timeZone={timeZone} fromDate={range.fromDate} toDate={range.toDate} onOpenCell={openCell} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">

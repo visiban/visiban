@@ -297,6 +297,9 @@ export interface BoardAnalyticsFilters {
   parentId?: number | null
   /** #3020: leave External blocks out of `blocked`; sent only when true. */
   excludeExternalBlocks?: boolean
+  /** #3105: an explicit window (`YYYY-MM-DD`, inclusive); when both are set they replace `days`. */
+  fromDate?: string
+  toDate?: string
 }
 
 export const getBoardAnalytics = (
@@ -312,7 +315,7 @@ export const getBoardAnalytics = (
     .get(`/api/v1/boards/${id}/analytics/`, {
       signal,
       params: {
-        days,
+        ...(filters.fromDate && filters.toDate ? { from_date: filters.fromDate, to_date: filters.toDate } : { days }),
         ...(stalledDays !== undefined && { stalled_days: stalledDays }),
         // Caps the stalled_cards of all swimlanes together (#2429; stalled_cards_total keeps each count)
         // and the swimlane rows (#2548; swimlanes_total keeps the count).

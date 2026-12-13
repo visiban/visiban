@@ -1,10 +1,11 @@
 import { Fragment, useState } from "react";
+import type { ReactNode } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, rowsCapped, columnThreshold, thresholdChangesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
-import { excludedNote } from "./flowFormat";
+import { excludedNote, periodPhrase } from "./flowFormat";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,23 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+/**
+ * #3103: a heatmap cell's value, as a button that opens the cards behind it when the column has a
+ * drawer. The name is the cell's own text plus where it goes, so the table header still reads first.
+ */
+function CellContent({ open, col, children }: { open: (() => void) | null; col: string; children: ReactNode }) {
+  if (!open) return <>{children}</>;
+  return (
+    <button type="button" onClick={open} data-testid="dwell-cell-open"
+      className="w-full rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
+      {children}
+      <span className="sr-only">, open the cards in {col}</span>
+    </button>
+  );
+}
+
+export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (its column's drawer); null for a column with no drawer. */ onOpenCell?: ((col: string) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+  const period = periodPhrase(days, fromDate, toDate);
   const { stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
@@ -97,8 +114,8 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
     const count = sw.throughput_card_count_per_column?.[col] ?? 0;
     const avg = getAvg(sw, col);
     return count > 0 && avg !== null
-      ? `Avg ${avg}d — ${count} stay${count !== 1 ? "s" : ""} in ${col} ended in the last ${days} days`
-      : `No stay in ${col} ended in the last ${days} days`;
+      ? `Avg ${avg}d — ${count} stay${count !== 1 ? "s" : ""} in ${col} ended ${period}`
+      : `No stay in ${col} ended ${period}`;
   };
 
   const capNote = swimlanesNote(data, canExport);
@@ -116,14 +133,18 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
   const openSubs = (col: string) => (expanded.has(col) ? subColumnsOf(data, col) : []);
   const anyOpen = activeCols.some(col => openSubs(col).length > 0);
   const headRows = anyOpen ? 2 : 1;
+  // #3103: a button only where the drawer lists what the figure counted: a Current value. "In
+  // period" counts ended stays, and a dash or "No cards" has nothing behind it.
+  const openerFor = (col: string, avg: number | null) => (mode === "age" && avg !== null ? onOpenCell?.(col) ?? null : null);
+  const anyOpenable = activeCols.some(col => data.swimlanes.some(sw => openerFor(col, getAvg(sw, col)) !== null));
 
   return (
       <div className="flex flex-col gap-4 min-w-0">
         {/* Description line — reserved height so toolbar doesn't jump */}
         <p className="text-xs min-h-4 -mt-2 text-fg-tertiary">
           {mode === "throughput"
-            ? <span>Average time in each stage for cards that exited in the last {days} days</span>
-            : <span>Average time cards in each stage have been there so far</span>}
+            ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
+            : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see every card in its column, across all swimlanes shown"}</span>}
         </p>
 
         {/* A capped response says so above the rows it cut (#2548). */}
@@ -250,6 +271,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                           className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
+                          <CellContent open={openerFor(col, avg)} col={col}>
                           {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                           {avg !== null ? `${avg}d` : isEmptyColumn(col) ? "No cards" : "—"}
                           {level && <span className="sr-only"> {level.label}</span>}
@@ -260,6 +282,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                           )}
                           {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
                           {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
+                          </CellContent>
                         </td>
                         {/* Sub-column medians carry no heat tier: the threshold is for the whole column. */}
                         {subs.map(sub => {

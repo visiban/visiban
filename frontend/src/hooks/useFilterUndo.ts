@@ -8,6 +8,8 @@ export const FILTERS_UNDO_KEY = "filters-undo";
 export interface FilterUndoOptions {
   /** `false` when the caller's own live region (the Filter panel's) already announced the change. */
   announce?: boolean;
+  /** #3103: writes the change in place of `setFilters`, for a change that also switches view. */
+  apply?: (next: FilterState) => void;
 }
 
 interface Args {
@@ -62,7 +64,7 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
     const cur = latest.current;
     if (!run.current) run.current = { filters: cur.filters, activeFilterId: cur.activeFilterId };
     lastWritten.current = JSON.stringify(next);
-    cur.setFilters(next);
+    (opts.apply ?? cur.setFilters)(next);
     cur.notify({
       key: FILTERS_UNDO_KEY,
       variant: "info",

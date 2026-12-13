@@ -626,20 +626,7 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        from_date, to_date = attrs.get("from_date"), attrs.get("to_date")
-        if "days" in attrs and (from_date or to_date):
-            raise serializers.ValidationError("Send either days or from_date/to_date, not both.")
-        if from_date or to_date:
-            # "Today" in the board's time zone (#2051), the zone date_range reads.
-            zone = flow_metrics.zone_of(self.context["board"])
-            to_date = to_date or timezone.now().astimezone(zone).date()
-            from_date = from_date or to_date - datetime.timedelta(days=flow_metrics.DEFAULT_RANGE_DAYS - 1)
-            if from_date > to_date:
-                raise serializers.ValidationError("from_date must not be after to_date.")
-            if (to_date - from_date).days + 1 > _MAX_FLOW_RANGE_DAYS:
-                raise serializers.ValidationError(f"The date range must not exceed {_MAX_FLOW_RANGE_DAYS} days.")
-            attrs["from_date"], attrs["to_date"] = from_date, to_date
-        return attrs
+        return _resolve_date_range(attrs, self.context["board"], has_days="days" in attrs)
 
 
 class GroupedFlowMetricsQuerySerializer(FlowMetricsQuerySerializer):
@@ -677,6 +664,31 @@ class GroupedFlowMetricsQuerySerializer(FlowMetricsQuerySerializer):
         return attrs
 
 
+def _resolve_date_range(attrs, board, *, has_days):
+    """Fill in and bound an explicit ``from_date``/``to_date`` range, shared by ``metrics/*`` and ``analytics`` (#3105).
+
+    One rule for both endpoints, so a custom range means the same days on the
+    heatmap as on the charts: either end may be omitted (``to_date`` defaults to
+    today in the board's zone, ``from_date`` to the default range before it), the
+    range is inclusive, at most ``_MAX_FLOW_RANGE_DAYS`` long, and it cannot be
+    combined with ``days``.
+    """
+    from_date, to_date = attrs.get("from_date"), attrs.get("to_date")
+    if has_days and (from_date or to_date):
+        raise serializers.ValidationError("Send either days or from_date/to_date, not both.")
+    if from_date or to_date:
+        # "Today" in the board's time zone (#2051), the zone date_range reads.
+        zone = flow_metrics.zone_of(board)
+        to_date = to_date or timezone.now().astimezone(zone).date()
+        from_date = from_date or to_date - datetime.timedelta(days=flow_metrics.DEFAULT_RANGE_DAYS - 1)
+        if from_date > to_date:
+            raise serializers.ValidationError("from_date must not be after to_date.")
+        if (to_date - from_date).days + 1 > _MAX_FLOW_RANGE_DAYS:
+            raise serializers.ValidationError(f"The date range must not exceed {_MAX_FLOW_RANGE_DAYS} days.")
+        attrs["from_date"], attrs["to_date"] = from_date, to_date
+    return attrs
+
+
 class AnalyticsFilterQuerySerializer(_ListLimitMixin, serializers.Serializer):
     """The optional ``swimlane_id`` / ``label_id`` / ``parent_id`` filters of ``analytics`` (#2280, #2754).
 
@@ -693,9 +705,20 @@ class AnalyticsFilterQuerySerializer(_ListLimitMixin, serializers.Serializer):
     # #3020: leave External blocks out of the blocked figures; see ``_with_block_filter``.
     exclude_external_blocks = serializers.BooleanField(required=False, default=False)
 
+    # #3105: an explicit range instead of ``days``, validated as on ``metrics/*``.
+    from_date = serializers.DateField(required=False)
+    to_date = serializers.DateField(required=False)
+
     validate_swimlane_id = FlowMetricsQuerySerializer.validate_swimlane_id
     validate_label_id = FlowMetricsQuerySerializer.validate_label_id
     validate_parent_id = FlowMetricsQuerySerializer.validate_parent_id
+    validate_from_date = FlowMetricsQuerySerializer._in_bounds
+    validate_to_date = FlowMetricsQuerySerializer._in_bounds
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        # An empty ``days=`` reads as absent here (#2788), so only a value conflicts.
+        return _resolve_date_range(attrs, self.context["board"], has_days=bool(self.initial_data.get("days")))
 
 
 class SwimlaneComparisonQuerySerializer(FlowMetricsQuerySerializer):
@@ -840,7 +863,7 @@ def _cut_swimlane_rows(rows, limit):
     return [sw for _, sw in kept]
 
 
-def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoffs, col_id_to_name, done_col_ids):
+def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoffs, col_id_to_name, done_col_ids, period_end=None):
     """The heatmap's frozen per-card figures from the card's whole history (#2451).
 
     ``rows`` is every movement of the card in ``(moved_at, id)`` order, from
@@ -850,7 +873,14 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
     a 2x-window buffer. Each is read here off ``rows`` instead, with the same
     order and the same columns (``to_column_id``, the FK, NULL once a column
     is deleted), so every number is unchanged (``analytics_2427_pinned.json``).
+
+    ``period_end`` (#3105) closes a window that ended before ``now`` (an
+    explicit ``to_date`` in the past): a stay is cut off there, and velocity
+    counts only a card whose last movement falls inside the window. It defaults
+    to ``now``, which leaves every rolling-window figure unchanged. Stalled cards
+    stay a snapshot of now whatever the window.
     """
+    period_end = now if period_end is None else period_end
     last_moved_at = rows[-1].moved_at if rows else None
     last_col_id = rows[-1].to_column_id if rows else None
     first_moved_at = rows[0].moved_at if rows else None
@@ -899,9 +929,11 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
         # For archived cards use archived_at as the terminal timestamp so
         # dwell time covers only the active period, not time since archiving.
         exit_ = dwell_moves[i + 1].moved_at if i + 1 < len(dwell_moves) else (card.archived_at or now)
-        # Skip movements that ended entirely before the analysis window.
-        if exit_ <= period_cutoff:
+        # Skip movements that ended entirely before the analysis window,
+        # and stays that began after it closed (#3105).
+        if exit_ <= period_cutoff or mv.moved_at >= period_end:
             continue
+        exit_ = min(exit_, period_end)
         effective_entry_clamped = max(mv.moved_at, period_cutoff)
         dwells.append((col_name, (exit_ - effective_entry_clamped).total_seconds() / 86400))
 
@@ -918,7 +950,11 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
     ):
         stale_col_name = col_id_to_name.get(card.column_id)
         if stale_col_name:
-            dwells.append((stale_col_name, float(days)))
+            # A custom window (#3105) counts only the part of it that has elapsed; one wholly in the future, nothing.
+            span = float(days) if period_end == now and period_cutoff == now - datetime.timedelta(days=days) \
+                else (period_end - period_cutoff).total_seconds() / 86400
+            if span > 0:
+                dwells.append((stale_col_name, span))
 
     # ── Velocity ──────────────────────────────────────────────────────
     # Only cards whose last movement fell at or after period_cutoff, measured
@@ -932,6 +968,7 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
     if (
         movements
         and movements[-1].moved_at >= period_cutoff
+        and movements[-1].moved_at <= period_end
         and first_moved_at is not None
         and not (len(movements) == 1 and movements[0].moved_at == first_moved_at)
     ):
@@ -2424,7 +2461,20 @@ class BoardAnalyticsMixin:
             OpenApiParameter(
                 name="days", type={"type": "integer", "minimum": 1, "maximum": 365},
                 location=OpenApiParameter.QUERY, required=False,
-                description="Analysis window in days, 1-365 (default 30).",
+                description="Analysis window in days, 1-365 (default 30). Cannot be combined with `from_date` or `to_date`.",
+            ),
+            OpenApiParameter(
+                name="from_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Since 1.3 (#3105): first day of an explicit window (inclusive, board time zone), as on "
+                    "`metrics/*`. When only `to_date` is sent, the window is the 90 days ending on `to_date` "
+                    "(`from_date` is 89 days before it). The window "
+                    "is at most 366 days. Stalled cards and current dwell are always as of now."
+                ),
+            ),
+            OpenApiParameter(
+                name="to_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
+                description="Since 1.3 (#3105): last day of an explicit window (inclusive). Defaults to today.",
             ),
             OpenApiParameter(
                 name="stalled_days", type={"type": "integer", "minimum": 1, "maximum": 90},
@@ -2472,6 +2522,10 @@ class BoardAnalyticsMixin:
 
         Query params:
           - ``days`` (int, default 30): window for dwell-time and velocity calculations.
+          - ``from_date`` / ``to_date`` (dates, optional, since 1.3, #3105): an explicit inclusive
+            window in the board's zone instead of ``days``, validated as on ``metrics/*`` (at
+            most 366 days, not combined with ``days``). Stalled cards and the Current mode
+            stay a snapshot of now.
           - ``stalled_days`` (int, optional): replaces every column's threshold for the
             stalled cards, except never-stale columns; omit to use each column's effective
             threshold (#2913).
@@ -2511,6 +2565,10 @@ class BoardAnalyticsMixin:
         if days > 365:
             return _invalid_query_param("Query param 'days' must not exceed 365.")
         filters = _flow_query(AnalyticsFilterQuerySerializer, request, board)
+        # #3105: an explicit range replaces ``days``; ``days`` keeps working unchanged without one.
+        custom_range = "from_date" in filters
+        if custom_range:
+            days = (filters["to_date"] - filters["from_date"]).days + 1
         swimlane_filter = filters.get("swimlane_id")
         label_filter = filters.get("label_id")
         parent_filter = filters.get("parent_id")
@@ -2534,7 +2592,15 @@ class BoardAnalyticsMixin:
             stalled_days_param = None
             effective_stalled_days = board.staleness_threshold_days
         # The period window controls which dwell-time data feeds the heatmap.
-        period_cutoff = now - datetime.timedelta(days=days)
+        zone = flow_metrics.zone_of(board)
+        if custom_range:
+            # Dates in the board's zone, inclusive, as on ``metrics/*`` (#3105). A window
+            # that runs past now ends now: the future has no stays to measure.
+            flow_range = flow_metrics.date_range(filters["from_date"], filters["to_date"], now=now, zone=zone)
+            period_cutoff, period_end = flow_range.start, min(flow_range.end, now)
+        else:
+            flow_range = flow_metrics.rolling_range(days, now=now, zone=zone)
+            period_cutoff, period_end = now - datetime.timedelta(days=days), now
 
         with _analytics_slot(request, board, "analytics"):
             columns = list(board.columns.order_by("position"))
@@ -2565,7 +2631,6 @@ class BoardAnalyticsMixin:
             }
             # Current and completed dwell come from the flow service (#448), so the
             # heatmap's Current and In period modes agree with the flow charts.
-            flow_range = flow_metrics.rolling_range(days, now=now, zone=flow_metrics.zone_of(board))
             # The heatmap's own frozen figures (avg_days_per_column, velocity,
             # stalled cards) read the same cards' movements, so they are derived
             # from the flow service's one history load, card by card as it is
@@ -2595,6 +2660,7 @@ class BoardAnalyticsMixin:
                 heatmap_cards.append(_heatmap_card(
                     card, rows, now=now, days=days, period_cutoff=period_cutoff, buffer_cutoff=buffer_cutoff,
                     stall_cutoffs=stall_cutoffs, col_id_to_name=col_id_to_name, done_col_ids=done_col_ids,
+                    period_end=period_end,
                 ))
 
             # A window longer than the default can hold more history than the
@@ -2609,6 +2675,8 @@ class BoardAnalyticsMixin:
             flow = flow_metrics.load_recent_dwell(
                 board, flow_range, columns=columns, swimlane_id=swimlane_filter, label_id=label_filter,
                 parent_id=parent_filter, also_matching=extra, on_card_rows=heatmap_card,
+                # #3105: a custom window ends at midnight after to_date; current dwell is still as of now.
+                now=now,
             )
             flow = _with_block_filter(flow, filters)
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
@@ -2839,7 +2907,7 @@ class BoardAnalyticsMixin:
                 "stale_warning_pct": board.stale_warning_pct,
                 # Additive (#2913): per-column thresholds and their recent changes.
                 "column_stale_threshold_days": {c.name: col_thresholds[c.id] for c in columns},
-                **_threshold_changes(board, active_columns, since=period_cutoff, until=now),
+                **_threshold_changes(board, active_columns, since=period_cutoff, until=period_end),
                 # Additive (#1149): blocked time per column and top reasons.
                 "blocked": blocked,
                 # Additive (#2764): the gated, not-done columns' sub-columns, by column name.

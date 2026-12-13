@@ -3,7 +3,7 @@ import { getCardTimeline } from "../../../api/cards";
 import { useEscapeStack } from "../../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import type { CardTimelineEntry, FlowCard } from "../../../types";
-import { formatAgeWithBlocked, formatDate, formatDays, pluralize, resolveZone } from "./flowFormat";
+import { formatAgeWithBlocked, formatDate, formatDays, periodPhrase, pluralize, resolveZone } from "./flowFormat";
 import type { FlowRowSubColumn } from "./flowRowData";
 import type { GateData, MoveData, StageColumns } from "./drillMoves";
 import { gateText, moveText, skippedText, TRANSITION_LIMIT } from "./drillMoves";
@@ -80,6 +80,9 @@ export type DrillSelection =
       splitSample?: { recorded: number; unrecorded: number };
       /** The period the dwell figures cover, in days, for the sample sentence. */
       days?: number;
+      /** #3105: an explicit window, named in the sample sentence instead of the last `days`. */
+      fromDate?: string;
+      toDate?: string;
       /** The card row expanded in place (#2765); one at a time. It is the link's `a_card`. */
       expanded?: string;
       /** A linked card (`a_card`) that is not among this column's listed cards (#2765). */
@@ -295,13 +298,13 @@ function CardBody({
  * The visits a gated stage's work/wait figures come from (#2765). Date-free by owner decision:
  * no split date is stored, and the split is over finished visits, not cards.
  */
-function sampleSentence(name: string, sample: { recorded: number; unrecorded: number }, days?: number): string {
-  const period = days ? `the last ${days} days` : "this period";
-  if (sample.recorded === 0) return `No visit to ${name} that ended in ${period} has a sub-column record yet, so work and wait are not shown.`;
+function sampleSentence(name: string, sample: { recorded: number; unrecorded: number }, days?: number, fromDate?: string, toDate?: string): string {
+  const period = days ? periodPhrase(days, fromDate, toDate) : "in this period";
+  if (sample.recorded === 0) return `No visit to ${name} that ended ${period} has a sub-column record yet, so work and wait are not shown.`;
   const left = sample.unrecorded > 0
     ? ` ${pluralize(sample.unrecorded, "visit")} without one ${sample.unrecorded === 1 ? "is" : "are"} left out.`
     : "";
-  return `Work and wait come from ${pluralize(sample.recorded, "visit")} to ${name} that ended in ${period} and have a sub-column record.${left}`;
+  return `Work and wait come from ${pluralize(sample.recorded, "visit")} to ${name} that ended ${period} and have a sub-column record.${left}`;
 }
 
 /**
@@ -414,7 +417,7 @@ function ColumnBody({
       )}
       {selection.splitSample && (
         <p className="text-xs text-fg-tertiary" data-testid="column-split-sample">
-          {sampleSentence(selection.name, selection.splitSample, selection.days)}
+          {sampleSentence(selection.name, selection.splitSample, selection.days, selection.fromDate, selection.toDate)}
         </p>
       )}
       {selection.subColumns && (

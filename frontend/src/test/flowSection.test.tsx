@@ -525,3 +525,19 @@ describe('the column drawer (#2262)', () => {
     expect(screen.getByText('No cards in this column now.')).toBeInTheDocument()
   })
 })
+
+describe('heatmap cells map a column to its drawer (#3103)', () => {
+  it('opens the column by its uid, and gives a done column no button', async () => {
+    const user = userEvent.setup()
+    const onOpenColumn = vi.fn()
+    const lane = analytics.swimlanes[0]
+    // "Done" holds a value here to prove the missing wipAge column, not the missing value, is what stops it.
+    const withDone = { ...analytics, done_columns: [], swimlanes: [{ ...lane, age_avg_days_per_column: { ...lane.age_avg_days_per_column, Done: 3 } }] }
+    render(<Harness onOpenColumn={onOpenColumn} data={withDone} />)
+    await user.click(screen.getByRole('button', { name: 'table' }))
+    await user.click(screen.getByRole('button', { name: /open the cards in Review/ }))
+    expect(onOpenColumn).toHaveBeenCalledWith('review')
+    expect(screen.queryByRole('button', { name: /open the cards in Done/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Dwell time heatmap' })).toHaveTextContent('3d')
+  })
+})

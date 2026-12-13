@@ -106,7 +106,7 @@ Many errors carry a machine-readable `code` next to the human-readable `detail`:
 
 This covers:
 
-- `GET /boards/{id}/analytics/`: `days`, `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter)
+- `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*, #3105), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*, #2754), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter)
 - `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`: `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*, #2754); `period` on `throughput` and `overview`; `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*, #2779); `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
 - `GET /boards/{id}/cards/`: `limit`
 - `GET /boards/{id}/movements/`: `moved_after`, `moved_before`, `swimlane_id`, `to_column_id`, `moved_by_id` and `parent_id`

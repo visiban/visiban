@@ -64,6 +64,77 @@ export const formatDate = (value: string | number, timeZone = "UTC") => {
   return format.format(new Date(value));
 };
 
+const OFFSET_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/** How far `zone`'s wall clock is ahead of UTC at the instant `at`, in ms. */
+const zoneOffset = (at: number, zone: string) => {
+  let format = OFFSET_FORMATS.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    });
+    OFFSET_FORMATS.set(zone, format);
+  }
+  const parts = format.formatToParts(new Date(at));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour") % 24, part("minute"), part("second"));
+  return wall - (at - (at % 1000));
+};
+
+/**
+ * #3105: the instant a `YYYY-MM-DD` day starts in the board's zone, as the server bounds an
+ * explicit window (`flow_metrics.date_range`: board-zone midnights). The offset is read twice
+ * so a DST change between the first guess and the answer settles.
+ */
+export const zonedMidnight = (day: string, timeZone = "UTC"): number => {
+  const zone = resolveZone(timeZone);
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  let at = utc - zoneOffset(utc, zone);
+  at = utc - zoneOffset(at, zone);
+  return at;
+};
+
+/** #3105: the `YYYY-MM-DD` day after `day`. */
+export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The cycle-time x domain. A preset is the last `days` up to `end`. An explicit window (#3105)
+ * runs from its first day's midnight to the midnight after its last day, in the board's zone, as
+ * the server bounds it; a window that reaches today stops at `end`, like a preset.
+ */
+export function cycleDomain(end: number, days: number, timeZone: string, fromDate?: string, toDate?: string): [number, number] {
+  if (!fromDate || !toDate) return [end - days * DAY_MS, end];
+  const start = zonedMidnight(fromDate, timeZone);
+  const stop = zonedMidnight(nextDay(toDate), timeZone);
+  return [start, end > start ? Math.min(end, stop) : stop];
+}
+
+/** A `YYYY-MM-DD` board day as `Jun 1`: the day is already the board's, so it is read in UTC. */
+export const formatDay = (day: string) => formatDate(`${day}T00:00:00Z`);
+
+/**
+ * #3105: the period a sentence covers: "in the last 30 days" for a preset (`preposition` swaps
+ * "in"), "between Jun 1 and Jun 14" for an explicit window, never a preset it is not.
+ */
+export function periodPhrase(days: number, fromDate?: string | null, toDate?: string | null, preposition = "in"): string {
+  return fromDate && toDate ? `between ${formatDay(fromDate)} and ${formatDay(toDate)}` : `${preposition} the last ${days} days`;
+}
+
+const SHORT_TIMES = new Map<string, Intl.DateTimeFormat>();
+
+/** `1:42 PM`, in the board's resolved zone like every instant on the page (#3104). */
+export const formatTime = (value: number, timeZone = "UTC") => {
+  const zone = resolveZone(timeZone);
+  let format = SHORT_TIMES.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
+    SHORT_TIMES.set(zone, format);
+  }
+  return format.format(new Date(value));
+};
+
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** `85th · 8.1d`: a percentile line's direct label. */
@@ -296,8 +367,9 @@ export function handoffSentence(column: Pick<FlowDwellColumn, "sub_columns"> | u
 export function blockedSubtitle(
   { reasons, reason_count: reasonCount, total }: Pick<FlowBlocked, "reasons" | "reason_count" | "total">,
   days: number,
+  range?: { fromDate?: string; toDate?: string },
 ): string {
-  const fixed = `Block reasons over the last ${days} days, longest first.`;
+  const fixed = `Block reasons ${periodPhrase(days, range?.fromDate, range?.toDate, "over")}, longest first.`;
   if (total.days <= 0 || reasons.length === 0) return fixed;
   // `reasons` is capped, so the uncapped distinct count decides "exactly one".
   if ((reasonCount ?? reasons.length) === 1) return "Every blocked day had the same reason.";

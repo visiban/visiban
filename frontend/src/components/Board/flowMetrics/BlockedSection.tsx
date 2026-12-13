@@ -18,6 +18,9 @@ interface Props {
   /** Undefined until the first answer. */
   blocked: Result<FlowBlocked> | undefined;
   days: number;
+  /** #3105: the explicit window the figures cover, named instead of the last `days`. */
+  fromDate?: string;
+  toDate?: string;
   /** The data was fetched without External blocks (#3020). */
   excludeExternalBlocks?: boolean;
 }
@@ -28,7 +31,7 @@ interface Props {
  * period it shows an empty state that names the next action (#2457), and
  * Cycle time keeps its half width.
  */
-function BlockedSection({ blocked, days, excludeExternalBlocks = false }: Props) {
+function BlockedSection({ blocked, days, fromDate, toDate, excludeExternalBlocks = false }: Props) {
   const data = blocked?.data;
   if (!data) return <PanelPlaceholder title="Why cards get blocked" failed={blocked?.error !== undefined} height="h-24" />;
   if (data.total.blocks === 0 && data.reasons.length === 0) {
@@ -64,7 +67,7 @@ function BlockedSection({ blocked, days, excludeExternalBlocks = false }: Props)
     >
       <div>
         <div className="flex items-center gap-2"><h2 id="analytics-blocked-heading" className="text-sm font-semibold text-fg">Why cards get blocked</h2><HelpLink topic="analytics.blocked" /></div>
-        <p className="text-xs text-fg-tertiary">{blockedSubtitle(data, days)}</p>
+        <p className="text-xs text-fg-tertiary">{blockedSubtitle(data, days, { fromDate, toDate })}</p>
       </div>
       <ol className="flex flex-col gap-3" aria-label="Block reasons">
         {reasons.map((r) => (

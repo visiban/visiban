@@ -1482,8 +1482,7 @@ def refuse_if_range_exceeds_budget(board, flow_range, *, swimlane_id=None, label
 
 
 def load_recent_dwell(
-    board, flow_range, *, columns, swimlane_id=None, label_id=None, parent_id=None, also_matching=None, on_card_rows=None,
-):
+    board, flow_range, *, columns, swimlane_id=None, label_id=None, parent_id=None, also_matching=None, on_card_rows=None, now=None):
     """Only the cards current dwell or a visit closing in ``flow_range`` can come from.
 
     An open visit needs a live card outside a done column. A visit closes at a
@@ -1553,7 +1552,7 @@ def load_recent_dwell(
     )
     if also_matching is None:
         return load_board_flow(
-            board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end,
+            board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end if now is None else now,
             columns=columns, cards_matching=relevant, on_card_rows=on_card_rows,
         )
 
@@ -1572,7 +1571,7 @@ def load_recent_dwell(
             on_card_rows(card, rows)
 
     flow = load_board_flow(
-        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end,
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end if now is None else now,
         columns=columns, cards_matching=relevant | also_matching, on_card_rows=note,
     )
     if not in_dwell_set:

@@ -2,9 +2,8 @@ import { ChartFrame, ChartPointHit, ChartReferenceLines, REFERENCE_LABEL_MARGIN 
 import { CHART_HUE, axisTicks, chartTint, linearScale, niceCeil } from "../../../utils/chartScale";
 import type { FlowCard, FlowCycleTime, FlowCycleTimeSample } from "../../../types";
 import { cardGroupColor, markOpacityAttr } from "./breakdown";
-import { formatDate, formatDays, percentileLines } from "./flowFormat";
+import { cycleDomain, formatDate, formatDays, percentileLines } from "./flowFormat";
 
-const DAY_MS = 86_400_000;
 
 interface Props {
   data: FlowCycleTime;
@@ -20,15 +19,18 @@ interface Props {
   timeZone?: string;
   /** What `value_days` measures, for each point's label (#2756). */
   measure?: string;
+  /** #3105: an explicit window's first and last day (`YYYY-MM-DD`, board zone); the axis spans it, not the last `days`. */
+  fromDate?: string;
+  toDate?: string;
 }
 
 /** One point per completed card, x its completion, y its cycle time (or lead time, #2756). */
-export default function CycleTimeChart({ data, cards, days, fetchedAt, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time" }: Props) {
+export default function CycleTimeChart({ data, cards, days, fetchedAt, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time", fromDate, toDate }: Props) {
   const groups = data.grouping?.groups ?? [];
   // The window the server computed ends when it answered. `Date.now()` here would slide the
   // axis on every re-render of a long-open tab and push old dots left of the plot (#2786).
   const end = fetchedAt ?? Date.now();
-  const domain: [number, number] = [end - days * DAY_MS, end];
+  const domain = cycleDomain(end, days, timeZone, fromDate, toDate);
   const top = niceCeil(
     Math.max(1, ...data.samples.map((s) => s.value_days), data.percentiles.p95 ?? 0),
   );

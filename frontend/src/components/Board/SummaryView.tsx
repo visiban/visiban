@@ -14,9 +14,11 @@ interface Props {
    * The table's loading and error states render below it, so neither hides the other.
    */
   before?: ReactNode;
+  /** #3103: opens the board narrowed to a swimlane; without it the names are plain text. */
+  onOpenSwimlane?: (swimlaneId: number) => void;
 }
 
-export default function SummaryView({ boardId, columns, before }: Props) {
+export default function SummaryView({ boardId, columns, before, onOpenSwimlane }: Props) {
   const [data, setData] = useState<BoardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AnalyticsErrorKind | null>(null);
@@ -102,7 +104,20 @@ export default function SummaryView({ boardId, columns, before }: Props) {
                 <td className="py-2 pr-4 sticky left-0 bg-sunken">
                   <div className="flex items-center gap-2">
                     <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
-                    <span className="font-medium text-fg">{row.name}</span>
+                    {onOpenSwimlane ? (
+                      // #3103: a row leads to its cards: the board, narrowed to this swimlane.
+                      <button
+                        type="button"
+                        onClick={() => onOpenSwimlane(row.id)}
+                        aria-label={`Show ${row.name} on the board`}
+                        title={`Show ${row.name} on the board`}
+                        className="font-medium text-info text-left min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
+                      >
+                        {row.name}
+                      </button>
+                    ) : (
+                      <span className="font-medium text-fg">{row.name}</span>
+                    )}
                   </div>
                 </td>
                 <td className="py-2 pr-4 text-right font-mono text-fg-secondary">{row.total_cards}</td>

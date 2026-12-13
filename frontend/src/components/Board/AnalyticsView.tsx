@@ -1,4 +1,5 @@
 import HelpLink from "../Common/HelpLink";
+import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { FlowFilters } from "../../api/flowMetrics";
@@ -10,7 +11,7 @@ import { ANALYTICS_PARAM, analyticsShareUrl, parseDrillLink, writeDrillLink, par
 import type { AnalyticsUrlSource, DrillLink } from "./flowMetrics/analyticsUrlState";
 import { breakdownFields, breakdownFromParam, breakdownToParam } from "./flowMetrics/breakdown";
 import type { Breakdown } from "./flowMetrics/breakdown";
-import { formatDate, resolveZone } from "./flowMetrics/flowFormat";
+import { formatDate, formatTime, resolveZone } from "./flowMetrics/flowFormat";
 import { DEFAULT_DAYS, useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
 import { ParentUnavailableState } from "./flowMetrics/FlowEmptyStates";
 import { parentPluralOf, useFlowParents } from "./flowMetrics/useFlowParents";
@@ -40,7 +41,8 @@ interface Props {
   /** Swimlane custom fields, for the Swimlanes view's "Group lanes by" (#2267). */
   swimlaneFields?: { id: number; name: string }[];
   /** "Go to board" and "Open on board" switch back to the board. */
-  onGoToBoard?: () => void;
+  /** #3103: Open on board passes the slice being read (swimlane, label), so the board narrows to it. */
+  onGoToBoard?: (slice?: BoardSlice) => void;
   /**
    * The router's search params (#2318). Period, Swimlane, Label, Break down by and the
    * Overview/Swimlanes choice are kept there, beside `?view=analytics`, so a reload or a
@@ -61,15 +63,23 @@ function viewHref(current: URLSearchParams, view: "overview" | "swimlanes"): str
 }
 
 /** The period in words, in the board's zone like every bucket (UTC by default): "Aug 16 – Nov 14". */
-function periodText({ days }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+function periodText({ days, fromDate, toDate }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+  // #3105: an explicit window names its own days (calendar dates, so read in UTC, not shifted by the zone).
+  if (fromDate && toDate) return `${formatDate(`${fromDate}T00:00:00Z`)} – ${formatDate(`${toDate}T00:00:00Z`)}`;
   // Ends when the numbers arrived, as the cycle chart's axis does (#2786); now, only before the first answer.
   const end = fetchedAt ?? Date.now();
   return `${formatDate(end - days * DAY_MS, timeZone)} – ${formatDate(end, timeZone)}`;
 }
 
-/** Region 1 (#2261): the page title, the board and the period. */
-function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone }: {
+/**
+ * Region 1 (#2261): the page title, the board and the period, then when the numbers on screen were
+ * fetched and Refresh (#3104). Nothing refetches on its own: a board event does not, because every
+ * analytics request is admission-limited on the server, so a page left open says how old it is and
+ * the reader asks for new numbers.
+ */
+function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone, loading, onRefresh }: {
   boardName?: string; filters: FlowFilters; fetchedAt: number | null; headingRef: RefObject<HTMLHeadingElement | null>; timeZone: string;
+  loading: boolean; onRefresh: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
@@ -86,7 +96,23 @@ function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone
           </>
         )}
         {periodText(filters, timeZone, fetchedAt)}
+        {fetchedAt !== null && (
+          <>
+            <span className="text-fg-faint select-none mx-1" aria-hidden="true">·</span>
+            <span className="sr-only">, </span>
+            <span data-testid="analytics-fetched-at">Updated {formatTime(fetchedAt, timeZone)}</span>
+          </>
+        )}
       </p>
+      {/* aria-disabled, not disabled, so focus stays on it while the numbers reload. */}
+      <button
+        type="button"
+        onClick={() => { if (!loading) onRefresh(); }}
+        aria-disabled={loading || undefined}
+        className="self-center px-3 py-1.5 text-sm rounded border border-line-strong bg-surface text-fg font-medium hover:bg-surface-hover transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+      >
+        {loading ? "Refreshing…" : "Refresh"}
+      </button>
     </div>
   );
 }
@@ -118,11 +144,15 @@ export default function AnalyticsView({
   // `filters` would refetch every chart and close an open drill-down.
   const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
   const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
-  const { days } = urlFilters;
+  const { days, fromDate, toDate } = urlFilters;
   const headingRef = useRef<HTMLHeadingElement>(null);
   // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
   const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
   const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
+  // #3104: Refresh fetches the view on screen again, once; the view reports when it is loading.
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(() => setRefreshToken((n) => n + 1), []);
   // The Parent filter (#2754). A parent the list does not hold, or that the server refused after the
   // list was read, is not sent: the page shows its one "isn't on this board" state instead. While the
   // list loads (or if it failed) the id is sent, and the server's one 400 decides.
@@ -141,8 +171,9 @@ export default function AnalyticsView({
     () => ({
       days, swimlaneId, labelId, ...(parentId !== null && { parentId }),
       ...(excludeExternalBlocks && { excludeExternalBlocks }),
+      ...(fromDate && toDate && { fromDate, toDate }),
     }),
-    [days, swimlaneId, labelId, parentId, excludeExternalBlocks],
+    [days, swimlaneId, labelId, parentId, excludeExternalBlocks, fromDate, toDate],
   );
   // Both unmount the state whose button was pressed: focus moves to the page heading first.
   const dropParent = useCallback(() => {
@@ -197,7 +228,8 @@ export default function AnalyticsView({
   return (
     <div className="flex-1 overflow-y-auto bg-page" data-testid="analytics-page">
       <div className="flex flex-col gap-4 p-4 min-w-0">
-        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone} />
+        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone}
+          loading={loading && !parentUnavailable} onRefresh={refresh} />
         <nav aria-label="Analytics views" className="flex gap-6 border-b border-line">
           {([["overview", "Overview"], ["swimlanes", "Swimlanes"]] as const).map(([id, text]) => (
             <a
@@ -237,6 +269,8 @@ export default function AnalyticsView({
             onGroupChange={setGroupId}
             onOpenSwimlane={openSwimlane}
             onFetchedFilters={reportFetched}
+            refreshToken={refreshToken}
+            onLoadingChange={setLoading}
             timeZone={timeZone}
             parents={parents.status === "ready" ? parents.data : undefined}
             onParentRejected={rejectParent}
@@ -259,6 +293,8 @@ export default function AnalyticsView({
           onGoToBoard={onGoToBoard}
           headingRef={headingRef}
           onFetchedFilters={reportFetched}
+          refreshToken={refreshToken}
+          onLoadingChange={setLoading}
           timeZone={timeZone}
           parents={parents}
           onParentRejected={rejectParent}

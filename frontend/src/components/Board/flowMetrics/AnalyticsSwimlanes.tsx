@@ -29,6 +29,10 @@ interface Props {
   onOpenSwimlane: (swimlaneId: number) => void;
   /** Reports the filters the numbers on screen were fetched for, and when they arrived (the title row's period). */
   onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
+  /** #3104: the title row's Refresh count; a new value fetches again at once, like a Retry. */
+  refreshToken?: number;
+  /** #3104: whether the request is running, so the title row's Refresh waits for it. */
+  onLoadingChange?: (loading: boolean) => void;
   /** The parents the viewer can open (#2754): the Parent filter narrows this view too (2026-11-29 decision). */
   parents?: FlowParents;
   /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
@@ -161,6 +165,7 @@ const LaneRow = memo(function LaneRow({ row, scale, boardMedian, onOpen }: {
  */
 export default function AnalyticsSwimlanes({
   boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone, parents, onParentRejected,
+  refreshToken = 0, onLoadingChange,
 }: Props) {
   const [data, setData] = useState<FlowSwimlaneComparison | null>(null);
   // What the rows on screen were fetched for, and when they arrived (#2786).
@@ -169,11 +174,16 @@ export default function AnalyticsSwimlanes({
   const [failed, setFailed] = useState(false);
   // Why the last load failed (#2428): busy and too much history have their own copy.
   const [failedKind, setFailedKind] = useState<ReturnType<typeof analyticsErrorKind>>("other");
-  const [attempt, setAttempt] = useState(0);
+  const [retries, setAttempt] = useState(0);
+  // A Retry or a Refresh (#3104) is a new attempt: either goes at once.
+  const attempt = retries + refreshToken;
   const { days, labelId } = filters;
   const parentId = filters.parentId ?? null;
   // #3020: blocked share leaves External blocks out when asked; a refetch key like the rest.
   const excludeExternalBlocks = filters.excludeExternalBlocks === true;
+  // #3105: an explicit window, sent instead of days; its two days are refetch keys like the rest.
+  const fromDate = filters.fromDate && filters.toDate ? filters.fromDate : undefined;
+  const toDate = fromDate ? filters.toDate : undefined;
   // The attempt the last request was sent for: a first load and a Retry go at once, any other
   // change waits out FILTER_DEBOUNCE_MS, as on the Overview (#2776).
   const sentAttempt = useRef<number | null>(null);
@@ -188,14 +198,15 @@ export default function AnalyticsSwimlanes({
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
+    const range = fromDate && toDate ? { fromDate, toDate } : {};
     const send = () => {
       sentAttempt.current = attempt;
       // The signal aborts the request itself too, so a superseded one stops holding a connection (#2776).
-      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }) }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
+      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }), ...range }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
         .then((result) => {
           if (!current) return;
           setData(result);
-          setFetched({ filters: { days, labelId, swimlaneId: null, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }) }, groupId, at: Date.now() });
+          setFetched({ filters: { days, labelId, swimlaneId: null, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }), ...range }, groupId, at: Date.now() });
           setLoading(false);
         })
         .catch((error: unknown) => {
@@ -211,10 +222,11 @@ export default function AnalyticsSwimlanes({
     return () => { current = false; clearTimeout(timer); controller.abort(); };
     // timeZone is a refetch key only (#2051).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onParentRejected is the page's stable state setter; it is not a refetch key
-  }, [boardId, days, labelId, parentId, excludeExternalBlocks, groupId, attempt, timeZone]);
+  }, [boardId, days, labelId, parentId, excludeExternalBlocks, fromDate, toDate, groupId, attempt, timeZone]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetched?.filters ?? null, fetched?.at ?? null); }, [fetched, onFetchedFilters]);
+  useLayoutEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
 
   const scale = useMemo(() => (data ? barScale(data) : 1), [data]);
   const finding = data ? findingText(data) : null;
@@ -253,7 +265,7 @@ export default function AnalyticsSwimlanes({
     <div ref={rootRef} tabIndex={-1} className="flex flex-col gap-4 min-w-0 focus:outline-none" data-testid="analytics-swimlanes">
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         <AnalyticsFilterBar filters={filters} onFiltersChange={onFiltersChange} swimlanes={[]} labels={labels} showSwimlane={false} parents={parents}
-          onBeforeParentClear={() => rootRef.current?.focus()} />
+          onBeforeParentClear={() => rootRef.current?.focus()} timeZone={timeZone ?? undefined} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {swimlaneFields.length > 0 && (
             <SingleSelectDropdown
@@ -293,7 +305,7 @@ export default function AnalyticsSwimlanes({
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {failed && (
             <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || (fetched.filters.excludeExternalBlocks === true) !== excludeExternalBlocks || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
+              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && ((fetched.filters.fromDate ?? null) !== (fromDate ?? null) || (fetched.filters.toDate ?? null) !== (toDate ?? null) || fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || (fetched.filters.excludeExternalBlocks === true) !== excludeExternalBlocks || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
               {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Retry
               </button>}

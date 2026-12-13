@@ -41,7 +41,10 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
   const parentId = filters.parentId ?? null;
   // #3020: part of the key, so toggling "Exclude external blocks" refetches.
   const excludeExternalBlocks = filters.excludeExternalBlocks === true;
-  const key = `${boardId}|${days}|${swimlaneId}|${labelId}|${parentId ?? ""}|${excludeExternalBlocks}|${timeZone}|${attempt}`;
+  // #3105: an explicit window, or none; part of the key like the rest.
+  const fromDate = filters.fromDate && filters.toDate ? filters.fromDate : undefined;
+  const toDate = fromDate ? filters.toDate : undefined;
+  const key = `${boardId}|${days}|${fromDate ?? ""}~${toDate ?? ""}|${swimlaneId}|${labelId}|${parentId ?? ""}|${excludeExternalBlocks}|${timeZone}|${attempt}`;
   const [settled, setSettled] = useState<{ boardId: number; key: string; result: Result<AnalyticsData | null>; filters: FlowFilters; timeZone: Options["timeZone"] } | null>(null);
   const [loading, setLoading] = useState(false);
   // A failed answer is fetched again when the view reopens; a good one is kept.
@@ -63,7 +66,7 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
     // The heatmap reads only the stalled-card count (stalled_cards_total), so cap the list (#2429), and
     // it shows at most this many swimlane rows (#2548); Export CSV fetches every row.
     void withAnalyticsBusyRetry(
-      () => getBoardAnalytics(boardId, days, undefined, { swimlaneId, labelId, parentId, excludeExternalBlocks }, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
+      () => getBoardAnalytics(boardId, days, undefined, { swimlaneId, labelId, parentId, excludeExternalBlocks, fromDate, toDate }, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
       cancelableWait,
       controller.signal,
     ).then(
@@ -72,13 +75,13 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
     ).then((result) => {
       if (controller.signal.aborted) return;
       running.current = null;
-      const answer = { boardId, key, result, filters: { days, swimlaneId, labelId, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }) }, timeZone };
+      const answer = { boardId, key, result, filters: { days, swimlaneId, labelId, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }), ...(fromDate && toDate && { fromDate, toDate }) }, timeZone };
       setSettled((previous) => (result.error !== undefined && previous?.boardId === boardId && previous.result.data
         ? { ...answer, result: { data: previous.result.data, error: result.error }, filters: previous.filters, timeZone: previous.timeZone }
         : answer));
       setLoading(false);
     });
-  }, [boardId, days, swimlaneId, labelId, parentId, excludeExternalBlocks, timeZone, key, wanted, paused, have]);
+  }, [boardId, days, swimlaneId, labelId, parentId, excludeExternalBlocks, fromDate, toDate, timeZone, key, wanted, paused, have]);
 
   // Separate from the effect above, whose re-runs (a `paused` change) must not abort.
   useEffect(() => () => {

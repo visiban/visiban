@@ -1011,7 +1011,8 @@ describe('the bottleneck panel (#2261)', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: /close/i }))
     await waitFor(() => expect(seeButton).toHaveFocus())
     await userEvent.click(panel.getByRole('button', { name: 'Open on board' }))
-    expect(onGoToBoard).toHaveBeenCalled()
+    // #3103: the board opens on the slice being read; here no swimlane or label is filtered.
+    expect(onGoToBoard).toHaveBeenCalledWith({ swimlaneId: null, labelId: null, parentId: null })
   })
 
   it('says "Too early to say" when no column is named and the 85th percentile is withheld', async () => {
