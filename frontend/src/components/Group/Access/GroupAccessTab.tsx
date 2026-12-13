@@ -146,7 +146,7 @@ export default function GroupAccessTab({
                     <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full">
                       <span className="flex items-center gap-2 min-w-0">
                         <Avatar user={m.user} size="sm" />
-                        <span title={name} className="text-fg min-w-0 max-sm:break-words sm:truncate">{name}</span>
+                        <span className="text-fg min-w-0 break-words">{name}</span>
                       </span>
                     </td>
                     <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
