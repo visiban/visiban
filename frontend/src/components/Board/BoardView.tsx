@@ -2078,19 +2078,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // deps: `setFilters` changes with `setSearchParams`, so a captured copy would rebuild the URL from stale params.
   const setFiltersRef = useRef(setFilters);
   setFiltersRef.current = setFilters;
-  // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
-  // read. A swimlane becomes a "Lane name is" lane rule and a label a label filter, both visible in
-  // the Filter panel and cleared like any other; other filters the reader had stay.
-  const openBoardSlice = useCallback((slice?: BoardSlice) => {
-    const current = effectiveFiltersRef.current;
-    const lane = slice?.swimlaneId == null ? undefined : board.swimlanes.find((s) => s.id === slice.swimlaneId);
-    setFilters({
-      ...current,
-      ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
-      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
-    }, "board");
-  }, [board.swimlanes, setFilters]);
-
   // #852 — search scope ("board" | "all"). URL-persisted via ?scope=all so the
   // selection is link-shareable; absent ⇒ default "board". Selecting "all"
   // opens the command palette (handled in FilterBar) until #191 ships a
@@ -3653,6 +3640,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setBarAnnouncement(showFilters ? "Filter bar shown." : activeFilterCount > 0 ? `Filter bar hidden. ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} still on.` : "Filter bar hidden.");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
   }, [showFilters]);
+  // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
+  // read. A swimlane becomes a "Lane name is" lane rule and a label a label filter, both visible in
+  // the Filter panel and cleared like any other; other filters the reader had stay.
+  // The control that was used unmounts with its view: focus lands on the board, never <body>.
+  const focusBoardRef = useRef(false);
+  useEffect(() => {
+    if (!focusBoardRef.current || view !== "board") return;
+    focusBoardRef.current = false;
+    document.querySelector<HTMLElement>("[data-board-scroll]")?.focus();
+  }, [view]);
+  const openBoardSlice = useCallback((slice?: BoardSlice) => {
+    focusBoardRef.current = true;
+    const current = effectiveFiltersRef.current;
+    const lane = slice?.swimlaneId == null ? undefined : board.swimlanes.find((s) => s.id === slice.swimlaneId);
+    setFilters({
+      ...current,
+      ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
+      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
+    }, "board");
+  }, [board.swimlanes, setFilters]);
   // #2664 — Show all cards and Summary's Clear filter: the same clear and Undo toast, each landing focus on its own target.
   const clearCardFilters = useCallback((focusTarget: () => HTMLElement | null) => {
     // Lane rules and "hide unmatched" are lane settings, not card filters: clearing keeps them,
