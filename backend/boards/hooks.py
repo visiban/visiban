@@ -55,7 +55,7 @@ MOVEMENT_EXPORT_BACKENDS: list = []
 
 # Analytics panel extension hook (enterprise advanced analytics feature).
 # Callable signature: (board: Board, request: Request) -> dict
-# Each callable returns a dict {"id": str, "title": str, "type": "stats" | "table",
+# Each callable returns a dict {"id": str, "title": str, "type": "stats" | "table" | "series",
 # "description": str (optional), "data": {...}}. The payload shape per type is a public,
 # additive-only contract: see docs/api/boards.md "Extension panel payload". A panel with
 # no "type" (or an unknown one) is returned by the API but not rendered by the web UI.
