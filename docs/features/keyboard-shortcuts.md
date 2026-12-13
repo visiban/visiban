@@ -251,24 +251,25 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
 
-1. A focused notification.
-2. The command palette.
-3. A card's actions menu and the custom color popover.
-4. A confirmation, search or an edited off-track threshold field inside Board settings.
-5. A dialog, including its open menus.
-6. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
-7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
-8. The card, card summary or Analytics drill-down.
-9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
-10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
-11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
-12. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
-13. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.
-14. The Matrix cell panel, while focus is inside it.
-15. The navigation drawer, connection status, and the bulk-delete confirmation.
-16. The activity drawer, then the History detail panel.
-17. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
-18. Nothing open: go back.
+1. A tooltip that is showing (it is dismissed and nothing else happens).
+2. A focused notification.
+3. The command palette.
+4. A card's actions menu and the custom color popover.
+5. A confirmation, search or an edited off-track threshold field inside Board settings.
+6. A dialog, including its open menus.
+7. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
+8. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
+9. The card, card summary or Analytics drill-down.
+10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
+11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
+12. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
+13. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
+14. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.
+15. The Matrix cell panel, while focus is inside it.
+16. The navigation drawer, connection status, and the bulk-delete confirmation.
+17. The activity drawer, then the History detail panel.
+18. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+19. Nothing open: go back.
 
 ## Chords and your browser
 
