@@ -886,6 +886,7 @@ def gitlab_base() -> str:
     return normalize_gitlab_base_url(getattr(settings, "GIT_LENS_GITLAB_URL", ""))
 
 
+@sensitive_variables("value")
 def gitlab_instance_token() -> str | None:
     """The operator's ``GIT_LENS_GITLAB_TOKEN``, or None when unset (#1645)."""
     value = getattr(settings, "GIT_LENS_GITLAB_TOKEN", "") or ""
@@ -923,6 +924,7 @@ def _is_gitlab_api_url(url: str) -> bool:
     )
 
 
+@sensitive_variables("token")
 def _drop_confidential(batch, token):
     """Token mode only: drop confidential issues even if upstream ignored the filter.
 
