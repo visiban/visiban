@@ -26,9 +26,10 @@ from the old parent chain to the new one.
   today and would not be after the move, judged with the "needs reassignment"
   rule (#3033, ``boards.services.reassignment.AccessSnapshot``) on the
   predicted ancestor chains. Cards that already needed reassignment before the
-  move are not the move's doing and are left alone. The judgement is per
-  (board, assignee) pair, read with one ``DISTINCT`` query, so its cost
-  follows the number of assignees, not cards (#3080). The affected cards are
+  move are not the move's doing and are left alone. The judgment is per
+  (board, assignee) pair, read with one ``DISTINCT`` query, so its query count
+  follows the number of assignees, not cards (#3080). Scan time still grows
+  with open assigned cards until the index and nightly scenario of #3148. The affected cards are
   then counted with one aggregate and their ids read up to
   ``UNASSIGN_MAX_CARDS + 1``: above the cap "Unassign now" is refused, so no
   id past it is ever used.
