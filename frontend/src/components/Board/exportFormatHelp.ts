@@ -7,6 +7,6 @@
  * column and no deleted-card rows (docs/architecture/decisions.md#csv-deleted-card-history).
  */
 export const EXPORT_FORMAT_HELP: Record<"json" | "csv", string> = {
-  json: "Everything, including movements, activity log, assignees, and deleted-card history",
+  json: "Full history: movements, activity log, assignees, and deleted-card history",
   csv: "Card data and each card's own movement history. Deleted cards' history is not included",
 };
