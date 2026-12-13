@@ -291,7 +291,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
           )))}
 
           {/* #2592: one child-cards link for the whole dialog, so it also shows when the board is fixed or children are off. */}
-          {!parentArchived && <HelpLink topic="child-cards" variant="text" className="self-start" />}
+          {!parentArchived && <HelpLink topic="child-cards" variant="text" className="self-start text-xs" />}
 
           {!fixedHidden && !fixedBlocked && !parentArchived && (
             <div className="flex flex-col gap-1">

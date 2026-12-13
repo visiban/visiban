@@ -181,6 +181,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const tooltipLines = isAdmin ? [...columnTooltipLines(columnStats), "Click to rename"] : columnTooltipLines(columnStats);
   const statSentence = columnStatSentence(columnStats);
 
+  // The hover/focus that opened the kebab never gets its mouseleave/blur once the menu unmounts and the edit
+  // dialog opens, so the tooltip would stay painted behind it.
+  useEffect(() => {
+    if (editTab) setNameShown(false);
+  }, [editTab]);
+
   const startRenaming = () => {
     setNameShown(false); // the rename button unmounts while focused, so its onBlur never fires
     setDraft(column.name);

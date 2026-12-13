@@ -86,6 +86,8 @@ describe('AddChildDialog (#2208)', () => {
     // #2542: a static hint tells a child card from a checklist item, tied to the Title field.
     expect(screen.getByLabelText('Title')).toHaveAccessibleDescription('A child card has its own workflow on another board. For a simple to-do, use the checklist.')
     expect(screen.getByTestId('child-title-hint')).toHaveClass('text-xs', 'text-fg-muted')
+    // The link follows the text-xs "A board admin can set one" hint, so it matches that size, not base.
+    expect(screen.getByRole('link', { name: /child cards/i })).toHaveClass('text-xs')
     await choose(user, 'Delivery')
     const go = screen.getByRole('button', { name: 'Add to Delivery' })
     expect(go).toBeEnabled()
