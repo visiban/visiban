@@ -197,7 +197,7 @@ describe("NextActionPanel (#2893)", () => {
 });
 
 describe("ticking the source item follows its own rule (#3089)", () => {
-  const action = { kind: "checklist" as const, item: item(1) };
+  const action = { kind: "checklist" as const, text: "Item 1", item: item(1), index: 1, total: 1 };
 
   it.each([[true, 1], [false, 0]])("canCheck %s shows %i checkbox even with canEdit false", (allowed, count) => {
     render(<NextActionPanel action={action} typed="" canEdit={false} canCheck={() => allowed} onSave={vi.fn()} onCheckItem={vi.fn()} />);
