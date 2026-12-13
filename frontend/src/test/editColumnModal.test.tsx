@@ -112,7 +112,7 @@ describe('EditColumnModal', () => {
       />
     )
     expect(screen.getByRole('tabpanel', { name: 'Completion' })).toHaveTextContent('recalculates past cycle time, lead time, throughput and the flow chart')
-    expect(screen.getByText(/Cards moved into this column are counted as completed/)).toBeInTheDocument()
+    expect(screen.getByText(/Cards moved into this column count as completed/)).toBeInTheDocument()
   })
 
   it('includes is_done=false when saving without toggling', async () => {
