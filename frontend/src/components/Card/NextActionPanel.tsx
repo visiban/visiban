@@ -12,8 +12,8 @@ interface Props {
   /** The typed value on the card ("" = none), what the field edits. */
   typed: string;
   canEdit: boolean;
-  /** Ticking the source checklist item; its rule differs from editing the typed value (#3089). Defaults to `canEdit`. */
-  canCheck?: boolean;
+  /** Whether this viewer may tick the source checklist item; its rule differs from editing the typed value (#3089). Defaults to `canEdit`. */
+  canCheck?: (itemId: number) => boolean;
   /** Children or checklist still loading: no fallback is shown until they settle. */
   loading?: boolean;
   onSave: (value: string) => Promise<void>;
@@ -32,7 +32,7 @@ interface Props {
  * link (the public demo allows this write, so it must not become a link surface).
  * Viewers see the value or "Not set" and no controls (hidden, not disabled).
  */
-export function NextActionPanel({ action, typed, canEdit, canCheck = canEdit, loading, onSave, onCheckItem, failed = false, onRetry }: Props) {
+export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onSave, onCheckItem, failed = false, onRetry }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(typed);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +112,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck = canEdit, lo
         </>
       ) : (
         <div className="mt-1 flex items-start gap-2">
-          {action.kind === "checklist" && onCheckItem && canCheck && (
+          {action.kind === "checklist" && onCheckItem && (canCheck ? canCheck(action.item.id) : canEdit) && (
             <label className="-m-1 flex h-6 w-6 shrink-0 items-center justify-center max-sm:min-h-11 max-sm:min-w-11">
               {/* Controlled and always unchecked: a tick re-resolves the panel from
                   the checklist state, so a refused toggle never leaves it ticked. */}

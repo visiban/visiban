@@ -1588,6 +1588,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // their own cards. Move, checklist, comments, links and relations have their
   // own rules and keep `canEdit`. An unknown user or creator denies.
   const canEditContent = canEdit && (isCardOwner || canModifyOthersContentInDemo);
+  const readOnlyNoteId = `card-readonly-${card.id}`;
+  const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.
   // A UI restriction only: the demo fence would allow the archive itself.
   const canArchive = !demoMode && canEdit && (isCardOwner || canModifyOthersContentInDemo);
@@ -1940,10 +1942,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               ref={titleInputRef}
               value={localCard.title}
               readOnly={!canEditContent}
+              aria-describedby={readOnlyDescribedBy}
               onChange={(e) => setLocalCard((c) => ({ ...c, title: e.target.value }))}
               onKeyDown={handleTitleKeyDown}
               onBlur={handleTitleBlur}
-              className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 bg-transparent transition"
+              className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
             />
             {/* Breadcrumb row — swimlane and column names close the panel so the user
                 lands back on the board at that location. The move icon sits immediately
@@ -2245,7 +2248,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               {canEdit && !canEditContent && (
                 // #3089: says why the content controls below are read-only.
-                <p data-testid="card-content-readonly-note" className="text-xs text-fg-muted -mb-3">
+                <p id={readOnlyNoteId} data-testid="card-content-readonly-note" className="text-xs text-fg-muted -mb-3">
                   Only the card's creator or an admin can edit this card's details.
                 </p>
               )}
@@ -2285,7 +2288,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 })}
                 typed={localCard.next_action ?? ""}
                 canEdit={canEditContent}
-                canCheck={canEdit}
+                canCheck={(id) => canEdit && checklist.some((i) => i.id === id && canModifyChecklistItem(i))}
                 loading={loading || childrenState.loading}
                 failed={childrenState.error}
                 onRetry={childrenState.reload}
@@ -2345,7 +2348,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                             directly. On Chrome/Firefox the opacity-0 input is enough; on Safari,
                             opacity:0 inputs don't trigger the native calendar, so the container
                             onClick explicitly calls showPicker() / focus() as a fallback. */}
-                        <div className="max-sm:min-h-11 relative flex-1 cursor-pointer rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis">
+                        <div className={`max-sm:min-h-11 relative flex-1 rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
                           <div className={`max-sm:min-h-11 text-sm border rounded-lg px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${isOverdue(activeDueDate(localCard), !!board.columns.find((c) => c.id === localCard.column)?.is_done || !!localCard.archived_at) ? "bg-danger/10 border-danger/40 text-danger-on-tint" : "bg-surface-hover border-line-strong text-fg"}`}>
                             <span>{formatDateStr(localCard.due_date, userDateFormat)}</span>
                             <svg className="w-4 h-4 opacity-70 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
@@ -2363,7 +2366,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                               save({ due_date: v }).catch(() => {});
                             }}
                             onClick={() => openNativeDatePicker(dueDateRef.current)}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                           />
                         </div>
                         {canEditContent && <button type="button"
@@ -2377,9 +2380,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                       </div>
                     );
                   })() : (
-                    <div className="max-sm:min-h-11 relative cursor-pointer rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis">
+                    <div className={`max-sm:min-h-11 relative rounded-lg focus-within:ring-2 focus-within:ring-primary-emphasis ${canEditContent ? "cursor-pointer" : "opacity-60"}`}>
                       <div className="max-sm:min-h-11 text-sm bg-surface-hover border border-line-strong rounded-lg px-2.5 py-1.5 text-fg-secondary select-none flex items-center justify-between pointer-events-none">
-                        <span>{userDateFormat.toLowerCase()}</span>
+                        <span>{canEditContent ? userDateFormat.toLowerCase() : "No due date"}</span>
                         <svg className="w-4 h-4 opacity-50 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M5 1v3M11 1v3M1.5 6h13"/></svg>
                       </div>
                       <input
@@ -2396,7 +2399,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                           save({ due_date: v }).catch(() => {});
                         }}
                         onClick={() => openNativeDatePicker(dueDateEmptyRef.current)}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
                       />
                     </div>
                   )}
@@ -2480,11 +2483,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     <button
                       key={opt.value}
                       disabled={!canEditContent}
+                      aria-pressed={localCard.priority === opt.value}
+                      aria-describedby={readOnlyDescribedBy}
                       onClick={() => { setLocalCard((c) => ({ ...c, priority: opt.value })); save({ priority: opt.value }).catch(() => {}); }}
                       className={`max-sm:min-h-11 text-xs px-3 py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         localCard.priority === opt.value
                           ? "border-transparent shadow-sm"
-                          : "text-fg-tertiary border-line-strong hover:border-line-emphasis bg-transparent"
+                          : "text-fg-tertiary border-line-strong enabled:hover:border-line-emphasis bg-transparent disabled:opacity-40"
                       }`}
                       style={localCard.priority === opt.value ? { backgroundColor: opt.color, borderColor: opt.color, color: readableTextOn(opt.color) } : {}}
                     >
@@ -2507,13 +2512,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         onClick={() => toggleLabel(label)}
                         disabled={!canEditContent}
                         aria-pressed={active}
+                        aria-describedby={readOnlyDescribedBy}
                         // Active is a check mark plus a heavier weight and inset ring, not
                         // a color change alone (#2094): the tint is the same either way.
                         // The check's room (w-3 + gap-1 = 1rem) is padding when idle, split
                         // evenly so the name is centered (#2618): px-[1.125rem] is px-2.5 plus
                         // half of it. Change the three together or toggling resizes the chip.
                         className={`max-sm:min-h-11 cf-choice-badge inline-flex items-center gap-1 text-xs py-1 rounded-full border font-medium transition disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                          active ? "px-2.5 font-semibold shadow-[inset_0_0_0_1px_currentColor]" : "px-[1.125rem]"
+                          active ? "px-2.5 font-semibold shadow-[inset_0_0_0_1px_currentColor]" : "px-[1.125rem] disabled:opacity-40"
                         }`}
                         style={colorChipStyle(label.color)}
                       >
@@ -2701,7 +2707,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     }}
                     aria-label="Decrease weight"
                     disabled={!canEditContent}
-                    className="disabled:opacity-60 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className="disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-fg-tertiary max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >−</button>
                   <span className="text-sm font-semibold text-fg w-6 text-center">{localCard.weight}</span>
                   <button type="button"
@@ -2714,7 +2720,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     }}
                     aria-label="Increase weight"
                     disabled={!canEditContent}
-                    className="disabled:opacity-60 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className="disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-fg-tertiary max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >+</button>
                 </div>
                 <AutosaveIndicator

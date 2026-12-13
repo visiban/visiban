@@ -35,7 +35,7 @@ interface Props {
   refreshSignal?: number;
 }
 
-const FIELD = "w-full rounded border border-line-strong bg-surface px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 disabled:opacity-60";
+const FIELD = "w-full rounded border border-line-strong bg-surface px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 disabled:opacity-60 read-only:opacity-60";
 
 /** A plan field another person changed while this sheet was open. */
 type RemoteField = "owner" | "next" | "date";
@@ -587,7 +587,7 @@ function DimensionBlockView({
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
-              {forbidden && <p role="alert" className="text-xs text-danger-on-tint">Only the card's creator or an admin can edit this.</p>}
+              {forbidden && <p role="alert" className="text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
               {error && !errorSuperseded && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
                   <span>{error.message}</span>
