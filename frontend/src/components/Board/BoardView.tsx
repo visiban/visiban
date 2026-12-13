@@ -4614,6 +4614,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           setShowShortcuts(false);
         } : undefined}
         showLens={showLensTab}
+        canOpenSettings={isAdmin}
+        canExport={canExport}
       />
     )}
   

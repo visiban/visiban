@@ -15,6 +15,10 @@ interface Props {
    * sections are replaced by a box saying they appear on a board. The shell
    * opens this overlay off a board; BoardView opens it on one. */
   onBoard?: boolean;
+  /** The viewer may open board settings (board admin): lists ⌘, (#3100). Absent means no, so the row is hidden. */
+  canOpenSettings?: boolean;
+  /** The viewer meets the board's export threshold: lists ⌘⇧E. Absent means no, so the row is hidden. */
+  canExport?: boolean;
 }
 
 interface ShortcutRow {
@@ -30,6 +34,8 @@ interface ShortcutRow {
 interface ShortcutSection {
   heading: string;
   rows: ShortcutRow[];
+  /** A qualifier that applies to the whole section, shown under its table. */
+  note?: string;
 }
 
 // The global keys (#2473): bound by the shell on every signed-in page, so they
@@ -49,7 +55,7 @@ const globalShortcutSection = (): ShortcutSection => ({
 // is read next to the place it applies to. Imperative-tone descriptions start with
 // a verb so each row reads as a command. docs/features/keyboard-shortcuts.md carries
 // the same groups; change both together.
-function buildSections(showLens: boolean): ShortcutSection[] {
+function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boolean; canOpenSettings: boolean; canExport: boolean }): ShortcutSection[] {
   const shiftEnter = formatShortcut({ shift: true, key: "Enter" });
   const modEnter = formatShortcut({ mod: true, key: "Enter" });
   return [
@@ -69,15 +75,15 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "/", description: "Focus the search box" },
         { key: "F", description: "Toggle the filter bar" },
         { key: "E", description: "Collapse or expand everything" },
-        { key: "C", description: "Collapse the hovered swimlane" },
+        { key: "C", description: "Collapse or expand the hovered swimlane" },
         { key: "J", description: "Go to the next lane" },
         { key: "K", description: "Go to the previous lane" },
         { key: "Y", description: "Toggle the Archived tab of the Activity drawer" },
-        { key: ".", description: "Open the More board actions menu (Full history, Keyboard shortcuts)" },
-        { key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" },
+        { key: ".", description: "Open the More board actions menu (Full history, Keyboard shortcuts; on a phone also Export board and Board settings, if your role allows)" },
+        ...(canOpenSettings ? [{ key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" }] : []),
         { key: formatShortcut({ mod: true, shift: true, key: "L" }), description: "Switch card layout (compact / expanded)" },
         { key: formatShortcut({ mod: true, key: "\\" }), description: "Toggle the activity drawer" },
-        { key: formatShortcut({ mod: true, shift: true, key: "E" }), description: "Export the board" },
+        ...(canExport ? [{ key: formatShortcut({ mod: true, shift: true, key: "E" }), description: "Export the board" }] : []),
         { key: "Space + drag", description: "Pan the board" },
       ],
     },
@@ -154,6 +160,7 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: shiftEnter, description: "On a parent row, open the parent card" },
         { key: "Esc", description: "Leave the grid" },
       ],
+      note: "E, C, F, /, J and K do nothing in Children mode.",
     },
     {
       heading: "Matrix",
@@ -199,8 +206,8 @@ function buildSections(showLens: boolean): ShortcutSection[] {
 
 const headingId = (heading: string) => `shortcuts-${heading.toLowerCase().replace(/ /g, "-")}`;
 
-export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true }: Props) {
-  const sections = [globalShortcutSection(), ...(onBoard ? buildSections(showLens) : [])];
+export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false }: Props) {
+  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport }) : [])];
   const listRef = useRef<HTMLDivElement>(null);
   const { moreBelow, onScroll } = useOverflowFade(listRef, [onBoard, showLens]);
   // An overflowing list takes focus so arrows and Page Down scroll it (#1455). This effect
@@ -221,7 +228,7 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
         className="min-h-0 flex-1 overflow-y-auto scroll-pb-8 px-6 pb-6 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
       <div className="flex flex-col gap-4">
-        {sections.map(({ heading, rows }) => (
+        {sections.map(({ heading, rows, note }) => (
           <section key={heading}>
             <h3 id={headingId(heading)} className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
               {heading}
@@ -253,6 +260,7 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
                 ))}
               </tbody>
             </table>
+            {note && <p className="pt-1.5 text-xs text-fg-tertiary">{note}</p>}
           </section>
         ))}
         <p className="text-xs">

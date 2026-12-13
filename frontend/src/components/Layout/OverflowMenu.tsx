@@ -5,6 +5,7 @@ import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
+import { useTypeahead } from "../../hooks/useTypeahead";
 
 const PANEL_MIN_WIDTH = 240;
 
@@ -136,6 +137,7 @@ export default function OverflowMenu({
   };
 
   useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
+  const typeahead = useTypeahead({ wordsOnly: true });
 
   // Listeners registered by the placement hook always close via this render's setOpen.
   const setOpenRef = useRef(setOpen);
@@ -226,6 +228,21 @@ export default function OverflowMenu({
   };
 
   const handleItemKeyDown = (e: React.KeyboardEvent, i: number) => {
+    // A key an item shows as its shortcut runs that item: typeahead would otherwise keep it from the board (#3097).
+    const shortcut = e.ctrlKey || e.metaKey || e.altKey
+      ? -1
+      : items.findIndex((it) => !it.disabled && it.shortcut?.toLowerCase() === e.key.toLowerCase());
+    if (shortcut >= 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      itemRefs.current[shortcut]?.click();
+      return;
+    }
+    const hit = typeahead(e, items, i);
+    if (hit !== null) {
+      if (hit >= 0) focusItem(hit);
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       focusItem(findNextEnabled(i, 1));

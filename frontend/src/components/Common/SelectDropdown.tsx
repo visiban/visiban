@@ -5,6 +5,8 @@ import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampL
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import SelectedCheck from "./SelectedCheck";
+import { useTypeahead } from "../../hooks/useTypeahead";
+import { hasFixedContainingBlock } from "../../utils/fixedContainingBlock";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 
 export interface SelectDropdownOption<T extends string> {
@@ -60,8 +62,6 @@ interface Props<T extends string> {
 }
 
 const MIN_MENU_WIDTH = 96;
-/** Typed characters count as one search until this long passes without a key. */
-const TYPEAHEAD_RESET_MS = 700;
 
 export default function SelectDropdown<T extends string>({
   value,
@@ -90,17 +90,17 @@ export default function SelectDropdown<T extends string>({
   // Trigger rect captured at open time; the menu is a `position: fixed` portal
   // so a scrolling modal or panel ancestor can never clip it (#1480).
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; left: number; minWidth: number } | null>(null);
-  // #2725: the nearest `aria-modal` dialog around the trigger, captured at open time. The phone sheet is portaled into
-  // it, not <body>, so it is part of that dialog: a screen reader that honors `aria-modal` (WebKit, so VoiceOver)
-  // prunes everything outside the dialog holding focus, and the sheet would be pruned with the page behind.
-  const [modalHost, setModalHost] = useState<HTMLElement | null>(null);
+  // #2725 / #3073: the nearest `aria-modal` dialog around the trigger, captured at open time. The phone sheet and the
+  // anchored menu are portaled into it, not <body>, so it is part of that dialog: a screen reader that honors `aria-modal` (WebKit, so VoiceOver)
+  // prunes everything outside the dialog holding focus, and the options would be pruned with the page behind.
+  // `pinnable` is false when the dialog would become the containing block of a `position: fixed` child.
+  const [modalHost, setModalHost] = useState<{ el: HTMLElement; pinnable: boolean } | null>(null);
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
-  // Type-to-jump: the characters typed so far, and the match to land on when the
-  // first keystroke is what opened the menu (the open effect would otherwise
-  // reset the highlight to the selected option).
-  const typeaheadRef = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({ text: "", timer: null });
+  // Type-to-jump (#2051: a ~400-entry list), and the match to land on when the first keystroke is what opened the
+  // menu (the open effect would otherwise reset the highlight to the selected option).
+  const typeahead = useTypeahead();
   const pendingIndexRef = useRef<number | null>(null);
 
   const close = useCallback(() => {
@@ -118,7 +118,8 @@ export default function SelectDropdown<T extends string>({
       const left = clampLeftToVisible(rect.left, minWidth);
       setAnchor({ top: rect.top, bottom: rect.bottom, left, minWidth });
     }
-    setModalHost(triggerRef.current?.closest<HTMLElement>('[aria-modal="true"]') ?? null);
+    const host = triggerRef.current?.closest<HTMLElement>('[aria-modal="true"]');
+    setModalHost(host ? { el: host, pinnable: !hasFixedContainingBlock(host) } : null);
     setOpen(true);
   }, []);
 
@@ -130,9 +131,14 @@ export default function SelectDropdown<T extends string>({
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
   });
-  // The anchored menu stays on <body>; only the sheet joins the trigger's modal dialog (#2725). `position: fixed`
-  // still pins it to the viewport because neither host dialog has a transform, filter or contain at rest.
-  const sheetHost = modalHost ?? document.body;
+  // Both join the trigger's modal dialog (#2725, #3073). The sheet's two host dialogs have no transform, filter or
+  // contain at rest. An anchored menu can open in any dialog, so one that would re-anchor or clip `position: fixed`
+  // keeps the menu on <body>, where it is placed correctly though a screen reader honoring `aria-modal` may miss it.
+  const sheetHost = modalHost?.el ?? document.body;
+  const menuHost = modalHost?.pinnable ? modalHost.el : document.body;
+  // Raised only inside a host dialog, to clear the card sheet's z-[60] Move popover. On <body> it would paint over
+  // toasts (z-55) and the command palette (z-50).
+  const layer = (sheet ? sheetHost : menuHost) === document.body ? "z-50" : "z-[61]";
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, options.length]);
 
   useDropdownEscape(open, close, triggerRef, escapePriority);
@@ -183,29 +189,6 @@ export default function SelectDropdown<T extends string>({
     document.getElementById(`${optionIdPrefix}-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex, optionIdPrefix]);
 
-  useEffect(() => () => {
-    if (typeaheadRef.current.timer) clearTimeout(typeaheadRef.current.timer);
-  }, []);
-
-  /** Jump to the first option whose label starts with the typed text (#2051: a ~400-entry list). */
-  const typeahead = (char: string) => {
-    const state = typeaheadRef.current;
-    if (state.timer) clearTimeout(state.timer);
-    state.text += char.toLowerCase();
-    state.timer = setTimeout(() => { state.text = ""; state.timer = null; }, TYPEAHEAD_RESET_MS);
-    // One repeated character cycles through the options starting with it, like a native select.
-    const repeated = state.text.length > 1 && [...state.text].every((c) => c === state.text[0]);
-    const needle = repeated ? state.text[0] : state.text;
-    const from = repeated || state.text.length === 1 ? activeIndex + 1 : Math.max(activeIndex, 0);
-    for (let n = 0; n < options.length; n++) {
-      const i = (Math.max(from, 0) + n) % options.length;
-      if (!options[i].disabled && options[i].label.toLowerCase().startsWith(needle)) {
-        if (open) setActiveIndex(i); else { pendingIndexRef.current = i; openMenu(); }
-        return;
-      }
-    }
-  };
-
   /** The nearest enabled option from `from` (inclusive) stepping by `step`, or -1 (#2719: disabled options are skipped). */
   const enabledFrom = (from: number, step: 1 | -1) => {
     for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i].disabled) return i;
@@ -223,11 +206,12 @@ export default function SelectDropdown<T extends string>({
   const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return;
     // A printable key (a space counts only mid-word) jumps to the matching option.
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key !== " " || typeaheadRef.current.text)) {
-      e.preventDefault();
-      // Keep the letter from reaching the board's document-level shortcuts.
-      e.stopPropagation();
-      typeahead(e.key);
+    const hit = typeahead(e, options, activeIndex);
+    if (hit !== null) {
+      if (hit >= 0) {
+        if (open) setActiveIndex(hit);
+        else { pendingIndexRef.current = hit; openMenu(); }
+      }
       return;
     }
     switch (e.key) {
@@ -336,7 +320,7 @@ export default function SelectDropdown<T extends string>({
 
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
-        <div aria-hidden="true" data-testid="select-sheet-scrim" className="fixed inset-0 z-50 bg-backdrop/60" />,
+        <div aria-hidden="true" data-testid="select-sheet-scrim" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
         sheetHost,
       )}
       {open && anchor && createPortal(
@@ -351,6 +335,8 @@ export default function SelectDropdown<T extends string>({
             maxHeight: "70dvh", display: "flex", flexDirection: "column",
           } : {
             position: "fixed",
+            // A host dialog's `space-y-*` margin would shift a fixed child off its trigger (#3073).
+            margin: 0,
             top: top ?? 0,
             left: anchor.left,
             minWidth: anchor.minWidth,
@@ -362,8 +348,8 @@ export default function SelectDropdown<T extends string>({
             flexDirection: "column",
           }}
           className={sheet
-            ? "z-50 bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            : "z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1"}
+            ? `${layer} bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]`
+            : `${layer} bg-surface border border-line-strong rounded-lg shadow-lg py-1`}
         >
           <div
             id={listboxId}
@@ -444,7 +430,7 @@ export default function SelectDropdown<T extends string>({
             />
           )}
         </div>,
-        sheet ? sheetHost : document.body,
+        sheet ? sheetHost : menuHost,
       )}
     </div>
   );

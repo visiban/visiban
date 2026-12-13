@@ -179,7 +179,7 @@ describe('KeyboardShortcutsOverlay', () => {
 
   it('keeps the overflow-menu shortcut documented (#853)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.getByText('Open the More board actions menu (Full history, Keyboard shortcuts)')).toBeInTheDocument()
+    expect(screen.getByText('Open the More board actions menu (Full history, Keyboard shortcuts; on a phone also Export board and Board settings, if your role allows)')).toBeInTheDocument()
   })
 
   it('calls onClose when the close button is clicked', () => {
@@ -251,5 +251,29 @@ describe('KeyboardShortcutsOverlay docs link (#2593)', () => {
     unmount()
     render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
     expect(screen.getByRole('link', { name: /Learn more about keyboard shortcuts/ })).toBeInTheDocument()
+  })
+})
+
+describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
+  it('hides the role-gated keys when the permission inputs are absent', () => {
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    expect(screen.queryByText('Open board settings')).not.toBeInTheDocument()
+    expect(screen.queryByText('Export the board')).not.toBeInTheDocument()
+  })
+
+  it('lists each role-gated key only with its own permission', () => {
+    const { unmount } = render(<KeyboardShortcutsOverlay onClose={() => {}} canOpenSettings />)
+    expect(screen.getByText('Open board settings')).toBeInTheDocument()
+    expect(screen.queryByText('Export the board')).not.toBeInTheDocument()
+    unmount()
+    render(<KeyboardShortcutsOverlay onClose={() => {}} canExport />)
+    expect(screen.getByText('Export the board')).toBeInTheDocument()
+    expect(screen.queryByText('Open board settings')).not.toBeInTheDocument()
+  })
+
+  it('states the Children mode limitation and that C toggles', () => {
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    expect(screen.getByText('E, C, F, /, J and K do nothing in Children mode.')).toBeInTheDocument()
+    expect(screen.getByText('Collapse or expand the hovered swimlane')).toBeInTheDocument()
   })
 })

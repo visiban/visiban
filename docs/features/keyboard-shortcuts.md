@@ -86,14 +86,14 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
 | <kbd>F</kbd> | Toggle the filter bar |
 | <kbd>E</kbd> | Collapse or expand every swimlane and column |
-| <kbd>C</kbd> | Collapse the hovered swimlane |
+| <kbd>C</kbd> | Collapse or expand the hovered swimlane |
 | <kbd>J</kbd> | Go to the next lane *(1.3+)* |
 | <kbd>K</kbd> | Go to the previous lane *(1.3+)* |
 | <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer (brings back the [tabs row](board.md#the-tabs-row-tucks-away-while-you-scroll) first if it is folded away) |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](rbac/roles.md#permission-table)) |
-| <kbd>.</kbd> | Open the **⋮** (More board actions) menu: **Full history** and **Keyboard shortcuts** (brings back the folded-away tabs row first; while it is folded away the same items are in **Board ▾**) |
+| <kbd>.</kbd> | Open the **⋮** (More board actions) menu: **Full history** and **Keyboard shortcuts**, and on a phone also **Export board** and **Board settings** if your role allows (brings back the folded-away tabs row first; while it is folded away the same items are in **Board ▾**) |
 | <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
 
 - **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
@@ -195,7 +195,9 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 | <kbd>Shift+Enter</kbd> | On a parent row, open the parent card |
 | <kbd>Esc</kbd> | Leave the grid, back to the lane's collapse button |
 
-<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd> and <kbd>/</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+
+The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kbd>⌘⇧E</kbd> only if your role may export the board.
 
 ## Matrix
 
@@ -251,24 +253,25 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
 
-1. A focused notification.
-2. The command palette.
-3. A card's actions menu and the custom color popover.
-4. A confirmation, search or an edited off-track threshold field inside Board settings.
-5. A dialog, including its open menus.
-6. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
-7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
-8. The card, card summary or Analytics drill-down.
-9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
-10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
-11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
-12. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
-13. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.
-14. The Matrix cell panel, while focus is inside it.
-15. The navigation drawer, connection status, and the bulk-delete confirmation.
-16. The activity drawer, then the History detail panel.
-17. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
-18. Nothing open: go back.
+1. A tooltip that is showing (it is dismissed and nothing else happens).
+2. A focused notification.
+3. The command palette.
+4. A card's actions menu and the custom color popover.
+5. A confirmation, search or an edited off-track threshold field inside Board settings.
+6. A dialog, including its open menus.
+7. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
+8. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
+9. The card, card summary or Analytics drill-down.
+10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
+11. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
+12. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
+13. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
+14. Text being edited on the board (add card, rename, search), and the Groups page's add-subgroup row.
+15. The Matrix cell panel, while focus is inside it.
+16. The navigation drawer, connection status, and the bulk-delete confirmation.
+17. The activity drawer, then the History detail panel.
+18. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+19. Nothing open: go back.
 
 ## Chords and your browser
 
@@ -291,5 +294,7 @@ Visiban claims a chord only while its page has focus. These are known default bi
 <kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>) are the lane reorder chords, which act only while focus is on a lane's reorder handle, and Previous / Next card, which acts only inside the open card sheet and never from a text field, a menu or a dialog opened from the sheet. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
 
 ## Accessibility
+
+In a drop-down list, and in the **⋮**, account, split-button and picker menus (<span class="vb-version" title="Added in 1.3">1.3+</span> for these menus), type the first letters of an item to move to it. Press the same letter again to move to the next item that starts with it; a pause starts a new search. A picker with a search box filters as you type instead. If an item in one of these menus shows a key beside it, that key runs the item. The card context menu jumps on the first letter only, and the menus in the bulk action toolbar do not jump.
 
 Every toolbar affordance with a single-key or single-modifier shortcut carries an `aria-keyshortcuts` attribute, so screen readers announce the binding when the control gains focus. Two-modifier chords (like <kbd>⌘⇧L</kbd>) stay in this overlay and the tooltip only, because exposing every chord via ARIA would overwhelm assistive technology without adding value.
