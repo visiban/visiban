@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import EditColumnModal from '../components/Board/EditColumnModal'
+import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 
 let mockBoard: unknown = null
@@ -27,9 +27,9 @@ const column: Column = {
 const lanes = [{ id: 3, name: 'APAC', not_applicable_field_ids: [41] }] as unknown as Swimlane[]
 const defs = [{ id: 41, name: 'Technical', is_dimension: true }] as unknown as CustomFieldDefinition[]
 
-const SAVED_NOTE = 'Stage saved. Your Settings and Policy changes are not saved yet.'
-const renderModal = (over: Partial<Parameters<typeof EditColumnModal>[0]> = {}) => render(
-  <EditColumnModal boardId={9} column={column} cardCount={0} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} {...over} />,
+const SAVED_NOTE = 'Stage saved. Your other changes are not saved yet.'
+const renderModal = (over: Partial<Parameters<typeof ColumnSettingsDialog>[0]> = {}) => render(
+  <ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} {...over} />,
 )
 
 describe('EditColumnModal Stage tab (#2278)', () => {
@@ -119,7 +119,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
     fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
-    await screen.findByText('Stage saved. Your Settings and Policy changes are not saved yet.')
+    await screen.findByText('Stage saved. Your other changes are not saved yet.')
     // A second Save stage while still dirty accumulates the remap.
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     await waitFor(() => expect(saveColumnStage).toHaveBeenCalledTimes(2))

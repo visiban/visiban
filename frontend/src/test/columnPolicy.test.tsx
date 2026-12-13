@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColumnHeader from '../components/Board/ColumnHeader'
-import EditColumnModal from '../components/Board/EditColumnModal'
+import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import PolicyConfirmModal from '../components/Board/PolicyConfirmModal'
 import type { Column, ColumnPolicy } from '../types'
 import {
@@ -190,7 +190,7 @@ describe('ColumnHeader kebab "Add policy…" (#1101)', () => {
 describe('EditColumnModal Policy tab (#1101)', () => {
   const renderModal = (column: Column, initialTab?: 'settings' | 'policy') => {
     const props = { boardId: 1, column, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn(), initialTab }
-    render(<EditColumnModal {...props} />)
+    render(<ColumnSettingsDialog {...props} />)
     return props
   }
 

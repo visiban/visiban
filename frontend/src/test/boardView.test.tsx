@@ -135,7 +135,7 @@ vi.mock('../components/Board/AnalyticsView', () => ({
 let renderRealColumnModals = false
 vi.mock('../components/Board/ColumnHeader', async () => {
   const { useState } = await import('react')
-  const { default: RealEditColumnModal } = await vi.importActual<typeof import('../components/Board/EditColumnModal')>('../components/Board/EditColumnModal')
+  const { default: RealEditColumnModal } = await vi.importActual<typeof import('../components/Board/ColumnSettingsDialog')>('../components/Board/ColumnSettingsDialog')
   // The state lives in a child component: the default export reassigns a module
   // variable, which a component may not do.
   const SettingsToggle = ({ column, isIntakeColumn }: { column: { id: number; name: string; is_done?: boolean }; isIntakeColumn?: boolean }) => {
@@ -144,7 +144,7 @@ vi.mock('../components/Board/ColumnHeader', async () => {
       <>
         <button onClick={() => setEditing(true)}>{`Settings ${column.name}`}</button>
         {editing && (
-          <RealEditColumnModal boardId={1} column={column as never} cardCount={0} isIntakeColumn={isIntakeColumn} onUpdated={() => {}} onRequestDelete={() => {}} onClose={() => setEditing(false)} />
+          <RealEditColumnModal boardId={1} column={column as never} isIntakeColumn={isIntakeColumn} onUpdated={() => {}} onClose={() => setEditing(false)} />
         )}
       </>
     )

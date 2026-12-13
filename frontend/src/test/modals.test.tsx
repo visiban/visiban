@@ -7,7 +7,7 @@ import ImportBoardModal from '../components/Board/ImportBoardModal'
 import MoveBoardModal from '../components/Board/MoveBoardModal'
 import CreateGroupModal from '../components/Group/CreateGroupModal'
 import AddColumnModal from '../components/Board/AddColumnModal'
-import EditColumnModal from '../components/Board/EditColumnModal'
+import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import EditSwimlaneModal from '../components/Board/EditSwimlaneModal'
 import AddSwimlaneModal from '../components/Swimlane/AddSwimlaneModal'
 import ForceChangePasswordModal from '../components/Auth/ForceChangePasswordModal'
@@ -678,12 +678,10 @@ describe('AddColumnModal', () => {
 describe('EditColumnModal', () => {
   it('renders modal with column data', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={0}
         onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()}
         onClose={vi.fn()}
       />
     )
@@ -694,12 +692,10 @@ describe('EditColumnModal', () => {
 
   it('delete button is enabled when column has no cards', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={0}
         onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()}
         onClose={vi.fn()}
       />
     )
@@ -710,12 +706,10 @@ describe('EditColumnModal', () => {
     const onRequestDelete = vi.fn()
     const onClose = vi.fn()
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={0}
         onUpdated={vi.fn()}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -726,12 +720,10 @@ describe('EditColumnModal', () => {
 
   it('delete button is disabled and shows message when cards exist', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={3}
         onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()}
         onClose={vi.fn()}
       />
     )
@@ -741,12 +733,10 @@ describe('EditColumnModal', () => {
 
   it('shows singular card message when exactly one card exists', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={1}
         onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()}
         onClose={vi.fn()}
       />
     )
@@ -761,12 +751,10 @@ describe('EditColumnModal', () => {
     const onUpdated = vi.fn()
     const onClose = vi.fn()
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={fakeColumn}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={vi.fn()}
         onClose={onClose}
       />
     )

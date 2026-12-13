@@ -61,7 +61,7 @@ export default function ColumnStalenessField({ idPrefix, days, never, onDaysChan
       )}
       <p id={hintId} className="text-xs text-fg-muted">
         {isDone
-          ? "Cards in a done column are never flagged stale on the board. This setting applies if the column stops counting as completed."
+          ? "A done column keeps the board default, and its cards are left out of the stale digest, board health and Needs attention. This setting applies if the column stops counting as completed."
           : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it. Empty uses the board default."}
       </p>
       {liveHint && <p id={liveId} data-testid="column-staleness-live-hint" className="text-xs text-fg-secondary">{liveHint}</p>}

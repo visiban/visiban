@@ -167,6 +167,9 @@ interface Props {
   onDoneChange: (items: CriterionDraft[]) => void;
   onModeChange: (mode: ColumnPolicyMode) => void;
   nextKey: () => number;
+  /** Column settings (#3115) splits the policy: "entry" is the Entering section's Guidance (entry criteria and the
+   *  show-or-confirm choice), "done" is the Completion section's Definition of done. Default: both. */
+  show?: "all" | "entry" | "done";
 }
 
 const MODE_OPTIONS: { value: ColumnPolicyMode; label: string; description: string }[] = [
@@ -182,24 +185,24 @@ const MODE_OPTIONS: { value: ColumnPolicyMode; label: string; description: strin
   },
 ];
 
-/** The Policy tab of EditColumnModal (#1101). Controlled; the modal owns Save. */
+/** A column's policy editor (#1101), split across Column settings' sections (#3115). Controlled; the dialog owns Save. */
 export default function ColumnPolicyEditor({
-  entry, done, mode, onEntryChange, onDoneChange, onModeChange, nextKey,
+  entry, done, mode, onEntryChange, onDoneChange, onModeChange, nextKey, show = "all",
 }: Props) {
   const [announcement, setAnnouncement] = useState("");
   const radioName = useId();
   const doneHelpId = useId();
   return (
     <div className="flex flex-col gap-5">
-      <CriteriaList
+      {show !== "done" && <CriteriaList
         kind="entry"
         legend="Entry criteria"
         items={entry}
         onChange={onEntryChange}
         nextKey={nextKey}
         onAnnounce={setAnnouncement}
-      />
-      <div className="flex flex-col gap-1.5">
+      />}
+      {show !== "entry" && <div className="flex flex-col gap-1.5">
         <CriteriaList
           kind="done"
           legend="Definition of done"
@@ -212,8 +215,8 @@ export default function ColumnPolicyEditor({
         <p id={doneHelpId} className="text-xs text-fg-tertiary">
           Definition of done shows as a read-only list in card detail. It never blocks moving out.
         </p>
-      </div>
-      <fieldset>
+      </div>}
+      {show !== "done" && <fieldset>
         <legend className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-2">When a card enters</legend>
         <div className="flex flex-col gap-2">
           {MODE_OPTIONS.map(({ value, label, description }) => (
@@ -236,7 +239,7 @@ export default function ColumnPolicyEditor({
             </label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
     </div>
   );

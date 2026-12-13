@@ -10,8 +10,7 @@ import LaneTeamAssignee from "./LaneTeamAssignee";
 import { laneCaption, laneDefaultAssignee } from "../../utils/swimlaneDefaultTeam";
 import { limitBlockedMessage } from "./moveBlockedMessages";
 import EditSwimlaneModal from "./EditSwimlaneModal";
-import ColumnDetailsModal from "./ColumnDetailsModal";
-import EditColumnModal from "./EditColumnModal";
+import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettingsDialog";
 import ActiveMark from "../Common/ActiveMark";
 import type { BoardColor } from "../../utils/boardColors";
 import type { LimitFlags } from "../../utils/placementLimits";
@@ -217,7 +216,7 @@ export default function PhoneBoard({
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
-  onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
+  onCardAdded, onColumnUpdated, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
@@ -240,8 +239,8 @@ export default function PhoneBoard({
   const cancelAdd = () => { setAddingLane(null); setAddError(null); setUnassignedLane(null); };
   useInlineEditEscape(() => !!addInputRef.current && document.activeElement === addInputRef.current, cancelAdd);
   const [editingLane, setEditingLane] = useState<number | null>(null);
-  // Which tab EditColumnModal opens on, or null when closed; "policy" comes from the policy popover's Edit.
-  const [editTab, setEditTab] = useState<"settings" | "policy" | "stage" | null>(null);
+  // Which section Column settings opens on, or null when closed (#3115); the policy popover's Edit opens Entering.
+  const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
   const [policyRect, setPolicyRect] = useState<DOMRect | null>(null);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
@@ -505,7 +504,7 @@ export default function PhoneBoard({
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
               boardDays={staleness_threshold_days}
               isAdmin={isAdmin}
-              onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
+              onChangeColumn={isAdmin ? () => setEditTab("limits") : undefined}
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={count}
@@ -548,16 +547,16 @@ export default function PhoneBoard({
           )}
       </div>
       {isAdmin && columnActionsOpen && (
-        // Column actions: Edit column, and a direct way to Stage settings (#2368), the Edit column modal's Stage tab.
+        // Column actions: Column settings, and a direct way to its Stage section (#2368, #3115).
         <div id={`${uid}-column-actions`} className="flex flex-wrap gap-2" data-testid="phone-column-actions-menu">
           <button
             type="button"
             data-testid="phone-column-actions"
-            aria-label={`Edit column ${column.name}`}
-            onClick={() => setEditTab("settings")}
+            aria-label={`Column settings for ${column.name}`}
+            onClick={() => setEditTab("general")}
             className={ACTION_BTN}
           >
-            Edit column
+            Column settings
           </button>
           <button
             type="button"
@@ -859,27 +858,26 @@ export default function PhoneBoard({
           triggerRef={policyTriggerRef}
           onDismiss={closePolicy}
           // Focus moves to the Policy button first so the modal's focus trap restores to it (ColumnHeader).
-          onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("policy"); } : undefined}
+          onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("entering"); } : undefined}
         />
       )}
       {!isAdmin && detailsOpen && (
-        <ColumnDetailsModal column={column} boardDays={staleness_threshold_days} onClose={() => setDetailsOpen(false)} />
+        // #3115: the member's read-only Column settings (replaces ColumnDetailsModal).
+        <ColumnSettingsDialog readOnly boardId={boardId} column={column} boardStaleDays={staleness_threshold_days} onUpdated={() => {}} onClose={() => setDetailsOpen(false)} />
       )}
-      {isAdmin && editTab && onColumnUpdated && onRequestDeleteColumn && (
-        <EditColumnModal
+      {isAdmin && editTab && onColumnUpdated && (
+        <ColumnSettingsDialog
           boardStaleDays={staleness_threshold_days}
           boardId={boardId}
           column={column}
-          cardCount={count}
           boardColors={boardColors}
           isIntakeColumn={column.id === intakeColumnId}
           // Hidden lanes included: Save stage replaces every lane exception it sends (#2278).
           swimlanes={allSwimlanes}
           customFieldDefinitions={customFieldDefinitions}
           cards={columnCards}
-          initialTab={editTab === "settings" ? undefined : editTab}
+          initialSection={editTab === "general" ? undefined : editTab}
           onUpdated={(updated) => { onColumnUpdated(updated); setEditTab(null); }}
-          onRequestDelete={onRequestDeleteColumn}
           onClose={() => setEditTab(null)}
         />
       )}

@@ -6,6 +6,7 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { formatShortcut } from "../../utils/platform";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import {
@@ -327,15 +328,16 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // #3056: closing with an unsaved stale-threshold draft asks first (the draft survives section switches, so only Close,
   // Escape and the backdrop are guarded).
   const [stalenessDraft, setStalenessDraft] = useState(EMPTY_STALENESS_DRAFT);
-  const [confirmDiscardStaleness, setConfirmDiscardStaleness] = useState(false);
   const stalenessDirty = isStalenessDraftDirty(stalenessDraft, board.staleness_threshold_days);
-  useEffect(() => { if (!stalenessDirty) setConfirmDiscardStaleness(false); }, [stalenessDirty]);
+  // Escape 40.63 (controls-and-settings.md dirty-draft rule; its own level, below the entry-requirements prompt at
+  // 40.65 which can be open at the same time): dismisses only this prompt. The guard is shared with Column settings
+  // (#3115, useDiscardGuard).
+  const stalenessGuard = useDiscardGuard({ dirty: stalenessDirty, onDiscard: onClose, escapeLevel: 40.63 });
+  const confirmDiscardStaleness = stalenessGuard.confirming;
   // The three guards chain: webhook secret, then field set draft, then the stale-threshold draft. Each guard gets the
   // NEXT link as its continuation (never the raw `onClose`), so confirming one prompt cannot skip a later one.
-  const closeAfterGuards = useCallback(() => {
-    if (stalenessDirty) { setConfirmDiscardStaleness(true); return; }
-    onClose();
-  }, [onClose, stalenessDirty]);
+  const requestStalenessClose = stalenessGuard.request;
+  const closeAfterGuards = useCallback(() => { requestStalenessClose(); }, [requestStalenessClose]);
   const closeAfterWebhookGuard = useCallback(() => {
     if (fieldSetGuardRef.current?.(closeAfterGuards)) return;
     closeAfterGuards();
@@ -346,21 +348,14 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   }, [closeAfterWebhookGuard]);
   // #1367: Cancel and Escape return focus to what opened the prompt. Close, Escape and the backdrop all end on the
   // modal's Close button (Back to board on a phone sheet); the Rules & limits tab is only the fallback, never <body>.
-  const staleCloseTrigger = useConfirmFocusReturn<string>(confirmDiscardStaleness && stalenessDirty ? "staleness-close" : null);
+  const staleCloseTrigger = useConfirmFocusReturn<string>(confirmDiscardStaleness ? "staleness-close" : null);
   useEffect(() => {
     if (!confirmDiscardStaleness) return;
     const opener = document.querySelector<HTMLElement>('[aria-labelledby="board-settings-title"] button[aria-label="Close"], [aria-labelledby="board-settings-title"] button[aria-label="Back to board"]')
       ?? document.getElementById("board-settings-tab-rules");
     staleCloseTrigger("staleness-close")(opener);
   }, [confirmDiscardStaleness, staleCloseTrigger]);
-  const cancelStalenessDiscard = useCallback(() => setConfirmDiscardStaleness(false), []);
-  // Escape 40.63 (controls-and-settings.md dirty-draft rule; its own level, below the entry-requirements prompt at
-  // 40.65 which can be open at the same time): dismisses only this prompt, above ModalWrapper's 40, so Escape cancels
-  // the prompt instead of calling onClose; false when it is not showing.
-  useEscapeStack(() => {
-    if (!confirmDiscardStaleness || !stalenessDirty) return false;
-    cancelStalenessDiscard();
-  }, 40.63);
+  const cancelStalenessDiscard = stalenessGuard.cancel;
   const selectTab = (next: Tab, afterSwitch?: () => void) => {
     if (next === tab) {
       afterSwitch?.();
@@ -1358,7 +1353,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         {/* Grouped sidebar (#2436): a vertical tablist that switches panels in place.
             #2404: at max-sm every control in the modal is lifted to 44px by the panel container rule
             (ModalWrapper), so a new control here needs no lift of its own. */}
-        {confirmDiscardStaleness && stalenessDirty && (
+        {confirmDiscardStaleness && (
           <div className="px-4 pt-3">
             <InlineConfirm
               tone="warning"
