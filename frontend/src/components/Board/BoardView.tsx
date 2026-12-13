@@ -1850,7 +1850,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSummaryWidgetsOpen(opts ?? {});
     setShowSettings(true);
   }, []);
-  // #1923: the column ⋮ "Entry requirements…" item opens Rules & limits with that column selected.
+  // #1923, #3115: Column settings › Entering's "Edit in Board settings › Rules" link opens Rules & limits with that column selected.
   const [settingsEntryColumnId, setSettingsEntryColumnId] = useState<number | undefined>(undefined);
   const openEntryRequirements = useCallback((columnId: number) => {
     setSettingsInitialTab("rules");
@@ -5501,6 +5501,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
               entryUnmetByCard={entryUnmetByCard}
+              onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
               cards={board.cards}

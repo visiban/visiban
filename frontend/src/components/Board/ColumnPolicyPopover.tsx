@@ -41,7 +41,7 @@ function CriteriaSection({ heading, items }: { heading: string; items: string[] 
  * A column's written policy (#1101), opened from the header's Policy button.
  *
  * Read-only for everyone; an admin gets "Edit policy" in the footer, which
- * opens EditColumnModal on its Policy tab. Placement, dismissal and the scroll
+ * opens ColumnSettingsDialog on its Entering section (#3115). Placement, dismissal and the scroll
  * region follow the anchored-popover pattern (frontend/CLAUDE.md § Modals and
  * dialogs, #1455). Escape closes it before anything else on the board.
  */

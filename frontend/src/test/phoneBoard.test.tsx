@@ -32,12 +32,17 @@ vi.mock('../components/Board/EditSwimlaneModal', () => ({
       <button onClick={() => p.onUpdated({ id: 9 })}>save-lane</button><button onClick={() => p.onDeleted(1)}>delete-lane</button><button onClick={p.onClose}>close-lane</button></div>
   ),
 }))
-vi.mock('../components/Board/EditColumnModal', () => ({
-  default: (p: { column: { name: string }; initialTab?: string; onUpdated: (c: unknown) => void; onRequestDelete: (c: unknown) => void; onClose: () => void }) => (
-    <div role="dialog" aria-label="Edit Column"><span>{p.column.name}</span><span data-testid="col-tab">{p.initialTab ?? 'settings'}</span>
-      <button onClick={() => p.onUpdated({ id: 8 })}>save-col</button><button onClick={() => p.onRequestDelete(p.column)}>delete-col</button><button onClick={p.onClose}>close-col</button></div>
-  ),
-}))
+// #3115: Column settings (was EditColumnModal). The admin form is stubbed; the member's read-only form renders for real.
+vi.mock('../components/Board/ColumnSettingsDialog', async (importOriginal) => {
+  const Real = (await importOriginal<typeof import('../components/Board/ColumnSettingsDialog')>()).default
+  return {
+    default: (p: React.ComponentProps<typeof Real>) => p.readOnly ? <Real {...p} /> : (
+      <div role="dialog" aria-label="Column settings"><span>{p.column.name}</span><span data-testid="col-tab">{p.initialSection ?? 'general'}</span>
+        <button onClick={() => p.onUpdated({ id: 8 } as Parameters<typeof p.onUpdated>[0])}>save-col</button><button onClick={p.onClose}>close-col</button>
+        {p.onOpenBoardRules && <button onClick={p.onOpenBoardRules}>rules-col</button>}</div>
+    ),
+  }
+})
 
 const col = (id: number, name: string, extra: Partial<Column> = {}) =>
   ({ id, name, position: id, color: '#6B7280', wip_limit: null, weight_limit: null, is_done: false, allow_card_creation: true, policy: null, ...extra }) as unknown as Column
@@ -286,13 +291,33 @@ describe('PhoneBoard editing controls (#2277)', () => {
     setup(cb)
     await openActions(user)
     await user.click(screen.getByTestId('phone-column-actions'))
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('general')
     await user.click(screen.getByText('save-col'))
     expect(cb.onColumnUpdated).toHaveBeenCalled()
     await user.click(screen.getByTestId('phone-column-actions'))
-    await user.click(screen.getByText('delete-col'))
-    expect(cb.onRequestDeleteColumn).toHaveBeenCalled()
     await user.click(screen.getByText('close-col'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // #3115: Column settings has no Delete; the phone column actions keep the only delete path.
+    const del = screen.getByTestId('phone-column-delete')
+    expect(del).toHaveTextContent('Delete column…')
+    expect(del.className).toContain('min-h-11')
+    await user.click(del)
+    expect(cb.onRequestDeleteColumn).toHaveBeenCalledTimes(1)
+  })
+
+  it('Column settings links to Board settings › Rules for the column when the board offers it (#3115)', async () => {
+    const user = userEvent.setup()
+    const onOpenEntryRequirements = vi.fn()
+    setup({ ...edit(), onOpenEntryRequirements })
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    await user.click(screen.getByText('rules-col'))
+    expect(onOpenEntryRequirements).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+    setup(edit())
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    expect(screen.queryByText('rules-col')).not.toBeInTheDocument()
   })
 
   it('adds a column or swimlane, and focuses or exits a lane', async () => {
@@ -380,7 +405,7 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(onSwimlaneUpdated).toHaveBeenCalled()
     await user.click(screen.getByTestId('phone-column-policy'))
     await user.click(screen.getByText('edit-policy'))
-    expect(screen.getByTestId('col-tab')).toHaveTextContent('policy')
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('entering')
   })
 
   it('opens Stage settings straight from the column actions for admins only (#2368)', async () => {
@@ -399,7 +424,7 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(screen.queryByTestId('phone-column-stage-settings')).not.toBeInTheDocument()
   })
 
-  it('offers members Column details in place of Edit column (#2913)', async () => {
+  it('offers members Column details in place of Column settings (#2913)', async () => {
     const user = userEvent.setup()
     setup({ isAdmin: false, columns: [col(1, 'Prospect')], swimlanes: lanes })
     await user.click(screen.getByRole('button', { name: 'Column details for Prospect' }))
@@ -1145,7 +1170,7 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
   })
 
-  it('Change for <column> opens the Settings tab; Show stale cards and Edit all columns call through', async () => {
+  it('Change for <column> opens Limits & aging; Show stale cards and Edit all columns call through', async () => {
     const user = userEvent.setup()
     const onShowStale = vi.fn()
     const onOpenStalenessSetting = vi.fn()
@@ -1158,7 +1183,7 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     expect(onOpenStalenessSetting).toHaveBeenCalledTimes(1)
     await user.click(screen.getByTestId('column-stale-pill'))
     await user.click(screen.getByRole('button', { name: 'Change for Prospect' }))
-    expect(screen.getByTestId('col-tab')).toHaveTextContent('settings')
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('limits')
   })
 
   it.each([

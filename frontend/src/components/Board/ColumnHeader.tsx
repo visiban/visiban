@@ -6,8 +6,8 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
 import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequirements";
 import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
-import EditColumnModal, { type EditColumnTab } from "./EditColumnModal";
-import ColumnDetailsModal from "./ColumnDetailsModal";
+import { entryRequirementsSummary } from "../../utils/columnSettings";
+import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettingsDialog";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
@@ -51,7 +51,7 @@ interface Props {
   cards: Card[];
   boardId: number;
   isAdmin: boolean;
-  /** #3025 — opens the add-column modal at `position` in the column order (this column's index to insert left, index + 1 for right). Admins only: the kebab offers "Add column left…/right…" when set. */
+  /** #3025 — opens the add-column modal at `position` in the column order (this column's index to insert left, index + 1 for right). Admins only: the kebab offers "Insert column left/right" when set. */
   onAddColumnAt?: (position: number) => void;
   /** #3025 — this column's index in `board.columns`; `onAddColumnAt` receives it (left) or it plus one (right). No default: without it the kebab offers neither item, never an insert at a guessed position. */
   columnIndex?: number;
@@ -88,7 +88,7 @@ interface Props {
   commitmentInProgress?: number;
   /** #2931 — opens Board settings › Rules & limits with "Cycle time starts at" highlighted. Admins only (`isAdmin && !demoMode`). */
   onOpenCommitmentSetting?: () => void;
-  /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Edit column and Column details. */
+  /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Column settings and Column details. */
   boardStalenessDays?: number;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
   onOpenStalenessSetting?: () => void;
@@ -97,9 +97,9 @@ interface Props {
 }
 
 export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale }: Props) {
-  // Which tab EditColumnModal opens on, or null when it is closed (#1101:
-  // "Add policy…" and the popover's "Edit policy" open the Policy tab).
-  const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
+  // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
+  // Entering, the stale pill opens Limits & aging).
+  const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
   // Policy popover anchor (#1101), null while closed.
   const [policyRect, setPolicyRect] = useState<DOMRect | null>(null);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
@@ -153,6 +153,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [customFieldDefinitions, customFieldSets],
   );
   const entryLine = useMemo(() => entryHeaderLine(column, swimlanes ?? [], entryCtx), [column, swimlanes, entryCtx]);
+  // #3115: Column settings' read-only Requirements summary, in the header's own words.
+  const requirementsSummary = entryLine ? entryRequirementsSummary(entryLine) : null;
   // BoardView passes the count it derived once from its per-card map; the
   // fallback evaluates the column's cards for a caller that does not.
   const computedEntryUnmet = useMemo(
@@ -284,26 +286,28 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [lanesKey],
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // #3115: the menu is headed by the column's color dot and name.
+  const menuHeading = (
+    <>
+      <span className="w-2.5 h-2.5 rounded-full shrink-0 color-dot" style={{ backgroundColor: column.color }} />
+      <span className="truncate">{column.name}</span>
+    </>
+  );
   const kebabItems = useMemo<OverflowItem[]>(
     () => {
+      // #3115: five admin items. The column's rules (policy, stage, entry requirements summary) are sections of the
+      // one Column settings dialog; the Policy popover's Edit policy deep-links to its Entering section.
       const adminItems: OverflowItem[] = [
       { id: "rename", label: "Rename", onSelect: startRenaming },
-      { id: "edit", label: "Edit settings…", onSelect: () => setEditTab("settings") },
-      // #1101: an admin with no policy gets a direct path to write one. With a
-      // policy, the always-visible Policy button's popover holds "Edit policy".
-      ...(hasPolicy ? [] : [{ id: "add-policy", label: "Add policy…", onSelect: () => setEditTab("policy") }]),
-      // #2278 spec § Stage settings: opens from the column menu.
-      { id: "stage", label: "Stage settings…", onSelect: () => setEditTab("stage") },
-      // #1923: one editor, in Board settings (no EditColumnModal tab).
-      ...(onOpenEntryRequirements ? [{ id: "entry-requirements", label: "Entry requirements…", onSelect: () => onOpenEntryRequirements(column.id) }] : []),
+      { id: "settings", label: "Column settings…", onSelect: () => setEditTab("general") },
       // #3025: a keyboard path to insert a column next to this one (the hover separators are mouse-only).
       ...(onAddColumnAt && columnIndex !== undefined ? [
-        { id: "add-column-left", label: "Add column left…", separatorBefore: true, onSelect: () => onAddColumnAt(columnIndex) },
-        { id: "add-column-right", label: "Add column right…", onSelect: () => onAddColumnAt(columnIndex + 1) },
+        { id: "add-column-left", label: "Insert column left", separatorBefore: true, onSelect: () => onAddColumnAt(columnIndex) },
+        { id: "add-column-right", label: "Insert column right", onSelect: () => onAddColumnAt(columnIndex + 1) },
       ] : []),
       {
         id: "delete",
-        label: "Delete column",
+        label: "Delete column…",
         danger: true,
         separatorBefore: true,
         onSelect: () => onRequestDelete(column),
@@ -330,7 +334,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       return [...head, { ...first, separatorBefore: true }, ...rest];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
-    [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements, onAddColumnAt, columnIndex, coarse, isAdmin],
+    [column.id, column.name, onRequestDelete, hasPolicy, onAddColumnAt, columnIndex, coarse, isAdmin],
   );
 
   // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
@@ -476,7 +480,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
         className="relative min-w-0 box-border [container-type:inline-size] px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition flex flex-col justify-center"
         data-no-pan
-        onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
+        onDoubleClick={isAdmin ? () => setEditTab("general") : undefined}
       >
         {/* Line 1 (#2926): collapse toggle, color dot, name, stats, policy, add card, kebab. Hovering it, or
             focusing the name, shows the tooltip with everything the line abbreviates. */}
@@ -501,6 +505,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <OverflowMenu
                 items={kebabItems}
                 ariaLabel={`Actions for column "${column.name}"`}
+                heading={menuHeading}
                 triggerTestId="column-actions"
                 triggerDescribedBy={hasPolicy ? policyDescId : undefined}
                 triggerClassName="w-11 h-11 flex items-center justify-center gap-0.5 rounded text-fg-secondary hover:text-fg aria-expanded:text-info-on-tint aria-expanded:bg-info/10 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
@@ -602,7 +607,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {!coarse && (
             <div className="relative w-0 h-full shrink-0">
               <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
-                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
+                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} heading={menuHeading} />
               </div>
             </div>
           )}
@@ -613,7 +618,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
               boardDays={boardStalenessDays}
               isAdmin={isAdmin}
-              onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
+              onChangeColumn={isAdmin ? () => setEditTab("limits") : undefined}
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={cardCount}
@@ -799,29 +804,38 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           // The popover unmounts as the modal opens, so focus moves to the
           // Policy button first: the modal's focus trap restores to its opener
           // on close, and a removed opener would leave focus on the body.
-          onEdit={isAdmin ? () => { policyAnchorRef.current?.focus(); setEditTab("policy"); } : undefined}
+          onEdit={isAdmin ? () => { policyAnchorRef.current?.focus(); setEditTab("entering"); } : undefined}
         />
       )}
 
       {commitmentPopover}
 
       {!isAdmin && detailsOpen && (
-        <ColumnDetailsModal column={column} boardDays={boardStalenessDays} onClose={() => setDetailsOpen(false)} />
+        // #3115: the member's read-only form of Column settings (replaces ColumnDetailsModal).
+        <ColumnSettingsDialog
+          readOnly
+          boardId={boardId}
+          column={column}
+          boardStaleDays={boardStalenessDays}
+          requirementsSummary={requirementsSummary}
+          onUpdated={() => {}}
+          onClose={() => setDetailsOpen(false)}
+        />
       )}
       {isAdmin && editTab && (
-        <EditColumnModal
+        <ColumnSettingsDialog
           boardStaleDays={boardStalenessDays}
           boardId={boardId}
           column={column}
-          cardCount={cardCount}
-          initialTab={editTab}
+          initialSection={editTab}
           boardColors={boardColors}
           isIntakeColumn={isIntakeColumn}
           swimlanes={swimlanes}
           customFieldDefinitions={customFieldDefinitions}
           cards={cards}
+          requirementsSummary={requirementsSummary}
+          onOpenBoardRules={onOpenEntryRequirements ? () => onOpenEntryRequirements(column.id) : undefined}
           onUpdated={(col) => { onColumnUpdated(col); setEditTab(null); }}
-          onRequestDelete={onRequestDelete}
           onClose={() => setEditTab(null)}
         />
       )}
