@@ -1355,7 +1355,8 @@ TEAM_BOARD = {
     },
     "blocks": [
         ("Responsive board layout for tablet breakpoints", "jordan", "Needs access that has not been granted yet.", None),
-        ("Test data factory for seed board generation", "maya", "Blocked on a vendor reply.", "Vendor replied with what we needed."),
+        # External (#3020): the wait was on a vendor, so the gallery carries a block_category_changed row.
+        ("Test data factory for seed board generation", "maya", "Blocked on a vendor reply.", "Vendor replied with what we needed.", "external"),
         ("Release notes template for minor and major versions", "admin", "Waiting on a decision from the stakeholder.", "Decision made; work resumed."),
     ],
     "overrides": [

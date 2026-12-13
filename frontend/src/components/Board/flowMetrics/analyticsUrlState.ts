@@ -15,6 +15,8 @@ export const ANALYTICS_PARAM = {
   swimlane: "a_swimlane",
   label: "a_label",
   parent: "a_parent",
+  /** #3020: "1" leaves External blocks out of the blocked figures. */
+  excludeExternal: "a_ext",
   by: "a_by",
   tab: "a_tab",
   group: "a_group",
@@ -69,6 +71,8 @@ export function parseAnalyticsFilters(params: URLSearchParams): FlowFilters {
     swimlaneId: parseId(params.get(ANALYTICS_PARAM.swimlane)),
     labelId: parseId(params.get(ANALYTICS_PARAM.label)),
     ...(parentId !== null && { parentId }),
+    // #3020: named only when on, like the parent, so the default shape is unchanged.
+    ...(params.get(ANALYTICS_PARAM.excludeExternal) === "1" && { excludeExternalBlocks: true }),
   };
 }
 
@@ -83,6 +87,8 @@ export function writeAnalyticsFilters(next: URLSearchParams, filters: FlowFilter
   // #2754: absent (a caller that never names it) clears it like null.
   if (filters.parentId == null) next.delete(ANALYTICS_PARAM.parent);
   else next.set(ANALYTICS_PARAM.parent, String(filters.parentId));
+  if (filters.excludeExternalBlocks) next.set(ANALYTICS_PARAM.excludeExternal, "1");
+  else next.delete(ANALYTICS_PARAM.excludeExternal);
 }
 
 export function parseAnalyticsTab(params: URLSearchParams): AnalyticsTab {

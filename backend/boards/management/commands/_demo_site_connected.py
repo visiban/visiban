@@ -34,6 +34,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from boards.models import (
+    BlockCategory,
     Board,
     Card,
     CardActivity,
@@ -370,8 +371,13 @@ def _link_boards(seeded, users, acts):
             CardParentLink.objects.filter(pk=link.pk).update(planned_released_at=min(released_at, acts.latest))
 
 
-def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None):
-    """A manual block (#1149), open when ``resolution`` is None: row, card mirror and activity."""
+def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None, category=None):
+    """A manual block (#1149), open when ``resolution`` is None: row, card mirror and activity.
+
+    ``category`` (#3020) is the block's Internal/External category; a block
+    opened with one records it as a ``block_category_changed`` row from "" at
+    the block's own time, as ``block_card`` does.
+    """
     ET = CardActivity.EventType
     blocked_at = _at(card, start_frac)
     unblocked_at = _at(card, end_frac) if resolution is not None else None
@@ -379,8 +385,11 @@ def _block(acts, card, actor, reason, start_frac, resolution=None, end_frac=None
         card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title, blocked_at=blocked_at,
         blocked_by=actor, reason=reason, unblocked_at=unblocked_at, unblocked_by=actor if resolution is not None else None,
         resolution=resolution or "", column=card.column, column_name=card.column.name, column_uid=card.column.uid,
+        category=category,
     )
     acts.add(card, ET.BLOCKED, blocked_at, actor, "", reason)
+    if category is not None:
+        acts.add(card, ET.BLOCK_CATEGORY_CHANGED, blocked_at, actor, "", category)
     if resolution is None:
         Card.objects.filter(pk=card.pk).update(blocked_at=blocked_at, blocked_reason=reason)
     else:
@@ -530,8 +539,12 @@ def _seed_vocabulary(seeded, users, acts, anchor):
 
     # Blocked and unblocked (#1149): one open block, which also turns a child
     # into a "blocked" child in Children mode, and two that were cleared.
-    _block(acts, overlay["Contract renewal at risk"], maya, "Customer legal has not returned the redlines.", 0.8)
-    _block(acts, impl["Migrate legacy notebooks"], jordan, "Waiting for the customer to confirm the data-sharing terms.", 0.7)
+    # Both open ones wait on the customer, so they are External (#3020) and
+    # "Exclude external blocks" in analytics has something to leave out.
+    _block(acts, overlay["Contract renewal at risk"], maya, "Customer legal has not returned the redlines.", 0.8,
+           category=BlockCategory.EXTERNAL)
+    _block(acts, impl["Migrate legacy notebooks"], jordan, "Waiting for the customer to confirm the data-sharing terms.", 0.7,
+           category=BlockCategory.EXTERNAL)
     _block(acts, overlay["Claims automation proof of concept"], jordan, "Sandbox access not yet granted.", 0.4,
            resolution="Access granted; testing resumed.", end_frac=0.6)
     _block(acts, software["Fix pagination cursors on Safari"], maya, "Cannot reproduce without a Safari device.", 0.3,
@@ -624,19 +637,22 @@ def add_card_states(spec, cards, users, anchor):
     with its activity, so the card and its history agree. A card, field, item
     or user the spec names wrongly raises at seed time.
 
-        blocks           [(card, actor, reason, resolution)]; an open block when
-                         resolution is None, else a closed one
+        blocks           [(card, actor, reason, resolution[, category])]; an open
+                         block when resolution is None, else a closed one;
+                         category (#3020) is "internal" or "external", absent
+                         for uncategorized
         overrides        [(card, actor, (kind, ...), reason)]
         next_actions     {card: (text, actor)}
         checklist_plans  {card: (item_text, assignee, due_days_from_anchor)}
     """
     ET = CardActivity.EventType
     acts = _Activities()
-    for title, actor, reason, resolution in spec.get("blocks", ()):
+    for title, actor, reason, resolution, *category in spec.get("blocks", ()):
+        category = category[0] if category else None
         if resolution is None:
-            _block(acts, cards[title], users[actor], reason, 0.9)
+            _block(acts, cards[title], users[actor], reason, 0.9, category=category)
         else:
-            _block(acts, cards[title], users[actor], reason, 0.45, resolution, 0.6)
+            _block(acts, cards[title], users[actor], reason, 0.45, resolution, 0.6, category=category)
     for title, actor, kinds, reason in spec.get("overrides", ()):
         _override(acts, cards[title], users[actor], kinds, reason)
     for title, (text, actor) in spec.get("next_actions", {}).items():

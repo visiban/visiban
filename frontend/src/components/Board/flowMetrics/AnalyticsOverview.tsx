@@ -231,7 +231,8 @@ export default function AnalyticsOverview({
   const shownFilters = fetchedFilters ?? filters;
   // The filter bar can name a selection (or a breakdown) the kept numbers were never computed for.
   const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId
-    || (shown.parentId ?? null) !== (filters.parentId ?? null);
+    || (shown.parentId ?? null) !== (filters.parentId ?? null)
+    || (shown.excludeExternalBlocks === true) !== (filters.excludeExternalBlocks === true);
   const unapplied = differs(shownFilters) || JSON.stringify(overview.fetchedGrouping) !== JSON.stringify(grouping);
   // Board-wide WIP-limit wording follows the same fetched filters: the dimmed data on screen was not narrowed by the live selection.
   // The empty block's chips are built from the filters on screen. Apply only what a chip changed, so
@@ -243,13 +244,18 @@ export default function AnalyticsOverview({
       swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
       labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
       ...(parentId != null && { parentId }),
+      // A chip never changes how blocks are counted (#3020): keep the live option.
+      ...(filters.excludeExternalBlocks && { excludeExternalBlocks: true }),
     });
   };
   // "Cycle time by <term>" (#2754): a parent's name narrows the Overview to its children.
   const selectParent = useCallback((parentId: number) => {
     headingRef?.current?.focus();
-    onFiltersChange({ days: filters.days, swimlaneId: filters.swimlaneId, labelId: filters.labelId, parentId });
-  }, [filters.days, filters.swimlaneId, filters.labelId, onFiltersChange, headingRef]);
+    onFiltersChange({
+      days: filters.days, swimlaneId: filters.swimlaneId, labelId: filters.labelId, parentId,
+      ...(filters.excludeExternalBlocks && { excludeExternalBlocks: true }),
+    });
+  }, [filters.days, filters.swimlaneId, filters.labelId, filters.excludeExternalBlocks, onFiltersChange, headingRef]);
   // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
@@ -325,10 +331,11 @@ export default function AnalyticsOverview({
   const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
     && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
     && heatmapFilters.labelId === shownFilters.labelId
-    && (heatmapFilters.parentId ?? null) === (shownFilters.parentId ?? null) && heatmap.fetchedTimeZone === timeZone ? analytics : null;
+    && (heatmapFilters.parentId ?? null) === (shownFilters.parentId ?? null)
+    && (heatmapFilters.excludeExternalBlocks === true) === (shownFilters.excludeExternalBlocks === true) && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
-  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${timeZone}`;
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${shownFilters.excludeExternalBlocks === true}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${filters.excludeExternalBlocks === true}|${timeZone}`;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -358,7 +365,10 @@ export default function AnalyticsOverview({
     try {
       // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
       const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
-        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null },
+        boardId, shownFilters.days, undefined, {
+          swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null,
+          excludeExternalBlocks: shownFilters.excludeExternalBlocks === true,
+        },
         undefined, { signal: controller.signal },
       ), cancelableWait, controller.signal) as AnalyticsData | null;
       if (controller.signal.aborted) return;
@@ -550,7 +560,7 @@ export default function AnalyticsOverview({
           <AnalyticsQuestion id="why" title="Why is it stuck?" hint="Block reasons, and the cards that need attention now.">
             <ChartRow>
               <RegionSlot busy={busy}>
-                <BlockedSection blocked={results?.blocked} days={shownDays} />
+                <BlockedSection blocked={results?.blocked} days={shownDays} excludeExternalBlocks={shownFilters.excludeExternalBlocks === true} />
               </RegionSlot>
               <RegionSlot busy={busy}>
                 <AttentionSection attention={results?.attention} swimlanes={swimlanes} columns={columns} onOpenCard={onOpenCard} />

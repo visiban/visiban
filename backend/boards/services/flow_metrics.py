@@ -34,7 +34,7 @@ from django.utils import timezone
 
 from . import analytics_admission
 from ..models import (
-    Card, CardBlock, CardGateTransition, CardMovement, CardRelation, Column, SubColumn,
+    BlockCategory, Card, CardBlock, CardGateTransition, CardMovement, CardRelation, Column, SubColumn,
     SwimlaneCustomFieldValue,
 )
 
@@ -851,6 +851,13 @@ class BoardFlow:
     # One visible parent's children only (#2754); validated by the caller against
     # ``flow_grouping.visible_parents``, never a raw request value.
     parent_id: int | None = None
+    # #3020: leave blocks categorized External out of every blocked figure
+    # (blocked time, reasons, blocked share, WIP age's blocked days) and out of
+    # Needs attention's "blocked" reason. Elapsed age and cycle time never read
+    # blocks, so they do not move. Set from the request's
+    # ``exclude_external_blocks`` before any section runs; False is the
+    # behavior every board had before categories existed.
+    exclude_external_blocks: bool = False
     # Column uids at or past the board's commitment point, or None when the
     # board has none and the ADR's default cycle start applies (#2050).
     committed_uids: set | None = None
@@ -2709,6 +2716,48 @@ def _outside_done(begin, end, stretches):
     return pieces
 
 
+def _without_external(flow, rows):
+    """``rows`` (a ``CardBlock`` queryset) less External blocks when the flow asks for it (#3020).
+
+    Null (uncategorized) and Internal blocks always stay: only a block someone
+    marked External is left out, so a board nobody categorized reads the same
+    with the option on or off. ``category`` is NULL on most rows, and SQL's
+    ``<>`` drops NULLs, so the exclusion is spelled as "is External" negated.
+    """
+    if not flow.exclude_external_blocks:
+        return rows
+    return rows.exclude(category=BlockCategory.EXTERNAL)
+
+
+def _external_only_blocked(flow, card_ids):
+    """Of ``card_ids`` (blocked now), the ones blocked only by an External manual block (#3020).
+
+    Needs attention drops its "blocked" reason for these when the flow leaves
+    External blocks out. A card that a live same-board relation also blocks
+    (#449) keeps the reason: that block is not categorized and is not the
+    External one. Two queries, read only when the option is on and some
+    candidate is blocked.
+    """
+    if not flow.exclude_external_blocks or not card_ids:
+        return set()
+    external = set(
+        CardBlock.objects.filter(
+            card_id__in=list(card_ids), unblocked_at__isnull=True, category=BlockCategory.EXTERNAL,
+        ).values_list("card_id", flat=True)
+    )
+    if not external:
+        return set()
+    by_relation = set(
+        CardRelation.objects.filter(
+            to_card_id__in=list(external),
+            relation_type=CardRelation.Type.BLOCKS,
+            from_card__archived_at__isnull=True,
+            from_card__board_id=F("to_card__board_id"),
+        ).values_list("to_card_id", flat=True)
+    )
+    return external - by_relation
+
+
 def _block_spans(flow, flow_range):
     """``(card_id, column_id, reason, pieces)`` of each block clipped to the range; see ``_block_intervals``.
 
@@ -2724,6 +2773,7 @@ def _block_spans(flow, flow_range):
         .filter(Q(unblocked_at__isnull=True) | Q(unblocked_at__gte=start))
         .exclude(card__isnull=True, unblocked_at__isnull=True)
     )
+    rows = _without_external(flow, rows)
     if flow.swimlane_id is not None or flow.label_id is not None or flow.parent_id is not None:
         rows = rows.filter(card__in=_base_cards(flow.board, flow.swimlane_id, flow.label_id, flow.parent_id).order_by().values("id"))
     # Counted as held rows against the request's size limit, like every card-history read (#2428).
@@ -2941,7 +2991,7 @@ def _read_block_intervals_in_progress(flow, in_progress):
     oldest = min(starts.values())
     intervals: dict[int, list] = {}
     rows = (
-        CardBlock.objects.filter(board=flow.board, card_id__in=starts, blocked_at__lte=flow.now)
+        _without_external(flow, CardBlock.objects.filter(board=flow.board, card_id__in=starts, blocked_at__lte=flow.now))
         .filter(Q(unblocked_at__isnull=True) | Q(unblocked_at__gte=oldest))
         .values_list("card_id", "blocked_at", "unblocked_at")
     )
@@ -3109,6 +3159,9 @@ def needs_attention(flow, flow_range, *, stalled_days, thresholds=None):
     p85 = ct_percentiles["p85"]
     candidates = _live_wip(flow)
     blocked = blocked_card_ids(flow, candidates)
+    # #3020: an External block alone no longer lists a card as "blocked";
+    # "past_p85" and "stalled" still apply to it.
+    blocked = blocked - _external_only_blocked(flow, blocked)
     entries = []
     for card in candidates:
         # A planned child has no age, so it is never past p85 (#2755); see ``aging_start``.

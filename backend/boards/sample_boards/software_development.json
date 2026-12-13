@@ -8836,7 +8836,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -10510,7 +10511,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -11318,7 +11320,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -12245,7 +12248,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -12952,7 +12956,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -14822,7 +14827,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -15263,7 +15269,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -15694,7 +15701,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -16332,7 +16340,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -17801,7 +17810,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -21215,7 +21225,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -21395,7 +21406,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -21869,7 +21881,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -22196,7 +22209,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -22376,7 +22390,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -22556,7 +22571,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -23030,7 +23046,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -23357,7 +23374,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -23684,7 +23702,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24011,7 +24030,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24191,7 +24211,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24371,7 +24392,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24551,7 +24573,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24731,7 +24754,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -24911,7 +24935,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -25091,7 +25116,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -25271,7 +25297,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -25598,7 +25625,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -25778,7 +25806,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -25958,7 +25987,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -26432,7 +26462,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -26759,7 +26790,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -26939,7 +26971,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -27119,7 +27152,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -27299,7 +27333,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -27479,7 +27514,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -27806,7 +27842,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -27986,7 +28023,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -28166,7 +28204,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -28346,7 +28385,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -29261,7 +29301,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -29441,7 +29482,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -29621,7 +29663,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -30095,7 +30138,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -30275,7 +30319,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -30749,7 +30794,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -30929,7 +30975,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -31109,7 +31156,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -31436,7 +31484,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -31616,7 +31665,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -31796,7 +31846,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -32123,7 +32174,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -32597,7 +32649,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33071,7 +33124,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33251,7 +33305,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33431,7 +33486,8 @@
           "unblocked_by": "demo3",
           "resolution": "The dependency landed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33611,7 +33667,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33791,7 +33848,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -33971,7 +34029,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -34151,7 +34210,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -34478,7 +34538,8 @@
           "unblocked_by": "demo3",
           "resolution": "Access granted.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -35246,7 +35307,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -35426,7 +35488,8 @@
           "unblocked_by": "demo3",
           "resolution": "Decision made; work resumed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,
@@ -35753,7 +35816,8 @@
           "unblocked_by": "demo3",
           "resolution": "Vendor replied with what we needed.",
           "column": "Ready",
-          "imported_from_username": null
+          "imported_from_username": null,
+          "category": null
         }
       ],
       "gates_passed": 0,

@@ -95,4 +95,13 @@ describe('flow metrics API', () => {
       params: { days: 30, label_id: 6, group_by_field_id: 9 },
     })
   })
+
+  it('sends exclude_external_blocks only when it is on (#3020)', async () => {
+    await getFlowBlocked(1, { days: 30, swimlaneId: null, labelId: null, excludeExternalBlocks: true })
+    expect(get.mock.calls[0][1]).toMatchObject({ params: { exclude_external_blocks: true } })
+    await getFlowBlocked(1, { days: 30, swimlaneId: null, labelId: null })
+    expect((get.mock.calls[1][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('exclude_external_blocks')
+    await getFlowSwimlanes(1, { days: 30, labelId: null, excludeExternalBlocks: true })
+    expect(get.mock.calls[2][1]).toMatchObject({ params: { exclude_external_blocks: true } })
+  })
 })

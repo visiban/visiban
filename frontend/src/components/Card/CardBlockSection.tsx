@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BlockedFilledIcon } from "../Common/StatusIcons";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useToast } from "../../contexts/useToast";
-import { blockCard, getCardBlocks, unblockCard } from "../../api/cards";
-import type { Card, CardBlock } from "../../types";
+import { blockCard, getCardBlocks, setBlockCategory, unblockCard } from "../../api/cards";
+import type { BlockCategory, Card, CardBlock } from "../../types";
+import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import { blockCategoryName } from "../../utils/cardTimelineLabels";
 import { blockedElapsedMs, formatBlockedDuration } from "../../utils/blockedState";
 import { formatDateTimeUser, type UserDatePrefs } from "../../utils/date";
 
@@ -30,6 +32,15 @@ function errorCopy(err: unknown, fallback: string): string {
   }
   return typeof data.detail === "string" ? data.detail : fallback;
 }
+
+/** #3020: the category choices; "uncategorized" stands for null, which the menu cannot hold as a value. */
+type CategoryChoice = BlockCategory | "uncategorized";
+const toCategory = (choice: CategoryChoice | null): BlockCategory | null => (choice === "uncategorized" ? null : choice);
+const CATEGORY_OPTIONS: { value: CategoryChoice; label: string; description?: string }[] = [
+  { value: "uncategorized", label: "Uncategorized" },
+  { value: "internal", label: "Internal", description: "Waiting on your team or another team in your organization." },
+  { value: "external", label: "External", description: "Waiting on someone outside, such as a customer. Analytics can leave it out." },
+];
 
 export type BlockFormMode = "block" | "unblock" | null;
 
@@ -78,6 +89,8 @@ export default function CardBlockSection({
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [blocks, setBlocks] = useState<CardBlock[] | null>(null);
+  const [category, setCategory] = useState<BlockCategory | null>(null);
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
@@ -90,17 +103,22 @@ export default function CardBlockSection({
 
   // Block history, for the totals. Refetched when the block state changes
   // (ours or another session's) and when the panel's refresh signal fires.
+  // The card and block state `blocks` was last loaded for: a failed reload of the same one keeps the rows (#3020).
+  const loadedFor = useRef("");
   useEffect(() => {
     let cancelled = false;
+    const key = `${card.id}|${card.blocked_at}`;
     getCardBlocks(boardId, card.id)
-      .then((rows) => { if (!cancelled) setBlocks(rows); })
-      .catch(() => { if (!cancelled) setBlocks(null); });
+      .then((rows) => { if (!cancelled) { loadedFor.current = key; setBlocks(rows); } })
+      .catch(() => { if (!cancelled && loadedFor.current !== key) setBlocks(null); });
     return () => { cancelled = true; };
-  }, [boardId, card.id, card.blocked_at, refreshSignal]);
+    // card.version: a category change (#3020) bumps it without touching blocked_at.
+  }, [boardId, card.id, card.blocked_at, card.version, refreshSignal]);
 
   // Each open starts from an empty field and no error.
   useEffect(() => {
     setText("");
+    setCategory(null);
     setSubmitAttempted(false);
     setError(null);
     if (formMode !== null) textareaRef.current?.focus();
@@ -143,7 +161,7 @@ export default function CardBlockSection({
     const wasBlockedAt = card.blocked_at;
     try {
       if (formMode === "block") {
-        const updated = await blockCard(boardId, card.id, trimmed);
+        const updated = await blockCard(boardId, card.id, trimmed, category);
         focusBannerNext.current = true;
         onCardUpdated(updated);
         setAnnouncement(`Blocked "${card.title}"`);
@@ -170,6 +188,23 @@ export default function CardBlockSection({
   };
 
   const openBlock = blocks?.find((b) => b.unblocked_at === null) ?? null;
+
+  // #3020: change the open block's category; the server records the change.
+  const changeCategory = async (next: BlockCategory | null) => {
+    if (categoryBusy || !openBlock || (openBlock.category ?? null) === next) return;
+    setCategoryBusy(true);
+    try {
+      const updated = await setBlockCategory(boardId, card.id, next);
+      // Shown at once: the reload the new card version triggers may be slow or fail.
+      setBlocks((rows) => rows?.map((b) => (b.unblocked_at === null ? { ...b, category: next } : b)) ?? null);
+      onCardUpdated(updated);
+      setAnnouncement(`Block category: ${blockCategoryName(next)}`);
+    } catch (err) {
+      notify({ key: `block-category:${card.id}`, variant: "danger", title: errorCopy(err, "Could not change the block category. Try again.") });
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
   const now = Date.now();
   const totalMs = (blocks ?? []).reduce(
     (sum, b) => sum + (b.unblocked_at === null ? blockedElapsedMs(b.blocked_at, now) : b.duration_seconds * 1000),
@@ -215,6 +250,22 @@ export default function CardBlockSection({
       <p id={helperId} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4">
         <span className={slotIsError ? "text-danger" : "text-fg-muted"}>{slotText}</span>
       </p>
+      {formMode === "block" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-fg-secondary">Category</span>
+          <SingleSelectDropdown
+            label="Uncategorized"
+            ariaLabel="Category"
+            options={CATEGORY_OPTIONS}
+            selected={category ?? "uncategorized"}
+            active={category !== null}
+            onChange={(next) => { if (next !== null) setCategory(toCategory(next)); }}
+            escapePriority={43}
+            className="[@media(pointer:coarse)]:min-h-11"
+            portalMenu
+          />
+        </div>
+      )}
       <div className="flex items-center justify-end gap-3">
         <button
           type="button"
@@ -265,6 +316,26 @@ export default function CardBlockSection({
                 {formatDateTimeUser(card.blocked_at as string, userPrefs)}
               </p>
               {totalLine && <p className="text-xs" data-testid="card-blocked-total">{totalLine}</p>}
+              {openBlock && (
+                canBlock ? (
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <span className="text-xs">Category</span>
+                    <SingleSelectDropdown
+                      label="Uncategorized"
+                      ariaLabel="Block category"
+                      options={CATEGORY_OPTIONS}
+                      selected={openBlock.category ?? "uncategorized"}
+                      active={openBlock.category != null}
+                      onChange={(next) => { if (next !== null) void changeCategory(toCategory(next)); }}
+                      escapePriority={43}
+                      className="[@media(pointer:coarse)]:min-h-11"
+                      portalMenu
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs" data-testid="card-blocked-category">Category: {blockCategoryName(openBlock.category)}</p>
+                )
+              )}
             </div>
             {canBlock && formMode !== "unblock" && (
               <button

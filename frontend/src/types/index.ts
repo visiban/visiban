@@ -1635,7 +1635,12 @@ export interface CardBlock {
   duration_seconds: number;
   /** See `CardMovement.imported_from_username` (#1675). */
   imported_from_username: string | null;
+  /** #3020: where the block's cause sits; null is uncategorized (every block from before 1.3). */
+  category: BlockCategory | null;
 }
+
+/** #3020: a manual block's category. Only `external` can be left out of Analytics. */
+export type BlockCategory = "internal" | "external";
 
 export interface Notification {
   id: number;
@@ -1834,6 +1839,8 @@ export type CardActivityEventType =
   // `unblocked` the reason in from_value and the resolution in to_value.
   | "blocked"
   | "unblocked"
+  // #3020: from/to are "internal", "external" or "" (uncategorized).
+  | "block_category_changed"
   | "custom_field_changed"
   // Cross-board parent/child link (#1104): from/to are blank; the row never
   // names the other card, which may be on a board the reader cannot open.

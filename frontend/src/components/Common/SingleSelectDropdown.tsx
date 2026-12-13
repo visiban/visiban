@@ -356,7 +356,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             // through this primitive. Shared with every other menuitem site
             // via MENU_ITEM_FOCUS_RING (see menuItemFocusRing.ts) so it can't
             // drift a third time (#1234).
-            className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 hover:bg-surface-hover text-sm transition ${MENU_ITEM_FOCUS_RING} ${
+            className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 hover:bg-surface-hover text-sm transition ${MENU_ITEM_FOCUS_RING} ${
               selected === opt.value ? "text-info" : "text-fg-secondary"
             }`}
           >

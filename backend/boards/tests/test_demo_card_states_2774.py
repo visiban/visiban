@@ -34,7 +34,8 @@ class DemoCardStateTests(TestCase):
     def test_closed_blocks_leave_the_card_unblocked(self):
         closed = [b for b in TEAM_BOARD["blocks"] if b[3] is not None]
         self.assertTrue(closed)
-        for title, _actor, _reason, resolution in closed:
+        # A fifth element, the block's category (#3020), is optional.
+        for title, _actor, _reason, resolution, *_category in closed:
             card = Card.objects.get(board=self.board, title=title)
             self.assertIsNone(card.blocked_at, title)
             self.assertEqual(CardBlock.objects.get(card=card).resolution, resolution)
