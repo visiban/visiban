@@ -1293,7 +1293,8 @@ is tolerated for the same reason.
 Coverage: `groups/tests/test_group_access_roles_3034.py`, including
 `MembershipCreatorScanTests`. Its AST scan walks every non-test, non-migration
 backend module that mentions a membership and fails on a function not listed in
-`KNOWN_MEMBERSHIP_CREATORS` that does any of these, by name: `create`,
+`KNOWN_MEMBERSHIP_CREATORS` (keyed by qualified name, `file:Class.method`, so two
+functions of one name in a module cannot hide each other) that does any of these, by name: `create`,
 `get_or_create`, `update_or_create` or `bulk_create` on `GroupMembership` or a
 `memberships` related manager (not a board's); constructs `GroupMembership(...)`
 with a role; calls `.update(role=...)` on such a queryset; or assigns

@@ -205,16 +205,21 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         # Great inheriting from Grandchild, so neither listing changes.
         GroupMembership.objects.create(group=self.grandchild, user=self.member, role="viewer")
         frames = self._remove(self.child)
+        # No inherited row changes; Grandchild's direct row gets its refreshed
+        # inherited_role (#3034).
         self.assertEqual(
-            [(gid, e) for gid, e, _ in frames], [(self.child.pk, "member.removed")]
+            [(gid, e) for gid, e, _ in frames],
+            [(self.child.pk, "member.removed"), (self.grandchild.pk, "member.updated")],
         )
 
     def test_removing_the_farther_row_leaves_the_nearer_source_alone(self):
         # Removing Root's row: Grandchild still lists the user from Child,
         # which was already its source, so nothing changes below Child.
         frames = self._remove(self.root)
+        # Child keeps its direct row, whose inherited_role is refreshed (#3034).
         self.assertEqual(
-            [(gid, e) for gid, e, _ in frames], [(self.root.pk, "member.removed")]
+            [(gid, e) for gid, e, _ in frames],
+            [(self.root.pk, "member.removed"), (self.child.pk, "member.updated")],
         )
 
     def test_removed_row_with_an_unknown_role_sends_no_update(self):

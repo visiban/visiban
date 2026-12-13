@@ -1361,6 +1361,9 @@ class GroupViewSet(viewsets.ModelViewSet):
                             type(exc).__name__,
                         )
                     broadcast_member_removed(gid, uid, descendants, removed_role=role)
+                    # Their direct rows below lose this group as inherited_role (#3034).
+                    from .broadcast import broadcast_member_descendant_direct_rows
+                    broadcast_member_descendant_direct_rows(gid, uid)
 
                 # robust for the same reason as the eviction above: the
                 # publish runs after the removal committed.
@@ -2045,13 +2048,19 @@ class GroupViewSet(viewsets.ModelViewSet):
             def _broadcast_transfer(
                 gid=group.pk, data=group_data, aid=request.user.id, uids=(new_owner_id, request.user.id),
             ):
-                from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                from .broadcast import (
+                    broadcast_group_event,
+                    broadcast_member_descendant_direct_rows,
+                    broadcast_member_inherited_rows,
+                )
                 broadcast_group_event(gid, _group_broadcast.EVT_GROUP_UPDATED, data, actor_id=aid)
                 # The transfer makes the new owner, and keeps the previous
                 # one, an admin of this group: a role change (or none) for
                 # each, which subgroups inheriting their rows must see (#2235).
                 for uid in uids:
                     broadcast_member_inherited_rows(gid, uid, actor_id=aid)
+                    # Their direct rows below carry inherited_role (#3034).
+                    broadcast_member_descendant_direct_rows(gid, uid, actor_id=aid)
 
             transaction.on_commit(_broadcast_transfer)
 
@@ -2980,11 +2989,17 @@ class JoinGroupView(APIView):
                 joined_gid = link.group_id
 
                 def _broadcast_member_added(gid=joined_gid, data=membership_data, uid=request.user.pk):
-                    from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                    from .broadcast import (
+                        broadcast_group_event,
+                        broadcast_member_descendant_direct_rows,
+                        broadcast_member_inherited_rows,
+                    )
                     broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_ADDED, data)
                     # Subgroups now list the new member inherited from this
                     # group, unless a nearer membership already lists them (#2235).
                     broadcast_member_inherited_rows(gid, uid)
+                    # Their direct rows below carry inherited_role (#3034).
+                    broadcast_member_descendant_direct_rows(gid, uid)
 
                 transaction.on_commit(_broadcast_member_added)
 

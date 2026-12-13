@@ -380,23 +380,99 @@ class DescendantDirectRowBroadcastTests(_Tree):
         self.assertEqual(sent.call_count, 0)
 
 
+class EveryWriterRefreshesDescendantDirectRowsTests(_Tree):
+    """Each writer of an ancestor membership refreshes the user's direct rows below it (#3034).
+
+    Alice holds a direct row on Platform, below Engineering, so any change to
+    her membership on Engineering can change that row's ``inherited_role``.
+    """
+
+    def setUp(self):
+        super().setUp()
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.ADMIN)
+
+    def _team_frames(self, sent):
+        return [
+            c.args[2] for c in sent.call_args_list
+            if c.args[0] == self.team.pk and c.args[1] == "member.updated" and not c.args[2]["is_inherited"]
+        ]
+
+    def _run(self, action):
+        with mock.patch("groups.broadcast.broadcast_group_event") as sent:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                action()
+            self.assertEqual(sent.call_count, 0, "nothing is sent before commit")
+            for callback in callbacks:
+                callback()
+        return self._team_frames(sent)
+
+    def test_join(self):
+        _link, token = GroupInviteLink.generate(group=self.eng, created_by=self.owner, role=Role.MEMBER)
+        client = APIClient()
+        client.force_authenticate(self.alice)
+        frames = self._run(lambda: self.assertEqual(client.post(f"/api/v1/groups/join/{token}/").status_code, 201))
+        self.assertEqual([f["inherited_role"] for f in frames], [Role.MEMBER])
+
+    def test_registration_grant(self):
+        link, _token = GroupInviteLink.generate(group=self.eng, created_by=self.owner, role=Role.MEMBER)
+        frames = self._run(lambda: _grant_membership(link, self.alice))
+        self.assertEqual([f["inherited_role"] for f in frames], [Role.MEMBER])
+
+    def test_member_removal(self):
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.MEMBER)
+        frames = self._run(lambda: self.assertEqual(
+            self.client.delete(f"/api/v1/groups/{self.eng.pk}/members/{self.alice.pk}/").status_code, 204,
+        ))
+        # Engineering no longer holds her, so the row has nothing inherited from it.
+        self.assertEqual([f["inherited_role"] for f in frames], [None])
+
+    def test_ownership_transfer_rest(self):
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.ADMIN)
+        self.eng.owner = self.owner
+        self.eng.save()
+        GroupMembership.objects.get_or_create(group=self.eng, user=self.owner, defaults={"role": Role.ADMIN})
+        frames = self._run(lambda: self.assertEqual(
+            self.client.post(
+                f"/api/v1/groups/{self.eng.pk}/transfer-ownership/",
+                {"new_owner_id": self.alice.pk, "confirmation": self.eng.name},
+            ).status_code,
+            200,
+        ))
+        self.assertTrue(frames, "the new owner's direct row below is refreshed")
+        self.assertEqual({f["inherited_role"] for f in frames}, {Role.ADMIN})
+
+    def test_ownership_transfer_django_admin(self):
+        from django.contrib.admin.sites import AdminSite
+
+        from groups.admin import GroupAdmin
+
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.ADMIN)
+        model_admin = GroupAdmin(Group, AdminSite())
+        frames = self._run(
+            lambda: model_admin._broadcast_after_commit(
+                self.eng.pk, actor_id=self.owner.pk, member_ids=(self.alice.pk,),
+            ),
+        )
+        self.assertEqual({f["inherited_role"] for f in frames}, {Role.ADMIN})
+
+
 BACKEND = Path(__file__).resolve().parents[2]
 _CREATE_METHODS = {"create", "get_or_create", "update_or_create"}  # bulk_create is handled apart
 # Every function that creates a GroupMembership with a role. Each either writes
 # admin (never below an inherited admin) or calls
 # ``refuse_role_below_inherited_admin`` first (Rule 25).
 KNOWN_MEMBERSHIP_CREATORS = {
-    "groups/views.py:perform_create": "the creator's admin row",
-    "groups/views.py:post": "JoinGroupView: checked before get_or_create",
+    "groups/views.py:GroupViewSet.perform_create": "the creator's admin row",
+    "groups/views.py:JoinGroupView.post": "JoinGroupView: checked before get_or_create",
     "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
     "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
-    "boards/management/commands/seed_demo_data.py:_create_demo_group": "demo data on a fresh tree",
+    "boards/management/commands/seed_demo_data.py:Command._create_demo_group": "demo data on a fresh tree",
     "groups/services.py:set_member_role": "the one role writer (`.role =`): calls refuse_role_below_inherited_admin",
-    "factories.py:_add_owner_membership": "test factory: the owner's admin row",
+    "factories.py:GroupFactory._add_owner_membership": "test factory: the owner's admin row",
 }
 CHECKED = {
     "groups/services.py:set_member_role",
-    "groups/views.py:post",
+    "groups/views.py:JoinGroupView.post",
     "groups/invite_registration.py:_grant_membership",
 }
 
@@ -438,6 +514,23 @@ def _writes_role(node, imports_group_membership):
     return False
 
 
+def _qualified_functions(node, prefix=""):
+    """Yield ``(qualified_name, function_node)`` for every function, nested ones included.
+
+    Keyed ``Class.method`` / ``outer.inner`` so two functions of one name in a
+    module (a ``post`` on another view placed before ``JoinGroupView.post``)
+    cannot hide each other behind one ``file:name`` key.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            name = f"{prefix}{child.name}"
+            if not isinstance(child, ast.ClassDef):
+                yield name, child
+            yield from _qualified_functions(child, f"{name}.")
+        else:
+            yield from _qualified_functions(child, prefix)
+
+
 def _membership_creators():
     found = {}
     for path in BACKEND.rglob("*.py"):
@@ -449,12 +542,10 @@ def _membership_creators():
             continue
         has_group_membership = "GroupMembership" in text
         tree = ast.parse(text)
-        for fn in ast.walk(tree):
-            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
+        for qualname, fn in _qualified_functions(tree):
             src = ast.get_source_segment(text, fn) or ""
             if any(_writes_role(node, has_group_membership) for node in ast.walk(fn)):
-                found[f"{rel}:{fn.name}"] = src
+                found[f"{rel}:{qualname}"] = src
     return found
 
 
