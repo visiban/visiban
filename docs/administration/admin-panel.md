@@ -297,7 +297,7 @@ To stop an invite immediately, select **Revoke** on a pending invite and then **
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. Each row shows:
+Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. The **Legacy tokens** entry in the section list shows how many remain, and shows no number once there are none. Each row shows:
 
 - the owner's username (never their email address)
 - the token's name and its short prefix, the same one the owner sees in **Settings > Access tokens**

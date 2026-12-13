@@ -28,11 +28,14 @@ function confirmMessage(row: AdminLegacyToken): string {
   return `Revoke "${row.name}" (${row.prefix}) owned by ${row.owner.username}? It stops working immediately and can't be undone. Anything using it will break.`;
 }
 
-export default function LegacyTokensTab() {
+export default function LegacyTokensTab({ onCount }: { onCount?: (n: number) => void } = {}) {
   const isPhone = useIsPhoneViewport();
   const [rows, setRows] = useState<AdminLegacyToken[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
+  // The nav count (#3071) follows every total this tab learns; unknown until a load succeeds.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { if (loaded) onCount?.(total); }, [loaded, total, onCount]);
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -66,6 +69,7 @@ export default function LegacyTokensTab() {
       setRows(data.results);
       setTotal(data.count);
       setPageSize(data.page_size);
+      setLoaded(true);
     } catch {
       setError(true);
     } finally {

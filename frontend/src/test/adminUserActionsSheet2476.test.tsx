@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   clearAdminUserLockout: vi.fn(),
 }))
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getAdminUsers: (...a: unknown[]) => api.getAdminUsers(...a),
   patchAdminUser: (...a: unknown[]) => api.patchAdminUser(...a),
   deactivateAdminUser: (...a: unknown[]) => api.deactivateAdminUser(...a),

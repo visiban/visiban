@@ -8,7 +8,7 @@ import {
   clearAdminUserLockout,
   createAdminUser,
   deactivateAdminUser,
-  getAdminBoardInviteLinks,
+  getAdminBoardInviteLinks, getAdminLegacyTokens,
   getAdminInviteLinksPage,
   getAdminSettings,
   getAdminUsers,
@@ -1990,15 +1990,16 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
 export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Nav counts: Users = total, Invite links = active links, Board invites = pending. Each starts
+  // Nav counts: Users = total, Invite links = active links, Board invites = pending, Legacy tokens = remaining (#3071). Each starts
   // unknown and is filled by one load here, then kept current by the section that owns it.
-  const [counts, setCounts] = useState<{ users?: number; links?: number; boardInvites?: number }>({});
+  const [counts, setCounts] = useState<{ users?: number; links?: number; boardInvites?: number; legacyTokens?: number }>({});
   // An updater moves a known total (a create under a search); with no total yet the section's load sets it.
   const setUsersCount = useCallback((n: number | ((prev: number) => number)) => setCounts((c) => {
     const next = typeof n === "function" ? (c.users === undefined ? undefined : n(c.users)) : n;
     return c.users === next ? c : { ...c, users: next };
   }), []);
   const setBoardInvitesCount = useCallback((n: number) => setCounts((c) => ({ ...c, boardInvites: n })), []);
+  const setLegacyTokensCount = useCallback((n: number) => setCounts((c) => (c.legacyTokens === n ? c : { ...c, legacyTokens: n })), []);
   const setLinksCount = useCallback((n: number) => setCounts((c) => (c.links === n ? c : { ...c, links: n })), []);
 
   // The pre-#2476 "Settings" tab id (`?tab=settings`) is now General.
@@ -2037,8 +2038,9 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
     quiet(getAdminUsers({ offset: 0 }), (d) => setUsersCount(d.count));
     quiet(getAdminInviteLinksPage(), (d) => setLinksCount(d.links.filter((l) => l.status === "pending").length));
     quiet(getAdminBoardInviteLinks({ status: "pending", offset: 0 }), (d) => setCounts((c) => ({ ...c, boardInvites: d.count })));
+    quiet(getAdminLegacyTokens({ offset: 0 }), (d) => setLegacyTokensCount(d.count));
     return () => { live = false; };
-  }, [user.is_site_admin, setUsersCount, setLinksCount]);
+  }, [user.is_site_admin, setUsersCount, setLinksCount, setLegacyTokensCount]);
 
   if (!user.is_site_admin) return null;
 
@@ -2091,8 +2093,10 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       id: "legacy_tokens",
       label: "Legacy tokens",
       group: "People",
+      // Hidden at zero: the entry only flags tokens still to be replaced before the sunset (#3071).
+      count: counts.legacyTokens || undefined,
       keywords: ["token", "tokens", "personal access", "pat", "api", "revoke", "scopes", "rotate"],
-      render: () => <LegacyTokensTab />,
+      render: () => <LegacyTokensTab onCount={setLegacyTokensCount} />,
     },
   ];
 

@@ -33,6 +33,7 @@ vi.mock('../components/Common/Avatar', () => ({
 }))
 
 const mockGetAdminSettings = vi.fn()
+const mockGetAdminLegacyTokens = vi.fn()
 const mockPatchAdminSettings = vi.fn()
 const mockGetAdminUsers = vi.fn()
 // The Users filter pills (#2501) are a labeled group too; the confirm lookups below mean the InlineConfirm.
@@ -53,6 +54,8 @@ const mockGetAdminBoardInviteLinks = vi.fn()
 const mockRevokeAdminBoardInviteLink = vi.fn()
 
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: (...args: unknown[]) => mockGetAdminLegacyTokens(...args),
+  revokeAdminLegacyToken: vi.fn(() => Promise.resolve()),
   getAdminSettings: (...args: unknown[]) => mockGetAdminSettings(...args),
   patchAdminSettings: (...args: unknown[]) => mockPatchAdminSettings(...args),
   getAdminUsers: (...args: unknown[]) => mockGetAdminUsers(...args),
@@ -2267,5 +2270,34 @@ describe('AdminPage — Retry keeps focus on the section heading (#2575)', () =>
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument())
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 3, name: heading })).toHaveFocus()
+  })
+})
+
+describe('AdminPage — Legacy tokens nav count (#3071)', () => {
+  const token = { id: 1, prefix: 'vb_abc', name: 'ci', owner: { id: 2, username: 'alice' }, created_at: '2025-01-01T00:00:00Z', last_used_at: null, expires_at: null }
+  const page = (count: number) => ({ count, offset: 0, page_size: 50, results: count ? [token] : [] })
+  const navEntry = () => screen.getByRole('button', { name: /^Legacy tokens/ })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetAdminSettings.mockResolvedValue(fakeSettings)
+    mockGetAdminUsers.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
+  })
+
+  it('shows the remaining count and drops it after the last revoke', async () => {
+    mockGetAdminLegacyTokens.mockResolvedValue(page(1))
+    await renderAdminPageSettled(adminUser, 'general')
+    await waitFor(() => expect(navEntry()).toHaveTextContent('Legacy tokens1'))
+    fireEvent.click(navEntry())
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke token vb_abc owned by alice' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke token' }))
+    await waitFor(() => expect(navEntry().textContent).toBe('Legacy tokens'))
+  })
+
+  it('shows no count at zero', async () => {
+    mockGetAdminLegacyTokens.mockResolvedValue(page(0))
+    await renderAdminPageSettled(adminUser, 'general')
+    await waitFor(() => expect(mockGetAdminLegacyTokens).toHaveBeenCalled())
+    expect(navEntry().textContent).toBe('Legacy tokens')
   })
 })

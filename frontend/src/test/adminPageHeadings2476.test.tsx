@@ -14,6 +14,7 @@ vi.mock('../api/notifications', () => ({
   markRead: vi.fn(),
 }))
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getVersion: vi.fn().mockResolvedValue('0.3.0'),
   getAdminSettings: vi.fn().mockResolvedValue({ registration_mode: 'open', uploads_enabled: true, maintenance_mode: false, maintenance_message: '' }),
   patchAdminSettings: vi.fn(),
