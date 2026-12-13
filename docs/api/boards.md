@@ -1627,7 +1627,8 @@ A JSON import also caps its child collections (#1507). The caps sit well above a
 | `checklist` items per card | 500 |
 | `movements` per card | 2,000 |
 | `activities` per card | 5,000 |
-| Distinct usernames referenced (`assignee`, movement `moved_by`, activity `actor`, and `members` names when `import_members` is on; capitalization is ignored) | 1,000 |
+| `members` entries (only when `import_members` is on) | 1,000 |
+| Distinct usernames referenced (card and checklist item `assignee`, movement `moved_by`, activity and gate transition `actor`, block `blocked_by` and `unblocked_by`, including those in `deleted_card_history`, and `members` names when `import_members` is on; capitalization is ignored) | 1,000 |
 | Rows written by the whole import (see below) | 50,000 |
 
 The whole-import limit caps every row the import inserts. It is counted from the file before anything is written, regardless of the import options, so no import writes more than 50,000 rows. It counts 3 for the board itself (the board, your membership, and its `board.created` event); one per column, swimlane, label, and custom field definition; one per swimlane custom field value; one per `members` entry when `import_members` is on; and, for each card, 1 for the card, 1 for its MR/PR link, one per custom field value, one per comment, movement, activity, and label name, two per checklist item (the item and its "checklist item added" entry), and 2 for the "label added" and "weight changed" entries the importer may add.
@@ -1916,7 +1917,7 @@ Since 1.3 (#1903) every error body is `{"detail": "...", "code": "..."}` (the `I
 | `file_too_large` | `400` native, `413` Trello | The file is over the size limit. |
 | `unsupported_format` | `400` | Native import only: neither a `.json` nor a `.csv` file. |
 | `invalid_file` | `400` | The file cannot be read as its format: not UTF-8, not valid JSON or CSV, an empty CSV, nested too deeply, or JSON that is not an export (not an object; for Trello, no `lists` and `cards`). |
-| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, or a per-card child list (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
+| `limit_exceeded` | `400` | A count cap is exceeded: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, or a per-card child list (native); lists, cards, labels, members, actions, checklists, attachments, comments, or a per-card list (Trello). |
 | `invalid_options` | `400` | `options` (native) or `mapping` (Trello) is invalid. |
 | `invalid_name` | `400` | `name` is invalid (too long, a NUL character, or not a string). |
 | `invalid_mode` | `400` | Trello only: not exactly one of `?dry_run=true` and `?confirm=true`. |
