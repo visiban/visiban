@@ -66,6 +66,7 @@ import PhoneBoard from "./PhoneBoard";
 import { cellOrderOf } from "../../utils/phoneReorder";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CardItem from "../Card/CardItem";
+import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import { RollupLoadingContext } from "../Card/rollupLoading";
 import { parseCardDetailTab, rememberCardDetailTab, type CardDetailTab } from "../Card/cardDetailTabMemory";
 import { adjacentCardIds as computeAdjacentCardIds } from "../../utils/cardSheetAdjacency";
@@ -2390,6 +2391,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     });
   }, [notifyToast, dismissToast]);
 
+  // #3089: whose cards this user may edit in place (quick edit on the card face).
+  const canModifyOthers = canModifyOthersContentInDemo(board, currentUser?.id, demoMode);
   const isBoardModerator = board.members.some(
     (m) => currentUser != null && m.user.id === currentUser.id && m.is_moderator,
   );
@@ -5503,6 +5506,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               cards={board.cards}
               boardId={board.id}
               canEdit={canEdit}
+              canModifyOthers={canModifyOthers}
               filteredCardIds={filteredCardIds}
               collapsedSwimlaneIds={collapsedSwimlaneIds}
               showSubColumns={showSubColumns}
@@ -5729,6 +5733,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       boardId={board.id}
                       isAdmin={isAdmin}
                       canEdit={canEdit}
+                      canModifyOthers={canModifyOthers}
                       closeEditorOnEnter={closeEditorOnEnter}
                       collapsedColumnIds={collapsedColumnIds}
                       hiddenColumnIds={hiddenColumnIds}
@@ -5859,7 +5864,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>{/* end flex-row wrapper */}
 
         <DragOverlay>
-          {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
+          {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit && canEditCardContent(activeCard, currentUser?.id, canModifyOthers)} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
           {activeColumn && (
             // No width of its own: DragOverlay sizes its wrapper from the dragged header
             // cell's rect, and a saved width is a track weight, not px (#2300).

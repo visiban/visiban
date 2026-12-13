@@ -108,6 +108,11 @@ describe("CardItem attention count honors the lane rule (#2617)", () => {
     render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} />);
     expect(screen.getByTestId("card-dimension-attention")).toHaveTextContent("1 needs attention");
   });
+  it("draws a pinned chip as not applicable on the card face when the lane says so (#3092)", () => {
+    const c = full({ 1: "Pending" }, []);
+    const { container } = render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} laneNotApplicableIds={[1]} />);
+    expect(container.querySelector("li[data-dimension-state]")).toHaveAttribute("data-dimension-state", "not_applicable");
+  });
   it("dimensionsNeedingAttention skips lane-N/A ids", () => {
     const c = card({ 1: "Pending" }, [plan(1, "2000-01-01")]);
     expect(dimensionsNeedingAttention(c, [def(1, "Security")], "2026-11-28", [1])).toEqual([]);

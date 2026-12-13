@@ -1058,6 +1058,35 @@ describe('CardDetail', () => {
       expect(screen.getByRole('button', { name: 'Decrease weight' })).toBeDisabled()
     })
 
+    it("makes a colleague's labels, due date, description, fields, dimensions and PR/MR link read-only", () => {
+      const field = { field_type: 'dropdown', choices: ['Pending', 'Approved'], show_on_card: false, choice_resolutions: {} }
+      const props = memberOn(stranger, {
+        custom_field_definitions: [
+          { ...field, id: 1, uid: 'cfuid0000001', name: 'Stage', position: 0, is_dimension: false },
+          { ...field, id: 2, uid: 'cfuid0000002', name: 'Security', position: 1, is_dimension: true },
+        ] as unknown as BoardFull['custom_field_definitions'],
+      })
+      props.card = makeCard({
+        due_date: '2099-01-15',
+        custom_field_values: [{ field_definition: 1, value: 'Pending' }],
+        external_ref: { url: 'https://github.com/o/r/pull/12', provider: 'github', ref: 'o/r#12' } as Card['external_ref'],
+      })
+      render(<CardDetail {...props} currentUser={stranger} />)
+      expect(screen.getByRole('button', { name: 'Bug' })).toBeDisabled()
+      expect(screen.getByLabelText('Due date')).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Clear due date' })).toBeNull()
+      expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('readonly')
+      expect(screen.queryByTestId('description-save')).toBeNull()
+      const row = document.querySelector('[data-fact-section="field:1"]')
+      expect(row).toHaveTextContent('Pending')
+      expect(row?.querySelector('button, input, select, textarea')).toBeNull()
+      expect(screen.getByTestId('card-dimensions')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /value of Security/ })).toBeNull()
+      expect(screen.getByRole('link', { name: /o\/r#12/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit pull or merge request link' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Remove pull or merge request link' })).toBeNull()
+    })
+
     it('denies when the current user is unknown', () => {
       render(<CardDetail {...memberOn(stranger)} currentUser={null} />)
       expect(screen.getByLabelText('Card title')).toHaveAttribute('readonly')

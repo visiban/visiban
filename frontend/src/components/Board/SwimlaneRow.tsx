@@ -75,6 +75,8 @@ interface Props {
   /** #2663 — Band fields this screen shows (`useBoardViewWidthVar`). Omitted: the default two. */
   bandSlots?: number;
   canEdit: boolean;
+  /** Passed through to BoardCell (#3089). */
+  canModifyOthers?: boolean;
   closeEditorOnEnter: boolean;
   collapsedColumnIds: Set<number>;
   hiddenColumnIds?: Set<number>;
@@ -234,7 +236,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
 const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100";
 const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -983,6 +985,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 cards={grouped?.byPosition ?? NO_CARDS}
                 boardId={boardId}
                 canEdit={canEdit}
+                canModifyOthers={canModifyOthers}
                 closeEditorOnEnter={closeEditorOnEnter}
                 filteredCardIds={filteredCardIds}
                 selectedCardIds={selectedCardIds}

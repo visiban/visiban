@@ -35,7 +35,7 @@ vi.mock('../components/Board/BoardView', () => ({
 
 const board = {
   id: 1, name: 'B', current_user_role: 'member', columns: [], swimlanes: [], labels: [], memberships: [],
-  cards: [{ id: 7, custom_field_values: [] }, { id: 8, custom_field_values: [] }],
+  cards: [{ id: 7, custom_field_values: [], created_by: { id: 1 } }, { id: 8, custom_field_values: [], created_by: { id: 1 } }],
   custom_field_definitions: [], custom_field_sets: [],
 }
 

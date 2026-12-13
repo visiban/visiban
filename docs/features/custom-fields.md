@@ -109,6 +109,8 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 
 Checkbox and dropdown chips are editable without opening the card. Click a checkbox chip to toggle it; click a dropdown chip to pick a value from a popover. A dotted underline under the value marks it editable, always visible rather than only on hover.
 
+Members can change values only on cards they created; admins, the board owner and moderators can change them on any card.
+
 Edit text, number, date, URL, and multi-select fields in the card detail panel. Clicking a URL chip's hostname opens the link in a new tab without opening the card.
 
 ## Custom fields in the card detail panel

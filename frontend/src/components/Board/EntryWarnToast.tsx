@@ -11,6 +11,8 @@ interface Props {
   onDismiss: () => void;
   /** The board's field definitions, so a bound reads in its field's format (#2718). */
   fields?: UnmetFields;
+  /** False when the user may not edit this card's fields (#3089): no action. Read when the warning arrives. */
+  canFill: boolean;
   /** "Fill in" opens EntryResolveDialog's fill step (#2571); without it, the card opens. */
   onFillIn?: (warning: EntryWarning) => void;
 }
@@ -18,10 +20,10 @@ interface Props {
 /**
  * The Warn-mode notice (#1923, owner decision 2026-11-24): the move went
  * through, and the server's `entry_unmet` says what the card still lacks.
- * A non-blocking `warning` toast for 12 s with one action, "Fill in", which
+ * A non-blocking `warning` toast for 12 s with at most one action, "Fill in", which
  * opens EntryResolveDialog's fill step (#2571), or the card when the host has no dialog. Renders nothing.
  */
-export default function EntryWarnToast({ warning, onDismiss, fields, onFillIn }: Props) {
+export default function EntryWarnToast({ warning, onDismiss, fields, canFill, onFillIn }: Props) {
   const { notify, dismiss } = useToast();
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
@@ -30,6 +32,8 @@ export default function EntryWarnToast({ warning, onDismiss, fields, onFillIn }:
   // Read when a warning arrives; a board update's fresh array must not re-raise the toast.
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
+  const canFillRef = useRef(canFill);
+  canFillRef.current = canFill;
 
   useEffect(() => {
     const count = entryRequirementCount(warning.unmet.length);
@@ -40,7 +44,7 @@ export default function EntryWarnToast({ warning, onDismiss, fields, onFillIn }:
       title,
       message: entryNeedsLine(warning.unmet, fieldsRef.current),
       durationMs: 12000,
-      action: {
+      action: !canFillRef.current ? undefined : {
         label: "Fill in",
         onAction: () => {
           if (fillRef.current) fillRef.current(warning);

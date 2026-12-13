@@ -30,9 +30,9 @@ vi.mock('@dnd-kit/sortable', () => ({
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
 
 vi.mock('../components/Card/CardItem', () => ({
-  default: ({ card, onClick, compact, inDoneColumn, current, onSelect, peekSuppressed, onOpenMenu, contextTarget }: { card: Card; peekSuppressed?: boolean; onClick?: () => void; compact?: boolean; inDoneColumn?: boolean; current?: boolean; onSelect?: () => void; onOpenMenu?: unknown; contextTarget?: boolean }) => (
+  default: ({ card, onClick, compact, inDoneColumn, current, onSelect, peekSuppressed, onOpenMenu, contextTarget, onCardUpdated }: { card: Card; onCardUpdated?: unknown; peekSuppressed?: boolean; onClick?: () => void; compact?: boolean; inDoneColumn?: boolean; current?: boolean; onSelect?: () => void; onOpenMenu?: unknown; contextTarget?: boolean }) => (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- test stub: a bare clickable div standing in for the real card, never rendered to users
-    <div data-testid={`card-${card.id}`} data-card-id={card.id} data-has-menu={String(!!onOpenMenu)} data-context-target={String(!!contextTarget)} data-compact={String(compact ?? false)} data-in-done-column={String(inDoneColumn ?? false)} data-current={String(current ?? false)} data-selectable={String(!!onSelect)} data-peek-suppressed={String(peekSuppressed ?? false)} onClick={onClick}>{card.title}{onSelect && <button data-testid={`select-${card.id}`} onClick={(e) => { e.stopPropagation(); onSelect() }} />}
+    <div data-testid={`card-${card.id}`} data-quick-edit={String(!!onCardUpdated)} data-card-id={card.id} data-has-menu={String(!!onOpenMenu)} data-context-target={String(!!contextTarget)} data-compact={String(compact ?? false)} data-in-done-column={String(inDoneColumn ?? false)} data-current={String(current ?? false)} data-selectable={String(!!onSelect)} data-peek-suppressed={String(peekSuppressed ?? false)} onClick={onClick}>{card.title}{onSelect && <button data-testid={`select-${card.id}`} onClick={(e) => { e.stopPropagation(); onSelect() }} />}
     </div>
   ),
 }))
@@ -748,5 +748,25 @@ describe('BoardCell lane default team (#2211)', () => {
     render(<BoardCell {...defaultProps()} laneDefault={null} />)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add card to To Do in Customer A' }))
     expect(screen.queryByRole('group', { name: 'Assignees' })).toBeNull()
+  })
+})
+
+describe('BoardCell quick edit follows card ownership (#3089)', () => {
+  const quickEdit = (extra: { currentUserId?: number; canModifyOthers?: boolean }) => {
+    render(<BoardCell {...defaultProps()} cards={[makeCard()]} onCardUpdated={vi.fn()} {...extra} />)
+    return screen.getByTestId('card-1').getAttribute('data-quick-edit')
+  }
+
+  it("denies a colleague's card and an unknown user", () => {
+    expect(quickEdit({ currentUserId: 99 })).toBe('false')
+  })
+  it('denies when the current user is unknown', () => {
+    expect(quickEdit({})).toBe('false')
+  })
+  it('allows the creator', () => {
+    expect(quickEdit({ currentUserId: 1 })).toBe('true')
+  })
+  it('allows someone who may modify others\' content', () => {
+    expect(quickEdit({ currentUserId: 99, canModifyOthers: true })).toBe('true')
   })
 })

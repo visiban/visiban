@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, CardDensity, Column, CustomFieldDefinition, Swimlane } from "../../types";
 import CardItem from "../Card/CardItem";
+import { canEditCardContent } from "../../utils/cardContentAccess";
 import { createCard } from "../../api/cards";
 import LaneTeamAssignee from "./LaneTeamAssignee";
 import { laneCaption, type LaneDefault } from "../../utils/swimlaneDefaultTeam";
@@ -37,6 +38,8 @@ interface Props {
   cards: Card[];
   boardId: number;
   canEdit: boolean;
+  /** May change others' card content (#3089); absent means only the creator may. */
+  canModifyOthers?: boolean;
   closeEditorOnEnter: boolean;
   filteredCardIds: Set<number> | null;
   selectedCardIds: Set<number>;
@@ -96,7 +99,7 @@ interface Props {
   dragOverId?: string | null;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, canModifyOthers = false, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, forecast, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true, drag = null, dragOverId = null }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -253,7 +256,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         inDoneColumn={column.is_done}
         customFieldDefinitions={customFieldDefinitions}
         boardId={boardId}
-        onCardUpdated={canEdit ? onCardUpdated : undefined}
+        onCardUpdated={canEdit && canEditCardContent(card, currentUserId, canModifyOthers) ? onCardUpdated : undefined}
         onOpenMenu={onOpenCardMenu}
         contextTarget={contextTargetCardId === card.id}
         trackStates={trackStatesById.get(card.id)}

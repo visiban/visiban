@@ -13,6 +13,7 @@ import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
 import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
+import { canEditCardContent, canModifyOthersContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -1565,43 +1566,32 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Ownership gating: members can only delete/archive cards they created,
   // unless they are the board owner or have admin, site_admin, or is_moderator
   // entitlement (the server's `can_modify_others_content`).
-  const isModerator = board.members.some(
-    (m) => currentUser != null && m.user.id === currentUser.id && m.is_moderator,
-  );
-  const canModifyOthersContent =
-    role === "admin" || role === "site_admin" || isModerator
-    || (currentUser != null && board.owner?.id === currentUser.id);
+  const canModifyOthers = canModifyOthersContent(board, currentUser?.id);
   const isCardOwner =
     currentUser != null && localCard.created_by?.id === currentUser.id;
-  // Hosted demo (#1179): the server lets the published visitor (a plain
-  // MEMBER) archive, unarchive and reassign cards others created, via a
-  // DEMO_MODE-gated carve-out in boards.permissions. Mirror that here as a
-  // display heuristic only (`demoMode && member`) — the server stays the
-  // authority, and the frontend never replicates its username check. Widened
-  // ONLY for writes the demo fence allows. Since #1914 the sheet itself
-  // offers no Archive in the demo (its footer note replaces it), so here
-  // the widening only affects reassigning.
-  const canModifyOthersContentInDemo =
-    (demoMode && role === "member") || canModifyOthersContent;
+  // Hosted demo (#1179): the server lets the published visitor archive,
+  // unarchive and reassign others' cards. Since #1914 the sheet offers no
+  // Archive in the demo, so here the widening only affects reassigning.
+  const canModifyInDemo = canModifyOthersContentInDemo(board, currentUser?.id, demoMode);
   // Card content (#3089): everything saved by the card PATCH or a dimension
   // plan goes through the server's `_require_own_content`, so members edit only
   // their own cards. Move, checklist, comments, links and relations have their
   // own rules and keep `canEdit`. An unknown user or creator denies.
-  const canEditContent = canEdit && (isCardOwner || canModifyOthersContentInDemo);
+  const canEditContent = canEdit && canEditCardContent(localCard, currentUser?.id, canModifyInDemo);
   const readOnlyNoteId = `card-readonly-${card.id}`;
   const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.
   // A UI restriction only: the demo fence would allow the archive itself.
-  const canArchive = !demoMode && canEdit && (isCardOwner || canModifyOthersContentInDemo);
-  const canAssign = canEdit && (isCardOwner || canModifyOthersContentInDemo);
+  const canArchive = !demoMode && canEdit && (isCardOwner || canModifyInDemo);
+  const canAssign = canEdit && (isCardOwner || canModifyInDemo);
   // Delete is NOT widened, and is hidden outright in demo mode: card DELETE is
   // not on DEMO_ALLOWED_WRITES, so the fence refuses it even for the visitor's
   // own cards — showing it would only produce a refusal.
-  const canDelete = !demoMode && canEdit && (isCardOwner || canModifyOthersContent);
+  const canDelete = !demoMode && canEdit && (isCardOwner || canModifyOthers);
   // Block / unblock (#1149): the edit rule (member+, own card unless a
   // moderator or admin), as the server enforces it. Not offered in the shared
   // demo, whose write fence does not allow it.
-  const canBlock = !demoMode && canEdit && (isCardOwner || canModifyOthersContent);
+  const canBlock = !demoMode && canEdit && (isCardOwner || canModifyOthers);
   // The block state shown is the newer of the live card (another session's
   // block arrives there) and localCard (our own response, before the board
   // store has it).
@@ -1634,7 +1624,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   const canDeleteComment = (c: CardComment): boolean =>
     (c.author !== null && currentUser !== null && c.author.id === currentUser.id) ||
-    canModifyOthersContent;
+    canModifyOthers;
 
   // Mirrors the server's checklist ownership gate (#692, #1943): PATCH/DELETE
   // on an item is allowed for its creator or a moderator/admin. A null creator
@@ -1645,7 +1635,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       item.created_by.id === currentUser.id) ||
     // The hosted-demo visitor (a plain member) may tick/remove any checklist
     // item server-side (demo-data.md), so mirror it like card reassignment.
-    canModifyOthersContentInDemo;
+    canModifyInDemo;
 
   const handleDeleteComment = async (commentId: number) => {
     // Re-entry guard: the disabled Confirm covers clicks, this covers a
@@ -2327,7 +2317,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     ariaLabel="Assignee"
                     disabled={!canAssign}
                     // Never shown to the demo visitor: canAssign is widened for
-                    // a demo member (canModifyOthersContentInDemo), so this
+                    // a demo member (canModifyInDemo), so this
                     // moderator-only reason cannot misdescribe the demo.
                     disabledReason="Assigning cards requires Moderator or Admin access"
                     className="w-full"
@@ -2993,7 +2983,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 uploadBlockedReason={uploadsBlockedReason || null}
                 uploadError={attachError}
                 canWrite={canComment && !demoMode}
-                canModifyOthers={canModifyOthersContent}
+                canModifyOthers={canModifyOthers}
                 currentUserId={currentUser?.id ?? null}
                 demoReason={demoMode ? DEMO_LINK_REASON : undefined}
                 refreshSignal={refreshSignal}
