@@ -1374,7 +1374,9 @@ The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for examp
 
 Requires board membership; a caller with no access gets `404 Not Found`, as for a missing board. A member whose role is below the board's `export_min_role` gets `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
 
-**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`
+**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column` last
+
+`Sub-column` <span class="vb-version" title="Added in 1.3">1.3+</span> is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it, so an imported card starts in the first sub-column of a stage (a CSV import creates no sub-columns); use the JSON export to keep positions.
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`. Since 1.2, a record created by a board import with history has `<moved_by>` followed by ` (imported, originally <name>)`, or ` (imported)` when the import file named nobody. Any `|`, `;` or line break in that source name is written as a space, so the record keeps its four parts. Since 1.3, when a column has been deleted, `<from_column>` and `<to_column>` come from the movement's saved column-name snapshot instead of being empty.
 

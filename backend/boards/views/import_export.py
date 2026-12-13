@@ -5869,9 +5869,29 @@ class BoardImportExportMixin:
             "Movement History",
             *custom_field_headers,
             *swimlane_field_headers,
+            # Last, after the custom field blocks (#3087), so no earlier column
+            # moves. The CSV importer ignores it, like any unknown header.
+            "Sub-column",
         ]
 
+        # One query for the whole export, not one per card. A card's sub-column
+        # is the one at index ``gates_passed`` of its stage (#1102).
+        sub_column_names: dict[int, list[str]] = {}
+        for column_id, name in (
+            SubColumn.objects.filter(column__board=board)
+            .order_by("column_id", "position", "id")
+            .values_list("column_id", "name")
+        ):
+            sub_column_names.setdefault(column_id, []).append(name)
+
         s = _sanitize_csv_field  # local alias for brevity in the row below
+
+        def _sub_column_cell(card):
+            names = sub_column_names.get(card.column_id)
+            if not names:
+                return ""
+            # Clamped: an out-of-range index reads as the last sub-column.
+            return s(names[min(max(card.gates_passed, 0), len(names) - 1)])
 
         def _csv_row(card):
             movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
@@ -5935,6 +5955,7 @@ class BoardImportExportMixin:
                 history,
                 *custom_cells,
                 *swimlane_cells,
+                _sub_column_cell(card),
             ]
 
         emitted = [0]
