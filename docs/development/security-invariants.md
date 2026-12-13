@@ -221,6 +221,13 @@ role). The add itself is visible to board admins and notifies the target.
 The add endpoint re-checks the refusal on the locked membership row, so a
 membership created while a request waited for the board lock is judged too.
 
+The JSON import's `members` summary (#1441) keeps the same line: `unmatched`
+deliberately does not distinguish a name that is not on the instance, an
+inactive account, or one outside the importer's pool, so the counts are no
+existence oracle. Pinned by
+`boards/tests/test_member_export_import_1441.py`
+`test_unmatched_counts_do_not_tell_outsiders_from_unknown_names`.
+
 The board member list (`/full/` `members`) follows the same line (#1714). For a
 reader who isn't a site admin (neither board role `site_admin` nor
 `User.is_site_admin`), it lists the board's own members only (direct,

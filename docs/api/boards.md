@@ -1692,7 +1692,7 @@ One more option is JSON only and is not an include flag either:
 
 | Key | Type | Effect |
 |---|---|---|
-| `import_members` | boolean, JSON only, optional, default `false` | *Added in 1.3* (#1441). Adds the file's [`members`](#board-members-in-the-json-export) to the new board, matched by username among the people the importer can see, roles capped at `member`; reported in `import_summary.members`. Echoed in `options_applied` and `import_options` when sent. A CSV import refuses it as an unknown option. The import dialog does not offer it yet. |
+| `import_members` | boolean, JSON only, optional, default `false` | *Added in 1.3* (#1441). Adds the file's [`members`](#board-members-in-the-json-export) to the new board, matched by username among the people the importer can see, roles capped at `member`; reported in `import_summary.members`. Echoed in `options_applied` and `import_options` when sent. A CSV import refuses it as an unknown option. The member names count toward the same 1000 distinct-username cap as the file's other names (`400` `limit_exceeded` over it); with the option off they are not resolved and do not count. The import dialog does not offer it yet. |
 
 One more option is CSV only and is not an include flag either:
 

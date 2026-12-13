@@ -7,14 +7,18 @@ Design: docs/architecture/decisions.md#member-export-import.
 """
 
 import json
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import Board, BoardMembership, Column, Notification, Swimlane
+from boards.permissions import group_derived_board_roles
 from groups.models import Group, GroupMembership
 
 IMPORT_URL = "/api/v1/boards/import/"
@@ -244,3 +248,108 @@ class MemberListValidationTests(_Base):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["code"], "limit_exceeded")
         self.assertEqual(Board.objects.filter(name="Imported").count(), 0)
+
+
+class MemberImportBulkTests(_Base):
+    """The group-role lookup is one batch, not a query pair per name (perf)."""
+
+    def _group_with_members(self, count, tag):
+        group = Group.objects.create(name=f"GB{tag}x1441", owner=self.user)
+        GroupMembership.objects.create(group=group, user=self.user, role=GroupMembership.Role.ADMIN)
+        roles = [GroupMembership.Role.ADMIN, GroupMembership.Role.MEMBER, GroupMembership.Role.VIEWER]
+        members = []
+        for i in range(count):
+            user = self._member(f"gb{tag}n{i}x1441", VIEWER)
+            GroupMembership.objects.create(group=group, user=user, role=roles[i % 3])
+            members.append({"username": user.username, "role": "member"})
+        return group, members
+
+    def _queries(self, count, tag):
+        group, members = self._group_with_members(count, tag)
+        with CaptureQueriesContext(connection) as ctx:
+            self._imported(_payload(members), {"import_members": True}, group_id=group.pk)
+        return len(ctx)
+
+    def test_query_count_does_not_grow_with_the_number_of_group_matches(self):
+        self._queries(5, "w")  # warm the per-process caches the first import fills
+        self.assertEqual(self._queries(5, "a"), self._queries(25, "b"))
+
+    def test_helper_resolves_each_users_group_role_in_one_query(self):
+        group = Group.objects.create(name="GH1441", owner=self.user)
+        GroupMembership.objects.create(group=group, user=self.ana, role=GroupMembership.Role.ADMIN)
+        GroupMembership.objects.create(group=group, user=self.bo, role=GroupMembership.Role.VIEWER)
+        # A stored role outside the enum is ignored (fails closed), like a missing one.
+        GroupMembership.objects.create(group=group, user=self.cy, role="superuser")
+        self.board.group = group
+        self.board.save()
+        board = Board.objects.select_related("group").get(pk=self.board.pk)
+        users = [self.ana, self.bo, self.cy, self.outsider]
+        with self.assertNumQueries(1):
+            roles = group_derived_board_roles(users, board)
+        self.assertEqual(roles, {
+            self.ana.pk: GroupMembership.Role.ADMIN,
+            self.bo.pk: GroupMembership.Role.VIEWER,
+            self.cy.pk: None,
+            self.outsider.pk: None,
+        })
+
+    def test_helper_on_a_board_without_a_group_is_all_none_and_queryless(self):
+        with self.assertNumQueries(0):
+            roles = group_derived_board_roles([self.ana], self.board)
+        self.assertEqual(roles, {self.ana.pk: None})
+
+
+class MemberImportEdgeTests(_Base):
+    def test_without_a_group_every_matched_user_gets_a_row(self):
+        new, summary = self._imported(
+            _payload([{"username": "Ana1441", "role": "member"}, {"username": "cy1441", "role": "viewer"}]),
+            {"import_members": True},
+        )
+        self.assertEqual(self._roles(new), {"imp1441": ADMIN, "Ana1441": MEMBER, "cy1441": VIEWER})
+        self.assertEqual(summary["members"]["added"], 2)
+
+    def test_a_site_admin_without_all_content_access_gets_a_row(self):
+        # is_site_admin alone grants no board access (get_board_role), so a row
+        # changes something; invite redemption adds one for them too.
+        self._member("sa1441", VIEWER, is_site_admin=True)
+        new, summary = self._imported(
+            _payload([{"username": "sa1441", "role": "viewer"}]), {"import_members": True},
+        )
+        self.assertEqual(self._roles(new), {"imp1441": ADMIN, "sa1441": VIEWER})
+        self.assertEqual(summary["members"]["added"], 1)
+
+    def test_off_creates_no_notification_either(self):
+        for options in (None, {"import_members": False}):
+            with self.subTest(options=options):
+                new, _ = self._imported(_payload(self.MEMBERS), options)
+                self.assertFalse(Notification.objects.filter(board=new).exists())
+
+    MEMBERS = [{"username": "Ana1441", "role": "collaborator"}]
+
+    def test_members_count_toward_the_distinct_username_cap(self):
+        members = [{"username": f"m{i}x1441", "role": "viewer"} for i in range(600)]
+        cards = [{"title": f"c{i}", "column": "To Do", "swimlane": "General", "assignee": f"a{i}x1441"}
+                 for i in range(500)]
+        data = _payload(members)
+        data["cards"] = cards
+        on = self._import(data, {"import_members": True})
+        self.assertEqual(on.status_code, 400)
+        self.assertEqual(on.json()["code"], "limit_exceeded")
+        # Not resolved when the option is off, so they do not count.
+        off = self._import(data)
+        self.assertEqual(off.status_code, 201, off.content[:300])
+
+    def test_json_import_with_members_emits_one_board_created_and_no_member_added(self):
+        sent = []
+
+        async def _send(group, message):
+            sent.append(message)
+
+        layer = type("L", (), {"group_send": staticmethod(_send)})()
+        members = [{"username": "Ana1441", "role": "member"}]
+        with patch("boards.broadcast.get_channel_layer", return_value=layer), \
+                patch("groups.broadcast.get_channel_layer", return_value=layer):
+            self._imported(_payload(members), {"import_members": True})
+        events = [m["payload"]["event"] for m in sent if "payload" in m]
+        self.assertEqual(events.count("board.created"), 1)
+        self.assertNotIn("member.added", events)

@@ -58,7 +58,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..services.staleness import parse_staleness_days
-from ..permissions import SITE_ADMIN, get_board_role
+from ..permissions import SITE_ADMIN, group_derived_board_roles
 from ..card_sections import board_card_sections, stored_card_sections
 from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
@@ -2165,7 +2165,7 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data):
+def _validate_json_import_values(data, member_names=frozenset()):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
@@ -2453,6 +2453,11 @@ def _validate_json_import_values(data):
     # Board members (#1441): bounded list, lenient entries.
     if "members" in data and (error := _members_error(data["members"])):
         return error
+    # The member names are resolved in the same ``IN`` query as the data's
+    # usernames (only with ``import_members``, which passes them in), so the
+    # one cap covers the union (#1441).
+    if len(usernames | member_names) > _IMPORT_MAX_USERNAMES:
+        return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
 
     # Card relations (#1448). The list itself must be a list and is bounded;
     # its entries are lenient (_relation_pairs drops a bad one), so nothing
@@ -3021,7 +3026,7 @@ def _import_members(board, importer, group, entries, user_map, counts):
     from ..invites import ROLE_RANK
 
     cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
-    rows = []
+    candidates = []
     for name, role in entries:
         user = user_map.get(name)
         if user is None:
@@ -3030,12 +3035,21 @@ def _import_members(board, importer, group, entries, user_map, counts):
         if user.pk == importer.pk or user.can_access_all_content:
             counts["skipped"] += 1
             continue
+        candidates.append((user, role))
+    # Only a group can give anyone a role on a board this import just created
+    # (its one member is the importer, skipped above, so no explicit row or
+    # owner role can exist for anyone else), so the group roles are read in
+    # one batch, and only with a group.
+    group_roles = (
+        group_derived_board_roles([user for user, _ in candidates], board)
+        if group is not None else {}
+    )
+    rows = []
+    for user, role in candidates:
         capped = ROLE_RANK[role] > cap_rank
         if capped:
             role = _IMPORT_MEMBER_ROLE_CAP
-        # Only a group can give anyone a role on a board this import just
-        # created, so the lookup is skipped without one.
-        current = get_board_role(user, board) if group is not None else None
+        current = group_roles.get(user.pk)
         if current is not None and ROLE_RANK.get(current, 0) >= ROLE_RANK[role]:
             counts["skipped"] += 1
             continue
@@ -3475,7 +3489,12 @@ class BoardImportExportMixin:
 
         # Types, ranges, lengths, NULs, duplicate names/positions and
         # child-collection caps (#1507) — see the comment above the helpers.
-        _err = _validate_json_import_values(data)
+        _member_names = (
+            {name for name, _role in _imported_member_entries(data.get("members"))[0]}
+            if options.get("import_members") and isinstance(data.get("members"), list)
+            else frozenset()
+        )
+        _err = _validate_json_import_values(data, _member_names)
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
 

@@ -803,7 +803,7 @@ Add a dated note under this record, change **Status** to Accepted, and copy the 
 | File to import | **E** | A direct row outranks the group role, so a file could lower someone's access or add a row that changes nothing | No row when the person already holds that role or higher on the new board through its group, or has all-content access; the same rule as invite redemption (`_would_create_membership`) |
 | File to import | **I** | The summary counts could tell the importer which usernames exist on the instance | Not in the pool, inactive and nonexistent all count as `unmatched`, the same as assignees (Rule 7 shape) |
 | Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends, with the same opt-out (#2122), after the commit |
-| API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`); one pool query for every name in the file |
+| API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`); one pool query for every name in the file, and with `import_members` the member names count toward the same 1000 distinct-username cap as the file's other names; the group-role lookup for the matched people is one query, not one per person |
 
 No existing board is read or written, and nothing here crosses the OSS/enterprise extension surface.
 
@@ -816,6 +816,8 @@ No existing board is read or written, and nothing here crosses the OSS/enterpris
 - **Export:** a top-level `members` list, `[{"username": ..., "role": ...}]`, sorted by username, after `relations`. Additive: `schema_version` stays 2 and an older importer ignores the key.
 - **Import:** a JSON-only option `import_members`, default `false`, echoed in `options_applied` only when sent. Off, the `members` key is ignored and no membership is created beyond the importer's. On, each entry is matched as above; the first entry for a name wins; a malformed entry, a duplicate, the importer and a person who needs no row are skipped. `import_summary.members` reports `in_file`, `added`, `unmatched`, `role_capped` and `skipped`, present only when the option was `true`. A `members` value that is not a list, or longer than the cap, is a `400` whether or not the option is on, like `relations`.
 - **CSV** carries no members and refuses the option as unknown.
+
+**Limits listed for owner sign-off (no cap added):** one import can notify up to 1000 people (the username cap), so about 10,000 notices an hour at `BoardImportThrottle`'s 10 imports an hour. That is the same shape as the Trello importer's `add_matched_members`; each recipient can opt out with `notif_board_invite`.
 
 **Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and is a follow-up issue.
 
