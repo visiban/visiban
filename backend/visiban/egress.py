@@ -3,7 +3,7 @@
 Why this module exists
 ----------------------
 Visiban's other outbound calls go to hosts an operator chose (SMTP) or to
-hard-coded provider APIs (the Git Lens). A webhook URL is different: any board
+fixed provider APIs (the Git Lens: GitHub, and a GitLab host the operator sets with GIT_LENS_GITLAB_URL). A webhook URL is different: any board
 admin types it, and the request is made from inside the deployment's network.
 Without a guard, that one text field reaches whatever the backend can reach:
 the cloud metadata service, the database, an admin panel bound to localhost.

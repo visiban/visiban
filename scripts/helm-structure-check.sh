@@ -2493,6 +2493,18 @@ check_git_lens_gitlab() {
   if grep -q 'structure-check-token' <<< "$got"; then
     fail "GIT_LENS_GITLAB_TOKEN renders the token as a literal env value: $got"; bad=1
   fi
+  # existingSecret path: an optional secretKeyRef, so a Secret without the key
+  # keeps the lens anonymous instead of failing the pod.
+  got="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set secret.existingSecret=my-secret --set backend.settings.gitLensEnabled=true 2>&1)"
+  got="$(NAME=GIT_LENS_GITLAB_TOKEN yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[].env[] | select(.name == env(NAME)) | .valueFrom.secretKeyRef | .name + "/" + .key + "/" + (.optional | tostring)' <<< "$got" | grep -vE '^(---)?$' | sort -u)"
+  if [ "$got" != "my-secret/git-lens-gitlab-token/true" ]; then
+    fail "existingSecret + gitLensEnabled does not render GIT_LENS_GITLAB_TOKEN as an optional secretKeyRef to git-lens-gitlab-token: ${got:-<none>}"; bad=1
+  fi
+  # existingSecret without the lens on renders no token variable.
+  got="$(backend_env_value GIT_LENS_GITLAB_TOKEN --set secret.existingSecret=my-secret)"
+  if [ -n "$got" ]; then
+    fail "GIT_LENS_GITLAB_TOKEN renders with existingSecret but the lens off: $got"; bad=1
+  fi
   [ "$bad" -eq 0 ] && pass "GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN are absent by default, the URL is https-only, and the token is a Secret reference rendered only with the lens on"
 }
 

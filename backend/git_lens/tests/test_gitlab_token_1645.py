@@ -310,7 +310,62 @@ class BadBaseUrlAtFetchTests(SimpleTestCase):
         self.assertNotIn("gitlab.internal", str(cm.exception))
 
 
+class BoardCacheKeyTests(SimpleTestCase):
+    def _key(self):
+        from git_lens.types import LensFilters
+        from git_lens.views import _board_cache_key
+
+        return _board_cache_key("gitlab", "g/p", "status", "milestone", None, LensFilters())
+
+    def test_base_url_and_token_mode_change_the_key_without_leaking_the_token(self):
+        with override_settings(GIT_LENS_GITLAB_TOKEN="", GIT_LENS_GITLAB_URL=""):
+            anon = self._key()
+        with override_settings(GIT_LENS_GITLAB_TOKEN="", GIT_LENS_GITLAB_URL="https://git.example.com"):
+            other_host = self._key()
+        with override_settings(GIT_LENS_GITLAB_TOKEN=TOKEN, GIT_LENS_GITLAB_URL=""):
+            with_token = self._key()
+        with override_settings(GIT_LENS_GITLAB_TOKEN="another-token", GIT_LENS_GITLAB_URL=""):
+            other_token = self._key()
+        self.assertEqual(len({anon, other_host, with_token}), 3)
+        self.assertEqual(with_token, other_token)  # only the mode, never the token value
+        self.assertNotIn(TOKEN, with_token)
+
+
 class StartupLogTests(SimpleTestCase):
+    def test_startup_line_is_emitted_under_the_production_logging_config(self):
+        import io
+        import logging.config
+
+        from django.conf import settings
+
+        stream = io.StringIO()
+        saved = {n: (logging.getLogger(n).level, logging.getLogger(n).handlers[:], logging.getLogger(n).propagate)
+                 for n in ("git_lens", "git_lens.apps")}
+        try:
+            logging.config.dictConfig({**settings.LOGGING, "disable_existing_loggers": False})
+            lg = logging.getLogger("git_lens.apps")
+            self.assertTrue(lg.isEnabledFor(logging.INFO))
+            # Swap the console handler's stream so the real handler chain is exercised.
+            handlers = []
+            c = lg
+            while c:
+                handlers += c.handlers
+                c = c.parent if c.propagate else None
+            self.assertTrue(handlers)
+            for h in handlers:
+                if isinstance(h, logging.StreamHandler):
+                    h.setStream(stream)
+            with override_settings(GIT_LENS_GITLAB_TOKEN=TOKEN, GIT_LENS_GITLAB_URL=""):
+                GitLensConfig.ready(MagicMock())
+        finally:
+            for n, (lvl, hs, prop) in saved.items():
+                lg = logging.getLogger(n)
+                lg.setLevel(lvl)
+                lg.handlers[:] = hs
+                lg.propagate = prop
+        self.assertIn("mode=token host=gitlab.com", stream.getvalue())
+        self.assertNotIn(TOKEN, stream.getvalue())
+
     def test_logs_mode_and_host_never_the_token(self):
         with override_settings(GIT_LENS_GITLAB_TOKEN=TOKEN, GIT_LENS_GITLAB_URL="https://git.example.com"):
             with self.assertLogs("git_lens", level="INFO") as logs:

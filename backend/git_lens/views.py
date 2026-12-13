@@ -330,8 +330,10 @@ def _user_provider_token(user, provider):
 
 
 def _board_cache_key(provider, repo, column_dim, swimlane_dim, user_scope=None, filters=None):
-    # GitLab public reads are anonymous → the rendered board is identical for every
-    # viewer and safe to SHARE by repo (one fetch serves the whole board). GitHub
+    # The rendered GitLab board is identical for every viewer and safe to SHARE by
+    # repo (one fetch serves the whole board): with or without the instance token
+    # (#1645) the public-only gate admits only data anyone could read anonymously,
+    # and confidential issues are excluded. GitHub
     # reads use the viewer's OWN token, which may see repos other members can't, so
     # those are scoped per user (``user_scope``) to preserve that boundary — the
     # "public repos only" contract is not enforced upstream, so we must not let one
@@ -352,9 +354,21 @@ def _board_cache_key(provider, repo, column_dim, swimlane_dim, user_scope=None, 
     # place. ``labels`` arrives already sorted from _parse_filters, so ?labels=b,a
     # and ?labels=a,b share a key rather than doubling the fan-out.
     f = filters if filters is not None else LensFilters()
+    # Which GitLab the board came from and whether it was read with the instance
+    # token (a boolean only, never the token): without them an operator who changes
+    # GIT_LENS_GITLAB_URL or the token would keep serving the old host's board
+    # until the hard TTL (#1645). GitHub has no such setting.
+    source = None
+    if provider == "gitlab":
+        try:
+            base = providers.gitlab_base()
+        except ValueError:
+            base = ""
+        source = [base, providers.gitlab_auth_mode() == "token"]
     preimage = json.dumps(
         [
             provider,
+            source,
             repo,
             column_dim,
             swimlane_dim,
@@ -376,8 +390,9 @@ def _board_cache_key(provider, repo, column_dim, swimlane_dim, user_scope=None, 
     # (#1067 security-review).
     digest = hashlib.sha256(preimage.encode()).hexdigest()
     scope = f":u{user_scope}" if user_scope is not None else ""
-    # v5: closed_limit joined the preimage (#1581). Old v4 entries simply age out.
-    return f"git_lens:board:v5{scope}:{digest}"
+    # v6: the GitLab base URL and token mode joined the preimage (#1645); v5 added
+    # closed_limit (#1581). Older entries simply age out.
+    return f"git_lens:board:v6{scope}:{digest}"
 
 
 def _lock_key(cache_key: str) -> str:
@@ -595,8 +610,8 @@ class LensBoardView(APIView):
 
     Any board member may read it. The rendered board is cached and served
     stale-while-revalidate behind a single-flight lock so concurrent viewers never
-    dogpile the provider API. GitLab (anonymous, public) is cached per
-    (provider, repo, pivot) and shared across all members; GitHub (the viewer's own
+    dogpile the provider API. GitLab (public projects only) is cached per
+    (provider, repo, pivot, configured host and token mode) and shared across all members; GitHub (the viewer's own
     token) is additionally scoped per user so a token-authorized view never leaks
     to a member whose token lacks that access.
 
@@ -646,8 +661,8 @@ class LensBoardView(APIView):
                 {"detail": "Unknown provider.", "code": "unknown_provider"}, status=400
             )
 
-        # GitHub needs the viewer's OWN OAuth token; GitLab public reads go
-        # anonymous. This gate stays BEFORE the cache so a viewer without a GitHub
+        # GitHub needs the viewer's OWN OAuth token; GitLab uses no viewer
+        # credential (the instance token, if any, is public-only gated). This gate stays BEFORE the cache so a viewer without a GitHub
         # token cannot free-ride on a copy another member's token populated.
         token = None
         if conn.provider == "github":
@@ -698,7 +713,9 @@ class LensBoardView(APIView):
         fresh-cache return so a warm copy is revalidated instead of re-served.
         """
         # Scope the cache to the viewer only when we fetch with their credential
-        # (GitHub). Anonymous (GitLab public) reads share one copy across the board.
+        # (GitHub). GitLab reads share one copy across the board: the instance token
+        # is used only after the public-only gate, so the data is what anyone could
+        # read anonymously (#1645).
         user_scope = request.user.id if token is not None else None
         key = _board_cache_key(
             conn.provider, conn.repo_slug, column_dim, swimlane_dim, user_scope, filters

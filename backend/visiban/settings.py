@@ -1706,6 +1706,14 @@ LOGGING = {
         # would otherwise drop INFO. Silent in practice unless GIT_LENS_ENABLED is
         # on (nothing emits to it otherwise). Set GIT_LENS_OUTBOUND_LOG_LEVEL=WARNING
         # to quiet it; the admin usage counters are unaffected.
+        # The "git_lens" parent carries the startup line that says whether the lens
+        # reads GitLab with the instance token or anonymously (#1645). Without this
+        # entry its effective level is WARNING and that INFO line is dropped.
+        "git_lens": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "git_lens.outbound": {
             "handlers": ["console"],
             "level": env("GIT_LENS_OUTBOUND_LOG_LEVEL", default="INFO"),

@@ -51,6 +51,7 @@ The chart skips creating its own Secret when `existingSecret` is set. The applic
 | `gitlab-client-secret` | GitLab OAuth client secret (empty string if unused) |
 | `oidc-client-id` | OIDC client ID (only if OIDC is enabled) |
 | `oidc-client-secret` | OIDC client secret (only if OIDC is enabled) |
+| `git-lens-gitlab-token` | Optional `read_api` GitLab token for the Issue Board Lens (read only when `backend.settings.gitLensEnabled` is on; the key may be absent, which keeps GitLab reads anonymous) |
 | `email-password` | SMTP password (only if `backend.email.host` is set or `backend.email.backend` is `smtp`, and `backend.email.existingSecret` is empty) |
 
 ## External database and Valkey

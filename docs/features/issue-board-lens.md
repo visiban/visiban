@@ -247,7 +247,7 @@ These describe the lens's current behavior; nothing here needs configuring. From
 
 Every GitLab read comes from the **Visiban server**, not the viewer's browser. Without a token, all boards and all users on an instance share gitlab.com's anonymous limit for the server's IP address: **60 requests per hour**. That includes everyone behind the same NAT, and every visitor of a demo instance.
 
-**Why one board can use it all:** the shared cache fetches about once a minute while a board is being viewed. Each fetch is 1 to 3 issue pages, plus up to 4 more calls for [Pipeline columns](#pipeline-columns). That's 60 to 420 calls per hour against a 60-per-hour cap. When gitlab.com answers `429`, the board keeps showing its cached data for up to 10 minutes, then shows a rate-limit error until the hour resets.
+**Why one board can use it all:** the shared cache fetches about once a minute while a board is being viewed. Each fetch is 1 to 3 issue pages plus 1 page of recently updated closed issues, plus up to 4 more calls for [Pipeline columns](#pipeline-columns). That's 120 to 480 calls per hour against a 60-per-hour cap. When gitlab.com answers `429`, the board keeps showing its cached data for up to 10 minutes, then shows a rate-limit error until the hour resets.
 
 ### Setting an instance token (operators)
 
@@ -267,7 +267,7 @@ Set two optional environment variables on the backend and restart it:
 
 ### What can go wrong with a token from a Free account
 
-- **Sustained cap.** The service account gets 5,000 requests per hour. Work it out as calls per fetch × boards being viewed × 60 fetches per hour: at the default of up to 4 calls per fetch for an issue board (3 issue pages and the project check), 20 boards open all day use about 4,800 per hour. Pipeline columns or a raised `GIT_LENS_MAX_PAGES` add more.
+- **Sustained cap.** The service account gets 5,000 requests per hour. Work it out as calls per fetch × boards being viewed × 60 fetches per hour: at the default of up to 4 calls per fetch for an unfiltered issue board (3 issue pages and 1 closed-issues page), 20 boards open all day use about 4,800 per hour, plus about 240 more for the project visibility check, which is cached for 5 minutes and so is one call per project per 5 minutes rather than one per fetch. Pipeline columns or a raised `GIT_LENS_MAX_PAGES` add more.
 - **Burst cap.** Free accounts also get 100 requests per minute. A cold cache, such as after a restart while many boards load at once, can hit it.
 - **Shared group bucket.** GitLab also limits each **top-level group** on Free to 5,000 per hour and 400 per minute. Lens reads of a project probably count against that project's top-level group, so a lens pointed at your own Free group's project can compete with your team's CI, git clones and API use: a busy lens could get your own pipelines rate-limited. GitLab's docs don't yet say exactly which bucket is charged.
 - **Single-owner risk.** A human's personal access token instead of a service account shares that person's 5,000 per hour with their own `glab`, IDE and agent use, and the lens breaks when they leave or the token expires.
