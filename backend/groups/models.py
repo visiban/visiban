@@ -926,8 +926,9 @@ class GroupHistoryEntry(models.Model):
 class GroupMoveUnassignment(models.Model):
     """A card a move unassigned ("Unassign now"), kept so undo can restore it (#3032).
 
-    Internal: never serialized, never exported. Rows are written by the move
-    confirmation flow; until it ships, undo restores nothing.
+    Internal: never serialized, never exported. Rows are written by
+    ``groups.moves._unassign_cards`` when a move confirmation chooses
+    "Unassign now" (#3031); undo reads them to restore the cards.
 
     ``card_id`` is a plain integer, not a foreign key, on purpose: a CASCADE FK
     to Card makes Django's delete collector issue one more DELETE on every card

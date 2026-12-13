@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken } from "./joinToken";
-import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
+import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, GroupMovePreview, GroupMoveResult, BoardUser, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
 
 /** First page only (50 groups). Use `listAllGroups` wherever the full set matters (#3029). */
 export const listGroups = () =>
@@ -180,6 +180,29 @@ export const getGroupHistory = (id: number, offset = 0) =>
 /** Undo a move (#3032): only its own actor, inside the window. Answers the undo's own History row. */
 export const undoGroupMove = (groupId: number, entryId: number) =>
   client.post<GroupHistoryEntry>(`/api/v1/groups/${groupId}/history/${entryId}/undo/`).then((r) => r.data);
+
+/** `parent` for the move endpoints: a group id, or "top" (preview) / null (move) for top level. */
+const previewParent = (parent: number | null) => (parent === null ? "top" : String(parent));
+
+/** Advisory access impact of moving `groupId` under `parent` (#3031). The move recomputes it. */
+export const getMovePreview = (groupId: number, parent: number | null) =>
+  client
+    .get<GroupMovePreview>(`/api/v1/groups/${groupId}/move-preview/`, { params: { parent: previewParent(parent) } })
+    .then((r) => r.data);
+
+/** "See who": one page of the people a move would affect (#3031). */
+export const getMovePreviewPeople = (groupId: number, parent: number | null, change: "lost" | "gained" | "role_changed" | "unchanged") =>
+  client
+    .get<{ count: number; results: BoardUser[] }>(`/api/v1/groups/${groupId}/move-preview/people/`, {
+      params: { parent: previewParent(parent), change, page_size: 8 },
+    })
+    .then((r) => r.data);
+
+/** Move a group (#3031). `card_assignment` defaults to keep and flag on the server. */
+export const moveGroup = (groupId: number, parent: number | null, cardAssignment: "keep_flag" | "unassign") =>
+  client
+    .post<GroupMoveResult>(`/api/v1/groups/${groupId}/move/`, { parent, card_assignment: cardAssignment })
+    .then((r) => r.data);
 
 /** The group's last 20 health status changes, newest first (#2242). Needs access to the group itself. */
 export const getGroupHealthHistory = (id: number) =>

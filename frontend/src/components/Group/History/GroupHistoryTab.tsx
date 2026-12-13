@@ -182,7 +182,9 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
             <ul>
               {shown.map((e) => {
                 const live = isLive(e);
-                const canMoveBack = onMoveBack && e.id === newestMoveId && e.undone_at === null && !live;
+                // A from-parent the viewer can't see (or that was deleted) is no place to move back to.
+                const backVisible = e.from_parent === null || (e.from_parent.visible && e.from_parent.id !== null);
+                const canMoveBack = onMoveBack && e.id === newestMoveId && e.undone_at === null && !live && backVisible;
                 return (
                   <li
                     key={e.id}
@@ -199,7 +201,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
                     </div>
                     {live && <div className="shrink-0"><UndoButton left={leftFor(e)} onUndo={() => undo(e)} busy={busy} /></div>}
                     {canMoveBack && (
-                      <div className="shrink-0"><Button variant="secondary" onClick={() => onMoveBack(e)}>Move back…</Button></div>
+                      <div className="shrink-0"><Button variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => onMoveBack(e)}>Move back…</Button></div>
                     )}
                   </li>
                 );

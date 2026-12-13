@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { Group, User } from "../types";
+import type { Group, User, GroupHistoryEntry } from "../types";
 import Navbar from "../components/Layout/Navbar";
 import { Button, FilterPill, PageHeading } from "../components/Page";
 import GroupTree, { GroupTreeHeader } from "../components/Group/Browser/GroupTree";
 import useInlineGroupAdd from "../hooks/useInlineGroupAdd";
 import GroupDetailPanel from "../components/Group/Browser/GroupDetailPanel";
+import { OrganizeDnd, OrganizeDropSlot, OrganizeGrip } from "../components/Group/Browser/GroupOrganize";
+import { ORGANIZE_HINT } from "../utils/groupOrganize";
+import MoveGroupDialog from "../components/Group/MoveGroupDialog";
+import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
+import { canMoveGroup } from "../utils/groupParents";
 import GroupsPhoneDrillDown from "../components/Group/Browser/GroupsPhoneDrillDown";
 import NonAdminBanner from "../components/Group/Browser/NonAdminBanner";
 import { GroupTreeSkeleton, GroupsEmptyState, GroupsLoadError, GroupsNoResults } from "../components/Group/Browser/GroupsBrowserStatus";
@@ -53,6 +58,10 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const [userSelected, setUserSelected] = useState(false);
   const setSelectedId = useCallback((id: number | null) => { setUserSelected(true); setSelectedIdRaw(id); }, []);
   const [creating, setCreating] = useState<{ parent?: Group } | null>(null);
+  const [moving, setMovingState] = useState<{ group: Group; target?: number | null } | null>(null);
+  const setMoving = useCallback((group: Group) => setMovingState({ group }), []);
+  // Organize mode (#3031, artboard 3): grips and drag and drop, for people who can move some group.
+  const [organize, setOrganize] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
@@ -150,6 +159,17 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   }, [addGroup, removeGroup, byId, user.id]);
   useGroupSocket(selected && !selected.navigation_only ? selected.id : null, onGroupEvent);
 
+  // Move to… (#3031) and its undo toast with ⌘Z / Ctrl+Z (#3032). After an
+  // undo the group is re-read: its parent and per-viewer fields changed back.
+  const { announceMove } = useUndoMoveToast(useCallback((entry: GroupHistoryEntry) => {
+    if (entry.group.id === null) return;
+    getGroup(entry.group.id).then(addGroup).catch(() => { /* converges on the next load */ });
+  }, [addGroup]));
+  const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, user.can_access_all_content === true), [byId, user.can_access_all_content]);
+  const canOrganize = useMemo(() => groups.some((g) => mayMove(g)), [groups, mayMove]);
+  // Rights can change under an open page (socket, role change): Organize ends with them.
+  useEffect(() => { if (!canOrganize) setOrganize(false); }, [canOrganize]);
+
   const inlineAdd = useInlineGroupAdd({ rows, byId, expand: (id) => toggle(id, false), addGroup });
   const startSubgroup = useCallback((group: Group) => setCreating({ parent: group }), []);
 
@@ -164,6 +184,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         e.preventDefault();
         // The wide tree adds inline; the phone drill-down has no tree row, so it opens the modal.
         if (phone) startSubgroup(selected); else inlineAdd.start(selected);
+      } else if ((e.key === "m" || e.key === "M") && !e.shiftKey && selected && mayMove(selected)) {
+        e.preventDefault();
+        setMoving(selected);
       } else if (e.key === "n" && phoneRootCreate) {
         // Phone root: the only visible add is a top-level group.
         e.preventDefault();
@@ -172,7 +195,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate]);
+  }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate, mayMove, setMoving]);
 
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
@@ -205,7 +228,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             <GroupsEmptyState onCreate={() => setCreating({})} />
           </section>
         ) : phoneDrill ? (
-          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} />
+          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} mayMove={mayMove} onMove={setMoving} />
         ) : (
           <>
           <div className="flex flex-wrap items-center gap-2">
@@ -241,6 +264,11 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             {chips.map((c) => (
               <FilterPill key={c.key} label={c.label} count={loading ? undefined : counts[c.key]} selected={chip === c.key} onClick={() => setChip(c.key)} />
             ))}
+            {canOrganize && (
+              <Button variant={organize ? "primary" : "secondary"} aria-pressed={organize} onClick={() => setOrganize((o) => !o)} className="ml-auto">
+                Organize
+              </Button>
+            )}
             <span role="status" className="text-sm text-fg-secondary">
               {filtering && rows.length > 0 ? `${countOf(matchCount, "match", "matches")} in ${countOf(rows.length, "row")}` : ""}
             </span>
@@ -255,6 +283,13 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 ) : rows.length === 0 && filtering ? (
                   <GroupsNoResults query={query} canCreate={canCreate} onClear={clearFilters} onCreate={() => setCreating({})} />
                 ) : (
+                  <OrganizeDnd
+                    enabled={organize}
+                    groups={groups}
+                    rows={rows}
+                    onToggle={(id, collapse) => { if (!filtering) toggle(id, collapse); }}
+                    onDrop={(group, parent) => setMovingState({ group, target: parent })}
+                  >
                   <GroupTree
                     label="Groups"
                     filtering={filtering}
@@ -266,7 +301,10 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                     onStar={onStar}
                     createdIds={inlineAdd.createdIds}
                     rowAfter={inlineAdd.rowAfter}
-                    rowActions={(row) => inlineAdd.canAdd(row.node.group) && (
+                    rowLead={organize ? (row) => <OrganizeGrip group={row.node.group} enabled={mayMove(row.node.group)} /> : undefined}
+                    rowActions={(row) => (<>
+                      {organize && <OrganizeDropSlot group={row.node.group} />}
+                      {inlineAdd.canAdd(row.node.group) && (
                       <button
                         type="button"
                         tabIndex={-1}
@@ -277,13 +315,17 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                       >
                         <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true" focusable="false"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                       </button>
-                    )}
+                      )}
+                    </>)}
                   />
+                  </OrganizeDnd>
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-line text-xs text-fg-secondary">
                 {loading ? <span aria-hidden="true">&nbsp;</span> : filtering ? (
                   <span>Ancestors stay visible, dimmed, so you can see where each match lives</span>
+                ) : organize ? (
+                  <span>{ORGANIZE_HINT}</span>
                 ) : (
                   <>
                     <span>{countOf(groups.length, "group")} · deepest branch is {countOf(deepestLevel(tree), "level")}</span>
@@ -301,12 +343,27 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 onStar={onStar}
                 onStartSubgroup={startSubgroup}
                 onSelect={selectWide}
+                onMove={mayMove(selected) ? setMoving : undefined}
               />
             )}
           </div>
           </>
         )}
       </main>
+      {moving && (
+        <MoveGroupDialog
+          group={moving.group}
+          initialTarget={moving.target}
+          groups={groups}
+          placement={phone ? "bottom" : "center"}
+          onClose={() => setMovingState(null)}
+          onMoved={(result, parentName) => {
+            setMovingState(null);
+            addGroup(result.group);
+            announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id });
+          }}
+        />
+      )}
       {creating && (
         <CreateGroupModal
           parentGroup={creating.parent}

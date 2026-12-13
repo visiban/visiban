@@ -103,9 +103,9 @@ Group admins also get page tabs: **Overview** (the content above), **Access**, *
 
 Entries can't be edited or deleted. They are deleted with the group and are never included in an import or export. A group you can't see, whether a parent or the group that was moved into or out of this one, is shown as "a group you can't see", never by name.
 
-**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action. An undo is a new move: it is checked against your rights and the move rules again, adds its own History entry, and gives back cards the move unassigned (**Unassign now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since. The move confirmation that records those cards isn't in the interface yet, so until it ships an undo restores no cards. Each restored card is an ordinary assignment: it shows in the card's activity and updates open boards, but the assignee is not notified, because a large move never sends a notification per card. The undo's History entry shows how many cards were restored; cards that were skipped are not counted. Share and invite links a move revoked stay revoked. An undo is itself the group's latest move, so the same person can undo it in turn within its own 10 seconds, with every check run again. The second undo moves the group back, but it does not take back cards the first undo restored; anyone who loses access shows up in Needs reassignment.
+**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action. An undo is a new move: it is checked against your rights and the move rules again, adds its own History entry, and gives back cards the move unassigned (**Unassign now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since. Each restored card is an ordinary assignment: it shows in the card's activity and updates open boards, but the assignee is not notified, because a large move never sends a notification per card. The undo's History entry shows how many cards were restored; cards that were skipped are not counted. Share and invite links a move revoked stay revoked. An undo is itself the group's latest move, so the same person can undo it in turn within its own 10 seconds, with every check run again. The second undo moves the group back, but it does not take back cards the first undo restored; anyone who loses access shows up in Needs reassignment.
 
-After the 10 seconds the entry has no action. Putting the group back is then an ordinary move, checked like any other, with its own History entry.
+After the 10 seconds the entry offers **Move back…** instead, to the person who can move the group: it opens the move confirmation with the old parent already chosen. When the old parent is one you can't see, or no longer exists, the entry offers no **Move back…**; use **Move to…** instead. Putting the group back is an ordinary move, checked like any other, with its own History entry.
 
 **Yes, but:** if you can see a group only because you belong to one of its subgroups, you get its name and nothing else: no counts, health status, or members.
 
@@ -116,6 +116,29 @@ For a subgroup, the breadcrumb links every ancestor from the root to the parent.
 ## Boards inside groups
 
 All group members, including viewers, can see its boards; see [Group membership implies board access](rbac/roles.md#group-membership-board-visibility). Group admins create boards from the group page, or **import** a JSON or CSV export into the group.
+
+<a id="move-a-group"></a>
+## Move a group
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+On the Groups page, select a group and press `M`, or choose **Move…** in its detail panel (on a phone, in the group's detail screen). You can move a group if you are an admin of its current parent chain, or of the group itself when it is at the top level, or a site admin.
+
+**Move to…** shows the group tree with a **Top level** option. Groups you can't pick say why: "Not an admin here", "Inside the moving group", "Already its parent", "Can't move into itself" or "Would exceed 6 levels". Pick one and choose **Review move**.
+
+The confirmation shows:
+
+- **Now** and **After**: the group's path before and after.
+- **Moves with it**: its boards, subgroups and direct members. Direct (custom) access travels with the group; only access inherited from the parent chain changes. Subgroups can't be restricted, so to isolate a group, move it.
+- **Inherited access will change**: how many people lose access, gain it, change role, or stay the same. **See who** on any of those rows lists the people, up to eight names and "and N more". People with access to all content are not counted: no move changes what they can reach. Someone whose direct role is now below an admin role they inherit counts as a role change: they get the higher role. When the move would revoke invite or share links, it says how many; undo doesn't restore them.
+- **Cards assigned to people who lose access**: **Keep and flag** (the default) leaves them assigned and listed in Needs reassignment; **Unassign now** unassigns them, with an entry in each card's activity and no notification. One move can unassign at most 500 cards.
+- A warning when subgroups would land on level 6 and so can't have subgroups of their own.
+
+The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened.
+
+After the move, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores.
+
+**Organize mode.** On a wide screen, people who can move at least one group see **Organize** next to the filters. It adds a grip to each group you can move. Hold the grip for 250 ms to lift the group (a plain click does nothing, and the grip's tooltip says "Hold to move"), then drag it onto its new parent. While you drag, groups you can't drop on say why, the row under the pointer reads "Drop to move here", a collapsed group opens after you hover over it for 600 ms, and a dashed **Top level** zone appears above the tree. Esc cancels. Dropping opens the same confirmation as **Move…**, so nothing moves until you choose **Move group**. Choose **Organize** again to hide the grips. On a phone, use **Move…** in the group's detail screen, which opens the picker as a bottom sheet.
 
 ## Subgroups
 

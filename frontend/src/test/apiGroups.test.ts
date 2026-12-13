@@ -20,6 +20,7 @@ import {
   updateGroupBoardDefaults,
   createGroupLabel, updateGroupLabel, deleteGroupLabel,
   sendInviteLinkEmail, transferGroupOwnership,
+  getMovePreview, getMovePreviewPeople, moveGroup,
 } from '../api/groups'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test mock client cast; the real client type is broader than any single test needs
@@ -297,5 +298,51 @@ describe('groups API: emailed invite and ownership transfer (#1759)', () => {
     expect(mockClient.post).toHaveBeenCalledWith('/api/v1/groups/4/transfer-ownership/', {
       new_owner_id: 17, confirmation: 'Design',
     })
+  })
+})
+
+// #3031: top level is spelled differently on the two move endpoints — the preview's
+// query string takes "top", the move's JSON body takes null. Pin both spellings.
+describe('group move API (#3031)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('getMovePreview sends a parent id as a string', async () => {
+    const preview = { lost: 1, gained: 0 }
+    mockClient.get.mockResolvedValue({ data: preview })
+    const result = await getMovePreview(4, 9)
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/groups/4/move-preview/', { params: { parent: '9' } })
+    expect(result).toEqual(preview)
+  })
+
+  it('getMovePreview sends "top" for top level', async () => {
+    mockClient.get.mockResolvedValue({ data: {} })
+    await getMovePreview(4, null)
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/groups/4/move-preview/', { params: { parent: 'top' } })
+  })
+
+  it('getMovePreviewPeople asks for one 8-row page of a change bucket', async () => {
+    const page = { count: 1, results: [{ id: 3 }] }
+    mockClient.get.mockResolvedValue({ data: page })
+    const result = await getMovePreviewPeople(4, null, 'lost')
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/groups/4/move-preview/people/', {
+      params: { parent: 'top', change: 'lost', page_size: 8 },
+    })
+    expect(result).toEqual(page)
+  })
+
+  it('moveGroup posts null, not "top", for top level', async () => {
+    const moved = { group: { id: 4 }, history_entry_id: 12 }
+    mockClient.post.mockResolvedValue({ data: moved })
+    const result = await moveGroup(4, null, 'unassign')
+    expect(mockClient.post).toHaveBeenCalledWith('/api/v1/groups/4/move/', { parent: null, card_assignment: 'unassign' })
+    expect(result).toEqual(moved)
+  })
+
+  it('moveGroup posts a numeric parent id', async () => {
+    mockClient.post.mockResolvedValue({ data: {} })
+    await moveGroup(4, 9, 'keep_flag')
+    expect(mockClient.post).toHaveBeenCalledWith('/api/v1/groups/4/move/', { parent: 9, card_assignment: 'keep_flag' })
   })
 })

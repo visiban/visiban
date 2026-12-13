@@ -207,6 +207,9 @@ EXPECTED = {
     # Group admin, and only the move's actor (assign_ownership makes each
     # principal the actor; the not-actor 403 is tested in groups/tests).
     ("POST", "/api/v1/groups/{id}/history/{entry_id}/undo/"): "admin",
+    # Group admin plus the move rules (#3036); the matrix body has no
+    # parent, so a principal past the admin gate gets 400, not 403 (#3031).
+    ("POST", "/api/v1/groups/{id}/move/"): "admin",
     ("POST", "/api/v1/groups/{id}/invite-links/"): "admin",
     ("POST", "/api/v1/groups/{id}/invite-links/send/"): "admin",
     ("DELETE", "/api/v1/groups/{id}/invite-links/{link_id}/"): "admin",

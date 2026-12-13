@@ -27,6 +27,8 @@ from visiban.request_shape import (
 from visiban.utils import get_client_ip
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
+
+from visiban.cache_outage import FailOpenUserRateThrottle
 from rest_framework.views import APIView
 
 from visiban.invite_email import InviteEmailBadRequestSerializer, InviteEmailErrorSerializer
@@ -50,6 +52,7 @@ from .serializers import (
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
     GroupHistoryEntrySerializer,
+    GroupMovePreviewSerializer, GroupMoveResultSerializer, GroupMoveWriteSerializer,
     _ALLOWED_PRIORITY_SLUGS, _MAX_ALLOWED_PRIORITIES_LENGTH,
 )
 
@@ -61,6 +64,7 @@ from .serializers import (
 # only makes the response type visible to schema generation.
 from boards.serializers import EXPAND_QUERY_PARAMETER as _EXPAND_QUERY_PARAMETER
 from boards.serializers import BoardSerializer as _BoardSerializer
+from accounts.serializers import BoardUserSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +151,8 @@ def _sanitize_group_allowed_priorities(value):
 # Group History (#3032): rows per page, and the undo refusals built in the view.
 GROUP_HISTORY_LIMIT = 50
 UNDO_NOT_ACTOR_CODE = "undo_not_actor"
+MOVE_SAME_PARENT_CODE = "same_parent"
+MOVE_SAME_PARENT_MESSAGE = "This group is already there."
 UNDO_NOT_ACTOR_MESSAGE = "Only the person who made this move can undo it. Use Move back instead."
 UNDO_PARENT_GONE_CODE = "undo_parent_gone"
 UNDO_PARENT_GONE_MESSAGE = "The group this was moved from no longer exists."
@@ -627,6 +633,16 @@ def _NO_GROUP_ROLE(group):
     return None, None
 
 
+class GroupMovePreviewThrottle(FailOpenUserRateThrottle):
+    """Per-user limit shared by both move-preview reads (#3031): each walks a subtree.
+
+    Fail-open like the default ``user`` scope, so a cache outage does not
+    turn these reads into errors.
+    """
+
+    scope = "group_move_preview"
+
+
 @extend_schema_view(list=extend_schema(parameters=[_GROUPS_STARRED_PARAMETER]))
 class GroupViewSet(viewsets.ModelViewSet):
     """CRUD endpoints for groups, scoped to groups the requesting user is a member of."""
@@ -1065,6 +1081,193 @@ class GroupViewSet(viewsets.ModelViewSet):
             GroupHistoryEntrySerializer(created, context=self._history_context(request, [created])).data,
             status=status.HTTP_201_CREATED,
         )
+
+    def _move_target(self, request, group, raw):
+        """Resolve a move target the way PATCH ``parent`` does, or raise its answer.
+
+        Runs ``GroupSerializer.validate_parent`` (so ``check_parent_change``)
+        on ``raw``: an unknown id and a group the caller may not use get the
+        byte-identical 400 a PATCH gives, and the cycle and depth rules are
+        only revealed once admin on the target has passed (#3031 threat
+        model). Returns the target ``Group`` loaded with its chain, or None
+        for top level.
+        """
+        from .serializers import _PARENT_CHAIN_RELATED
+
+        serializer = GroupSerializer(group, data={"parent": raw}, partial=True, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        target = serializer.validated_data.get("parent")
+        if target is None:
+            return None
+        return Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=target.pk)
+
+    def _move_preview_input(self, request):
+        """Authorize, then return ``(group, target, diff)`` for the preview reads.
+
+        Order: the visibility-scoped lookup, group admin, the move rules on
+        the target, then the computation. ``parent`` is required (#1075):
+        missing answers 400, never a default to top level.
+        """
+        from rest_framework.exceptions import ValidationError
+
+        from .access_diff import compute_access_diff
+        from .serializers import _PARENT_CHAIN_RELATED
+
+        group = self.get_object()
+        _require_group_admin(request.user, group)
+        raw = request.query_params.get("parent")
+        if raw is None or raw == "":
+            raise ValidationError({"parent": ["This field is required. Use top for top level."]})
+        if raw == "top":
+            raw = None
+        target = self._move_target(request, group, raw)
+        fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=group.pk)
+        if (target.pk if target else None) == fresh.parent_id:
+            raise ValidationError({"parent": [MOVE_SAME_PARENT_MESSAGE]}, code=MOVE_SAME_PARENT_CODE)
+        return fresh, target, compute_access_diff(fresh, target)
+
+    @extend_schema(
+        summary="Preview the access impact of moving a group",
+        description=(
+            "Advisory and side-effect free (#3031): what moving the group under "
+            "`parent` (a group id, or `top`) would change. Same authorization, in "
+            "the same order and with the same 400 answers, as the move. The move "
+            "recomputes everything under its lock. Throttled per user."
+        ),
+        parameters=[
+            OpenApiParameter("parent", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
+                             description="Target group id, or `top` for top level."),
+        ],
+        responses={200: GroupMovePreviewSerializer},
+    )
+    @action(detail=True, methods=["get"], url_path="move-preview", throttle_classes=[GroupMovePreviewThrottle])
+    def move_preview(self, request, pk=None):
+        from .access_diff import UNASSIGN_MAX_CARDS
+        from .moves import GroupMoveRefused, run_move_guards
+        from .serializers import _ancestor_chain
+
+        group, target, diff = self._move_preview_input(request)
+        refusal = None
+        try:
+            # Guards are read-only by contract, so asking them here is safe.
+            run_move_guards(group, target, request.user)
+        except GroupMoveRefused as exc:
+            refusal = {"detail": exc.reason, "code": exc.code}
+        path = list(reversed(_ancestor_chain(target)[0])) if target is not None else []
+        data = {
+            "new_path": [{"id": g.pk, "name": g.name} for g in path],
+            "moves": {
+                "groups": diff.groups_moved, "boards": diff.boards_moved,
+                "direct_members": diff.direct_members_moved,
+            },
+            "access": {
+                "lost": len(diff.lost_user_ids), "gained": len(diff.gained_user_ids),
+                "role_changed": len(diff.role_changed_user_ids), "unchanged": diff.unchanged_count,
+            },
+            "cards_assigned_to_losers": len(diff.unassign_card_ids),
+            "unassign_max": UNASSIGN_MAX_CARDS,
+            "subgroups_at_max_depth": diff.subgroups_at_max_depth,
+            "links_revoked": {"invite": diff.invite_links_revoked, "share": diff.share_links_revoked},
+            "guard_refusal": refusal,
+        }
+        return Response(GroupMovePreviewSerializer(data).data)
+
+    @extend_schema(
+        summary="List the people a group move would affect (See who)",
+        description=(
+            "Paginated (#3031). `change` is `lost`, `gained`, `role_changed` or "
+            "`unchanged` (people whose role on the group stays the same). "
+            "Lists only people the caller already sees: rows of the moved group's "
+            "roster (direct or inherited) and of the target's roster, both of "
+            "which the caller administers. Same authorization as the preview."
+        ),
+        parameters=[
+            OpenApiParameter("parent", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True),
+            OpenApiParameter("change", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
+                             enum=["lost", "gained", "role_changed", "unchanged"]),
+        ],
+        responses={200: BoardUserSerializer(many=True)},
+    )
+    @action(
+        detail=True, methods=["get"], url_path="move-preview/people",
+        throttle_classes=[GroupMovePreviewThrottle], pagination_class=OffsetCountPagination,
+    )
+    def move_preview_people(self, request, pk=None):
+        from rest_framework.exceptions import ValidationError
+
+        # Authorize first (#3031 threat model): a bad ``change`` is only
+        # answered once the caller has passed the group and target checks.
+        _group, _target, diff = self._move_preview_input(request)
+        change = request.query_params.get("change")
+        ids_by_change = {
+            "lost": diff.lost_user_ids, "gained": diff.gained_user_ids,
+            "role_changed": diff.role_changed_user_ids, "unchanged": diff.unchanged_user_ids,
+        }
+        if change not in ids_by_change:
+            raise ValidationError({"change": ["Use lost, gained, role_changed or unchanged."]})
+        ids = ids_by_change[change]
+        from django.contrib.auth import get_user_model
+
+        qs = get_user_model().objects.filter(pk__in=list(ids)).order_by("display_name", "pk")
+        page = self.paginate_queryset(qs)
+        return self.get_paginated_response(BoardUserSerializer(page, many=True, context={"request": request}).data)
+
+    @extend_schema(
+        summary="Move a group",
+        description=(
+            "Moves the group under `parent` (a group id, or null for top level) "
+            "through the single writer of `Group.parent` (#3036). The access diff "
+            "is recomputed under the lock; nothing the client sends about it is "
+            "trusted. `card_assignment`: `keep_flag` (default) leaves cards with "
+            "people who lose access, flagged for reassignment; `unassign` "
+            "unassigns them now (400 `unassign_over_cap` above the cap). Recorded "
+            "in the group's History; undo within 10 seconds. Broadcasts "
+            "group.updated."
+        ),
+        request=GroupMoveWriteSerializer,
+        responses={200: GroupMoveResultSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="move")
+    def move(self, request, pk=None):
+        from datetime import timedelta
+
+        from rest_framework.exceptions import ValidationError
+
+        from .models import GroupHistoryEntry
+        from .moves import UNDO_WINDOW_SECONDS, GroupMoveRefused, TooManyToUnassign, reparent_group
+
+        group = self.get_object()
+        _require_group_admin(request.user, group)
+        body = GroupMoveWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        target = self._move_target(request, group, body.validated_data["parent"])
+        try:
+            with transaction.atomic():
+                result = reparent_group(
+                    group, target, actor=request.user, source="api",
+                    card_assignment=body.validated_data["card_assignment"],
+                )
+                if not result.moved:
+                    raise ValidationError({"parent": [MOVE_SAME_PARENT_MESSAGE]}, code=MOVE_SAME_PARENT_CODE)
+                group_data = self._broadcast_group_updated(request, group.pk, for_response=True)
+        except GroupMoveRefused as exc:
+            return Response({"detail": exc.reason, "code": exc.code}, status=status.HTTP_403_FORBIDDEN)
+        except TooManyToUnassign as exc:
+            return Response(
+                {"detail": exc.reason, "code": exc.code, "count": exc.count, "max": exc.cap},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        created_at = GroupHistoryEntry.objects.values_list("created_at", flat=True).get(pk=result.history_entry_id)
+        # group_data is already serialized (GroupSerializer, full detail);
+        # GroupMoveResultSerializer documents the shape.
+        return Response({
+            "group": group_data,
+            "history_entry_id": result.history_entry_id,
+            "undo_expires_at": drf_serializers.DateTimeField().to_representation(
+                created_at + timedelta(seconds=UNDO_WINDOW_SECONDS),
+            ),
+            "cards_unassigned": result.cards_unassigned,
+        })
 
     def destroy(self, request, *args, **kwargs):
         group = self.get_object()

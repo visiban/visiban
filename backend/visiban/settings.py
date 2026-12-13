@@ -902,6 +902,9 @@ REST_FRAMEWORK = {
         # other card read which is scoped to one board. Generous enough for a
         # UI polling for incremental sync, tight enough to bound scraping.
         "card_query": "9999/hour" if DEBUG else "120/min",
+        # Group move preview (#3031): each read walks the moved subtree and
+        # both parent chains; shared by move-preview and move-preview/people.
+        "group_move_preview": "9999/hour" if DEBUG else "60/min",
         # Invite-link redemption: low ceiling prevents token brute-force scanning.
         "join_group": "9999/hour" if DEBUG else "10/hour",
         # Registration: prevents invite token brute-force and mass account creation.

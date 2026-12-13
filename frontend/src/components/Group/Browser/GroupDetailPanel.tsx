@@ -36,7 +36,7 @@ const BOARD = "M2 2.5h8v7H2zM6 2.5v7";
  * does not fire a request per row, and never for a navigation-only group
  * (the server would answer 403).
  */
-export default function GroupDetailPanel({ user, group, path, subgroups, onStar, onStartSubgroup, onSelect, phone = false }: {
+export default function GroupDetailPanel({ user, group, path, subgroups, onStar, onStartSubgroup, onSelect, onMove, phone = false }: {
   user: User;
   group: Group;
   path: Group[];
@@ -45,6 +45,8 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
   onStartSubgroup?: (group: Group) => void;
   onSelect: (id: number) => void;
   /** Full-screen phone variant: one column, no card chrome, 44 px actions. Admin-only actions are omitted, not disabled. */
+  /** Opens Move to… (#3031); omitted when the viewer may not move this group. */
+  onMove?: (group: Group) => void;
   phone?: boolean;
 }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
@@ -151,6 +153,9 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             )}
             {group.can_place_boards && (
               <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: tall })}>New board</Link>
+            )}
+            {onMove && (
+              <Button variant="secondary" className={tall} onClick={() => onMove(group)} aria-keyshortcuts="M">Move…</Button>
             )}
             {canSettings && (
               <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses(phone ? "secondary" : "quiet", { className: tall })}>Settings</Link>

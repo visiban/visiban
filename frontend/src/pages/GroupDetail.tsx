@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResyncedState } from "../hooks/useResyncedState";
 import { canDeleteGroup } from "../utils/canDeleteGroup";
+import { canMoveGroup } from "../utils/groupParents";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
@@ -34,7 +35,7 @@ import CreateBoardModal from "../components/Board/CreateBoardModal";
 import ImportBoardModal, { type ImportMeta } from "../components/Board/ImportBoardModal";
 import TrelloImportModal from "../components/Board/TrelloImportModal";
 import { importBoard, deleteBoard } from "../api/boards";
-import type { Board, BoardEventPayload, Group, GroupMembership, HealthStatus, ImportOptions, User } from "../types";
+import type { Board, BoardEventPayload, Group, GroupHistoryEntry, GroupMembership, HealthStatus, ImportOptions, User } from "../types";
 import SectionEmptyState from "../components/Common/SectionEmptyState";
 import { forSampleImport, hasImportSkips } from "../utils/importSummary";
 import SelectDropdown from "../components/Common/SelectDropdown";
@@ -49,6 +50,9 @@ import OverflowMenu from "../components/Layout/OverflowMenu";
 import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
 import GroupPageTabs, { type GroupPageTab } from "../components/Group/GroupPageTabs";
 import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
+import MoveGroupDialog from "../components/Group/MoveGroupDialog";
+import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
+import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
@@ -611,6 +615,19 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       onApplied: (g) => { if (g && starSeq === starSeqRef.current) setIsStarredState(g.is_starred); },
     });
   }, [readGroup, groupId, handleGroupReadError]);
+  // "Move back…" after the undo window (#3032, #3031): a new move with its own
+  // confirmation, preset to the parent the History row moved the group from.
+  const [movingBack, setMovingBack] = useState<GroupHistoryEntry | null>(null);
+  // Move back… is offered only to someone who may move the group (docs/features/groups.md),
+  // by the same rule as Move to… on the Groups page; the server re-checks on the move.
+  const mayMoveGroup = useMemo(() => {
+    if (!group) return false;
+    const byId = new Map(shellGroups.map((g) => [g.id, g] as const));
+    byId.set(group.id, group);
+    return canMoveGroup(group, byId, user.can_access_all_content === true);
+  }, [group, shellGroups, user.can_access_all_content]);
+  const phoneViewport = useIsPhoneViewport();
+  const { announceMove } = useUndoMoveToast(useCallback(() => refetchGroup(), [refetchGroup]));
   const refetchSubgroups = useCallback(() => readSubgroups(() => getSubgroups(groupId), { onError: handleGroupReadError }), [readSubgroups, groupId, handleGroupReadError]);
   const refetchMembers = useCallback(() => readMembers(() => getGroupMembers(groupId), { onError: handleGroupReadError }), [readMembers, groupId, handleGroupReadError]);
   // The descendant endpoint also returns the direct boards; drop those, as the
@@ -2277,7 +2294,24 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               </>
             }
           >
-            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} />
+            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} />
+            {movingBack && (
+              <MoveGroupDialog
+                group={group}
+                groups={shellGroups.some((g) => g.id === group.id) ? shellGroups : [...shellGroups, group]}
+                // A from-parent the viewer can't see has no id: open the picker
+                // with nothing chosen rather than preselect Top level.
+                initialTarget={movingBack.from_parent === null ? null : movingBack.from_parent.id ?? undefined}
+                placement={phoneViewport ? "bottom" : "center"}
+                onClose={() => setMovingBack(null)}
+                onMoved={(result, parentName) => {
+                  setMovingBack(null);
+                  shellAddGroup(result.group);
+                  refetchGroup();
+                  announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id });
+                }}
+              />
+            )}
           </OverviewLayout>
         ) : view === "settings" ? (
           <SettingsLayout

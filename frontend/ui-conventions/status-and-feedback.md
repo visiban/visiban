@@ -60,6 +60,8 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 
   When introducing or touching any new "this item is the active/selected/current one" treatment, grep for `bg-info` in the file first and ask which bucket above it falls into before picking a token. Prior incidents: #1002, #1239 (`SavedFiltersDropdown`/`AdminPage`), #1336 (`AppSidebar`/`CollapsedFlyout`).
 
+**Count pills in confirmations (#3031).** The −N / +N / N / = family uses `px-2 py-0.5 text-xs rounded-full font-semibold` with `bg-danger/20 text-danger-on-tint`, `bg-success/20 text-success-on-tint`, `bg-warning/20 text-warning-on-tint`; the neutral and info pill (and a "Default" tag) uses `bg-primary-emphasis/20 text-info-on-tint`, never `bg-info/20`. A pill is always followed by words.
+
 ## Capped lists say so (#2254, #2339)
 
 When the server caps a list and sends `X-Total-Count` / `X-Truncated`, show `<p className="text-xs text-fg-muted" data-testid="invite-links-truncated">Older ... are not shown. N ... in total.</p>` above the whole list (before any collapsed past-rows toggle), in the list's own noun: Admin Invite Links says "links", the board `InviteLinkPanel` says "invites". N counts every row, pending included. Read the headers through a paged API variant (`getAdminInviteLinksPage`, `listBoardInviteLinksPage`) and leave the bare-array function's shape alone. The group invite list is not capped. The test id is shared, so scope a Playwright locator by tab.
