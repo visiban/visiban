@@ -607,7 +607,12 @@ describe('DimensionMatrixView (#1924)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
       expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
-      await vi.advanceTimersByTimeAsync(3100)
+      // The advance runs inside act(): React's scheduler captured the real setImmediate at import, so the render that
+      // the timer's setNotice("") schedules outside act() lands on a real macrotask the assertion would not wait for
+      // (it raced, and lost every time under --coverage).
+      await act(async () => { await vi.advanceTimersByTimeAsync(2900) })
+      expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
+      await act(async () => { await vi.advanceTimersByTimeAsync(200) })
       expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Security review hidden')
     } finally {
       vi.useRealTimers()
