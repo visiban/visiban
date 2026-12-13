@@ -66,6 +66,24 @@ describe('useColumnDraft reducer (#3115)', () => {
     expect(dirtySectionsOf(s)).toEqual(['limits'])
   })
 
+  it('merges per field inside an edited section, so Save never sends back another admin\'s change (regression-check)', () => {
+    let s = initColumnDraft(makeColumn({ policy: { v: 1, entry: [], done: ['old'], mode: 'advisory' } }))
+    // This admin toggles only Count as completed and edits only the WIP limit...
+    s = columnDraftReducer(s, { type: 'edit', section: 'completion', patch: { isDone: true } })
+    s = columnDraftReducer(s, { type: 'edit', section: 'limits', patch: { wipLimit: '9' } })
+    // ...while another admin changes the Definition of done and the stale days.
+    s = columnDraftReducer(s, { type: 'columnChanged', column: makeColumn({ staleness_threshold_days: 9, policy: { v: 1, entry: [], done: ['new from other admin'], mode: 'advisory' } }) })
+    expect(s.conflict).toBe(true)
+    expect(s.draft.completion.isDone).toBe(true)
+    expect(s.draft.completion.done.map((c) => c.text)).toEqual(['new from other admin'])
+    expect(s.draft.limits.wipLimit).toBe('9')
+    expect(s.draft.limits.staleDays).toBe(s.base.limits.staleDays)
+    expect(s.draft.limits.neverStale).toBe(s.base.limits.neverStale)
+    // Only this admin's two fields are changes; the policy to save is the other admin's.
+    expect(changeCountOf(s)).toBe(2)
+    expect(draftPolicy(s.draft)).toEqual(draftPolicy(s.base))
+  })
+
   it('a board update with a clean draft takes the new values without a conflict', () => {
     let s = initColumnDraft(makeColumn())
     s = columnDraftReducer(s, { type: 'columnChanged', column: makeColumn({ name: 'Renamed' }) })

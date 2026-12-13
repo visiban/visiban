@@ -78,6 +78,11 @@ export function changedFields(section: DraftSection, draft: ColumnDraftSections,
   return out;
 }
 
+// changedFields names that cover more than one draft key; every other name is the key itself.
+const FIELD_KEYS: Record<DraftSection, Record<string, string[]>> = {
+  general: {}, limits: { stale: ["staleDays", "neverStale"] }, entering: {}, completion: {},
+};
+
 export function dirtySectionsOf(state: Pick<ColumnDraftState, "draft" | "base">): DraftSection[] {
   return DRAFT_SECTIONS.filter((s) => changedFields(s, state.draft, state.base).length > 0);
 }
@@ -101,9 +106,18 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
   const changed = DRAFT_SECTIONS.filter((s) => changedFields(s, incoming, state.base).length > 0);
   if (changed.length === 0) return state;
   const dirty = new Set(dirtySectionsOf(state));
-  const draft = { ...state.draft };
-  for (const s of DRAFT_SECTIONS) {
-    if (!dirty.has(s)) (draft as Record<DraftSection, unknown>)[s] = incoming[s];
+  // Merged per field, not per section: a dirty section keeps only the fields this admin changed and takes every
+  // other field from the update. Keeping a whole section would make its untouched fields look like edits against the
+  // new base, and Save would send them back over the other admin's change (a Definition of done beside an edited
+  // Count as completed, stale days beside an edited WIP limit).
+  const draft: ColumnDraftSections = {
+    general: { ...incoming.general }, limits: { ...incoming.limits }, entering: { ...incoming.entering }, completion: { ...incoming.completion },
+  };
+  for (const s of dirty) {
+    for (const f of changedFields(s, state.draft, state.base)) {
+      const keys = FIELD_KEYS[s][f] ?? [f];
+      for (const k of keys) (draft[s] as Record<string, unknown>)[k] = (state.draft[s] as Record<string, unknown>)[k];
+    }
   }
   return { base: incoming, draft, conflict: state.conflict || dirty.size > 0 };
 }
