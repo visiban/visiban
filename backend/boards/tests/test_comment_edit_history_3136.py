@@ -461,3 +461,20 @@ class CommentAndRelationRaceTests(_Base):
         self.assertEqual(resp.status_code, 404, resp.content)
         self.assertEqual(CardActivity.objects.filter(event_type=ET.RELATION_REMOVED).count(), 0)
         self.broadcast.assert_not_called()
+
+
+class EditedBeforeCreatedImportTests(_Base):
+    def test_edited_at_earlier_than_created_at_is_a_400(self):
+        cache.clear()
+        self.client.force_authenticate(self.owner)
+        exported = json.loads(self.client.get(f"/api/v1/boards/{self.board.id}/export/?format=json").content)
+        exported["cards"][0]["comments"] = [{
+            "author": "x", "body": "b",
+            "created_at": "2026-01-02T09:00:00+00:00", "edited_at": "2026-01-02T08:00:00+00:00",
+        }]
+        cache.clear()
+        upload = io.BytesIO(json.dumps(exported).encode())
+        upload.name = "board.json"
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertIn("edited_at", resp.content.decode())

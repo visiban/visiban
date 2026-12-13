@@ -3536,6 +3536,18 @@ class BoardImportExportMixin:
                             )},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
+            # #3136: a comment cannot have been edited before it was posted.
+            for _ji, _entry in enumerate(_card.get("comments", [])):
+                _edited = _aware_timestamp(_entry.get("edited_at"))
+                _posted = _aware_timestamp(_entry.get("created_at"))
+                if _edited is not None and _posted is not None and _edited < _posted:
+                    return Response(
+                        {"detail": (
+                            f"Card at index {_ci}, comment at index {_ji}: "
+                            "'edited_at' is earlier than 'created_at'"
+                        )},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
         # Types, ranges, lengths, NULs, duplicate names/positions and
         # child-collection caps (#1507) — see the comment above the helpers.
