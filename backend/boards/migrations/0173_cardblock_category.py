@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0170_notification_needs_reassignment_action_type'),
+        ('boards', '0172_column_staleness_zero_message'),
     ]
 
     operations = [
