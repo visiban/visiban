@@ -22,6 +22,11 @@ async function openBoard(page: Page, columns: typeof BOARD_FULL.columns = BOARD_
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
   )
+  // The board search (?f_search=) is a debounced server read; whether it is sent before the test ends is a
+  // race, and an unanswered one fails the #2533 api guard. Answer it with no matches (#3020 fix-mr).
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/?*search=*`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  )
   await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
     ws.send(JSON.stringify({ event: 'connected', data: {} }))
   })
