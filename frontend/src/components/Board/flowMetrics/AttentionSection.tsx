@@ -58,7 +58,8 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
 
 /**
  * Region 8, right (#2263): one list of blocked, stalled and long-running cards,
- * oldest first, from `metrics/attention` so the page's filters apply. Five rows
+ * oldest first, from `metrics/attention` so the page's filters apply. Each row names the
+ * card's owner (#3102) ahead of its column, swimlane and reason. Five rows
  * show first; "All N cards" (or "Show first N cards" when capped) expands the list in place, 25 per page.
  */
 function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
@@ -112,7 +113,10 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             const card = cards.get(item.card_uid);
             const title = card?.title ?? item.card_uid;
             const columnName = colNames.get(item.column_uid);
-            const where = [columnName, lanes.get(item.swimlane_id), reasonText(item, p85, item.unmoved_days, columnName)]
+            // #3102: who to ask, first, so it survives the truncation a long reason gets. A card
+            // nobody owns says so, as the drill drawer does, rather than leaving the slot out.
+            const owner = card?.assignee ? card.assignee.display_name || card.assignee.username : card ? "Unassigned" : undefined;
+            const where = [owner, columnName, lanes.get(item.swimlane_id), reasonText(item, p85, item.unmoved_days, columnName)]
               .filter(Boolean)
               .join(" · ");
             const pastP85 = item.reasons.includes("past_p85");

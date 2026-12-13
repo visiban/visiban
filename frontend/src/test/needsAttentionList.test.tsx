@@ -75,9 +75,9 @@ describe('Needs attention (#2263)', () => {
     ])
     const rows = screen.getAllByRole('listitem')
     // Free text goes last, so a long one cannot truncate the fixed reasons out of view.
-    const line = within(rows[0]).getByText('Review · Mobile · past 19 days, blocked: waiting on legal, security')
+    const line = within(rows[0]).getByText('Unassigned · Review · Mobile · past 19 days, blocked: waiting on legal, security')
     expect(line).toHaveClass('truncate')
-    expect(line).toHaveAttribute('title', 'Review · Mobile · past 19 days, blocked: waiting on legal, security')
+    expect(line).toHaveAttribute('title', 'Unassigned · Review · Mobile · past 19 days, blocked: waiting on legal, security')
     // No reason text (a relation block, or a block with none): the bare word, in the service's order.
     expect(rows[1]).toHaveTextContent('Review · Mobile · blocked, past 19 days')
     expect(rows[1]).not.toHaveTextContent('blocked:')
@@ -218,3 +218,28 @@ describe('Needs attention time in column (#3055)', () => {
   })
 })
 
+
+describe('Needs attention owner (#3102)', () => {
+  it('names each card owner first on the row, and says Unassigned when nobody owns it', () => {
+    const items = [item(1, { reasons: ['blocked'] }), item(2), item(3)]
+    const data = payload(items)
+    data.cards[0].assignee = { id: 7, username: 'jordan', display_name: 'Jordan Lee' } as never
+    data.cards[1].assignee = { id: 8, username: 'sam', display_name: '' } as never
+    render(<AttentionSection attention={ok(data)} swimlanes={swimlanes} columns={columns} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Jordan Lee · Review · Mobile · blocked')
+    // No display name: the username, as the drill drawer shows it.
+    expect(rows[1]).toHaveTextContent('sam · Review · Mobile')
+    expect(rows[2]).toHaveTextContent('Unassigned · Review · Mobile')
+    expect(within(rows[0]).getByTitle('Jordan Lee · Review · Mobile · blocked')).toBeInTheDocument()
+  })
+
+  it('leaves the owner out for an item whose card is missing from the directory', () => {
+    const data = payload([item(1)])
+    data.cards = []
+    render(<AttentionSection attention={ok(data)} swimlanes={swimlanes} columns={columns} />)
+    const row = screen.getByRole('listitem')
+    expect(row).not.toHaveTextContent('Unassigned')
+    expect(row).toHaveTextContent('Review · Mobile')
+  })
+})
