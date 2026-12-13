@@ -173,6 +173,85 @@ class ConnectStartTests(TestCase):
         self.assertEqual(response.status_code, 502)
 
 
+OIDC_PROVIDERS = {
+    **PROVIDERS,
+    "openid_connect": {
+        "APPS": [
+            {
+                "provider_id": "oidc",
+                "name": "Keycloak",
+                "client_id": "oidc-id",
+                "secret": "oidc-secret",
+                "settings": {"server_url": "https://sso.example.com/realms/r"},
+            }
+        ]
+    },
+}
+OIDC_DISCOVERY = {
+    "issuer": "https://sso.example.com/realms/r",
+    "authorization_endpoint": "https://sso.example.com/realms/r/auth",
+    "token_endpoint": "https://sso.example.com/realms/r/token",
+    "userinfo_endpoint": "https://sso.example.com/realms/r/userinfo",
+}
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=OIDC_PROVIDERS)
+class ConnectStartOidcTests(TestCase):
+    """``oidc`` as the path provider (the documented value for a generic IdP).
+
+    The test settings don't install ``openid_connect`` (it is gated on the OIDC
+    env vars), so the provider class is registered with allauth's registry for
+    the test's duration and its (unmounted) callback URL is stubbed; the app lookup, the ``provider_id`` match and the
+    discovery fetch all run for real.
+    """
+
+    def setUp(self):
+        from allauth.socialaccount.providers import registry
+        from allauth.socialaccount.providers.openid_connect.provider import OpenIDConnectProvider
+
+        registry.register(OpenIDConnectProvider)
+        self.addCleanup(registry.provider_map.pop, OpenIDConnectProvider.id, None)
+        # The provider's URL patterns aren't mounted either, so its callback
+        # can't be reversed; stub only that.
+        patcher = mock.patch(
+            "allauth.socialaccount.providers.openid_connect.views."
+            "OpenIDConnectOAuth2Adapter.get_callback_url",
+            return_value="https://app.example.com/accounts/oidc/login/callback/",
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.user = User.objects.create_user(username="alice", password="testpassword123")
+        self.client = APIClient()
+        self.client.force_login(self.user)
+
+    def test_oidc_resolves_through_the_view(self):
+        discovery = mock.Mock(status_code=200)
+        discovery.json.return_value = OIDC_DISCOVERY
+        discovery.raise_for_status.return_value = None
+        with mock.patch("requests.Session.get", return_value=discovery):
+            response = self.client.post(start_url("oidc"))
+        self.assertEqual(response.status_code, 200, response.content)
+        url = urlparse(response.json()["authorization_url"])
+        self.assertEqual((url.netloc, url.path), ("sso.example.com", "/realms/r/auth"))
+        query = parse_qs(url.query)
+        self.assertEqual(query["client_id"], ["oidc-id"])
+        state, _ = _states(self.client)[query["state"][0]]
+        self.assertEqual(state["process"], "connect")
+
+    def test_oidc_discovery_outage_is_a_502(self):
+        import requests
+
+        with mock.patch("requests.Session.get", side_effect=requests.ConnectionError("down")):
+            response = self.client.post(start_url("oidc"))
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("authorization_url", response.json())
+        self.assertEqual(_states(self.client), {})
+
+    def test_oidc_is_404_when_no_oidc_app_is_configured(self):
+        with override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS):
+            self.assertEqual(self.client.post(start_url("oidc")).status_code, 404)
+
+
 @override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, CSRF_TRUSTED_ORIGINS=[SPA_ORIGIN])
 class ConnectStartCsrfTests(TestCase):
     """CSRF protection is unchanged: the SPA sends the header like any API write."""

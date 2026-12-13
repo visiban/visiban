@@ -1276,3 +1276,5 @@ The window is the documented revocation bound: `docs/api/websockets.md` § Acces
 **Why:** it removes the dependency rather than working around it, keeps #1531's policy intact everywhere, and reuses allauth's start instead of re-implementing state handling.
 
 **Yes, but:** the endpoint is session-only. A token caller is refused with `403`, because a token has no browser session to hold the state, and a leaked token must not be able to start adding a way into the account. The endpoint takes no `next` URL, so the flow always ends on `/settings` and there is nothing to redirect openly. allauth's form-POST start at `/accounts/<provider>/login/` is still mounted, for same-origin pages and the backend's own Continue page after reauthentication. Reverting means restoring the form submit in `frontend/src/utils/oauth.ts`. The endpoint is additive and can stay.
+
+**Verification gap:** the browser path (CORS preflight with `X-CSRFToken` and credentials, then `window.location.assign` to the provider) has been verified only at the HTTP level, with backend tests that send the same headers. It has not been run in a real browser; that is tracked in #3146.
