@@ -167,6 +167,8 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   }, [addGroup]));
   const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, !!user.is_site_admin), [byId, user.is_site_admin]);
   const canOrganize = useMemo(() => groups.some((g) => mayMove(g)), [groups, mayMove]);
+  // Rights can change under an open page (socket, role change): Organize ends with them.
+  useEffect(() => { if (!canOrganize) setOrganize(false); }, [canOrganize]);
 
   const inlineAdd = useInlineGroupAdd({ rows, byId, expand: (id) => toggle(id, false), addGroup });
   const startSubgroup = useCallback((group: Group) => setCreating({ parent: group }), []);
@@ -264,7 +266,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             ))}
             {canOrganize && (
               <Button variant={organize ? "primary" : "secondary"} aria-pressed={organize} onClick={() => setOrganize((o) => !o)} className="ml-auto">
-                {organize ? "Done organizing" : "Organize"}
+                Organize
               </Button>
             )}
             <span role="status" className="text-sm text-fg-secondary">

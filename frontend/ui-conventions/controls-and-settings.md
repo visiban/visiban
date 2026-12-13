@@ -338,6 +338,10 @@ When a token or secret is shown exactly once after creation (e.g. invite links, 
 - Every tree-toggle chevron carries an `aria-label` (`Expand|Collapse <name>`), `aria-expanded` and the standard focus ring. Leaf rows render a non-focusable spacer (`<span className="w-5 shrink-0" />`), never an invisible button.
 - Selection is exposed with `aria-pressed` on the row button. Reference: `MoveBoardModal`.
 
+**Move and reparent pickers open with no selection (#3031).** "No choice yet" is never the same as the Top level (null) option: the picker shows nothing selected and the primary action stays disabled until a row or Top level is chosen. Detaching a group is never one click from opening the dialog.
+
+**Drag targets that refuse (#3031).** In a drag-and-drop tree, a refusing row shows its reason in words from drag start and stays a droppable, so hovering it still expands it; the drop is refused in the resolver, not by disabling the droppable. A drop zone that appears only while dragging is `sticky top-0` inside the scroll container and gets an over state (`border-primary-emphasis bg-primary-emphasis/10`).
+
 ## Choices a select can't offer yet stay in it, disabled, with why (#2719)
 
 The `SelectDropdown` form of *Blocked rows in pickers (#1692)* above. When a choice the user would expect (a board they can add cards to, a board they administer) fails a rule they can fix, it stays in the select as a disabled option, never dropped silently and never moved to a separate list beside it.

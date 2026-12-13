@@ -51,6 +51,7 @@ import GroupPageTabs, { type GroupPageTab } from "../components/Group/GroupPageT
 import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
 import MoveGroupDialog from "../components/Group/MoveGroupDialog";
 import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
+import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
@@ -616,6 +617,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // "Move back…" after the undo window (#3032, #3031): a new move with its own
   // confirmation, preset to the parent the History row moved the group from.
   const [movingBack, setMovingBack] = useState<GroupHistoryEntry | null>(null);
+  const phoneViewport = useIsPhoneViewport();
   const { announceMove } = useUndoMoveToast(useCallback(() => refetchGroup(), [refetchGroup]));
   const refetchSubgroups = useCallback(() => readSubgroups(() => getSubgroups(groupId), { onError: handleGroupReadError }), [readSubgroups, groupId, handleGroupReadError]);
   const refetchMembers = useCallback(() => readMembers(() => getGroupMembers(groupId), { onError: handleGroupReadError }), [readMembers, groupId, handleGroupReadError]);
@@ -2289,6 +2291,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 group={group}
                 groups={shellGroups.some((g) => g.id === group.id) ? shellGroups : [...shellGroups, group]}
                 initialTarget={movingBack.from_parent?.id ?? null}
+                placement={phoneViewport ? "bottom" : "center"}
                 onClose={() => setMovingBack(null)}
                 onMoved={(result, parentName) => {
                   setMovingBack(null);

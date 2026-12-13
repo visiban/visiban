@@ -199,7 +199,7 @@ export default function GroupHistoryTab({ groupId, onMoveBack, headingRef }: {
                     </div>
                     {live && <div className="shrink-0"><UndoButton left={leftFor(e)} onUndo={() => undo(e)} busy={busy} /></div>}
                     {canMoveBack && (
-                      <div className="shrink-0"><Button variant="secondary" onClick={() => onMoveBack(e)}>Move back…</Button></div>
+                      <div className="shrink-0"><Button variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => onMoveBack(e)}>Move back…</Button></div>
                     )}
                   </li>
                 );

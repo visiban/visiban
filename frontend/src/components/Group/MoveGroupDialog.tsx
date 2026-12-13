@@ -46,7 +46,7 @@ const PILLS: Record<Change | "unchanged", string> = {
   lost: "bg-danger/20 text-danger-on-tint",
   gained: "bg-success/20 text-success-on-tint",
   role_changed: "bg-warning/20 text-warning-on-tint",
-  unchanged: "bg-info/20 text-info-on-tint",
+  unchanged: "bg-primary-emphasis/20 text-info-on-tint",
 };
 
 /**
@@ -73,6 +73,9 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const disabledReason = useCallback((g: Group) => moveTargetReason(g, group, byId, height), [group, byId, height]);
   const [target, setTarget] = useState<number | null>(initialTarget !== undefined ? initialTarget : null);
   const [step, setStep] = useState<"pick" | "confirm">(initialTarget !== undefined ? "confirm" : "pick");
+  // The picker opens with nothing chosen (ux-review): `null` is the explicit
+  // Top level choice, and detaching a group is never the default.
+  const [picked, setPicked] = useState(initialTarget !== undefined);
   const [preview, setPreview] = useState<GroupMovePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -81,7 +84,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const [saving, setSaving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const topLevelBlocked = group.parent === null;
-  const pickedReason = target === null ? (topLevelBlocked ? "Already its parent" : null) : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
+  const pickedReason = !picked ? null : target === null ? (topLevelBlocked ? "Already its parent" : null) : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
 
   useEffect(() => {
     if (step !== "confirm") return;
@@ -132,16 +135,17 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     >
       {step === "pick" ? (
         <div className="flex flex-col gap-3 p-4">
-          <GroupParentPicker groups={groups} value={target} onChange={setTarget} disabledReason={disabledReason} label="New parent" currentValue={group.parent} />
+          {/* -1 matches no row and is not Top level: nothing is selected until the user picks. */}
+          <GroupParentPicker groups={groups} value={picked ? target : -1} onChange={(v) => { setTarget(v); setPicked(true); }} disabledReason={disabledReason} label="New parent" currentValue={group.parent} />
           {pickedReason && <p className="text-xs text-fg-secondary">{pickedReason}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
-            <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" disabled={pickedReason !== null} onClick={() => setStep("confirm")}>Review move</Button>
+            <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" disabled={!picked || pickedReason !== null} onClick={() => setStep("confirm")}>Review move</Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col">
-          <div className="flex flex-col gap-4 p-4 max-h-[70vh] overflow-y-auto">
+          <div className="flex flex-col gap-4 p-4 max-h-[70dvh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="border border-line rounded-lg bg-sunken p-3">
                 <p className="text-xs text-fg-tertiary">Now</p>
@@ -163,7 +167,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </div>
             ) : (
               <>
-                {preview.guard_refusal && <p role="alert" className="text-sm text-danger-on-tint">{preview.guard_refusal.detail}</p>}
+                {preview.guard_refusal && <p id={`${labelId}-why`} role="alert" className="text-sm text-danger-on-tint">{preview.guard_refusal.detail}</p>}
                 <section aria-label="Moves with it" className="flex flex-col gap-1.5">
                   <h3 className="text-xs font-semibold text-fg-secondary">Moves with it</h3>
                   <ListWell>
@@ -179,10 +183,10 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                     {accessRows.map((row) => (
                       <div key={row.key} className="flex flex-col">
                         <div className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
-                          <span className={`rounded-full px-2 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
                           <span className="flex-1">{row.words}</span>
                           {row.key !== "unchanged" && row.count > 0 && (
-                            <button type="button" aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : (row.key as Change))}
+                            <button type="button" aria-label={`See who: ${row.words}`} aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : (row.key as Change))}
                               className="text-xs text-info underline underline-offset-2 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11">
                               See who
                             </button>
@@ -209,7 +213,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                           <input type="radio" className="sr-only" name={`${labelId}-cards`} value={value} checked={cards === value} onChange={() => setCards(value)} />
                           <span className="flex items-center gap-2 text-sm font-semibold text-fg">
                             {title}
-                            {value === "keep_flag" && <span className="rounded-full px-2 text-xs font-normal bg-info/20 text-info-on-tint">Default</span>}
+                            {value === "keep_flag" && <span className="rounded-full px-2 py-0.5 text-xs font-normal bg-primary-emphasis/20 text-info-on-tint">Default</span>}
                           </span>
                           <span className="text-xs text-fg-secondary">{hint}</span>
                         </label>
@@ -233,6 +237,12 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </>
             )}
             {moveError && <p role="alert" className="text-sm text-danger-on-tint">{moveError}</p>}
+            {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, which carries this id. */}
+            {!canMove && !saving && !preview?.guard_refusal && (
+              <p id={`${labelId}-why`} className="text-xs text-fg-secondary">
+                {!preview ? "Move group is available once the access impact has loaded." : "Too many cards to unassign: choose Keep and flag."}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
             <p className="flex items-center gap-1.5 text-xs text-fg-tertiary">
@@ -240,8 +250,11 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               Logged in the audit trail. You can undo for 10 seconds.
             </p>
             <div className="flex gap-2">
+              {initialTarget === undefined && (
+                <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setStep("pick")}>Back</Button>
+              )}
               <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
-              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} onClick={submit}>
+              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} aria-describedby={!canMove && !saving ? `${labelId}-why` : undefined} onClick={submit}>
                 {saving ? "Moving…" : "Move group"}
               </Button>
             </div>

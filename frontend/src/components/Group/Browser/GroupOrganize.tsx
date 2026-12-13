@@ -76,9 +76,6 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
         reset();
         if (moving && drop) onDrop(moving, drop.parent);
       }}
-      accessibility={{
-        screenReaderInstructions: { draggable: "Hold to drag, or select the group and press M to move it." },
-      }}
     >
       <OrganizeContext.Provider value={value}>
         {active && <TopLevelZone reason={active.parent === null ? REASON_ALREADY_PARENT : null} />}
@@ -98,7 +95,7 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
 function TopLevelZone({ reason }: { reason: string | null }) {
   const { setNodeRef, isOver } = useDroppable({ id: TOP_LEVEL_DROP_ID, disabled: reason !== null });
   return (
-    <div ref={setNodeRef} data-testid="top-level-drop" className="mx-3 my-2 h-10 flex items-center gap-2 px-3 border border-dashed border-line-boundary rounded-lg bg-surface text-sm text-fg-secondary">
+    <div ref={setNodeRef} data-testid="top-level-drop" className={`sticky top-0 z-10 mx-3 my-2 h-10 flex items-center gap-2 px-3 border border-dashed rounded-lg text-sm text-fg-secondary ${isOver && !reason ? "border-primary-emphasis bg-primary-emphasis/10" : "border-line-boundary bg-surface"}`}>
       Top level
       {reason ? <span className="text-xs text-fg-tertiary">{reason}</span> : isOver && <span className="text-xs font-semibold text-info-on-tint">{DROP_HERE}</span>}
     </div>
@@ -141,7 +138,10 @@ export function OrganizeGrip({ group, enabled }: { group: Group; enabled: boolea
 export function OrganizeDropSlot({ group }: { group: Group }) {
   const ctx = useContext(OrganizeContext);
   const reason = ctx?.active ? ctx.reasonFor(group) : null;
-  const { setNodeRef } = useDroppable({ id: String(group.id), disabled: !ctx?.active || reason !== null });
+  // A refusing row stays a droppable so hovering it still opens it after
+  // 600 ms (a non-admin ancestor can hold groups you administer); the drop
+  // itself is refused by resolveDrop.
+  const { setNodeRef } = useDroppable({ id: String(group.id), disabled: !ctx?.active });
   const ref = useCallback((el: HTMLElement | null) => setNodeRef(el?.closest<HTMLElement>('[role="treeitem"]') ?? null), [setNodeRef]);
   if (!ctx) return null;
   return (

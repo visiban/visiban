@@ -90,6 +90,8 @@ describe('MoveGroupDialog (#3031)', () => {
     vi.mocked(getMovePreviewPeople).mockResolvedValue({ count: 10, results: [{ id: 8, username: 'pat', display_name: 'Pat' } as never] })
     const onMoved = vi.fn()
     render(<MoveGroupDialog group={team} groups={groups} onMoved={onMoved} onClose={() => {}} />)
+    // Nothing is chosen on open: Top level is never the default (ux-review).
+    expect(screen.getByRole('button', { name: 'Review move' })).toBeDisabled()
     expect(screen.getByText(REASON_ALREADY_PARENT)).toBeInTheDocument()
     expect(screen.getByText(REASON_NOT_ADMIN)).toBeInTheDocument()
     fireEvent.click(screen.getByText('Backend'))
@@ -102,7 +104,7 @@ describe('MoveGroupDialog (#3031)', () => {
     expect(screen.getByTestId('move-after-path')).toHaveTextContent('Root › Backend › Team')
     expect(screen.getByText('Logged in the audit trail. You can undo for 10 seconds.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Keep and flag/ })).toBeChecked()
-    fireEvent.click(screen.getAllByRole('button', { name: 'See who' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /^See who/ })[0])
     expect(await screen.findByText('Pat')).toBeInTheDocument()
     expect(screen.getByText('and 9 more')).toBeInTheDocument()
     expect(getMovePreviewPeople).toHaveBeenCalledWith(4, 3, 'lost')
