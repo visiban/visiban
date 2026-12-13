@@ -94,4 +94,16 @@ describe('App "Fill in" wiring (#2571)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith())
   })
+
+  it("offers no Fill in and move on a colleague's card (#3089)", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 99, username: 'x', email: 'x@example.test', must_change_password: false, must_change_username: false },
+      loading: false, sessionUnavailable: false, logout: vi.fn(), updateUser: vi.fn(),
+    } as never)
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await screen.findByTestId('board-view')
+    const toast = screen.getByTestId('toast-region')
+    await waitFor(() => expect(toast).toHaveTextContent('Won'))
+    expect(within(toast).queryByRole('button', { name: 'Fill in and move' })).not.toBeInTheDocument()
+  })
 })
