@@ -113,6 +113,8 @@ A stale card still carries its **Stale** badge, and the opened card's **Status**
 - Use the **`⋮` kebab** on its header. It appears when you hover over the header or move keyboard focus to it; on a touch device, which has no hover, it is always shown. It offers **Rename**, **Edit settings…**, **Add policy…** (only on a column without a policy), **Add column left…** / **Add column right…** (admins), **Delete column**. Double-click the column name to rename directly. <span class="vb-version" title="Added in 1.3">1.3+</span> **Edit settings…** includes **Stale after** (with **Never goes stale**); members and viewers get a kebab with **Column details**, a read-only view of the column's settings. See [Stale card thresholds](board-settings.md#stale-card-thresholds).
 - The kebab is the keyboard-accessible path; mouse users can also drag a column onto the trash zone (see *Column trash zone* below) for the same delete confirmation.
 
+For the Overdue, Stale and Due soon Show chips and the Blocked only button, see [Show chips](cards.md#show-chips).
+
 ### Adding columns and swimlanes
 
 The separators between columns and between swimlane rows are interactive insertion handles:
@@ -133,6 +135,10 @@ To add a swimlane (once the board has one; an empty board shows **+ Add swimlane
 
 - **+ Add swimlane** below the last swimlane appends one at the end.
 - **Add swimlane above… / Add swimlane below…** in a swimlane's `⋮` menu insert one on that side of it.
+
+### Swimlane actions
+
+Every swimlane band has a `⋮` menu, for every role. It always offers **Focus lane** (**Exit focus** while the lane is focused) and **Copy link**, which copies a link that opens the board on that lane. Board admins also get **Edit swimlane…**, **Change field order…** and **Add swimlane above… / below…**. The **Focus** and **Copy link** buttons beside the lane name appear when you hover the band or move keyboard focus anywhere inside it, and are always shown on a touch screen.
 
 The far-left separator (before the first board column) follows the same design. There is no swimlane sidebar to resize, so it only inserts a column at the first position on click.
 
