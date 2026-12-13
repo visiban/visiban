@@ -1599,6 +1599,8 @@ export interface DimensionMatrixGroup {
   key: number;
   total: number;
   not_ready: number;
+  /** `group=column` only (#2746): shown dimensions behind `not_ready`, in `dims` order. Absent on older servers. */
+  not_ready_field_ids?: number[];
   /** `group=column` only. */
   next_column_id?: number | null;
   /** `group=lane` only. */

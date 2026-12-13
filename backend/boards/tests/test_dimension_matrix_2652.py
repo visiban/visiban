@@ -167,7 +167,12 @@ class DimensionMatrixShapeTests(_Base):
         self.assertIsNone(rows[ready.pk]["dimensions"][str(self.fit.pk)]["blocks_column_id"])
         groups = {g["key"]: g for g in resp.data["groups"]}
         self.assertEqual(groups[self.todo.pk], {"key": self.todo.pk, "total": 3, "not_ready": 1,
+                                                "not_ready_field_ids": [self.fit.pk],
                                                 "next_column_id": self.demo.pk})
+        # #2746: a group with nothing not ready names no dimension; hiding the dimension drops the name.
+        self.assertEqual(groups[self.demo.pk]["not_ready_field_ids"], [])
+        hidden = {g["key"]: g for g in self.get(group="column", dims=self.sec.pk).data["groups"]}
+        self.assertEqual(hidden[self.todo.pk]["not_ready_field_ids"], [])
         self.assertEqual(groups[self.done.pk]["next_column_id"], None)
         lanes = {g["key"]: g for g in self.get(group="lane").data["groups"]}
         self.assertEqual(lanes[self.lane_b.pk]["not_applicable_field_ids"], [self.fit.pk])

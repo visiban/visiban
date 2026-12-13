@@ -435,7 +435,7 @@ def matrix_for_viewer(board, request_params):
     groups = []
     if group != "none":
         order = columns if group == "column" else lanes
-        tally = {pk: {"total": 0, "not_ready": 0} for pk, _pos in order}
+        tally = {pk: {"total": 0, "not_ready": 0, "fields": set()} for pk, _pos in order}
         for e in matched:
             t = tally.get(e["column"] if group == "column" else e["swimlane"])
             if t is None:
@@ -444,9 +444,13 @@ def matrix_for_viewer(board, request_params):
             nxt = next_col.get(e["column"])
             if nxt is not None and _unmet(e, nxt):
                 t["not_ready"] += 1
+                # #2746: name the dimensions behind it ("needs Technical fit"), shown dimensions only.
+                if group == "column":
+                    t["fields"].update(fid for fid in p["dims"] if _unmet(e, nxt, fid))
         for pk, _pos in order:
-            g = {"key": pk, **tally[pk]}
+            g = {"key": pk, "total": tally[pk]["total"], "not_ready": tally[pk]["not_ready"]}
             if group == "column":
+                g["not_ready_field_ids"] = [fid for fid in p["dims"] if fid in tally[pk]["fields"]]
                 g["next_column_id"] = next_col.get(pk)
             else:
                 g["not_applicable_field_ids"] = sorted(lane_na_by_lane.get(pk, ()))

@@ -22,6 +22,11 @@ export interface MatrixQuery {
   group: MatrixGroup;
   /** Resolution segments per dimension field: the header count buttons. */
   seg: Record<number, DimensionMatrixResolution[]>;
+  /** #2746: dimension field ids whose Unassigned / Stale shared filter is on (the Filter panel's #2653 keys). */
+  unassigned?: number[];
+  stale?: number[];
+  /** #2746: only cards with a shown dimension open or not set. */
+  outstanding?: boolean;
   search?: string;
   /** Member ids; the Filter panel stores Unassigned as -1, which goes out as `none` (the endpoint's spelling). */
   assignees?: number[];
@@ -65,6 +70,9 @@ export function matrixQueryParams(q: MatrixQuery, cursor?: string | null, pageSi
   for (const [fid, res] of Object.entries(q.seg)) {
     if (res.length) p.append("seg", `${fid}:${res.join(",")}`);
   }
+  if (q.unassigned?.length) p.set("unassigned", q.unassigned.join(","));
+  if (q.stale?.length) p.set("stale", q.stale.join(","));
+  if (q.outstanding) p.set("outstanding", "true");
   if (q.search?.trim()) p.set("search", q.search.trim());
   if (q.assignees?.length) p.set("assignee", q.assignees.map((n) => (n < 0 ? "none" : String(n))).join(","));
   if (q.labels?.length) p.set("label", q.labels.join(","));
@@ -185,6 +193,14 @@ export function entryText(def: Pick<CustomFieldDefinition, "uid">, columns: Pick
 }
 
 /** A group header row's text, and whether it carries the warning tone. */
+/** " · needs Technical fit, Security" (#2746): names the dimensions behind "not ready"; four or more show two and "+N more". */
+export function needsText(fieldIds: number[], fieldName: (id: number) => string): string {
+  if (fieldIds.length === 0) return "";
+  const names = fieldIds.map(fieldName);
+  const shown = names.length >= 4 ? `${names.slice(0, 2).join(", ")} +${names.length - 2} more` : names.join(", ");
+  return ` · needs ${shown}`;
+}
+
 export function groupHeader(
   g: DimensionMatrixGroup,
   group: MatrixGroup,
@@ -198,7 +214,7 @@ export function groupHeader(
   const next = g.next_column_id != null ? names.column(g.next_column_id) : null;
   return {
     title: `${names.column(g.key)} · ${cards}`,
-    note: next ? `Entry to ${next}: ${g.not_ready} of ${g.total} not ready` : null,
+    note: next ? `Entry to ${next}: ${g.not_ready} of ${g.total} not ready${needsText(g.not_ready_field_ids ?? [], names.field)}` : null,
     warning: g.not_ready > 0 && next != null,
   };
 }
@@ -237,3 +253,56 @@ export function gridMove(
     default: return null;
   }
 }
+
+/** The matrix view's own remembered choices, per board and browser (#2746). Filters are not part of it: they are the shared Filter panel's. */
+export interface MatrixViewSettings {
+  sort: MatrixSort;
+  group: MatrixGroup;
+  /** Shown dimension ids in order; null = every dimension. */
+  shownIds: number[] | null;
+  /** The default scope: only cards with an outstanding check. */
+  outstanding: boolean;
+}
+
+export const DEFAULT_MATRIX_VIEW: MatrixViewSettings = { sort: BOARD_ORDER, group: "column", shownIds: null, outstanding: true };
+
+const viewKey = (boardId: number) => `board:${boardId}:matrix-view`;
+
+function isSort(v: unknown): v is MatrixSort {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  if (o.kind === "board" || o.kind === "attention" || o.kind === "sitting") return true;
+  return o.kind === "dim" && Number.isInteger(o.fieldId) && (o.by === "age" || o.by === "state");
+}
+
+/** A stored value this build cannot read falls back to the default for that key, never throws. */
+export function loadMatrixView(boardId: number): MatrixViewSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(viewKey(boardId)) ?? "null") as Record<string, unknown> | null;
+    if (!raw || typeof raw !== "object") return DEFAULT_MATRIX_VIEW;
+    return {
+      sort: isSort(raw.sort) ? raw.sort : BOARD_ORDER,
+      group: raw.group === "none" || raw.group === "lane" || raw.group === "column" ? raw.group : "column",
+      shownIds: Array.isArray(raw.shownIds) && raw.shownIds.length > 0 && raw.shownIds.every((n) => Number.isInteger(n)) ? (raw.shownIds as number[]) : null,
+      outstanding: raw.outstanding !== false,
+    };
+  } catch {
+    return DEFAULT_MATRIX_VIEW;
+  }
+}
+
+export function saveMatrixView(boardId: number, v: MatrixViewSettings): void {
+  try {
+    localStorage.setItem(viewKey(boardId), JSON.stringify(v));
+  } catch {
+    // Storage unavailable: the choice lasts for this visit only.
+  }
+}
+
+/** Whether sort, group or the shown dimensions differ from the defaults ("Reset view" shows). The scope toggle is its own control. */
+export function matrixViewIsCustom(v: MatrixViewSettings): boolean {
+  return v.sort.kind !== "board" || v.group !== "column" || v.shownIds !== null;
+}
+
+/** The dimension keys of the shared filter that the endpoint can apply: resolutions as `seg`, plus Unassigned and Stale. Entries with exact choices (`values`) or naming a non-live field are left to the "not applied" note. */
+export interface MatrixDimensionFilter { resolutions: DimensionMatrixResolution[]; unassigned: boolean; stale: boolean }

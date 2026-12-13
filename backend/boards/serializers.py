@@ -4982,6 +4982,7 @@ class _DimensionMatrixGroupSerializer(serializers.Serializer):
     key = serializers.IntegerField(help_text="A column id (`group=column`) or a lane id (`group=lane`).")
     total = serializers.IntegerField()
     not_ready = serializers.IntegerField()
+    not_ready_field_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     next_column_id = serializers.IntegerField(allow_null=True, required=False)
     not_applicable_field_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
 
