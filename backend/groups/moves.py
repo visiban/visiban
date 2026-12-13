@@ -218,19 +218,23 @@ def _restore_unassigned_cards(entry, actor):
     card order ``update_card`` and the container deletes take, so this cannot
     invert either.
     """
-    from boards.models import Board
+    from boards.models import Board, Card
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
     from boards.services import cards as card_services
     from boards.services.errors import CardServiceError
     from boards.services.reassignment import AccessSnapshot
     from boards.views._helpers import render_card_payloads
 
-    rows = sorted(
-        entry.unassignments.select_related("card", "previous_assignee"), key=lambda r: r.card_id,
-    )
+    rows = sorted(entry.unassignments.select_related("previous_assignee"), key=lambda r: r.card_id)
     if not rows:
         return 0
-    board_ids = sorted({r.card.board_id for r in rows})
+    # card_id is a plain integer (no FK, see GroupMoveUnassignment): a card
+    # deleted since the move has no row here and is skipped, like an archived one.
+    card_boards = dict(Card.objects.filter(pk__in=[r.card_id for r in rows]).values_list("pk", "board_id"))
+    rows = [r for r in rows if r.card_id in card_boards]
+    if not rows:
+        return 0
+    board_ids = sorted({card_boards[r.card_id] for r in rows})
     for board_id in board_ids:
         card_services.lock_board_for_card_write(board_id)
     boards = {
@@ -240,7 +244,7 @@ def _restore_unassigned_cards(entry, actor):
     roles = get_board_roles(actor, list(boards.values()))
     restored = 0
     for row in rows:
-        board = boards.get(row.card.board_id)
+        board = boards.get(card_boards[row.card_id])
         if board is None:
             continue
         try:

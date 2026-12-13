@@ -263,8 +263,8 @@ class UndoTests(_Tree, TestCase):
         GroupMembership.objects.create(group=self.platform, user=self.member, role=MEMBER)
         self.entry.card_assignment = GroupHistoryEntry.CardAssignment.UNASSIGN
         self.entry.save(update_fields=["card_assignment"])
-        GroupMoveUnassignment.objects.create(entry=self.entry, card=restored, previous_assignee=self.member)
-        GroupMoveUnassignment.objects.create(entry=self.entry, card=taken, previous_assignee=self.member)
+        GroupMoveUnassignment.objects.create(entry=self.entry, card_id=restored.pk, previous_assignee=self.member)
+        GroupMoveUnassignment.objects.create(entry=self.entry, card_id=taken.pk, previous_assignee=self.member)
         Card.objects.filter(pk=taken.pk).update(assignee=other)
         version = Card.objects.get(pk=restored.pk).version
         with patch("boards.broadcast.broadcast_board_event") as sent, self.captureOnCommitCallbacks(execute=True):
@@ -286,7 +286,7 @@ class UndoTests(_Tree, TestCase):
         outsider = User.objects.create_user(username="outsider", password="pw")
         self.entry.card_assignment = GroupHistoryEntry.CardAssignment.UNASSIGN
         self.entry.save(update_fields=["card_assignment"])
-        GroupMoveUnassignment.objects.create(entry=self.entry, card=card, previous_assignee=outsider)
+        GroupMoveUnassignment.objects.create(entry=self.entry, card_id=card.pk, previous_assignee=outsider)
         self.assertEqual(self.undo(self.entry).status_code, 201)
         card.refresh_from_db()
         self.assertIsNone(card.assignee_id)
@@ -299,8 +299,21 @@ class UndoTests(_Tree, TestCase):
         self.entry.save(update_fields=["card_assignment"])
         cards = [_card(board, t) for t in titles]
         for card in cards:
-            GroupMoveUnassignment.objects.create(entry=self.entry, card=card, previous_assignee=self.member)
+            GroupMoveUnassignment.objects.create(entry=self.entry, card_id=card.pk, previous_assignee=self.member)
         return cards
+
+    def test_undo_skips_a_card_deleted_since_the_move(self):
+        # card_id is a plain integer, not a CASCADE FK (it would add a query to
+        # every card delete), so the row outlives the card and undo must skip it.
+        gone, kept = self._unassigned_by_the_move("gone", "kept")
+        gone_pk = gone.pk
+        gone.delete()
+        self.assertTrue(GroupMoveUnassignment.objects.filter(card_id=gone_pk).exists())
+        r = self.undo(self.entry)
+        self.assertEqual(r.status_code, 201)
+        kept.refresh_from_db()
+        self.assertEqual(kept.assignee_id, self.member.pk)
+        self.assertFalse(Card.objects.filter(pk=gone_pk).exists())
 
     def test_undo_does_not_restore_an_archived_card(self):
         (card,) = self._unassigned_by_the_move("archived")
@@ -435,7 +448,7 @@ class RestoreLockOrderTests(_Tree, TransactionTestCase):
         GroupMembership.objects.create(group=self.platform, user=other, role=MEMBER)
         entry.card_assignment = GroupHistoryEntry.CardAssignment.UNASSIGN
         entry.save(update_fields=["card_assignment"])
-        GroupMoveUnassignment.objects.create(entry=entry, card=card, previous_assignee=self.member)
+        GroupMoveUnassignment.objects.create(entry=entry, card_id=card.pk, previous_assignee=self.member)
         holding, release = threading.Event(), threading.Event()
         out = {}
 

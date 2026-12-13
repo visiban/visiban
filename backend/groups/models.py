@@ -928,10 +928,18 @@ class GroupMoveUnassignment(models.Model):
 
     Internal: never serialized, never exported. Rows are written by the move
     confirmation flow; until it ships, undo restores nothing.
+
+    ``card_id`` is a plain integer, not a foreign key, on purpose: a CASCADE FK
+    to Card makes Django's delete collector issue one more DELETE on every card
+    delete, a hot path with a fixed query budget, for rows that only undo ever
+    reads. Undo already re-reads each card under its row lock and skips one that
+    is gone or archived, so a row naming a deleted card is inert, and the rows
+    go with the group (``entry`` cascades). Nothing reads by card, so the column
+    carries no index of its own.
     """
 
     entry = models.ForeignKey(GroupHistoryEntry, on_delete=models.CASCADE, related_name="unassignments")
-    card = models.ForeignKey("boards.Card", on_delete=models.CASCADE, related_name="+")
+    card_id = models.BigIntegerField()
     previous_assignee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
 
     class Meta:
