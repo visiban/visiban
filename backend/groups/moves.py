@@ -510,6 +510,9 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # The old and new parents' own pages list this group among their
         # subgroups (with its "Custom (+N direct)" count) and show the move
         # in their History tab (#3081): one group.updated each, after commit.
+        # The moved group gets its own frame (#3031). Groups deeper in the
+        # moved subtree get none, though the counts they list for their own
+        # subgroups can change; those refresh on reload until #3149.
         def _broadcast_parents(old=old_parent_id, new=new_parent_id, aid=getattr(actor, "pk", None)):
             from .broadcast import broadcast_move_parents_updated
 

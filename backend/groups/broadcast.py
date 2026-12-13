@@ -516,6 +516,10 @@ def broadcast_move_parents_updated(
     The frame is each parent's own payload (its ``subgroup_count`` changed),
     built like the descendants' frames of #3070: full detail for the group's
     own channel, no viewer fields. A top-level side (``None``) sends nothing.
+    The moved group's own frame is sent by ``reparent_group``'s caller
+    (#3031). Groups deeper in the moved subtree get no frame, though the
+    counts they list for their own subgroups can change: those refresh on
+    reload until #3149.
     Call post-commit (``reparent_group`` registers it with ``on_commit``);
     best-effort, like the other post-commit fan-outs here.
     """

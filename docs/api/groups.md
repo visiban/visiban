@@ -524,7 +524,7 @@ Create a board in this group. Requires group admin. Boards created here inherit 
 
 > **Added in 1.2**
 
-A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638). *(1.3+, #3134)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. A group deleted right after the join commits therefore no longer turns that join into a `500`: the `201` or `200` answers with the group as the join left it.
+A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638).
 
 **Request**
 
@@ -984,4 +984,4 @@ If the caller is already a member of the link's group, a consumed single-use lin
 
 > **Added in 1.2**
 
-A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638).
+A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638). *(1.3+, #3134)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. A group deleted right after the join commits therefore no longer turns that join into a `500`: the `201` or `200` answers with the group as the join left it.
