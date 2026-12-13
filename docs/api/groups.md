@@ -216,7 +216,7 @@ An update that arrives while the group is being deleted waits for the delete to 
 |---|---|---|
 | `new_path` | array | Groups from the root down to the new parent, each `{id, name}`. Empty for top level. |
 | `moves` | object | `groups` (the moved group plus its subgroups), `boards`, and `direct_members` carried along. |
-| `access` | object | Member counts for the moved subtree: `lost`, `gained`, `role_changed` and `unchanged`. |
+| `access` | object | Counts of people whose role on the moved group changes: `lost`, `gained`, `role_changed` and `unchanged`. People with access to all content are not counted. |
 | `cards_assigned_to_losers` | integer | Cards assigned to people who would lose access. |
 | `unassign_max` | integer | The most cards `card_assignment: "unassign"` accepts; above it the move answers `400 unassign_over_cap`. |
 | `subgroups_at_max_depth` | integer | Subgroups that would sit at the deepest allowed level (6). |
