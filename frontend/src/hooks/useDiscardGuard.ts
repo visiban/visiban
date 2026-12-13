@@ -13,25 +13,40 @@ import { useEscapeStack } from "./useEscapeStack";
  *
  * Escape at `escapeLevel` (above ModalWrapper's 40) dismisses only the prompt, so Escape cancels the prompt instead
  * of closing the dialog under it. The prompt closes itself when the draft stops being dirty.
+ *
+ * Keep editing (and Escape) returns focus to whatever held it when the prompt opened, so a keyboard user lands back
+ * on the control they left instead of on the page body (#3115). When that element is gone or can't take focus,
+ * `fallbackFocus` (the dialog's scroll region) takes it.
  */
-export function useDiscardGuard({ dirty, onDiscard, escapeLevel = 40.63 }: {
+export function useDiscardGuard({ dirty, onDiscard, escapeLevel = 40.63, fallbackFocus }: {
   dirty: boolean;
   onDiscard: () => void;
   escapeLevel?: number;
+  fallbackFocus?: () => HTMLElement | null | undefined;
 }) {
   const [asking, setAsking] = useState(false);
   const nextRef = useRef<(() => void) | null>(null);
-  useEffect(() => { if (!dirty) setAsking(false); }, [dirty]);
+  const returnFocusRef = useRef<Element | null>(null);
+  useEffect(() => { if (!dirty) { setAsking(false); returnFocusRef.current = null; } }, [dirty]);
   const request = useCallback((next?: () => void) => {
     const go = next ?? onDiscard;
     if (!dirty) { go(); return false; }
     nextRef.current = go;
+    // Kept from the first ask: a second Close while the prompt shows would otherwise remember the prompt's own button.
+    if (returnFocusRef.current === null) returnFocusRef.current = document.activeElement;
     setAsking(true);
     return true;
   }, [dirty, onDiscard]);
-  const cancel = useCallback(() => setAsking(false), []);
+  const cancel = useCallback(() => {
+    setAsking(false);
+    const el = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (el instanceof HTMLElement && el !== document.body && el.isConnected) el.focus();
+    if (!(el instanceof HTMLElement) || document.activeElement !== el) fallbackFocus?.()?.focus();
+  }, [fallbackFocus]);
   const confirm = useCallback(() => {
     setAsking(false);
+    returnFocusRef.current = null;
     (nextRef.current ?? onDiscard)();
   }, [onDiscard]);
   const confirming = asking && dirty;

@@ -30,7 +30,8 @@ export type ColumnDraftAction =
   | { type: "edit"; section: "limits"; patch: Partial<ColumnDraftSections["limits"]> }
   | { type: "edit"; section: "entering"; patch: Partial<ColumnDraftSections["entering"]> }
   | { type: "edit"; section: "completion"; patch: Partial<ColumnDraftSections["completion"]> }
-  | { type: "columnChanged"; column: Column };
+  | { type: "columnChanged"; column: Column }
+  | { type: "rebase"; column: Column };
 
 let criterionSeq = 0;
 /** A client-only key for a new criterion row; module-wide so rows from different seeds never collide. */
@@ -103,6 +104,9 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
     return { ...state, draft: { ...state.draft, [section]: { ...state.draft[section], ...action.patch } } };
   }
   const incoming = sectionsFromColumn(action.column);
+  // A save this dialog made and is holding (the footer Save while Stage has unsaved edits, #3115): the saved column
+  // is the new base and the new draft, with nothing left to merge and no conflict to report.
+  if (action.type === "rebase") return { ...state, base: incoming, draft: incoming };
   const changed = DRAFT_SECTIONS.filter((s) => changedFields(s, incoming, state.base).length > 0);
   if (changed.length === 0) return state;
   const dirty = new Set(dirtySectionsOf(state));
@@ -144,5 +148,6 @@ export function useColumnDraft(column: Column) {
   const edit = useCallback(<S extends DraftSection>(section: S, patch: Partial<ColumnDraftSections[S]>) => {
     dispatch({ type: "edit", section, patch } as ColumnDraftAction);
   }, []);
-  return { ...state, dirtySections, changeCount, edit };
+  const rebase = useCallback((saved: Column) => { dispatch({ type: "rebase", column: saved }); }, []);
+  return { ...state, dirtySections, changeCount, edit, rebase };
 }

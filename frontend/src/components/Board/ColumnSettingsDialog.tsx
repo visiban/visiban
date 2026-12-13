@@ -77,6 +77,11 @@ const INPUT = "w-full bg-surface border border-line rounded px-3 py-1.5 max-sm:m
 // The panel goes full screen below 640px (#3115 phones): fixed to the viewport edges, no rounding or border.
 const PHONE_SHEET = "max-sm:fixed max-sm:inset-0 max-sm:h-auto max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0";
 
+/** What the Stage panel seeds from on the column itself: a change here from elsewhere re-seeds a clean panel. */
+function stageSignature(c: Column) {
+  return JSON.stringify([c.sub_columns ?? [], c.tracks ?? []]);
+}
+
 function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -98,6 +103,10 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const [phoneView, setPhoneView] = useState<"list" | "section">(initialSection ? "section" : "list");
   const showRail = !isPhone || phoneView === "list";
   const showPanel = !isPhone || phoneView === "section";
+  // The panel mounts on first view and then stays mounted (hidden) on a phone's section list, so a section's own
+  // state (the Stage panel's drafts) survives "‹ Sections" the way it survives a switch between sections.
+  const [panelVisited, setPanelVisited] = useState(showPanel);
+  if (showPanel && !panelVisited) setPanelVisited(true);
   // The Stage section mounts on first visit and then stays mounted (hidden) so its drafts survive section switches.
   const [stageMounted, setStageMounted] = useState(section === "stage" && !readOnly);
   if (section === "stage" && !stageMounted && !readOnly) setStageMounted(true);
@@ -105,7 +114,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const [stageDirty, setStageDirty] = useState(false);
   const onStageDirtyChange = useCallback((d: boolean) => setStageDirty(d), []);
 
-  const { draft, base, conflict, dirtySections, changeCount, edit } = useColumnDraft(column);
+  const { draft, base, conflict, dirtySections, changeCount, edit, rebase } = useColumnDraft(column);
   const { general, limits, entering, completion } = draft;
   const isDone = completion.isDone;
   const draftDirty = changeCount > 0;
@@ -117,8 +126,15 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // A stage saved while other sections hold unsaved edits (#2368): the dialog stays open so those edits are not
   // lost, and the saved column (with every `remapped` entry so far) reaches the board when the dialog closes or the
   // footer Save lands. The Stage panel remounts on it (`stageKey`), so a second Save stage sends the new ids.
+  // The footer Save while Stage holds unsaved edits holds its saved column here too, so the Stage edits survive.
   const [pendingStage, setPendingStage] = useState<(Column & { remapped?: StageRemap[] }) | null>(null);
+  const [stageSaved, setStageSaved] = useState(false);
+  const [fieldsSaved, setFieldsSaved] = useState(false);
   const [stageKey, setStageKey] = useState(0);
+  const focusStageOnRemountRef = useRef(false);
+  // Stage changed elsewhere while its panel held unsaved edits: the panel keeps them and the banner says so, since
+  // Save stage would replace the other change.
+  const [stageConflict, setStageConflict] = useState(false);
 
   const uid = useId();
   const tabRefs = useRef(new Map<ColumnSettingsSection, HTMLButtonElement>());
@@ -134,7 +150,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     onClose();
   }, [pendingStage, onUpdated, onClose]);
   // Escape, the backdrop, Close, Cancel and the Board settings link ask before discarding (#3115, #3096).
-  const guard = useDiscardGuard({ dirty: !readOnly && (draftDirty || stageDirty), onDiscard: finish, escapeLevel: 40.63 });
+  const focusPanel = useCallback(() => panelRef.current, []);
+  const guard = useDiscardGuard({ dirty: !readOnly && (draftDirty || stageDirty), onDiscard: finish, escapeLevel: 40.63, fallbackFocus: focusPanel });
   const requestClose = guard.request;
   const close = useCallback(() => { requestClose(); }, [requestClose]);
   const openBoardRules = onOpenBoardRules
@@ -153,6 +170,33 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only by design: a deep link applies to the first open
   }, []);
+
+  // A phone swaps the section list and one section in place: focus follows the swap (the panel going in, the
+  // section's rail entry coming back) instead of dropping to the page body with the control that held it.
+  const prevPhoneViewRef = useRef(phoneView);
+  useLayoutEffect(() => {
+    if (prevPhoneViewRef.current === phoneView) return;
+    prevPhoneViewRef.current = phoneView;
+    if (!isPhone) return;
+    if (phoneView === "section") panelRef.current?.focus();
+    else tabRefs.current.get(section)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the swap only; isPhone and section are read, not watched
+  }, [phoneView]);
+
+  // "Changed elsewhere" for the Stage panel, which seeds once: a clean panel re-seeds from the new column; a dirty
+  // one keeps its edits and raises the conflict banner. A held save gives way to the board's newer copy, keeping its
+  // `remapped` entries for the board.
+  const prevColumnRef = useRef(column);
+  useEffect(() => {
+    const prev = prevColumnRef.current;
+    if (prev === column) return;
+    prevColumnRef.current = column;
+    const shown = pendingStage ?? prev;
+    setPendingStage((p) => (p ? { ...column, remapped: p.remapped } : p));
+    if (!stageMounted || stageSignature(shown) === stageSignature(column)) return;
+    if (stageDirty) setStageConflict(true);
+    else setStageKey((k) => k + 1);
+  }, [column, pendingStage, stageMounted, stageDirty]);
 
   const choose = (id: ColumnSettingsSection) => {
     setSection(id);
@@ -178,12 +222,19 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       return;
     }
     setPendingStage((prev) => ({ ...saved, remapped: [...(prev?.remapped ?? []), ...(saved.remapped ?? [])] }));
+    setStageSaved(true);
+    focusStageOnRemountRef.current = true;
     setStageKey((k) => k + 1);
   };
-  const stageSavedNote = pendingStage && draftDirty ? "Stage saved. Your other changes are not saved yet." : "";
-  // The remount destroys the focused Save stage button: put focus on the Stage rail entry in the same commit (#2608).
+  const stageSavedNote = stageSaved && draftDirty ? "Stage saved. Your other changes are not saved yet." : "";
+  // The remount after Save stage destroys the focused Save stage button: put focus on the Stage rail entry in the
+  // same commit (#2608). A re-seed from a change elsewhere moves no focus.
   useLayoutEffect(() => {
-    if (stageKey > 0) tabRefs.current.get("stage")?.focus();
+    setStageConflict(false);
+    if (stageKey > 0 && focusStageOnRemountRef.current) {
+      focusStageOnRemountRef.current = false;
+      tabRefs.current.get("stage")?.focus();
+    }
   }, [stageKey]);
 
   const validateStale = () => (isDone ? null : parseStaleDays(limits.staleDays, true).error);
@@ -215,6 +266,14 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     try {
       // One PATCH for General, Limits & aging, Entering and Completion: atomic, as before #3115.
       const updated = await updateColumn(boardId, column.id, patch);
+      if (stageDirty) {
+        // Stage still holds unsaved edits and closing would drop them (the header closes the dialog on onUpdated):
+        // hold the saved column like a stage save, re-base the draft on it, and stay open.
+        setPendingStage((prev) => ({ ...updated, remapped: prev?.remapped ?? [] }));
+        rebase(updated);
+        setFieldsSaved(true);
+        return;
+      }
       onUpdated(pendingStage ? { ...updated, remapped: pendingStage.remapped } : updated);
       onClose();
     } catch (err) {
@@ -274,15 +333,17 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               tabIndex={(isPhone ? s.id === SECTIONS[0].id : section === s.id) ? 0 : -1}
               onClick={() => choose(s.id)}
               onKeyDown={onRailKeyDown}
-              className={`w-full text-left rounded px-3 py-2 max-sm:min-h-11 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
+              // `group`: the value line lifts to fg-secondary on the selected and hovered fills, where fg-tertiary
+              // falls under 4.5:1 in the dark theme.
+              className={`group w-full text-left rounded px-3 py-2 max-sm:min-h-11 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
             >
               <span className="flex items-center gap-2">
                 <span id={`${uid}-label-${s.id}`} className="text-sm font-medium flex-1 min-w-0 truncate">{s.label}</span>
                 {/* Text, not a color-only dot (#3115 AC). */}
-                {edited(s.id) && <span id={`${uid}-edited-${s.id}`} data-testid={`column-settings-edited-${s.id}`} className="shrink-0 text-xs font-medium text-warning-on-tint">Edited</span>}
-                {isPhone && <span aria-hidden="true" className="text-fg-tertiary">›</span>}
+                {edited(s.id) && <span id={`${uid}-edited-${s.id}`} data-testid={`column-settings-edited-${s.id}`} className="shrink-0 rounded px-1 bg-surface text-xs font-medium text-warning-on-tint">Edited</span>}
+                {isPhone && <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary">›</span>}
               </span>
-              <span id={`${uid}-value-${s.id}`} className="block text-xs text-fg-tertiary truncate" data-testid={`column-settings-value-${s.id}`}>{railValue[s.id]}</span>
+              <span id={`${uid}-value-${s.id}`} className={`block text-xs truncate ${selected ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`} data-testid={`column-settings-value-${s.id}`}>{railValue[s.id]}</span>
             </button>
           );
         })}
@@ -439,9 +500,12 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               </span>
             </label>
           )}
-          <p id={`${uid}-done-help`} className="text-xs text-fg-muted" data-testid="column-settings-done-help">
-            Cards moved into this column count as completed in analytics. Changing this recalculates past cycle time, lead time, throughput and the flow chart.
-          </p>
+          {/* The member's form on a not-done column says nothing about counting as completed. */}
+          {(!readOnly || column.is_done) && (
+            <p id={`${uid}-done-help`} className="text-xs text-fg-muted" data-testid="column-settings-done-help">
+              Cards moved into this column count as completed in analytics. Changing this recalculates past cycle time, lead time, throughput and the flow chart.
+            </p>
+          )}
           {/* Saved is_done, not the draft checkbox, so toggling it does not flicker the note. */}
           {!readOnly && column.is_done && <DoneColumnMore idPrefix={uid} />}
           {!readOnly && isIntakeColumn && !column.is_done && <IntakeColumnCallout idPrefix={uid} />}
@@ -482,7 +546,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
 
   const sectionLabel = SECTIONS.find((s) => s.id === section)?.label ?? "";
   const panel = (
-    <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+    <div hidden={!showPanel} className={`${showPanel ? "flex" : "hidden"} flex-1 min-w-0 min-h-0 flex-col`}>
       {isPhone && (
         <div className="px-4 pt-2 shrink-0">
           <button type="button" onClick={() => setPhoneView("list")} className="min-h-11 px-2 -ml-2 inline-flex items-center text-sm text-fg-secondary hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
@@ -506,7 +570,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         <h3 className="text-base font-semibold text-fg mb-3">{sectionLabel}</h3>
         {body}
         {stageMounted && (
-          <div hidden={section !== "stage"} className="flex flex-col gap-3">
+          // `hidden` alone loses to the `flex` utility under Tailwind 3's preflight, so the class switches too.
+          <div hidden={section !== "stage"} className={`${section === "stage" ? "flex" : "hidden"} flex-col gap-3`}>
             <p className="text-sm text-fg-secondary" data-testid="stage-saves-alone">
               Stage saves on its own for now. Save stage saves only this section; the dialog's Save doesn't include it.
             </p>
@@ -539,7 +604,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   // The footer's status line: why Save is off, a save error, the stage-only note, or the change count.
   const status = error
     ?? (!general.name.trim() ? "Name is required."
-      : stageDirty && !draftDirty ? "Save doesn't include Stage. Use Save stage in the Stage section."
+      : stageDirty && !draftDirty ? `${fieldsSaved ? "Saved. " : ""}Save doesn't include Stage. Use Save stage in the Stage section.`
         : draftDirty ? `${plural(changeCount, "unsaved change")}${stageDirty ? ". Stage saves separately." : ""}` : "");
   const statusIsError = !!error || !general.name.trim();
 
@@ -563,15 +628,19 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
           <InlineConfirm tone="warning" message="Discard unsaved changes?" actionLabel="Discard" cancelLabel="Keep editing" onCancel={guard.cancel} onConfirm={guard.confirm} />
         </div>
       )}
-      {conflict && (
-        <p role="status" data-testid="column-settings-conflict" className="mx-4 mt-3 shrink-0 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-fg">
-          This column changed elsewhere. Sections you haven't edited show the new values; your edits are kept.
-        </p>
-      )}
+      {/* The live region is always mounted and filled on the change, so screen readers announce it. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="shrink-0" data-testid="column-settings-conflict-region">
+        {(conflict || stageConflict) && (
+          <p data-testid="column-settings-conflict" className="mx-4 mt-3 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-fg">
+            This column changed elsewhere. Sections you haven't edited show the new values; your edits are kept.
+            {stageConflict && " Save stage would replace the other change to Stage."}
+          </p>
+        )}
+      </div>
       {readOnly && <p className="px-6 max-sm:px-4 pt-3 text-xs text-fg-muted shrink-0">View only. Only board admins can change this.</p>}
       <div className="flex flex-1 min-h-0">
         {showRail && rail}
-        {showPanel && panel}
+        {panelVisited && panel}
       </div>
       {/* The member's form has no footer: ModalWrapper's Close is its one way out, so no second "Close" button. */}
       {!readOnly && (

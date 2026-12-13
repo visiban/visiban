@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
@@ -151,5 +151,74 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
     fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
     mockBoard = null
+  })
+
+  it('footer Save with unsaved Stage edits saves the other sections and stays open, holding the column until close (#3115)', async () => {
+    const updated = { ...column, name: 'Discovery 2', version: 7 } as Column
+    vi.mocked(updateColumn).mockClear().mockResolvedValue(updated)
+    const onUpdated = vi.fn(); const onClose = vi.fn()
+    renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateColumn).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent("Saved. Save doesn't include Stage."))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onUpdated).not.toHaveBeenCalled()
+    // The Stage edit survives, and the draft is re-based: General is no longer edited.
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    expect(screen.queryByTestId('column-settings-edited-general')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
+    // Closing (Stage still dirty) asks; Discard hands the board the saved column.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(onUpdated).toHaveBeenCalledWith({ ...updated, remapped: [] })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('a change to Stage elsewhere re-seeds a clean Stage panel without moving focus (#3115)', () => {
+    const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Doing')
+    const changed = { ...column, sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
+    rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Triage')
+    expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
+    expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: 'Stage' }))
+  })
+
+  it('a change to Stage elsewhere keeps a dirty Stage panel and says so (#3115)', () => {
+    const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    const changed = { ...column, sub_columns: [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }] } as Column
+    rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save stage would replace the other change to Stage.')
+    // An unrelated change (the name) never touches Stage.
+    rerender(<ColumnSettingsDialog boardId={9} column={{ ...changed, name: 'Renamed' }} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+  })
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      window.matchMedia = vi.fn((query: string) => ({
+        matches: query === '(max-width: 639px)' || query === '(max-width: 1023px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      })) as unknown as typeof window.matchMedia
+    })
+    afterEach(() => { Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined }) })
+
+    it('"Sections" hides the panel without unmounting it, so Stage edits survive, and focus follows the swap (#3115)', () => {
+      renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+      const stageTab = screen.getByRole('tab', { name: 'Stage' })
+      fireEvent.click(stageTab)
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Stage' }))
+      fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
+      expect(screen.getByTestId('stage-saves-alone').closest('[hidden]')).not.toBeNull()
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Stage' }))
+      expect(screen.getByTestId('column-settings-edited-stage')).toHaveTextContent('Edited')
+      fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+      expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+    })
   })
 })

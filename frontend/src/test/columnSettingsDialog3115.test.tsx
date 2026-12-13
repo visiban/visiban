@@ -1,6 +1,6 @@
 // #3115: one column menu and a single Column settings dialog (phase 1).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, act } from '@testing-library/react'
+import { render, screen, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -177,6 +177,47 @@ describe('ColumnSettingsDialog (#3115)', () => {
     expect(p.onClose).not.toHaveBeenCalled()
   })
 
+  it('Keep editing returns focus to the control that held it, else to the panel (#3115)', async () => {
+    const user = userEvent.setup()
+    render(<ColumnSettingsDialog {...props()} />)
+    await user.type(screen.getByLabelText('Name *'), 'x')
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    await user.click(cancel)
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(document.activeElement).toBe(cancel)
+    // Escape on the prompt cancels it the same way.
+    await user.click(cancel)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('Discard unsaved changes?')).toBeNull()
+    expect(document.activeElement).toBe(cancel)
+    // The control that held focus is gone (the backdrop leaves focus on the body): the panel takes it.
+    ;(document.activeElement as HTMLElement).blur()
+    await user.click(screen.getByRole('presentation'))
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(document.activeElement).toBe(screen.getByRole('tabpanel'))
+  })
+
+  it('rail: the value line lifts to fg-secondary on the selected and hovered rows, and Edited sits on an opaque chip (#3115 dark AA)', async () => {
+    const user = userEvent.setup()
+    render(<ColumnSettingsDialog {...props()} />)
+    expect(screen.getByTestId('column-settings-value-general').className).toContain('text-fg-secondary')
+    expect(screen.getByTestId('column-settings-value-limits').className).toContain('group-hover:text-fg-secondary')
+    expect(screen.getByRole('tab', { name: /Limits & aging/ }).className).toContain('group')
+    await user.type(screen.getByLabelText('Name *'), 'x')
+    expect(screen.getByTestId('column-settings-edited-general').className).toContain('bg-surface')
+  })
+
+  it('the "changed elsewhere" live region is mounted empty and filled on the change (#3115)', () => {
+    const p = props()
+    const { rerender } = render(<ColumnSettingsDialog {...p} />)
+    const region = screen.getByTestId('column-settings-conflict-region')
+    expect(region).toHaveAttribute('role', 'status')
+    expect(region).toBeEmptyDOMElement()
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'QA' } })
+    rerender(<ColumnSettingsDialog {...p} column={makeColumn({ name: 'Code review' })} />)
+    expect(region).toHaveTextContent('This column changed elsewhere')
+  })
+
   it('the Board settings link asks first, then closes and opens Rules on Discard', async () => {
     const user = userEvent.setup()
     const onOpenBoardRules = vi.fn()
@@ -261,6 +302,16 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     expect(screen.getByText('Doing, Done')).toBeInTheDocument()
     expect(getStageCardCounts).not.toHaveBeenCalled()
     expect(updateColumn).not.toHaveBeenCalled()
+  })
+  it('says nothing about counting as completed on a not-done column, and keeps it on a done one', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<ColumnSettingsDialog {...props({ readOnly: true })} />)
+    await user.click(screen.getByRole('tab', { name: /Completion/ }))
+    expect(screen.queryByTestId('column-settings-done-help')).toBeNull()
+    unmount()
+    render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ is_done: true }) })} />)
+    await user.click(screen.getByRole('tab', { name: /Completion/ }))
+    expect(screen.getByTestId('column-settings-done-help')).toBeInTheDocument()
   })
 })
 
