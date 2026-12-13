@@ -312,7 +312,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const weightLimitActive = useWeightLimitActive();
   const checklistTotal = sections.checklist ? card.checklist_total : 0;
   const customFieldDefinitions = useMemo(() => allFieldDefinitions.filter((d) => !isDimensionField(d)), [allFieldDefinitions]);
-  const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates), [card, allFieldDefinitions, trackStates]);
+  const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates, laneNotApplicableIds), [card, allFieldDefinitions, trackStates, laneNotApplicableIds]);
   const dimensionAttention = useMemo(
     () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone()), laneNotApplicableIds),
     [card, allFieldDefinitions, laneNotApplicableIds],

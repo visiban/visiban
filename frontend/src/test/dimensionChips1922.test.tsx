@@ -113,3 +113,17 @@ describe("CardItem attention count honors the lane rule (#2617)", () => {
     expect(dimensionsNeedingAttention(c, [def(1, "Security")], "2026-11-28", [1])).toEqual([]);
   });
 });
+
+describe("pinned chips and the lane's not-applicable mark (#3092)", () => {
+  const defs = [def(1, "Security"), def(2, "Budget")];
+
+  it("marks a lane-not-applicable chip over the card's own value", () => {
+    const states = pinnedDimensionStates(card({ 1: "Pending", 2: "Approved" }), defs, [], [1]);
+    expect(states.map((s) => [s.name, s.state, s.fromLane])).toEqual([["Security", "not_applicable", true], ["Budget", "done", false]]);
+  });
+
+  it("shows the card's own value when no lane ids are given", () => {
+    const states = pinnedDimensionStates(card({ 1: "Pending" }), defs);
+    expect(states.map((s) => [s.state, s.fromLane])).toEqual([["open", false], ["open", false]]);
+  });
+});

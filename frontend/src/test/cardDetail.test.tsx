@@ -1032,6 +1032,58 @@ describe('CardDetail', () => {
     expect(screen.queryByText('Archive card')).not.toBeInTheDocument()
   })
 
+  describe('content controls follow card ownership (#3089, #3082)', () => {
+    const stranger: User = { ...fakeUser, id: 99, username: 'other' }
+    const memberOn = (user: User, extra: Partial<BoardFull> = {}) => {
+      const props = defaultProps()
+      props.board = makeBoard({
+        current_user_role: 'member',
+        owner: { id: 500, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
+        members: [{ id: 2, user, role: 'member', is_moderator: false, joined_at: '' }],
+        ...extra,
+      })
+      return props
+    }
+    const note = () => screen.queryByTestId('card-content-readonly-note')
+
+    it("makes a colleague's card content read-only and says why", () => {
+      render(<CardDetail {...memberOn(stranger)} currentUser={stranger} />)
+      expect(note()).toHaveTextContent("Only the card's creator or an admin can edit this card's details.")
+      expect(screen.getByLabelText('Card title')).toHaveAttribute('readonly')
+      expect(screen.getByRole('button', { name: 'High' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Increase weight' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Decrease weight' })).toBeDisabled()
+    })
+
+    it('denies when the current user is unknown', () => {
+      render(<CardDetail {...memberOn(stranger)} currentUser={null} />)
+      expect(screen.getByLabelText('Card title')).toHaveAttribute('readonly')
+    })
+
+    it('leaves the creator able to edit', () => {
+      render(<CardDetail {...memberOn(fakeUser)} currentUser={fakeUser} />)
+      expect(note()).toBeNull()
+      expect(screen.getByLabelText('Card title')).not.toHaveAttribute('readonly')
+      expect(screen.getByRole('button', { name: 'High' })).toBeEnabled()
+    })
+
+    it('leaves the board owner able to edit a card someone else created', () => {
+      const owner = { id: 99, username: 'other', display_name: 'Other', avatar_url: '' }
+      render(<CardDetail {...memberOn(stranger, { owner })} currentUser={stranger} />)
+      expect(note()).toBeNull()
+    })
+
+    it('names the sub-column of a split stage in the breadcrumb', () => {
+      const props = memberOn(fakeUser)
+      props.board.columns = props.board.columns.map((c, i) => i === 0
+        ? { ...c, sub_columns: [{ id: 1, uid: 'a', name: 'Doing', position: 0 }, { id: 2, uid: 'b', name: 'Review', position: 1 }] }
+        : c)
+      props.card = makeCard({ column: props.board.columns[0].id, gates_passed: 1 })
+      render(<CardDetail {...props} currentUser={fakeUser} />)
+      expect(screen.getByTitle(`${props.board.columns[0].name} · Review`)).toBeInTheDocument()
+    })
+  })
+
   it('shows delete/archive buttons for member who owns the card', () => {
     const props = defaultProps()
     props.board = makeBoard({
@@ -1508,6 +1560,8 @@ describe('CardDetail', () => {
     const memberProps = (isModerator = false) => {
       const props = defaultProps()
       props.board = makeBoard({
+        // #3089: the board owner may modify anyone's content, so this member is not it.
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
         current_user_role: 'member',
         members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: isModerator, joined_at: '' }],
       })
@@ -1558,6 +1612,8 @@ describe('CardDetail', () => {
     const memberProps = () => {
       const props = defaultProps()
       props.board = makeBoard({
+        // #3089: the board owner may modify anyone's content, so this member is not it.
+        owner: { id: 99, username: 'boardowner', display_name: 'Board Owner', avatar_url: '' },
         current_user_role: 'member',
         members: [{ id: 1, user: fakeUser, role: 'member', is_moderator: false, joined_at: '' }],
       })

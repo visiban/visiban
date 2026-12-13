@@ -82,7 +82,7 @@ In the [Filter panel](filtering.md#filter-panel), a dimension field's row filter
 
 A board admin can pin up to **3 dimensions** with **Pin** on the field's row in Board Settings → Card fields. This pool is separate from the [2 pinned fields](custom-fields.md#pinned-fields-on-the-card-face).
 
-A pinned dimension shows as a chip under the card title at Comfortable and Standard density: the dimension's name with an icon for its state (a check for done, a hollow circle for open, a dash for not applicable). The state is spelled out for screen readers and in the tooltip ("Security: open"), so it never depends on color. A dimension that is already a track of the card's column shows once, as a track chip.
+A pinned dimension shows as a chip under the card title at Comfortable and Standard density: the dimension's name with an icon for its state (a check for done, a hollow circle for open, a dash for not applicable). The state is spelled out for screen readers and in the tooltip ("Security: open"), so it never depends on color. A dimension that is already a track of the card's column shows once, as a track chip. A swimlane that marks a dimension not applicable shows its chip as not applicable, whatever the card holds.
 
 **Needs attention:** a dimension needs attention when it is still open and its plan's target date has passed.
 
@@ -120,7 +120,7 @@ Each dimension is a block with its state (Open, Done, Not applicable), its curre
 - **Someone else edits the plan:** if they change the next action or target date while you have an unsaved one, your draft is kept and a box shows theirs with **Keep mine** (saves yours) and **Use theirs**. If your save failed and they have changed that same part since, the retry sends nothing and shows the same box; for an owner change the box names the choice that was not saved. Fields you are not editing update in place and say "Updated by {person} just now" for 10 seconds.
 - **Order:** needs attention, open with a target date (soonest first), open without one, then done and not applicable. Blocks that need attention and open blocks start expanded, the others collapsed. At 12 or more dimensions the done and not applicable blocks fold behind one button.
 - **History in the block:** "Plan updated by {person}, {date}", "Last value change" and a **Value history (n)** list of the 5 most recent value changes. Plan edits are listed in the card's History, not here.
-- **Viewers** see the same information as plain text.
+- **Viewers**, and members on a card someone else created, see the same information as plain text. If a save is refused because you are not allowed to edit the card, the block says "Only the card's creator or an admin can edit this.", keeps what you typed, and does not offer or attempt a retry.
 - **Not applicable in a lane:** the chip reads "Not applicable in {lane}", the track never needs attention, the card's own value is kept, and the plan stays editable but collapsed.
 
 The card's hover peek and its phone sheet carry a **Dimensions** row: the same count, up to two lines naming what needs attention (for example "Legal review: open, target Nov 20 passed, Marcus Hale"), then "and N more open".

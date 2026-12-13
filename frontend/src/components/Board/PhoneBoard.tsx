@@ -827,6 +827,7 @@ export default function PhoneBoard({
                         contextTarget={contextTargetCardId === card.id}
                         trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
                         trackStatesSpelledOut
+                        laneNotApplicableIds={lane.not_applicable_field_ids}
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
                         entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
                       />
