@@ -151,3 +151,57 @@ describe('parseExtensionPanels', () => {
     expect(logged).not.toContain('SECRET')
   })
 })
+
+describe('parseExtensionPanels: series (#1774)', () => {
+  const series = (data: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => ({
+    id: 'c1',
+    title: 'Trend',
+    type: 'series',
+    data: { labels: ['Mon', 'Tue'], series: [{ label: 'Done', values: [1, null] }], ...data },
+    ...over,
+  })
+  const skipped = (p: unknown) => expect(parseExtensionPanels([p])).toEqual([])
+
+  it('parses a valid series panel, keeping null gaps', () => {
+    const [p] = parseExtensionPanels([series()])
+    expect(p).toMatchObject({ type: 'series', labels: ['Mon', 'Tue'], series: [{ label: 'Done', values: [1, null] }] })
+  })
+
+  it('accepts the upper limits', () => {
+    const labels = Array.from({ length: LIMITS.pointsMax }, (_, i) => `p${i}`.padEnd(LIMITS.pointLabelMax, 'x'))
+    const lines = Array.from({ length: LIMITS.seriesMax }, () => ({
+      label: 'x'.repeat(LIMITS.labelMax),
+      values: labels.map(() => 1),
+    }))
+    expect(parseExtensionPanels([series({ labels, series: lines })])).toHaveLength(1)
+  })
+
+  it.each([
+    ['no labels', { labels: [] }],
+    ['too many points', { labels: Array(LIMITS.pointsMax + 1).fill('a'), series: [{ label: 'a', values: Array(LIMITS.pointsMax + 1).fill(1) }] }],
+    ['labels not an array', { labels: 'abc' }],
+    ['empty point label', { labels: ['', 'b'] }],
+    ['point label too long', { labels: ['x'.repeat(LIMITS.pointLabelMax + 1), 'b'] }],
+    ['non-string point label', { labels: [1, 2] }],
+    ['no series', { series: [] }],
+    ['series not an array', { series: {} }],
+    ['too many series', { series: Array(LIMITS.seriesMax + 1).fill({ label: 'a', values: [1, 2] }) }],
+    ['series entry not an object', { series: [null] }],
+    ['empty series label', { series: [{ label: '', values: [1, 2] }] }],
+    ['series label too long', { series: [{ label: 'x'.repeat(LIMITS.labelMax + 1), values: [1, 2] }] }],
+    ['values not an array', { series: [{ label: 'a', values: 'ab' }] }],
+    ['short values', { series: [{ label: 'a', values: [1] }] }],
+    ['long values', { series: [{ label: 'a', values: [1, 2, 3] }] }],
+    ['NaN value', { series: [{ label: 'a', values: [1, NaN] }] }],
+    ['infinite value', { series: [{ label: 'a', values: [Infinity, 1] }] }],
+    ['string value', { series: [{ label: 'a', values: ['1', 2] }] }],
+    ['boolean value', { series: [{ label: 'a', values: [true, 2] }] }],
+  ])('skips the whole panel: %s', (_name, data) => {
+    skipped(series(data))
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips a series panel whose data is missing', () => {
+    skipped(series({}, { data: null }))
+  })
+})

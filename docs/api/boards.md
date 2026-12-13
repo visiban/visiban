@@ -446,13 +446,13 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 
 > **Added in 1.2** (#1770)
 
-Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`boards/hooks.py`), normalized by the API encoder: tuples become lists, date, time and UUID values become strings, and `Decimal` values become numbers. The web UI renders two panel types, `stats` and `table`. The shape is a public contract: existing types only gain optional fields, and an incompatible shape gets a new `type` name. There is no version field.
+Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`boards/hooks.py`), normalized by the API encoder: tuples become lists, date, time and UUID values become strings, and `Decimal` values become numbers. The web UI renders three panel types, `stats`, `table` and (since 1.3, #1774) `series`. The shape is a public contract: existing types only gain optional fields, and an incompatible shape gets a new `type` name. There is no version field.
 
 | Field | Required | Rule |
 |---|---|---|
 | `id` | yes | String, 1-100 characters, unique per response (the first valid panel with an id wins; a later duplicate is skipped, but renders if the earlier one was malformed) |
 | `title` | yes | String, 1-120 characters |
-| `type` | yes, to render | `"stats"` or `"table"`. A panel with a missing or unknown `type` (including legacy `{id, title, data}` panels) is returned by the API but has no renderer and is skipped |
+| `type` | yes, to render | `"stats"`, `"table"` or `"series"`. A panel with a missing or unknown `type` (including legacy `{id, title, data}` panels) is returned by the API but has no renderer and is skipped |
 | `description` | no | String, up to 500 characters |
 | `data` | yes | Shape depends on `type`, below |
 
@@ -465,13 +465,18 @@ Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`bo
 - 1-12 columns; `key` is a string of 1-64 characters, unique within the panel, and not `__proto__`, `constructor` or `prototype` (a panel using one of those keys is skipped); `label` is a string of 1-80 characters; `align` is `"left"` (default) or `"right"`.
 - 0-200 rows. Each row is an object keyed by column `key`; every cell is a string of up to 200 characters, a finite number, or `null`. A missing key renders as `null`. Zero rows renders `No data.`
 
+`series` data (a line chart; added in 1.3, #1774): `{"labels": [...], "series": [{"label": ..., "values": [...]}]}`
+
+- 1-60 `labels`, each a string of 1-40 characters, naming the points left to right (dates, weeks or any text). They are shared by every series.
+- 1-4 `series`; each `label` is a string of 1-80 characters. `values` has exactly one entry per label, in the same order, each a finite number or `null` (a gap in the line, shown as `—` in the table). A `values` array of a different length skips the panel.
+- The web UI draws every series in the chart hue, told apart by dash pattern and mark shape in payload order, with a direct label at the line's last point and a legend. It also gives a text summary and a Chart | Table switch, so the same numbers are available as a table. No color, dash, shape or axis setting comes from the payload.
+
 Rendering rules:
 
 - At most 20 panels are rendered; extras are skipped. Unknown fields are ignored at every level.
 - A `null` optional field (`description`, `hint`, `align`) is treated as absent, so a Python `None` is fine; omitting the key is still preferred.
 - Any other violation (wrong type, a value over a limit, `NaN` or infinity, a boolean or object cell) skips the whole panel. Panels are never truncated. Skipped panels log one browser console warning that names the panel id (or its index when the id is missing, empty, not a string, or over 100 characters) and the reason, never the title or data. Panels over the 20-panel cap log a single summary warning.
 - The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON, (including a string with a lone surrogate) is dropped by the API, with a server warning that names the callable and the exception type but never the panel contents or exception text, so a bad panel does not fail the summary response. The frontend skips any panel that still breaks the rules above.
-- Chart panel types are not part of v1; they are tracked in #1774.
 - Panels supply text and numbers only. Every string renders as plain text: there is no HTML, Markdown, link, class, color, or style support. A URL in a string is shown as text, not as a link.
 
 Example:
@@ -482,6 +487,23 @@ Example:
   "title": "Delivery risk",
   "type": "stats",
   "data": { "items": [{ "label": "Blocked cards", "value": 4, "hint": "since Monday" }] }
+}
+```
+
+A `series` panel:
+
+```json
+{
+  "id": "risk-trend",
+  "title": "Blocked cards per week",
+  "type": "series",
+  "data": {
+    "labels": ["Nov 3", "Nov 10", "Nov 17"],
+    "series": [
+      { "label": "Blocked", "values": [4, 6, 3] },
+      { "label": "Forecast", "values": [null, null, 5] }
+    ]
+  }
 }
 ```
 
