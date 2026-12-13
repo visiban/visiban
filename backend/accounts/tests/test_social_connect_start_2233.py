@@ -66,6 +66,22 @@ class ConnectStartTests(TestCase):
         # No caller-supplied next URL: nothing can steer where the flow lands.
         self.assertIsNone(state.get("next"))
 
+    def test_caller_supplied_next_is_ignored(self):
+        # Pins the direct provider.redirect() call: redirect_from_request would
+        # read next/scope/auth_params from the request.
+        response = self.client.post(
+            start_url("github") + "?next=https://evil.example/&process=login&scope=repo",
+            {"next": "https://evil.example/"},
+            format="json",
+        )
+        url = response.json()["authorization_url"]
+        self.assertNotIn("evil.example", url)
+        query = parse_qs(urlparse(url).query)
+        self.assertNotIn("repo", query.get("scope", [""])[0].split())
+        state, _ = _states(self.client)[query["state"][0]]
+        self.assertIsNone(state.get("next"))
+        self.assertEqual(state["process"], "connect")
+
     def test_state_never_reaches_another_users_session(self):
         response = self.client.post(start_url("github"))
         state_id = parse_qs(urlparse(response.json()["authorization_url"]).query)["state"][0]
@@ -109,8 +125,10 @@ class ConnectStartTests(TestCase):
         self.assertEqual(self.client.post(start_url("github")).status_code, 403)
         self.assertEqual(_states(self.client), {})
 
-    def test_get_is_not_allowed(self):
-        self.assertEqual(self.client.get(start_url("github")).status_code, 405)
+    def test_only_post_is_allowed(self):
+        for method in ("get", "put", "patch", "delete"):
+            with self.subTest(method=method):
+                self.assertEqual(getattr(self.client, method)(start_url("github")).status_code, 405)
 
     def test_personal_access_token_is_refused_for_every_provider(self):
         _, raw = PersonalAccessToken.generate(self.user, "agent", scopes=[SCOPE_READ, SCOPE_WRITE])
@@ -135,6 +153,16 @@ class ConnectStartTests(TestCase):
             response = self.client.post(start_url("github"))
         self.assertEqual(response.status_code, 502)
         self.assertNotIn("authorization_url", response.json())
+
+    def test_unreachable_discovery_document_is_a_502(self):
+        import requests
+
+        with mock.patch(
+            "allauth.socialaccount.providers.oauth2.provider.OAuth2Provider.redirect",
+            side_effect=requests.ConnectionError("discovery down"),
+        ):
+            response = self.client.post(start_url("github"))
+        self.assertEqual(response.status_code, 502)
 
     def test_immediate_response_is_a_502(self):
         with mock.patch(
