@@ -211,6 +211,12 @@ interface Props {
   onUserUpdated?: (user: User) => void;
   /** "Fill in" on an entry refusal in the card sheet's Move popover or the peek's Move form (#2571). */
   onEntryFillIn?: (target: EntryFillTarget) => void;
+  /**
+   * #3122 — Board actions ⋮ opens with "Rename board" for admins. The board name is drawn by the page header
+   * (App's BoardPage), so the page owns the inline rename field and passes this to turn the name into it.
+   * Absent (a unit test rendering BoardView alone) leaves the item out.
+   */
+  onRenameBoard?: () => void;
 }
 
 function ColumnTrashZone() {
@@ -388,6 +394,11 @@ const ActivityDrawerIcon = (
     <line x1="9" y1="17" x2="16" y2="17" />
   </svg>
 );
+const RenameIcon = (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M16.5 3.5l4 4L8 20H4v-4z" />
+  </svg>
+);
 const SettingsIcon = (
   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
     <circle cx="12" cy="12" r="3" />
@@ -471,7 +482,7 @@ const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 // lane lands. A null strategy is dnd-kit's "no transform for anyone".
 const fixedRowsStrategy = () => null;
 
-export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn }: Props) {
+export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -4414,7 +4425,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // the menu is where they live. Same gating as the toolbar buttons: canExport, isAdmin.
     // #3122: Board actions ⋮ holds the board-wide actions at every width, now that the toolbar's labeled Export and
     // Settings buttons are gone: Board settings (admins), Export board (when export is allowed), then Full history and
-    // Keyboard shortcuts. Rename board stays the header's pencil button beside the name (see the MR's deviations).
+    // Keyboard shortcuts. Rename board (admins) comes first; the header's pencil beside the name stays as a second
+    // way in (see the MR's deviations).
+    if (isAdmin && onRenameBoard) {
+      items.push({
+        id: "rename-board",
+        label: "Rename board",
+        icon: RenameIcon,
+        onSelect: onRenameBoard,
+      });
+    }
     if (isAdmin) {
       items.push({
         id: "board-settings",
@@ -4454,7 +4474,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin]);
+  }, [canExport, isAdmin, onRenameBoard]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -4508,6 +4528,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onExternalOpenChange={setOverflowOpen}
         coarseTarget
         triggerAriaKeyshortcuts="."
+        footer={isAdmin ? "Opens with . from anywhere on the board." : "Rename and Board settings are for board admins."}
       />
     </>
   );

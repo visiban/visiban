@@ -2,8 +2,10 @@ import { test, expect, type Page } from './fixtures/test'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
-// #2927 — board chrome phase 2: the tabs row (tier 1) collapses into `● Board ▾` on real scrolling, past 120px,
-// and comes back under 8px. Runs on a 55-lane, 440-card board, so the same board measures scroll frame cost.
+// #2927 — board chrome phase 2: the tabs collapse into `● Board ▾` on real scrolling, past 120px, and come back
+// under 8px. Since #3122/#3123 only the tabs fold: Live, Activity and Board actions ⋮ live in the header row, which
+// never collapses, and Board ▾ takes the tabs' own spot (inline in the toolbar row, or the first spot of the row when
+// the give-way order had put the tabs on their own line, which then collapses with them). Runs on a 55-lane, 440-card board, so the same board measures scroll frame cost.
 
 const LANE_COUNT = 55
 const PER_LANE = 8
@@ -40,6 +42,13 @@ async function openBoard(page: Page, opts: { offline?: boolean } = {}) {
 }
 
 const tabsRow = (page: Page) => page.getByTestId('board-tabs-row')
+/** The tabs are on screen and reachable: drawn, with no aria-hidden (or inert) ancestor. */
+const tabsReachable = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="board-toolbar"]'))
+  .some((el) => !el.closest('[aria-hidden="true"],[inert]') && el.getBoundingClientRect().height > 1))
+const expectTabsShown = async (page: Page) => { await expect.poll(() => tabsReachable(page)).toBe(true); await expect(boardMenu(page)).toHaveCount(0) }
+const expectTabsFolded = async (page: Page) => { await expect(boardMenu(page)).toBeVisible(); await expect.poll(() => tabsReachable(page)).toBe(false) }
+const focusInHidden = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[aria-hidden="true"],[inert]'))
+const focusInTabs = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-toolbar"]'))
 const scroller = (page: Page) => page.locator('[data-board-scroll]')
 const boardMenu = (page: Page) => page.getByRole('button', { name: 'Board menu' })
 
@@ -53,34 +62,37 @@ async function wheel(page: Page, dy: number) {
 test.describe('tabs row collapse (#2927)', () => {
   test('collapses past 120px of wheel scrolling, hides the row from focus, and expands near the top', async ({ page }) => {
     await openBoard(page)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
     await wheel(page, 60)
     await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(30)
     await expect(boardMenu(page)).toHaveCount(0) // Flow-2: nothing changes yet
 
     await wheel(page, 400)
-    await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
-    await expect(tabsRow(page)).toHaveAttribute('inert', '')
-    await expect(boardMenu(page)).toBeVisible()
-    await expect(page.getByRole('note')).toHaveText('Tabs and board actions moved here')
-    // The row's 40px went to the board.
-    await expect.poll(async () => (await tabsRow(page).boundingBox())!.height).toBeLessThan(1)
+    await expectTabsFolded(page)
+    // A tabs line the give-way order split off is hidden from focus and gives its height to the board.
+    if (await tabsRow(page).count()) {
+      await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
+      await expect(tabsRow(page)).toHaveAttribute('inert', '')
+      await expect.poll(async () => (await tabsRow(page).boundingBox())!.height).toBeLessThan(1)
+    }
+    await expect(page.getByRole('note')).toHaveText('Board tabs moved here')
+    // Board ▾ is the first control of the toolbar row, in the tabs' spot.
+    await expect(page.getByTestId('board-controls').getByRole('button').first()).toHaveAccessibleName('Board menu')
 
-    // Focus never lands on a hidden control: Tab from the toolbar's first control walks tier 2 only.
+    // Focus never lands on a hidden control or a folded tab.
     await page.getByTestId('board-controls').getByRole('button').first().focus()
     for (let i = 0; i < 25; i++) {
       await page.keyboard.press('Tab')
-      expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-tabs-row"]'))).toBe(false)
+      expect(await focusInHidden(page)).toBe(false)
+      expect(await focusInTabs(page)).toBe(false)
     }
 
     // Tabbing onto the column headers scrolled the board back to the top by focus, which by design does not
     // expand the row (the row stays collapsed, as the loop above asserted). A real wheel does.
     await wheel(page, 300)
-    await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
+    await expectTabsFolded(page)
     await wheel(page, -20_000)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
   })
 
   test('a scroll with no wheel, touch or scrollbar input (focus, scrollIntoView) never collapses it', async ({ page }) => {
@@ -88,11 +100,10 @@ test.describe('tabs row collapse (#2927)', () => {
     await scroller(page).evaluate((el) => { el.scrollTop = 900 })
     await page.getByText('Lane 30 card 1').first().scrollIntoViewIfNeeded()
     await page.waitForTimeout(300)
-    await expect(boardMenu(page)).toHaveCount(0)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expectTabsShown(page)
   })
 
-  test('the Board menu lists the tabs and actions; Show board tabs brings the row back with focus on the tab', async ({ page }) => {
+  test('the Board menu lists the tabs and Show board tabs, no board actions (#3123); Show board tabs brings the row back with focus on the tab', async ({ page }) => {
     await openBoard(page)
     await wheel(page, 600)
     await boardMenu(page).click()
@@ -100,12 +111,15 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(menu).toBeVisible()
     await expect(menu.getByRole('menuitemradio', { name: /Board/ })).toHaveAttribute('aria-checked', 'true')
     for (const name of [/Summary/, /Analytics/]) await expect(menu.getByRole('menuitemradio', { name })).toBeVisible()
-    for (const name of [/^Activity/, /^Full history/, /^Keyboard shortcuts/, 'Show board tabs']) await expect(menu.getByRole('menuitem', { name })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Show board tabs' })).toBeVisible()
+    // #3122: the board-wide actions stay in the header row, which never collapses, so the menu repeats none of them.
+    for (const name of [/^Activity/, /^Full history/, /^Keyboard shortcuts/, /^Export/, /Settings/, /^Add column/]) await expect(menu.getByRole('menuitem', { name })).toHaveCount(0)
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true })).toBeVisible()
     await expect(menu.getByTestId('overflow-menu-footer')).toHaveText('Live: connected')
     await expect(page.getByRole('note')).toHaveCount(0) // opening the menu clears the first-collapse hint
 
     await menu.getByRole('menuitem', { name: 'Show board tabs' }).click()
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expectTabsShown(page)
     await expect(page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]')).toBeFocused()
     // Held open: the next wheel does not collapse it again until the board is back near the top.
     await wheel(page, 300)
@@ -119,17 +133,17 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(page.getByRole('note')).toHaveCount(0)
   })
 
-  // #3025 — Board ▾ takes the toolbar end slot on collapse, so the admin's "+ Column" goes with it; the menu's
-  // "Add column" is the way to add a column while the row is collapsed.
-  test('the Board menu\'s Add column opens the add-column dialog while the row is collapsed (#3025)', async ({ page }) => {
+  // #3123 — Board ▾ takes the tabs' spot, not the end slot (#3025 put it there), so the admin's "+ Column" stays at
+  // the end of the row while the tabs are folded, and the Board menu has no Add column copy.
+  test('+ Column stays in the row and opens the add-column dialog while the tabs are folded (#3123)', async ({ page }) => {
     await openBoard(page)
     await expect(page.getByTestId('toolbar-add-column')).toBeVisible()
     await wheel(page, 600)
     await expect(boardMenu(page)).toBeVisible()
-    await expect(page.getByTestId('toolbar-add-column')).toHaveCount(0)
-    await boardMenu(page).click()
-    const menu = page.getByRole('menu', { name: 'Board' })
-    await menu.getByRole('menuitem', { name: 'Add column' }).click()
+    const add = page.getByRole('button', { name: 'Add column', exact: true })
+    await expect(add).toBeVisible()
+    expect((await add.boundingBox())!.x).toBeGreaterThan((await boardMenu(page).boundingBox())!.x)
+    await add.click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.getByPlaceholder('e.g. In Progress')).toBeVisible()
@@ -146,8 +160,7 @@ test.describe('tabs row collapse (#2927)', () => {
     await boardMenu(page).focus()
     await expect(boardMenu(page)).toBeFocused()
     await wheel(page, -20_000)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
     await expect(currentTab(page)).toBeFocused()
   })
 
@@ -159,22 +172,24 @@ test.describe('tabs row collapse (#2927)', () => {
     await item.focus()
     await expect(item).toBeFocused()
     await dropSocket()
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
     await expect(currentTab(page)).toBeFocused()
   })
 
-  // Pressed while the collapse is still animating: the ⋯ menu opens once the expand has really ended, so the row's
-  // scrollTop compensation cannot close it (it used to open on a fixed 250ms timer and close again on large boards).
+  // #3122: Board actions ⋮ lives in the header row, which never collapses, so `.` opens it at once while the tabs are
+  // folded, with no expand first; it stays open (no scrollTop compensation scroll follows to close it).
   for (const motion of ['no-preference', 'reduce'] as const) {
-    test(`\`.\` expands the row first, then opens the ⋯ menu (reduced motion: ${motion})`, async ({ page }) => {
+    test(`\`.\` opens Board actions in the header while the tabs are folded (reduced motion: ${motion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion })
       await openBoard(page)
       await wheel(page, 600)
       await expect(boardMenu(page)).toBeVisible()
       await page.keyboard.press('.')
-      await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-      await expect(page.getByRole('menu', { name: 'Board actions' })).toBeVisible()
+      const menu = page.getByRole('menu', { name: 'Board actions' })
+      await expect(menu).toBeVisible()
+      await page.waitForTimeout(400)
+      await expect(menu).toBeVisible()
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Board actions', exact: true })).toHaveAttribute('aria-expanded', 'true')
     })
   }
 
@@ -183,8 +198,7 @@ test.describe('tabs row collapse (#2927)', () => {
     await expect(page.getByText(/Offline/).first()).toBeVisible({ timeout: 15_000 })
     await wheel(page, 800)
     await page.waitForTimeout(300)
-    await expect(boardMenu(page)).toHaveCount(0)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
+    await expectTabsShown(page)
   })
 
   test('keyboard focus in the row holds it open while scrolling, a mouse click in it does not', async ({ page }) => {
@@ -192,19 +206,17 @@ test.describe('tabs row collapse (#2927)', () => {
     // Tab from the top of the page until focus is in the tabs row (keyboard focus, so :focus-visible).
     for (let i = 0; i < 15; i++) {
       await page.keyboard.press('Tab')
-      if (await page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-tabs-row"]'))) break
+      if (await focusInTabs(page)) break
     }
-    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="board-tabs-row"]'))).toBe(true)
+    expect(await focusInTabs(page)).toBe(true)
     await wheel(page, 600)
     await page.waitForTimeout(500)
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
 
     // A mouse click on a tab leaves focus in the row without a focus ring: scrolling collapses it.
     await page.getByRole('navigation', { name: 'Board toolbar' }).locator('[aria-current="page"]').click()
     await wheel(page, 300)
-    await expect(boardMenu(page)).toBeVisible()
-    await expect(tabsRow(page)).toHaveAttribute('aria-hidden', 'true')
+    await expectTabsFolded(page)
   })
 
   test('phones never collapse', async ({ page }) => {
@@ -215,9 +227,7 @@ test.describe('tabs row collapse (#2927)', () => {
     await page.waitForTimeout(250)
     expect(await scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(120)
     // Tier 2 is not rendered on a phone, so a missing Board menu proves nothing: the row itself must stay reachable.
-    await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-    await expect(tabsRow(page)).not.toHaveAttribute('inert', '')
-    await expect(boardMenu(page)).toHaveCount(0)
+    await expectTabsShown(page)
   })
 
   for (const mode of ['collapse on', 'baseline: forced expanded (offline)'] as const) {

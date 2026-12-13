@@ -166,7 +166,7 @@ test.describe('board phone layout', () => {
       expect(box!.width).toBeLessThan(60)
     }
     for (const tab of ['Board', 'Summary', 'Analytics']) {
-      await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}`) })).toBeVisible()
+      await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}(?! actions)`) })).toBeVisible()
     }
     await expect(page.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Notifications/ })).toBeVisible()

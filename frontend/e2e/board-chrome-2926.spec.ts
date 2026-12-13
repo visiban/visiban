@@ -53,7 +53,7 @@ test.describe('board toolbar row (#2926)', () => {
     await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX, height: 800 })
     await openBoard(page)
     const controls = page.getByTestId('board-controls')
-    const chips = controls.getByRole('group', { name: 'Show', exact: true })
+    const chips = controls.getByRole('group', { name: 'Quick filters', exact: true })
     const filters = controls.locator('[data-filters-trigger]')
     const centre = async (l: typeof chips) => { const b = await box(l); return b.y + b.height / 2 }
     expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)

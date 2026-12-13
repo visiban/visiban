@@ -383,6 +383,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // surfaces, rather than letting the click round-trip to a 403.
 
   const [renaming, setRenaming] = useState(false);
+  // #3122: Board actions ⋮ → Rename board turns the header name into the inline field, the same as the pencil.
+  const startRename = useCallback(() => setRenaming(true), []);
   // After a rename closes (saved or canceled) focus goes back to the Rename button.
   const renameButtonRef = useRef<HTMLButtonElement>(null);
   // A blur-commit (clicking or Tabbing elsewhere) must not steal focus back; InlineBoardName reports that.
@@ -637,6 +639,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             currentUser={user}
             onUserUpdated={onUserUpdated}
             onEntryFillIn={onEntryFillIn}
+            onRenameBoard={startRename}
           />
           </BoardHeaderSlotContext.Provider>
         )}

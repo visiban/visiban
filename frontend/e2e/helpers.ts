@@ -134,14 +134,10 @@ export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> 
 export const END_OF_LINE = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
 
 /**
- * Open board Settings or Export from the board toolbar at any width. Below 640px the toolbar has neither button (#2907:
- * they live in the Board actions menu as "Board settings" and "Export board"), so a phone spec opens the menu.
+ * Open Board settings or Export board at any width. Both live in Board actions ⋮ (#3122): in the board header on a
+ * desktop, at the end of the toolbar on a phone (#2907). There is one trigger on the page either way.
  */
 export async function openToolbarAction(page: Page, action: 'Settings' | 'Export'): Promise<void> {
-  if (page.viewportSize()!.width < 640) {
-    await page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board actions' }).click()
-    await page.getByRole('menuitem', { name: action === 'Settings' ? /^Board settings/ : /^Export board/ }).click()
-    return
-  }
-  await page.getByRole('button', { name: action, exact: true }).click()
+  await page.getByRole('button', { name: 'Board actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: action === 'Settings' ? /^Board settings/ : /^Export board/ }).click()
 }

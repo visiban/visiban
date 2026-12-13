@@ -5,7 +5,7 @@ import { formatShortcut } from "../../utils/platform";
 
 /** sessionStorage key: the first-collapse hint shows once per browser session, never saved to the account (#2927). */
 export const CHROME_HINT_SEEN_KEY = "visiban:board-chrome-hint-seen";
-export const CHROME_HINT_TEXT = "Tabs and board actions moved here";
+export const CHROME_HINT_TEXT = "Board tabs moved here";
 
 type TabName = "board" | "summary" | "analytics" | "lens";
 

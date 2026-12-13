@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
-// #2436 / #2435: grouped Board settings sidebar, Find a setting, and the toolbar Export / Settings buttons.
+// #2436 / #2435: grouped Board settings sidebar, Find a setting, and Board settings / Export board (Board actions ⋮ since #3122).
 test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
   test.beforeEach(async ({ page }) => {
     await routeAuth(page)
@@ -11,7 +11,7 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
   })
 
-  test('the toolbar Settings button opens Board settings; arrow keys walk the sidebar', async ({ page }) => {
+  test('Board actions › Board settings opens Board settings; arrow keys walk the sidebar', async ({ page }) => {
     await openToolbarAction(page, 'Settings')
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
     await expect(dialog).toBeVisible()
@@ -37,7 +37,7 @@ test.describe('Board settings sidebar and toolbar (#2436, #2435)', () => {
     await expect(dialog.getByText(/No setting matches/)).toBeVisible()
   })
 
-  test('the toolbar Export button opens the export modal', async ({ page }) => {
+  test('Board actions › Export board opens the export modal', async ({ page }) => {
     await openToolbarAction(page, 'Export')
     await expect(page.getByRole('button', { name: 'Export JSON' })).toBeVisible()
   })

@@ -72,6 +72,12 @@ test.describe('board export', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
 
+    // #3122: Export lives in Board actions ⋮. A viewer still gets the menu (Full history, Keyboard shortcuts), but
+    // no Export board item when export_min_role is above their role — and no stray Export button anywhere.
     await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Board actions', exact: true }).click()
+    const menu = page.getByRole('menu', { name: 'Board actions' })
+    await expect(menu.getByRole('menuitem', { name: /Full history/ })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: /Export board/ })).toHaveCount(0)
   })
 })

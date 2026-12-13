@@ -888,14 +888,14 @@ describe('BoardView — Show chips (#2272)', () => {
 
   it('#2926 — the toolbar shows Overdue, Stale and Due soon (no All cards chip, no caption) with whole-board counts and the totals', () => {
     renderBoard(chipBoard())
-    const group = screen.getByRole('group', { name: 'Show' })
+    const group = screen.getByRole('group', { name: 'Quick filters' })
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-show-chip'))).toEqual(['overdue', 'stale', 'due_soon'])
     expect(screen.queryByRole('button', { name: /^All cards/ })).not.toBeInTheDocument()
     expect(within(group).queryByText('Show')).not.toBeInTheDocument()
-    expect(chip(/^Overdue 1 card$/)).toHaveAttribute('aria-pressed', 'false')
+    expect(chip(/^Overdue, 1 card$/)).toHaveAttribute('aria-pressed', 'false')
     // Stale ignores a done column, like the card face.
-    expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
-    expect(chip(/^Due soon 1 card$/)).toBeInTheDocument()
+    expect(chip(/^Stale, 1 card$/)).toBeInTheDocument()
+    expect(chip(/^Due soon, 1 card$/)).toBeInTheDocument()
     // No chip on: the whole-board count, and no Clear.
     expect(screen.getByTestId('board-count')).toHaveTextContent('5 cards · 1 lane')
     expect(screen.queryByTestId('show-chips-clear')).not.toBeInTheDocument()
@@ -1027,10 +1027,10 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Later')).not.toBeInTheDocument()
   })
 
-  it('swatches reuse the collapsed-lane square tokens', () => {
+  it('the toolbar chips carry their glyphs: alert-circle in danger, hourglass in warning (#3123)', () => {
     renderBoard(chipBoard())
-    expect(chip(/^Overdue/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-danger-emphasis')
-    expect(chip(/^Stale/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-warning-emphasis')
+    expect(chip(/^Overdue/).querySelector('svg[data-chip-glyph="overdue"]')).toHaveClass('text-danger')
+    expect(chip(/^Stale/).querySelector('svg[data-chip-glyph="stale"]')).toHaveClass('text-warning')
   })
 
   it('choosing a chip hides non-matching cards and writes ?show= to the URL; clicking it again turns it off (#2926)', async () => {
@@ -1043,7 +1043,7 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Soon one')).not.toBeInTheDocument()
     expect(screen.queryByText('Stale one')).not.toBeInTheDocument()
     // Counts keep showing the whole board.
-    expect(chip(/^Stale 1 card$/)).toBeInTheDocument()
+    expect(chip(/^Stale, 1 card$/)).toBeInTheDocument()
     expect(screen.getByTestId('board-count')).toHaveTextContent('Showing 1 of 5')
 
     await user.click(chip(/^Overdue/))
@@ -1188,21 +1188,16 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
   const tabStops = () => Array.from(screen.getByTestId('board-controls').querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex]'))
     .filter((el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'))
 
-  it.each([[true], [false]])('tab order inside the toolbar row follows the visual order (wide=%s)', (wide) => {
+  // #3123: one row, DOM order = drawn order = tab order, at every width (no breakpoint moves anything any more): the
+  // tabs, the quick filters, Filters, the lane controls (until #3124), View, the mode switch (until #3125), the count's
+  // Clear, then the admin's "+ Column". With no page header (BoardView alone) Live, Activity and Board actions end the row.
+  it.each([[true], [false]])('tab order inside the toolbar row follows the drawn order (wide=%s)', (wide) => {
     wideMatches(wide)
     const base = makeBoard()
     renderBoard(makeBoard({ swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }] }), 'show=overdue')
-    const stops = tabStops()
-    // One entry per tab stop, in DOM order: the mode switch, Lanes, Go to lane (#2928), [chips and Clear,] Collapse all, Filters, View,
-    // then the admin's "+ Column" create action (#3025).
-    const names = stops.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\d+\s*cards?$/, '').trim())
-    const group = (re: RegExp) => names.findIndex((n) => re.test(n))
-    const key = names.map((n) => (/^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon)$/.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : n === 'Filters' ? 'filters' : n === 'View' ? 'view' : n === 'Add column' ? 'add-column' : n))
-    const mode = ['mode', 'mode', 'lanes', 'jump']
-    expect(group(/^Lanes/)).toBe(2)
-    expect(key).toEqual(wide
-      ? [...mode, 'chip', 'chip', 'chip', 'clear', 'collapse', 'filters', 'view', 'add-column']
-      : [...mode, 'collapse', 'filters', 'view', 'add-column', 'chip', 'chip', 'chip', 'clear'])
+    const names = tabStops().map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim())
+    const key = names.map((n) => (/^(Board|Summary|Analytics)$/.test(n) ? 'tab' : /^Cards$|^Matrix$/.test(n) ? 'mode' : /^Lanes/.test(n) ? 'lanes' : /^Go to lane/.test(n) ? 'jump' : /^(Overdue|Stale|Due soon), /.test(n) ? 'chip' : /^Clear quick/.test(n) ? 'clear' : /^Collapse all/.test(n) ? 'collapse' : /^Filters/.test(n) ? 'filters' : /^View/.test(n) ? 'view' : n === 'Add column' ? 'add-column' : /^Activity/.test(n) ? 'activity' : n === 'Board actions' ? 'actions' : /^Live/.test(n) ? 'live' : n))
+    expect(key).toEqual(['tab', 'tab', 'tab', 'chip', 'chip', 'chip', 'filters', 'lanes', 'jump', 'collapse', 'view', 'mode', 'mode', 'clear', 'add-column', 'live', 'activity', 'actions'])
   })
 })
 

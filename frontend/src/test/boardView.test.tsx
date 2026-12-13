@@ -4024,6 +4024,27 @@ describe('BoardView', () => {
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
     })
 
+    it('with the page\'s rename handler, Rename board comes first and calls it; the admin footer names `.` (#3122)', async () => {
+      const onRenameBoard = vi.fn()
+      const user = userEvent.setup()
+      render(<BoardView currentUser={fakeUser} onRenameBoard={onRenameBoard} />)
+      await user.click(screen.getByRole('button', { name: 'Board actions' }))
+      const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
+      expect(items).toHaveLength(5)
+      expect(items[0].startsWith('Rename board')).toBe(true)
+      expect(screen.getByTestId('overflow-menu-footer')).toHaveTextContent('Opens with . from anywhere on the board.')
+      await user.click(screen.getByRole('menuitem', { name: /^Rename board/ }))
+      expect(onRenameBoard).toHaveBeenCalledTimes(1)
+    })
+
+    it('a viewer gets no Rename board, even with the handler, and the viewer footer (#3122)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }) })
+      render(<BoardView currentUser={fakeUser} onRenameBoard={() => {}} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
+      expect(screen.queryByRole('menuitem', { name: /Rename board/ })).not.toBeInTheDocument()
+      expect(screen.getByTestId('overflow-menu-footer')).toHaveTextContent('Rename and Board settings are for board admins.')
+    })
+
     it('overflow Full history opens the history view (#2763)', async () => {
       const user = userEvent.setup()
       render(<BoardView currentUser={fakeUser} />)

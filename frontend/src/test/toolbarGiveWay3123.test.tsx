@@ -82,12 +82,28 @@ describe('give-way states of the counts and quick filters (#3123)', () => {
 
   it('step 3: the quick filters drop their word, which stays in the accessible name', () => {
     render(<ToolbarShowChips active={[]} counts={counts} onChange={() => {}} compact />)
-    const overdue = screen.getByRole('button', { name: /^Overdue 4 cards$/ })
+    const overdue = screen.getByRole('button', { name: /^Overdue, 4 cards$/ })
     expect(overdue.querySelector('span:nth-child(2)')).toHaveClass('sr-only')
   })
 
   it('without the step the quick filters show their word', () => {
     render(<ToolbarShowChips active={[]} counts={counts} onChange={() => {}} />)
-    expect(screen.getByRole('button', { name: /^Overdue 4 cards$/ }).querySelector('span:nth-child(2)')).not.toHaveClass('sr-only')
+    expect(screen.getByRole('button', { name: /^Overdue, 4 cards$/ }).querySelector('span:nth-child(2)')).not.toHaveClass('sr-only')
+  })
+
+  it('each chip has its glyph, the group is "Quick filters", and a pressed chip adds a check (#3123)', () => {
+    render(<ToolbarShowChips active={['stale']} counts={counts} onChange={() => {}} />)
+    expect(screen.getByRole('group', { name: 'Quick filters' })).toBeInTheDocument()
+    for (const [key, color] of [['overdue', 'text-danger'], ['stale', 'text-warning'], ['due_soon', 'text-fg-tertiary']] as const) {
+      expect(document.querySelector(`[data-chip-glyph="${key}"]`)).toHaveClass(color)
+    }
+    expect(screen.getByTestId('show-chip-check-stale')).toBeInTheDocument()
+    expect(screen.queryByTestId('show-chip-check-overdue')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Stale, / })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a count of one reads "1 card" in the accessible name', () => {
+    render(<ToolbarShowChips active={[]} counts={{ ...counts, due_soon: 1 }} onChange={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Due soon, 1 card' })).toBeInTheDocument()
   })
 })

@@ -1,6 +1,6 @@
 import CommitmentGlyph from "./CommitmentGlyph";
 import Tooltip from "../Common/Tooltip";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveAnnouncer, laneStateMessage } from "../../hooks/useLiveAnnouncer";
 import { STATUS_SQUARE_CLASS, type CardBoardStatus } from "../../constants/laneStatus";
 import { SHOW_CHIP_LABEL, SHOW_CHIP_ORDER, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, showChipList, showChipWords, toggleShowChip, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from "../../utils/showChips";
@@ -117,8 +117,19 @@ export default function ShowChips({ active, counts, onChange, columnCount, laneC
 const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
 /**
- * The desktop toolbar's quick-filter chips (#2926): Overdue, Stale, Due soon in a group named
- * "Show", no "All cards" chip and no visible caption. Multi-select (#2934): each chip toggles
+ * #3123: each toolbar chip's glyph (design version 1797184853-a613): alert-circle in danger, hourglass in warning,
+ * calendar in fg-tertiary. Shape plus word, so the chips never rely on color (WCAG 1.4.1).
+ */
+const CHIP_GLYPH: Record<Exclude<ShowChipKey, "all">, { color: string; path: ReactNode }> = {
+  overdue: { color: "text-danger", path: <><circle cx="8" cy="8" r="6" /><path d="M8 4.75v3.75M8 11.1v.15" /></> },
+  stale: { color: "text-warning", path: <path d="M4 2.5h8M4 13.5h8M5 2.5c0 3.5 6 3.5 6 5.5s-6 2-6 5.5M11 2.5c0 3.5-6 3.5-6 5.5s6 2 6 5.5" /> },
+  due_soon: { color: "text-fg-tertiary", path: <><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></> },
+};
+
+/**
+ * The desktop toolbar's quick-filter chips (#2926, #3123): Overdue, Stale, Due soon in a group named
+ * "Quick filters", no "All cards" chip and no visible caption. Each chip is a glyph, its word and its count, named
+ * "Overdue, 4 cards"; a pressed chip adds a check. Multi-select (#2934): each chip toggles
  * itself and leaves the others on, so Overdue and Stale can be on together; focus stays on the
  * clicked chip. Counts are for the whole board.
  */
@@ -131,16 +142,17 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
 }) {
   const list = showChipList(active);
   return (
-    <div role="group" aria-label="Show" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
+    <div role="group" aria-label="Quick filters" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
       {TOOLBAR_SHOW_CHIP_ORDER.map((key) => {
         const on = list.includes(key);
-        const swatch = SWATCH_STATUS[key];
+        const glyph = CHIP_GLYPH[key];
         const n = counts[key] ?? 0;
         const chip = (
           <button
             key={key}
             type="button"
             aria-pressed={on}
+            aria-label={`${SHOW_CHIP_LABEL[key]}, ${n} ${n === 1 ? "card" : "cards"}`}
             data-show-chip={key}
             onClick={() => onChange(toggleShowChip(list, key))}
             className={`inline-flex items-center gap-1.5 rounded-full border transition-colors motion-reduce:transition-none px-2.5 h-7 [@media(pointer:coarse)]:min-h-11 text-xs shrink-0 ${toolbarFocusRing} ${
@@ -149,13 +161,15 @@ export function ToolbarShowChips({ active, counts, onChange, compact = false }: 
                 : "border-line bg-surface-hover text-fg-secondary font-normal hover:text-fg hover:border-line-strong"
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`inline-block w-2.5 h-2.5 rounded-sm shrink-0 ${swatch === "neutral" ? "bg-fg-tertiary" : STATUS_SQUARE_CLASS[swatch]}`}
-            />
+            <svg aria-hidden="true" data-chip-glyph={key} className={`w-3.5 h-3.5 shrink-0 ${glyph.color}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">{glyph.path}</svg>
             <span className={compact ? "sr-only" : undefined}>{SHOW_CHIP_LABEL[key]}</span>
             <span className="tabular-nums">{n}</span>
-            <span className="sr-only">{n === 1 ? "card" : "cards"}</span>
+            {/* The pressed state's non-color cue (#3123); aria-pressed carries it for assistive tech. */}
+            {on && (
+              <svg aria-hidden="true" data-testid={`show-chip-check-${key}`} className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 8.5l3.5 3.5L13 4.5" />
+              </svg>
+            )}
           </button>
         );
         if (key === "stale") return <Tooltip key={key} content={compact ? `${SHOW_CHIP_LABEL[key]}. ${STALE_CHIP_TOOLTIP}` : STALE_CHIP_TOOLTIP}>{chip}</Tooltip>;

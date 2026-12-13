@@ -8,6 +8,8 @@ const OVERDUE = { ...CARD, id: 11, uid: 'card00011ov', title: 'Overdue task', du
 const CALM = { ...CARD, id: 12, uid: 'card00012ca', title: 'Calm task', due_date: null, position: 1 }
 
 test.describe('Show chips', () => {
+  // Wide enough that the #3123 give-way order never shortens the count, so the full count text is what shows.
+  test.use({ viewport: { width: 1600, height: 900 } })
   test('Overdue chip keeps only overdue cards and writes ?show=overdue; Clear turns it off (#2926)', async ({ page }) => {
     await routeAuth(page)
     const cards = [OVERDUE, CALM]
@@ -23,7 +25,7 @@ test.describe('Show chips', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CALM.title).first()).toBeVisible({ timeout: 10_000 })
 
-    const overdueChip = page.getByRole('button', { name: /^Overdue 1 card$/ })
+    const overdueChip = page.getByRole('button', { name: /^Overdue, 1 card$/ })
     await overdueChip.click()
     await expect(page).toHaveURL(/[?&]show=overdue\b/)
     await expect(page.getByText(OVERDUE.title).first()).toBeVisible()
@@ -53,8 +55,8 @@ test.describe('Show chips', () => {
     await page.goto(`/boards/${BOARD_FULL.id}?show=stale`)
     await expect(page.getByText(STALE.title).first()).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText(OVERDUE.title)).toHaveCount(0)
-    const overdueChip = page.getByRole('button', { name: /^Overdue 1 card$/ })
-    const staleChip = page.getByRole('button', { name: /^Stale 1 card$/ })
+    const overdueChip = page.getByRole('button', { name: /^Overdue, 1 card$/ })
+    const staleChip = page.getByRole('button', { name: /^Stale, 1 card$/ })
     await expect(staleChip).toHaveAttribute('aria-pressed', 'true')
 
     await overdueChip.click()
