@@ -1,4 +1,4 @@
-import React, { useRef, useState, useId, useEffect, cloneElement } from "react";
+import React, { useRef, useState, useId, useEffect, useLayoutEffect, cloneElement } from "react";
 import { createPortal } from "react-dom";
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- accepts any cloned child element; only cloneElement's shape matters here */
@@ -11,6 +11,13 @@ interface Props {
   delay?: number;
   /** Suppress the tooltip (and hide one already showing), e.g. while the trigger's own popover is open. */
   disabled?: boolean;
+  /**
+   * `false` leaves the tooltip out of the trigger's `aria-describedby`, for a tooltip that only repeats
+   * the trigger's name or a description it already has (#3114): a screen reader would read it twice.
+   */
+  describe?: boolean;
+  /** Sentence-length content: wrap at `max-w-xs` and keep the box inside the viewport (#3113). */
+  wrap?: boolean;
 }
 
 /** Hands `node` to a callback or object ref; module-level so the component never mutates a prop. */
@@ -19,11 +26,12 @@ function assignRef(ref: React.Ref<HTMLElement> | undefined, node: HTMLElement | 
   else if (ref) (ref as React.RefObject<HTMLElement | null>).current = node;
 }
 
-export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false }: Props) {
+export default function Tooltip({ content, children, position = "bottom", delay = 300, disabled = false, describe = true, wrap = false }: Props) {
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
   const id = useId();
 
   // #1305 — the trigger element (and this Tooltip along with it) can unmount
@@ -41,6 +49,15 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     timerRef.current = null;
     setVisible(false);
   }, [disabled]);
+
+  // A wrapped tooltip is wide enough to run off screen when its trigger sits near an edge, so its center
+  // is pulled in by half its measured width.
+  useLayoutEffect(() => {
+    const el = tooltipRef.current;
+    if (!wrap || !visible || !el || !coords) return;
+    const half = el.offsetWidth / 2;
+    el.style.left = `${Math.max(8 + half, Math.min(coords.left, window.innerWidth - 8 - half))}px`;
+  }, [wrap, visible, coords, content]);
 
   const show = () => {
     if (disabled) return;
@@ -87,7 +104,7 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     },
     // Merge, never overwrite: the child may already carry its own description (#2245).
     "aria-describedby":
-      [children.props["aria-describedby"], visible ? id : undefined].filter(Boolean).join(" ") || undefined,
+      [children.props["aria-describedby"], visible && describe ? id : undefined].filter(Boolean).join(" ") || undefined,
   });
 
   return (
@@ -96,8 +113,11 @@ export default function Tooltip({ content, children, position = "bottom", delay 
       {visible && !disabled && coords && createPortal(
         <div
           id={id}
+          ref={tooltipRef}
           role="tooltip"
-          className="bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg pointer-events-none whitespace-nowrap z-50"
+          className={`bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg pointer-events-none z-50 ${
+            wrap ? "w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-normal break-words" : "whitespace-nowrap"
+          }`}
           style={{
             position: "fixed",
             top: coords.top,

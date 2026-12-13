@@ -89,3 +89,24 @@ describe('Tooltip', () => {
     expect(trigger.getAttribute('aria-describedby')).toBe(`own-desc ${id}`)
   })
 })
+
+describe('Tooltip wrap and describe (#3113, #3114)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('wraps and pulls a box near the screen edge back inside the viewport', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    render(<Tooltip content="A long sentence" delay={0} wrap><button type="button">edge</button></Tooltip>)
+    fireEvent.focus(screen.getByRole('button'))
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveClass('whitespace-normal')
+    expect(tip.style.left).toBe('158px')
+  })
+
+  it('describe={false} keeps the tooltip out of the trigger description', async () => {
+    render(<Tooltip content="Name" delay={0} describe={false}><button type="button">Name</button></Tooltip>)
+    const btn = screen.getByRole('button')
+    fireEvent.focus(btn)
+    await screen.findByRole('tooltip')
+    expect(btn).not.toHaveAttribute('aria-describedby')
+  })
+})

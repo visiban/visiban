@@ -1,4 +1,5 @@
 import { forwardRef, useId } from "react";
+import { useMinWidth } from "../../hooks/useMinWidth";
 import { HEALTH_STATUS_STYLES, healthLabel, type HealthDisplayValue } from "../../constants/healthStatus";
 import { getHealthDisplay, healthReviewCue, healthTitle, type HealthReviewFields } from "../../utils/healthStatus";
 import HealthStatusShape from "./HealthStatusShape";
@@ -63,6 +64,8 @@ export function AutoGlyph() {
 }
 
 const BASE = "inline-flex items-center min-h-6 py-0.5 text-xs font-medium rounded-full border shrink-0 max-w-full";
+/** Tailwind's `md`, where a `collapseLabel` pill shows its word. */
+const WORD_SHOWN_MIN_WIDTH = 768;
 const SCOPE_SPACING = { header: "gap-1.5 px-2", lane: "gap-1 px-1.5" } as const;
 
 /**
@@ -81,6 +84,7 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
   ref,
 ) {
   const descriptionId = useId();
+  const atLeastMd = useMinWidth(WORD_SHOWN_MIN_WIDTH);
   const label = healthLabel(value);
   const classes = [
     BASE,
@@ -106,13 +110,15 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
     </>
   );
   // #3068: with the word hidden (below md, or shape-only) the native `title` is the only sighted name,
-  // and it never shows on keyboard focus or touch. The shared Tooltip carries the same text on hover and
-  // focus at every width (the #3041 rule), and the native title is dropped so the two never stack.
+  // and it never shows on keyboard focus or touch. The shared Tooltip takes over at every width, and the
+  // native title is dropped so the two never stack.
   const sharedTooltip = Boolean(title) && (collapseLabel || shapeOnly);
   const nativeTitle = sharedTooltip ? undefined : title;
-  // The tooltip carries the pill's short accessible name (same text as its name, so it fits at the band's
-  // edge on a phone); the long `title` sentence moves into the hidden description the pill references.
+  // #3113: while the word is on screen the tooltip carries the full `title` (attribution, note, lane scope);
+  // with the word hidden it names the pill with the short accessible name. The full sentence is always in
+  // the hidden description the pill references, so the tooltip is not added to it (#3114).
   const shortName = `${srPrefix}${label}${inheritedFrom ? `, inherited from ${inheritedFrom}` : ""}${srSuffix}`;
+  const tooltipText = atLeastMd && !shapeOnly && title ? title : shortName;
   const describedText = sharedTooltip ? [title, description].filter(Boolean).join(" ") || undefined : description;
   if (onClick) {
     // The description sits outside the button (hidden, still referenced), so
@@ -137,14 +143,18 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
     );
     return (
       <>
-      {sharedTooltip ? <Tooltip content={shortName} disabled={expanded}>{trigger}</Tooltip> : trigger}
+      {sharedTooltip
+        ? <Tooltip content={tooltipText} disabled={expanded} describe={false} wrap>{trigger}</Tooltip>
+        : trigger}
       {describedText && <span id={descriptionId} hidden>{describedText}</span>}
       </>
     );
   }
   const staticPill = (
     <span
-      className={classes}
+      className={sharedTooltip ? `${classes} focus:outline-none focus:ring-2 focus:ring-primary-emphasis` : classes}
+      // #3114: the tooltip must be reachable by keyboard and touch, so the static pill takes focus.
+      tabIndex={sharedTooltip ? 0 : undefined}
       title={nativeTitle}
       aria-describedby={describedText && sharedTooltip ? descriptionId : undefined}
       data-health-status={value}
@@ -154,7 +164,7 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
   );
   return sharedTooltip ? (
     <>
-      <Tooltip content={shortName}>{staticPill}</Tooltip>
+      <Tooltip content={tooltipText} describe={false} wrap>{staticPill}</Tooltip>
       {describedText && <span id={descriptionId} hidden>{describedText}</span>}
     </>
   ) : staticPill;
@@ -188,7 +198,8 @@ export function HealthListingPill({ fields, className, compactCue = false }: {
   return (
     <span className={`inline-flex items-center gap-1.5 min-w-0 max-w-full ${className ?? ""}`}>
       {pill}
-      <HealthReviewCueBadge cue={cue} compact={compactCue} />
+      {/* Inside a row button, so never its own tab stop. */}
+      <HealthReviewCueBadge cue={cue} compact={compactCue} focusable={false} />
     </span>
   );
 }
@@ -211,20 +222,26 @@ function ReviewClockIcon() {
  * sentence is always in the accessible text, after a ", " so a row button's
  * name reads "…At risk, Not reviewed in 18 days". `actionable` adds the
  * "Confirm or change" hint to the tooltip, only where the viewer can act.
+ * The shared Tooltip, not a native `title` (#3074). `focusable={false}` where
+ * the badge sits inside another control (a listing row's button).
  * Build `cue` only with `healthReviewCue`.
  */
-export function HealthReviewCueBadge({ cue, compact = false, actionable = false, className = "" }: {
+export function HealthReviewCueBadge({ cue, compact = false, actionable = false, className = "", focusable = true }: {
   cue: { days: number; text: string };
   compact?: boolean | "below-md";
   actionable?: boolean;
   className?: string;
+  focusable?: boolean;
 }) {
-  const title = actionable ? `${cue.text}. Confirm or change the status to clear this.` : cue.text;
+  const hintId = useId();
+  const hint = "Confirm or change the status to clear this.";
+  const tooltipText = actionable ? `${cue.text}. ${hint}` : cue.text;
   const short = <span aria-hidden="true" className={compact === "below-md" ? "md:hidden" : undefined}>{cue.days}d</span>;
-  return (
+  const badge = (
     <span
-      className={`inline-flex items-center gap-1 text-xs font-medium text-warning shrink-0 ${className}`}
-      title={title}
+      className={`inline-flex items-center gap-1 text-xs font-medium text-warning shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${className}`}
+      tabIndex={focusable ? 0 : undefined}
+      aria-describedby={actionable ? hintId : undefined}
       data-health-review-cue=""
     >
       <ReviewClockIcon />
@@ -243,5 +260,11 @@ export function HealthReviewCueBadge({ cue, compact = false, actionable = false,
         <span>{cue.text}</span>
       )}
     </span>
+  );
+  return (
+    <>
+      <Tooltip content={tooltipText} describe={false} wrap>{badge}</Tooltip>
+      {actionable && <span id={hintId} hidden>{hint}</span>}
+    </>
   );
 }
