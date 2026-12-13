@@ -794,8 +794,8 @@ describe('ColumnHeader', () => {
     const menu = screen.getByRole('menu', { name: 'Actions for column "Doing"' })
     expect(menu).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Edit settings…' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Delete column' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Column settings…' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Delete column…' })).toBeInTheDocument()
   })
 
   it('kebab → Rename switches the column name into an inline editor', async () => {
@@ -862,7 +862,7 @@ describe('ColumnHeader', () => {
     )
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Actions for column "Doing"' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Edit settings…' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
     expect(screen.getByTestId('edit-column-modal')).toBeInTheDocument()
   })
 
@@ -883,7 +883,7 @@ describe('ColumnHeader', () => {
     )
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Actions for column "Doing"' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete column' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete column…' }))
     expect(onRequestDelete).toHaveBeenCalledWith(column)
   })
 

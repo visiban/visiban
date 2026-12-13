@@ -57,7 +57,7 @@ describe('useColumnDraft reducer (#3115)', () => {
   it('a board update merges: unedited sections take the new values, edited ones keep the draft, and it flags the conflict', () => {
     let s = initColumnDraft(makeColumn())
     s = columnDraftReducer(s, { type: 'edit', section: 'limits', patch: { wipLimit: '9' } })
-    s = columnDraftReducer(s, { type: 'columnChanged', column: makeColumn({ name: 'Code review', wip_limit: 6, policy: { entry: ['New rule'], done: [], mode: 'confirm' } }) })
+    s = columnDraftReducer(s, { type: 'columnChanged', column: makeColumn({ name: 'Code review', wip_limit: 6, policy: { v: 1, entry: ['New rule'], done: [], mode: 'confirm' } }) })
     expect(s.conflict).toBe(true)
     expect(s.draft.general.name).toBe('Code review')
     expect(s.draft.entering.mode).toBe('confirm')

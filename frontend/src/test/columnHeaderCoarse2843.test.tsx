@@ -68,7 +68,7 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(screen.getByRole('button', { name: 'Collapse column Review' })).toBeInTheDocument()
     expect(screen.queryByTestId('column-kebab-coarse')).toBeNull()
     await openKebab(user)
-    expect(itemLabels()).toEqual(['Rename', 'Edit settings…', 'Stage settings…', 'Delete column'])
+    expect(itemLabels()).toEqual(['Rename', 'Column settings…', 'Stage settings…', 'Delete column'])
   })
 
   it('coarse admin with a policy: kebab holds Column policy and Collapse, no Policy or chevron button', async () => {
@@ -83,7 +83,7 @@ describe('ColumnHeader touch layout (#2843)', () => {
     const desc = document.getElementById(trigger.getAttribute('aria-describedby')!)
     expect(desc).toHaveTextContent(`Column policy: ${SUMMARY}`)
     await user.click(trigger)
-    expect(itemLabels()).toEqual(['Column policy', 'Collapse column', 'Rename', 'Edit settings…', 'Stage settings…', 'Delete column'])
+    expect(itemLabels()).toEqual(['Column policy', 'Collapse column', 'Rename', 'Column settings…', 'Stage settings…', 'Delete column'])
   })
 
   it('coarse admin without a policy: Add policy item, no description', async () => {
@@ -94,7 +94,7 @@ describe('ColumnHeader touch layout (#2843)', () => {
     expect(trigger).not.toHaveAttribute('aria-describedby')
     expect(screen.getByTestId('column-kebab-coarse')).not.toHaveAttribute('data-has-policy')
     await user.click(trigger)
-    expect(itemLabels()).toEqual(['Collapse column', 'Rename', 'Edit settings…', 'Add policy…', 'Stage settings…', 'Delete column'])
+    expect(itemLabels()).toEqual(['Collapse column', 'Rename', 'Column settings…', 'Add policy…', 'Stage settings…', 'Delete column'])
   })
 
   it('coarse non-admin with a policy: Column policy, Collapse and Column details only', async () => {
@@ -132,7 +132,7 @@ describe('ColumnHeader touch layout (#2843)', () => {
     const trigger = await openKebab(user)
     await user.click(screen.getByRole('menuitem', { name: 'Column policy' }))
     await user.click(screen.getByRole('button', { name: /edit policy/i }))
-    const modal = await screen.findByRole('dialog', { name: /edit column/i })
+    const modal = await screen.findByRole('dialog', { name: /column settings/i })
     expect(modal).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(trigger).toHaveFocus()

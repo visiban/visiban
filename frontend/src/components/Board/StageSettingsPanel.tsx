@@ -49,6 +49,8 @@ interface Props {
   /** Called with the saved column (and the server's `remapped` list) on success. */
   onSaved: (column: Column & { remapped?: { id: number; gates_passed: number; version: number }[] }) => void;
   onCancel: () => void;
+  /** #3115: false when the host dialog's footer already has a Cancel, so the section shows Save stage alone. */
+  showCancel?: boolean;
   /** #3115: told whether the stage holds unsaved edits, for Column settings' discard guard and footer note. */
   onDirtyChange?: (dirty: boolean) => void;
   /**
@@ -64,7 +66,7 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, showCancel = true }: Props) {
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
   const [subs, setSubs] = useState<SubRow[]>(() => initialSubs.map((s) => ({ key: nextKey(), id: s.id, name: s.name })));
@@ -370,7 +372,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         <p className="text-danger" role="alert">{error ?? ""}</p>
         <p className="text-fg-secondary" role="status" aria-live="polite" aria-atomic="true">{saving ? "Saving the stage…" : ""}</p>
       </div>
-      <button type="button" onClick={onCancel} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+      {showCancel && <button type="button" onClick={onCancel} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>}
       <button
         type="button"
         ref={saveRef}

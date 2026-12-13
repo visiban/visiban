@@ -193,7 +193,6 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
 
   const handleSave = async () => {
     if (!general.name.trim() || saving) return;
-    if (!draftDirty) { finish(); return; }
     const staleChanged = limits.staleDays.trim() !== base.limits.staleDays;
     const invalid = staleChanged ? validateStale() : null;
     if (invalid) { showStaleError(invalid); return; }
@@ -266,19 +265,22 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               id={`${uid}-tab-${s.id}`}
               data-testid={`column-settings-tab-${s.id}`}
               aria-selected={selected}
+              // Named by the section label alone; its value and "Edited" are the description, so the name stays stable.
+              aria-labelledby={`${uid}-label-${s.id}`}
+              aria-describedby={`${uid}-value-${s.id}${edited(s.id) ? ` ${uid}-edited-${s.id}` : ""}`}
               aria-controls={isPhone ? undefined : `${uid}-panel`}
               tabIndex={(isPhone ? s.id === SECTIONS[0].id : section === s.id) ? 0 : -1}
               onClick={() => choose(s.id)}
               onKeyDown={onRailKeyDown}
-              className={`w-full text-left rounded px-3 py-2 min-h-11 sm:min-h-0 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
+              className={`w-full text-left rounded px-3 py-2 max-sm:min-h-11 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
             >
               <span className="flex items-center gap-2">
-                <span className="text-sm font-medium flex-1 min-w-0 truncate">{s.label}</span>
+                <span id={`${uid}-label-${s.id}`} className="text-sm font-medium flex-1 min-w-0 truncate">{s.label}</span>
                 {/* Text, not a color-only dot (#3115 AC). */}
-                {edited(s.id) && <span data-testid={`column-settings-edited-${s.id}`} className="shrink-0 text-xs font-medium text-warning-on-tint">Edited</span>}
+                {edited(s.id) && <span id={`${uid}-edited-${s.id}`} data-testid={`column-settings-edited-${s.id}`} className="shrink-0 text-xs font-medium text-warning-on-tint">Edited</span>}
                 {isPhone && <span aria-hidden="true" className="text-fg-tertiary">›</span>}
               </span>
-              <span className="block text-xs text-fg-tertiary truncate" data-testid={`column-settings-value-${s.id}`}>{railValue[s.id]}</span>
+              <span id={`${uid}-value-${s.id}`} className="block text-xs text-fg-tertiary truncate" data-testid={`column-settings-value-${s.id}`}>{railValue[s.id]}</span>
             </button>
           );
         })}
@@ -490,7 +492,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         ref={panelRef}
         role={isPhone ? "region" : "tabpanel"}
         id={`${uid}-panel`}
-        aria-labelledby={isPhone ? undefined : `${uid}-tab-${section}`}
+        aria-labelledby={isPhone ? undefined : `${uid}-label-${section}`}
         aria-label={isPhone ? sectionLabel : undefined}
         tabIndex={0}
         className="flex-1 min-h-0 overflow-y-auto px-6 max-sm:px-4 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
@@ -631,6 +633,8 @@ function StageTab({ boardId, column, swimlanes, definitions, cards, footerTarget
       onSaved={onSaved}
       onCancel={onCancel}
       onDirtyChange={onDirtyChange}
+      // The dialog's footer holds the one Cancel; the section keeps only its own Save stage (#3115 phase 1).
+      showCancel={false}
     />
   );
 }

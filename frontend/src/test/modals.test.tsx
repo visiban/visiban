@@ -687,7 +687,7 @@ describe('EditColumnModal', () => {
     )
     expect(screen.getByText('Edit Column')).toBeInTheDocument()
     expect(screen.getByDisplayValue('To Do')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete column' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete column…' })).toBeInTheDocument()
   })
 
   it('delete button is enabled when column has no cards', () => {
@@ -699,7 +699,7 @@ describe('EditColumnModal', () => {
         onClose={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: 'Delete column' })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete column…' })).not.toBeDisabled()
   })
 
   it('clicking delete button calls onRequestDelete with the column', async () => {
@@ -713,7 +713,7 @@ describe('EditColumnModal', () => {
         onClose={onClose}
       />
     )
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete column' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete column…' }))
     expect(onClose).toHaveBeenCalledOnce()
     expect(onRequestDelete).toHaveBeenCalledWith(fakeColumn)
   })
@@ -727,7 +727,7 @@ describe('EditColumnModal', () => {
         onClose={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: 'Delete column' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete column…' })).toBeDisabled()
     expect(screen.getByText('Cannot delete — 3 cards in this column')).toBeInTheDocument()
   })
 

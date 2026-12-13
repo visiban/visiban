@@ -34,7 +34,7 @@ const renderModal = (over: Partial<Parameters<typeof ColumnSettingsDialog>[0]> =
 
 describe('EditColumnModal Stage tab (#2278)', () => {
   it('never offers Save stage without loaded swimlanes and fields (B1)', () => {
-    renderModal({ initialTab: 'stage' })
+    renderModal({ initialSection: 'stage' })
     expect(screen.getByTestId('stage-settings-unavailable')).toHaveTextContent(/can't load/)
     expect(screen.queryByRole('button', { name: 'Save stage' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('stage-settings-panel')).not.toBeInTheDocument()
@@ -48,7 +48,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
   })
 
   it('seeds lane exceptions from the lanes the caller passes, with Save in the fixed footer', () => {
-    renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     expect(screen.getByText('APAC: Technical is not applicable')).toBeInTheDocument()
     expect(screen.getByTestId('stage-footer')).toContainElement(screen.getByRole('button', { name: 'Save stage' }))
   })
@@ -57,9 +57,9 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
     fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
-    expect(screen.getByTestId('stage-footer')).toHaveTextContent(/The dialog stays open so you can save your Settings and Policy changes after/)
+    expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }))
     expect(screen.queryByRole('button', { name: 'Save stage' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
@@ -69,8 +69,8 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     const saved = { ...column, name: 'Discovery' }
     vi.mocked(saveColumnStage).mockResolvedValue({ column: saved, remapped: [{ id: 1, gates_passed: 0, version: 2 }] })
     const onUpdated = vi.fn(); const onClose = vi.fn()
-    renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
-    expect(screen.getByTestId('stage-footer')).toHaveTextContent('Save stage saves this tab only and closes.')
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
+    expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(onUpdated).toHaveBeenCalledWith({ ...saved, remapped: [{ id: 1, gates_passed: 0, version: 2 }] })
@@ -103,7 +103,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     expect(screen.getByRole('tab', { name: 'Stage' })).toHaveFocus()
     // The panel reseeds from the saved stage, so a second save sends its rows.
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }))
     expect(screen.getByLabelText('Name *')).toHaveValue('Discovery 2')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
@@ -124,6 +124,8 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     await waitFor(() => expect(saveColumnStage).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    // #3115: the unsaved Name edit asks first; Discard still hands the board the saved stage.
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     expect(onUpdated).toHaveBeenCalledWith({ ...column, remapped: [...remapped, ...remapped] })
     expect(onClose).toHaveBeenCalled()
   })
@@ -140,12 +142,12 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
 
   it('warns when the field set covers the marked lane, and not when it excludes it', () => {
     mockBoard = { columns: [column, ship], custom_field_sets: setsFor([3]) }
-    const { unmount } = renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
+    const { unmount } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
     fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
     expect(screen.getByTestId('stage-reapplied-requirements')).toBeInTheDocument()
     unmount()
     mockBoard = { columns: [column, ship], custom_field_sets: setsFor([4]) }
-    renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
+    renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
     fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
     mockBoard = null

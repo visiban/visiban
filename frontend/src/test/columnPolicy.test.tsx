@@ -159,8 +159,8 @@ describe('ColumnHeader Policy button (#1101)', () => {
     const btn = screen.getByRole('button', { name: /Column policy for Review/ })
     await user.click(btn)
     await user.click(screen.getByRole('button', { name: 'Edit policy' }))
-    const modal = await screen.findByRole('dialog', { name: 'Edit Column' })
-    expect(within(modal).getByRole('tab', { name: 'Policy' })).toHaveAttribute('aria-selected', 'true')
+    const modal = await screen.findByRole('dialog', { name: 'Column settings' })
+    expect(within(modal).getByRole('tab', { name: 'Entering this column' })).toHaveAttribute('aria-selected', 'true')
     expect(within(modal).getByRole('textbox', { name: 'Entry criterion 1' })).toHaveValue('Has an owner')
     await user.click(within(modal).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(btn).toHaveFocus())
@@ -173,10 +173,10 @@ describe('ColumnHeader kebab "Add policy…" (#1101)', () => {
     renderHeader({ column: makeColumn() })
     await user.click(screen.getByRole('button', { name: 'Actions for column "Review"' }))
     await user.click(screen.getByRole('menuitem', { name: 'Add policy…' }))
-    const modal = await screen.findByRole('dialog', { name: 'Edit Column' })
-    expect(within(modal).getByRole('tab', { name: 'Policy' })).toHaveAttribute('aria-selected', 'true')
+    const modal = await screen.findByRole('dialog', { name: 'Column settings' })
+    expect(within(modal).getByRole('tab', { name: 'Entering this column' })).toHaveAttribute('aria-selected', 'true')
     expect(within(modal).getAllByText('No criteria yet.')).toHaveLength(2)
-    await waitFor(() => expect(within(modal).getByRole('tab', { name: 'Policy' })).toHaveFocus())
+    await waitFor(() => expect(within(modal).getByRole('tab', { name: 'Entering this column' })).toHaveFocus())
   })
 
   it('is not offered when the column already has a policy', async () => {
@@ -189,7 +189,9 @@ describe('ColumnHeader kebab "Add policy…" (#1101)', () => {
 
 describe('EditColumnModal Policy tab (#1101)', () => {
   const renderModal = (column: Column, initialTab?: 'settings' | 'policy') => {
-    const props = { boardId: 1, column, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn(), initialTab }
+    // #3115: the Policy tab became Entering (entry criteria, mode) and Completion (definition of done).
+    const initialSection = initialTab === 'policy' ? 'entering' as const : initialTab === 'settings' ? 'general' as const : undefined
+    const props = { boardId: 1, column, onUpdated: vi.fn(), onClose: vi.fn(), initialSection }
     render(<ColumnSettingsDialog {...props} />)
     return props
   }
@@ -197,13 +199,13 @@ describe('EditColumnModal Policy tab (#1101)', () => {
   it('opens on Settings by default and switches tabs with the arrow keys', async () => {
     const user = userEvent.setup()
     renderModal(makeColumn())
-    const settings = screen.getByRole('tab', { name: 'Settings' })
+    const settings = screen.getByRole('tab', { name: 'General' })
     expect(settings).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('Name *')).toHaveFocus()
     settings.focus()
     await user.keyboard('{ArrowRight}')
-    expect(screen.getByRole('tab', { name: 'Policy' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Policy' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Entering this column' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Entering this column' })).toHaveFocus()
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Definition of done shows as a read-only list in card detail. It never blocks moving out.')
     await user.keyboard('{ArrowLeft}')
     expect(settings).toHaveAttribute('aria-selected', 'true')
@@ -285,7 +287,7 @@ describe('EditColumnModal Policy tab (#1101)', () => {
     const user = userEvent.setup()
     renderModal(makeColumn(), 'settings')
     await user.clear(screen.getByLabelText('Name *'))
-    await user.click(screen.getByRole('tab', { name: 'Policy' }))
+    await user.click(screen.getByRole('tab', { name: 'Entering this column' }))
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(mockUpdateColumn).not.toHaveBeenCalled()
   })
@@ -306,7 +308,7 @@ describe('EditColumnModal Policy tab (#1101)', () => {
     const user = userEvent.setup()
     renderModal(makeColumn())
     await user.clear(screen.getByLabelText('Name *'))
-    await user.click(screen.getByRole('tab', { name: 'Policy' }))
+    await user.click(screen.getByRole('tab', { name: 'Entering this column' }))
     const save = screen.getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
     expect(save).toHaveAccessibleDescription('Name is required.')

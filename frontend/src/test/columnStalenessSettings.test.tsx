@@ -359,7 +359,7 @@ describe("a board default of 0 stored before 1.3 counts as 1", () => {
   });
 
   it("offers 1 day in Edit column", () => {
-    render(<ColumnSettingsDialog boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} boardStaleDays={0} onUpdated={vi.fn()} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} boardStaleDays={0} onUpdated={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Use board default (1 day)" })).toBeInTheDocument();
   });
 });
@@ -368,7 +368,7 @@ describe("concurrent changes by another admin", () => {
   it("a rename does not send back the staleness values the modal opened with", async () => {
     const user = userEvent.setup();
     const props = { boardId: 1, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn() };
-    const { rerender } = render(<ColumnSettingsDialog {...props} column={column(1, "A")} />);
+    const { rerender } = render(<ColumnSettingsDialog initialSection="limits" {...props} column={column(1, "A")} />);
     rerender(<ColumnSettingsDialog {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
     await user.type(screen.getByRole("textbox", { name: "Name *" }), "B");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -387,7 +387,7 @@ describe("concurrent changes by another admin", () => {
 
 describe("Edit column › Settings: Stale after", () => {
   const open = (col: Column) =>
-    render(<ColumnSettingsDialog boardId={1} column={col} boardStaleDays={14} onUpdated={vi.fn()} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={col} boardStaleDays={14} onUpdated={vi.fn()} onClose={vi.fn()} />);
   const field = () => screen.getByRole("textbox", { name: "Stale after" });
   const saveColumn = () => screen.getByRole("button", { name: "Save" });
 
