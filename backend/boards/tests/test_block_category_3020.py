@@ -70,6 +70,7 @@ class BlockCategoryWriteTests(_CategoryBase):
         resp = self._set("internal")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.data["version"], version + 1)
+        self.assertGreater(resp.data["updated_at"], self.card.updated_at.isoformat().replace("+00:00", "Z"))
         self.assertEqual(self._set("external").status_code, status.HTTP_200_OK)
         self.assertEqual(self._set(None).status_code, status.HTTP_200_OK)
         self.assertIsNone(self._open_block().category)
@@ -80,6 +81,13 @@ class BlockCategoryWriteTests(_CategoryBase):
             .order_by("id").values_list("from_value", "to_value")
         )
         self.assertEqual(changes, [("", "internal"), ("internal", "external"), ("external", "")])
+
+    def test_the_change_is_in_the_timeline_field_filter(self):
+        self._block()
+        self._set("external")
+        resp = self.client.get(self._url(self.card, "timeline") + "?event_types=field")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn("block_category_changed", str(resp.data))
 
     def test_repeating_the_current_category_writes_nothing(self):
         self._block()
@@ -164,7 +172,8 @@ class BlockCategoryRbacTests(_CategoryBase):
         self._block()
         outsider = APIClient()
         outsider.force_authenticate(_make_user("cat_outsider"))
-        self.assertIn(self._set("external", client=outsider).status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND))
+        # Rule 7: a board the caller cannot see is a 404, never a 403 that leaks it exists.
+        self.assertEqual(self._set("external", client=outsider).status_code, status.HTTP_404_NOT_FOUND)
         self.assertIsNone(self._open_block().category)
 
 

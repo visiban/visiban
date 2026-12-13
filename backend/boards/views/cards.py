@@ -1859,6 +1859,8 @@ class CardViewSet(viewsets.ModelViewSet):
             "next_action_change",
             # Manual block state (#1149) is a field of the card.
             "blocked", "unblocked",
+            # Since 1.3 (#3020): the open block's category.
+            "block_category_changed",
             # Every custom field value change (#1921), dimension or not.
             "custom_field_changed",
             # Since 1.3 (#2703): dimension plan edits.

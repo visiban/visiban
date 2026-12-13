@@ -3273,7 +3273,9 @@ def set_block_category(*, actor, board, card_id, category, render, role=None):
             return CardMutationResult(card=card, payload=render(card))
         previous = block.category
         CardBlock.objects.filter(pk=block.pk).update(category=category)
-        Card.objects.filter(pk=card.pk).update(updated_at=timezone.now())
+        # Stamped on the instance too, so the payload rendered below carries it.
+        card.updated_at = timezone.now()
+        Card.objects.filter(pk=card.pk).update(updated_at=card.updated_at)
         _bump_version(card)
         CardActivity.objects.create(
             card=card, event_type=CardActivity.EventType.BLOCK_CATEGORY_CHANGED,

@@ -443,15 +443,37 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `reason` | string | yes | Trimmed; then 1-500 characters. A missing or blank reason is `400` with `{"reason": ["Enter a reason to block this card."]}` |
+| `category` | string \| `null` | no | *Added in 1.3 (#3020).* `"internal"` (waiting on the team or another team in the organization) or `"external"` (waiting on someone outside, such as a customer). Absent or `null` leaves the block uncategorized. Any other value is `400` |
 
 **Response** — `200 OK`, the full card with `is_blocked: true` and `blocked_at` / `blocked_reason` set.
 
 | Status | When |
 |---|---|
-| `400` | `reason` missing, blank, over 500 characters, or contains a NUL character |
+| `400` | `reason` missing, blank, over 500 characters, or contains a NUL character, or `category` is not `internal`, `external` or `null` |
 | `403` | Viewer or collaborator, or a member blocking a card another user created |
 | `404` | No such card on this board, or the card is archived |
 | `409` | `{"code": "card_already_blocked", "detail": "This card is already blocked."}`: the card already has an open block |
+
+### `PUT /api/v1/boards/{board_id}/cards/{id}/block/category/`
+
+*Added in 1.3 (#3020).* Sets or clears the category of the card's open block, so a block can be recategorized without unblocking. Same roles as block: minimum Member, and a member only on cards they created unless a moderator or board admin.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `category` | string \| `null` | yes | `"internal"`, `"external"` or `null` (uncategorized). The key must be present |
+
+```json
+{ "category": "external" }
+```
+
+**Response** — `200 OK`, the full card. Writes a `block_category_changed` activity (`from_value` / `to_value` are `internal`, `external` or `""`), bumps `version` and broadcasts `card.updated` after commit. Sending the category the block already has is a no-op `200`: no activity, no version bump. Closed blocks keep the category they had.
+
+| Status | When |
+|---|---|
+| `400` | `category` missing, or not `internal`, `external` or `null` |
+| `403` | Viewer or collaborator, or a member changing a card another user created |
+| `404` | No such card on this board, or the card is archived |
+| `409` | `{"code": "card_not_blocked", "detail": "This card is not blocked."}`: the card has no open block |
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/unblock/`
 
@@ -509,6 +531,7 @@ Every manual block of the card, newest first, open or closed. Readable by every 
 | `column_uid` | string | That column's [stable UID](../features/stable-uids.md) |
 | `duration_seconds` | integer | Measured to `unblocked_at`, or to now while open |
 | `imported_from_username` | string \| `null` | As on activities: set only on blocks created by a board import |
+| `category` | string \| `null` | *Added in 1.3 (#3020).* `"internal"`, `"external"` or `null` (uncategorized) |
 
 ```json
 [
@@ -523,7 +546,8 @@ Every manual block of the card, newest first, open or closed. Readable by every 
     "column_name": "Review",
     "column_uid": "c0l5a1b2c3d4e5f6",
     "duration_seconds": 284400,
-    "imported_from_username": null
+    "imported_from_username": null,
+    "category": "external"
   }
 ]
 ```
@@ -724,7 +748,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). Since 1.3 (#1831) each record also carries `card_deleted`: a boolean, never null, `true` when the card was hard-deleted. `card_uid` and `card_title` are then the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. Additive, and covered by the 1.0 compatibility promise. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
-Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`; and, since 1.3 (#3020), `block_category_changed` carries the old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -781,7 +805,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `block_category_changed` (#3020), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |
