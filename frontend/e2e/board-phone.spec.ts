@@ -590,10 +590,10 @@ test.describe('board phone layout', () => {
     await expect(page.getByRole('dialog', { name: 'Edit Swimlane' })).toBeVisible()
   })
 
-  test('Edit column opens the column modal; Add column and Add swimlane are reachable', async ({ page }) => {
+  test('Column settings opens its dialog; Add column and Add swimlane are reachable', async ({ page }) => {
     await page.getByTestId('phone-column-actions-toggle').click()
     await page.getByTestId('phone-column-actions').click()
-    await expect(page.getByRole('dialog').first()).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Column settings' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: '+ Add column' })).toBeVisible()
     await expect(page.getByRole('button', { name: '+ Add swimlane' })).toBeVisible()
@@ -970,7 +970,7 @@ test.describe('phone admin controls at rest (#2384)', () => {
     // The first card sits within the first screen, not pushed below rows of admin buttons.
     // 480 (was 420): #2702's required full-width 44px Lanes row sits above the board.
     expect((await card.boundingBox())!.y).toBeLessThan(480)
-    for (const name of [/^Edit column/, /^Edit swimlane/, /^Move column/, /^Move swimlane/, /^Field order/, /^Focus on /]) {
+    for (const name of [/^Column settings for/, /^Edit swimlane/, /^Move column/, /^Move swimlane/, /^Field order/, /^Focus on /]) {
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     }
     expect(await smallControls(page, ['[data-testid="phone-board"]'])).toEqual([])
@@ -979,7 +979,7 @@ test.describe('phone admin controls at rest (#2384)', () => {
     await colToggle.focus()
     await page.keyboard.press('Enter')
     await expect(colToggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByRole('button', { name: /^Edit column/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Column settings for/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Move column/ }).first()).toBeVisible()
     const laneToggle = page.getByRole('button', { name: /^Lane actions for / }).first()
     await laneToggle.focus()
@@ -1113,7 +1113,7 @@ test.describe('phone board settings modal (#2404)', () => {
 // #2407: the shared ModalWrapper carries one container rule (MODAL_PHONE_TOUCH_TARGETS), so every modal's controls are
 // lifted to 44px at 390px through it. All 30 <ModalWrapper sites are covered (Board settings in its own #2404 block
 // above, every tab). Swept here, one test per modal: this block (Keyboard shortcuts, Add Column, Add
-// Swimlane, Edit Column, Edit Swimlane, Delete card confirm, Export Board, Import board, New Board) and the REMAINING
+// Swimlane, Column settings, Edit Swimlane, Delete card confirm, Export Board, Import board, New Board) and the REMAINING
 // block below (Delete column, Archive card, Add child, Admin Add user, Admin Transfer boards & deactivate, both Delete field dialogs, Move board, Trello import, Join a
 // group, Create group, Delete board on the dashboard, Force password change, Force username rename, Connect provider).
 // Also swept in REMAINING: GroupDetail "Delete board?" and "Delete group" (group server state mocked by routeGroup),
@@ -1128,7 +1128,7 @@ test.describe('phone ModalWrapper modals (#2407)', () => {
     ['Keyboard shortcuts', 'Keyboard shortcuts', async (page) => { await page.keyboard.press('?') }],
     ['Add Column', 'Add Column', async (page) => { await page.getByRole('button', { name: '+ Add column' }).dispatchEvent('click') }],
     ['Add Swimlane', 'Add Swimlane', async (page) => { await page.getByRole('button', { name: '+ Add swimlane' }).dispatchEvent('click') }],
-    ['Edit Column', 'Edit Column', async (page) => {
+    ['Column settings', 'Column settings', async (page) => {
       await page.getByTestId('phone-column-actions-toggle').dispatchEvent('click')
       await page.getByTestId('phone-column-actions').dispatchEvent('click')
     }],
@@ -1248,8 +1248,8 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   ['Delete column', 'Delete column?', {}, async (page) => {
     // The delete button is disabled while the column holds cards, so open the empty Done column.
     await page.getByTestId('phone-column-switcher').getByRole('tab', { name: /Done/ }).click()
+    // #3115: Delete column… sits in the column actions row itself; Column settings has no delete.
     await page.getByTestId('phone-column-actions-toggle').dispatchEvent('click')
-    await page.getByTestId('phone-column-actions').dispatchEvent('click')
     await page.getByRole('button', { name: 'Delete column' }).dispatchEvent('click')
   }],
   ['Archive card', '', { setup: (page) => routeCardDetail(page, BOARD_FULL.id, CARD) }, async (page) => {

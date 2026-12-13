@@ -2167,11 +2167,13 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
+def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, import_members=True):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
     a list of objects, names are strings). Returns an error detail or None.
+    ``import_members`` defaults to True so a caller that omits it keeps the
+    ``members`` length cap (#3110).
     """
     if "description" in data:
         _coerce_text(data, "description")
@@ -2333,6 +2335,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
         )),
     }
     username_len = _field_max_length(get_user_model(), "username")
+    # Lowercased: usernames are unique case-insensitively and resolve that way,
+    # so one person spelled two ways is one distinct name (#3111).
     usernames = set()
     total_rows = _board_rows(data)
     for ci, card in enumerate(data.get("cards", [])):
@@ -2368,7 +2372,7 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
         for key, value in _card_usernames(card):
             if len(value) > username_len:
                 return f"{where}: '{key}' must be at most {username_len} characters"
-            usernames.add(value)
+            usernames.add(value.lower())
         if len(usernames) > _IMPORT_MAX_USERNAMES:
             return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
 
@@ -2448,12 +2452,12 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
                 continue
             if len(value) > username_len:
                 return f"{where}: '{key}' must be at most {username_len} characters"
-            usernames.add(value)
+            usernames.add(value.lower())
         if len(usernames) > _IMPORT_MAX_USERNAMES:
             return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
 
     # Board members (#1441): bounded list, lenient entries.
-    if "members" in data and (error := _members_error(data["members"])):
+    if "members" in data and (error := _members_error(data["members"], capped=import_members)):
         return error
     # The member names are resolved in the same ``IN`` query as the data's
     # usernames (only with ``import_members``, which passes them in), so the
@@ -3000,15 +3004,18 @@ _IMPORT_MEMBER_ROLE_CAP = BoardMembershipModel.Role.MEMBER
 _IMPORT_MAX_MEMBERS = 1000
 
 
-def _members_error(value):
+def _members_error(value, capped=True):
     """``members`` (#1441) must be a list of at most ``_IMPORT_MAX_MEMBERS``.
 
-    Checked whether or not ``import_members`` is on, like ``relations``. The
-    entries are lenient: a malformed one is skipped and counted on import.
+    The type is checked whether or not ``import_members`` is on, like
+    ``relations``. The length cap applies only with it on (``capped``): off,
+    nothing reads the entries, and the export has no member cap, so a large
+    board's own file must still import (#3110). The entries are lenient: a
+    malformed one is skipped and counted on import.
     """
     if not isinstance(value, list):
         return "'members' must be a list"
-    if len(value) > _IMPORT_MAX_MEMBERS:
+    if capped and len(value) > _IMPORT_MAX_MEMBERS:
         return _limit_error(f"'members' has {len(value)} entries; the limit is {_IMPORT_MAX_MEMBERS}")
     return None
 
@@ -3536,7 +3543,9 @@ class BoardImportExportMixin:
             else []
         )
         _member_names = {name for name, _role in _member_entries}
-        _err = _validate_json_import_values(data, _member_names, len(_member_entries))
+        _err = _validate_json_import_values(
+            data, _member_names, len(_member_entries), bool(options.get("import_members")),
+        )
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -5869,9 +5878,29 @@ class BoardImportExportMixin:
             "Movement History",
             *custom_field_headers,
             *swimlane_field_headers,
+            # Last, after the custom field blocks (#3087), so no earlier column
+            # moves. The CSV importer ignores it, like any unknown header.
+            "Sub-column",
         ]
 
+        # One query for the whole export, not one per card. A card's sub-column
+        # is the one at index ``gates_passed`` of its stage (#1102).
+        sub_column_names: dict[int, list[str]] = {}
+        for column_id, name in (
+            SubColumn.objects.filter(column__board=board)
+            .order_by("column_id", "position", "id")
+            .values_list("column_id", "name")
+        ):
+            sub_column_names.setdefault(column_id, []).append(name)
+
         s = _sanitize_csv_field  # local alias for brevity in the row below
+
+        def _sub_column_cell(card):
+            names = sub_column_names.get(card.column_id)
+            if not names:
+                return ""
+            # Clamped: an out-of-range index reads as the last sub-column.
+            return s(names[min(max(card.gates_passed, 0), len(names) - 1)])
 
         def _csv_row(card):
             movements = sorted(card.movements.all(), key=lambda m: (m.moved_at, m.id))
@@ -5935,6 +5964,7 @@ class BoardImportExportMixin:
                 history,
                 *custom_cells,
                 *swimlane_cells,
+                _sub_column_cell(card),
             ]
 
         emitted = [0]

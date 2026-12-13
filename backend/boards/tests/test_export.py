@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import (
     Board, BoardMembership, Card, CardActivity, CardChecklist, CardComment,
-    CardMovement, Column, Label, Swimlane,
+    CardMovement, Column, CustomFieldDefinition, Label, SubColumn, Swimlane,
 )
 
 
@@ -79,6 +79,59 @@ class ExportCsvTests(TestCase):
         rows = list(reader)
         # Header only
         self.assertEqual(len(rows), 1)
+
+
+class ExportCsvSubColumnTests(TestCase):
+    """#3087: the card CSV names each card's sub-column in a last column."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner", password="pass")
+        self.board, self.col, self.swim = _make_board(self.owner)
+        self.stage = Column.objects.create(board=self.board, name="Build", position=1)
+        for position, name in enumerate(["=Doing", "Ready"]):
+            SubColumn.objects.create(column=self.stage, position=position, name=name)
+        CustomFieldDefinition.objects.create(board=self.board, name="Ref", field_type="text", position=0)
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+
+    def _card(self, title, column, gates_passed=0):
+        return Card.objects.create(
+            board=self.board, column=column, swimlane=self.swim, title=title,
+            created_by=self.owner, position=Card.objects.count(), gates_passed=gates_passed,
+        )
+
+    def _export(self):
+        r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
+        return r.getvalue().decode("utf-8")
+
+    def test_sub_column_is_last_and_names_the_cards_position(self):
+        self._card("First", self.stage)
+        self._card("Second", self.stage, gates_passed=1)
+        self._card("Out of range", self.stage, gates_passed=3)
+        self._card("Plain", self.col)
+
+        rows = list(csv.reader(io.StringIO(self._export())))
+        self.assertEqual(rows[0][-2:], ["Custom: Ref", "Sub-column"])
+        by_title = {row[1]: row[-1] for row in rows[1:]}
+        # The formula prefix is stripped like every other user-controlled cell.
+        self.assertEqual(by_title, {"First": "Doing", "Second": "Ready", "Out of range": "Ready", "Plain": ""})
+
+    def test_csv_import_ignores_the_sub_column(self):
+        self._card("Second", self.stage, gates_passed=1)
+        f = io.BytesIO(self._export().encode("utf-8"))
+        f.name = "board.csv"
+
+        resp = self.client.post("/api/v1/boards/import/", {"file": f, "name": "Copy"}, format="multipart")
+
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        card = Card.objects.get(board_id=resp.data["id"], title="Second")
+        self.assertEqual(card.column.name, "Build")
+        self.assertEqual(card.gates_passed, 0)
+        self.assertFalse(SubColumn.objects.filter(column__board_id=resp.data["id"]).exists())
+        # The custom field column is read back; "Sub-column" becomes nothing.
+        self.assertEqual(
+            list(CustomFieldDefinition.objects.filter(board_id=resp.data["id"]).values_list("name", flat=True)), ["Ref"],
+        )
 
 
 class ExportJsonTests(TestCase):

@@ -10,8 +10,7 @@ import LaneTeamAssignee from "./LaneTeamAssignee";
 import { laneCaption, laneDefaultAssignee } from "../../utils/swimlaneDefaultTeam";
 import { limitBlockedMessage } from "./moveBlockedMessages";
 import EditSwimlaneModal from "./EditSwimlaneModal";
-import ColumnDetailsModal from "./ColumnDetailsModal";
-import EditColumnModal from "./EditColumnModal";
+import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettingsDialog";
 import ActiveMark from "../Common/ActiveMark";
 import type { BoardColor } from "../../utils/boardColors";
 import type { LimitFlags } from "../../utils/placementLimits";
@@ -21,6 +20,7 @@ import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
 import CardItem from "../Card/CardItem";
+import { canEditCardContent } from "../../utils/cardContentAccess";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { STATUS_LABEL, cardBoardStatus } from "../../constants/laneStatus";
@@ -44,6 +44,8 @@ interface Props {
   cards: Card[];
   boardId: number;
   canEdit: boolean;
+  /** May change others' card content (#3089); absent means only the creator may. */
+  canModifyOthers?: boolean;
   /** Cards that pass the filter and the Show chip; null means no filter. */
   filteredCardIds: Set<number> | null;
   collapsedSwimlaneIds: Set<number>;
@@ -126,6 +128,8 @@ interface Props {
   onOpenCommitmentSetting?: () => void;
   /** #3056: admin only, opens Board settings > Rules & limits at the stale threshold. */
   onOpenStalenessSetting?: () => void;
+  /** Admins: opens Board settings › Rules on a column's entry requirements, linked from Column settings (#3115). */
+  onOpenEntryRequirements?: (columnId: number) => void;
   /** #3056: the column pill's "Show stale cards". */
   onShowStale?: () => void;
 }
@@ -212,7 +216,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
  * a one-column view needs none of it.
  */
 export default function PhoneBoard({
-  columns, swimlanes, cards, boardId, canEdit, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
+  columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
@@ -221,7 +225,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
-  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onShowStale,
+  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -240,8 +244,8 @@ export default function PhoneBoard({
   const cancelAdd = () => { setAddingLane(null); setAddError(null); setUnassignedLane(null); };
   useInlineEditEscape(() => !!addInputRef.current && document.activeElement === addInputRef.current, cancelAdd);
   const [editingLane, setEditingLane] = useState<number | null>(null);
-  // Which tab EditColumnModal opens on, or null when closed; "policy" comes from the policy popover's Edit.
-  const [editTab, setEditTab] = useState<"settings" | "policy" | "stage" | null>(null);
+  // Which section Column settings opens on, or null when closed (#3115); the policy popover's Edit opens Entering.
+  const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
   const [policyRect, setPolicyRect] = useState<DOMRect | null>(null);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
@@ -252,8 +256,9 @@ export default function PhoneBoard({
   const lastRequest = useRef<number | null>(null);
   // Lanes whose field grid is open (#2329), per lane as on the grid band.
   const [openFieldLanes, setOpenFieldLanes] = useState<Set<number>>(() => new Set());
-  // Phone sub-column switcher (#2278): which sub-column of a split stage is shown.
-  const [subIndex, setSubIndex] = useState(0);
+  // Phone sub-column switcher (#2278): which sub-column of a split stage is shown. Chosen once per column
+  // visit (#3086); `index` is null while there is no switcher to choose in.
+  const [picked, setPicked] = useState<{ columnId: number; index: number | null } | null>(null);
   // #2384: admin controls rest behind one "Column actions" / "Lane actions" disclosure so a 390px
   // board shows cards, not rows of buttons. Lanes track their own open state.
   const [columnActionsOpen, setColumnActionsOpen] = useState(false);
@@ -264,8 +269,6 @@ export default function PhoneBoard({
     if (!next.delete(laneId)) next.add(laneId);
     return next;
   });
-  // Each column starts on its first sub-column; the index is not carried across columns.
-  useEffect(() => { setSubIndex(0); }, [selectedId]);
   const toggleLaneFields = (laneId: number) => setOpenFieldLanes((prev) => {
     const next = new Set(prev);
     if (!next.delete(laneId)) next.add(laneId);
@@ -301,7 +304,18 @@ export default function PhoneBoard({
   const subs = showSubColumns ? stageSubColumns(column) : [];
   // Off, a split stage's cards show the grid's segmented gate progress bar instead (#2535, #1102).
   const gateNames = !showSubColumns ? stageSubColumns(column).map((s) => s.name) : null;
-  const activeSub = subs.length > 0 ? Math.min(subIndex, subs.length - 1) : -1;
+  // #3086: a column opens on its first sub-column that has a card to show (matching the filters, in a
+  // shown lane), else the first. Stored during render so a later move or socket frame never shifts the view.
+  let subIndex = picked?.columnId === column.id ? picked.index : null;
+  if (picked?.columnId !== column.id || (subIndex === null && subs.length > 0)) {
+    const shownLanes = new Set(swimlanes.map((l) => l.id));
+    const holds = columnCards.filter((c) => shownLanes.has(c.swimlane) && (!filteredCardIds || filteredCardIds.has(c.id)));
+    subIndex = subs.length > 0
+      ? Math.max(0, subs.findIndex((_, i) => holds.some((c) => cardSubColumnIndex(c, column) === i)))
+      : null;
+    setPicked({ columnId: column.id, index: subIndex });
+  }
+  const activeSub = subs.length > 0 ? Math.min(subIndex ?? 0, subs.length - 1) : -1;
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
   const limit = column.wip_limit !== null && column.wip_limit > 0 ? column.wip_limit : null;
   const over = limit !== null && count > limit;
@@ -365,6 +379,8 @@ export default function PhoneBoard({
       onCardAdded?.(created);
       setDraft("");
       setAddingLane(null);
+      // A new card starts in the first sub-column: show it (#3086).
+      if (subs.length > 0) setPicked((p) => (p?.columnId === column.id ? { columnId: column.id, index: 0 } : p));
     } catch (err) {
       // Same wording as the grid cell: a WIP or weight 409 names the column and the numbers.
       setAddError(limitBlockedMessage(err, customFieldDefinitions) ?? "Failed to add card.");
@@ -479,7 +495,7 @@ export default function PhoneBoard({
                   type="button"
                   aria-pressed={on}
                   aria-label={`${sub.name}, ${n} ${n === 1 ? "card" : "cards"}`}
-                  onClick={() => setSubIndex(i)}
+                  onClick={() => setPicked({ columnId: column.id, index: i })}
                   className={`flex-1 min-w-0 min-h-11 px-2 inline-flex items-center justify-center gap-1 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${i > 0 ? "border-l border-line-boundary" : ""} ${
                     on ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-secondary hover:bg-surface-hover"
                   }`}
@@ -505,7 +521,7 @@ export default function PhoneBoard({
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
               boardDays={staleness_threshold_days}
               isAdmin={isAdmin}
-              onChangeColumn={isAdmin ? () => setEditTab("settings") : undefined}
+              onChangeColumn={isAdmin ? () => setEditTab("limits") : undefined}
               onEditAll={onOpenStalenessSetting}
               onShowStale={onShowStale}
               cardCount={count}
@@ -548,16 +564,17 @@ export default function PhoneBoard({
           )}
       </div>
       {isAdmin && columnActionsOpen && (
-        // Column actions: Edit column, and a direct way to Stage settings (#2368), the Edit column modal's Stage tab.
+        // Column actions: Column settings, a direct way to its Stage section (#2368), and Delete column…: the phone
+        // board has no column menu, and the settings dialog's own Delete is gone (#3115), so this is its only delete path.
         <div id={`${uid}-column-actions`} className="flex flex-wrap gap-2" data-testid="phone-column-actions-menu">
           <button
             type="button"
             data-testid="phone-column-actions"
-            aria-label={`Edit column ${column.name}`}
-            onClick={() => setEditTab("settings")}
+            aria-label={`Column settings for ${column.name}`}
+            onClick={() => setEditTab("general")}
             className={ACTION_BTN}
           >
-            Edit column
+            Column settings
           </button>
           <button
             type="button"
@@ -573,6 +590,18 @@ export default function PhoneBoard({
               <button type="button" className={`${ACTION_BTN} disabled:opacity-40 disabled:cursor-not-allowed`} data-testid="phone-column-earlier" aria-label={`Move column ${column.name} earlier`} disabled={columnIdx <= 0} onClick={() => moveColumn(-1)}>Move earlier</button>
               <button type="button" className={`${ACTION_BTN} disabled:opacity-40 disabled:cursor-not-allowed`} data-testid="phone-column-later" aria-label={`Move column ${column.name} later`} disabled={columnIdx >= ordered.length - 1} onClick={() => moveColumn(1)}>Move later</button>
             </>
+          )}
+          {onRequestDeleteColumn && (
+            <button
+              type="button"
+              data-testid="phone-column-delete"
+              aria-label={`Delete column ${column.name}…`}
+              onClick={() => onRequestDeleteColumn(column)}
+              // Danger outline (a trigger that opens the confirm, frontend/CLAUDE.md § Buttons).
+              className="inline-flex items-center justify-center min-h-11 px-3 text-sm rounded bg-surface border border-danger/40 text-danger font-medium hover:bg-danger/20 hover:text-danger-on-tint focus:outline-none focus:ring-2 focus:ring-danger-emphasis"
+            >
+              Delete column…
+            </button>
           )}
         </div>
       )}
@@ -810,11 +839,12 @@ export default function PhoneBoard({
                         inDoneColumn={column.is_done}
                         customFieldDefinitions={customFieldDefinitions}
                         boardId={boardId}
-                        onCardUpdated={canEdit ? onCardUpdated : undefined}
+                        onCardUpdated={canEdit && canEditCardContent(card, currentUserId, canModifyOthers) ? onCardUpdated : undefined}
                         onOpenMenu={onOpenCardMenu}
                         contextTarget={contextTargetCardId === card.id}
                         trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
                         trackStatesSpelledOut
+                        laneNotApplicableIds={lane.not_applicable_field_ids}
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
                         entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
                       />
@@ -859,27 +889,27 @@ export default function PhoneBoard({
           triggerRef={policyTriggerRef}
           onDismiss={closePolicy}
           // Focus moves to the Policy button first so the modal's focus trap restores to it (ColumnHeader).
-          onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("policy"); } : undefined}
+          onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("entering"); } : undefined}
         />
       )}
       {!isAdmin && detailsOpen && (
-        <ColumnDetailsModal column={column} boardDays={staleness_threshold_days} onClose={() => setDetailsOpen(false)} />
+        // #3115: the member's read-only Column settings (replaces ColumnDetailsModal).
+        <ColumnSettingsDialog readOnly boardId={boardId} column={column} boardStaleDays={staleness_threshold_days} onUpdated={() => {}} onClose={() => setDetailsOpen(false)} />
       )}
-      {isAdmin && editTab && onColumnUpdated && onRequestDeleteColumn && (
-        <EditColumnModal
+      {isAdmin && editTab && onColumnUpdated && (
+        <ColumnSettingsDialog
           boardStaleDays={staleness_threshold_days}
           boardId={boardId}
           column={column}
-          cardCount={count}
           boardColors={boardColors}
           isIntakeColumn={column.id === intakeColumnId}
           // Hidden lanes included: Save stage replaces every lane exception it sends (#2278).
           swimlanes={allSwimlanes}
           customFieldDefinitions={customFieldDefinitions}
           cards={columnCards}
-          initialTab={editTab === "settings" ? undefined : editTab}
+          initialSection={editTab === "general" ? undefined : editTab}
+          onOpenBoardRules={onOpenEntryRequirements ? () => onOpenEntryRequirements(column.id) : undefined}
           onUpdated={(updated) => { onColumnUpdated(updated); setEditTab(null); }}
-          onRequestDelete={onRequestDeleteColumn}
           onClose={() => setEditTab(null)}
         />
       )}

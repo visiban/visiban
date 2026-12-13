@@ -77,7 +77,7 @@ describe('StageSettingsPanel help links (#2592)', () => {
 describe('StageSettingsPanel (#2278)', () => {
   it('defines "stage" once and describes each section with a hint that it applies to every card (#2543, #2542)', () => {
     renderPanel()
-    expect(screen.getByTestId('stage-definition')).toHaveTextContent('A stage is a column. This tab holds its sub-columns and tracks.')
+    expect(screen.getByTestId('stage-definition')).toHaveTextContent('A stage is a column. This section holds its sub-columns and tracks.')
     // Hints sit on the point of choice, not on the regions (region descriptions are rarely announced).
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).not.toHaveAttribute('aria-describedby')
     expect(screen.getByRole('region', { name: 'Tracks, any order' })).not.toHaveAttribute('aria-describedby')
@@ -157,8 +157,17 @@ describe('StageSettingsPanel (#2278)', () => {
     expect(screen.queryByTestId('stage-consequences')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column Ready' }))
     expect(screen.getByTestId('stage-consequences')).toHaveTextContent('2 cards will move from Ready back to Doing.')
+    // #3115: the button names the cards it moves, singular and plural.
+    expect(screen.getByRole('button', { name: 'Save stage · move 2 cards' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
     expect(screen.getByTestId('stage-consequences')).toHaveTextContent('1 card will move from Doing back to the plain Discovery column.')
+    expect(screen.getByRole('button', { name: 'Save stage · move 3 cards' })).toBeInTheDocument()
+  })
+
+  it('names one moved card in the singular on Save stage (#3115)', () => {
+    renderPanel({ cards: [{ column: 5, gates_passed: 1 }], column: { ...column, sub_columns: [...column.sub_columns!, { id: 13, uid: 's13', position: 2, name: 'Review' }] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column Ready' }))
+    expect(screen.getByRole('button', { name: 'Save stage · move 1 card' })).toBeInTheDocument()
   })
 
   it('disables every input and marks the panel busy while saving (G2)', async () => {

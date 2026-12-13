@@ -331,7 +331,7 @@ test.describe('board redesign baseline', () => {
     })
   })
 
-  // Stage settings (#2278): the Edit Column dialog's Stage tab, opened from the column menu.
+  // Stage settings (#2278): the Column settings dialog's Stage section (#3115), opened from the column menu.
   test.describe('desktop 1440 stage settings', () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -346,17 +346,18 @@ test.describe('board redesign baseline', () => {
         const kebab = page.getByRole('button', { name: 'Actions for column "Discovery"' })
         await kebab.focus()
         await page.keyboard.press('Enter')
-        await page.getByRole('menuitem', { name: 'Stage settings…' }).click()
-        const dialog = page.getByRole('dialog', { name: 'Edit Column' })
+        await page.getByRole('menuitem', { name: 'Column settings…' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Column settings' })
         await expect(dialog).toBeVisible()
+        await dialog.getByRole('tab', { name: 'Stage' }).click()
         await expect(dialog.getByText(/sub-column/i).first()).toBeVisible()
         await page.mouse.move(0, 0)
         // The header tooltip the kebab's hover left open must not sit behind the dialog.
         await expect(page.getByTestId('column-header-tooltip')).toBeHidden()
         await page.evaluate(() => document.fonts.ready)
-        // The dialog body scrolls (max-h 640px): pin the top, then the bottom (tracks and swimlane exceptions).
+        // The dialog body scrolls (a fixed 640px at most): pin the top, then the bottom (tracks and swimlane exceptions).
         await expectShot(dialog, `stage-settings-${theme}.png`, SHOT)
-        await dialog.getByRole('region', { name: 'Stage settings' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+        await dialog.getByRole('tabpanel', { name: 'Stage' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))))
         await expectShot(dialog, `stage-settings-${theme}-tracks.png`, SHOT)
       })

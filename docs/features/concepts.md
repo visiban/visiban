@@ -42,7 +42,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 **Stage settings** is the tab where a board admin sets up a column's sub-columns, tracks and swimlane exceptions, for every card in that column.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The column's **⋮** menu, then **Stage settings…** (the **Stage** tab of the column settings). On a phone, **Column actions**, then **Stage settings**.
+- **Where do I find it?** The column's **⋮** menu, then **Column settings…**, then **Stage**. On a phone, **Column actions**, then **Stage settings**.
 - **Full section:** [Sub-columns and tracks](sub-columns.md#stage-settings).
 
 ### Sub-column
@@ -52,7 +52,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 A **sub-column** is one ordered step inside a stage. Every card in the stage passes through the steps from left to right. A stage has no sub-columns or 2 to 4 of them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Stage settings…**, then **Sub-columns, in order**.
+- **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Column settings… › Stage**, then **Sub-columns, in order**.
 - **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
 
 ### Track
@@ -62,7 +62,7 @@ A **sub-column** is one ordered step inside a stage. Every card in the stage pas
 A **track** is a check every card in a stage needs, which can be finished in any order. Each card shows a chip per track: done, open or not applicable. A track is a dropdown field, and its value is set in the card's **Custom fields**.
 
 - **Belongs to:** the column (its value belongs to each card).
-- **Where do I find it?** The chips on the card. To add one, **Stage settings…**, then **Tracks, any order**, then **Add track**.
+- **Where do I find it?** The chips on the card. To add one, **Column settings… › Stage**, then **Tracks, any order**, then **Add track**.
 - **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
 
 ### Entry criteria
@@ -72,7 +72,7 @@ A **track** is a check every card in a stage needs, which can be finished in any
 **Entry criteria** are the short list of what must be true before a card moves into a column. They are part of the column's policy and are guidance: in the web app a column can ask the mover to confirm them, but the server never refuses a move because of them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The **Policy** button in the column header (on a touch screen, the column's ⋮ menu, then **Column policy**). To write them, the column's **⋮** menu, then **Add policy…**, or **Board settings → Rules & limits → Column policies**.
+- **Where do I find it?** The **Policy** button in the column header (on a touch screen, the column's ⋮ menu, then **Column policy**). To write them, the column's **⋮** menu, then **Column settings…**: entry criteria are under **Entering this column**, the definition of done under **Completion**, or **Board settings → Rules & limits → Column policies**.
 - **Full section:** [Column Policies](column-policies.md#column-policies).
 
 Entry criteria are advisory text. A rule the server enforces on a move, such as a field that must be filled before a card enters a column, is a different thing, called an [entry requirement](#concept-entry-requirements).
@@ -84,7 +84,7 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 **Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria. Each column chooses a mode: **Warn** lets the move happen and says what was not met, **Block** refuses it unless an admin overrides with a reason, or the card's assignee when the board allows it, and **Hard** refuses it for every role. Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
 
 - **Belongs to:** the column.
-- **Where do I find it?** The column's **⋮** menu, then **Entry requirements…**, or **Board settings → Rules & limits → Entry requirements**. When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.
+- **Where do I find it?** **Board settings → Rules & limits → Entry requirements**. A column's **Column settings… › Entering this column** shows a summary and links there. When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.
 - **Full section:** [Entry requirements](entry-requirements.md#entry-requirements).
 
 ### Column policy
@@ -104,7 +104,7 @@ A **column policy** is a column's entry criteria and its definition of done, plu
 A **WIP limit** is the most active cards a column (or a swimlane) should hold at once. The column header shows `count / limit` with a meter. Whether a move past the limit is refused depends on the board's **Enforce WIP limits** setting and its **Hard mode (no admin override)** option.
 
 - **Belongs to:** the column, or a swimlane.
-- **Where do I find it?** The column header. To change it, the column's **⋮** menu, then **Edit settings…**. Enforcement is in **Board settings → Rules & limits**.
+- **Where do I find it?** The column header. To change it, the column's **⋮** menu, then **Column settings… › Limits & aging**. Enforcement is in **Board settings → Rules & limits**.
 - **Full section:** [Columns](board.md#wip-limit) and [Hard WIP enforcement](board.md#hard-wip-enforcement).
 
 ## Work inside a card

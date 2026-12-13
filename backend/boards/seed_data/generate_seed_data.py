@@ -2353,6 +2353,7 @@ def _write_csv(path: str, data: dict) -> None:
             "Movement History",
             *[f"Custom: {cf['name']}" for cf in data["custom_fields"]],
             *[f"Swimlane Custom: {sf['name']}" for sf in data["swimlane_custom_fields"]],
+            "Sub-column",
         ])
         for card_id, (_, card) in enumerate(cards, start=1):
             movs = card["movements"]
@@ -2370,6 +2371,7 @@ def _write_csv(path: str, data: dict) -> None:
                 history,
                 *[_csv_cell(cf, values.get(cf["name"], "")) for cf in data["custom_fields"]],
                 *[_csv_cell(sf, lane_values.get(sf["name"], "")) for sf in data["swimlane_custom_fields"]],
+                "",  # Sub-column (#3087): no generated template has a gated stage.
             ])
 
 

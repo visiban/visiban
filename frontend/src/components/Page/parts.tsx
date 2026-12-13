@@ -369,9 +369,11 @@ export function SaveBar({ thing, saveLabel, dirty, saving = false, onDiscard, on
  * the action, both 36px. Danger by default, for a change that removes something; `tone="warning"`
  * for a consequential one that removes nothing.
  */
-export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger" }: {
+export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger" }: {
   message: ReactNode;
   actionLabel: string;
+  /** The safe escape's label, which takes focus on open ("Keep editing" in a discard prompt, #3115). */
+  cancelLabel?: string;
   /** Shown on the action while `busy` (for example "Revoking…"). */
   busyLabel?: string;
   actionTestId?: string;
@@ -392,7 +394,7 @@ export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy 
       <p id={messageId} className="text-sm text-fg">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}
-        <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">Cancel</Button>
+        <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{cancelLabel}</Button>
         <Button variant={tone} onClick={() => { if (!busy) onConfirm(); }} aria-disabled={busy || undefined} aria-busy={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" data-testid={actionTestId}>{busy && busyLabel ? busyLabel : actionLabel}</Button>
       </div>
     </div>

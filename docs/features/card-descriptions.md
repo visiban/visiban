@@ -6,7 +6,7 @@ Click a card's description to edit it, using the toolbar or typed markdown. Clic
 
 **Why it matters:** There is no Save button. Changes are sent to the server on blur.
 
-**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins and members can edit; viewers and collaborators can only read.
+**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins can edit any card; members can edit cards they created (moderators any card). Viewers and collaborators can only read.
 
 ## Editing a description
 
