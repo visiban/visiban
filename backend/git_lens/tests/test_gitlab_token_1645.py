@@ -35,6 +35,23 @@ PUBLIC_PROJECT = {
 }
 
 
+CONF = {**ISSUE, "iid": 8, "confidential": True}
+CONF_CLOSED = {**ISSUE, "iid": 9, "state": "closed", "confidential": True}
+OPEN_OK = {**ISSUE, "iid": 10}
+CLOSED_OK = {**ISSUE, "iid": 11, "state": "closed"}
+
+
+def _state_router():
+    """Open pass and closed pass answer different pages, each with a confidential issue."""
+    def get(url, **kwargs):
+        if url.rstrip("/").endswith("/issues"):
+            if kwargs["params"].get("state") == "closed":
+                return _resp([CLOSED_OK, CONF_CLOSED])
+            return _resp([OPEN_OK, CONF])
+        return _resp(PUBLIC_PROJECT)
+    return get
+
+
 def _resp(json_data, status=200, headers=None):
     m = MagicMock()
     m.status_code = status
@@ -132,6 +149,13 @@ class UnsetIsUnchangedTests(_CacheCleared):
         self.assertEqual(data.source_url, "https://gitlab.com/g/p")
         self.assertEqual(providers.gitlab_auth_mode(), "anonymous")
 
+    @patch("git_lens.providers.requests.get")
+    def test_anonymous_mode_does_not_drop_confidential_flagged_items(self, mock_get):
+        # The backstop is token-mode only; anonymous behavior is unchanged.
+        mock_get.side_effect = _state_router()
+        data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters(closed_limit=20))
+        self.assertEqual({i.number for i in data.issues}, {8, 9, 10, 11})
+
 
 @override_settings(GIT_LENS_GITLAB_TOKEN=TOKEN, GIT_LENS_GITLAB_URL="")
 class TokenSetTests(_CacheCleared):
@@ -189,6 +213,28 @@ class TokenSetTests(_CacheCleared):
                 providers.gitlab_fetch(None, "g/p", LensConfig("pipeline", "milestone"), LensFilters())
             # The status pivot reads issues only, so it is still allowed.
             providers.gitlab_fetch(None, "g/p", LensConfig("status", "milestone"), LensFilters())
+
+    @patch("git_lens.providers.requests.get")
+    def test_confidential_items_are_dropped_on_open_and_closed_pass(self, mock_get):
+        # Backstop for a self-managed GitLab that ignores confidential=false (#1645).
+        mock_get.side_effect = _state_router()
+        data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters(closed_limit=20))
+        self.assertEqual({i.number for i in data.issues}, {10, 11})
+
+    @patch("git_lens.providers.requests.get")
+    def test_not_found_verdict_is_cached_so_a_guessed_path_is_not_slower(self, mock_get):
+        mock_get.side_effect = _router(status=404)
+        with self.assertRaises(providers.LensNotFound):
+            providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+        self.assertEqual(mock_get.call_count, 1)
+        with self.assertRaises(providers.LensNotFound):
+            providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+        self.assertEqual(mock_get.call_count, 1)  # answered from the cache, no outbound call
+        # After the TTL (cache expiry) a project now public at that path is picked up.
+        cache.clear()
+        mock_get.side_effect = _router()
+        data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+        self.assertEqual(len(data.issues), 1)
 
     @patch("git_lens.providers.requests.get")
     def test_visibility_verdict_is_cached(self, mock_get):

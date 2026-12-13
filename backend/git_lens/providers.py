@@ -26,6 +26,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 from visiban import tls_trust
 from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
@@ -289,6 +290,7 @@ _OUTCOME_BY_ERROR = (
 )
 
 
+@sensitive_variables("headers", "token")
 def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
     """The ONE place the lens makes an outbound HTTP request (#1061).
 
@@ -917,6 +919,19 @@ def _is_gitlab_api_url(url: str) -> bool:
     )
 
 
+def _drop_confidential(batch, token):
+    """Token mode only: drop confidential issues even if upstream ignored the filter.
+
+    The ``confidential=false`` request param is the primary guard, but a bot account
+    that can see confidential issues on a self-managed GitLab that mishandles the
+    param would otherwise put them in the shared board cache (#1645). Anonymous
+    reads are unchanged.
+    """
+    if not token:
+        return batch
+    return [raw for raw in batch if not raw.get("confidential")]
+
+
 def _access_open(level) -> bool:
     # GitLab's feature access levels: "enabled"/"public" = everyone who can see the
     # project; "private" = members only; "disabled" = off. Anything else, or a
@@ -924,6 +939,7 @@ def _access_open(level) -> bool:
     return level in ("enabled", "public")
 
 
+@sensitive_variables("headers", "token")
 def _require_public_gitlab_project(project_base: str, headers: dict, repo: str, *, needs_pipeline: bool) -> None:
     """Refuse a token-authorized read of anything an anonymous caller could not read.
 
@@ -949,17 +965,27 @@ def _require_public_gitlab_project(project_base: str, headers: dict, repo: str, 
     except CACHE_OUTAGE_ERRORS as exc:
         log_cache_outage("the git lens GitLab visibility cache read", exc)
     if not isinstance(verdict, dict):
-        resp = _provider_get(
-            project_base,
-            headers=headers,
-            params={},
-            raise_for=_raise_for_gitlab,
-            provider="gitlab",
-            # Counted as part of the issues read it gates: adding a "projects" kind
-            # would change the admin usage report's frozen outbound_by_kind shape.
-            kind="issues",
-            repo=repo,
-        )
+        try:
+            resp = _provider_get(
+                project_base,
+                headers=headers,
+                params={},
+                raise_for=_raise_for_gitlab,
+                provider="gitlab",
+                # Counted as part of the issues read it gates: adding a "projects" kind
+                # would change the admin usage report's frozen outbound_by_kind shape.
+                kind="issues",
+                repo=repo,
+            )
+        except LensNotFound:
+            # Cache the refusal too: otherwise a 404 stays slow on every request
+            # while a non-public verdict answers fast, and a board admin could tell
+            # from latency that a guessed path exists (#1645).
+            try:
+                cache.set(key, {"public": False}, GITLAB_VISIBILITY_CACHE_TTL)
+            except CACHE_OUTAGE_ERRORS as exc:
+                log_cache_outage("the git lens GitLab visibility cache write", exc)
+            raise
         raw = resp.json()
         raw = raw if isinstance(raw, dict) else {}
         verdict = {
@@ -1003,6 +1029,7 @@ def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
         raise LensError("GitLab rejected the instance token.") from None
 
 
+@sensitive_variables("headers", "token")
 def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     # Public GitLab projects are readable anonymously, which sidesteps the
     # read_api-scope gap on Visiban's existing login-only OAuth tokens, so the
@@ -1060,7 +1087,7 @@ def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Len
         batch = resp.json()
         if not batch:
             break
-        issues.extend(_gitlab_issue(raw) for raw in batch)
+        issues.extend(_gitlab_issue(raw) for raw in _drop_confidential(batch, token))
         if len(batch) < PER_PAGE:
             break
     else:
@@ -1082,7 +1109,7 @@ def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Len
         )
         batch = resp.json() or []
         closed_truncated = len(batch) >= closed_limit
-        _merge_closed(issues, [_gitlab_issue(raw) for raw in batch])
+        _merge_closed(issues, [_gitlab_issue(raw) for raw in _drop_confidential(batch, token)])
 
     if config.column_dim == "pipeline":
         _enrich_gitlab_pipeline(issues, base, headers, repo)
