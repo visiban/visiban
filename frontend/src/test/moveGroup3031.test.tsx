@@ -1,0 +1,173 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { Group, GroupMovePreview, User } from '../types'
+
+vi.mock('../api/groups', () => ({
+  getGroupBoards: vi.fn().mockResolvedValue([]),
+  getMovePreview: vi.fn(),
+  getMovePreviewPeople: vi.fn(),
+  moveGroup: vi.fn(),
+}))
+import { getMovePreview, getMovePreviewPeople, moveGroup } from '../api/groups'
+import MoveGroupDialog from '../components/Group/MoveGroupDialog'
+import GroupDetailPanel from '../components/Group/Browser/GroupDetailPanel'
+import {
+  REASON_ALREADY_PARENT, REASON_INSIDE, REASON_NOT_ADMIN, REASON_SELF, REASON_TOO_DEEP,
+  canMoveGroup, moveTargetReason, subtreeHeight,
+} from '../utils/groupParents'
+
+const grp = (over: Partial<Group>) => ({
+  id: 2, name: 'Platform', description: '', is_starred: false, navigation_only: false, can_place_boards: true,
+  member_count: 3, board_count: 0, subgroup_count: 0, parent: 1, current_user_role: 'admin', current_user_role_source: null,
+  custom_direct_count: 0, effective_health_status: null, health_status_source: null, health_status_changed_at: null,
+  ...over,
+}) as unknown as Group
+
+// Root(1) -> {Platform(2) -> Team(4) -> Sub(5), Backend(3)}; Outside(6) not administered.
+const root = grp({ id: 1, name: 'Root', parent: null })
+const platform = grp({ id: 2, name: 'Platform', parent: 1 })
+const backend = grp({ id: 3, name: 'Backend', parent: 1 })
+const team = grp({ id: 4, name: 'Team', parent: 2 })
+const sub = grp({ id: 5, name: 'Sub', parent: 4 })
+const outside = grp({ id: 6, name: 'Outside', parent: null, can_place_boards: false, current_user_role: null })
+const groups = [root, platform, backend, team, sub, outside]
+const byId = new Map(groups.map((g) => [g.id, g]))
+
+const preview = (over: Partial<GroupMovePreview> = {}): GroupMovePreview => ({
+  new_path: [{ id: 1, name: 'Root' }, { id: 3, name: 'Backend' }],
+  moves: { groups: 2, boards: 3, direct_members: 4 },
+  access: { lost: 6, gained: 11, role_changed: 3, unchanged: 9 },
+  cards_assigned_to_losers: 2,
+  unassign_max: 500,
+  subgroups_at_max_depth: 0,
+  links_revoked: { invite: 0, share: 0 },
+  guard_refusal: null,
+  ...over,
+})
+
+describe('move target reasons (#3031)', () => {
+  const h = subtreeHeight(team, groups)
+  it('measures the subtree', () => {
+    expect(h).toBe(2)
+    expect(subtreeHeight(sub, groups)).toBe(1)
+  })
+  it('gives each artboard reason', () => {
+    expect(moveTargetReason(team, team, byId, h)).toBe(REASON_SELF)
+    expect(moveTargetReason(sub, team, byId, h)).toBe(REASON_INSIDE)
+    expect(moveTargetReason(platform, team, byId, h)).toBe(REASON_ALREADY_PARENT)
+    expect(moveTargetReason(outside, team, byId, h)).toBe(REASON_NOT_ADMIN)
+    expect(moveTargetReason(backend, team, byId, h)).toBeNull()
+  })
+  it('refuses a target that would push the subtree past six levels', () => {
+    const chain = [grp({ id: 10, name: 'L1', parent: null })]
+    for (let i = 2; i <= 5; i++) chain.push(grp({ id: 9 + i, name: `L${i}`, parent: 8 + i }))
+    const all = new Map([...groups, ...chain].map((g) => [g.id, g]))
+    // L5 is on level 5; Team plus Sub needs two more levels.
+    expect(moveTargetReason(chain[4], team, all, h)).toBe(REASON_TOO_DEEP)
+    expect(moveTargetReason(chain[3], team, all, h)).toBeNull()
+  })
+  it('lets only parent-chain admins (or the group admin at top level) move', () => {
+    expect(canMoveGroup(team, byId, false)).toBe(true)
+    expect(canMoveGroup(grp({ id: 7, parent: 6 }), new Map([...byId, [7, grp({ id: 7, parent: 6 })]]), false)).toBe(false)
+    expect(canMoveGroup(outside, byId, false)).toBe(false)
+    expect(canMoveGroup(outside, byId, true)).toBe(true)
+    expect(canMoveGroup(root, byId, false)).toBe(true)
+    expect(canMoveGroup(grp({ navigation_only: true }), byId, false)).toBe(false)
+  })
+})
+
+describe('MoveGroupDialog (#3031)', () => {
+  beforeEach(() => {
+    vi.mocked(getMovePreview).mockReset()
+    vi.mocked(moveGroup).mockReset()
+    vi.mocked(getMovePreviewPeople).mockReset()
+  })
+
+  it('picks a target, shows the access impact and moves with the card choice', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview())
+    vi.mocked(moveGroup).mockResolvedValue({ group: team, history_entry_id: 9, undo_expires_at: '', cards_unassigned: 2 })
+    vi.mocked(getMovePreviewPeople).mockResolvedValue({ count: 10, results: [{ id: 8, username: 'pat', display_name: 'Pat' } as never] })
+    const onMoved = vi.fn()
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={onMoved} onClose={() => {}} />)
+    expect(screen.getByText(REASON_ALREADY_PARENT)).toBeInTheDocument()
+    expect(screen.getByText(REASON_NOT_ADMIN)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Backend'))
+    fireEvent.click(screen.getByRole('button', { name: 'Review move' }))
+    await screen.findByText('Inherited access will change')
+    expect(getMovePreview).toHaveBeenCalledWith(4, 3)
+    expect(screen.getByText('−6')).toBeInTheDocument()
+    expect(screen.getByText('+11')).toBeInTheDocument()
+    expect(screen.getByText('3 boards · 1 subgroup · 4 direct members')).toBeInTheDocument()
+    expect(screen.getByTestId('move-after-path')).toHaveTextContent('Root › Backend › Team')
+    expect(screen.getByText('Logged in the audit trail. You can undo for 10 seconds.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Keep and flag/ })).toBeChecked()
+    fireEvent.click(screen.getAllByRole('button', { name: 'See who' })[0])
+    expect(await screen.findByText('Pat')).toBeInTheDocument()
+    expect(screen.getByText('and 9 more')).toBeInTheDocument()
+    expect(getMovePreviewPeople).toHaveBeenCalledWith(4, 3, 'lost')
+    fireEvent.click(screen.getByRole('radio', { name: /Unassign now/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
+    await waitFor(() => expect(onMoved).toHaveBeenCalled())
+    expect(moveGroup).toHaveBeenCalledWith(4, 3, 'unassign')
+    expect(onMoved.mock.calls[0][1]).toBe('Backend')
+  })
+
+  it('keeps Move group unavailable on a guard refusal, and warns about level six', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({
+      guard_refusal: { detail: 'Synced from the directory.', code: 'group_move_refused' }, subgroups_at_max_depth: 1,
+    }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    expect(await screen.findByText('Synced from the directory.')).toBeInTheDocument()
+    expect(screen.getByText(/1 subgroup will be on level 6/)).toBeInTheDocument()
+    const move = screen.getByRole('button', { name: 'Move group' })
+    expect(move).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(move)
+    expect(moveGroup).not.toHaveBeenCalled()
+  })
+
+  it('shows a preview error with Retry', async () => {
+    vi.mocked(getMovePreview).mockRejectedValueOnce({ response: { data: { parent: ['This group is already there.'] } } })
+    vi.mocked(getMovePreview).mockResolvedValueOnce(preview({ cards_assigned_to_losers: 0 }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    expect(await screen.findByText('This group is already there.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Inherited access will change')
+    expect(screen.queryByText(/Cards assigned to people who lose access/)).not.toBeInTheDocument()
+  })
+
+  it('refuses unassign above the cap and reports a failed move', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ cards_assigned_to_losers: 3, unassign_max: 2 }))
+    vi.mocked(moveGroup).mockRejectedValue({ response: { data: { detail: 'No.' } } })
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    await screen.findByText('Inherited access will change')
+    fireEvent.click(screen.getByRole('radio', { name: /Unassign now/ }))
+    expect(screen.getByText(/at most 2 cards/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move group' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: /Keep and flag/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
+    expect(await screen.findByText('No.')).toBeInTheDocument()
+  })
+
+  it('previews a move to the top level', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ new_path: [] }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} />)
+    fireEvent.click(screen.getByText('Top level'))
+    fireEvent.click(screen.getByRole('button', { name: 'Review move' }))
+    await screen.findByText('Inherited access will change')
+    expect(getMovePreview).toHaveBeenCalledWith(4, null)
+    expect(screen.getByTestId('move-after-path')).toHaveTextContent('Top level › Team')
+  })
+})
+
+describe('GroupDetailPanel Move… button (#3031)', () => {
+  it('shows Move… only with onMove', () => {
+    const onMove = vi.fn()
+    const user = { id: 7, is_site_admin: false } as unknown as User
+    const { rerender } = render(<MemoryRouter><GroupDetailPanel user={user} group={team} path={[root, platform]} subgroups={[]} onStar={() => {}} onSelect={() => {}} onMove={onMove} /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Move…' }))
+    expect(onMove).toHaveBeenCalledWith(team)
+    rerender(<MemoryRouter><GroupDetailPanel user={user} group={team} path={[root, platform]} subgroups={[]} onStar={() => {}} onSelect={() => {}} /></MemoryRouter>)
+    expect(screen.queryByRole('button', { name: 'Move…' })).not.toBeInTheDocument()
+  })
+})

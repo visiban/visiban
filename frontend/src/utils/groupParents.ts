@@ -49,3 +49,60 @@ export function pathWithSelf(group: Group, byId: ReadonlyMap<number, Group>): Gr
 export function levelLabel(level: number): string {
   return level >= MAX_GROUP_LEVEL ? `Level ${MAX_GROUP_LEVEL} of ${MAX_GROUP_LEVEL} · limit` : `Level ${level} of ${MAX_GROUP_LEVEL}`;
 }
+
+export const REASON_SELF = "Can't move into itself";
+export const REASON_INSIDE = "Inside the moving group";
+export const REASON_ALREADY_PARENT = "Already its parent";
+
+/** Levels in `group`'s subtree, the group itself included (1 for a leaf), from the loaded list. */
+export function subtreeHeight(group: Group, groups: readonly Group[]): number {
+  const children = new Map<number, Group[]>();
+  for (const g of groups) if (g.parent !== null) children.set(g.parent, [...(children.get(g.parent) ?? []), g]);
+  const walk = (g: Group, seen: Set<number>): number => {
+    let best = 0;
+    for (const c of children.get(g.id) ?? []) {
+      if (seen.has(c.id)) continue;
+      seen.add(c.id);
+      best = Math.max(best, walk(c, seen));
+    }
+    return best + 1;
+  };
+  return walk(group, new Set([group.id]));
+}
+
+/** True when `candidate` is `group` or sits anywhere below it. */
+export function isInside(candidate: Group, group: Group, byId: ReadonlyMap<number, Group>): boolean {
+  const seen = new Set<number>();
+  let cur: Group | undefined = candidate;
+  while (cur && !seen.has(cur.id)) {
+    if (cur.id === group.id) return true;
+    seen.add(cur.id);
+    cur = cur.parent !== null ? byId.get(cur.parent) : undefined;
+  }
+  return false;
+}
+
+/**
+ * Why `moving` cannot move under `target`, or null (#3031). Computed from the
+ * groups already loaded (architect review: no endpoint evaluates arbitrary
+ * groups); the server re-checks every rule under its lock. Order matches the
+ * artboard's reasons; admin comes from `can_place_boards`, the server's
+ * `user_is_group_admin`.
+ */
+export function moveTargetReason(target: Group, moving: Group, byId: ReadonlyMap<number, Group>, height: number): string | null {
+  if (target.id === moving.id) return REASON_SELF;
+  if (isInside(target, moving, byId)) return REASON_INSIDE;
+  if (target.id === moving.parent) return REASON_ALREADY_PARENT;
+  if (target.navigation_only || !target.can_place_boards) return REASON_NOT_ADMIN;
+  if (groupLevel(target, byId) + height > MAX_GROUP_LEVEL) return REASON_TOO_DEEP;
+  return null;
+}
+
+/** Whether the viewer may move `group` at all: admin of its current parent chain, or of the group itself at top level (#3036). */
+export function canMoveGroup(group: Group, byId: ReadonlyMap<number, Group>, isSiteAdmin: boolean): boolean {
+  if (isSiteAdmin) return true;
+  if (group.navigation_only) return false;
+  if (group.parent === null) return group.current_user_role === "admin";
+  const parent = byId.get(group.parent);
+  return !!parent && !parent.navigation_only && !!parent.can_place_boards;
+}

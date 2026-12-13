@@ -3955,3 +3955,23 @@ export interface GroupHistoryPage {
   results: GroupHistoryEntry[];
   has_more: boolean;
 }
+
+/** `GET /api/v1/groups/{id}/move-preview/` (#3031): advisory, recomputed by the move. Mirrors `GroupMovePreviewSerializer`. */
+export interface GroupMovePreview {
+  new_path: { id: number; name: string }[];
+  moves: { groups: number; boards: number; direct_members: number };
+  access: { lost: number; gained: number; role_changed: number; unchanged: number };
+  cards_assigned_to_losers: number;
+  unassign_max: number;
+  subgroups_at_max_depth: number;
+  links_revoked: { invite: number; share: number };
+  guard_refusal: { detail: string; code: string } | null;
+}
+
+/** `POST /api/v1/groups/{id}/move/` (#3031). Mirrors `GroupMoveResultSerializer`. */
+export interface GroupMoveResult {
+  group: Group;
+  history_entry_id: number;
+  undo_expires_at: string;
+  cards_unassigned: number;
+}

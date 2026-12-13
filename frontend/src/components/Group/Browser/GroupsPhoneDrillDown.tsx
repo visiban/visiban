@@ -51,7 +51,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
  * hardware Back button and a shared link both work. The wide-screen tree,
  * with its columns and keyboard model, is not rendered here.
  */
-export default function GroupsPhoneDrillDown({ user, groups, loading = false, canCreateTop, onStar, onCreate }: {
+export default function GroupsPhoneDrillDown({ user, groups, loading = false, canCreateTop, onStar, onCreate, mayMove, onMove }: {
   user: User;
   groups: Group[];
   /** First load: the same heading, search, chips (no counts) and 56 px skeleton rows, so nothing jumps when data lands. */
@@ -61,6 +61,9 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
   onStar: (group: Group) => void;
   /** Open the create dialog, under `parent` when given. */
   onCreate: (parent?: Group) => void;
+  /** Move to… sheet (#3031, artboard 6): shown when `mayMove` allows it. */
+  mayMove?: (group: Group) => boolean;
+  onMove?: (group: Group) => void;
 }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -134,6 +137,7 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
           subgroups={groups.filter((g) => g.parent === detail.id).sort((a, b) => a.name.localeCompare(b.name))}
           onStar={onStar}
           onStartSubgroup={(g) => onCreate(g)}
+          onMove={onMove && mayMove?.(detail) ? onMove : undefined}
           // A subgroup (or a path chip) opens at its own level: ?in is its parent, so the heading and Back agree.
           onSelect={(id) => { const t = byId.get(id); go({ in: t && t.parent !== null && byId.has(t.parent) ? t.parent : null, group: id }); }}
         />

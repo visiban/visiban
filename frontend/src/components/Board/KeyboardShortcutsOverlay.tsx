@@ -189,6 +189,8 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "Enter", description: "Open the selected group" },
         { key: "S", description: "Star or unstar the selected group" },
         { key: "N", description: "Add a subgroup under the selected group, in a row of the tree (group admins)" },
+        { key: "M", description: "Move the selected group to another parent (group admins)" },
+        { key: formatShortcut({ mod: true, key: "Z" }), description: "Undo a group move, while its toast is showing" },
         { key: "Esc", description: "In the search box, clear the search; in the add row, finish" },
       ],
     },

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import type { Group, User } from "../types";
+import type { Group, User, GroupHistoryEntry } from "../types";
 import Navbar from "../components/Layout/Navbar";
 import { Button, FilterPill, PageHeading } from "../components/Page";
 import GroupTree, { GroupTreeHeader } from "../components/Group/Browser/GroupTree";
 import useInlineGroupAdd from "../hooks/useInlineGroupAdd";
 import GroupDetailPanel from "../components/Group/Browser/GroupDetailPanel";
+import MoveGroupDialog from "../components/Group/MoveGroupDialog";
+import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
+import { canMoveGroup } from "../utils/groupParents";
 import GroupsPhoneDrillDown from "../components/Group/Browser/GroupsPhoneDrillDown";
 import NonAdminBanner from "../components/Group/Browser/NonAdminBanner";
 import { GroupTreeSkeleton, GroupsEmptyState, GroupsLoadError, GroupsNoResults } from "../components/Group/Browser/GroupsBrowserStatus";
@@ -53,6 +56,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const [userSelected, setUserSelected] = useState(false);
   const setSelectedId = useCallback((id: number | null) => { setUserSelected(true); setSelectedIdRaw(id); }, []);
   const [creating, setCreating] = useState<{ parent?: Group } | null>(null);
+  const [moving, setMoving] = useState<Group | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
@@ -150,6 +154,14 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   }, [addGroup, removeGroup, byId, user.id]);
   useGroupSocket(selected && !selected.navigation_only ? selected.id : null, onGroupEvent);
 
+  // Move to… (#3031) and its undo toast with ⌘Z / Ctrl+Z (#3032). After an
+  // undo the group is re-read: its parent and per-viewer fields changed back.
+  const { announceMove } = useUndoMoveToast(useCallback((entry: GroupHistoryEntry) => {
+    if (entry.group.id === null) return;
+    getGroup(entry.group.id).then(addGroup).catch(() => { /* converges on the next load */ });
+  }, [addGroup]));
+  const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, !!user.is_site_admin), [byId, user.is_site_admin]);
+
   const inlineAdd = useInlineGroupAdd({ rows, byId, expand: (id) => toggle(id, false), addGroup });
   const startSubgroup = useCallback((group: Group) => setCreating({ parent: group }), []);
 
@@ -164,6 +176,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         e.preventDefault();
         // The wide tree adds inline; the phone drill-down has no tree row, so it opens the modal.
         if (phone) startSubgroup(selected); else inlineAdd.start(selected);
+      } else if ((e.key === "m" || e.key === "M") && !e.shiftKey && selected && mayMove(selected)) {
+        e.preventDefault();
+        setMoving(selected);
       } else if (e.key === "n" && phoneRootCreate) {
         // Phone root: the only visible add is a top-level group.
         e.preventDefault();
@@ -172,7 +187,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate]);
+  }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate, mayMove]);
 
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
@@ -205,7 +220,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
             <GroupsEmptyState onCreate={() => setCreating({})} />
           </section>
         ) : phoneDrill ? (
-          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} />
+          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} mayMove={mayMove} onMove={setMoving} />
         ) : (
           <>
           <div className="flex flex-wrap items-center gap-2">
@@ -301,12 +316,26 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 onStar={onStar}
                 onStartSubgroup={startSubgroup}
                 onSelect={selectWide}
+                onMove={mayMove(selected) ? setMoving : undefined}
               />
             )}
           </div>
           </>
         )}
       </main>
+      {moving && (
+        <MoveGroupDialog
+          group={moving}
+          groups={groups}
+          placement={phone ? "bottom" : "center"}
+          onClose={() => setMoving(null)}
+          onMoved={(result, parentName) => {
+            setMoving(null);
+            addGroup(result.group);
+            announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id });
+          }}
+        />
+      )}
       {creating && (
         <CreateGroupModal
           parentGroup={creating.parent}
