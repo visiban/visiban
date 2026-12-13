@@ -207,6 +207,15 @@ describe('ColumnSettingsDialog (#3115)', () => {
     expect(screen.getByTestId('column-settings-edited-general').className).toContain('bg-surface')
   })
 
+  it('every fieldset in the Entering section is min-w-0, so the phone sheet never widens past the viewport', async () => {
+    const user = userEvent.setup()
+    render(<ColumnSettingsDialog {...props()} />)
+    await user.click(screen.getByRole('tab', { name: /Entering this column/ }))
+    const sets = screen.getByRole('tabpanel').querySelectorAll('fieldset')
+    expect(sets.length).toBeGreaterThan(0)
+    for (const f of sets) expect(f.className).toContain('min-w-0')
+  })
+
   it('the "changed elsewhere" live region is mounted empty and filled on the change (#3115)', () => {
     const p = props()
     const { rerender } = render(<ColumnSettingsDialog {...p} />)

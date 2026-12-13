@@ -218,7 +218,7 @@ export default function ColumnPolicyEditor({
           Definition of done shows as a read-only list in card detail. It never blocks moving out.
         </p>
       </div>}
-      {show !== "done" && <fieldset>
+      {show !== "done" && <fieldset className="min-w-0">
         <legend className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-2">When a card enters</legend>
         <div className="flex flex-col gap-2">
           {MODE_OPTIONS.map(({ value, label, description }) => (
