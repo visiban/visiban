@@ -3056,8 +3056,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   matrixModeRef.current = matrixMode;
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
-  // The Filter panel rows the matrix endpoint can apply server-side (#1924 "Shared with Cards"): search,
-  // assignee, label and priority. The rest of the panel is not yet a matrix query param.
+  // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
+  // priority and each dimension's Resolution, Unassigned and Stale. The rest has no matrix query param and is named in the note.
   const matrixFilters = useMemo(
     () => ({
       search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[],
