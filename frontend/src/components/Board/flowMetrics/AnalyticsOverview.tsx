@@ -526,7 +526,7 @@ export default function AnalyticsOverview({
               </RegionSlot>
               <RegionSlot busy={busy}>
                 {cycle
-                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} commitmentColumnName={commitmentColumnName} />
+                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} commitmentColumnName={commitmentColumnName} fromDate={shownFilters.fromDate} toDate={shownFilters.toDate} />
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>

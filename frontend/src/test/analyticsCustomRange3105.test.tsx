@@ -11,6 +11,8 @@ import AnalyticsFilterBar from '../components/Board/flowMetrics/AnalyticsFilterB
 import { parseAnalyticsFilters, periodKey, rangeDays, writeAnalyticsFilters } from '../components/Board/flowMetrics/analyticsUrlState'
 import { getFlowSwimlanes, periodParams } from '../api/flowMetrics'
 import { getBoardAnalytics } from '../api/boards'
+import CycleTimeChart, { cycleDomain } from '../components/Board/flowMetrics/CycleTimeChart'
+import { nextDay, zonedMidnight } from '../components/Board/flowMetrics/flowFormat'
 
 const base = { days: 90, swimlaneId: null, labelId: null }
 
@@ -104,5 +106,42 @@ describe('Date range > Custom range (#3105)', () => {
     await user.click(screen.getByRole('button', { name: /Date range/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     expect(onFiltersChange).toHaveBeenCalledWith({ ...base, days: 30 })
+  })
+})
+
+describe('cycle-time axis under a custom window (#3105)', () => {
+  const DAY = 86_400_000
+  const fetchedAt = Date.parse('2026-12-13T15:00:00Z')
+
+  it('spans the window in the board zone, not the days before the fetch', () => {
+    expect(cycleDomain(fetchedAt, 14, 'UTC', '2026-06-01', '2026-06-14')).toEqual([Date.parse('2026-06-01T00:00:00Z'), Date.parse('2026-06-15T00:00:00Z')])
+    // Los Angeles is UTC-7 in June: its midnights are 07:00Z.
+    expect(cycleDomain(fetchedAt, 14, 'America/Los_Angeles', '2026-06-01', '2026-06-14')).toEqual([Date.parse('2026-06-01T07:00:00Z'), Date.parse('2026-06-15T07:00:00Z')])
+    // Across the November DST change the end midnight moves to 08:00Z.
+    expect(zonedMidnight('2026-11-02', 'America/Los_Angeles')).toBe(Date.parse('2026-11-02T08:00:00Z'))
+    expect(zonedMidnight('2026-03-08', 'America/Los_Angeles')).toBe(Date.parse('2026-03-08T08:00:00Z'))
+    expect(zonedMidnight('2026-03-09', 'America/Los_Angeles')).toBe(Date.parse('2026-03-09T07:00:00Z'))
+    expect(nextDay('2026-12-31')).toBe('2027-01-01')
+  })
+
+  it('stops at the fetch when the window reaches today, and keeps the preset axis without one', () => {
+    expect(cycleDomain(fetchedAt, 3, 'UTC', '2026-12-11', '2026-12-13')).toEqual([Date.parse('2026-12-11T00:00:00Z'), fetchedAt])
+    expect(cycleDomain(fetchedAt, 30, 'UTC')).toEqual([fetchedAt - 30 * DAY, fetchedAt])
+    // A window that starts after the fetch instant still has a positive width.
+    expect(cycleDomain(Date.parse('2026-12-13T00:00:00Z'), 1, 'UTC', '2026-12-13', '2026-12-13')).toEqual([Date.parse('2026-12-13T00:00:00Z'), Date.parse('2026-12-14T00:00:00Z')])
+  })
+
+  it('labels the ticks inside a past window', () => {
+    const data = {
+      definition: '', sample_size: 1, excluded_incomplete_history: 0, percentiles: { p50: 3, p85: 3, p95: 3 },
+      samples: [{ card_uid: 'c1', value_days: 3, start: '2026-06-04T00:00:00Z', end: '2026-06-07T12:00:00Z', reopened: false }],
+      cards: [],
+    }
+    const { container } = render(
+      <CycleTimeChart data={data as never} cards={new Map()} days={14} fetchedAt={fetchedAt} labelledBy="x" onSelect={() => {}} fromDate="2026-06-01" toDate="2026-06-14" />,
+    )
+    const labels = [...container.querySelectorAll('text')].map((t) => t.textContent)
+    expect(labels).toEqual(expect.arrayContaining(['Jun 2', 'Jun 8', 'Jun 13']))
+    expect(labels.some((l) => l?.startsWith('Dec') || l?.startsWith('Nov'))).toBe(false)
   })
 })

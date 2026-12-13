@@ -72,7 +72,7 @@ export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Don
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
 export const CycleTimePanel = memo(function CycleTimePanel({
-  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt, commitmentColumnName,
+  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt, commitmentColumnName, fromDate, toDate,
 }: PanelViewProps & BreakdownProps & {
   data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
   /** ``measure`` is which of the switch's two the sample belongs to (#2756). */
@@ -83,6 +83,9 @@ export const CycleTimePanel = memo(function CycleTimePanel({
   fetchedAt?: number;
   /** The resolved commitment column's name (#2931); null or omitted reads as the default rule. */
   commitmentColumnName?: string | null;
+  /** #3105: an explicit window's first and last day; the date axis spans it. */
+  fromDate?: string;
+  toDate?: string;
 }) {
   // "Cycle time | Lead time" (#2756): lead time is the same response's sibling,
   // under the same range, filters and rules, so the switch only moves the clock's start.
@@ -150,7 +153,7 @@ export const CycleTimePanel = memo(function CycleTimePanel({
       )}
       table={<ChartTable label={`${noun} per card`} columns={columns} rows={shown.samples} rowKey={(s) => s.card_uid} />}
     >
-      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} fetchedAt={fetchedAt} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
+      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} fetchedAt={fetchedAt} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} fromDate={fromDate} toDate={toDate} />}
     </ChartPanel>
   );
 });

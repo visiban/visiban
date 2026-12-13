@@ -64,6 +64,39 @@ export const formatDate = (value: string | number, timeZone = "UTC") => {
   return format.format(new Date(value));
 };
 
+const OFFSET_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/** How far `zone`'s wall clock is ahead of UTC at the instant `at`, in ms. */
+const zoneOffset = (at: number, zone: string) => {
+  let format = OFFSET_FORMATS.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    });
+    OFFSET_FORMATS.set(zone, format);
+  }
+  const parts = format.formatToParts(new Date(at));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour") % 24, part("minute"), part("second"));
+  return wall - (at - (at % 1000));
+};
+
+/**
+ * #3105: the instant a `YYYY-MM-DD` day starts in the board's zone, as the server bounds an
+ * explicit window (`flow_metrics.date_range`: board-zone midnights). The offset is read twice
+ * so a DST change between the first guess and the answer settles.
+ */
+export const zonedMidnight = (day: string, timeZone = "UTC"): number => {
+  const zone = resolveZone(timeZone);
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  let at = utc - zoneOffset(utc, zone);
+  at = utc - zoneOffset(at, zone);
+  return at;
+};
+
+/** #3105: the `YYYY-MM-DD` day after `day`. */
+export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
 const SHORT_TIMES = new Map<string, Intl.DateTimeFormat>();
 
 /** `1:42 PM`, in the board's resolved zone like every instant on the page (#3104). */
