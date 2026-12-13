@@ -3,7 +3,7 @@ import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { inProgressCount, resolveCommitmentColumn } from "../../utils/commitment";
-import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
+import { parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -84,7 +84,7 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
-import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
+import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
 import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
@@ -171,7 +171,7 @@ import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
-import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters, cardJoinDimensionCount } from "../../utils/filterCards";
+import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
@@ -186,6 +186,9 @@ import { type LaneFieldKey, countUnusableLaneRules, laneFilterFields, laneIdsHid
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
 import ChildrenModeView from "./ChildrenModeView";
 import DimensionMatrixView from "./DimensionMatrixView";
+import { matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import type { MatrixDimensionFilter } from "../../utils/dimensionMatrix";
+import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
@@ -3054,28 +3057,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   matrixModeRef.current = matrixMode;
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
-  // The Filter panel rows the matrix endpoint can apply server-side (#1924 "Shared with Cards"): search,
-  // assignee, label and priority. The rest of the panel is not yet a matrix query param.
+  // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
+  // priority and each dimension's Resolution, Unassigned and Stale. The rest has no matrix query param and is named in the note.
   const matrixFilters = useMemo(
-    () => ({ search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[] }),
-    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities],
+    () => ({
+      search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[],
+      dimension: matrixDimensionFilters(filters.customFields, board.custom_field_definitions),
+    }),
+    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities, filters.customFields, board.custom_field_definitions],
   );
+  // A header count segment toggles that resolution on the shared Filter panel's dimension filter for the field (#2746),
+  // so the chip, the panel row and a saved filter all see it.
+  const toggleMatrixResolution = useCallback((fieldId: number, res: DimensionFilterResolution) => {
+    setFilters(toggleDimensionResolution(filters, fieldId, res));
+  }, [filters, setFilters]);
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
-  const matrixIgnoredFilters = useMemo(() => {
-    const out: string[] = [];
-    if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
-    if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
-    if (filters.blockedOnly) out.push("blocked only");
-    // The matrix endpoint ANDs assignee, label and priority; say so when the user asked for "any".
-    if (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) out.push("match any");
-    if (filters.subColumnIds?.length) out.push("sub-columns");
-    if (filters.trackStates?.length) out.push("track states");
-    if (filters.laneFilter?.items?.length) out.push("lane filter");
-    if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
-    if (filters.parentLaneFilter != null) out.push("parent lane");
-    if (filters.plannedFilter) out.push("planned");
-    return out;
-  }, [filters]);
+  const matrixIgnoredFilters = useMemo(() => matrixIgnoredFilterNames(filters, board.custom_field_definitions), [filters, board.custom_field_definitions]);
+  const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
   // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
@@ -3538,6 +3536,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
     filters, setFilters, activeFilterId: appliedFilterId, setActiveFilterId: setAppliedFilterId, notify: notifyToast, dismiss: dismissToast,
   });
+  // A matrix toolbar chip's remove and the matrix's Clear filters take the Filter bar's undo path (#2696).
+  const setMatrixDimensionFilter = useCallback((fieldId: number, next: MatrixDimensionFilter, undoMessage?: string) => {
+    const nextFilters = setDimensionKeys(filters, fieldId, next);
+    if (undoMessage) changeWithUndo(nextFilters, undoMessage); else setFilters(nextFilters);
+  }, [filters, setFilters, changeWithUndo]);
+  const clearMatrixFilters = useCallback((activeCount: number) => {
+    changeWithUndo(EMPTY_FILTER, `${activeCount} filter${activeCount === 1 ? "" : "s"} cleared`);
+  }, [changeWithUndo]);
   // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
   const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
@@ -5393,7 +5399,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
             onBackToCards={() => setShowMode("cards")}
             onSetUpDimensions={isAdmin ? openCardFields : undefined}
-            onClearFilters={() => { setFilters(EMPTY_FILTER); }}
+            onClearFilters={clearMatrixFilters}
+            onToggleResolution={toggleMatrixResolution}
+            onSetDimensionFilter={setMatrixDimensionFilter}
+            lockedDimensionIds={matrixLockedDims}
             userDateFormat={userDateFormat}
             phone={isPhone}
           />

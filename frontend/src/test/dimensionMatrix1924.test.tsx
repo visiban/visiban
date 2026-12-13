@@ -1,3 +1,4 @@
+import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
@@ -5,7 +6,7 @@ import DimensionMatrixView, { type DimensionMatrixViewProps } from '../component
 import type { DimensionMatrix } from '../types'
 import {
   ageText, BOARD_ORDER, cellAgeDays, cellLabel, cycleDimSort, entryText, gridMove, groupHeader, isCellStale,
-  matrixQueryParams, rowHealth, showingText, toggleSeg,
+  matrixQueryParams, loadMatrixView, DEFAULT_MATRIX_VIEW, rowHealth, showingText, toggleSeg,
 } from '../utils/dimensionMatrix'
 import { useDimensionMatrix } from '../hooks/useDimensionMatrix'
 import { loadShowMode, saveShowMode } from '../utils/childrenMode'
@@ -75,11 +76,37 @@ function page(overrides: Partial<DimensionMatrix> = {}): DimensionMatrix {
   }
 }
 
-const filters = { search: '', assigneeIds: [], labelIds: [], priorities: [] }
+const filters = { search: '', assigneeIds: [], labelIds: [], priorities: [], dimension: {} }
+
+/** Owns the shared dimension filter the way BoardView does (#2746): a header segment toggles it, a chip drops one part. */
+function StatefulMatrix(props: Partial<DimensionMatrixViewProps> & { onFilters?: (f: Record<number, unknown>) => void }) {
+  const [dimension, setDimension] = React.useState<DimensionMatrixViewProps['filters']['dimension']>(props.filters?.dimension ?? {})
+  const { onFilters: _ignored, ...rest } = props
+  void _ignored
+  return (
+    <DimensionMatrixView
+      board={makeBoard()}
+      isAdmin={false}
+      now={NOW}
+      onOpenCard={vi.fn()}
+      onBackToCards={vi.fn()}
+      onSetUpDimensions={vi.fn()}
+      onClearFilters={() => setDimension({})}
+      onToggleResolution={(fid, res) => setDimension((d) => {
+        const cur = d[fid] ?? { resolutions: [], unassigned: false, stale: false }
+        const resolutions = cur.resolutions.includes(res) ? cur.resolutions.filter((r) => r !== res) : [...cur.resolutions, res]
+        return { ...d, [fid]: { ...cur, resolutions } }
+      })}
+      onSetDimensionFilter={(fid, next) => setDimension((d) => { const o = { ...d, [fid]: next }; if (!next.resolutions.length && !next.unassigned && !next.stale) delete o[fid]; return o })}
+      {...rest}
+      filters={{ ...filters, ...props.filters, dimension }}
+    />
+  )
+}
 
 function renderMatrix(props: Partial<DimensionMatrixViewProps> = {}) {
   const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
-  render(<DimensionMatrixView board={makeBoard()} isAdmin={false} filters={filters} now={NOW} {...handlers} {...props} />)
+  render(<StatefulMatrix {...handlers} {...props} />)
   return handlers
 }
 
@@ -90,6 +117,8 @@ beforeEach(() => {
   getDimensionMatrix.mockReset()
   getDimensionMatrix.mockResolvedValue(page())
   localStorage.clear()
+  // The scope defaults on (#2746); the older assertions below read the whole board.
+  localStorage.setItem('board:1:matrix-view', JSON.stringify({ outstanding: false }))
 })
 
 describe('dimensionMatrix utils (#1924)', () => {
@@ -204,7 +233,7 @@ describe('DimensionMatrixView (#1924)', () => {
   })
 
   it('re-reads in place when the set of dimensions changes (#2830)', async () => {
-    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn(), onToggleResolution: vi.fn(), onSetDimensionFilter: vi.fn() }
     const board = makeBoard()
     const view = render(<DimensionMatrixView board={board} isAdmin={false} filters={filters} now={NOW} {...handlers} />)
     expect(await screen.findByText('Fix login')).toBeInTheDocument()
@@ -218,7 +247,7 @@ describe('DimensionMatrixView (#1924)', () => {
   })
 
   it('drops its sort, segment and shown columns for a dimension that goes away (#2830)', async () => {
-    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn(), onToggleResolution: vi.fn(), onSetDimensionFilter: vi.fn() }
     const board = makeBoard()
     const view = render(<DimensionMatrixView board={board} isAdmin={false} filters={filters} now={NOW} {...handlers} />)
     await screen.findByText('Fix login')
@@ -228,13 +257,11 @@ describe('DimensionMatrixView (#1924)', () => {
     const header = await screen.findByTestId('matrix-header-12')
     const name = board.custom_field_definitions.find((d) => d.id === 12)!.name
     fireEvent.click(within(header).getByRole('button', { name: `Sort by ${name}: off` }))
-    fireEvent.click(await within(await screen.findByTestId('matrix-header-12')).findByRole('button', { name: new RegExp('done', 'i') }))
-    await waitFor(() => expect(qs()).toContain('seg'))
     expect(qs()).toContain('dims=12')
     const off = { ...board, custom_field_definitions: board.custom_field_definitions.map((d) => (d.id === 12 ? { ...d, is_dimension: false } : d)) }
     view.rerender(<DimensionMatrixView board={off} isAdmin={false} filters={filters} now={NOW} {...handlers} />)
     await waitFor(() => expect(qs()).toBe('group=column&page_size=50'))
-    expect(await screen.findByText('A dimension was removed; its filter and sort were cleared')).toBeInTheDocument()
+    expect(await screen.findByText('A dimension was removed; its sort was cleared')).toBeInTheDocument()
   })
 
   it('renders the table from the endpoint response', async () => {
@@ -303,13 +330,13 @@ describe('DimensionMatrixView (#1924)', () => {
   })
 
   it('passes the shared filters through', async () => {
-    renderMatrix({ filters: { search: 'sso', assigneeIds: [7, -1], labelIds: [3], priorities: ['low'] } })
+    renderMatrix({ filters: { search: 'sso', assigneeIds: [7, -1], labelIds: [3], priorities: ['low'], dimension: {} } })
     await screen.findByText('Fix login')
     expect(qs(0)).toBe('group=column&search=sso&assignee=7%2Cnone&label=3&priority=low&page_size=50')
   })
 
   it('sends only Unassigned as assignee=none', async () => {
-    renderMatrix({ filters: { search: '', assigneeIds: [-1], labelIds: [], priorities: [] } })
+    renderMatrix({ filters: { search: '', assigneeIds: [-1], labelIds: [], priorities: [], dimension: {} } })
     await screen.findByText('Fix login')
     expect(qs(0)).toBe('group=column&assignee=none&page_size=50')
   })
@@ -442,7 +469,7 @@ describe('DimensionMatrixView (#1924)', () => {
     await waitFor(() => expect(qs()).toContain('sort=attention'))
   })
 
-  it('hides a dimension, dropping its segment and sort, and hides the key', async () => {
+  it('hides a dimension, dropping its sort but keeping the shared filter, and hides the key', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
     fireEvent.click(within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: 'Sort by Security review: off' }))
@@ -451,9 +478,11 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12'))
-    expect(qs()).not.toContain('seg=')
+    // The filter is the board-wide Filter panel's (#2746): hiding the column keeps it, and its chip stays.
+    expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open'])
+    expect(screen.getByRole('button', { name: 'Remove filter Security review: open' })).toBeInTheDocument()
     expect(qs()).not.toContain('sort=')
-    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden; its filter and sort were removed')
+    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden; its sort was removed')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
     await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('11,12'))
     fireEvent.click(screen.getByRole('button', { name: 'Move Technical fit left' }))
@@ -580,7 +609,12 @@ describe('DimensionMatrixView (#1924)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
       expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
-      await vi.advanceTimersByTimeAsync(3100)
+      // The advance runs inside act(): React's scheduler captured the real setImmediate at import, so the render that
+      // the timer's setNotice("") schedules outside act() lands on a real macrotask the assertion would not wait for
+      // (it raced, and lost every time under --coverage).
+      await act(async () => { await vi.advanceTimersByTimeAsync(2900) })
+      expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
+      await act(async () => { await vi.advanceTimersByTimeAsync(200) })
       expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Security review hidden')
     } finally {
       vi.useRealTimers()
@@ -628,7 +662,7 @@ describe('DimensionMatrixView (#1924)', () => {
 
   it('names the Filter-panel filters it ignores, and reserves the peek width on the scroller', async () => {
     renderMatrix({ ignoredFilters: ['due date', 'blocked only'] })
-    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Matrix ignores 2 filters: due date, blocked only')
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Not applied in Matrix: due date, blocked only')
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('')
     fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
@@ -646,7 +680,7 @@ describe('live re-read keeps the grid (#1924)', () => {
   const settle = async () => { await screen.findAllByTestId('matrix-row') }
 
   async function bump(refreshKey: number) {
-    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn(), onToggleResolution: vi.fn(), onSetDimensionFilter: vi.fn() }
     return (
       <DimensionMatrixView board={makeBoard()} isAdmin={false} filters={filters} now={NOW} refreshKey={refreshKey} {...handlers} />
     )
@@ -709,5 +743,159 @@ describe('live re-read past the 200-row window (#1924)', () => {
     expect(result.current.rows).toHaveLength(250)
     expect(result.current.rows[249].id).toBe(250)
     expect(result.current.data?.next_cursor).toBe('c5')
+  })
+})
+
+
+describe('dimension matrix #2746', () => {
+  it('maps the shared dimension filter keys and the scope to the query string', () => {
+    const p = matrixQueryParams({ sort: BOARD_ORDER, group: 'column', seg: { 11: ['open'] }, unassigned: [11], stale: [12], outstanding: true })
+    expect(p.getAll('seg')).toEqual(['11:open'])
+    expect(p.get('unassigned')).toBe('11')
+    expect(p.get('stale')).toBe('12')
+    expect(p.get('outstanding')).toBe('true')
+    expect(matrixQueryParams({ sort: BOARD_ORDER, group: 'none', seg: {} }).has('outstanding')).toBe(false)
+  })
+
+  it('names the dimensions behind a not-ready group, and shortens four or more', () => {
+    const names = { column: (id: number) => `C${id}`, lane: (id: number) => `L${id}`, field: (id: number) => `F${id}` }
+    expect(groupHeader({ key: 1, total: 3, not_ready: 2, next_column_id: 2, not_ready_field_ids: [11, 12] }, 'column', names).note).toBe('Entry to C2: 2 of 3 not ready · needs F11, F12')
+    expect(groupHeader({ key: 1, total: 3, not_ready: 2, next_column_id: 2, not_ready_field_ids: [1, 2, 3, 4] }, 'column', names).note).toBe('Entry to C2: 2 of 3 not ready · needs F1, F2 +2 more')
+    expect(groupHeader({ key: 1, total: 3, not_ready: 2, next_column_id: 2 }, 'column', names).note).toBe('Entry to C2: 2 of 3 not ready')
+  })
+
+  it('opens scoped to outstanding checks, and Show everything drops the scope', async () => {
+    localStorage.clear()
+    renderMatrix()
+    await screen.findByText('Fix login')
+    expect(new URLSearchParams(qs(0)).get('outstanding')).toBe('true')
+    expect(screen.getByTestId('matrix-outstanding-toggle')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Show everything' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).has('outstanding')).toBe(false))
+    expect(JSON.parse(localStorage.getItem('board:1:matrix-view')!).outstanding).toBe(false)
+  })
+
+  it('says every card is ready only when the scope alone empties the matrix', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix()
+    expect(await screen.findByText('Every card is ready')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('matrix-all-ready')).getByRole('button', { name: 'Show everything' }))
+    await waitFor(() => expect(screen.queryByTestId('matrix-all-ready')).not.toBeInTheDocument())
+  })
+
+  it('shows the all-ready and no-results states on a phone, without "Showing 0 cards" (#2746)', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ phone: true })
+    expect(await screen.findByTestId('matrix-all-ready')).toBeInTheDocument()
+    expect(screen.queryByText(/Showing 0 cards/)).not.toBeInTheDocument()
+  })
+
+  it('shows the no-results state on a phone when a filter empties the list (#2746)', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ phone: true, filters: { search: 'zzz', assigneeIds: [], labelIds: [], priorities: [], dimension: {} } })
+    expect(await screen.findByTestId('matrix-no-results')).toBeInTheDocument()
+  })
+
+  it('does not claim readiness when a filter is also active', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ filters: { search: 'zzz', assigneeIds: [], labelIds: [], priorities: [], dimension: {} } })
+    expect(await screen.findByText('No cards match these filters')).toBeInTheDocument()
+    expect(screen.queryByText('Every card is ready')).not.toBeInTheDocument()
+  })
+
+  it('toggles the shared dimension filter from a header segment and shows a shared chip that clears it', async () => {
+    renderMatrix()
+    const header = await screen.findByTestId('matrix-header-11')
+    fireEvent.click(within(header).getByRole('button', { name: /open/i }))
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open']))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove filter Security review: open' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual([]))
+  })
+
+  it('builds one shared chip per part, and dismissing Stale keeps the resolutions (#2746, #2653)', async () => {
+    renderMatrix({ filters: { ...filters, dimension: { 11: { resolutions: ['open', 'not_set'], unassigned: true, stale: true } } } })
+    await screen.findByText('Fix login')
+    expect(screen.getByRole('button', { name: 'Remove filter Security review: open, not set' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove filter Security review: unassigned' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Security review: stale' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('stale')).toBeNull())
+    const params = new URLSearchParams(qs())
+    expect(params.getAll('seg')).toEqual(['11:open,not_set'])
+    expect(params.get('unassigned')).toBe('11')
+    expect(screen.queryByRole('button', { name: 'Remove filter Security review: stale' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove filter Security review: open, not set' })).toBeInTheDocument()
+  })
+
+  it('sends a chip dismissal as the field keys with only that part dropped', async () => {
+    const onSetDimensionFilter = vi.fn()
+    render(<DimensionMatrixView board={makeBoard()} isAdmin={false} now={NOW} onOpenCard={vi.fn()} onBackToCards={vi.fn()} onToggleResolution={vi.fn()} onSetDimensionFilter={onSetDimensionFilter}
+      filters={{ ...filters, dimension: { 11: { resolutions: ['open'], unassigned: false, stale: true } } }} />)
+    await screen.findByText('Fix login')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Security review: open' }))
+    expect(onSetDimensionFilter).toHaveBeenLastCalledWith(11, { resolutions: [], unassigned: false, stale: true }, "Security review: open removed")
+  })
+
+  it('does not touch the shared filter when a column is hidden', async () => {
+    const onSetDimensionFilter = vi.fn()
+    const onToggleResolution = vi.fn()
+    render(<DimensionMatrixView board={makeBoard()} isAdmin={false} now={NOW} onOpenCard={vi.fn()} onBackToCards={vi.fn()} onToggleResolution={onToggleResolution} onSetDimensionFilter={onSetDimensionFilter}
+      filters={{ ...filters, dimension: { 11: { resolutions: ['open'], unassigned: false, stale: false } } }} />)
+    await screen.findByText('Fix login')
+    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12'))
+    expect(onSetDimensionFilter).not.toHaveBeenCalled()
+    expect(onToggleResolution).not.toHaveBeenCalled()
+    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
+    expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('sort was removed')
+  })
+
+  it('disables a field\'s counts when its Filter-panel entry has other options, and says why', async () => {
+    const onToggleResolution = vi.fn()
+    render(<DimensionMatrixView board={makeBoard()} isAdmin={false} now={NOW} onOpenCard={vi.fn()} onBackToCards={vi.fn()} onToggleResolution={onToggleResolution} onSetDimensionFilter={vi.fn()}
+      filters={filters} lockedDimensionIds={[11]} />)
+    await screen.findByText('Fix login')
+    const header = screen.getByTestId('matrix-header-11')
+    const open = within(header).getByRole('button', { name: '1 open' })
+    expect(open).toHaveAttribute('aria-disabled', 'true')
+    expect(open).toHaveAccessibleDescription('Set in Filters with other options')
+    fireEvent.click(open)
+    expect(onToggleResolution).not.toHaveBeenCalled()
+    // Only the locked field says so.
+    expect(screen.getAllByText('Set in Filters with other options')).toHaveLength(1)
+    expect(within(screen.getByTestId('matrix-header-12')).getAllByRole('button').some((b) => b.hasAttribute('aria-describedby'))).toBe(false)
+  })
+
+  it('marks the scope toggle with ActiveMark that follows aria-pressed', async () => {
+    localStorage.clear()
+    renderMatrix()
+    const toggle = screen.getByTestId('matrix-outstanding-toggle')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(within(toggle).getByTestId('active-mark')).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(within(toggle).queryByTestId('active-mark')).toBeNull()
+    await screen.findByText('Fix login')
+  })
+
+  it('remembers sort, group and hidden dimensions per board, and Reset view restores them', async () => {
+    localStorage.setItem('board:1:matrix-view', JSON.stringify({ sort: { kind: 'attention' }, group: 'none', shownIds: [12], outstanding: false }))
+    renderMatrix()
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('dims=12&sort=attention&group=none&page_size=50')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset matrix view to defaults (sort, group and dimensions)' }))
+    await waitFor(() => expect(qs()).toBe('group=column&page_size=50'))
+    expect(screen.queryByRole('button', { name: 'Reset matrix view to defaults (sort, group and dimensions)' })).not.toBeInTheDocument()
+  })
+
+  it('falls back to defaults for an unreadable remembered view', async () => {
+    localStorage.setItem('board:1:matrix-view', '{"sort":{"kind":"bogus"},"group":"x","shownIds":["a"]}')
+    expect(loadMatrixView(1)).toEqual({ sort: BOARD_ORDER, group: 'column', shownIds: null, outstanding: true })
+    localStorage.setItem('board:1:matrix-view', 'not json')
+    expect(loadMatrixView(1)).toEqual(DEFAULT_MATRIX_VIEW)
   })
 })

@@ -228,17 +228,7 @@ export function buildFilterChips(
     // #2653 — a dimension entry: one chip for its states (Resolution words, then
     // exact choices), one for Unassigned, one for Stale, each dismissed alone.
     if (v.kind === "choice" && isDimensionFilterActive(v)) {
-      const parts = dimensionFilterParts(v);
-      const set = (next: typeof v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: next } });
-      if (parts.states.length > 0) {
-        chips.push({ key: `cf:${def.id}`, label: `${def.name}: ${parts.states.join(", ")}`, onDismiss: () => set({ ...v, values: [], resolutions: undefined }) });
-      }
-      if (parts.unassigned) {
-        chips.push({ key: `cf:${def.id}:unassigned`, label: `${def.name}: unassigned`, onDismiss: () => set({ ...v, unassigned: undefined }) });
-      }
-      if (parts.stale) {
-        chips.push({ key: `cf:${def.id}:stale`, label: `${def.name}: stale`, onDismiss: () => set({ ...v, stale: undefined }) });
-      }
+      chips.push(...dimensionFilterChips(def, v, (next) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: next } })));
       continue;
     }
     // #1850 — the one formatter the panel row and the toolbar summary read too.
@@ -250,6 +240,32 @@ export function buildFilterChips(
     });
   }
 
+  return chips;
+}
+
+type DimensionChoiceEntry = Extract<FilterState["customFields"][number], { kind: "choice" }>;
+
+/**
+ * #2653 — a dimension entry's chips: one for its states (Resolution words, then exact choices), one for Unassigned,
+ * one for Stale, each dismissed alone through `set`. The FilterBar row and the matrix toolbar (#2746) both build them
+ * here, so a chip dismisses the same part wherever it shows.
+ */
+export function dimensionFilterChips(
+  def: { id: number; name: string },
+  v: DimensionChoiceEntry,
+  set: (next: DimensionChoiceEntry) => void,
+): FilterChipItem[] {
+  const parts = dimensionFilterParts(v);
+  const chips: FilterChipItem[] = [];
+  if (parts.states.length > 0) {
+    chips.push({ key: `cf:${def.id}`, label: `${def.name}: ${parts.states.join(", ")}`, onDismiss: () => set({ ...v, values: [], resolutions: undefined }) });
+  }
+  if (parts.unassigned) {
+    chips.push({ key: `cf:${def.id}:unassigned`, label: `${def.name}: unassigned`, onDismiss: () => set({ ...v, unassigned: undefined }) });
+  }
+  if (parts.stale) {
+    chips.push({ key: `cf:${def.id}:stale`, label: `${def.name}: stale`, onDismiss: () => set({ ...v, stale: undefined }) });
+  }
   return chips;
 }
 

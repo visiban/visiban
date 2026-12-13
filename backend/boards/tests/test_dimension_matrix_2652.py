@@ -167,7 +167,12 @@ class DimensionMatrixShapeTests(_Base):
         self.assertIsNone(rows[ready.pk]["dimensions"][str(self.fit.pk)]["blocks_column_id"])
         groups = {g["key"]: g for g in resp.data["groups"]}
         self.assertEqual(groups[self.todo.pk], {"key": self.todo.pk, "total": 3, "not_ready": 1,
+                                                "not_ready_field_ids": [self.fit.pk],
                                                 "next_column_id": self.demo.pk})
+        # #2746: a group with nothing not ready names no dimension; hiding the dimension drops the name.
+        self.assertEqual(groups[self.demo.pk]["not_ready_field_ids"], [])
+        hidden = {g["key"]: g for g in self.get(group="column", dims=self.sec.pk).data["groups"]}
+        self.assertEqual(hidden[self.todo.pk]["not_ready_field_ids"], [])
         self.assertEqual(groups[self.done.pk]["next_column_id"], None)
         lanes = {g["key"]: g for g in self.get(group="lane").data["groups"]}
         self.assertEqual(lanes[self.lane_b.pk]["not_applicable_field_ids"], [self.fit.pk])
@@ -229,6 +234,25 @@ class DimensionMatrixFilterTests(_Base):
         )
         self.assertEqual(sorted(self.ids(self.get(stale=self.sec.pk))), sorted([owned.pk, free_old.pk]))
         self.assertEqual(self.ids(self.get(stale=self.sec.pk, unassigned=self.sec.pk)), [free_old.pk])
+
+    def test_outstanding_keeps_cards_with_a_shown_dimension_open_or_not_set(self):
+        # #2746: "cards with an outstanding check" is judged on the SHOWN dimensions only.
+        ready = self.card("Ready", sec=("Approved", None), fit=("Yes", None))
+        open_fit = self.card("Open fit", sec=("Approved", None), fit=("No", None))
+        unset = self.card("Unset")
+        resp = self.get(outstanding="true")
+        self.assertEqual(sorted(self.ids(resp)), sorted([open_fit.pk, unset.pk]))
+        self.assertEqual(resp.data["total"], 2)
+        self.assertEqual(resp.data["counts"][str(self.sec.pk)], {"open": 0, "done": 1, "na": 0, "unset": 1})
+        # Hiding the failing dimension (dims) removes its card from the outstanding set.
+        self.assertEqual(self.ids(self.get(outstanding="1", dims=self.sec.pk)), [unset.pk])
+        self.assertNotIn(ready.pk, self.ids(self.get(outstanding="true")))
+        self.assertEqual(self.get(outstanding="false").data["total"], 3)
+
+    def test_outstanding_rejects_other_values(self):
+        resp = self.get(outstanding="maybe")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
 
     def test_board_filters(self):
         a = self.card("Alpha", column=self.demo)

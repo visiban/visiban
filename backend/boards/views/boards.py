@@ -1611,6 +1611,10 @@ class BoardViewSet(
                 description="Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's staleness threshold.",
             ),
             OpenApiParameter(
+                "outstanding", OpenApiTypes.BOOL, OpenApiParameter.QUERY, required=False,
+                description='`true` keeps cards with at least one SHOWN dimension (`dims`) open or not set: the cards with an outstanding check (#2746). Default `false`. `counts` and `total` cover the narrowed set.',
+            ),
+            OpenApiParameter(
                 "column", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
                 description='Comma list of column ids.',
             ),

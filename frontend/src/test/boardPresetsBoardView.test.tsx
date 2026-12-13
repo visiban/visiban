@@ -86,7 +86,17 @@ vi.mock('../api/boards', () => ({
 }))
 vi.mock('../api/cards', () => ({ createCard: vi.fn(), updateCard: vi.fn() }))
 vi.mock('../components/Board/DimensionMatrixView', () => ({
-  default: ({ ignoredFilters = [] }: { ignoredFilters?: string[] }) => <p data-testid="matrix-ignored">{ignoredFilters.join(',')}</p>,
+  default: ({ ignoredFilters = [], onSetDimensionFilter, onClearFilters }: {
+    ignoredFilters?: string[]
+    onSetDimensionFilter?: (id: number, next: { resolutions: string[]; unassigned: boolean; stale: boolean }, msg?: string) => void
+    onClearFilters?: (n: number) => void
+  }) => (
+    <div>
+      <p data-testid="matrix-ignored">{ignoredFilters.join(',')}</p>
+      <button type="button" onClick={() => onSetDimensionFilter?.(7, { resolutions: [], unassigned: false, stale: false }, 'Security review: open removed')}>mock chip remove</button>
+      <button type="button" onClick={() => onClearFilters?.(2)}>mock clear filters</button>
+    </div>
+  ),
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
@@ -1098,6 +1108,16 @@ describe('Due date Custom range in the board view (#2742, #2697)', () => {
   it('the matrix names Match any among the ignored filters only while 2+ filters are joined by Or (#1309)', () => {
     renderBoard(makeBoard(), '?layout=matrix&f_assignees=1&f_labels=2&f_join=or')
     expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('match any')
+  })
+
+  it('a matrix chip removal and the matrix Clear filters raise the Filter bar\'s one Undo toast (#2746, #2696)', async () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_assignees=1')
+    fireEvent.click(screen.getByRole('button', { name: 'mock chip remove' }))
+    expect(await screen.findByText('Security review: open removed')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'mock clear filters' }))
+    expect(await screen.findByText('2 filters cleared')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 
   it('the matrix says nothing about Match any for one filter or for And (#1309)', () => {
