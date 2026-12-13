@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { REDESIGN_BOARD, REDESIGN_MOVEMENTS, REDESIGN_NOW } from './fixtures/redesign-board'
 
@@ -22,7 +22,7 @@ const SHOT_SKIP_REASON =
   'screenshot baselines are Linux/Chromium images generated in the CI Playwright image; other platforms render fonts differently (frontend/CLAUDE.md § Board presets)'
 
 /** `toHaveScreenshot` that skips, with a reason, off Linux. Assertions before it still run. */
-async function expectShot(page: Page, name: string, options: { animations?: 'disabled' | 'allow'; maxDiffPixels?: number; fullPage?: boolean } = {}) {
+async function expectShot(page: Page | Locator, name: string, options: { animations?: 'disabled' | 'allow'; maxDiffPixels?: number; fullPage?: boolean } = {}) {
   test.skip(process.platform !== 'linux', SHOT_SKIP_REASON)
   await expect(page).toHaveScreenshot(name, options)
 }
@@ -257,10 +257,10 @@ test.describe('board redesign baseline', () => {
 
   // Board states (#2394): loading, filter matches nothing, offline, load error and view only. The
   // empty state is `board-state-empty.png` above. Each is held in place by a request or socket that
-  // never answers, or by a fixed URL param, so the frame is stable. components.png and
-  // stages-settings.png are not captured here because they are a component sheet and a settings panel,
-  // not board states. The Stage settings visual match to stages-settings.png stays open under #2278;
-  // components.png has no capture yet.
+  // never answers, or by a fixed URL param, so the frame is stable. components.png is not captured
+  // here because it is a component sheet, not a board state. The Stage settings panel is pinned
+  // below (#2278): dark against stages-settings.png; light checked against light tokens, with no
+  // light reference (owner-accepted 2026-12-13, `Stages.dc.html` has no light variant).
   // Known remaining divergence from the reference (#2450, #2389 landed): the offline banner stays amber
   // while reconnecting on purpose (#2342, danger only once failed), and the Filter panel's second active
   // filter is Overdue, not the reference's APAC lane rule. Column names truncate on one line with the
@@ -329,6 +329,38 @@ test.describe('board redesign baseline', () => {
       await page.evaluate(() => document.fonts.ready)
       await expectShot(page, 'board-state-view-only.png', SHOT)
     })
+  })
+
+  // Stage settings (#2278): the Edit Column dialog's Stage tab, opened from the column menu.
+  test.describe('desktop 1440 stage settings', () => {
+    test.use({ viewport: { width: 1440, height: 900 } })
+
+    for (const theme of ['dark', 'light'] as const) {
+      test(`stage settings ${theme}`, async ({ page }) => {
+        await openBoard(page, theme)
+        // The panel's "N cards will move" summary reads per-sub-column counts; none to report here.
+        await page.route(`**/api/v1/boards/${REDESIGN_BOARD.id}/columns/*/stage-card-counts/`, (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sub_columns: [] }) }),
+        )
+        // The kebab is revealed on hover and the column name overlaps it at this width, so open it by keyboard.
+        const kebab = page.getByRole('button', { name: 'Actions for column "Discovery"' })
+        await kebab.focus()
+        await page.keyboard.press('Enter')
+        await page.getByRole('menuitem', { name: 'Stage settings…' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Edit Column' })
+        await expect(dialog).toBeVisible()
+        await expect(dialog.getByText(/sub-column/i).first()).toBeVisible()
+        await page.mouse.move(0, 0)
+        // The header tooltip the kebab's hover left open must not sit behind the dialog.
+        await expect(page.getByTestId('column-header-tooltip')).toBeHidden()
+        await page.evaluate(() => document.fonts.ready)
+        // The dialog body scrolls (max-h 640px): pin the top, then the bottom (tracks and swimlane exceptions).
+        await expectShot(dialog, `stage-settings-${theme}.png`, SHOT)
+        await dialog.getByRole('region', { name: 'Stage settings' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+        await expectShot(dialog, `stage-settings-${theme}-tracks.png`, SHOT)
+      })
+    }
   })
 
   test.describe('phone 390', () => {
