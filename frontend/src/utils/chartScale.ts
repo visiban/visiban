@@ -32,7 +32,7 @@ export const neutralTint = (alpha: number) => `rgb(var(--border-strong) / ${alph
 export const warningTint = (alpha: number) => `rgb(var(--warning) / ${alpha})`;
 
 /** Second encodings for overlapping lines, so they read without color. */
-export const LINE_DASH = { dashed: "6 4", dotted: "1.5 3.5" } as const;
+export const LINE_DASH = { dashed: "6 4", dotted: "1.5 3.5", dashDot: "10 3 2 3" } as const;
 
 export type Scale = (value: number) => number;
 

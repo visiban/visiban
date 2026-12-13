@@ -11,10 +11,21 @@ import type { SeriesPanel } from "./parseExtensionPanels";
  * The payload supplies text and numbers only: no color, class or link.
  */
 
-const DASHES: (string | undefined)[] = [undefined, LINE_DASH.dashed, LINE_DASH.dotted, "10 3 2 3"];
+const DASHES: (string | undefined)[] = [undefined, LINE_DASH.dashed, LINE_DASH.dotted, LINE_DASH.dashDot];
 const SHAPES = ["circle", "square", "diamond", "triangle"] as const;
 const LABEL_MARGIN = 96;
 const R = 4;
+/** Past this many points a mark on every point hides the dash pattern, so only the last point carries one. */
+const MARKS_ON_EVERY_POINT = 12;
+
+/** A tick as short text: rounded to kill float noise (0.30000000000000004), grouped as 12k past 9999. The table keeps the exact number. */
+function tickText(t: number): string {
+  const a = Math.abs(t);
+  if (a >= 1e9) return `${+(t / 1e9).toFixed(1)}B`;
+  if (a >= 1e6) return `${+(t / 1e6).toFixed(1)}M`;
+  if (a >= 1e4) return `${+(t / 1e3).toFixed(1)}k`;
+  return String(+t.toFixed(6));
+}
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -44,6 +55,10 @@ function segments(values: (number | null)[]): number[][] {
   });
   if (run.length) out.push(run);
   return out;
+}
+
+function lastIndex(values: (number | null)[]): number {
+  return values.reduce<number>((acc, v, i) => (v === null ? acc : i), -1);
 }
 
 /** Ticks across a domain that may dip below zero: zero-based steps each side of 0. */
@@ -99,7 +114,7 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
             }}
             yTicks={({ y0, y1 }) => {
               const y = linearScale([lo, hi], [y1, y0]);
-              return ticks.map((t) => ({ at: y(t), label: String(t) }));
+              return ticks.map((t) => ({ at: y(t), label: tickText(t) }));
             }}
             marks={(g) => {
               const x = xScale(g.x0, g.x1);
@@ -127,20 +142,20 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
                         ) : null,
                       )}
                       {s.values.map((v, i) =>
-                        v === null ? null : <Mark key={i} shape={SHAPES[si]} x={x(i)} y={y(v)} />,
+                        v === null || (labels.length > MARKS_ON_EVERY_POINT && i !== lastIndex(s.values)) ? null : <Mark key={i} shape={SHAPES[si]} x={x(i)} y={y(v)} />,
                       )}
                     </g>
                   ))}
                   {present.map((si, k) => (
                     <text key={si} x={g.x1 + 8} y={spread[k]} dy="0.32em" className="fill-fg-secondary text-xs">
-                      {clip(series[si].label, 13)}
+                      {clip(series[si].label, 12)}
                     </text>
                   ))}
                 </>
               );
             }}
           />
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary" aria-label={`${panel.title} legend`}>
+          <ul role="list" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary" aria-label={`${panel.title} legend`}>
             {series.map((s, si) => (
               <li key={si} className="flex items-center gap-1.5 break-words min-w-0">
                 <svg width={28} height={12} aria-hidden="true" className="shrink-0">
