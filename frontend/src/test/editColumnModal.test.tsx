@@ -184,9 +184,9 @@ describe('EditColumnModal', () => {
   it('has a WIP limit help link on Settings and an entry-criteria one on Policy (#2592)', async () => {
     const user = userEvent.setup()
     render(<ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={onUpdated} onClose={onClose} />)
-    await user.click(screen.getByRole('tab', { name: 'Limits & aging' }))
+    await user.click(screen.getByRole('tab', { name: /^Limits & aging/ }))
     expect(screen.getByRole('link', { name: 'Learn more about WIP limits, opens docs' })).toHaveAttribute('href', expect.stringContaining('/features/board/#hard-wip-enforcement'))
-    await user.click(screen.getByRole('tab', { name: 'Entering this column' }))
+    await user.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     expect(screen.getByRole('link', { name: /Learn more about entry criteria, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/column-policies/#column-policies'))
     expect(screen.queryByRole('link', { name: /WIP limits/ })).toBeNull()
   })
@@ -197,7 +197,7 @@ describe('EditColumnModal', () => {
       <ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={onUpdated} onClose={onClose} initialSection="entering" />
     )
     expect(screen.getByText(/set for every column together in Board settings › Rules/)).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'General' }))
+    await user.click(screen.getByRole('tab', { name: /^General/ }))
     expect(screen.queryByText(/set for every column together in Board settings › Rules/)).toBeNull()
   })
 })

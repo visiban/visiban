@@ -382,7 +382,7 @@ describe('ColumnHeader — split stage (#2278)', () => {
     expect(await screen.findByRole('menuitem', { name: 'Column settings…' })).toBeInTheDocument()
     expect(screen.queryByText('Stage settings…')).not.toBeInTheDocument()
     await user.click(screen.getByRole('menuitem', { name: 'Column settings…' }))
-    expect(screen.getByRole('tab', { name: 'Stage' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^Stage/ })).toBeInTheDocument()
   })
 
   it('opens the Stage section from Column settings… (#2278, #3115)', async () => {
@@ -394,7 +394,7 @@ describe('ColumnHeader — split stage (#2278)', () => {
     await user.click(trigger)
     await user.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
     expect(screen.queryByTestId('stage-settings-panel')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Stage' }))
+    await user.click(screen.getByRole('tab', { name: /^Stage/ }))
     expect(await screen.findByTestId('stage-settings-panel')).toBeInTheDocument()
   })
 
@@ -494,7 +494,7 @@ describe('ColumnHeader entry requirements menu item (#1923)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
     expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Entering this column' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit in Board settings › Rules' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledWith(column.id)
@@ -506,7 +506,7 @@ describe('ColumnHeader entry requirements menu item (#1923)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
     expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Column settings…' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Entering this column' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     expect(screen.queryByRole('button', { name: 'Edit in Board settings › Rules' })).toBeNull()
   })
 })

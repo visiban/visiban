@@ -28,6 +28,7 @@ type StateName =
   | 'filter bar expanded'
   | 'settings page'
   | 'member management modal'
+  | 'column settings'
   | 'board settings, search empty'
   | 'board settings, search with results'
   | 'board settings, search with no results'
@@ -228,6 +229,28 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
   }
 
   // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
+  // #3115: Column settings, every section, light and dark, with a WIP limit and guidance set so their rows render.
+  for (const theme of ['light', 'dark'] as const) {
+    test(`column settings, ${theme}`, async ({ page }) => {
+      const policy = { v: 1, entry: ['Has an owner'], done: ['Reviewed'], mode: 'advisory' }
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        columns: BOARD_FULL.columns.map((c, i) => (i === 0 ? { ...c, policy, wip_limit: 4 } : c)),
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      await page.getByText(BOARD_FULL.columns[0].name).first().dblclick()
+      const dialog = page.getByRole('dialog', { name: 'Column settings' })
+      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']) {
+        await dialog.getByRole('tab', { name }).click()
+        await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
+        await scan(page, 'column settings')
+      }
+    })
+  }
+
   test('board view with a collapsed column', async ({ page }) => {
     await openBoard(page)
     await page.getByRole('button', { name: /^Collapse column / }).first().click({ force: true })

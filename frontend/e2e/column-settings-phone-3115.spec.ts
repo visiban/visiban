@@ -48,8 +48,8 @@ for (const width of [390, 320]) {
       // The section list comes first, every entry with its current value.
       const tabs = dialog.getByRole('tab')
       await expect(tabs).toHaveCount(SECTIONS.length)
-      for (const [i, name] of SECTIONS.entries()) await expect(tabs.nth(i)).toHaveAccessibleName(name)
-      await expect(tabs.nth(1)).toHaveAccessibleDescription(/WIP 4/)
+      for (const [i, name] of SECTIONS.entries()) await expect(tabs.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`))
+      await expect(tabs.nth(1)).toHaveAccessibleName(/WIP 4/)
       expect(await smallControls(page)).toEqual([])
 
       for (const name of SECTIONS) {
@@ -81,6 +81,40 @@ for (const width of [390, 320]) {
         await dialog.getByRole('tab', { name }).click()
         await expect(dialog.getByRole('button', { name: /delete/i })).toHaveCount(0)
         await dialog.getByRole('button', { name: 'Sections' }).click()
+      }
+    })
+  })
+}
+
+// Desktop and tablet (#3115, AC10): the two-pane dialog stays inside the viewport and no section scrolls sideways.
+for (const width of [1440, 1280, 768]) {
+  test.describe(`Column settings dialog at ${width}px (#3115)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('fits the viewport on every section with no sideways overflow', async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, BOARD)
+      await page.goto(`/boards/${BOARD.id}`)
+      await page.getByText(COLUMN_TODO.name).first().dblclick()
+      const dialog = page.getByRole('dialog', { name: 'Column settings' })
+      await expect(dialog).toBeVisible()
+      for (const name of SECTIONS) {
+        await dialog.getByRole('tab', { name }).click()
+        await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
+        // Polled: the dialog scales in, so an early box is smaller and offset.
+        await expect.poll(async () => {
+          const box = (await dialog.boundingBox())!
+          return box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 0.5 && box.y + box.height <= 800.5
+        }, { message: `${name}: dialog inside the viewport` }).toBe(true)
+        const overflow = await dialog.evaluate((el) => {
+          const right = el.getBoundingClientRect().right
+          return Array.from(el.querySelectorAll<HTMLElement>('*'))
+            .filter((n) => !n.closest('.sr-only') && n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().right > right + 0.5)
+            .map((n) => `${n.tagName} "${(n.textContent || n.getAttribute('aria-label') || '').trim().slice(0, 30)}"`)
+        })
+        expect(overflow, `${name}: past the dialog's right edge`).toEqual([])
+        const sideways = await dialog.getByRole('tabpanel', { name }).evaluate((el) => el.scrollWidth - el.clientWidth)
+        expect(sideways, `${name}: the section scrolls sideways`).toBeLessThanOrEqual(0)
       }
     })
   })

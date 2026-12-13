@@ -269,6 +269,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
       if (stageDirty) {
         // Stage still holds unsaved edits and closing would drop them (the header closes the dialog on onUpdated):
         // hold the saved column like a stage save, re-base the draft on it, and stay open.
+        // This PATCH never writes Stage, so a different Stage in the response is another admin's: say so, since the
+        // board update that would have raised the warning now matches the held column.
+        if (stageSignature(updated) !== stageSignature(pendingStage ?? column)) setStageConflict(true);
         setPendingStage((prev) => ({ ...updated, remapped: prev?.remapped ?? [] }));
         rebase(updated);
         setFieldsSaved(true);
@@ -326,9 +329,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               id={`${uid}-tab-${s.id}`}
               data-testid={`column-settings-tab-${s.id}`}
               aria-selected={selected}
-              // Named by the section label alone; its value and "Edited" are the description, so the name stays stable.
-              aria-labelledby={`${uid}-label-${s.id}`}
-              aria-describedby={`${uid}-value-${s.id}${edited(s.id) ? ` ${uid}-edited-${s.id}` : ""}`}
+              // Named by all its visible text, in reading order (WCAG 2.5.3 label in name, axe): section label,
+              // "Edited", current value.
+              aria-labelledby={`${uid}-label-${s.id}${edited(s.id) ? ` ${uid}-edited-${s.id}` : ""} ${uid}-value-${s.id}`}
               aria-controls={isPhone ? undefined : `${uid}-panel`}
               tabIndex={(isPhone ? s.id === SECTIONS[0].id : section === s.id) ? 0 : -1}
               onClick={() => choose(s.id)}
@@ -338,11 +341,12 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               className={`group w-full text-left rounded px-3 py-2 max-sm:min-h-11 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${selected ? "bg-surface-active text-fg" : "text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
             >
               <span className="flex items-center gap-2">
-                <span id={`${uid}-label-${s.id}`} className="text-sm font-medium flex-1 min-w-0 truncate">{s.label}</span>
+                <span id={`${uid}-label-${s.id}`} className="text-sm font-medium flex-1 min-w-0 truncate">{s.label}</span>{" "}
                 {/* Text, not a color-only dot (#3115 AC). */}
-                {edited(s.id) && <span id={`${uid}-edited-${s.id}`} data-testid={`column-settings-edited-${s.id}`} className="shrink-0 rounded px-1 bg-surface text-xs font-medium text-warning-on-tint">Edited</span>}
+                {edited(s.id) && <span id={`${uid}-edited-${s.id}`} data-testid={`column-settings-edited-${s.id}`} className="shrink-0 rounded px-1 bg-surface text-xs font-medium text-warning-on-tint">Edited</span>}{" "}
                 {isPhone && <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary">›</span>}
               </span>
+              {/* The spaces keep the visible text's words apart, as the accessible name has them (axe). */}{" "}
               <span id={`${uid}-value-${s.id}`} className={`block text-xs truncate ${selected ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`} data-testid={`column-settings-value-${s.id}`}>{railValue[s.id]}</span>
             </button>
           );

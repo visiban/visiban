@@ -39,7 +39,7 @@ Use the Up and Down arrow keys to move through the sidebar and Enter to open a s
 | Uses | Board default, Custom, Never, or Done |
 | Stale now | How many cards in the column are stale with the values on screen, before you save. "was N" shows the saved count when it differs. |
 
-A done column has a locked row: cards there are never flagged stale on the board. A new column starts on the board default.
+A done column has a locked row. It keeps the board default, but its cards show no Stale badge on the board and are left out of the stale digest, board health and Needs attention. (The API's `is_stale` still follows the board default there.) A new column starts on the board default.
 
 - **Save thresholds** saves the board default and the edited columns together. **Discard** drops unsaved edits. Edits also stay while you move between settings sections; closing Board settings with edits asks first (below).
 - **Live hints.** Under the Board default and each edited days field (here and in Column settings) a line reads back what it will do: "Uses board default (7 days).", "Stale after 14 days. Board default is 7 days.", and at the 36500-day cap "Stale after 36500 days. If you mean never, use Never goes stale." An invalid value shows its error instead. Spaces around a number and a pasted unit ("14 days", "14d") are trimmed when you leave the field; words like "two weeks" stay an error.

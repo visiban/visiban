@@ -56,12 +56,12 @@ describe('EditColumnModal Stage tab (#2278)', () => {
   it('keeps Stage drafts across tab switches and warns about other tabs (G2)', () => {
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^General/ }))
     expect(screen.queryByRole('button', { name: 'Save stage' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
   })
 
@@ -84,7 +84,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     const onUpdated = vi.fn(); const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     screen.getByRole('button', { name: 'Save stage' }).focus()
     // Focus as of the DOM change that first shows the notice (#2609): the remount has just destroyed the
@@ -97,13 +97,13 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     expect(await screen.findByText(SAVED_NOTE)).toBeInTheDocument()
     observer.disconnect()
-    expect(focusedWithNotice).toBe(screen.getByRole('tab', { name: 'Stage' }))
+    expect(focusedWithNotice).toBe(screen.getByRole('tab', { name: /^Stage/ }))
     expect(onClose).not.toHaveBeenCalled()
     expect(onUpdated).not.toHaveBeenCalled()
-    expect(screen.getByRole('tab', { name: 'Stage' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: /^Stage/ })).toHaveFocus()
     // The panel reseeds from the saved stage, so a second save sends its rows.
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^General/ }))
     expect(screen.getByLabelText('Name *')).toHaveValue('Discovery 2')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
@@ -117,7 +117,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     const onUpdated = vi.fn(); const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save stage' }))
     await screen.findByText('Stage saved. Your other changes are not saved yet.')
     // A second Save stage while still dirty accumulates the remap.
@@ -159,7 +159,7 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
     const onUpdated = vi.fn(); const onClose = vi.fn()
     renderModal({ swimlanes: lanes, customFieldDefinitions: defs, onUpdated, onClose })
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Discovery 2' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
     fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(updateColumn).toHaveBeenCalledTimes(1))
@@ -177,6 +177,33 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('footer Save clears the changed-elsewhere banner for edits it just saved (#3115)', async () => {
+    vi.mocked(updateColumn).mockClear().mockResolvedValue({ ...column, name: 'Mine', version: 8 } as Column)
+    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    rerender(<ColumnSettingsDialog boardId={9} column={{ ...column, name: 'Theirs' }} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
+    expect(screen.getByTestId('column-settings-conflict')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saved.'))
+    expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
+  })
+
+  it.each([['seen before the footer Save', true], ['first seen in the Save response', false]])('a Stage change from elsewhere, %s, still warns after the footer Save (#3115)', async (_, broadcastFirst) => {
+    const theirs = [{ id: 11, uid: 's11', position: 0, name: 'Triage' }, { id: 12, uid: 's12', position: 1, name: 'Ready' }]
+    vi.mocked(updateColumn).mockClear().mockResolvedValue({ ...column, name: 'Mine', sub_columns: theirs, version: 8 } as Column)
+    const { rerender } = renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
+    fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
+    if (broadcastFirst) rerender(<ColumnSettingsDialog boardId={9} column={{ ...column, sub_columns: theirs } as Column} onUpdated={vi.fn()} onClose={vi.fn()} swimlanes={lanes} customFieldDefinitions={defs} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('column-settings-status')).toHaveTextContent('Saved.'))
+    expect(screen.getByTestId('column-settings-conflict')).toHaveTextContent('Save stage would replace the other change to Stage.')
+    expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
+  })
+
   it('a change to Stage elsewhere re-seeds a clean Stage panel without moving focus (#3115)', () => {
     const { rerender } = renderModal({ initialSection: 'stage', swimlanes: lanes, customFieldDefinitions: defs })
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Doing')
@@ -184,7 +211,7 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
     rerender(<ColumnSettingsDialog boardId={9} column={changed} onUpdated={vi.fn()} onClose={vi.fn()} initialSection="stage" swimlanes={lanes} customFieldDefinitions={defs} />)
     expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Triage')
     expect(screen.queryByTestId('column-settings-conflict')).not.toBeInTheDocument()
-    expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: 'Stage' }))
+    expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: /^Stage/ }))
   })
 
   it('a change to Stage elsewhere keeps a dirty Stage panel and says so (#3115)', () => {
@@ -209,15 +236,15 @@ describe('EditColumnModal Stage tab: re-applied requirements honor field-set sco
 
     it('"Sections" hides the panel without unmounting it, so Stage edits survive, and focus follows the swap (#3115)', () => {
       renderModal({ swimlanes: lanes, customFieldDefinitions: defs })
-      const stageTab = screen.getByRole('tab', { name: 'Stage' })
+      const stageTab = screen.getByRole('tab', { name: /^Stage/ })
       fireEvent.click(stageTab)
       expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Stage' }))
       fireEvent.change(screen.getByLabelText('Sub-column 1 name'), { target: { value: 'Building' } })
       fireEvent.click(screen.getByRole('button', { name: 'Sections' }))
       expect(screen.getByTestId('stage-saves-alone').closest('[hidden]')).not.toBeNull()
-      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Stage' }))
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Stage/ }))
       expect(screen.getByTestId('column-settings-edited-stage')).toHaveTextContent('Edited')
-      fireEvent.click(screen.getByRole('tab', { name: 'Stage' }))
+      fireEvent.click(screen.getByRole('tab', { name: /^Stage/ }))
       expect(screen.getByLabelText('Sub-column 1 name')).toHaveValue('Building')
     })
   })

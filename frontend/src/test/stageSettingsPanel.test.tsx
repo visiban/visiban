@@ -157,8 +157,17 @@ describe('StageSettingsPanel (#2278)', () => {
     expect(screen.queryByTestId('stage-consequences')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column Ready' }))
     expect(screen.getByTestId('stage-consequences')).toHaveTextContent('2 cards will move from Ready back to Doing.')
+    // #3115: the button names the cards it moves, singular and plural.
+    expect(screen.getByRole('button', { name: 'Save stage · move 2 cards' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove all sub-columns' }))
     expect(screen.getByTestId('stage-consequences')).toHaveTextContent('1 card will move from Doing back to the plain Discovery column.')
+    expect(screen.getByRole('button', { name: 'Save stage · move 3 cards' })).toBeInTheDocument()
+  })
+
+  it('names one moved card in the singular on Save stage (#3115)', () => {
+    renderPanel({ cards: [{ column: 5, gates_passed: 1 }], column: { ...column, sub_columns: [...column.sub_columns!, { id: 13, uid: 's13', position: 2, name: 'Review' }] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sub-column Ready' }))
+    expect(screen.getByRole('button', { name: 'Save stage · move 1 card' })).toBeInTheDocument()
   })
 
   it('disables every input and marks the panel busy while saving (G2)', async () => {

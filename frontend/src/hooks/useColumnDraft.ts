@@ -106,7 +106,7 @@ export function columnDraftReducer(state: ColumnDraftState, action: ColumnDraftA
   const incoming = sectionsFromColumn(action.column);
   // A save this dialog made and is holding (the footer Save while Stage has unsaved edits, #3115): the saved column
   // is the new base and the new draft, with nothing left to merge and no conflict to report.
-  if (action.type === "rebase") return { ...state, base: incoming, draft: incoming };
+  if (action.type === "rebase") return { base: incoming, draft: incoming, conflict: false };
   const changed = DRAFT_SECTIONS.filter((s) => changedFields(s, incoming, state.base).length > 0);
   if (changed.length === 0) return state;
   const dirty = new Set(dirtySectionsOf(state));
