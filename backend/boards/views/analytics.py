@@ -1971,10 +1971,12 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # the bottleneck and every ``columns`` figure, computed before the cut, still agree), and says so
 # with ``sampled: true`` and ``days_total`` on ``cumulative_flow`` (#2873). It leaves the card
 # lists at least ``_OVERVIEW_LIST_RESERVE`` bytes, and takes the rest of the room.
-# What it still does NOT hold: a board whose COLUMNS alone pass 1 MiB (``columns`` of the
-# three aggregate sections, ~1 KB per column with its two-day cumulative flow). Nothing caps a
-# board's column count (#3023), and no field of a column can be dropped without removing a response field;
-# when the columns alone fill the budget, the lists are left as ``limit`` cut them, not emptied.
+# What it does NOT hold, by decision (#3023, an accepted limit): a board whose COLUMNS alone pass
+# 1 MiB (``columns`` of the three aggregate sections, ~1 KB per column with its two-day cumulative
+# flow). Nothing caps a board's column count, and no per-column entry is cut or summarized, since
+# either would remove response data under the API contract; when the columns alone fill the budget
+# the response passes 1 MiB and the lists are left as ``limit`` cut them, not emptied
+# (test_overview_column_overrun_3023.py pins this).
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
 # Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
