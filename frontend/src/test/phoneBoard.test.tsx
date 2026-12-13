@@ -38,7 +38,8 @@ vi.mock('../components/Board/ColumnSettingsDialog', async (importOriginal) => {
   return {
     default: (p: React.ComponentProps<typeof Real>) => p.readOnly ? <Real {...p} /> : (
       <div role="dialog" aria-label="Column settings"><span>{p.column.name}</span><span data-testid="col-tab">{p.initialSection ?? 'general'}</span>
-        <button onClick={() => p.onUpdated({ id: 8 } as Parameters<typeof p.onUpdated>[0])}>save-col</button><button onClick={p.onClose}>close-col</button></div>
+        <button onClick={() => p.onUpdated({ id: 8 } as Parameters<typeof p.onUpdated>[0])}>save-col</button><button onClick={p.onClose}>close-col</button>
+        {p.onOpenBoardRules && <button onClick={p.onOpenBoardRules}>rules-col</button>}</div>
     ),
   }
 })
@@ -302,6 +303,21 @@ describe('PhoneBoard editing controls (#2277)', () => {
     expect(del.className).toContain('min-h-11')
     await user.click(del)
     expect(cb.onRequestDeleteColumn).toHaveBeenCalledTimes(1)
+  })
+
+  it('Column settings links to Board settings › Rules for the column when the board offers it (#3115)', async () => {
+    const user = userEvent.setup()
+    const onOpenEntryRequirements = vi.fn()
+    setup({ ...edit(), onOpenEntryRequirements })
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    await user.click(screen.getByText('rules-col'))
+    expect(onOpenEntryRequirements).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+    setup(edit())
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    expect(screen.queryByText('rules-col')).not.toBeInTheDocument()
   })
 
   it('adds a column or swimlane, and focuses or exits a lane', async () => {

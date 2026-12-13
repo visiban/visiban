@@ -125,6 +125,8 @@ interface Props {
   onOpenCommitmentSetting?: () => void;
   /** #3056: admin only, opens Board settings > Rules & limits at the stale threshold. */
   onOpenStalenessSetting?: () => void;
+  /** Admins: opens Board settings › Rules on a column's entry requirements, linked from Column settings (#3115). */
+  onOpenEntryRequirements?: (columnId: number) => void;
   /** #3056: the column pill's "Show stale cards". */
   onShowStale?: () => void;
 }
@@ -220,7 +222,7 @@ export default function PhoneBoard({
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
-  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onShowStale,
+  showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
 }: Props) {
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -890,6 +892,7 @@ export default function PhoneBoard({
           customFieldDefinitions={customFieldDefinitions}
           cards={columnCards}
           initialSection={editTab === "general" ? undefined : editTab}
+          onOpenBoardRules={onOpenEntryRequirements ? () => onOpenEntryRequirements(column.id) : undefined}
           onUpdated={(updated) => { onColumnUpdated(updated); setEditTab(null); }}
           onClose={() => setEditTab(null)}
         />

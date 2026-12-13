@@ -5440,6 +5440,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
               entryUnmetByCard={entryUnmetByCard}
+              onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
               cards={board.cards}
