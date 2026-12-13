@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { domainTicks } from '../components/Board/SeriesPanelChart'
-import { axisTicks, linearScale, niceCeil, spreadLabels } from '../utils/chartScale'
+import { axisTicks, domainTicks, linearScale, niceCeil, spreadLabels } from '../utils/chartScale'
 
 describe('linearScale', () => {
   it('maps a domain onto a range, including a reversed one', () => {

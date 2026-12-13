@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChartFrame, ChartNullValue, ChartSwitch, ChartTable } from "../Common/Chart";
 import type { ChartTableColumn } from "../Common/Chart";
-import { CHART_HUE, LINE_DASH, axisTicks, linearScale, niceCeil, spreadLabels } from "../../utils/chartScale";
+import { CHART_HUE, LINE_DASH, domainTicks, linearScale, spreadLabels } from "../../utils/chartScale";
 import type { SeriesPanel } from "./parseExtensionPanels";
 
 /**
@@ -59,20 +59,6 @@ function segments(values: (number | null)[]): number[][] {
 
 function lastIndex(values: (number | null)[]): number {
   return values.reduce<number>((acc, v, i) => (v === null ? acc : i), -1);
-}
-
-/**
- * Ticks across a domain that may dip below zero. Mixed-sign data takes ONE step
- * from the larger side and uses it on both, so ticks stay evenly spaced
- * (a step per side piled three labels within 2px at -1..100).
- */
-export function domainTicks(lo: number, hi: number): number[] {
-  if (lo >= 0) return hi > 0 ? axisTicks(niceCeil(hi)) : [0];
-  const step = axisTicks(niceCeil(Math.max(-lo, hi)))[1];
-  if (!(step > 0)) return [0];
-  const below = Math.ceil(-lo / step - 1e-9);
-  const above = hi > 0 ? Math.ceil(hi / step - 1e-9) : 0;
-  return Array.from({ length: below + above + 1 }, (_, i) => +((i - below) * step).toFixed(10));
 }
 
 export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPanel; headingId: string }) {

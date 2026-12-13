@@ -138,7 +138,7 @@ describe('series panel (#1774)', () => {
     // Mark shape per series, read from the last mark of each (one per tag type here).
     const shapeOf = (el: Element) => (el.tagName === 'polygon' ? `polygon:${el.getAttribute('points')?.split(' ').length}` : el.tagName)
     const marks = [...img.querySelectorAll('circle, rect, polygon')]
-    const kinds = new Set(marks.map(shapeOf))
+    const kinds = new Set(marks.map((m) => shapeOf(m)))
     expect(kinds.size).toBeGreaterThanOrEqual(4)
   })
 
