@@ -191,6 +191,12 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
       expect(screen.queryByTestId('group-page-title')).not.toBeInTheDocument()
     })
 
+    it('a navigation-only group falls back to the overview on ?tab=history', async () => {
+      renderPage(setup({ navigation_only: true, member_count: 0, board_count: 0, subgroup_count: 0 } as Partial<Group>, admin), '/groups/1?tab=history')
+      await h2('Engineering')
+      expect(screen.queryByText(/Entries can't be edited/)).not.toBeInTheDocument()
+    })
+
     it('a non-admin gets no tabs, and ?tab=history shows the overview', async () => {
       renderPage(setup({}, member), '/groups/1?tab=history')
       await h2('Engineering')

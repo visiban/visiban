@@ -1367,9 +1367,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // `?tab=settings` deep link; the section is `?section=` (the layout's own `?tab=` would clash).
   // Access (#3034) is admin-only too, and absent on a navigation-only group.
   const tabParam = searchParams.get("tab");
-  // Admins also get History (#3032); a non-admin with any admin deep link gets the overview.
-  const view: GroupPageTab = isAdmin && (tabParam === "settings" || tabParam === "history") ? tabParam
-    : isAdmin && tabParam === "access" && group?.navigation_only !== true ? "access" : "overview";
+  // Admins also get History (#3032), which like Access is absent on a navigation-only group
+  // (its content is withheld). A non-admin with any admin deep link gets the overview.
+  const view: GroupPageTab = isAdmin && tabParam === "settings" ? "settings"
+    : isAdmin && (tabParam === "access" || tabParam === "history") && group?.navigation_only !== true ? tabParam : "overview";
   // The Access tab reads its own paged list (#3034); a change to the page's live member list
   // (a socket frame, a refetch) re-reads the pages already loaded.
   const accessMembers = useAccessMembers(groupId, view === "access");
