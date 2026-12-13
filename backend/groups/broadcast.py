@@ -449,12 +449,18 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
     channel, no viewer fields), one per group, within the same frame cap.
     Each such group's parent gets its own ``group.updated`` too (#3081): it
     lists that group among its subgroups with the same count, and its page
-    refetches them, and its History tab, on that frame.
+    refetches them, and its History tab, on that frame. So does the parent
+    of ``group_id`` itself, even when ``group_id`` has no subgroups: the
+    change is on ``group_id``'s own membership, so its own count, which that
+    parent lists, can change as well. A top-level ``group_id`` has no parent
+    and sends no such frame. That parent is listed first, so the cap never
+    drops it in favor of a deeper group.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
     from .serializers import direct_member_frame
 
     try:
+        own_parent_id = Group.objects.filter(pk=group_id).values_list("parent_id", flat=True).first()
         seen = {group_id}
         parent_of = {}
         frontier = [group_id]
@@ -469,12 +475,10 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
             seen.update(level)
             frontier = level
         seen.discard(group_id)
-        if not seen:
-            return
         memberships = list(
             GroupMembership.objects.filter(user_id=user_id, group_id__in=seen)
             .select_related("user", "group").order_by("group_id")[:INHERITED_ROW_FANOUT_MAX]
-        )
+        ) if seen else []
         frames = [(m.group_id, direct_member_frame(m)) for m in memberships]
         changed = sorted({gid for gid, _ in frames})
         # Each changed group's parent lists it among its subgroups with the
@@ -482,8 +486,13 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
         # group.updated. A parent already in ``changed`` gets that frame
         # anyway; the cap bounds the rest like the frames above.
         parents = sorted({parent_of[gid] for gid in changed} - set(changed))
+        # ``group_id``'s own parent lists ``group_id`` with its own count,
+        # which this membership change can alter (#3081). It is an ancestor,
+        # so never in ``changed`` or ``parents`` (both lie at or below
+        # ``group_id``): no channel gets two frames. First, so the cap keeps it.
+        head = [own_parent_id] if own_parent_id is not None else []
         group_frames = _descendant_group_frames(
-            changed + parents[: max(0, INHERITED_ROW_FANOUT_MAX - len(changed))]
+            (head + changed + parents)[:INHERITED_ROW_FANOUT_MAX]
         )
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
         logger.warning(
