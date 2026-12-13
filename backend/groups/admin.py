@@ -192,5 +192,7 @@ class GroupAdmin(admin.ModelAdmin):
             )
             for uid in uids:
                 group_broadcast.broadcast_member_inherited_rows(gid, uid, actor_id=aid)
+                # Their direct rows below carry inherited_role (#3034).
+                group_broadcast.broadcast_member_descendant_direct_rows(gid, uid, actor_id=aid)
 
         transaction.on_commit(_send)

@@ -45,7 +45,7 @@ from .models import (
     group_access_resolver, group_admin_resolver, group_role_resolver,
 )
 from .serializers import (
-    GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer,
+    GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer, direct_member_frame,
     HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
@@ -571,11 +571,15 @@ _GROUPS_STARRED_PARAMETER = OpenApiParameter(
 
 # list is the inherited ModelViewSet action, so its schema is set here.
 
-def _group_member_row(m, *, inherited_from, include_all_content):
+def _group_member_row(m, *, source, include_all_content, inherited_role=None):
     """One row of ``GroupViewSet.members`` / ``members_paged`` (#1780).
 
     Shared so the bare list and its paged sibling can never disagree on a
-    row's shape. ``inherited_from`` is None for a direct membership.
+    row's shape. ``source`` is ``(group_id, group_name)`` of the granting
+    ancestor for an inherited row and None for a direct membership;
+    ``inherited_role`` is, on a direct row, the role of the user's nearest
+    ancestor membership (#3034), from which the client tells "raised here"
+    from "lowered here".
 
     Effective-access signal for the Members panel (#2075): all-content access
     resolves to full access ahead of any membership, so a stored role on such
@@ -588,14 +592,15 @@ def _group_member_row(m, *, inherited_from, include_all_content):
     """
     from accounts.serializers import BoardUserSerializer
 
-    direct = inherited_from is None
+    from .serializers import member_row_source_fields
+
+    direct = source is None
     row = {
         "id": m.id if direct else None,
         "user": BoardUserSerializer(m.user).data,
         "role": m.role,
         "joined_at": m.joined_at,
-        "is_inherited": not direct,
-        "inherited_from": inherited_from,
+        **member_row_source_fields(source=source, inherited_role=inherited_role),
     }
     if include_all_content:
         row["has_all_content_access"] = bool(m.user.can_access_all_content)
@@ -1068,10 +1073,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         direct = list(group.memberships.select_related("user"))
         seen_user_ids = {m.user_id for m in direct}
 
-        result = [
-            _group_member_row(m, inherited_from=None, include_all_content=include_all_content)
-            for m in direct
-        ]
+        result = []
 
         # Inherited memberships from ancestor groups (nearest ancestor wins,
         # ancestors() returns nearest-first).
@@ -1080,8 +1082,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         # one SELECT per ancestor level to avoid N+1 on deep hierarchies.
         ancestors = group.ancestors()
         ancestor_ids = [a.pk for a in ancestors]
+        sorted_memberships = []
         if ancestor_ids:
-            ancestor_map = {a.pk: a for a in ancestors}
             # An ancestor row whose stored role is outside GroupMembership.Role
             # grants nothing (user_has_group_access, get_board_role), so it is
             # not listed as an inherited member and does not hide a row from
@@ -1095,13 +1097,25 @@ class GroupViewSet(viewsets.ModelViewSet):
             # Re-apply nearest-first ordering by sorting against the ancestors list.
             ancestor_rank = {pk: i for i, pk in enumerate(ancestor_ids)}
             sorted_memberships = sorted(inherited_memberships, key=lambda m: ancestor_rank.get(m.group_id, 999))
-            for m in sorted_memberships:
-                if m.user_id not in seen_user_ids:
-                    result.append(_group_member_row(
-                        m, inherited_from=ancestor_map[m.group_id].name,
-                        include_all_content=include_all_content,
-                    ))
-                    seen_user_ids.add(m.user_id)
+        # The nearest ancestor role per user (#3034): a direct row's
+        # inherited_role, and the row listed for a user with no direct one.
+        nearest = {}
+        for m in sorted_memberships:
+            nearest.setdefault(m.user_id, m)
+        result = [
+            _group_member_row(
+                m, source=None, include_all_content=include_all_content,
+                inherited_role=nearest[m.user_id].role if m.user_id in nearest else None,
+            )
+            for m in direct
+        ]
+        for m in sorted_memberships:
+            if m.user_id not in seen_user_ids:
+                result.append(_group_member_row(
+                    m, source=(m.group_id, m.group.name),
+                    include_all_content=include_all_content,
+                ))
+                seen_user_ids.add(m.user_id)
 
         return Response(result)
 
@@ -1171,11 +1185,26 @@ class GroupViewSet(viewsets.ModelViewSet):
             .order_by("_rank", "id")
         )
         page = self.paginate_queryset(winners)
+        # inherited_role of the page's direct rows (#3034): one query, for
+        # those users only, nearest ancestor first; only roles that grant.
+        direct_user_ids = [m.user_id for m in page if m.group_id == group.pk]
+        nearest_role = {}
+        if direct_user_ids and ancestor_ids:
+            ancestor_rank = {aid: i for i, aid in enumerate(ancestor_ids)}
+            for uid, gid, role in sorted(
+                GroupMembership.objects.filter(
+                    group_id__in=ancestor_ids, user_id__in=direct_user_ids,
+                    role__in=GroupMembership.Role.values,
+                ).values_list("user_id", "group_id", "role"),
+                key=lambda r: ancestor_rank[r[1]],
+            ):
+                nearest_role.setdefault(uid, role)
         rows = [
             _group_member_row(
                 m,
-                inherited_from=None if m.group_id == group.pk else ancestor_names[m.group_id],
+                source=None if m.group_id == group.pk else (m.group_id, ancestor_names[m.group_id]),
                 include_all_content=include_all_content,
+                inherited_role=nearest_role.get(m.user_id),
             )
             for m in page
         ]
@@ -1332,6 +1361,9 @@ class GroupViewSet(viewsets.ModelViewSet):
                             type(exc).__name__,
                         )
                     broadcast_member_removed(gid, uid, descendants, removed_role=role)
+                    # Their direct rows below lose this group as inherited_role (#3034).
+                    from .broadcast import broadcast_member_descendant_direct_rows
+                    broadcast_member_descendant_direct_rows(gid, uid)
 
                 # robust for the same reason as the eviction above: the
                 # publish runs after the removal committed.
@@ -1377,7 +1409,11 @@ class GroupViewSet(viewsets.ModelViewSet):
                 raise NotFound
             # The one writer of a membership's role (#3036): sends
             # group_member_role_changed on commit when the role changed.
-            set_member_role(membership, role, actor=request.user, source="api")
+            try:
+                set_member_role(membership, role, actor=request.user, source="api")
+            except MembershipChangeRefused as exc:
+                # Rule 25: below an inherited admin. Nothing was written.
+                return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
             # A demoted admin's links must not linger as active (#1510).
             if role != GroupMembership.Role.ADMIN:
                 _revoke_lapsed_admin_invite_links(target_user, group)
@@ -1387,17 +1423,23 @@ class GroupViewSet(viewsets.ModelViewSet):
                 revoke_lapsed_share_links(enabler=target_user)
             # Pre-build the payload before registering the on_commit callback
             # so the closure carries plain data, not an ORM instance (#998).
-            membership_data = GroupMembershipSerializer(membership).data
+            membership_data = direct_member_frame(membership)
             group_id = group.pk
 
             def _broadcast_membership_updated(gid=group_id, data=membership_data, uid=target_user.pk):
-                from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                from .broadcast import (
+                    broadcast_group_event,
+                    broadcast_member_descendant_direct_rows,
+                    broadcast_member_inherited_rows,
+                )
                 # member.* mirrors the board channel's member.added/updated/removed
                 # naming so a single frontend socket layer handles both channels.
                 broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_UPDATED, data)
                 # Subgroups that list the user inherited from this group now
                 # show the new role (#2235).
                 broadcast_member_inherited_rows(gid, uid)
+                # The user's direct rows below carry inherited_role (#3034).
+                broadcast_member_descendant_direct_rows(gid, uid)
 
             transaction.on_commit(_broadcast_membership_updated)
         return Response(membership_data)
@@ -2006,13 +2048,19 @@ class GroupViewSet(viewsets.ModelViewSet):
             def _broadcast_transfer(
                 gid=group.pk, data=group_data, aid=request.user.id, uids=(new_owner_id, request.user.id),
             ):
-                from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                from .broadcast import (
+                    broadcast_group_event,
+                    broadcast_member_descendant_direct_rows,
+                    broadcast_member_inherited_rows,
+                )
                 broadcast_group_event(gid, _group_broadcast.EVT_GROUP_UPDATED, data, actor_id=aid)
                 # The transfer makes the new owner, and keeps the previous
                 # one, an admin of this group: a role change (or none) for
                 # each, which subgroups inheriting their rows must see (#2235).
                 for uid in uids:
                     broadcast_member_inherited_rows(gid, uid, actor_id=aid)
+                    # Their direct rows below carry inherited_role (#3034).
+                    broadcast_member_descendant_direct_rows(gid, uid, actor_id=aid)
 
             transaction.on_commit(_broadcast_transfer)
 
@@ -2891,6 +2939,24 @@ class JoinGroupView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
+            # Security invariants Rule 25: a new direct membership may not sit
+            # below an admin role the user inherits from an ancestor. Checked
+            # before anything is written, so a refusal leaves the invite
+            # unconsumed. An existing membership is never changed here, so it
+            # is not re-checked.
+            from .services import MembershipChangeRefused, refuse_role_below_inherited_admin
+            if not GroupMembership.objects.filter(group=link.group, user=request.user).exists():
+                try:
+                    refuse_role_below_inherited_admin(link.group_id, request.user.pk, link.role)
+                except MembershipChangeRefused as exc:
+                    logger.info(
+                        "Invite token redemption refused: below inherited admin. token=%s user_id=%s ip=%s outcome=failure",
+                        link.prefix,
+                        request.user.pk,
+                        ip,
+                    )
+                    return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
+
             # get_or_create: if the user is already a member, their existing role is preserved.
             # Invite links never downgrade or upgrade an existing membership — this is intentional.
             # An admin must explicitly change the role via the members API.
@@ -2919,15 +2985,21 @@ class JoinGroupView(APIView):
             # member.* mirrors the board channel's member.added/updated/removed
             # naming so a single frontend socket layer handles both channels.
             if created:
-                membership_data = GroupMembershipSerializer(membership).data
+                membership_data = direct_member_frame(membership)
                 joined_gid = link.group_id
 
                 def _broadcast_member_added(gid=joined_gid, data=membership_data, uid=request.user.pk):
-                    from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                    from .broadcast import (
+                        broadcast_group_event,
+                        broadcast_member_descendant_direct_rows,
+                        broadcast_member_inherited_rows,
+                    )
                     broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_ADDED, data)
                     # Subgroups now list the new member inherited from this
                     # group, unless a nearer membership already lists them (#2235).
                     broadcast_member_inherited_rows(gid, uid)
+                    # Their direct rows below carry inherited_role (#3034).
+                    broadcast_member_descendant_direct_rows(gid, uid)
 
                 transaction.on_commit(_broadcast_member_added)
 

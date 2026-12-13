@@ -100,7 +100,7 @@ class GroupCountsTests(TestCase):
         for table in ('join "group_memberships"', 'join "boards"', 'join "groups"'):
             self.assertNotIn(table, outer)
         self.assertNotIn("group by", outer)
-        self.assertEqual(sql.lower().count("count(*)"), 3)
+        self.assertEqual(sql.lower().count("count(*)"), 4)  # + custom_direct_count (#3034)
 
     def test_list_sql_has_no_count_join(self):
         with CaptureQueriesContext(connection) as ctx:
@@ -118,7 +118,7 @@ class GroupCountsTests(TestCase):
         sqls = [q["sql"] for q in ctx.captured_queries if '"_subgroup_count"' in q["sql"]]
         self.assertEqual(len(sqls), expected, [q["sql"][:200] for q in ctx.captured_queries])
         for sql in sqls:
-            self.assertEqual(sql.lower().count("count(*)"), 3)
+            self.assertEqual(sql.lower().count("count(*)"), 4)  # + custom_direct_count (#3034)
             outer = _strip_subqueries(sql)
             self.assertNotIn('join "group_memberships"', outer)
             self.assertNotIn('join "boards"', outer)

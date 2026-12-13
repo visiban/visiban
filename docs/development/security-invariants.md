@@ -39,7 +39,7 @@ Entry points use file and function names, not line numbers, so the table survive
 **What it doesn't enumerate.**
 
 - Rule 3: the revocation table is a review checklist.
-- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17 and Rule 18: review checklists, pinned by the tests named under each.
+- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18 and Rule 25: review checklists, pinned by the tests named under each.
 - Locking: the concurrent tests for each consume-once path cover it.
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
@@ -1253,6 +1253,56 @@ marks the response `Deprecation: @1793404800`.
 | Maintenance mode | `visiban/middleware.py` admin bypass | Resolves the token through `resolve_personal_access_token`, so a refused token cannot act as an admin during maintenance |
 
 Coverage: `accounts/tests/test_legacy_token_sunset_1571.py`.
+
+## Rule 25: A direct group role is never written below an inherited admin role
+
+**Rule.** A direct `GroupMembership` role may not be written lower than an
+`admin` role the same user inherits from an ancestor group (any ancestor within
+the capped walk, not only the parent). Writing `admin`, or any role where no
+ancestor grants admin, is allowed. Re-saving a row's unchanged role is not a
+write. Existing rows are left as they are, and a move that leaves a direct role
+below a newly inherited admin is tolerated: the rule governs role writes, not
+the later context of a row.
+
+**Why.** Group admin rights count an admin role anywhere in the chain
+(`user_is_group_admin`), but board roles are nearest-wins (`get_board_role`).
+A direct `viewer` row under an inherited `admin` would leave the person
+administering the group while seeing its boards as a viewer: two answers to
+"what is their role here", and the Access tab could not show one true effective
+role. Lowering below an inherited `member`, `collaborator` or `viewer` stays
+possible and is shown as "lowered here".
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST member role change | `groups/views.py` `GroupViewSet.update_member` (PATCH) | `groups/services.py` `set_member_role` calls `refuse_role_below_inherited_admin` before writing; the view answers `400` with `code: below_inherited_admin` |
+| Ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | Writes `admin` only, through `set_member_role` and the previous owner's admin row, so the rule cannot refuse it |
+| Invite link join | `groups/views.py` `JoinGroupView.post` | Calls `refuse_role_below_inherited_admin` before `get_or_create`, when no membership exists yet; a refusal answers `400` with the same code and leaves the invite unconsumed |
+| Invite-only registration and its confirmation grant | `groups/invite_registration.py` `_grant_membership` | Same check before `get_or_create`; a refusal raises `InviteTokenError` with the code, rolling back the claim |
+| Group create | `groups/views.py` `GroupViewSet.perform_create` | Writes the creator's `admin` row only |
+| Member add, JSON/CSV import, Trello import, MCP, Django admin | — | No path writes a group role (there is no direct member-add endpoint, imports place boards, not group memberships, and the Django admin has no membership inline) |
+| Move (re-parent) | `groups/moves.py` `reparent_group` | Not a role write; deliberately not checked (see the rule) |
+
+The shared check is `groups/services.py` `refuse_role_below_inherited_admin`,
+outside `visiban/authorization.py` beside the role writer it guards, a deviation
+from step 5 of [How to add a rule](#how-to-add-a-rule). It denies when an input
+is absent (`ValueError`). The check reads the ancestor chain without locking
+it, so an admin role granted on an ancestor concurrently with a demotion here
+can let one demotion through; that outcome is the same one a move may leave and
+is tolerated for the same reason.
+
+Coverage: `groups/tests/test_group_access_roles_3034.py`, including
+`MembershipCreatorScanTests`. Its AST scan walks every non-test, non-migration
+backend module that mentions a membership and fails on a function not listed in
+`KNOWN_MEMBERSHIP_CREATORS` (keyed by qualified name, `file:Class.method`, so two
+functions of one name in a module cannot hide each other) that does any of these, by name: `create`,
+`get_or_create`, `update_or_create` or `bulk_create` on `GroupMembership` or a
+`memberships` related manager (not a board's); constructs `GroupMembership(...)`
+with a role; calls `.update(role=...)` on such a queryset; or assigns
+`<...membership...>.role =` in a module that handles `GroupMembership`. It checks
+that the listed non-admin writers call the shared check. It is a name-based
+guess: a role written through a variable not named like a membership, or by raw
+SQL, is not seen, and Django admin writes are covered by the admin's own tests,
+not this scan.
 
 ## How to add a rule
 

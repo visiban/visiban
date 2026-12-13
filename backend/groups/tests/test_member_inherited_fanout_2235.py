@@ -290,7 +290,12 @@ class OwnershipTransferFanOutTests(_Tree):
 
     def _frames_all(self, send):
         # Several frames can share one channel here (one per user), so keep them all.
-        return [(c.args[0], c.args[2]) for c in send.call_args_list if c.args[1] == "member.updated"]
+        # Inherited rows only: the user's direct rows below get their own refreshed
+        # frame (#3034), pinned in test_group_access_roles_3034.
+        return [
+            (c.args[0], c.args[2]) for c in send.call_args_list
+            if c.args[1] == "member.updated" and c.args[2].get("is_inherited", True)
+        ]
 
     def test_api_transfer_reaches_the_inheriting_subgroups(self):
         with patch("groups.broadcast.broadcast_group_event") as send:

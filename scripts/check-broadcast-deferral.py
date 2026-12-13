@@ -344,6 +344,14 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "payload. Callers run post-commit (transaction.on_commit). Bounded by "
         "INHERITED_ROW_FANOUT_MAX, and the user is serialized once above the loop."
     ),
+    "backend/groups/broadcast.py::broadcast_member_descendant_direct_rows": (
+        "One member.updated per descendant group where the re-roled user holds a "
+        "direct row (#3034): the row's inherited_role changed. The loop iterates "
+        "subgroups (distinct group channels), and each frame carries that "
+        "subgroup's own row, so they cannot be collapsed into one payload. The "
+        "caller runs post-commit (transaction.on_commit). Bounded by "
+        "INHERITED_ROW_FANOUT_MAX and the depth cap; frames are built before the loop."
+    ),
     "backend/boards/services/card_links.py::announce_parent_changed": (
         "One card.parent_changed per child board that holds children of the "
         "changed parent card (#1104). The loop iterates child boards (distinct "

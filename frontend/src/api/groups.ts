@@ -44,6 +44,15 @@ export const deleteGroup = (id: number) =>
 export const getGroupMembers = (id: number) =>
   client.get<GroupMembership[]>(`/api/v1/groups/${id}/members/`).then((r) => r.data);
 
+/** One page of the members list (#3034 Access tab): `{count, offset, page_size, results}`; `count` is the server total of listed people. */
+export const getGroupMembersPaged = (id: number, offset = 0, pageSize = 50) =>
+  client
+    .get<{ count: number; offset: number; page_size: number; results: GroupMembership[] }>(
+      `/api/v1/groups/${id}/members/paged/`,
+      { params: { offset, page_size: pageSize } },
+    )
+    .then((r) => r.data);
+
 export const removeGroupMember = (groupId: number, userId: number) =>
   client.delete(`/api/v1/groups/${groupId}/members/${userId}/`);
 

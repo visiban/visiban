@@ -2384,6 +2384,12 @@ export interface Group {
    */
   current_user_role_source?: { id: number; name: string } | null;
   /**
+   * #3034: direct memberships here that raise someone above their nearest
+   * inherited role. 0 = the group inherits its access ("Inherits"); above 0 =
+   * "Custom (+N direct)". 0 on a navigation-only group.
+   */
+  custom_direct_count?: number;
+  /**
    * Health status (#1133). `health_status` is this entity's own value (null =
    * inherit); `effective_health_status` is what applies (own value, else the
    * nearest ancestor group's, else null); `health_status_source` names that
@@ -2433,6 +2439,18 @@ export interface GroupMembership {
   joined_at: string;
   is_inherited: boolean;
   inherited_from: string | null;
+  /**
+   * #3034: the ancestor group an inherited row comes from (same group as
+   * `inherited_from`, with its id); null on a direct row. Present on every
+   * members list row, the role-change response and the member.* frames.
+   */
+  inherited_from_group?: { id: number; name: string } | null;
+  /**
+   * #3034: on a direct row, the role the person would hold from their nearest
+   * ancestor membership without it (null when they inherit nothing). Higher
+   * `role` = "raised here", lower = "lowered here". Null on an inherited row.
+   */
+  inherited_role?: BoardRole | null;
   // Present only for a group admin reader (the members list is otherwise
   // unchanged). All-content access resolves to full access ahead of `role`,
   // so a row with this set is shown as "Full access" with no role picker (#2075).

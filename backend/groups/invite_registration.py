@@ -281,6 +281,16 @@ def _grant_membership(link: GroupInviteLink, user) -> None:
     commit, so an admin watching GroupDetail sees the new member appear (#998),
     and the same ``member.updated`` to the subgroups that inherit it (#2235).
     """
+    # Security invariants Rule 25: a new direct membership may not sit below
+    # an inherited admin role. A registering account has no memberships yet,
+    # so this cannot fire there; the confirmation grant shares this function.
+    from .services import MembershipChangeRefused, refuse_role_below_inherited_admin
+
+    if not GroupMembership.objects.filter(group_id=link.group_id, user=user).exists():
+        try:
+            refuse_role_below_inherited_admin(link.group_id, user.pk, link.role)
+        except MembershipChangeRefused as exc:
+            raise InviteTokenError(exc.code, str(exc)) from None
     membership, created = GroupMembership.objects.get_or_create(
         group_id=link.group_id, user=user, defaults={"role": link.role},
     )
@@ -291,17 +301,23 @@ def _grant_membership(link: GroupInviteLink, user) -> None:
 
         revoke_lapsed_share_links(enabler=user)
 
-        from .serializers import GroupMembershipSerializer
+        from .serializers import direct_member_frame
 
-        data = dict(GroupMembershipSerializer(membership).data)
+        data = dict(direct_member_frame(membership))
         gid = link.group_id
         uid = user.pk
 
         def _broadcast_member_added():
-            from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+            from .broadcast import (
+                broadcast_group_event,
+                broadcast_member_descendant_direct_rows,
+                broadcast_member_inherited_rows,
+            )
             broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_ADDED, data)
             # And to the subgroups that now list the new member (#2235).
             broadcast_member_inherited_rows(gid, uid)
+            # Their direct rows below carry inherited_role (#3034).
+            broadcast_member_descendant_direct_rows(gid, uid)
 
         # robust: the membership is committed by the time this runs; a
         # failure to publish is logged by Django and never undoes the grant

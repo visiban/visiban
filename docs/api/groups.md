@@ -40,6 +40,7 @@ List all groups accessible to the current user: groups they belong to, their sub
       "member_count": 0,
       "board_count": 0,
       "subgroup_count": 0,
+      "custom_direct_count": 0,
       "created_at": "2026-01-05T09:00:00Z",
       "default_board_member_role": "member",
       "allowed_priorities": [],
@@ -90,6 +91,7 @@ Get group details.
 | `owner` | object | `{ "id", "username", "display_name", "avatar_url" }` |
 | `member_count` | integer | Total number of direct members (does not include inherited) |
 | `member_preview` | array | *(1.3+)* Up to the first five direct members by join date, each `{ "id", "username", "display_name", "avatar_url" }` (no email). Read-only. Use `member_count` for the total. Fetched in two bounded queries for the whole list, however many groups it holds (#2487, #2557). |
+| `custom_direct_count` | integer | *(1.3+)* How many direct memberships on this group raise a person above the role they inherit from their nearest ancestor membership. `0` means the group inherits its access; a direct row that repeats or lowers an inherited role does not count. `0` on a navigation-only group. Read-only. |
 | `board_count` | integer | Number of boards directly in this group |
 | `subgroup_count` | integer | Number of direct subgroups |
 | `is_starred` | boolean | Whether the requesting user has starred this group |
@@ -154,7 +156,7 @@ Group access is inherited downward only: membership in a subgroup grants nothing
 | Field | Value for a navigation-only group |
 |---|---|
 | `description` | `""` |
-| `member_count`, `board_count`, `subgroup_count` | `0` |
+| `member_count`, `board_count`, `subgroup_count`, `custom_direct_count` | `0` |
 | `member_preview` | `[]` *(1.3+)* |
 | `shared_labels` | `[]` |
 | `allowed_priorities` | `[]` |
@@ -245,6 +247,8 @@ List group members. Requires group membership. Returns every direct and inherite
 | `joined_at` | string / null | ISO 8601 timestamp of when the membership was created; `null` for inherited members |
 | `is_inherited` | boolean | `true` when the member's access comes from a parent (ancestor) group rather than a direct membership on this group |
 | `inherited_from` | string / null | Display name of the ancestor group that grants access, when `is_inherited` is `true`; `null` otherwise |
+| `inherited_from_group` | object / null | *(1.3+)* `{ "id": 3, "name": "Acme Corp" }` of the ancestor group that grants access on an inherited row (the same group as `inherited_from`, with its id); `null` on a direct row |
+| `inherited_role` | string / null | *(1.3+)* On a direct row, the role the person would hold from their nearest ancestor membership without this row (`admin`, `member`, `collaborator` or `viewer`); `null` when they inherit nothing. Compare it with `role` to tell a raised row from a lowered one. Always `null` on an inherited row. |
 | `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role`. Present on every row only when the requesting user is a group admin; omitted otherwise. *(1.3+)* |
 | `is_site_admin` | boolean | Whether the member is a site admin. Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls. Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin; omitted on inherited rows and for other readers. *(1.3+, #2164)* |
 
@@ -272,7 +276,7 @@ Change a member's role. Requires group admin. Cannot modify the membership of a 
 
 Valid roles: `admin`, `member`, `collaborator`, `viewer`
 
-**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }`. Unlike the rows of `GET .../members/`, it carries no `is_inherited` or `inherited_from`.
+**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the role the person would hold from their nearest ancestor membership, or `null`). It is the same payload as the `member.updated` frame.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A non-numeric `{user_id}` in the path is `404`, as before.
 
@@ -288,6 +292,7 @@ A role change that would demote the group owner, or demote the group's last acti
 |---|---|---|
 | `group_owner_protected` | `The group owner's membership cannot be removed or demoted. Transfer ownership first.` | The target is the group owner |
 | `group_last_admin` | `A group must keep at least one admin.` | The target is the group's last active admin |
+| `below_inherited_admin` | *(1.3+)* refusal text (may be reworded) | The new role would be a direct role below an admin role the target inherits from an ancestor group |
 
 Branch on `code`, not on the `detail` text, which may be reworded. Other `400`s from this endpoint (a missing or invalid `role`, a body that is not a JSON object) carry `detail` only.
 
@@ -795,6 +800,7 @@ The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal 
   "member_count": 4,
   "board_count": 2,
   "subgroup_count": 1,
+  "custom_direct_count": 0,
   "is_starred": false,
   "shared_labels": [],
   "default_board_member_role": "member",
@@ -804,6 +810,8 @@ The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal 
 ```
 
 **Status:** `201 Created` on first join; `200 OK` if the caller was already a member (existing role preserved, no downgrade).
+
+*(1.3+)* A first join whose link role would be a direct role below an admin role the caller inherits from an ancestor group answers `400 Bad Request` with `{"detail": "...", "code": "below_inherited_admin"}`. Nothing is written and the invite is left unconsumed, so a single-use link stays usable. An existing membership is never changed by a join, so it is not re-checked. Branch on `code`, not `detail`.
 
 **Note:** Existing memberships are not downgraded — if you already hold a higher role than the link's role, your current role is preserved.
 
