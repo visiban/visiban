@@ -211,7 +211,7 @@ describe('SelectDropdown phoneSheet (#2552)', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('keeps a sheet with no aria-modal ancestor, and the anchored menu inside a dialog, on <body> (#2725)', async () => {
+  it('keeps a sheet with no aria-modal ancestor on <body> (#2725), and portals the anchored menu into its dialog (#3073)', async () => {
     const user = userEvent.setup()
     phone(true)
     const first = render(<div id="plain"><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /></div>)
@@ -223,7 +223,7 @@ describe('SelectDropdown phoneSheet (#2552)', () => {
     await user.click(document.getElementById('t')!)
     const menu = screen.getByRole('listbox').parentElement!
     expect(menu).not.toHaveAttribute('data-sheet')
-    expect(menu.parentElement).toBe(document.body)
+    expect(menu.parentElement).toBe(document.getElementById('modal'))
   })
 
   it('does not hide anything for the anchored menu on a larger screen, and restores on unmount while open', async () => {
