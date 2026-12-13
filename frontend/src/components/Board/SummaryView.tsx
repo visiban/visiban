@@ -111,7 +111,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                         onClick={() => onOpenSwimlane(row.id)}
                         aria-label={`Show ${row.name} on the board`}
                         title={`Show ${row.name} on the board`}
-                        className="font-medium text-fg text-left rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11"
+                        className="font-medium text-info text-left min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
                       >
                         {row.name}
                       </button>

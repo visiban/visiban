@@ -42,7 +42,7 @@ export interface FlowFilters {
   /**
    * #3105 — an explicit window, `YYYY-MM-DD` in the board's zone, inclusive. Both or neither:
    * when set, `from_date`/`to_date` are sent instead of `days`, and `days` holds its length so
-   * period-labelled copy still reads it.
+   * period-labeled copy still reads it.
    */
   fromDate?: string;
   toDate?: string;

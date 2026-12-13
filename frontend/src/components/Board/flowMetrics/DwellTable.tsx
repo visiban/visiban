@@ -85,7 +85,7 @@ function CellContent({ open, col, children }: { open: (() => void) | null; col: 
   if (!open) return <>{children}</>;
   return (
     <button type="button" onClick={open} data-testid="dwell-cell-open"
-      className="w-full rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11">
+      className="w-full rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
       {children}
       <span className="sr-only">, open the cards in {col}</span>
     </button>

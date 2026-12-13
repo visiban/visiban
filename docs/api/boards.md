@@ -538,6 +538,8 @@ A `swimlane_id` or `label_id` that is not on this board, including one that belo
 
 Before 1.3 a `parent_id` sent here was ignored like any unknown parameter. Since 1.3 (#2754) it narrows the response, validated by the same check as on `metrics/*`.
 
+Before 1.3 `from_date` and `to_date` were ignored on this endpoint too, like any unknown parameter. Since 1.3 (#3105) they set the window, and a non-empty `days` sent together with `from_date` or `to_date` returns `400` where it used to return `200`.
+
 **Date range** (`from_date`, `to_date`, *added in 1.3*, #3105). Either may be sent alone. With a range, the window used by the period figures runs from the start of `from_date` to the end of `to_date`, or to now if that is earlier. A visit or block still open at the end of a past window is cut off there, and `deal_velocity_days` counts only cards whose most recent movement falls inside the window. Stalled cards and current dwell (`age_*`) are always as of now.
 
 Each of these is a `400` with `code: "invalid_query_param"` and the given `detail`:
