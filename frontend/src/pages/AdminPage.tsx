@@ -554,6 +554,30 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
 
   const allAssigned = user.owned_boards.every((b) => transfers[b.id] !== null);
 
+  // #3096: Escape, the backdrop and Close never drop picks without asking, and do
+  // nothing while the request runs. Cancel is an explicit discard and does not ask.
+  const dirty = Object.values(transfers).some((id) => id !== null) || Object.values(memberSearch).some((q) => q !== "");
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  // What had focus when the close was asked for; the rows stay mounted under the prompt.
+  const discardTriggerRef = useRef<HTMLElement | null>(null);
+  useConfirmAnnouncement(confirmingDiscard ? "Discard unsaved changes?" : null);
+
+  const keepEditing = () => {
+    setConfirmingDiscard(false);
+    const trigger = discardTriggerRef.current;
+    const usable = trigger?.isConnected && contentRef.current?.contains(trigger);
+    (usable ? trigger : contentRef.current?.querySelector<HTMLElement>("input"))?.focus();
+  };
+
+  const requestClose = () => {
+    if (saving) return;
+    // A second Escape (or backdrop press) answers the prompt with its safe choice.
+    if (confirmingDiscard) { keepEditing(); return; }
+    if (!dirty) { onClose(); return; }
+    discardTriggerRef.current = document.activeElement as HTMLElement | null;
+    setConfirmingDiscard(true);
+  };
+
   const handleConfirm = async () => {
     if (saving || !allAssigned) return;
     setSaving(true);
@@ -577,7 +601,8 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
     // On a phone the transfer opens full screen (#2476, "Phone row actions" artboard).
     <ModalWrapper
       open
-      onClose={onClose}
+      onClose={requestClose}
+      dismissable={!saving}
       title="Transfer boards & deactivate"
       maxWidth="max-w-lg"
       headerBorder
@@ -636,9 +661,16 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
 
         {/* Full screen on a phone: the actions stay pinned while a long board list scrolls. */}
         <div className="flex justify-end gap-3 max-sm:sticky max-sm:bottom-0 max-sm:bg-surface max-sm:border-t max-sm:border-line max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          {confirmingDiscard ? (
+            <div className="w-full">
+              <InlineConfirm message="Discard unsaved changes?" actionLabel="Discard" onConfirm={onClose} onCancel={keepEditing} />
+            </div>
+          ) : (<>
           <button
-            onClick={onClose}
-            className="px-3 py-1.5 max-sm:h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            type="button"
+            onClick={() => { if (!saving) onClose(); }}
+            aria-disabled={saving || undefined}
+            className="px-3 py-1.5 max-sm:h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
           >
             Cancel
           </button>
@@ -650,6 +682,7 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
           >
             {saving ? "Processing…" : "Transfer ownership and deactivate"}
           </button>
+          </>)}
         </div>
       </div>
     </ModalWrapper>

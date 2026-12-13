@@ -136,6 +136,8 @@ Deactivating, making or removing an admin, revoking all-content access, and clea
 
 On a phone the row has only the **More actions** button, which opens a sheet from the bottom of the screen with the user's name and every row action, including **Deactivate** and **Make admin**, then **Cancel**. A confirmation replaces the list inside the sheet; its **Cancel** (or Esc) goes back to the list. For a user who owns boards the item reads **Transfer boards and deactivate…**, with "Choose a new owner for each of their N boards first" under it, and opens the transfer dialog full screen. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
+In the transfer dialog, Esc, clicking outside it and its close button ask **Discard unsaved changes?** once you have typed a search or picked a new owner; **Discard** closes the dialog and **Cancel** keeps your picks. The dialog's own **Cancel** button closes without asking. While the deactivation request is running the dialog cannot be closed. <span class="vb-version" title="Added in 1.3">1.3+</span>
+
 Open the menu with a click, or with the keyboard: Tab to the button, Enter/Space/↓ to open, ↑/↓ to move between items, Esc to close. Every item is keyboard-navigable and screen-reader-labeled.
 
 *(1.3+)* **On a superuser account**, a site admin who is not a superuser does not see **Deactivate**, **Reactivate**, **Grant all-content**, **Revoke all-content**, **Force password reset**, or **Clear lockout**, because the API refuses them. The row says "Only a superuser can change this account's access or sign-in." instead. **Make admin** and **Restart onboarding tour** stay where they apply.
