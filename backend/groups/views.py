@@ -979,6 +979,8 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="List a group's History",
+        # A collection, so not the generated *_retrieve name (#1874).
+        operation_id="api_v1_groups_history_list",
         description=(
             "Group admins only. Newest first, 50 per page (`offset`, `has_more`). "
             "The closed event set: `group.moved` (this group, or a group moved into "

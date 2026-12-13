@@ -27,8 +27,9 @@ validation. Webhooks are turned on for the run.
 
 Ownership: members and collaborators may edit only content they created, a
 separate gate covered by ``test_ownership_gating.py``. Each request therefore
-runs as the author of the fixture card, comment, checklist item, and attachment
-(``rbac_matrix.assign_ownership``) so the role gate is what is measured.
+runs as the author of the fixture card, comment, checklist item, and attachment,
+and as the actor of the fixture group move that the undo route reverses
+(``rbac_matrix.assign_ownership``), so the role gate is what is measured.
 
 Adding a route: the failing test names it. Add an ``EXPECTED`` entry from the
 route's documented minimum role (``docs/features/rbac/roles.md``,
@@ -202,6 +203,9 @@ EXPECTED = {
     ("PATCH", "/api/v1/groups/{id}/board-defaults/"): "admin",
     ("POST", "/api/v1/groups/{id}/boards/"): "admin",
     ("POST", "/api/v1/groups/{id}/health-status/"): "admin",
+    # Group admin, and only the move's actor (assign_ownership makes each
+    # principal the actor; the not-actor 403 is tested in groups/tests).
+    ("POST", "/api/v1/groups/{id}/history/{entry_id}/undo/"): "admin",
     ("POST", "/api/v1/groups/{id}/invite-links/"): "admin",
     ("POST", "/api/v1/groups/{id}/invite-links/send/"): "admin",
     ("DELETE", "/api/v1/groups/{id}/invite-links/{link_id}/"): "admin",

@@ -37,7 +37,7 @@ from boards.models import (
     Swimlane,
     SwimlaneCustomFieldDefinition,
 )
-from groups.models import Group, GroupInviteLink, GroupLabel, GroupMembership
+from groups.models import Group, GroupHistoryEntry, GroupHistoryEvent, GroupInviteLink, GroupLabel, GroupMembership
 from webhooks.models import WebhookSubscription, generate_secret
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -152,6 +152,7 @@ class MatrixWorld:
         "labels": "group_label",
         "invite-links": "group_invite_link",
         "join": "group_join_token",
+        "history": "group_history_entry",
     }
 
     def __init__(self):
@@ -251,6 +252,12 @@ class MatrixWorld:
             group=self.group, role=GroupInviteLink.Role.VIEWER, created_by=self.owner,
             token_hash=GroupInviteLink._hash_token(_GROUP_JOIN_TOKEN), prefix="bbbbbbbb",
         )
+        # The undo route's entry: a move of this group from top level to top
+        # level. Undo is the move's actor's alone, so assign_ownership makes
+        # each principal the actor and the matrix measures the admin gate.
+        self.group_history_entry = GroupHistoryEntry.objects.create(
+            group=self.group, event=GroupHistoryEvent.MOVED, source="api", actor=self.owner,
+        )
 
     def _make_principal(self, name):
         flags = {
@@ -298,6 +305,7 @@ class MatrixWorld:
             "group_label": self.group_label.pk,
             "group_invite_link": self.group_invite_link.pk,
             "group_join_token": _GROUP_JOIN_TOKEN,
+            "group_history_entry": self.group_history_entry.pk,
         }.get(resource)
 
     def resolve_url(self, path):
@@ -332,6 +340,9 @@ def assign_ownership(world, user):
     CardChecklist.objects.filter(pk=world.checklist_item.pk).update(created_by=user)
     CardAttachment.objects.filter(pk=world.attachment.pk).update(uploaded_by=user)
     CardReference.objects.filter(pk=world.reference.pk).update(created_by=user)
+    # Undo a move: only its actor may (403 undo_not_actor for any other group
+    # admin, groups/tests/test_group_history_3032.py), a gate like ownership.
+    GroupHistoryEntry.objects.filter(pk=world.group_history_entry.pk).update(actor=user)
 
 
 def run_rolled_back(callable_):
