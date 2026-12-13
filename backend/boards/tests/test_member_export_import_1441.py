@@ -120,6 +120,35 @@ class MemberExportTests(_Base):
 class MemberImportOffTests(_Base):
     MEMBERS = [{"username": "Ana1441", "role": "collaborator"}]
 
+    def test_members_count_toward_the_row_cap_only_with_the_option(self):
+        from boards.views import import_export
+
+        members = [{"username": "Ana1441", "role": "viewer"}, {"username": "bo1441", "role": "viewer"}]
+        # Board 3 + column 1 + swimlane 1 = 5 rows, plus 2 members = 7.
+        with patch.object(import_export, "_IMPORT_MAX_ROWS", 6):
+            over = self._import(_payload(members), {"import_members": True})
+            off = self._import(_payload(members))
+        self.assertEqual(over.status_code, 400)
+        self.assertEqual(over.json()["code"], "limit_exceeded")
+        self.assertEqual(off.status_code, 201, off.content[:300])
+        with patch.object(import_export, "_IMPORT_MAX_ROWS", 7):
+            ok = self._import(_payload(members), {"import_members": True})
+        self.assertEqual(ok.status_code, 201, ok.content[:300])
+
+    def test_overlong_member_name_is_skipped_not_resolved(self):
+        from boards.views.import_export import _imported_member_entries
+
+        long_name = "n" * 151
+        entries, skipped = _imported_member_entries(
+            [{"username": long_name, "role": "viewer"}, {"username": "Ana1441", "role": "viewer"}]
+        )
+        self.assertEqual(entries, [("ana1441", "viewer")])
+        self.assertEqual(skipped, 1)
+        resp = self._import(
+            _payload([{"username": long_name, "role": "viewer"}]), {"import_members": True}
+        )
+        self.assertEqual(resp.status_code, 201, resp.content[:300])
+
     def test_absent_option_adds_no_one_and_echoes_nothing(self):
         new, summary = self._imported(_payload(self.MEMBERS))
         self.assertEqual(self._roles(new), {"imp1441": ADMIN})

@@ -819,7 +819,7 @@ No existing board is read or written, and nothing here crosses the OSS/enterpris
 
 **Limits listed for owner sign-off (no cap added):** one import can notify up to 1000 people (the username cap), so about 10,000 notices an hour at `BoardImportThrottle`'s 10 imports an hour. That is the same shape as the Trello importer's `add_matched_members`; each recipient can opt out with `notif_board_invite`.
 
-**Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and is a follow-up issue.
+**Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and remains under #1441, which stays open.
 
 ### If the owner approves
 

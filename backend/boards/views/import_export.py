@@ -2165,7 +2165,7 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data, member_names=frozenset()):
+def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
@@ -2469,7 +2469,9 @@ def _validate_json_import_values(data, member_names=frozenset()):
         return _limit_error(
             f"'relations' has {len(relations)} entries; the limit is {_IMPORT_MAX_RELATIONS}"
         )
-    total_rows += len(relations)
+    # Members (#1441) write one membership row each, only with ``import_members``
+    # (the caller passes 0 otherwise), so they count toward the same row cap.
+    total_rows += len(relations) + member_rows
     if total_rows > _IMPORT_MAX_ROWS:
         return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
     return None
@@ -2996,10 +2998,16 @@ def _imported_member_entries(raw):
     up, so a hostile file cannot reach a role by misspelling one.
     """
     entries, seen, skipped = [], set(), 0
+    # Names feed the one ``IN`` query, so bound their length like a card's.
+    username_len = _field_max_length(get_user_model(), "username")
     for item in raw or ():
         name = item.get("username") if isinstance(item, dict) else None
         role = item.get("role") if isinstance(item, dict) else None
-        if not (isinstance(name, str) and name) or role not in BoardMembershipModel.Role.values:
+        if (
+            not (isinstance(name, str) and name)
+            or len(name) > username_len
+            or role not in BoardMembershipModel.Role.values
+        ):
             skipped += 1
             continue
         if name.lower() in seen:
@@ -3489,12 +3497,13 @@ class BoardImportExportMixin:
 
         # Types, ranges, lengths, NULs, duplicate names/positions and
         # child-collection caps (#1507) — see the comment above the helpers.
-        _member_names = (
-            {name for name, _role in _imported_member_entries(data.get("members"))[0]}
+        _member_entries = (
+            _imported_member_entries(data.get("members"))[0]
             if options.get("import_members") and isinstance(data.get("members"), list)
-            else frozenset()
+            else []
         )
-        _err = _validate_json_import_values(data, _member_names)
+        _member_names = {name for name, _role in _member_entries}
+        _err = _validate_json_import_values(data, _member_names, len(_member_entries))
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
 
