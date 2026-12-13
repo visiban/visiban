@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import SelectDropdown from '../components/Common/SelectDropdown'
 import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
 import CheckboxDropdown from '../components/Common/CheckboxDropdown'
+import ModalWrapper from '../components/shared/ModalWrapper'
 
 const options = [
   { value: 'a', label: 'Option A' },
@@ -1049,23 +1050,56 @@ describe('SelectDropdown anchored menu host (#3073)', () => {
   }
 
   it('portals into the aria-modal dialog, selects from it, and closes on Tab and Escape', () => {
-    const { trigger, onChange } = open()
+    const onChange = vi.fn()
+    const onClose = vi.fn()
+    // A real modal: its focus trap and Escape handler compete with the menu's.
+    render(
+      <ModalWrapper open onClose={onClose} title="Host">
+        <SelectDropdown value="a" onChange={onChange} options={options} ariaLabel="Fruit" />
+      </ModalWrapper>,
+    )
     const dialog = screen.getByRole('dialog', { name: 'Host' })
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.click(trigger)
     expect(dialog).toContainElement(screen.getByRole('listbox'))
+    expect(screen.getByRole('listbox').parentElement).toHaveClass('z-[61]')
     fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
     expect(onChange).toHaveBeenCalledWith('b')
     fireEvent.click(trigger)
+    // The trigger is the dialog's last stop, so the trap wraps to Close instead of leaving.
     fireEvent.keyDown(trigger, { key: 'Tab' })
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    trigger.focus()
     fireEvent.click(trigger)
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
     expect(trigger).toHaveFocus()
+  })
+
+  it.each([
+    ['inside a modal dialog', true, 'z-[61]'],
+    ['on <body>', false, 'z-50'],
+  ])('layers the phone sheet and its scrim %s', (_where, modal, layer) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    render(
+      <div role="dialog" aria-modal={modal || undefined} aria-label="Host">
+        <SelectDropdown value="a" onChange={vi.fn()} options={options} ariaLabel="Fruit" phoneSheet />
+      </div>,
+    )
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByTestId('select-sheet-scrim')).toHaveClass(layer)
+    expect(screen.getByRole('listbox').parentElement).toHaveClass(layer)
+    vi.unstubAllGlobals()
   })
 
   it('stays on <body> outside a modal dialog', () => {
     open(undefined, false)
     expect(screen.getByRole('dialog', { name: 'Host' })).not.toContainElement(screen.getByRole('listbox'))
+    expect(screen.getByRole('listbox').parentElement).toHaveClass('z-50')
+    expect(screen.getByRole('listbox').parentElement).not.toHaveClass('z-[61]')
   })
 
   it('stays on <body> when the dialog would re-anchor a fixed child', () => {

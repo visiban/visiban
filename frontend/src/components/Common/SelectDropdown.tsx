@@ -136,6 +136,9 @@ export default function SelectDropdown<T extends string>({
   // keeps the menu on <body>, where it is placed correctly though a screen reader honoring `aria-modal` may miss it.
   const sheetHost = modalHost?.el ?? document.body;
   const menuHost = modalHost?.pinnable ? modalHost.el : document.body;
+  // Raised only inside a host dialog, to clear the card sheet's z-[60] Move popover. On <body> it would paint over
+  // toasts (z-55) and the command palette (z-50).
+  const layer = (sheet ? sheetHost : menuHost) === document.body ? "z-50" : "z-[61]";
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, options.length]);
 
   useDropdownEscape(open, close, triggerRef, escapePriority);
@@ -317,7 +320,7 @@ export default function SelectDropdown<T extends string>({
 
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
-        <div aria-hidden="true" data-testid="select-sheet-scrim" className="fixed inset-0 z-[61] bg-backdrop/60" />,
+        <div aria-hidden="true" data-testid="select-sheet-scrim" className={`fixed inset-0 ${layer} bg-backdrop/60`} />,
         sheetHost,
       )}
       {open && anchor && createPortal(
@@ -345,8 +348,8 @@ export default function SelectDropdown<T extends string>({
             flexDirection: "column",
           }}
           className={sheet
-            ? "z-[61] bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            : "z-[61] bg-surface border border-line-strong rounded-lg shadow-lg py-1"}
+            ? `${layer} bg-surface border-t border-line-strong rounded-t-xl shadow-lg py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]`
+            : `${layer} bg-surface border border-line-strong rounded-lg shadow-lg py-1`}
         >
           <div
             id={listboxId}
