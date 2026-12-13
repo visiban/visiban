@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { REDESIGN_BOARD, REDESIGN_MOVEMENTS, REDESIGN_NOW } from './fixtures/redesign-board'
 
@@ -22,7 +22,7 @@ const SHOT_SKIP_REASON =
   'screenshot baselines are Linux/Chromium images generated in the CI Playwright image; other platforms render fonts differently (frontend/CLAUDE.md § Board presets)'
 
 /** `toHaveScreenshot` that skips, with a reason, off Linux. Assertions before it still run. */
-async function expectShot(page: Page, name: string, options: { animations?: 'disabled' | 'allow'; maxDiffPixels?: number; fullPage?: boolean } = {}) {
+async function expectShot(page: Page | Locator, name: string, options: { animations?: 'disabled' | 'allow'; maxDiffPixels?: number; fullPage?: boolean } = {}) {
   test.skip(process.platform !== 'linux', SHOT_SKIP_REASON)
   await expect(page).toHaveScreenshot(name, options)
 }
@@ -351,8 +351,14 @@ test.describe('board redesign baseline', () => {
         await expect(dialog).toBeVisible()
         await expect(dialog.getByText(/sub-column/i).first()).toBeVisible()
         await page.mouse.move(0, 0)
+        // The header tooltip the kebab's hover left open must not sit behind the dialog.
+        await expect(page.getByTestId('column-header-tooltip')).toBeHidden()
         await page.evaluate(() => document.fonts.ready)
-        await expectShot(page, `stage-settings-${theme}.png`, SHOT)
+        // The dialog body scrolls (max-h 640px): pin the top, then the bottom (tracks and swimlane exceptions).
+        await expectShot(dialog, `stage-settings-${theme}.png`, SHOT)
+        await dialog.getByRole('region', { name: 'Stage settings' }).evaluate((el) => { el.scrollTop = el.scrollHeight })
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+        await expectShot(dialog, `stage-settings-${theme}-tracks.png`, SHOT)
       })
     }
   })
