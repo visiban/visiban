@@ -32,7 +32,7 @@ const renderModal = (over: Partial<Parameters<typeof ColumnSettingsDialog>[0]> =
   <ColumnSettingsDialog boardId={9} column={column} onUpdated={vi.fn()} onClose={vi.fn()} {...over} />,
 )
 
-describe('EditColumnModal Stage tab (#2278)', () => {
+describe('ColumnSettingsDialog Stage section (#2278)', () => {
   it('never offers Save stage without loaded swimlanes and fields (B1)', () => {
     renderModal({ initialSection: 'stage' })
     expect(screen.getByTestId('stage-settings-unavailable')).toHaveTextContent(/can't load/)
@@ -131,7 +131,7 @@ describe('EditColumnModal Stage tab (#2278)', () => {
   })
 })
 
-describe('EditColumnModal Stage tab: re-applied requirements honor field-set scope (#2836)', () => {
+describe('ColumnSettingsDialog Stage section: re-applied requirements honor field-set scope (#2836)', () => {
   const ship = {
     ...column, id: 6, uid: 'c6', name: 'Ship', position: 2, sub_columns: [], tracks: [],
     entry_enforcement: 'block',

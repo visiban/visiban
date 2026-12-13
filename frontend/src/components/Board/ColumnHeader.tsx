@@ -88,7 +88,7 @@ interface Props {
   commitmentInProgress?: number;
   /** #2931 — opens Board settings › Rules & limits with "Cycle time starts at" highlighted. Admins only (`isAdmin && !demoMode`). */
   onOpenCommitmentSetting?: () => void;
-  /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Edit column and Column details. */
+  /** #2913: the board default, for the stale-threshold popover (omitted: no pill), Column settings and Column details. */
   boardStalenessDays?: number;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
   onOpenStalenessSetting?: () => void;

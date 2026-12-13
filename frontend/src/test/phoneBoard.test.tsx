@@ -424,7 +424,7 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(screen.queryByTestId('phone-column-stage-settings')).not.toBeInTheDocument()
   })
 
-  it('offers members Column details in place of Edit column (#2913)', async () => {
+  it('offers members Column details in place of Column settings (#2913)', async () => {
     const user = userEvent.setup()
     setup({ isAdmin: false, columns: [col(1, 'Prospect')], swimlanes: lanes })
     await user.click(screen.getByRole('button', { name: 'Column details for Prospect' }))

@@ -1,4 +1,4 @@
-// "Stale after [ ] days" on Edit column › Settings (#2913 AC-7), under WIP limit.
+// "Stale after [ ] days" on Column settings › Limits & aging (#2913 AC-7), under WIP limit.
 import { isImeComposing } from "../../utils/imeComposition";
 import { daysText, parseStaleDays, staleDaysLiveHint, staleTag, trimStaleDaysInput } from "../../utils/stalenessSettings";
 import { boardStaleDays } from "../../utils/staleness";

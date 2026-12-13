@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, COLUMN_TODO } from './fixtures/board'
@@ -9,6 +10,14 @@ import { BOARD_FULL, COLUMN_TODO } from './fixtures/board'
 const POLICY = { v: 1, entry: ['Has an owner'], done: ['Reviewed'], mode: 'advisory' }
 const BOARD = { ...BOARD_FULL, columns: BOARD_FULL.columns.map((c) => (c.id === COLUMN_TODO.id ? { ...c, policy: POLICY, wip_limit: 4 } : c)) } as unknown as typeof BOARD_FULL
 const SECTIONS = ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']
+
+// The same WCAG tags a11y.spec.ts scans with, limited to the sheet. The entrance fade is waited out first, since
+// axe would otherwise measure contrast on half-opaque text.
+async function scan(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
 
 // Controls under 44px in their smaller dimension inside the dialog. A native checkbox or radio is measured by its
 // <label> row, which is the touch target (frontend/CLAUDE.md § Phone layout).
@@ -70,6 +79,23 @@ for (const width of [390, 320]) {
         await expect(dialog.getByRole('tab', { name })).toBeVisible()
       }
     })
+
+    for (const theme of ['light', 'dark'] as const) {
+      test(`the sheet has no axe violations, ${theme}`, async ({ page }) => {
+        await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+        await page.reload()
+        await page.getByTestId('phone-column-actions-toggle').click()
+        await page.getByTestId('phone-column-actions').click()
+        const dialog = page.getByRole('dialog', { name: 'Column settings' })
+        await scan(page)
+        for (const name of SECTIONS) {
+          await dialog.getByRole('tab', { name }).click()
+          await expect(dialog.getByRole('region', { name })).toBeVisible()
+          await scan(page)
+          await dialog.getByRole('button', { name: 'Sections' }).click()
+        }
+      })
+    }
 
     test('Column actions keep a 44px Delete column…, since the dialog has none', async ({ page }) => {
       const del = page.getByTestId('phone-column-delete')

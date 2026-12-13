@@ -312,6 +312,15 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     expect(getStageCardCounts).not.toHaveBeenCalled()
     expect(updateColumn).not.toHaveBeenCalled()
   })
+  it.each([
+    [false, "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it."],
+    [true, 'Cards in a done column are not flagged stale, and are left out of the stale digest, board health and Needs attention.'],
+  ])('tells members how staleness applies (done column: %s)', async (isDone, note) => {
+    const user = userEvent.setup()
+    render(<ColumnSettingsDialog {...props({ readOnly: true, column: makeColumn({ is_done: isDone }) })} />)
+    await user.click(screen.getByRole('tab', { name: /Limits & aging/ }))
+    expect(screen.getByTestId('column-settings-stale-note')).toHaveTextContent(note)
+  })
   it('says nothing about counting as completed on a not-done column, and keeps it on a done one', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<ColumnSettingsDialog {...props({ readOnly: true })} />)

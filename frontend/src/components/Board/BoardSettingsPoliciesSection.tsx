@@ -160,7 +160,7 @@ function ReadOnlyList({ label, items }: { label: string; items: string[] }) {
 /**
  * Column policies for the whole board, in Board settings → Rules (#2156).
  * Everyone reads each column's policy; admins expand a column to edit it with
- * the same editor as the column's Policy tab. One editor is open at a time.
+ * the same editor as Column settings' Entering this column and Completion sections. One editor is open at a time.
  */
 export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenColumnIds = [], onSaveColumnPolicy }: Props) {
   const headingId = useId();

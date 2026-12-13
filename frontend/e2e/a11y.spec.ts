@@ -29,6 +29,9 @@ type StateName =
   | 'settings page'
   | 'member management modal'
   | 'column settings'
+  | 'column settings, edited'
+  | 'column settings, discard prompt'
+  | 'column details'
   | 'board settings, search empty'
   | 'board settings, search with results'
   | 'board settings, search with no results'
@@ -228,7 +231,6 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     })
   }
 
-  // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
   // #3115: Column settings, every section, light and dark, with a WIP limit and guidance set so their rows render.
   for (const theme of ['light', 'dark'] as const) {
     test(`column settings, ${theme}`, async ({ page }) => {
@@ -248,9 +250,39 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
         await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
         await scan(page, 'column settings')
       }
+      // The draft states: the "Edited" chip on a rail entry, then the discard prompt over it.
+      await dialog.getByRole('tab', { name: 'General' }).click()
+      await dialog.getByLabel('Name *').fill('Renamed column')
+      await expect(dialog.getByTestId('column-settings-edited-general')).toBeVisible()
+      await scan(page, 'column settings, edited')
+      await page.keyboard.press('Escape')
+      await expect(dialog.getByTestId('column-settings-discard')).toBeVisible()
+      await scan(page, 'column settings, discard prompt')
+    })
+
+    test(`column details for a member, ${theme}`, async ({ page }) => {
+      const policy = { v: 1, entry: ['Has an owner'], done: ['Reviewed'], mode: 'advisory' }
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        current_user_role: 'member',
+        columns: BOARD_FULL.columns.map((c, i) => (i === 0 ? { ...c, policy, wip_limit: 4 } : c)),
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      await page.getByRole('button', { name: `Actions for column "${BOARD_FULL.columns[0].name}"` }).click({ force: true })
+      await page.getByRole('menuitem', { name: 'Column details' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Column details' })
+      for (const name of ['General', 'Limits & aging', 'Entering this column', 'Completion', 'Stage']) {
+        await dialog.getByRole('tab', { name }).click()
+        await expect(dialog.getByRole('tabpanel', { name })).toBeVisible()
+        await scan(page, 'column details')
+      }
     })
   }
 
+  // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
   test('board view with a collapsed column', async ({ page }) => {
     await openBoard(page)
     await page.getByRole('button', { name: /^Collapse column / }).first().click({ force: true })

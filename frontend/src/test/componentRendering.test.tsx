@@ -775,7 +775,7 @@ describe('ColumnHeader', () => {
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Column details'])
   })
 
-  it('opens the kebab menu and exposes Rename, Edit settings, Delete column items', async () => {
+  it('opens the column menu and exposes Column settings and Delete column items', async () => {
     render(
       <ColumnHeader
         column={makeColumn({ name: 'Doing' })}

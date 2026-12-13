@@ -159,7 +159,7 @@ Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column keba
 Dragging a column shows a **Hold ⌥ to delete** hint on the drag overlay.
 
 - Hold ⌥ (Alt) to reveal a red **Delete** drop target at the right edge of the board; the hint flips to **Drop on trash to delete**. Release ⌥ to hide it again.
-- Dropping a column there opens the same confirmation as the kebab's `Delete column` action: type the column name to confirm if it holds cards, or delete an empty column with a single click. If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
+- Dropping a column there opens the same confirmation as the kebab's `Delete column…` action: type the column name to confirm if it holds cards, or delete an empty column with a single click. If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
 
 ### Hard WIP enforcement
 

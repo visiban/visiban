@@ -1,4 +1,4 @@
-// #2913 MR-D: staleness settings helpers, the Edit column field, Column details
+// #2913 MR-D: staleness settings helpers, the Column settings field, Column details
 // and the Rules & limits table.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -358,7 +358,7 @@ describe("a board default of 0 stored before 1.3 counts as 1", () => {
     expect(screen.getByText("1 day · Board default")).toBeInTheDocument();
   });
 
-  it("offers 1 day in Edit column", () => {
+  it("offers 1 day in Column settings", () => {
     render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} boardStaleDays={0} onUpdated={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Use board default (1 day)" })).toBeInTheDocument();
   });
@@ -386,7 +386,7 @@ describe("concurrent changes by another admin", () => {
   });
 });
 
-describe("Edit column › Settings: Stale after", () => {
+describe("Column settings › Limits & aging: Stale after", () => {
   const open = (col: Column) =>
     render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={col} boardStaleDays={14} onUpdated={vi.fn()} onClose={vi.fn()} />);
   const field = () => screen.getByRole("textbox", { name: "Stale after" });

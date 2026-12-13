@@ -83,7 +83,7 @@ describe('"On this board" row in the custom color popover (#2098)', () => {
     expect(screen.getByRole('button', { name: 'Use color from column To Do' })).toBeInTheDocument()
   })
 
-  it('EditColumnModal and EditSwimlaneModal pass the prop through', () => {
+  it('ColumnSettingsDialog and EditSwimlaneModal pass the prop through', () => {
     const colors = [{ color: '#112233', usedBy: 'column To Do' }]
     const column = { id: 10, uid: 'coluid000001', name: 'Review', position: 1, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null } as unknown as Column
     const swimlane = { id: 1, uid: 'sl1', name: 'Lane', color: '#6B7280', position: 0, is_collapsed: false, created_at: '', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null } as unknown as Swimlane

@@ -423,11 +423,18 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     }
     if (section === "limits") {
       return readOnly ? (
+        <>
         <dl className="flex flex-col gap-2">
           {readOnlyRow("WIP limit", column.wip_limit?.toString() ?? "None")}
           {readOnlyRow("Weight limit", column.weight_limit?.toString() ?? "None")}
           {readOnlyRow("Stale after", readOnlyStale)}
         </dl>
+        <p className="mt-3 text-xs text-fg-muted" data-testid="column-settings-stale-note">
+          {column.is_done
+            ? "Cards in a done column are not flagged stale, and are left out of the stale digest, board health and Needs attention."
+            : "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it."}
+        </p>
+        </>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-2">

@@ -28,7 +28,7 @@ function makeColumn(overrides: Partial<Column> = {}): Column {
   }
 }
 
-describe('EditColumnModal', () => {
+describe('ColumnSettingsDialog', () => {
   const onUpdated = vi.fn()
   const onClose = vi.fn()
 
