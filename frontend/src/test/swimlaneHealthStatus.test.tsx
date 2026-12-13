@@ -98,6 +98,17 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(document.querySelector('[data-health-status]')).toBeNull()
   })
 
+  it('the unset icon shows the shared Tooltip on keyboard focus and has no native title (#3068)', async () => {
+    const user = userEvent.setup()
+    render(<SwimlaneRow {...defaultProps()} />)
+    const icon = screen.getByRole('button', { name: 'Set health status for lane Customer A' })
+    expect(icon).not.toHaveAttribute('title')
+    icon.focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Set health status')
+    expect(icon).toHaveAccessibleName('Set health status for lane Customer A')
+    await user.keyboard('{Escape}')
+  })
+
   it('the unset icon sits in the name-side slot, before Focus and the lane menu (#2353)', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     const name = screen.getByTestId('swimlane-name')
@@ -197,7 +208,10 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(pill).toHaveFocus()
     expect(pill.className).not.toContain('border-dashed')
     expect(pill.className).toContain('px-1.5')
-    expect(pill).toHaveAttribute('title', "Lane health status: At risk. Separate from the board's status. Click to change.")
+    expect(pill).not.toHaveAttribute('title')
+    await user.hover(pill)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status for lane Customer A: At risk')
+    expect(pill).toHaveAccessibleDescription(/Lane health status: At risk\. Separate from the board's status\. Click to change\./)
     expect(screen.queryByRole('button', { name: 'Set health status for lane Customer A' })).toBeNull()
   })
 
@@ -386,10 +400,14 @@ describe('SwimlaneRow auto health (#2245)', () => {
     health_computed_at: new Date(Date.now() - 2 * 3600_000).toISOString(), health_computed_counts: { open: 4, overdue: 1, stale: 0, blocked: 0, flagged: 1 },
   }
 
-  it('shows a computed pill without a pin, and no unset icon', () => {
+  it('shows a computed pill without a pin, and no unset icon', async () => {
+    const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={computedLane} healthAutoEnabled />)
     const pill = screen.getByRole('button', { name: /Health status for lane Customer A: At risk ?, calculated automatically/ })
-    expect(pill).toHaveAttribute('title', expect.stringContaining('Lane health status: At risk: calculated automatically. 1 overdue.'))
+    expect(pill).not.toHaveAttribute('title')
+    await user.hover(pill)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Health status for lane Customer A: At risk ?, calculated automatically$/)
+    expect(pill).toHaveAccessibleDescription(/Lane health status: At risk: calculated automatically\. 1 overdue\./)
     expect(screen.queryByRole('button', { name: 'Set health status for lane Customer A' })).not.toBeInTheDocument()
   })
 

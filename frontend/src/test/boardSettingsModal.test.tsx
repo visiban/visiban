@@ -2389,7 +2389,7 @@ describe('BoardSettingsModal — Swimlane rollup field (#2275)', () => {
   it('is disabled with a hint when the board has no number field', async () => {
     await openRules(fakeBoard)
     // Disabled, the trigger's name is its reason, which still names the setting.
-    expect(screen.getByRole('combobox', { name: 'Swimlane rollup: add a number field first' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'None, Swimlane rollup: add a number field first' })).toBeDisabled()
     expect(screen.getByText(/Add a number field in the Fields tab first/)).toBeInTheDocument()
   })
 
@@ -3300,7 +3300,7 @@ describe('BoardSettingsModal — Export permission (#843)', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Export board' })).toBeInTheDocument()
     const group = screen.getByRole('group', { name: 'Export format' })
     expect(within(group).getAllByRole('radio')).toHaveLength(2)
-    expect(screen.getByRole('combobox', { name: /^Who can export/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /, Who can export$/ })).toBeInTheDocument()
     expect(screen.getByRole('tablist', { name: 'Settings sections' })).toBeInTheDocument()
   })
 

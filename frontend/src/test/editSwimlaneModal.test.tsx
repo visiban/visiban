@@ -384,7 +384,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
       />
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Markets: No value' }))
+    await user.click(screen.getByRole('button', { name: '— No value —, Markets' }))
     expect(screen.getByRole('listbox', { name: 'Markets' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('listbox', { name: 'Markets' })).not.toBeInTheDocument()

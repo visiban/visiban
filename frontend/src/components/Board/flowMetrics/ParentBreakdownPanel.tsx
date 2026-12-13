@@ -49,7 +49,7 @@ function ParentBreakdownPanel({ grouping, term, onSelectParent, activeParentId =
                 <button
                   type="button"
                   onClick={() => onSelectParent(row.parentId as number)}
-                  className="min-h-6 min-w-0 break-words text-left text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                  className="min-h-6 min-w-0 break-words text-left text-info hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 >
                   {row.label}
                 </button>

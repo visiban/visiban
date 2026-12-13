@@ -2,6 +2,7 @@ import { forwardRef, useId } from "react";
 import { HEALTH_STATUS_STYLES, healthLabel, type HealthDisplayValue } from "../../constants/healthStatus";
 import { getHealthDisplay, healthReviewCue, healthTitle, type HealthReviewFields } from "../../utils/healthStatus";
 import HealthStatusShape from "./HealthStatusShape";
+import Tooltip from "./Tooltip";
 
 interface Props {
   value: HealthDisplayValue;
@@ -104,36 +105,59 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
       {srSuffix && <span className="sr-only">{srSuffix}</span>}
     </>
   );
+  // #3068: with the word hidden (below md, or shape-only) the native `title` is the only sighted name,
+  // and it never shows on keyboard focus or touch. The shared Tooltip carries the same text on hover and
+  // focus at every width (the #3041 rule), and the native title is dropped so the two never stack.
+  const sharedTooltip = Boolean(title) && (collapseLabel || shapeOnly);
+  const nativeTitle = sharedTooltip ? undefined : title;
+  // The tooltip carries the pill's short accessible name (same text as its name, so it fits at the band's
+  // edge on a phone); the long `title` sentence moves into the hidden description the pill references.
+  const shortName = `${srPrefix}${label}${inheritedFrom ? `, inherited from ${inheritedFrom}` : ""}${srSuffix}`;
+  const describedText = sharedTooltip ? [title, description].filter(Boolean).join(" ") || undefined : description;
   if (onClick) {
     // The description sits outside the button (hidden, still referenced), so
     // it describes the trigger without becoming part of its name.
-    return (
-      <>
+    const trigger = (
       <button
         ref={ref}
         type="button"
         onClick={onClick}
         className={classes}
-        title={title}
+        title={nativeTitle}
         // A demo trigger never opens, so it does not advertise a popup.
         aria-haspopup={ariaDisabled ? undefined : "dialog"}
         aria-expanded={ariaDisabled ? undefined : (expanded ?? false)}
         aria-disabled={ariaDisabled ? true : undefined}
         aria-busy={busy ? true : undefined}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={describedText ? descriptionId : undefined}
         data-health-status={value}
       >
         {content}
       </button>
-      {description && <span id={descriptionId} hidden>{description}</span>}
+    );
+    return (
+      <>
+      {sharedTooltip ? <Tooltip content={shortName} disabled={expanded}>{trigger}</Tooltip> : trigger}
+      {describedText && <span id={descriptionId} hidden>{describedText}</span>}
       </>
     );
   }
-  return (
-    <span className={classes} title={title} data-health-status={value}>
+  const staticPill = (
+    <span
+      className={classes}
+      title={nativeTitle}
+      aria-describedby={describedText && sharedTooltip ? descriptionId : undefined}
+      data-health-status={value}
+    >
       {content}
     </span>
   );
+  return sharedTooltip ? (
+    <>
+      <Tooltip content={shortName}>{staticPill}</Tooltip>
+      {describedText && <span id={descriptionId} hidden>{describedText}</span>}
+    </>
+  ) : staticPill;
 });
 
 export default HealthStatusPill;

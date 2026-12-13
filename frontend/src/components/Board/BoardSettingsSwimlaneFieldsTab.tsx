@@ -780,7 +780,7 @@ function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
             : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
         {showToggle && (
-          // The lane's toggle, drawn inert: after the Band fields, text-link color, chevron.
+          // The lane's toggle, drawn inert: after the Band fields, text-info color, chevron.
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-info-on-tint" data-testid="swimlane-tier-preview-toggle">
             Details
             <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>

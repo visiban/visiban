@@ -450,7 +450,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           {subs.length > 0 && atMin && <p id={`${uid}-min`} className="mt-1 text-xs text-fg-tertiary">A stage needs at least two sub-columns, or none. Use Remove all sub-columns to make it a plain column.</p>}
           {subs.length > 0 && <p className="mt-1 text-xs text-fg-tertiary">Removing a sub-column moves its cards back to the one before it in the saved order. Moving a sub-column takes its cards with it.</p>}
           {consequences.length > 0 && (
-            <ul data-testid="stage-consequences" className="mt-2 rounded border border-line bg-surface-sunken px-3 py-2 text-xs text-fg-secondary">
+            <ul data-testid="stage-consequences" className="mt-2 rounded border border-line bg-sunken px-3 py-2 text-xs text-fg-secondary">
               {consequences.map((line) => <li key={line}>{line}</li>)}
             </ul>
           )}

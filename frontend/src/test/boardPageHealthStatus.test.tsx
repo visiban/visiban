@@ -193,7 +193,7 @@ describe('BoardPage Row 1 health status (#1133)', () => {
     expect(buttons[1]).toHaveClass('ml-2')
   })
 
-  it('a non-admin with no status sees the read-only No status pill (#2450), and a history trigger when one is inherited (#2242)', () => {
+  it('a non-admin with no status sees the read-only No status pill (#2450), and a history trigger when one is inherited (#2242)', async () => {
     const viewer = { ...fakeBoard, current_user_role: 'viewer' as const }
     const { unmount } = renderBoardPage(viewer)
     expect(screen.getByText('No status')).toBeInTheDocument()
@@ -204,9 +204,11 @@ describe('BoardPage Row 1 health status (#1133)', () => {
       effective_health_status: 'at_risk', health_status_source: { id: 4, name: 'Platform' },
     })
     // Non-admins open a read-only popover with the history (amends health-pill rule 4).
-    expect(screen.getByRole('button', { name: /^Health status/ })).toHaveAttribute(
-      'title', 'Health status: At risk (inherited from Platform). Click for history.',
-    )
+    const trigger = screen.getByRole('button', { name: /^Health status/ })
+    expect(trigger).not.toHaveAttribute('title')
+    await userEvent.setup().hover(trigger)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk, inherited from Platform')
+    expect(trigger).toHaveAccessibleDescription(/Health status: At risk \(inherited from Platform\)\. Click for history\./)
   })
 
   it('saves with the health-status action and merges the six fields from the response (#2242)', async () => {

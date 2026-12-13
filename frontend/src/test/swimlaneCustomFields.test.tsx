@@ -1281,7 +1281,7 @@ describe('Swimlane multi-select fields (#1391)', () => {
         onChange={onChange}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Markets: No value' }))
+    fireEvent.click(screen.getByRole('button', { name: '— No value —, Markets' }))
     fireEvent.mouseDown(screen.getByRole('option', { name: 'APAC' }))
     fireEvent.mouseDown(screen.getByRole('option', { name: 'EMEA' }))
     expect(onChange).not.toHaveBeenCalled()

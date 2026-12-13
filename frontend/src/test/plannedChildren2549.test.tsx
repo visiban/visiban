@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AddChildDialog from '../components/Card/AddChildDialog'
 import CardNeededField from '../components/Card/CardNeededField'
 import SelectDropdown from '../components/Common/SelectDropdown'
+import ModalWrapper from '../components/shared/ModalWrapper'
 import { addChild, getChildBoardOptions, setNeeded } from '../api/cards'
 import { getColumns } from '../api/boards'
 import type { Card, ChildBoardOptions } from '../types'
@@ -140,6 +141,89 @@ describe('SelectDropdown phoneSheet (#2552)', () => {
       expect(document.getElementById('sibling')).not.toHaveAttribute('aria-hidden')
       expect(preset).toHaveAttribute('aria-hidden', 'false')
     } finally { behind.remove(); live.remove(); preset.remove() }
+  })
+
+  // #2725 — both shipped sheets open from inside an aria-modal dialog (Add child, the card sheet). A screen reader that
+  // honors aria-modal prunes everything outside the dialog holding focus, so a sheet left on <body> would be pruned too.
+  it('inside an aria-modal dialog, portals the sheet into that dialog and hides the rest of it and the page (#2725)', async () => {
+    const user = userEvent.setup()
+    phone(true)
+    const behind = document.createElement('nav'); document.body.appendChild(behind)
+    try {
+      render(<div id="app"><p id="page">Page</p><div role="dialog" aria-modal="true" aria-label="Add child" id="modal"><p id="other">Title field</p><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }, { value: 'later', label: 'Later' }]} /></div></div>)
+      const modal = document.getElementById('modal')!
+      const trigger = document.getElementById('s')!
+      await user.click(trigger)
+      const sheet = screen.getByRole('dialog', { name: 'Needed' })
+      expect(sheet.closest('[aria-modal="true"]')).toBe(modal)
+      expect(modal).toContainElement(screen.getByTestId('select-sheet-scrim'))
+      expect(sheet).not.toHaveAttribute('aria-modal')
+      for (const id of ['other', 'page']) expect(document.getElementById(id)).toHaveAttribute('aria-hidden', 'true')
+      expect(behind).toHaveAttribute('aria-hidden', 'true')
+      expect(trigger.closest('[aria-hidden="true"]')).toBeNull()
+      expect(sheet.closest('[aria-hidden="true"]')).toBeNull()
+      expect(trigger).toHaveFocus()
+      // Tab still alternates between the trigger and Close (#2642).
+      await user.keyboard('{Tab}')
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog', { name: 'Needed' })).toBeNull()
+      expect(screen.queryByTestId('select-sheet-scrim')).toBeNull()
+      for (const id of ['other', 'page']) expect(document.getElementById(id)).not.toHaveAttribute('aria-hidden')
+      expect(behind).not.toHaveAttribute('aria-hidden')
+      expect(trigger).toHaveFocus()
+      // Choosing an option is the other close path; it restores too.
+      await user.click(trigger)
+      expect(document.getElementById('other')).toHaveAttribute('aria-hidden', 'true')
+      await user.click(screen.getByRole('option', { name: 'Later' }))
+      expect(screen.queryByRole('dialog', { name: 'Needed' })).toBeNull()
+      expect(document.getElementById('other')).not.toHaveAttribute('aria-hidden')
+      expect(behind).not.toHaveAttribute('aria-hidden')
+    } finally { behind.remove() }
+  })
+
+  // #2725 — inside a real ModalWrapper the sheet is part of the dialog, so the dialog's useFocusTrap sees Close as its
+  // last stop; the sheet's own Tab handling must win or Tab from the trigger wraps back to the dialog's first stop.
+  it('inside a ModalWrapper, Tab and Shift+Tab still alternate between the trigger and Close (#2725, #2642)', async () => {
+    const user = userEvent.setup()
+    phone(true)
+    render(<ModalWrapper open onClose={vi.fn()} title="Add child"><input aria-label="Title" /><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /><button>Add</button></ModalWrapper>)
+    const trigger = document.getElementById('s')!
+    await user.click(trigger)
+    const sheet = screen.getByRole('dialog', { name: 'Needed' })
+    expect(sheet.closest('[aria-modal="true"]')).toBe(screen.getByRole('dialog', { name: 'Add child' }))
+    expect(screen.getByLabelText('Title').closest('[aria-hidden="true"]')).not.toBeNull()
+    const close = within(sheet).getByRole('button', { name: 'Close' })
+    for (let i = 0; i < 2; i++) {
+      await user.keyboard('{Tab}')
+      expect(close).toHaveFocus()
+      await user.keyboard('{Tab}')
+      expect(trigger).toHaveFocus()
+    }
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(close).toHaveFocus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(trigger).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Needed' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Add child' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Title').closest('[aria-hidden="true"]')).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('keeps a sheet with no aria-modal ancestor, and the anchored menu inside a dialog, on <body> (#2725)', async () => {
+    const user = userEvent.setup()
+    phone(true)
+    const first = render(<div id="plain"><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /></div>)
+    await user.click(document.getElementById('s')!)
+    expect(screen.getByRole('dialog', { name: 'Needed' }).parentElement).toBe(document.body)
+    first.unmount()
+    phone(false)
+    render(<div role="dialog" aria-modal="true" aria-label="Add child" id="modal"><SelectDropdown id="t" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /></div>)
+    await user.click(document.getElementById('t')!)
+    const menu = screen.getByRole('listbox').parentElement!
+    expect(menu).not.toHaveAttribute('data-sheet')
+    expect(menu.parentElement).toBe(document.body)
   })
 
   it('does not hide anything for the anchored menu on a larger screen, and restores on unmount while open', async () => {

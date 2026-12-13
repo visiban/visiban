@@ -85,6 +85,43 @@ describe('HealthStatusPill (#1133)', () => {
     expect(btn).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('a collapsed pill keeps its own description with the Tooltip hidden and shown (#3068, #2245)', async () => {
+    const user = userEvent.setup()
+    render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." description="Computed 3h ago" onClick={() => {}} />)
+    const btn = screen.getByRole('button', { name: 'Health status: Off track' })
+    expect(btn).toHaveAccessibleDescription(/Computed 3h ago/)
+    await user.hover(btn)
+    await screen.findByRole('tooltip')
+    expect(btn).toHaveAccessibleDescription(/Computed 3h ago/)
+    expect(btn).toHaveAccessibleDescription(/Lane health status: Off track\./)
+  })
+
+  it('a collapsed pill names itself with the shared Tooltip on hover and focus, and has no native title (#3068)', async () => {
+    const user = userEvent.setup()
+    render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." onClick={() => {}} />)
+    const btn = screen.getByRole('button', { name: 'Health status: Off track' })
+    expect(btn).not.toHaveAttribute('title')
+    await user.tab()
+    expect(btn).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
+    expect(btn).toHaveAccessibleName('Health status: Off track')
+    await user.tab()
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
+    await user.hover(btn)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
+  })
+
+  it('a shape-only or static collapsed pill also uses the Tooltip; an uncollapsed pill keeps its native title (#3068)', async () => {
+    const user = userEvent.setup()
+    const { container, rerender } = render(<HealthStatusPill value="at_risk" shapeOnly title="Lane health status: At risk." />)
+    const pill = container.querySelector('[data-health-status]') as HTMLElement
+    expect(pill).not.toHaveAttribute('title')
+    await user.hover(pill)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk')
+    rerender(<HealthStatusPill value="at_risk" title="Health status: At risk." />)
+    expect(container.querySelector('[data-health-status]')).toHaveAttribute('title', 'Health status: At risk.')
+  })
+
   it('listing pill renders only when a status applies and never for a navigation-only group', () => {
     const { container, rerender } = render(<HealthListingPill fields={none} />)
     expect(container).toBeEmptyDOMElement()

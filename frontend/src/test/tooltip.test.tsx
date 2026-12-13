@@ -71,4 +71,21 @@ describe('Tooltip', () => {
     clearSpy.mockRestore()
     errorSpy.mockRestore()
   })
+
+  it("keeps the child's own aria-describedby and adds the tooltip id while shown (#3068)", () => {
+    render(
+      <>
+        <span id="own-desc">Own description</span>
+        <Tooltip content="Hello">
+          <button aria-describedby="own-desc">Trigger</button>
+        </Tooltip>
+      </>,
+    )
+    const trigger = screen.getByText('Trigger')
+    expect(trigger).toHaveAttribute('aria-describedby', 'own-desc')
+    fireEvent.mouseEnter(trigger)
+    act(() => { vi.advanceTimersByTime(300) })
+    const id = screen.getByRole('tooltip').id
+    expect(trigger.getAttribute('aria-describedby')).toBe(`own-desc ${id}`)
+  })
 })

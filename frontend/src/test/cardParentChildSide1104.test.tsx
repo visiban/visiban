@@ -468,7 +468,7 @@ describe("ParentCardPicker (#1104)", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<ParentCardPicker boardId={7} cardId={51} parentBoards={[...boards, { id: 13, name: "Accounts", parent_name_singular: "", parent_name_plural: "" }]} onLinked={vi.fn()} onClose={onClose} />);
-    await user.click(screen.getByRole("combobox", { name: /^Board/ }));
+    await user.click(screen.getByRole("combobox", { name: /, Board$/ }));
     await user.click(await screen.findByRole("option", { name: "Accounts" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Card" }), { target: { value: "Ini" } });
     await waitFor(() => expect(cardsApi.getParentCandidates).toHaveBeenCalledWith(7, 51, 13, "Ini", expect.anything()));
@@ -596,7 +596,7 @@ describe("parent-item naming on the child side (#2212)", () => {
     render(<ParentCardPicker boardId={7} cardId={51} parentBoards={[{ id: 12, name: "Pipeline", parent_name_singular: "Opportunity", parent_name_plural: "Opportunities" }]} onLinked={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("Pipeline calls these Opportunities")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Link a parent card" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Board: Pipeline" })).toHaveAccessibleDescription("Pipeline calls these Opportunities");
+    expect(screen.getByRole("combobox", { name: "Pipeline, Board" })).toHaveAccessibleDescription("Pipeline calls these Opportunities");
   });
 
   it("the picker omits the line when the board set no plural", () => {

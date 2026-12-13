@@ -374,7 +374,8 @@ export default function MultiSelectDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        aria-label={addOnly ? placeholder : `${label}: ${current.length > 0 ? current.join(", ") : "No value"}`}
+        // #3067 (WCAG 2.5.3): the name begins with the visible text (the values, or the placeholder), then the field label.
+        aria-label={addOnly ? placeholder : `${current.length > 0 ? current.join(", ") : placeholder}, ${label}`}
         className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm w-full flex items-center justify-between gap-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 ${
           open ? "border-primary-soft" : "border-line-strong hover:border-line-emphasis"
         }`}

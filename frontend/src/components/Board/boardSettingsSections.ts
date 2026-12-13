@@ -173,8 +173,9 @@ export function locateSettingTarget(root: HTMLElement, target: string | undefine
   if (!target) return null;
   const byLabel = Array.from(root.querySelectorAll<HTMLElement>("[aria-label]")).find((el) => {
     const name = el.getAttribute("aria-label");
-    // A select's trigger is named "<label>: <selected value>", so the label alone is a prefix match.
-    return name === target || (name !== null && name.startsWith(`${target}: `));
+    // A select's trigger is named "<selected value>, <label>" (#3067, label in name), or still
+    // "<label>: <selected value>" (a prefix match) on a control that has not moved to that form.
+    return name === target || (name !== null && (name.startsWith(`${target}: `) || name.endsWith(`, ${target}`)));
   });
   if (byLabel) return byLabel;
   const lower = target.toLowerCase();

@@ -2865,7 +2865,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     />
                     <button
                       onClick={() => { setBulkText(""); setChecklistError(null); setShowBulkAdd(true); }}
-                      className="max-sm:min-h-11 max-sm:min-w-11 text-sm text-info hover:text-info font-medium px-2 whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                      className="max-sm:min-h-11 max-sm:min-w-11 text-sm text-info underline underline-offset-2 hover:text-info-on-tint font-medium px-2 whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                     >
                       Bulk
                     </button>
@@ -3317,7 +3317,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     jumpTo(`field:${firstUnmetFieldId}`);
                   }}
                   disabled={moveForcing}
-                  className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+                  className="max-sm:min-h-11 text-xs font-medium text-info underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
                 >Fill in</button>
               )}
               {canForceMove && !overrideReasonOpen && (

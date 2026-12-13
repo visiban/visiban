@@ -189,7 +189,7 @@ describe('LaneFilterPopover', () => {
     await user.click(within(dialog).getByRole('button', { name: '+ Add filter' }))
     await user.click(within(dialog).getByRole('button', { name: /Filter 1 field$/ }))
     await user.click(within(dialog).getByRole('menuitem', { name: 'Pricing regions' }))
-    const trigger = within(dialog).getByRole('button', { name: 'Filter 1 value: Choose values' })
+    const trigger = within(dialog).getByRole('button', { name: 'Choose values, Filter 1 value' })
     await user.click(trigger)
     // The checklist stays inside the popover, so picking in it never closes the popover.
     const menu = within(dialog).getByRole('group', { name: 'Filter 1 values' })
@@ -200,7 +200,7 @@ describe('LaneFilterPopover', () => {
     const saved = onState.mock.calls.at(-1)![0].laneFilter.items[0]
     expect(saved).toMatchObject({ field: 7, op: 'is', values: ['EMEA', 'APAC'] })
     expect(JSON.parse(JSON.stringify(saved))).not.toHaveProperty('value')
-    expect(within(dialog).getByRole('button', { name: 'Filter 1 value: EMEA, APAC' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'EMEA, APAC, Filter 1 value' })).toBeInTheDocument()
     // Escape closes only the checklist.
     await user.keyboard('{Escape}')
     expect(within(dialog).queryByRole('group', { name: 'Filter 1 values' })).not.toBeInTheDocument()
@@ -239,7 +239,7 @@ describe('LaneFilterPopover', () => {
     const chip = document.querySelector('[data-lane-chip]') as HTMLElement
     expect(chip).toHaveTextContent('Pricing regions: none of EMEA, LATAM')
     const dialog = await openPopover(user)
-    const trigger = within(dialog).getByRole('button', { name: 'Filter 1 value: EMEA, LATAM (not a choice)' })
+    const trigger = within(dialog).getByRole('button', { name: 'EMEA, LATAM (not a choice), Filter 1 value' })
     // A truncated list stays readable from the trigger's title.
     expect(trigger.querySelector('span[title]')).toHaveAttribute('title', 'EMEA, LATAM (not a choice)')
     await user.click(trigger)

@@ -273,8 +273,8 @@ describe('InviteLinkPanel — board shareable links (#439)', () => {
     const user = userEvent.setup()
     renderBoard()
     await user.click(await screen.findByRole('button', { name: 'New link' }))
-    expect(screen.getByRole('combobox', { name: 'Role: Member' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Expires: 7 days' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Member, Role' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: '7 days, Expires' })).toBeInTheDocument()
   })
 
   it('moves focus: New link → Name, Cancel → New link, create → Copy', async () => {

@@ -617,8 +617,8 @@ describe('GroupDetail', () => {
     renderGroupDetail()
     await openGroupSettings('Members')
     await screen.findByText('Bob Jones')
-    expect(screen.getByRole('combobox', { name: /^Group role for Alice Smith/ })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: /^Group role for Bob Jones/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /, Group role for Alice Smith$/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /, Group role for Bob Jones$/ })).toBeInTheDocument()
   })
 
   it('announces a failed group rename through a live region (#2187)', async () => {

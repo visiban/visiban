@@ -121,7 +121,7 @@ export function GateProgress({ index, names }: { index: number; names: string[] 
   return (
     <div data-testid="card-gate-progress" role="img" aria-label={label} title={label} className="mt-1 flex gap-0.5">
       {names.map((n, i) => (
-        <span key={n + i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-primary" : "bg-surface-sunken border border-line-boundary"}`} />
+        <span key={n + i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-primary" : "bg-sunken border border-line-boundary"}`} />
       ))}
     </div>
   );

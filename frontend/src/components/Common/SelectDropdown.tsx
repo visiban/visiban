@@ -43,8 +43,8 @@ interface Props<T extends string> {
   /**
    * #439 — accessible name for the trigger when no `<label htmlFor>` targets
    * it and its visible text is only the selected value. Applied as
-   * `aria-label="<ariaLabel>: <selected label>"`, the same shape as
-   * `SingleSelectDropdown`'s `ariaLabel`. A disabled trigger's
+   * `aria-label="<selected label>, <ariaLabel>"` (#3067, WCAG 2.5.3: the name
+   * begins with the visible text), the same shape as `SingleSelectDropdown`'s `ariaLabel`. A disabled trigger's
    * `disabledReason` still wins.
    */
   ariaLabel?: string;
@@ -90,6 +90,10 @@ export default function SelectDropdown<T extends string>({
   // Trigger rect captured at open time; the menu is a `position: fixed` portal
   // so a scrolling modal or panel ancestor can never clip it (#1480).
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; left: number; minWidth: number } | null>(null);
+  // #2725: the nearest `aria-modal` dialog around the trigger, captured at open time. The phone sheet is portaled into
+  // it, not <body>, so it is part of that dialog: a screen reader that honors `aria-modal` (WebKit, so VoiceOver)
+  // prunes everything outside the dialog holding focus, and the sheet would be pruned with the page behind.
+  const [modalHost, setModalHost] = useState<HTMLElement | null>(null);
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
@@ -103,6 +107,7 @@ export default function SelectDropdown<T extends string>({
     setOpen(false);
     setActiveIndex(-1);
     setAnchor(null);
+    setModalHost(null);
   }, []);
 
   const openMenu = useCallback(() => {
@@ -113,6 +118,7 @@ export default function SelectDropdown<T extends string>({
       const left = clampLeftToVisible(rect.left, minWidth);
       setAnchor({ top: rect.top, bottom: rect.bottom, left, minWidth });
     }
+    setModalHost(triggerRef.current?.closest<HTMLElement>('[aria-modal="true"]') ?? null);
     setOpen(true);
   }, []);
 
@@ -124,6 +130,9 @@ export default function SelectDropdown<T extends string>({
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
   });
+  // The anchored menu stays on <body>; only the sheet joins the trigger's modal dialog (#2725). `position: fixed`
+  // still pins it to the viewport because neither host dialog has a transform, filter or contain at rest.
+  const sheetHost = modalHost ?? document.body;
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, options.length]);
 
   useDropdownEscape(open, close, triggerRef, escapePriority);
@@ -258,7 +267,10 @@ export default function SelectDropdown<T extends string>({
         // stands for the listbox (aria-activedescendant), so Tab and Shift+Tab alternate between it and Close and
         // never reach the page behind.
         if (open && sheet) {
+          // The sheet owns Tab while open. Inside a host dialog (#2725) it is part of that dialog, so the dialog's
+          // `useFocusTrap` (a document listener, after this one) would count Close as its last stop and wrap away.
           e.preventDefault();
+          e.stopPropagation();
           closeRef.current?.focus();
         } else if (open) {
           close();
@@ -291,7 +303,7 @@ export default function SelectDropdown<T extends string>({
         disabled={disabled}
         title={disabled && disabledReason ? disabledReason : undefined}
         aria-label={
-          disabled && disabledReason ? disabledReason : ariaLabel ? `${ariaLabel}: ${label}` : undefined
+          disabled && disabledReason ? `${label}, ${disabledReason}` : ariaLabel ? `${label}, ${ariaLabel}` : undefined
         }
         aria-describedby={describedBy}
         aria-haspopup="listbox"
@@ -325,7 +337,7 @@ export default function SelectDropdown<T extends string>({
       {open && anchor && sheet && createPortal(
         // The scrim is outside the panel, so a tap on it is the outside mousedown that closes the menu.
         <div aria-hidden="true" data-testid="select-sheet-scrim" className="fixed inset-0 z-50 bg-backdrop/60" />,
-        document.body,
+        sheetHost,
       )}
       {open && anchor && createPortal(
         <div
@@ -417,7 +429,7 @@ export default function SelectDropdown<T extends string>({
               data-testid="select-sheet-close"
               onKeyDown={(e) => {
                 // Two stops (the trigger and Close), so either direction lands on the other one (#2642).
-                if (e.key === "Tab") { e.preventDefault(); triggerRef.current?.focus(); }
+                if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); triggerRef.current?.focus(); }
               }}
               onClick={() => { close(); triggerRef.current?.focus(); }}
               className="mx-3 mt-2 min-h-11 shrink-0 rounded border border-line-strong bg-surface text-sm font-medium text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -432,7 +444,7 @@ export default function SelectDropdown<T extends string>({
             />
           )}
         </div>,
-        document.body,
+        sheet ? sheetHost : document.body,
       )}
     </div>
   );

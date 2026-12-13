@@ -39,9 +39,9 @@ test.describe('dimension toggle in Card fields (#2730)', () => {
     await page.getByRole('button', { name: 'Paste a list' }).click()
     await page.getByPlaceholder('One choice per line').fill('Pending\nApproved')
     await page.getByRole('button', { name: 'Add 2 choices' }).click()
-    await page.getByRole('combobox', { name: 'Resolution for Approved: Open' }).click()
+    await page.getByRole('combobox', { name: 'Open, Resolution for Approved' }).click()
     await page.getByRole('option', { name: 'Done' }).click()
-    await expect(page.getByRole('combobox', { name: 'Resolution for Approved: Done' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Done, Resolution for Approved' })).toBeVisible()
     await page.getByRole('button', { name: 'Save field' }).click()
 
     await expect.poll(() => sent).toMatchObject({

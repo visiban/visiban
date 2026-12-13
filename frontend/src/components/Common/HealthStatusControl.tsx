@@ -10,6 +10,7 @@ import { formatDateTimeUser, type UserDatePrefs } from "../../utils/date";
 import type { HealthHistory } from "../../types";
 import HealthStatusPill, { HealthReviewCueBadge } from "./HealthStatusPill";
 import HealthStatusPopover from "./HealthStatusPopover";
+import Tooltip from "./Tooltip";
 
 interface Props extends HealthFields, Partial<HealthAttribution> {
   entityKind: HealthEntityKind;
@@ -292,20 +293,22 @@ export default function HealthStatusControl({
   return (
     <>
       {trigger === "icon" ? (
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={toggle}
-          aria-label={isLane ? `Set health status for lane ${entityName}` : `Set health status for ${entityName}`}
-          title={demoMode ? healthTitle(display, "demo") : "Set health status"}
-          aria-haspopup={demoMode ? undefined : "dialog"}
-          aria-expanded={demoMode ? undefined : open}
-          aria-disabled={demoMode ? true : undefined}
-          // 24px hit target (WCAG 2.5.8) around the 16px glyph.
-          className={`inline-flex items-center justify-center min-w-6 min-h-6 text-fg-tertiary hover:text-fg rounded shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition ${open ? "opacity-100" : ""} ${demoMode ? "cursor-not-allowed" : ""} ${className}`}
-        >
-          <UnsetHealthIcon />
-        </button>
+        // The shared Tooltip, not a native title: a title never shows on keyboard focus or touch (#3068).
+        <Tooltip content={demoMode ? healthTitle(display, "demo") : "Set health status"} disabled={open}>
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={toggle}
+            aria-label={isLane ? `Set health status for lane ${entityName}` : `Set health status for ${entityName}`}
+            aria-haspopup={demoMode ? undefined : "dialog"}
+            aria-expanded={demoMode ? undefined : open}
+            aria-disabled={demoMode ? true : undefined}
+            // 24px hit target (WCAG 2.5.8) around the 16px glyph.
+            className={`inline-flex items-center justify-center min-w-6 min-h-6 text-fg-tertiary hover:text-fg rounded shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition ${open ? "opacity-100" : ""} ${demoMode ? "cursor-not-allowed" : ""} ${className}`}
+          >
+            <UnsetHealthIcon />
+          </button>
+        </Tooltip>
       ) : (
         <HealthStatusPill
           ref={triggerRef}

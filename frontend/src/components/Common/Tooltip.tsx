@@ -85,7 +85,9 @@ export default function Tooltip({ content, children, position = "bottom", delay 
       hide();
       children.props.onBlur?.(e);
     },
-    "aria-describedby": visible ? id : undefined,
+    // Merge, never overwrite: the child may already carry its own description (#2245).
+    "aria-describedby":
+      [children.props["aria-describedby"], visible ? id : undefined].filter(Boolean).join(" ") || undefined,
   });
 
   return (

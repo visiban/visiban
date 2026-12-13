@@ -232,7 +232,7 @@ test.describe('Overflow fades never cover the focused control (#2180)', () => {
     await expect(page.locator('[role="dialog"]')).toBeVisible({ timeout: 5_000 })
     // The Custom fields section starts collapsed when no field has a value.
     await page.getByRole('button', { name: /Custom fields/ }).click()
-    const trigger = page.getByRole('button', { name: 'Tags: No value' })
+    const trigger = page.getByRole('button', { name: '— No value —, Tags' })
     await trigger.scrollIntoViewIfNeeded()
     await trigger.click()
     const search = page.getByRole('combobox', { name: /Filter Tags choices/ })
