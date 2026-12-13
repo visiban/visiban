@@ -121,6 +121,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/children/{child_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/comments/"): "annotate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/"): "annotate",
+    ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/move/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/needed/"): "mutate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/parent/"): "mutate",

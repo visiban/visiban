@@ -333,3 +333,131 @@ class ExportImportTests(_Base):
         resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
         self.assertEqual(resp.status_code, 400, resp.content)
         self.assertIn("edited_at", resp.content.decode())
+
+
+class RelationCascadeHistoryTests(_Base):
+    """A card removed with its relations still tells the card left behind (#3137)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.owner)
+        self.col2 = _make_column(self.board, name="Col 2", order=1)
+        self.b1 = _make_card(self.col2, self.lane, title="Gone one", position=0)
+        self.b2 = _make_card(self.col2, self.lane, title="Gone two", position=1)
+        self.keep = _make_card(self.col, self.lane, title="Keeper", position=1)
+
+    def _removed(self, card):
+        return sorted(
+            (r.from_value, r.to_value, r.item_text, r.actor.username)
+            for r in CardActivity.objects.filter(card=card, event_type=ET.RELATION_REMOVED).select_related("actor")
+        )
+
+    def test_single_card_delete_writes_the_survivors_row(self):
+        CardRelation.objects.create(from_card=self.card, to_card=self.b1, relation_type="blocks")
+        CardRelation.objects.create(from_card=self.b1, to_card=self.keep, relation_type="relates_to")
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.b1.id}/")
+        self.assertEqual(resp.status_code, 204, resp.content)
+        # Card A was blocked-by-nothing: it blocked the deleted card, so it reads "blocks".
+        self.assertEqual(self._removed(self.card), [("blocks", "", "Gone one", "c3136_owner")])
+        self.assertEqual(self._removed(self.keep), [("relates_to", "", "Gone one", "c3136_owner")])
+
+    def test_blocked_by_survivor_reads_from_its_own_side(self):
+        CardRelation.objects.create(from_card=self.b1, to_card=self.card, relation_type="blocks")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.delete(f"/api/v1/boards/{self.board.id}/cards/{self.b1.id}/")
+        self.assertEqual(self._removed(self.card), [("blocked_by", "", "Gone one", "c3136_owner")])
+
+    def test_column_delete_writes_one_row_per_surviving_end_and_skips_doomed_pairs(self):
+        CardRelation.objects.create(from_card=self.card, to_card=self.b1, relation_type="blocks")
+        CardRelation.objects.create(from_card=self.b2, to_card=self.card, relation_type="blocks")
+        CardRelation.objects.create(from_card=self.b1, to_card=self.keep, relation_type="relates_to")
+        CardRelation.objects.create(from_card=self.b1, to_card=self.b2, relation_type="blocks")
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.delete(f"/api/v1/boards/{self.board.id}/columns/{self.col2.id}/")
+        self.assertEqual(resp.status_code, 204, resp.content)
+        self.assertEqual(
+            self._removed(self.card),
+            [("blocked_by", "", "Gone two", "c3136_owner"), ("blocks", "", "Gone one", "c3136_owner")],
+        )
+        self.assertEqual(self._removed(self.keep), [("relates_to", "", "Gone one", "c3136_owner")])
+        # The relation between the two removed cards leaves nothing to read it.
+        self.assertEqual(CardActivity.objects.filter(event_type=ET.RELATION_REMOVED).count(), 3)
+
+    def test_a_column_with_many_relations_tells_each_survivor_once(self):
+        for i in range(6):
+            other = _make_card(self.col2, self.lane, title=f"Gone {i}", position=10 + i)
+            CardRelation.objects.create(from_card=self.card, to_card=other, relation_type="blocks")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.delete(f"/api/v1/boards/{self.board.id}/columns/{self.col2.id}/")
+        self.assertEqual(
+            CardActivity.objects.filter(card=self.card, event_type=ET.RELATION_REMOVED).count(), 6
+        )
+
+
+class CommentAndRelationRaceTests(_Base):
+    """State changing between the pre-lock check and the locked re-read (#3136, #3137)."""
+
+    def _hook_lock(self, action):
+        """Run ``action`` once, just before the card lock is taken."""
+        from boards.services import cards as card_services
+
+        real = card_services.lock_card_for_write
+        fired = []
+
+        def wrapper(card_id):
+            if not fired:
+                fired.append(1)
+                action()
+            return real(card_id)
+
+        return patch.object(card_services, "lock_card_for_write", side_effect=wrapper)
+
+    def test_author_removed_before_the_lock_is_refused_not_edited(self):
+        comment = self._comment()
+        with self._hook_lock(lambda: CardComment.objects.filter(pk=comment.pk).update(author=None)):
+            resp = self.client.patch(self._url(comment), {"body": "new words"}, format="json")
+        self.assertEqual(resp.status_code, 403, resp.content)
+        comment.refresh_from_db()
+        self.assertEqual(comment.body, "Hello wrold")
+        self.assertIsNone(comment.edited_at)
+        self.assertEqual(self._rows(ET.COMMENT_EDITED), [])
+
+    def test_author_reassigned_before_the_lock_is_refused(self):
+        comment = self._comment()
+        with self._hook_lock(lambda: CardComment.objects.filter(pk=comment.pk).update(author=self.owner)):
+            resp = self.client.patch(self._url(comment), {"body": "new words"}, format="json")
+        self.assertEqual(resp.status_code, 403, resp.content)
+        self.assertEqual(self._rows(ET.COMMENT_EDITED), [])
+
+    def test_edit_racing_a_delete_answers_404_and_writes_nothing(self):
+        comment = self._comment()
+        with self._hook_lock(lambda: CardComment.objects.filter(pk=comment.pk).delete()):
+            resp = self.client.patch(self._url(comment), {"body": "new words"}, format="json")
+        self.assertEqual(resp.status_code, 404, resp.content)
+        self.assertEqual(self._rows(ET.COMMENT_EDITED), [])
+
+    def test_second_relation_delete_is_404_with_no_second_pair_or_broadcast(self):
+        from django.db.models.query import QuerySet
+
+        card_b = _make_card(self.col, self.lane, title="Card B", position=1)
+        self.client.force_authenticate(self.owner)
+        relation = CardRelation.objects.create(from_card=self.card, to_card=card_b, relation_type="blocks")
+        url = f"/api/v1/boards/{self.board.id}/cards/{self.card.id}/relations/{relation.id}/"
+        real = QuerySet.select_for_update
+        fired = []
+
+        def racing(qs, *args, **kwargs):
+            # The rival delete commits after this request found the row.
+            if not fired:
+                fired.append(1)
+                CardRelation.objects.filter(pk=relation.pk).delete()
+            return real(qs, *args, **kwargs)
+
+        self.broadcast.reset_mock()
+        with patch.object(QuerySet, "select_for_update", autospec=True, side_effect=racing):
+            with self.captureOnCommitCallbacks(execute=True):
+                resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 404, resp.content)
+        self.assertEqual(CardActivity.objects.filter(event_type=ET.RELATION_REMOVED).count(), 0)
+        self.broadcast.assert_not_called()

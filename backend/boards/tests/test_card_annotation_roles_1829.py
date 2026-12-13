@@ -42,6 +42,7 @@ class AnnotationRoleAllowListTests(TestCase):
         return {
             "comment create": lambda: self.client.post(f"{self.base}/comments/", {"body": "hi"}, format="json"),
             "comment delete": lambda: self.client.delete(f"{self.base}/comments/1/"),
+            "comment edit": lambda: self.client.patch(f"{self.base}/comments/1/", {"body": "x"}, format="json"),
             "attachment create": lambda: self.client.post(f"{self.base}/attachments/", {}, format="multipart"),
             "attachment delete": lambda: self.client.delete(f"{self.base}/attachments/1/"),
             "checklist create": lambda: self.client.post(f"{self.base}/checklist/", {"text": "x"}, format="json"),
@@ -66,7 +67,7 @@ class AnnotationRoleAllowListTests(TestCase):
 
     def test_viewer_keeps_its_documented_403_body(self):
         _make_membership(self.board, self.user, "viewer")
-        for name in ("comment create", "comment delete", "attachment create", "attachment delete"):
+        for name in ("comment create", "comment delete", "comment edit", "attachment create", "attachment delete"):
             with self.subTest(action=name):
                 r = self._writes()[name]()
                 self.assertEqual(r.status_code, 403, r.content)
@@ -80,3 +81,16 @@ class AnnotationRoleAllowListTests(TestCase):
                 self.assertEqual(r.status_code, 201, r.content)
                 r = self.client.delete(f"{self.base}/comments/{r.json()['id']}/")
                 self.assertEqual(r.status_code, 204, r.content)
+
+    def test_edit_comment_viewer_denied_collaborator_author_allowed(self):
+        """``edit_comment`` is gated by the allow-list too (#3136)."""
+        comment = CardComment.objects.create(card=self.card, author=self.user, body="before")
+        url = f"{self.base}/comments/{comment.id}/"
+        _make_membership(self.board, self.user, "viewer")
+        r = self.client.patch(url, {"body": "after"}, format="json")
+        self.assertEqual(r.status_code, 403, r.content)
+        BoardMembership.objects.filter(board=self.board, user=self.user).update(role="collaborator")
+        r = self.client.patch(url, {"body": "after"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        comment.refresh_from_db()
+        self.assertEqual(comment.body, "after")
