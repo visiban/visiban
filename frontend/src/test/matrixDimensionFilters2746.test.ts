@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clearDimensionKeys, matrixDimensionFilters, matrixUnappliedCardFields, toggleDimensionResolution } from '../utils/matrixDimensionFilters'
+import { matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, matrixUnappliedCardFields, setDimensionKeys, toggleDimensionResolution } from '../utils/matrixDimensionFilters'
 import { EMPTY_FILTER } from '../components/Board/FilterBar'
 
 const defs = [
@@ -17,11 +17,32 @@ describe('matrix dimension filters (#2746)', () => {
     expect(c.customFields[11]).toEqual({ kind: 'choice', values: [] })
   })
 
-  it('clears only the dimension keys and keeps exact choices', () => {
+  it('sets only the dimension keys, in display order, and keeps exact choices', () => {
     const f = { ...EMPTY_FILTER, customFields: { 11: { kind: 'choice' as const, values: ['Passed'], resolutions: ['open' as const], stale: true } } }
-    expect(clearDimensionKeys(f, 11).customFields[11]).toEqual({ kind: 'choice', values: ['Passed'] })
-    expect(clearDimensionKeys(f, 99)).toBe(f)
-    expect(clearDimensionKeys({ ...EMPTY_FILTER, customFields: { 13: { kind: 'text', query: 'x' } } }, 13).customFields[13]).toEqual({ kind: 'text', query: 'x' })
+    expect(setDimensionKeys(f, 11, { resolutions: [], unassigned: false, stale: false }).customFields[11]).toEqual({ kind: 'choice', values: ['Passed'] })
+    expect(setDimensionKeys(f, 11, { resolutions: ['done', 'open'], unassigned: false, stale: true }).customFields[11])
+      .toEqual({ kind: 'choice', values: ['Passed'], resolutions: ['open', 'done'], stale: true })
+    expect(setDimensionKeys(EMPTY_FILTER, 12, { resolutions: [], unassigned: true, stale: false }).customFields[12]).toEqual({ kind: 'choice', values: [], unassigned: true })
+    const text = { ...EMPTY_FILTER, customFields: { 13: { kind: 'text' as const, query: 'x' } } }
+    expect(setDimensionKeys(text, 13, { resolutions: ['open'], unassigned: false, stale: false })).toBe(text)
+  })
+
+  it('locks dimension fields whose entry has exact choices or another operator', () => {
+    const cf = {
+      11: { kind: 'choice' as const, values: ['Pending'], resolutions: ['done' as const] },
+      12: { kind: 'choice' as const, values: [], op: 'not_in' as const, operands: ['x'] },
+      13: { kind: 'text' as const, query: 'abc' },
+    }
+    expect(matrixLockedDimensionIds(cf as never, defs)).toEqual([11, 12])
+    expect(matrixLockedDimensionIds({ 11: { kind: 'choice', values: [], resolutions: ['open'] } }, defs)).toEqual([])
+    expect(matrixLockedDimensionIds({}, defs)).toEqual([])
+  })
+
+  it('names the Entry requirements filter among the filters the matrix ignores', () => {
+    expect(matrixIgnoredFilterNames(EMPTY_FILTER, defs)).toEqual([])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, entryFilter: 'unmet' }, defs)).toEqual(['entry requirements'])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, blockedOnly: true, plannedFilter: 'planned' as never, entryFilter: 'overridden' }, defs))
+      .toEqual(['blocked only', 'planned', 'entry requirements'])
   })
 
   it('applies plain dimension keys and leaves exact choices, other operators and other fields unapplied', () => {

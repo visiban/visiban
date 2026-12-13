@@ -4,6 +4,8 @@ import { isCustomFieldFilterValueActive as isCustomFieldFilterActive } from "./c
 import { isDimensionField } from "./stages";
 import { isDimensionFilterActive, type DimensionFilterResolution } from "./dimensionFilter";
 import type { MatrixDimensionFilter } from "./dimensionMatrix";
+import { isDueRangeActive } from "./dueRangeFilter";
+import { cardJoinDimensionCount } from "./filterCards";
 
 /**
  * How the Filter panel's dimension filters (#2653) reach the matrix (#2746). A dimension's Resolution, Unassigned and
@@ -57,11 +59,55 @@ export function toggleDimensionResolution(filters: FilterState, fieldId: number,
   return { ...filters, customFields: { ...filters.customFields, [fieldId]: entry } };
 }
 
-/** The filters with the dimension keys (resolutions, unassigned, stale) of one field cleared; exact choices stay. */
-export function clearDimensionKeys(filters: FilterState, fieldId: number): FilterState {
+/**
+ * The filters with one field's dimension keys (resolutions, unassigned, stale) set to `next`; the entry's other keys
+ * stay. A matrix chip dismisses one part through this (#2746, the #2653 chips), so the field's other parts survive.
+ */
+export function setDimensionKeys(filters: FilterState, fieldId: number, next: MatrixDimensionFilter): FilterState {
   const cur = filters.customFields[fieldId];
-  if (!isChoice(cur)) return filters;
-  const { resolutions: _r, unassigned: _u, stale: _s, ...rest } = cur;
+  if (cur !== undefined && !isChoice(cur)) return filters;
+  const { resolutions: _r, unassigned: _u, stale: _s, ...rest } = cur ?? { kind: "choice" as const, values: [] };
   void _r; void _u; void _s;
-  return { ...filters, customFields: { ...filters.customFields, [fieldId]: rest as ChoiceEntry } };
+  const entry: ChoiceEntry = {
+    ...(rest as ChoiceEntry),
+    ...(next.resolutions.length > 0 ? { resolutions: ORDER.filter((r) => next.resolutions.includes(r)) } : {}),
+    ...(next.unassigned ? { unassigned: true } : {}),
+    ...(next.stale ? { stale: true } : {}),
+  };
+  return { ...filters, customFields: { ...filters.customFields, [fieldId]: entry } };
+}
+
+/**
+ * Dimension fields whose shared entry is active but has exact choices or another operator (#2746). The matrix drops
+ * such an entry whole, so a header count click there would change nothing visible: the matrix disables those counts.
+ */
+export function matrixLockedDimensionIds(
+  customFields: FilterState["customFields"],
+  defs: Pick<CustomFieldDefinition, "id" | "field_type" | "is_dimension">[],
+): number[] {
+  return defs
+    .filter((d) => isDimensionField(d as CustomFieldDefinition))
+    .filter((d) => { const v = customFields[d.id]; return v !== undefined && isCustomFieldFilterActive(v) && !appliesToMatrix(v); })
+    .map((d) => d.id);
+}
+
+/** Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924, #2746). */
+export function matrixIgnoredFilterNames(
+  filters: FilterState,
+  defs: Pick<CustomFieldDefinition, "id" | "field_type" | "is_dimension">[],
+): string[] {
+  const out: string[] = [];
+  if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
+  if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields");
+  if (filters.blockedOnly) out.push("blocked only");
+  // The matrix endpoint ANDs assignee, label and priority; say so when the user asked for "any".
+  if (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) out.push("match any");
+  if (filters.subColumnIds?.length) out.push("sub-columns");
+  if (filters.trackStates?.length) out.push("track states");
+  if (filters.laneFilter?.items?.length) out.push("lane filter");
+  if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
+  if (filters.parentLaneFilter != null) out.push("parent lane");
+  if (filters.plannedFilter) out.push("planned");
+  if (filters.entryFilter !== undefined) out.push("entry requirements");
+  return out;
 }

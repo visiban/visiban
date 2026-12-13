@@ -3,7 +3,7 @@ import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { inProgressCount, resolveCommitmentColumn } from "../../utils/commitment";
-import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
+import { parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -171,7 +171,7 @@ import { dwellOverlay } from "../../gridOverlays/builtin/dwell";
 import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId } from "../../gridOverlays/registry";
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
-import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters, cardJoinDimensionCount } from "../../utils/filterCards";
+import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
 import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
@@ -186,7 +186,8 @@ import { type LaneFieldKey, countUnusableLaneRules, laneFilterFields, laneIdsHid
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
 import ChildrenModeView from "./ChildrenModeView";
 import DimensionMatrixView from "./DimensionMatrixView";
-import { clearDimensionKeys, matrixDimensionFilters, matrixUnappliedCardFields, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import { matrixDimensionFilters, matrixIgnoredFilterNames, matrixLockedDimensionIds, setDimensionKeys, toggleDimensionResolution } from "../../utils/matrixDimensionFilters";
+import type { MatrixDimensionFilter } from "../../utils/dimensionMatrix";
 import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
@@ -3070,25 +3071,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toggleMatrixResolution = useCallback((fieldId: number, res: DimensionFilterResolution) => {
     setFilters(toggleDimensionResolution(filters, fieldId, res));
   }, [filters, setFilters]);
-  const clearMatrixDimensionFilter = useCallback((fieldId: number) => {
-    setFilters(clearDimensionKeys(filters, fieldId));
+  const setMatrixDimensionFilter = useCallback((fieldId: number, next: MatrixDimensionFilter) => {
+    setFilters(setDimensionKeys(filters, fieldId, next));
   }, [filters, setFilters]);
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
-  const matrixIgnoredFilters = useMemo(() => {
-    const out: string[] = [];
-    if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
-    if (matrixUnappliedCardFields(filters.customFields, board.custom_field_definitions)) out.push("card fields");
-    if (filters.blockedOnly) out.push("blocked only");
-    // The matrix endpoint ANDs assignee, label and priority; say so when the user asked for "any".
-    if (filters.cardJoin === "or" && cardJoinDimensionCount(filters) >= 2) out.push("match any");
-    if (filters.subColumnIds?.length) out.push("sub-columns");
-    if (filters.trackStates?.length) out.push("track states");
-    if (filters.laneFilter?.items?.length) out.push("lane filter");
-    if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
-    if (filters.parentLaneFilter != null) out.push("parent lane");
-    if (filters.plannedFilter) out.push("planned");
-    return out;
-  }, [filters, board.custom_field_definitions]);
+  const matrixIgnoredFilters = useMemo(() => matrixIgnoredFilterNames(filters, board.custom_field_definitions), [filters, board.custom_field_definitions]);
+  const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
   // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
@@ -5408,7 +5396,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onSetUpDimensions={isAdmin ? openCardFields : undefined}
             onClearFilters={() => { setFilters(EMPTY_FILTER); }}
             onToggleResolution={toggleMatrixResolution}
-            onClearDimensionFilter={clearMatrixDimensionFilter}
+            onSetDimensionFilter={setMatrixDimensionFilter}
+            lockedDimensionIds={matrixLockedDims}
             userDateFormat={userDateFormat}
             phone={isPhone}
           />
