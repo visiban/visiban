@@ -282,6 +282,10 @@ _PINNED_ENUMS = {
     # faster, a different choice set from ``CardRelation.direction``. Left
     # alone, both are hash-renamed and the published ``DirectionEnum`` changes.
     ("FlowSwimlaneTrend", "direction"): "FlowSwimlaneTrendDirectionEnum",
+    # Group access tab (#3034): ``inherited_role`` is nullable and carries the same four
+    # values as ``role``. Left alone, the built-in hook names that shared set after this
+    # property and the published ``RoleEnum`` becomes ``InheritedRoleEnum``.
+    ("GroupMembership", "inherited_role"): "InheritedRoleEnum",
 }
 
 
