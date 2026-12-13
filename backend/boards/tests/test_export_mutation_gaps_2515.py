@@ -223,7 +223,7 @@ class ExportJsonContentTests(_BoardFixture):
             card=card, board=self.board, card_uid=card.uid, card_title=card.title,
             blocked_at=t0, blocked_by=self.owner, reason="early",
             unblocked_at=t0 + datetime.timedelta(hours=1), unblocked_by=self.owner,
-            resolution="fixed", column_name="To Do",
+            resolution="fixed", column_name="To Do", category="external",
         )
         mv = CardMovement.objects.create(
             card=card, board=self.board, card_uid=card.uid, card_title=card.title,
@@ -256,11 +256,13 @@ class ExportJsonContentTests(_BoardFixture):
                 "blocked_at": early.blocked_at.isoformat(), "blocked_by": "owner", "reason": "early",
                 "unblocked_at": early.unblocked_at.isoformat(), "unblocked_by": "owner",
                 "resolution": "fixed", "column": "To Do", "imported_from_username": None,
+                "category": "external",
             },
             {
                 "blocked_at": late.blocked_at.isoformat(), "blocked_by": "owner", "reason": "late",
                 "unblocked_at": None, "unblocked_by": None,
                 "resolution": late.resolution, "column": "Done", "imported_from_username": "src",
+                "category": None,
             },
         ])
         self.assertEqual(exported["gate_transitions"], [
