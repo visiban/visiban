@@ -250,9 +250,10 @@ export default function BoardViewMenu(props: Props) {
         <div className="flex border border-line-strong rounded overflow-hidden">
           {DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}
         </div>
-        {/* The one-line Compact card ignores density, so say so while it is on. */}
+        {/* The one-line Compact card ignores density, so say so while it is on. Phones (`phoneHandoff`)
+            ignore the layout pref (PhoneBoard passes no `compact`), so density always applies there. */}
         <p id={`${id}-density-hint`} className={SECTION_HINT}>
-          {cardLayout === "compact" ? "No visible change while the layout is Compact." : "How much each card shows."}
+          {cardLayout === "compact" && !props.phoneHandoff ? "No visible change while the layout is Compact." : "How much each card shows."}
         </p>
       </div>
 
@@ -262,7 +263,9 @@ export default function BoardViewMenu(props: Props) {
           {segment("Expanded", cardLayout === "expanded", () => onCardLayoutChange("expanded"), true)}
           {segment("Compact", cardLayout === "compact", () => onCardLayoutChange("compact"), false)}
         </div>
-        <p id={`${id}-layout-hint`} className={SECTION_HINT}>Expanded: full cards, stacked. Compact: one-line cards, two across.</p>
+        <p id={`${id}-layout-hint`} className={SECTION_HINT}>
+          {props.phoneHandoff ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
+        </p>
       </div>
 
       <div>

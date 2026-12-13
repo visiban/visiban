@@ -130,7 +130,7 @@ Hover over a card for 600 ms to open a read-only **peek popover**. It shows the 
 
 ## Card layout
 
-The **Card layout** control in the toolbar's **View** menu switches between two card display modes. It is not the same as [Card density](#card-density): layout sets how cards are arranged, and density sets how much each full card shows. The menu says this under each control. Density makes no visible change while the layout is Compact.
+The **Card layout** control in the toolbar's **View** menu switches between two card display modes. It is not the same as [Card density](#card-density): layout sets how cards are arranged, and density sets how much each card shows. The menu says this under each control. Density makes no visible change while the layout is Compact. On a phone (below 640 px) cards are never Compact, so the layout choice applies on wider screens only and density always applies.
 
 | Mode | Description |
 |---|---|

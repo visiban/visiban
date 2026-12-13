@@ -64,8 +64,16 @@ describe('BoardViewMenu', () => {
     await user.click(trigger())
     expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
     expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription(
-      'Expanded: full cards, stacked. Compact: one-line cards, two across.',
+      'Expanded: one card per row. Compact: one-line cards, two across.',
     )
+  })
+
+  it('on phones says layout is for wider screens and density still applies (#3099)', async () => {
+    const user = userEvent.setup()
+    setup({ cardLayout: 'compact', phoneHandoff: { openRequest: 0, anchorRef: { current: null } } })
+    await user.click(trigger())
+    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
+    expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
   })
 
   it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
