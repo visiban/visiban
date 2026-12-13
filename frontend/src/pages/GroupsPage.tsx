@@ -97,9 +97,9 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     if (selectedId !== null && rows.some((r) => r.node.group.id === selectedId)) return;
     // The link's position wins over the first row (both effects run on the same render).
     const fromUrl = urlId !== null && rows.some((r) => r.node.group.id === urlId);
-    if (fromUrl) { setSelectedId(urlId); return; }
-    setSelectedIdRaw(rows[0].node.group.id);
-    // The chosen row is gone (deleted or filtered out): the fallback is automatic again.
+    setSelectedIdRaw(fromUrl ? urlId : rows[0].node.group.id);
+    // The chosen row is gone (deleted or filtered out): the fallback is automatic again, so
+    // "New group" does not claim a parent nobody picked (the URL's ?in= level is not a pick).
     setUserSelected(false);
   }, [phone, rows, selectedId, urlId]);
 
