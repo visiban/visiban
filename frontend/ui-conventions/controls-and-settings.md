@@ -465,7 +465,7 @@ A number **value** box (card and swimlane field editors, number filters, the ent
 
 ## Column stale threshold (per-column staleness, #3056)
 
-- **Validation copy has one source: canvas artboard 6.** `STALE_DAYS_MESSAGES` (`utils/stalenessSettings.ts`) and `MSG_*` in `backend/boards/services/staleness.py` stay byte-identical. A valid value gets a live hint under the field (`Stale after 14 days. Board default is 7 days.`, `Uses board default (7 days).`, and at 36500 `If you mean never, use Never goes stale.`); surrounding spaces are trimmed on blur.
+- **Validation copy has one source: canvas artboard 6.** `STALE_DAYS_MESSAGES` (`utils/stalenessSettings.ts`) and `MSG_*` in `backend/boards/services/staleness.py` stay byte-identical. The board default has its own zero message (`zeroBoard` in `STALE_DAYS_MESSAGES`, `MSG_ZERO_BOARD` on the server, also byte-identical) because it has no "Never goes stale" control. A valid value gets a live hint under the field (`Stale after 14 days. Board default is 7 days.`, `Uses board default (7 days).`, and at 36500 `If you mean never, use Never goes stale.`); surrounding spaces are trimmed on blur.
 - **The column pill is icon-only on a phone.** `StalenessPill phone` draws a 24px pill inside a 44x44 button (negative margin, so the row gains no height); the word and the number never show there.
 - **Board settings asks before closing with an unsaved threshold draft.** Close, Escape and the backdrop show an `InlineConfirm` (`tone="warning"`, action `Discard`); a section switch keeps the draft and does not ask.
 

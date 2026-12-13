@@ -312,5 +312,6 @@ describe('CommitmentPopover standalone', () => {
     const dialog = screen.getByRole('dialog', { name: 'Commitment point' })
     expect(dialog).not.toHaveAttribute('aria-modal')
     expect(within(dialog).getByText('3 cards are in progress past it.')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('commitment-in-progress-note')).toHaveTextContent(IN_PROGRESS_POSITIONAL_NOTE)
   })
 })

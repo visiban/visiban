@@ -406,8 +406,9 @@ class BoardThresholdFloorTests(_Fixture, TestCase):
     def test_model_validation_rejects_zero(self):
         # The Django admin's form runs the model's validators.
         self.board.staleness_threshold_days = 0
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError) as ctx:
             self.board.full_clean()
+        self.assertEqual(ctx.exception.message_dict["staleness_threshold_days"], [MSG_ZERO_BOARD])
 
     def test_stored_zero_reads_as_one_day(self):
         Board.objects.filter(pk=self.board.pk).update(staleness_threshold_days=0)

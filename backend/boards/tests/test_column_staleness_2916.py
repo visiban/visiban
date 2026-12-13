@@ -238,6 +238,16 @@ class ColumnApiTests(_Fixture):
         self.col.refresh_from_db()
         self.assertEqual((self.col.staleness_threshold_days, self.col.never_stale), (None, False))
 
+    def test_board_default_zero_has_its_own_message(self):
+        # #3061: the board default has no "Never goes stale" control, so its zero message differs.
+        with self.assertRaises(st.StalenessDaysError) as ctx:
+            st.parse_staleness_days(0, allow_empty=False, board_default=True)
+        self.assertEqual(str(ctx.exception), st.MSG_ZERO_BOARD)
+        with self.assertRaises(st.StalenessDaysError) as ctx:
+            st.parse_staleness_days("0", allow_empty=False, board_default=True)
+        self.assertEqual(str(ctx.exception), st.MSG_ZERO_BOARD)
+        self.assertNotEqual(st.MSG_ZERO_BOARD, st.MSG_ZERO)
+
     def test_bad_values_are_400_with_the_messages(self):
         for value, message in (
             (0, st.MSG_ZERO), (36501, st.MSG_TOO_MANY), ("1.5", st.MSG_PART_OF_DAY),
@@ -441,6 +451,10 @@ class ExportImportTests(_Fixture):
                 resp = self._import(data)
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn(needle, resp.data["detail"])
+                if needle == st.MSG_ZERO_BOARD:
+                    # "Use 1 day or more." is a substring of the column's zero message, so
+                    # also prove the board-only wording (#3061): no "Never goes stale" control.
+                    self.assertNotIn("Never goes stale", resp.data["detail"])
 
 
 class TemplateTests(TestCase):
