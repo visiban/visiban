@@ -275,8 +275,8 @@ export default function AnalyticsOverview({
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
   const openColumn = useCallback(
-    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered)),
-    [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays],
+    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate }, filtered)),
+    [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays, shownFilters.fromDate, shownFilters.toDate],
   );
   // The column drill and the URL (#2765): the URL is the one source of truth, and these two
   // effects keep the drawer and it in step. Each acts only when its own side changed, so neither
@@ -301,10 +301,10 @@ export default function AnalyticsOverview({
     }
     if (loading || !wipAge || !dwell) return;
     seenUrl.current = urlKey;
-    const selection = resolveDrillLink(drillLink, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered);
+    const selection = resolveDrillLink(drillLink, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate }, filtered);
     // An unknown column is ignored, and its params dropped.
     if (selection) setDrill(selection); else onDrillLinkChange?.(null);
-  }, [urlKey, drillKey, drillLink, drill, loading, wipAge, dwell, cumulative, columns, shownDays, filtered, setDrill, closeDrill, onDrillLinkChange]);
+  }, [urlKey, drillKey, drillLink, drill, loading, wipAge, dwell, cumulative, columns, shownDays, shownFilters.fromDate, shownFilters.toDate, filtered, setDrill, closeDrill, onDrillLinkChange]);
   // Drawer → URL: the reader opened, expanded, collapsed or closed a column drill. Left alone while
   // a URL drill is still waiting to open, so a link survives the first load.
   useEffect(() => {
@@ -371,7 +371,7 @@ export default function AnalyticsOverview({
     if (exportRequest.current) return;
     setExportFailed(null);
     if (data && !exportNeedsRefetch(data)) {
-      exportCsv(data, mode);
+      exportCsv(data, mode, heatmap.fetchedFilters);
       return;
     }
     const controller = new AbortController();
@@ -388,7 +388,7 @@ export default function AnalyticsOverview({
         undefined, { signal: controller.signal },
       ), cancelableWait, controller.signal) as AnalyticsData | null;
       if (controller.signal.aborted) return;
-      if (full?.swimlanes?.length) exportCsv(full, mode);
+      if (full?.swimlanes?.length) exportCsv(full, mode, shownFilters);
       else setExportFailed("empty");
     } catch (err) {
       if (!controller.signal.aborted) setExportFailed(analyticsErrorKind(err));
@@ -420,6 +420,7 @@ export default function AnalyticsOverview({
         parentTerm={parentTerm}
         parents={parents.status === "ready" ? parents.data : undefined}
         onBeforeParentClear={() => headingRef?.current?.focus()}
+        timeZone={zone}
         actions={canExport && settled ? (
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
@@ -541,6 +542,7 @@ export default function AnalyticsOverview({
               <FlowSection
                 analytics={heatmap.result}
                 analyticsDays={heatmap.fetchedFilters?.days}
+                analyticsRange={heatmap.fetchedFilters ?? undefined}
                 cumulative={cumulative}
                 dwell={dwell}
                 wipAge={wipAge}
@@ -576,7 +578,7 @@ export default function AnalyticsOverview({
           <AnalyticsQuestion id="why" title="Why is it stuck?" hint="Block reasons, and the cards that need attention now.">
             <ChartRow>
               <RegionSlot busy={busy}>
-                <BlockedSection blocked={results?.blocked} days={shownDays} excludeExternalBlocks={shownFilters.excludeExternalBlocks === true} />
+                <BlockedSection blocked={results?.blocked} days={shownDays} fromDate={shownFilters.fromDate} toDate={shownFilters.toDate} excludeExternalBlocks={shownFilters.excludeExternalBlocks === true} />
               </RegionSlot>
               <RegionSlot busy={busy}>
                 <AttentionSection attention={results?.attention} swimlanes={swimlanes} columns={columns} onOpenCard={onOpenCard} />

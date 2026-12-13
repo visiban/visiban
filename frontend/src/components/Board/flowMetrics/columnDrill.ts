@@ -68,13 +68,16 @@ export function resolveDrillLink(
  */
 export function buildColumnSelection(
   uid: string,
-  { cumulative, dwell, wipAge, columns, days }: {
+  { cumulative, dwell, wipAge, columns, days, fromDate, toDate }: {
     cumulative: FlowCumulativeFlow | undefined;
     dwell: FlowDwell | undefined;
     wipAge: FlowWipAge | undefined;
     columns: Pick<Column, "uid" | "wip_limit">[];
     /** The period the dwell figures were fetched for (#2765). */
     days?: number;
+    /** #3105: the explicit window the dwell figures were fetched for. */
+    fromDate?: string;
+    toDate?: string;
   },
   filtered = false,
 ): Extract<DrillSelection, { kind: "column" }> {
@@ -109,6 +112,7 @@ export function buildColumnSelection(
     }),
     ...blockedSplit(dwellColumn),
     ...(days !== undefined && { days }),
+    ...(fromDate && toDate && { fromDate, toDate }),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
     cards: samples.map((s) => ({

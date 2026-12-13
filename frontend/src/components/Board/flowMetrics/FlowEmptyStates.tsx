@@ -72,9 +72,9 @@ interface NoMatchProps {
   parentTitle?: string;
 }
 
-/** True when the page is empty under a swimlane, label or parent filter, or a period shorter than the default. */
+/** True when the page is empty under a swimlane, label or parent filter, an explicit window (#3105), or a period shorter than the default. */
 export const isNarrowed = (filters: FlowFilters) =>
-  filters.swimlaneId !== null || filters.labelId !== null || filters.parentId != null || filters.days < DEFAULT_DAYS;
+  filters.swimlaneId !== null || filters.labelId !== null || filters.parentId != null || Boolean(filters.fromDate && filters.toDate) || filters.days < DEFAULT_DAYS;
 
 /**
  * "Filters match nothing" (#2264): a sentence naming the active filters, a

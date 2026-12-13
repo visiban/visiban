@@ -2,9 +2,8 @@ import { ChartFrame, ChartPointHit, ChartReferenceLines, REFERENCE_LABEL_MARGIN 
 import { CHART_HUE, axisTicks, chartTint, linearScale, niceCeil } from "../../../utils/chartScale";
 import type { FlowCard, FlowCycleTime, FlowCycleTimeSample } from "../../../types";
 import { cardGroupColor, markOpacityAttr } from "./breakdown";
-import { formatDate, formatDays, nextDay, percentileLines, zonedMidnight } from "./flowFormat";
+import { cycleDomain, formatDate, formatDays, percentileLines } from "./flowFormat";
 
-const DAY_MS = 86_400_000;
 
 interface Props {
   data: FlowCycleTime;
@@ -23,18 +22,6 @@ interface Props {
   /** #3105: an explicit window's first and last day (`YYYY-MM-DD`, board zone); the axis spans it, not the last `days`. */
   fromDate?: string;
   toDate?: string;
-}
-
-/**
- * The x domain. A preset is the last `days` up to `end`. An explicit window (#3105) runs from
- * its first day's midnight to the midnight after its last day, in the board's zone, as the
- * server bounds it; a window that reaches today stops at `end`, like a preset.
- */
-export function cycleDomain(end: number, days: number, timeZone: string, fromDate?: string, toDate?: string): [number, number] {
-  if (!fromDate || !toDate) return [end - days * DAY_MS, end];
-  const start = zonedMidnight(fromDate, timeZone);
-  const stop = zonedMidnight(nextDay(toDate), timeZone);
-  return [start, end > start ? Math.min(end, stop) : stop];
 }
 
 /** One point per completed card, x its completion, y its cycle time (or lead time, #2756). */

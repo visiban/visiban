@@ -217,10 +217,16 @@ export function csvField(value: string | number): string {
   return /[",\r\n]/.test(clean) ? `"${clean.replace(/"/g, '""')}"` : clean;
 }
 
-export function buildCsv(data: AnalyticsData, mode: ViewMode): string {
+/** #3105: an explicit window the rows were fetched for; the CSV names it instead of the last `days`. */
+export type CsvRange = { fromDate?: string; toDate?: string } | null | undefined;
+
+const explicit = (range: CsvRange): range is { fromDate: string; toDate: string } => Boolean(range?.fromDate && range?.toDate);
+
+export function buildCsv(data: AnalyticsData, mode: ViewMode, range?: CsvRange): string {
   const doneCols = new Set(data.done_columns ?? []);
   const cols = data.columns.filter(c => !doneCols.has(c));
-  const modeLabel = mode === "age" ? "Current" : `In period (last ${data.days}d)`;
+  const modeLabel = mode === "age" ? "Current"
+    : explicit(range) ? `In period (${range.fromDate} to ${range.toDate})` : `In period (last ${data.days}d)`;
   // Split columns (#2750): work and wait come after every existing column, so a script that reads
   // the file by position keeps working. A column is split when any swimlane carries its wait mean.
   const split = splitColumns(data, mode).filter(c => cols.includes(c));
@@ -282,13 +288,13 @@ export function splitOfCell(sw: SwimlaneStat, col: string, mode: ViewMode): { wo
   return w != null && q != null ? { work: w, wait: q } : null;
 }
 
-export function exportCsv(data: AnalyticsData, mode: ViewMode) {
-  const csv = buildCsv(data, mode);
+export function exportCsv(data: AnalyticsData, mode: ViewMode, range?: CsvRange) {
+  const csv = buildCsv(data, mode, range);
   const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `analytics-${mode}-${data.days}d.csv`;
+  a.download = explicit(range) ? `analytics-${mode}-${range.fromDate}-to-${range.toDate}.csv` : `analytics-${mode}-${data.days}d.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

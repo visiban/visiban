@@ -11,8 +11,10 @@ import AnalyticsFilterBar from '../components/Board/flowMetrics/AnalyticsFilterB
 import { parseAnalyticsFilters, periodKey, rangeDays, writeAnalyticsFilters } from '../components/Board/flowMetrics/analyticsUrlState'
 import { getFlowSwimlanes, periodParams } from '../api/flowMetrics'
 import { getBoardAnalytics } from '../api/boards'
-import CycleTimeChart, { cycleDomain } from '../components/Board/flowMetrics/CycleTimeChart'
-import { nextDay, zonedMidnight } from '../components/Board/flowMetrics/flowFormat'
+import CycleTimeChart from '../components/Board/flowMetrics/CycleTimeChart'
+import { buildCsv, exportCsv } from '../components/Board/flowMetrics/heatmap'
+import { isNarrowed } from '../components/Board/flowMetrics/FlowEmptyStates'
+import { blockedSubtitle, cycleDomain, nextDay, periodPhrase, zonedMidnight } from '../components/Board/flowMetrics/flowFormat'
 
 const base = { days: 90, swimlaneId: null, labelId: null }
 
@@ -143,5 +145,67 @@ describe('cycle-time axis under a custom window (#3105)', () => {
     const labels = [...container.querySelectorAll('text')].map((t) => t.textContent)
     expect(labels).toEqual(expect.arrayContaining(['Jun 2', 'Jun 8', 'Jun 13']))
     expect(labels.some((l) => l?.startsWith('Dec') || l?.startsWith('Nov'))).toBe(false)
+  })
+})
+
+describe('custom window follow-ups (#3105)', () => {
+  const range = { fromDate: '2026-06-01', toDate: '2026-06-14' }
+
+  it('names the window, never "the last N days", in the sentences that cover the period', () => {
+    expect(periodPhrase(14, range.fromDate, range.toDate)).toBe('between Jun 1 and Jun 14')
+    expect(periodPhrase(30)).toBe('in the last 30 days')
+    expect(periodPhrase(30, null, null, 'over')).toBe('over the last 30 days')
+    const blocked = { reasons: [{ reason: 'a', days: 1, blocks: 1 }, { reason: 'b', days: 1, blocks: 1 }, { reason: 'c', days: 1, blocks: 1 }], reason_count: 3, total: { days: 3, blocks: 3 } }
+    expect(blockedSubtitle(blocked as never, 14, range)).toBe('Block reasons between Jun 1 and Jun 14, longest first.')
+    expect(blockedSubtitle(blocked as never, 30)).toBe('Block reasons over the last 30 days, longest first.')
+  })
+
+  it('heads the CSV with the window and names the file after it', () => {
+    const data = { days: 14, columns: ['Doing'], done_columns: [], swimlanes: [] }
+    expect(buildCsv(data as never, 'throughput', range).split('\n')[0]).toContain('In period (2026-06-01 to 2026-06-14) (Doing, days)')
+    expect(buildCsv(data as never, 'throughput').split('\n')[0]).toContain('In period (last 14d) (Doing, days)')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('analytics-throughput-2026-06-01-to-2026-06-14.csv')
+    })
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    exportCsv(data as never, 'throughput', range)
+    expect(click).toHaveBeenCalledOnce()
+    click.mockRestore()
+  })
+
+  it('counts an explicit window as a narrowing filter', () => {
+    expect(isNarrowed({ ...base, days: 90, ...range })).toBe(true)
+    expect(isNarrowed(base)).toBe(false)
+  })
+
+  it('starts a new window at today in the board zone, and Enter applies it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // 03:00Z on Dec 13 is still Dec 12 in Los Angeles.
+      vi.setSystemTime(new Date('2026-12-13T03:00:00Z'))
+      const onFiltersChange = vi.fn()
+      render(<AnalyticsFilterBar filters={base as never} onFiltersChange={onFiltersChange} swimlanes={[]} labels={[]} timeZone="America/Los_Angeles" />)
+      fireEvent.click(screen.getByRole('button', { name: /Date range/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Custom range…' }))
+      expect(screen.getByLabelText('To')).toHaveValue('2026-12-12')
+      expect(screen.getByLabelText('From')).toHaveValue('2026-11-29')
+      fireEvent.submit(screen.getByLabelText('To').closest('form') as HTMLFormElement)
+      expect(onFiltersChange).toHaveBeenCalledWith({ ...base, days: 14, fromDate: '2026-11-29', toDate: '2026-12-12' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('closes fields opened for an unapplied window when every filter is cleared', () => {
+    const props = { onFiltersChange: vi.fn(), swimlanes: [], labels: [] }
+    const { rerender } = render(<AnalyticsFilterBar filters={{ ...base, swimlaneId: 4 } as never} {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: /Date range/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Custom range…' }))
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    rerender(<AnalyticsFilterBar filters={{ ...base, labelId: 2, swimlaneId: 4 } as never} {...props} />)
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    rerender(<AnalyticsFilterBar filters={base as never} {...props} />)
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
   })
 })

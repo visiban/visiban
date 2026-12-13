@@ -7,26 +7,29 @@ import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
 import type { Breakdown } from "./breakdown";
 import { DEFAULT_DAYS, RANGES } from "./useAnalyticsFilters";
-import { ANALYTICS_MAX_RANGE_DAYS, rangeDays } from "./analyticsUrlState";
-import { formatDate } from "./flowFormat";
+import { ANALYTICS_MAX_RANGE_DAYS, periodKey, rangeDays } from "./analyticsUrlState";
+import { formatDay } from "./flowFormat";
+import { todayInTimezone } from "../../../utils/date";
 
 /** The Date range entry that opens the two date fields (#3105); never sent anywhere. */
 const CUSTOM = -1;
 const DAY_MS = 86_400_000;
-const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
-const dayLabel = (day: string) => formatDate(`${day}T00:00:00Z`);
+/** `day` moved by `offset` days, both `YYYY-MM-DD`. */
+const shiftDay = (day: string, offset: number) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * DAY_MS).toISOString().slice(0, 10);
 const INPUT = "text-sm px-2 py-1 rounded border border-line-strong bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 
 /**
  * #3105: From and To fields for an explicit window, applied together so a half-typed range never
  * fetches. The window is inclusive, at most ANALYTICS_MAX_RANGE_DAYS long, as the server allows.
  */
-function CustomRange({ filters, onApply, onCancel }: {
-  filters: FlowFilters; onApply: (fromDate: string, toDate: string) => void; onCancel: () => void;
+function CustomRange({ filters, timeZone, onApply, onCancel }: {
+  filters: FlowFilters; timeZone: string; onApply: (fromDate: string, toDate: string) => void; onCancel: () => void;
 }) {
-  // A new window starts as the last two weeks, ending today.
-  const [from, setFrom] = useState(filters.fromDate ?? isoDay(Date.now() - 13 * DAY_MS));
-  const [to, setTo] = useState(filters.toDate ?? isoDay(Date.now()));
+  // A new window starts as the last two weeks, ending today in the board's zone: the server reads
+  // the dates there, so a UTC "today" would be tomorrow or yesterday for part of the day.
+  const today = todayInTimezone(timeZone);
+  const [from, setFrom] = useState(filters.fromDate ?? shiftDay(today, -13));
+  const [to, setTo] = useState(filters.toDate ?? today);
   const [error, setError] = useState<string | null>(null);
   const apply = () => {
     if (rangeDays(from, to) === null) {
@@ -39,7 +42,10 @@ function CustomRange({ filters, onApply, onCancel }: {
     onApply(from, to);
   };
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Custom date range" data-testid="analytics-custom-range">
+    // A form so Enter in either field applies, like the Apply button. noValidate: min/max only
+    // steer the pickers; the messages below explain a bad window, not the browser's tooltip.
+    <form noValidate className="flex flex-wrap items-center gap-2" role="group" aria-label="Custom date range" data-testid="analytics-custom-range"
+      onSubmit={(e) => { e.preventDefault(); apply(); }}>
       <label className="flex items-center gap-1 text-sm text-fg-secondary">
         From
         <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={INPUT}
@@ -50,7 +56,7 @@ function CustomRange({ filters, onApply, onCancel }: {
         <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={INPUT}
           aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
       </label>
-      <button type="button" onClick={apply}
+      <button type="submit"
         className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg font-medium hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
         Apply
       </button>
@@ -61,7 +67,7 @@ function CustomRange({ filters, onApply, onCancel }: {
         </button>
       )}
       {error && <p id="analytics-range-error" role="alert" className="text-sm text-danger-on-tint">{error}</p>}
-    </div>
+    </form>
   );
 }
 
@@ -91,6 +97,8 @@ interface Props {
   onBeforeParentClear?: () => void;
   /** Right-aligned page actions, such as Export CSV. */
   actions?: ReactNode;
+  /** #3105: the board's zone, for a new custom window's "today"; UTC by default. */
+  timeZone?: string;
 }
 
 /**
@@ -99,7 +107,7 @@ interface Props {
  */
 export default function AnalyticsFilterBar({
   filters, onFiltersChange, swimlanes, labels, showSwimlane = true, actions,
-  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents, onBeforeParentClear,
+  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents, onBeforeParentClear, timeZone = "UTC",
 }: Props) {
   const parentList = parents?.parents ?? [];
   const term = parents?.term ?? "Parent";
@@ -109,10 +117,18 @@ export default function AnalyticsFilterBar({
   // #3105: an explicit window shows its fields; "Custom range…" opens them before one is applied.
   const custom = Boolean(filters.fromDate && filters.toDate);
   const [editingRange, setEditingRange] = useState(false);
+  // "Clear all filters" (or Back to a default URL) closes fields opened for a window never applied.
+  const cleared = !custom && filters.days === DEFAULT_DAYS && filters.swimlaneId === null && filters.labelId === null && filters.parentId == null;
+  const filtersKey = `${periodKey(filters)}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}`;
+  const [seenKey, setSeenKey] = useState(filtersKey);
+  if (seenKey !== filtersKey) {
+    setSeenKey(filtersKey);
+    if (cleared && editingRange) setEditingRange(false);
+  }
   const { fromDate: _from, toDate: _to, ...presetFilters } = filters;
   const rangeOptions = [
     ...RANGES,
-    { value: CUSTOM, label: custom ? `${dayLabel(filters.fromDate as string)} – ${dayLabel(filters.toDate as string)}` : "Custom range…" },
+    { value: CUSTOM, label: custom ? `${formatDay(filters.fromDate as string)} – ${formatDay(filters.toDate as string)}` : "Custom range…" },
   ];
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Filters">
@@ -133,7 +149,10 @@ export default function AnalyticsFilterBar({
       />
       {(custom || editingRange) && (
         <CustomRange
+          // A window changed elsewhere (Back, a chip) re-seeds the fields.
+          key={periodKey(filters)}
           filters={filters}
+          timeZone={timeZone}
           onApply={(fromDate, toDate) => {
             setEditingRange(false);
             onFiltersChange({ ...filters, days: rangeDays(fromDate, toDate) as number, fromDate, toDate });

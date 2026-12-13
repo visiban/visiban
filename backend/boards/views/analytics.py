@@ -2467,7 +2467,8 @@ class BoardAnalyticsMixin:
                 name="from_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
                 description=(
                     "Since 1.3 (#3105): first day of an explicit window (inclusive, board time zone), as on "
-                    "`metrics/*`. Defaults to 90 days before `to_date` when only `to_date` is sent. The window "
+                    "`metrics/*`. When only `to_date` is sent, the window is the 90 days ending on `to_date` "
+                    "(`from_date` is 89 days before it). The window "
                     "is at most 366 days. Stalled cards and current dwell are always as of now."
                 ),
             ),

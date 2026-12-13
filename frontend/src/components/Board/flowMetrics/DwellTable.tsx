@@ -4,7 +4,7 @@ import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote, rowsCapped, columnThreshold, thresholdChangesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
-import { excludedNote } from "./flowFormat";
+import { excludedNote, periodPhrase } from "./flowFormat";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -76,7 +76,8 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+  const period = periodPhrase(days, fromDate, toDate);
   const { stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
@@ -97,8 +98,8 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
     const count = sw.throughput_card_count_per_column?.[col] ?? 0;
     const avg = getAvg(sw, col);
     return count > 0 && avg !== null
-      ? `Avg ${avg}d — ${count} stay${count !== 1 ? "s" : ""} in ${col} ended in the last ${days} days`
-      : `No stay in ${col} ended in the last ${days} days`;
+      ? `Avg ${avg}d — ${count} stay${count !== 1 ? "s" : ""} in ${col} ended ${period}`
+      : `No stay in ${col} ended ${period}`;
   };
 
   const capNote = swimlanesNote(data, canExport);
@@ -122,7 +123,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
         {/* Description line — reserved height so toolbar doesn't jump */}
         <p className="text-xs min-h-4 -mt-2 text-fg-tertiary">
           {mode === "throughput"
-            ? <span>Average time in each stage for cards that exited in the last {days} days</span>
+            ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
             : <span>Average time cards in each stage have been there so far</span>}
         </p>
 
