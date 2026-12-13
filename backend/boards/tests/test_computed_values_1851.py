@@ -198,6 +198,14 @@ class ComputedValueEvaluationTests(ComputedValueTestBase):
         self.assertEqual(self.results(cards="1", hidden="2").status_code, 400)
         too_many = ",".join(str(i) for i in range(1, 1002))
         self.assertEqual(self.results(cards=too_many).status_code, 400)
+        self.assertEqual(self.results(hidden=too_many).status_code, 400)
+
+    def test_exactly_the_id_limit_is_one_request(self):
+        """#2859: the client falls back only past 1,000 ids on both sides, so 1,000 must be served."""
+        self.define()
+        at_limit = ",".join(str(i) for i in range(1, 1001))
+        self.assertEqual(self.results(cards=at_limit).status_code, 200)
+        self.assertEqual(self.results(hidden=at_limit).status_code, 200)
 
     def test_no_definitions_is_an_empty_list(self):
         self.assertEqual(self.results().data, [])

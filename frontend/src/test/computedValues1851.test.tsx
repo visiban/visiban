@@ -128,6 +128,18 @@ describe("computed value API", () => {
     expect(api.computedValueFilterParams(all, new Set(all.slice(0, 1050)))).toBeNull();
   });
 
+  // #2859: the limit is inclusive, so the degraded display starts only past 1,000 ids on both sides.
+  it("still sends a list of exactly 1,000 ids, and falls back only past it", () => {
+    const all = Array.from({ length: 2002 }, (_, i) => i + 1);
+    const shown1000 = api.computedValueFilterParams(all, new Set(all.slice(0, 1000)));
+    expect(shown1000).toEqual({ cards: all.slice(0, 1000) });
+    const hidden1000 = api.computedValueFilterParams(all, new Set(all.slice(0, 1002)));
+    expect(hidden1000).toEqual({ hidden: all.slice(1002) });
+    expect(api.COMPUTED_VALUE_MAX_CARD_IDS).toBe(1000);
+    // 1,001 shown and 1,001 hidden: no request can carry either list.
+    expect(api.computedValueFilterParams(all, new Set(all.slice(0, 1001)))).toBeNull();
+  });
+
   it("calls the board's routes", async () => {
     get.mockResolvedValue({ data: [] });
     patch.mockResolvedValue({ data: {} });
