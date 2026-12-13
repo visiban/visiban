@@ -541,7 +541,10 @@ Why A over B:
 
 ## Deleted-card history in the CSV export
 
-**Status:** Proposed, owner decision pending (#2414). This record proposes and decides nothing. Until the owner rules, the CSV export stays as it is today: it carries no deleted-card history. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Proposed, implemented as recommended (option A), owner sign-off pending (#2414). The CSV export carries no deleted-card history, as before; the docs now say so as a proposal awaiting sign-off. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**Notes:**
+- 2026-12-12: implemented as recommended (option A) on branch `feat/2414-audit-trail-decide-whether-the-csv-expor`; owner sign-off pending in #2414. Docs, the `import_export.py` docstring, the two export-format pickers ("Card data only, no history" became a description of the `Movement History` column) and a changelog fragment were updated. If the owner chooses B instead, those lines are reworded again.
 
 **The question:** since 1.3 (#1796) the JSON export carries the retained history of hard-deleted cards in `deleted_card_history`. The CSV export does not. Should it, and if so in what form?
 
@@ -612,6 +615,220 @@ Why A over B:
 - **B:** a separate implementation MR, after an `enterprise-check`, with the new parameter on `export` and its OpenAPI entry; the column contract in `docs/api/boards.md`; importer behavior for the file (a named `400` rather than the generic missing-headers message); the `BoardExportLog` format value; formula sanitization of every free-text cell; tests for the absent and present parameter, an empty history, `export_min_role`, and the importer's refusal; an `added` fragment in `changelog.d/`; and the docs lines above reworded for B. Gates: `architect`, `security-review`, `rbac-check`, `perf-check`, `regression-check`, `api-docs`.
 
 **Aside, true under either option:** `docs/administration/card-history-retention.md:44` said board exports were downloaded "before the card was deleted". Since #1796 a JSON export made after the delete also carries the deleted card's history, so the true wording is "before a purge". That docs-only fix is already on this branch.
+
+---
+
+<a id="csv-custom-field-type-inference"></a>
+
+## Custom field types on CSV import
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#1527). Dated 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** since #1449, CSV import restores the `Custom: ` and `Swimlane Custom: ` columns the export writes, but every field it creates is `text`. Should the importer infer types, carry the type in the file some other way, or stay text-only?
+
+**Where the question came from:** the open question in #1449, resolved there as text-only for safety, with #1527 to revisit it. No user has reported the loss. No persona panel was run for this record.
+
+### Constraints read in the code
+
+- **A field's type is frozen once it holds a value** (`validate_field_type`, `backend/boards/serializers.py`, #1121). A field the importer types wrongly cannot be switched back to `text` after the import; the only remedy is to delete the field and its values, or delete the board and import again. This is the constraint that decides the default below.
+- **The CSV header names are a 1.x contract.** External consumers parse `Custom: <name>` exactly, so a type cannot go into the header.
+- **The export's formula sanitizing is irreversible for text** (`_sanitize_csv_field`): a text value `-5` is exported as `5`. A number field's canonical value is exported unsanitized (`_csv_custom_field_cell`, #1449), so `-5` keeps its sign.
+- **The number normalizer keeps a plain ASCII number as typed** (`canonical_number_text`, #2218), and the date normalizer stores `YYYY-MM-DD`. So a cell that is already in that shape is stored byte-for-byte under the typed field.
+
+### Options
+
+**A. Stay text-only.** No change. Safe; every type, choice list and pin setting is lost on a CSV round trip, and JSON stays the only way to keep them.
+
+**B. Header suffix** (`Custom: Points [number]`). Not viable: it renames every typed column, which breaks every consumer that parses the 1.x headers, and a field genuinely named `Points [number]` becomes ambiguous.
+
+**C. Sidecar type row** (a second header row, or a marker row of types). Not viable: it is a row that is not a card. Every earlier importer (this one included) either fails the file or creates a card from it, and every consumer that counts or pivots rows breaks. The same reasoning ruled out option C of [Deleted-card history in the CSV export](#csv-deleted-card-history).
+
+**D. A new trailing metadata column** carrying a type map (for example JSON on every row). Additive in principle, but it puts machine metadata into the format people open in a spreadsheet, repeated on every row, and goes stale the moment someone adds or renames a column in the sheet. It would restore types only for files Visiban itself exported, which is the case JSON already covers losslessly. Not recommended: the cost lands on every CSV export for a round trip that already has a lossless format.
+
+**E. Conservative inference, on by default.** Types a column from its cells. Works for CSVs from other tools as well as Visiban's own. But it changes what an existing CSV imports as, and, because of the type freeze above, a column of numeric-looking identifiers (ticket numbers, years, part numbers) typed as `number` would refuse the next non-numeric value with no way back. That is the silent mistyping #1527 warns about.
+
+**F. Conservative inference, opt-in** (`infer_field_types`, default `false`). The same rule as E, only when the client asks for it, and every typed column is reported in the response.
+
+### Recommendation (implemented)
+
+> **RECOMMENDATION (implementer proposal, not a decision): option F.** The import is unchanged by default; an API client can opt in to inference that only ever changes a field's type, never a value.
+
+The rule (`_infer_csv_field_type`, `backend/boards/views/import_export.py`):
+
+- at least 3 non-empty cells; a swimlane column counts one value per lane, because the export repeats a lane's value on every card row;
+- every non-empty cell must match: `true`/`false` exactly (checkbox); a plain decimal with no `+`, exponent, grouping or leading zero (number), so `007`, `02134`, `1e3` and `1,000` stay text; a real `YYYY-MM-DD` date (date);
+- one cell that does not fit keeps the whole column text, so nothing is dropped;
+- `url`, `dropdown` and `multi_select` are never inferred: a link reads fine as text, and choices inferred from the values seen would guess at a vocabulary the file does not carry;
+- formula sanitizing: a number field's `-5` round-trips as a number; a sanitized formula cell (`=4` written by hand, `1+1` left by the export) is not a number, so its column stays text.
+
+The response carries `import_summary.inferred_field_types` (`[{column, field_type}]`, present whenever the option was `true`), so the user is told exactly what was typed.
+
+Why F over A: it costs nothing when unused, keeps every earlier CSV importing exactly as before, and gives API users a way to get typed fields from spreadsheets and other tools that A never can. Why F over E: the type freeze makes a wrong guess unrecoverable, so the person importing should make the call. Why not D: JSON already round-trips types losslessly.
+
+*What would change this:* a real report that users need typed fields from CSV in the web import dialog (then add a toggle there, still off by default), or a decision to let a field's type change from a typed type back to `text` while it holds values (which would make E safe enough to consider as the default).
+
+### If the owner approves
+
+Add a dated note under this record, change **Status** to Accepted, and remove "owner sign-off pending" from the `1527` changelog fragment if it says so. To reverse it (back to A): remove the `infer_field_types` option from `CSVImportOptionsSerializer` and `ImportOptionsAppliedSerializer`, the `inferred_field_types` summary key and its TypeScript types, the inference block in `_import_csv`, and the docs paragraphs in `docs/api/boards.md` and `docs/features/export-import.md`. Removing a request option is a breaking change once released, so decide before 1.3.0 ships.
+
+---
+
+<a id="dimension-plans-templates-csv"></a>
+
+## Dimension plans in board templates and the CSV
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#2715). Dated 2026-12-12. The owner's ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** #2704 carries a card's dimension plans (owner, next action, target date) through the JSON export and import. Should board templates carry plan content, and should the CSV export and import carry plans as columns?
+
+**Where the question came from:** #2704, which left both surfaces undecided. No user has asked for either. The owner's 2026-12-07 comment on #2715 adds input from a simulated persona panel, which is not user research: the planned recipe boards (#2978) and group-level defaults (#2889, #2572), all open for 1.4, want a template to carry entry rules, check definitions, and a next action plus a target-date offset. If question 1 is answered no, #2978 recipes have to be sample boards, not group templates.
+
+### What the code does today
+
+- **A template creates no cards.** `BoardTemplate` stores `columns_json` and the first-swimlane label and placeholder only (`backend/boards/models.py`). `create_template_columns` (`backend/boards/utils.py`) creates columns, their policies and staleness, and, since #1921, sub-columns and stage `tracks`. Each track becomes a dimension dropdown field. So a template can create dimension *fields*, but no card, and a plan belongs to a card. The issue cites `backend/boards/services/templates.py`, which does not exist; the seed data is `backend/boards/templates.py`.
+- **No per-field default plan exists.** `CustomFieldDefinition` has no default owner, next action or target-date offset, and nothing creates a plan when a card is created or enters a stage. A plan is written only by the card sheet, `PUT .../dimension-plans/{field}/`, the MCP `set_dimension_plan` tool and JSON import.
+- **A sample board already carries plans.** The sample gallery is a JSON import with a `date_anchor`, so a sample's plans come in with their next actions, and their target dates shifted by the same offset as the rest of the board (#2704). An owner the importer cannot see imports as Unassigned. A sample board therefore already gets "next action plus a target-date offset, never an owner".
+- **A CSV import cannot recreate a dimension.** It creates every `Custom: ` column as a plain field: no `is_dimension`, no choices, and `text` unless `infer_field_types` types it as number, checkbox or date, never dropdown (#1527, [Custom field types on CSV import](#csv-custom-field-type-inference)). A plan needs a dimension field (`_imported_dimension_plans` drops an entry whose field is not one). *Pinned by* `backend/boards/tests/test_dimension_plans_templates_csv_2715.py`.
+- **The CSV header names are a 1.x contract**, and the CSV is one row per card ([Deleted-card history in the CSV export](#csv-deleted-card-history)).
+
+### Question 1: templates
+
+**A. No plan content in templates, documented.** Holds until templates carry cards, or until a per-field default plan exists that a template track could carry.
+
+**B. Next action plus a target-date offset per template track, never an owner** (#2704's likely answer). For example, an object form of a track, `{"name": "Security", "next_action": "...", "target_offset_days": 10}`. With no cards it has nothing to apply to, so it needs a new per-field default plan first: a model change, a rule for when the default applies (card creation, entry to the stage), and an answer to what "offset from" means. That is a feature, not a template change.
+
+**Recommendation: A.** B cannot be built as a template change alone, and the input in the owner's comment is about 1.4 work (#2978, #2889, #2572) that has not been designed. Recipe boards can ship as sample boards today and keep their plans, because the JSON import already carries them with shifted target dates.
+
+### Question 2: CSV
+
+**A. No plan columns, documented.** JSON is the lossless format for plans, as it is for field types (#1527) and deleted-card history (#2414).
+
+**B. An additive column group per dimension field** (for example `Plan: Security Owner`, `Plan: Security Next Action`, `Plan: Security Target Date`, after the `Swimlane Custom: ` columns). Additive and importer-tolerant in principle: today's importer ignores headers it does not know (*pinned*). But it is export-only in practice. A CSV import creates no dimension, so the plan columns would have nothing to attach to unless the CSV also learned to carry field types and the dimension flag, which #1527 rejected. It also adds three columns per dimension, up to the per-board field cap, to every export, and a new header contract to keep stable.
+
+**Recommendation: A.** B would add a public column contract for data that cannot round-trip through CSV, and JSON already round-trips it.
+
+### What would reopen it
+
+- **Question 1:** templates that create cards, or a per-field default plan (next action plus a target-date offset). Either is the condition under which #2978 recipes as group templates, or #2889 and #2572 group defaults, would need template plan content. Then a track's object form above is the additive shape to start from, still never an owner.
+- **Question 2:** a real report that users need plans in a spreadsheet and cannot use the JSON export, or a CSV that carries field types and the dimension flag.
+
+### If the owner approves
+
+Add a dated note under this record and change **Status** to Accepted. The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/boards.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/boards.md` under Templates); remove "proposed" from them if they say so. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/boards.md`, formula sanitizing of the next action, and import behavior.
+
+---
+
+<a id="parent-links-export-import"></a>
+
+## Parent/child links in JSON export and import
+
+**Status:** Proposed, owner sign-off pending (#2762). Dated 2026-12-12. Nothing is built: the recommendation is binding constraints for #2972. The owner's ruling goes in a dated note under this record.
+
+**The question:** should JSON export and import carry parent/child links, left out today (#1104)? #2762 proposes one option; the owner filed #2972 (export connected boards as one bundle, so both ends of each link are in the file) as the implementation.
+
+### What the code does today
+
+- **No transport but REST carries a link.** The JSON and CSV exports name no link, and an import of a file with link-shaped keys creates none (`boards/tests/test_card_link_transport_parity.py`; Security Invariants Rule 10, row "Cross-board card links on MCP and export"). `boards/tests/export_parity_registry.py` marks the link tables and `default_child_board` `SUPPRESSED-UNTIL(#2972)`.
+- **A link crosses an authorization boundary.** Every read is per viewer: a parent on a board the reader cannot open is `{"hidden": true}` with no other key, and the analytics breakdown makes two hidden-parent cards look the same whether they share a parent or not (`boards/services/card_links.py` `parents_for_viewer`, `children_for_viewer`).
+- **The write rules** (`_check_link_rules_under_lock`, under row locks on both boards and cards): member or higher on both boards, two tiers, one parent, a parent's children on one board, at most 100, no new child under an archived parent.
+- **Imports always create a new board** with fresh card uids (64 random bits, `boards/uid.py`), resolve user names only within the importer's pool (Rule 5), and write card relations only between cards of that file, by index (`_imported_relations`).
+
+### Threat model (STRIDE, per trust boundary)
+
+R is #2762's option (a child exports its parent as a bare card uid; a same-instance import relinks after a permission check; a cross-instance import drops it). B is the #2972 bundle.
+
+| Boundary | Threat | R: bare uid, relink | B: bundle |
+|---|---|---|---|
+| Export to file | **I** | The uid is broader than REST, which gives a reader with no role on the parent board no id at all; it is also a stable key that groups siblings under a hidden parent (Rule 10) | Both ends are boards the exporter exports; links read through the per-viewer helpers |
+| File to import | **T**, **E** | The file chooses which existing cards get linked. A permission check makes each write authorized, but it is still an import writing to boards it did not create, which #1104's first constraint forbids | Links are indexes into the file's own cards; no database lookup |
+| File to import | **S** | "Same instance" cannot be established: any marker in the file is the uploader's to forge, so the cross-instance drop is not a control | Not needed |
+| Import to existing boards | **I** | The skipped count is an existence oracle for card uids unless missing, unreadable and rule-refused targets count alike (Rule 7) | No existing board is read |
+| Import to existing boards | **R** | Activity, rollups and frames land on another board under the importer's name, from a file its members never saw | No existing board is written |
+| API to database | **D** | Up to 500 link writes in one import transaction, each locking rows on a board other people are using; bypasses the `card_link_write` throttle | Locks only rows the import creates |
+
+R also fails in the common case: a copy's children land on a new board while the originals still exist (`children_on_other_board`, `already_has_parent`), so it works only once the originals are deleted.
+
+### Options
+
+**A. No links in any export (today).** Safe and pinned; a restored setup is relinked by hand.
+
+**R. Bare uid with same-instance relink (#2762).** Rejected: a Rule 10 violation on export, and on import a cross-board write from an untrusted file that #1104 ruled out. Emitting the uid only to an exporter who can read the parent board fixes the export half only.
+
+**B. Bundle (#2972).** The import creates every board, so no reference leaves the file.
+
+### Recommendation
+
+**B for #2972, and A stays the rule for a single-board export.** No single-board export ever carries a link, a parent uid or a child count. #2972 must meet these constraints:
+
+1. **Links name cards only by index into the bundle**, like `relations`; never a uid, pk, title or board name of anything outside it. Import never looks up an existing card or board for a link.
+2. **Every board in a bundle passes that board's export gate** (`_can_export_at_min_role`) and Rule 8 field gating for the exporter's role on it. A board the exporter cannot export is left out, and links to it are dropped; the file carries no trace of it (no id, title or count).
+3. **The export reads links through `parents_for_viewer` / `children_for_viewer`**, never the link table directly; `test_card_link_transport_parity.py` and the Rule 10 row change to REST-parity assertions in the same MR. `board_flows_for_viewer` may suggest which boards to include, but it omits archived pairs, so it is not the link source.
+4. **Import applies the structural link rules to the file**: parent board flag on and child board flag off, never one board, one parent per child, one child board per parent, a child is never a parent, at most 100 children. A link that breaks one is dropped and counted in `skipped`, never fixed up. `needed_at_column` and `default_child_board` may only name a column or board in the bundle.
+5. **`CardParentUnlink` is never exported or imported**: it is the only exception to "no new child under an archived parent".
+6. **All boards in one transaction**, all or nothing; each board's group placement passes Rule 6; one Rule 5 user pool for the whole bundle; links recorded under the importer.
+7. **Caps are per bundle**: the row cap counts across all boards, plus a board cap; the export is bounded by the same board cap.
+8. **A bundle is its own marker in the file**, and the single-board importer refuses it with a `400` rather than importing one board. Each board entry uses the single-board format, so its validators run unchanged.
+
+**Left to #2972's architect:** the board cap, whether a bundle counts once or per board against `BoardImportThrottle`, and whether the exporter picks boards or starts from one board's connected set.
+
+### If the owner approves
+
+Add a dated note under this record, change **Status** to Accepted, and copy the constraints into #2972. To reopen R, first show that a same-instance file can be established without trusting the file, and get the owner to lift #1104's first constraint.
+
+---
+
+<a id="member-export-import"></a>
+
+## Board members and roles in JSON export and import
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#1441). Dated 2026-12-12. The owner's ruling goes in a dated note under this record.
+
+**The question:** #119 dropped its Members and Member roles flags because the JSON export carried no member data. #1441 asks for the members and roles in the export and an opt-in import that maps them to existing accounts. Three sub-questions: does the file carry emails, which accounts may an import match, and what may an import grant?
+
+### What the code does today
+
+- **Exports carry usernames only.** Assignee, author, actor, plan owner and swimlane default team are all usernames; no export carries an email. The JSON export is open to any board member at or above the board's `export_min_role` (viewer by default, #384, #843) and every export is logged in `BoardExportLog` (#842).
+- **Every board member already sees the roster with roles.** `/full/` `members` returns each member's `user` (id, username, display name, avatar) and `role` to any reader (Rule 5).
+- **Imports resolve names only within the importer's pool** (Rule 5, `trello_import.visible_users`): the importer, co-members of their boards and groups, and the target group; everyone for a site admin or all-content user. An import always creates a new board, with only the importer as `admin` (#2762's record: import never touches an existing board).
+- **The Trello importer already adds matched members** (`add_matched_members`, off by default): matched by username within the same pool, always as `member`, each told with a `board_invite` notice (#2122). That is OSS today.
+- **`User.email` is not unique; `username` is** (case-insensitively, `unique_username_ci`).
+
+### Threat model (STRIDE, per trust boundary)
+
+| Boundary | Threat | Finding | Control |
+|---|---|---|---|
+| Export to file | **I** | Emails would hand every viewer with export rights a contact list they cannot get from the product, and a file outlives the membership | Usernames and roles only, which `/full/` already shows the same reader. Direct membership rows of active users; no moderator flag, no site-admin flag, no all-content flag, no group-derived or owner-implied rows |
+| File to import | **S** | Matching by email picks an arbitrary account when two share an address, and the uploader chooses the address | Match by username only (unique), case-insensitively, never by email or display name |
+| File to import | **E** | A file could put any account on the instance onto a board, or make someone an admin | Matches only within the Rule 5 pool, the same as every other name in the file. Roles are capped at the invite ceiling (`BoardInviteLink.GRANTABLE_ROLES`: member, collaborator, viewer); `admin` imports as `member` and is counted. Moderator, group and site roles are never written |
+| File to import | **E** | A direct row outranks the group role, so a file could lower someone's access or add a row that changes nothing | No row when the person already holds that role or higher on the new board through its group, or has all-content access; the same rule as invite redemption (`_would_create_membership`) |
+| File to import | **I** | The summary counts could tell the importer which usernames exist on the instance | Not in the pool, inactive and nonexistent all count as `unmatched`, the same as assignees (Rule 7 shape) |
+| Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends (#2122), after the commit, except people who turned `notif_board_invite` off: they are added without a notice, the same as the members endpoint. The importer sees who was added in `import_summary.members.added_members` |
+| File to import | **S** | Usernames are local to one instance: a restore onto another instance, a deleted owner or a self-service rename can match a different person than the file's author meant | `added_members` (`{username, role}`, role after the cap) tells the importer exactly who got a row; it discloses nothing new, since the importer is the new board's admin and reads the roster anyway. The dialog toggle (not built yet, remains under #1441) should preview who will be added |
+| API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`); one pool query for every name in the file, and with `import_members` the member names count toward the same 1000 distinct-username cap as the file's other names; the group-role lookup for the matched people is one query, not one per person |
+
+No existing board is read or written, and nothing here crosses the OSS/enterprise extension surface.
+
+### OSS or enterprise
+
+**OSS.** The small-team test: a team restoring or copying its own board needs its people back on it, and re-adding each by hand is the gap #119 left. It is the same operation the Trello importer and the members endpoint already ship in OSS. SCIM and directory sync stay enterprise: they create, deactivate and re-role accounts from an identity provider. This creates no account and touches no group or site role; it only adds existing accounts the importer can already see to a board the import creates.
+
+### Contract (implemented)
+
+- **Export:** a top-level `members` list, `[{"username": ..., "role": ...}]`, sorted by username, after `relations`. Additive: `schema_version` stays 2 and an older importer ignores the key.
+- **Import:** a JSON-only option `import_members`, default `false`, echoed in `options_applied` only when sent. Off, the `members` key is ignored and no membership is created beyond the importer's. On, each entry is matched as above; the first entry for a name wins; a malformed entry, a duplicate, the importer and a person who needs no row are skipped. `import_summary.members` reports `in_file`, `added`, `unmatched`, `role_capped` and `skipped`, present only when the option was `true`. A `members` value that is not a list, or longer than the cap, is a `400` whether or not the option is on, like `relations`.
+- **CSV** carries no members and refuses the option as unknown.
+
+**Limits listed for owner sign-off (no cap added):** one import can notify up to 1000 people (the username cap), so about 10,000 notices an hour at `BoardImportThrottle`'s 10 imports an hour. That is the same shape as the Trello importer's `add_matched_members`; each recipient can opt out with `notif_board_invite`.
+
+**Limit listed for owner sign-off (no code change):** the import writes no per-member `member.added` change-feed row (the members endpoint does); the record is `board.created` with the actor, `import_options` and `member_count`. The Trello importer's matched-members path has the same gap, and an enterprise audit consumer of `BOARD_EVENT_HOOKS` sees only the count today. Options: per-member `member.added` rows with the importer as actor for both importers; the added user ids in the `board.created` payload; or accept it.
+
+**Note for future guards:** both importers write `BoardMembership` with `bulk_create`, which sends no `post_save`, so any future board-member guard for directory-managed groups (#3063, open) must cover them explicitly.
+
+**Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and remains under #1441, which stays open.
+
+### If the owner approves
+
+Add a dated note under this record and change **Status** to Accepted. To let an import grant `admin`, raise the cap here and in the import together; the cap is one constant (`_IMPORT_MEMBER_ROLE_CAP`). To carry emails, first answer how a non-unique email is matched without guessing.
 
 ---
 

@@ -66,6 +66,7 @@ import { DEMO_SETTINGS_REASON } from "../../constants/demoCopy";
 import { LOCKED_MEMBERSHIP_NOTE } from "../../constants/membership";
 import { resolveCommitmentColumn } from "../../utils/commitment";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
+import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
 
 // Chip tooltip and accessible description for a member whose all-content access
 // overrides their board role (#1301).
@@ -2490,9 +2491,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       <div>
                         <span className="text-sm text-fg font-medium">{fmt.toUpperCase()}</span>
                         <p className="text-xs text-fg-muted mt-0.5">
-                          {fmt === "json"
-                            ? "Full history: movements, activity log, and assignees"
-                            : "Card data only, no history"}
+                          {EXPORT_FORMAT_HELP[fmt]}
                         </p>
                       </div>
                     </label>

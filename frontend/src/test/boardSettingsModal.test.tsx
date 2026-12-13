@@ -66,6 +66,7 @@ import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, pat
 import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
+import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
 
 const mockSetBoardMember = setBoardMember as ReturnType<typeof vi.fn>
 const mockRemoveBoardMember = removeBoardMember as ReturnType<typeof vi.fn>
@@ -1492,6 +1493,18 @@ describe('BoardSettingsModal — Export section', () => {
     expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
+  })
+
+  it('Export tab CSV option says per-card movement history, no deleted-card history (#2414)', async () => {
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    expect(
+      screen.getByText(EXPORT_FORMAT_HELP.csv),
+    ).toBeInTheDocument()
+    expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toBeInTheDocument()
+    expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
   })
 
   it('JSON is pre-selected and Export JSON calls exportBoardJson and onClose', async () => {

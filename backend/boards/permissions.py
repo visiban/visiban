@@ -423,6 +423,30 @@ def group_derived_board_role(user, board):
     return _nearest_ancestor_role(ancestor_ids, group_roles)
 
 
+def group_derived_board_roles(users, board):
+    """Bulk ``group_derived_board_role``: ``{user_id: role or None}`` in one query.
+
+    The ancestor chain is read once and every user's group memberships come
+    from a single query, so a 1000-name import into a group costs the same as
+    one name. Each user goes through ``_nearest_ancestor_role``, so the ladder
+    and the fail-closed handling of an unknown stored role stay in one place.
+    """
+    result = {user.pk: None for user in users}
+    ancestor_ids = _group_ancestor_ids(board)
+    if not ancestor_ids or not result:
+        return result
+    from groups.models import GroupMembership
+
+    per_user = {}
+    for user_id, group_id, role in GroupMembership.objects.filter(
+        group_id__in=ancestor_ids, user_id__in=list(result)
+    ).values_list("user_id", "group_id", "role"):
+        per_user.setdefault(user_id, {})[group_id] = role
+    for user_id, group_roles in per_user.items():
+        result[user_id] = _nearest_ancestor_role(ancestor_ids, group_roles)
+    return result
+
+
 def get_board_role(user, board):
     """Return the effective role of *user* on *board*, or None if they have no access.
 

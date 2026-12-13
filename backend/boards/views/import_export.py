@@ -58,7 +58,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..services.staleness import parse_staleness_days
-from ..permissions import SITE_ADMIN
+from ..permissions import SITE_ADMIN, group_derived_board_roles
 from ..card_sections import board_card_sections, stored_card_sections
 from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
@@ -402,7 +402,7 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
 
     Not in the CSV export: a CSV row is a card, and the CSV importer creates a
     card from every row, so a deleted card there would come back to life
-    (whether the CSV should carry it in another form: #2414).
+    (proposed, owner sign-off pending: #2414).
 
     ``exported_uids`` are the uids of the cards the export already carries as
     live cards. This is read after the cards, so a card deleted while the
@@ -1368,6 +1368,55 @@ def _csv_custom_columns(fieldnames):
     return card_cols, lane_cols, error, warnings
 
 
+# Opt-in field type inference for CSV import (#1527; decision record
+# ``csv-custom-field-type-inference`` in docs/architecture/decisions.md).
+# Deliberately narrow: a field's type is frozen once it holds a value (#1121),
+# so a column typed wrongly here could never be retyped without deleting its
+# values. Only shapes that the type's normalizer stores byte-for-byte are
+# accepted, so inference changes a field's type and never a value.
+_CSV_INFER_MIN_CELLS = 3
+# A plain decimal: no ``+``, no exponent, and no leading zero, so an identifier
+# like ``007`` or a ZIP code like ``02134`` stays text. ``-`` is allowed because
+# a number field's canonical negative value is exported unsanitized (#1449),
+# while a text field's ``-5`` is exported as ``5``.
+_CSV_INFER_NUMBER_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?")
+_CSV_INFER_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _csv_is_iso_date(value):
+    """True for a real calendar date written exactly as ``YYYY-MM-DD``."""
+    if not _CSV_INFER_DATE_RE.fullmatch(value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:  # well-formed but impossible, e.g. 2026-02-30
+        return False
+    return True
+
+
+def _infer_csv_field_type(values):
+    """The custom field type a CSV column's non-empty cells all share, or ``text``.
+
+    Conservative on purpose (#1527): at least ``_CSV_INFER_MIN_CELLS``
+    non-empty cells, and every one of them must have the canonical shape of
+    the type (``true``/``false``; a plain decimal; ``YYYY-MM-DD``). One cell
+    that does not fit keeps the whole column text, so no value is dropped.
+    ``url``, ``dropdown`` and ``multi_select`` are never inferred: a link is
+    still readable as text, while choices inferred from the values seen would
+    guess at a vocabulary the file does not carry.
+    """
+    values = [v for v in values if v]
+    if len(values) < _CSV_INFER_MIN_CELLS:
+        return "text"
+    if all(v in ("true", "false") for v in values):
+        return "checkbox"
+    if all(_CSV_INFER_NUMBER_RE.fullmatch(v) for v in values):
+        return "number"
+    if all(_csv_is_iso_date(v) for v in values):
+        return "date"
+    return "text"
+
+
 def _swimlane_values_from_rows(rows, lane_cols):
     """Collapse the repeated row-field cells of a CSV into one value per swimlane.
 
@@ -2116,7 +2165,7 @@ def _sub_columns_error(value):
     return None
 
 
-def _validate_json_import_values(data):
+def _validate_json_import_values(data, member_names=frozenset(), member_rows=0):
     """Value-level checks for a JSON import, run before the transaction (#1507).
 
     Assumes the shape checks in ``_import_json`` already passed (every list is
@@ -2401,6 +2450,15 @@ def _validate_json_import_values(data):
         if len(usernames) > _IMPORT_MAX_USERNAMES:
             return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
 
+    # Board members (#1441): bounded list, lenient entries.
+    if "members" in data and (error := _members_error(data["members"])):
+        return error
+    # The member names are resolved in the same ``IN`` query as the data's
+    # usernames (only with ``import_members``, which passes them in), so the
+    # one cap covers the union (#1441).
+    if len(usernames | member_names) > _IMPORT_MAX_USERNAMES:
+        return _limit_error(f"Import references more than {_IMPORT_MAX_USERNAMES} distinct usernames.")
+
     # Card relations (#1448). The list itself must be a list and is bounded;
     # its entries are lenient (_relation_pairs drops a bad one), so nothing
     # inside an entry is a 400. Every entry counts toward the row limit.
@@ -2411,7 +2469,9 @@ def _validate_json_import_values(data):
         return _limit_error(
             f"'relations' has {len(relations)} entries; the limit is {_IMPORT_MAX_RELATIONS}"
         )
-    total_rows += len(relations)
+    # Members (#1441) write one membership row each, only with ``import_members``
+    # (the caller passes 0 otherwise), so they count toward the same row cap.
+    total_rows += len(relations) + member_rows
     if total_rows > _IMPORT_MAX_ROWS:
         return _limit_error(f"Import would write more than {_IMPORT_MAX_ROWS} rows in total.")
     return None
@@ -2892,6 +2952,136 @@ def _import_envelope(board_data, summary):
     return {**board_data, "import_summary": summary, "board": board_data, "summary": summary}
 
 
+def _members_export(board):
+    """The board's direct members as ``[{username, role}]`` (#1441).
+
+    Usernames and roles only, which ``/full/`` already shows every reader of
+    the board; never an email (not unique on ``User``, and contact data the
+    product does not otherwise give a viewer), a moderator, site-admin or
+    all-content flag. Direct rows of active users with a role in the enum:
+    group-inherited and owner-implied access are this server's, and an
+    inactive account could not be matched on import anyway.
+    """
+    return [
+        {"username": m.user.username, "role": m.role}
+        for m in board.memberships.filter(
+            role__in=BoardMembershipModel.Role.values, user__is_active=True,
+        ).select_related("user").order_by("user__username")
+    ]
+
+
+# The highest role an import may grant (#1441): the invite ceiling. A file
+# the importer may not have written never makes anyone a board admin; they
+# promote people afterwards through the members endpoint, which records it.
+_IMPORT_MEMBER_ROLE_CAP = BoardMembershipModel.Role.MEMBER
+_IMPORT_MAX_MEMBERS = 1000
+
+
+def _members_error(value):
+    """``members`` (#1441) must be a list of at most ``_IMPORT_MAX_MEMBERS``.
+
+    Checked whether or not ``import_members`` is on, like ``relations``. The
+    entries are lenient: a malformed one is skipped and counted on import.
+    """
+    if not isinstance(value, list):
+        return "'members' must be a list"
+    if len(value) > _IMPORT_MAX_MEMBERS:
+        return _limit_error(f"'members' has {len(value)} entries; the limit is {_IMPORT_MAX_MEMBERS}")
+    return None
+
+
+def _imported_member_entries(raw):
+    """Clean ``members`` entries to ``[(lowered_username, role)]``, plus a skip count.
+
+    The first entry for a name wins. An entry that is not an object, has no
+    string username, or names a role outside the enum is skipped, never fixed
+    up, so a hostile file cannot reach a role by misspelling one.
+    """
+    entries, seen, skipped = [], set(), 0
+    # Names feed the one ``IN`` query, so bound their length like a card's.
+    username_len = _field_max_length(get_user_model(), "username")
+    for item in raw or ():
+        name = item.get("username") if isinstance(item, dict) else None
+        role = item.get("role") if isinstance(item, dict) else None
+        if (
+            not (isinstance(name, str) and name)
+            or len(name) > username_len
+            or role not in BoardMembershipModel.Role.values
+        ):
+            skipped += 1
+            continue
+        if name.lower() in seen:
+            skipped += 1
+            continue
+        seen.add(name.lower())
+        entries.append((name.lower(), role))
+    return entries, skipped
+
+
+def _import_members(board, importer, group, entries, user_map, counts):
+    """Add the file's members to the new board (#1441, opt-in ``import_members``).
+
+    ``user_map`` comes from ``_resolve_import_users``, so only people in the
+    importer's pool (Rule 5) can be matched; anyone else, inactive or not on
+    the instance counts as ``unmatched`` alike, so ``unmatched`` is the
+    non-oracle count. ``skipped`` may reflect all-content access, the same
+    fact the assignable set already shows (Rule 5, #1716).
+    Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
+    importer, or for someone the board already gives that role or higher
+    (all-content access, or the group's role), the rule invite redemption
+    applies (``invites._would_create_membership``): a direct row outranks the
+    group role, so it would only ever lower or duplicate it. Each person added
+    gets the ``board_invite`` notice an ordinary add sends (#2122).
+    """
+    from ..invites import ROLE_RANK
+
+    cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
+    candidates = []
+    for name, role in entries:
+        user = user_map.get(name)
+        if user is None:
+            counts["unmatched"] += 1
+            continue
+        if user.pk == importer.pk or user.can_access_all_content:
+            counts["skipped"] += 1
+            continue
+        candidates.append((user, role))
+    # Only a group can give anyone a role on a board this import just created
+    # (its one member is the importer, skipped above, so no explicit row or
+    # owner role can exist for anyone else), so the group roles are read in
+    # one batch, and only with a group.
+    group_roles = (
+        group_derived_board_roles([user for user, _ in candidates], board)
+        if group is not None else {}
+    )
+    rows = []
+    for user, role in candidates:
+        capped = ROLE_RANK[role] > cap_rank
+        if capped:
+            role = _IMPORT_MEMBER_ROLE_CAP
+        current = group_roles.get(user.pk)
+        if current is not None and ROLE_RANK.get(current, 0) >= ROLE_RANK[role]:
+            counts["skipped"] += 1
+            continue
+        counts["role_capped"] += capped
+        rows.append(BoardMembershipModel(board=board, user=user, role=role))
+    BoardMembershipModel.objects.bulk_create(rows)
+    counts["added"] = len(rows)
+    # Usernames are local to one instance (a restore onto another instance, a
+    # deleted owner or a rename can match a different person), so the importer
+    # is told who was actually added. This discloses nothing new: the importer
+    # is the new board's admin and can read the roster anyway.
+    counts["added_members"] = sorted(
+        ({"username": m.user.username, "role": m.role} for m in rows),
+        key=lambda e: e["username"].lower(),
+    )
+    for role in BoardMembershipModel.Role.values:
+        _trello._notify_added_members(
+            board, importer, [m.user_id for m in rows if m.role == role],
+            source="a Visiban export", role=role,
+        )
+
+
 def _resolve_import_users(usernames, importer, group=None):
     """Map imported usernames to users the importer can see, keyed by lowered username.
 
@@ -2950,7 +3140,10 @@ class BoardImportExportMixin:
                 "shift_dates (boolean, default true) set to false imports the dates as written; "
                 "shift_dates_to (YYYY-MM-DD, default today in UTC) is the day the board is dated "
                 "around. Every date moves by the days from the source day to that day, so the "
-                "shift can be backward. A CSV import accepts only labels and cards."
+                "shift can be backward. import_members (JSON only, boolean, default false) adds "
+                "the file's members, matched by username among users the importer can see, "
+                "roles capped at member. A CSV import accepts only labels, cards and "
+                "infer_field_types."
             )},
         }, "required": ["file"]}},
         responses={
@@ -3314,7 +3507,13 @@ class BoardImportExportMixin:
 
         # Types, ranges, lengths, NULs, duplicate names/positions and
         # child-collection caps (#1507) — see the comment above the helpers.
-        _err = _validate_json_import_values(data)
+        _member_entries = (
+            _imported_member_entries(data.get("members"))[0]
+            if options.get("import_members") and isinstance(data.get("members"), list)
+            else []
+        )
+        _member_names = {name for name, _role in _member_entries}
+        _err = _validate_json_import_values(data, _member_names, len(_member_entries))
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -3661,7 +3860,22 @@ class BoardImportExportMixin:
             # an unmatched owner imports the plan Unassigned.
             if options["cards"]:
                 all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
+            # #1441: the file's members, only on request, through the same
+            # resolver and pool (Rule 5).
+            member_entries, member_skipped = (
+                _imported_member_entries(data.get("members"))
+                if options.get("import_members") else ([], 0)
+            )
+            all_usernames |= {name for name, _role in member_entries}
             user_map = _resolve_import_users(all_usernames, request.user, group)
+            member_counts = None
+            if options.get("import_members"):
+                member_counts = {
+                    "in_file": len(data.get("members") or ()), "added": 0, "unmatched": 0,
+                    "role_capped": 0, "skipped": member_skipped,
+                    "added_members": [],
+                }
+                _import_members(board, request.user, group, member_entries, user_map, member_counts)
 
             # Default teams (#2761). The new board's member list is only the
             # importer, so the API's "listed member" rule cannot apply here;
@@ -4250,6 +4464,9 @@ class BoardImportExportMixin:
             # a restore must say so rather than silently drop a restriction (#2973).
             "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
         }
+        if member_counts is not None:
+            # Present only when ``import_members`` was true (#1441).
+            import_summary["members"] = member_counts
         if import_warnings:
             # Present only when something was skipped, so a clean import keeps
             # the exact summary shape it had before #1923.
@@ -4401,7 +4618,10 @@ class BoardImportExportMixin:
         the CSV export) restore card and swimlane custom field values (#1449).
         A CSV carries no field type, so each becomes a ``text`` definition and
         each cell is stored exactly as written; JSON is the lossless format for
-        field types and choices.
+        field types and choices. With the opt-in ``infer_field_types`` option
+        (#1527) a column whose non-empty cells all have one type's canonical
+        shape becomes a ``number``, ``checkbox`` or ``date`` field instead,
+        listed in ``import_summary.inferred_field_types``.
         """
         try:
             raw = file.read().decode("utf-8")
@@ -4466,15 +4686,43 @@ class BoardImportExportMixin:
             )
 
         # Custom field columns (#1449). Validated before the transaction, like
-        # the JSON path's definitions, with the same per-board rules: every
-        # derived definition is a ``text`` field, since a CSV has no type.
+        # the JSON path's definitions, with the same per-board rules. A CSV has
+        # no type, so every derived definition is a ``text`` field unless the
+        # client opted in to ``infer_field_types`` (#1527), which types a
+        # column only when every non-empty cell already has that type's
+        # canonical shape, and reports each inference back.
         card_cols, lane_cols, _err, csv_warnings = _csv_custom_columns(
             reader.fieldnames
         )
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        lane_values, lane_warnings = _swimlane_values_from_rows(rows, lane_cols)
+        infer_types = options.get("infer_field_types") is True
+        inferred_field_types = []
+
+        def _column_type(header, cells):
+            if not infer_types:
+                return "text"
+            field_type = _infer_csv_field_type(cells)
+            if field_type != "text":
+                inferred_field_types.append({"column": header, "field_type": field_type})
+            return field_type
+
+        card_types = [
+            _column_type(h, (_cell(row, h) for row in rows)) for h, _ in card_cols
+        ]
+        # A swimlane value is repeated on every card row of its lane (#1140),
+        # so the evidence is one value per lane, not one per row: a single
+        # number copied onto ten rows is still one observation.
+        lane_types = [
+            _column_type(h, (by_field.get(n, "") for by_field in lane_values.values()))
+            for h, n in lane_cols
+        ]
         card_field_defs, _err = _validate_import_field_definitions(
-            [{"name": n, "field_type": "text"} for _, n in card_cols],
+            [
+                {"name": n, "field_type": t}
+                for (_, n), t in zip(card_cols, card_types)
+            ],
             CustomFieldDefinitionSerializer,
             CustomFieldDefinition,
             "show_on_card",  # pragma: no mutate -- CSV-derived definitions never set show_on_card, so the pinned count is 0 whatever the attribute is called
@@ -4483,7 +4731,10 @@ class BoardImportExportMixin:
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
         lane_field_defs, _err = _validate_import_field_definitions(
-            [{"name": n, "field_type": "text"} for _, n in lane_cols],
+            [
+                {"name": n, "field_type": t}
+                for (_, n), t in zip(lane_cols, lane_types)
+            ],
             SwimlaneCustomFieldDefinitionSerializer,
             SwimlaneCustomFieldDefinition,
             "show_on_row",  # pragma: no mutate -- CSV-derived definitions never set show_on_row, so the pinned count is 0 whatever the attribute is called
@@ -4491,7 +4742,6 @@ class BoardImportExportMixin:
         )
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
-        lane_values, lane_warnings = _swimlane_values_from_rows(rows, lane_cols)
         csv_warnings.extend(lane_warnings)
 
         # Validate each row has required fields and a parseable Due Date when present.
@@ -4875,6 +5125,10 @@ class BoardImportExportMixin:
             "skipped": skipped,
             "warnings": _cap_warnings(csv_warnings),
         }
+        if infer_types:
+            # Always present when inference was asked for, empty when nothing
+            # was typed, so a client can tell "nothing inferred" from "not asked".
+            import_summary["inferred_field_types"] = inferred_field_types
         return Response(_import_envelope(board_data, import_summary), status=status.HTTP_201_CREATED)
 
     # Schema only (#1783). The action is a file download
@@ -4942,6 +5196,8 @@ class BoardImportExportMixin:
                         "deleted_card_history": drf_serializers.ListField(child=drf_serializers.DictField()),
                         # Card relations (#1448): {from, kind, to}, indexes into "cards".
                         "relations": drf_serializers.ListField(child=drf_serializers.DictField()),
+                        # Board members (#1441): {username, role}.
+                        "members": drf_serializers.ListField(child=drf_serializers.DictField()),
                     },
                 ),
                 description="JSON export (`?format=json`).",  # pragma: no mutate -- drf-spectacular emits one description per status code, from the first media type, so the document is unchanged
@@ -5533,6 +5789,10 @@ class BoardImportExportMixin:
                 # Card relations (#1448), last so every existing key keeps its
                 # place. Additive: schema_version stays 2.
                 "relations": _relations_export(board, card_index),
+                # Board members by username and role (#1441), last so every
+                # existing key keeps its place. Additive: schema_version stays
+                # 2. Restored only with the opt-in ``import_members``.
+                "members": _members_export(board),
             }
             row_count = len(cards_data)
 

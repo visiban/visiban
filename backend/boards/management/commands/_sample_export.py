@@ -168,7 +168,9 @@ def sample_files(board, admin, gallery):
     data = {
         "schema_version": data["schema_version"],
         "date_anchor": SAMPLE_DATE_ANCHOR.date().isoformat(),
-        **{k: v for k, v in data.items() if k != "schema_version"},
+        # A sample's member list would name the seeded demo accounts, which
+        # nobody importing a sample can or should get as members (#1441).
+        **{k: v for k, v in data.items() if k not in ("schema_version", "members")},
     }
     json_bytes = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     archived_ids = {str(pk) for pk in board.cards.filter(archived_at__isnull=False).values_list("pk", flat=True)}

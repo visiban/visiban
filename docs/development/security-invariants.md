@@ -221,6 +221,13 @@ role). The add itself is visible to board admins and notifies the target.
 The add endpoint re-checks the refusal on the locked membership row, so a
 membership created while a request waited for the board lock is judged too.
 
+The JSON import's `members` summary (#1441) keeps the same line: `unmatched`
+deliberately does not distinguish a name that is not on the instance, an
+inactive account, or one outside the importer's pool, so the counts are no
+existence oracle. Pinned by
+`boards/tests/test_member_export_import_1441.py`
+`test_unmatched_counts_do_not_tell_outsiders_from_unknown_names`.
+
 The board member list (`/full/` `members`) follows the same line (#1714). For a
 reader who isn't a site admin (neither board role `site_admin` nor
 `User.is_site_admin`), it lists the board's own members only (direct,
@@ -267,15 +274,23 @@ importer, co-members of their boards and groups, and the target group (a site
 admin or an all-content user matches every active user). A name outside that
 pool is dropped, so a file can't assign work to an arbitrary account.
 
-The Trello import is the one import that also writes **board memberships**.
-With `add_matched_members`, every matched member, from that same pool and no
+Two imports also write **board memberships**, both opt-in. With the Trello
+import's `add_matched_members`, every matched member, from that same pool and no
 other, becomes a member of the new board with the fixed role `member`
 (`execute_plan`); no other role can come from the file, and an unmatched or
-out-of-pool name gets no row. This is not a new authority: the importer is the
+out-of-pool name gets no row. With the JSON import's `import_members` (#1441,
+`_import_members`), each `members` entry matched in that same pool gets the
+file's role capped at `member` (`_IMPORT_MEMBER_ROLE_CAP`, the invite ceiling),
+so a file can never grant `admin`, a moderator flag or a group or site role;
+there is no row for the importer, an all-content user, or someone whose group
+role on the new board is already that role or higher (the rule
+`invites._would_create_membership` applies). Unmatched, deactivated and
+out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count; `skipped` may reflect all-content access, the same fact the assignable set already shows (#1716). `added_members` lists who got a row. This is not a new authority: the importer is the
 new board's admin and could add the same people through the members endpoint.
 Like that endpoint, the import tells each person it added with a
-`board_invite` notification (#2122), so a file cannot put someone on a board
-silently. It records no `member.added` event, because the board is created in
+`board_invite` notification (#2122), unless that person turned `notif_board_invite`
+off (the members endpoint behaves the same), and the importer sees who was added
+in `import_summary.members.added_members`. It records no `member.added` event, because the board is created in
 the same transaction and no client can be subscribed to it yet.
 
 Imported history rows (JSON movement `moved_by`, activity `actor`) and imported
@@ -299,7 +314,7 @@ the status filter and the uniform response, not scope.
 
 | Surface | Entry point | Enforced via |
 |---|---|---|
-| JSON import | `boards/views/import_export.py` `BoardImportExportMixin._import_json` | `_resolve_import_users` (assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team` (unmatched names are dropped and counted in `skipped.team_members`): `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned); history rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`. Card relations (#1448) are created by the importer between cards of the new board only (`_imported_relations`: indexes into the file's own `cards`), so no name or id in the file resolves to anything outside the import |
+| JSON import | `boards/views/import_export.py` `BoardImportExportMixin._import_json` | `_resolve_import_users` (assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team` (unmatched names are dropped and counted in `skipped.team_members`): `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned); history rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`. Since #1441, with `import_members` only, `members` entries also go through `_resolve_import_users` and become board memberships (`_import_members`, roles capped at `member`, each person told with `board_invite` via `trello_import._notify_added_members`; pinned by `boards/tests/test_member_export_import_1441.py`). Card relations (#1448) are created by the importer between cards of the new board only (`_imported_relations`: indexes into the file's own `cards`), so no name or id in the file resolves to anything outside the import |
 | CSV import | `boards/views/import_export.py` `BoardImportExportMixin._import_csv` | `_resolve_import_users` (assignee; CSV import writes no history rows) |
 | Trello import | `boards/views/import_export.py` `BoardImportExportMixin.import_trello` | `boards/services/trello_import.py` `visible_users`, `match_members`. With `add_matched_members` only: matched members become **board members with role `member`** (`execute_plan`, constant role) and get a `board_invite` notification (`_notify_added_members`, #2122), and they are card assignees and, since #2197, checklist item assignees. Unmatched or out-of-pool names get no membership and no assignment. Comments use the importer and keep the author name in `imported_from_username`; Trello import writes no movement or activity rows. Pinned by `boards/tests/test_trello_import.py` (`TrelloImportAddedMemberNoticeTests2122`) |
 | User search | `accounts/views.py` `UserSearchView` | Filters `is_active=True`; matches `username` and `display_name` only |
@@ -607,6 +622,7 @@ arrives by any other route, any non-API write.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | Board member add or role change (REST) | `boards/views/boards.py` `BoardViewSet.members` | The submitted `role` must be a string within `BoardMembership.Role.values`, else `400`, before any row is written |
+| Board member import (JSON import, `import_members` only) | `boards/views/import_export.py` `_imported_member_entries`, `_import_members` | A file `role` outside `BoardMembership.Role.values` is skipped and counted, never written; an accepted role is capped at `member` (an `admin` in the file imports as `member`), and only users in the importer's matching pool are added (#1441). Pinned by `boards/tests/test_member_export_import_1441.py` `test_hostile_file_is_matched_only_within_the_pool` and `test_round_trip_restores_pool_members_with_admin_capped` |
 | Group member role change (REST) | `groups/views.py` `GroupViewSet.update_member` (PATCH), writing through `groups/services.py` `set_member_role` | The submitted `role` must be within `GroupMembership.Role.values`, else `400`; `set_member_role`, the single writer of an existing group membership's role (#3036), repeats the check and raises on an out-of-enum value |
 | Board invite links, link and email (REST) | `boards/serializers.py` `BoardInviteLinkCreateSerializer`, `BoardInviteLinkEmailSerializer`; `boards/models.py` `BoardInviteLink.generate` | A `ChoiceField` limited to the roles an invite may grant; `generate` repeats the check against `GRANTABLE_ROLES` (a subset of `Role.values`) |
 | Group invite links, link and email (REST) | `groups/serializers.py` `GroupInviteLinkCreateSerializer`, `GroupInviteLinkEmailSerializer` | A `ChoiceField` over `GROUP_INVITE_LINK_ROLE_CHOICES` (every role but `admin`, Rule 13) in both serializers, for a shareable link and for an emailed invite (#2006); `GroupInviteLink.generate` repeats the check against `GroupMembership.Role.values` (#2015), and `role_refusal` is the one predicate the preview, join, registration and `status` share |

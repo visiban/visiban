@@ -1115,8 +1115,14 @@ _BATCH = 1000
 _UPDATE_BATCH = 500
 
 
-def _notify_added_members(board: Board, importer, user_ids: list[int]) -> None:
+def _notify_added_members(
+    board: Board, importer, user_ids: list[int], *, source: str = "Trello",
+    role: str = BoardMembership.Role.MEMBER,
+) -> None:
     """Tell each member an import added that they were added (#2122).
+
+    Also used by the Visiban JSON import's ``import_members`` (#1441), which
+    passes its own ``source`` and calls once per granted ``role``.
 
     The same ``board_invite`` notice, and the same opt-out
     (``notif_board_invite``), as an ordinary add through the members endpoint;
@@ -1132,7 +1138,7 @@ def _notify_added_members(board: Board, importer, user_ids: list[int]) -> None:
     from .notifications import create_notifications
 
     recipients = User.objects.filter(pk__in=user_ids, notif_board_invite=True).values_list("pk", flat=True)
-    verb = f'{importer.username} added you to "{board.name}" while importing it from Trello'
+    verb = f'{importer.username} added you to "{board.name}" while importing it from {source}'
     create_notifications(
         [
             Notification(
@@ -1144,7 +1150,7 @@ def _notify_added_members(board: Board, importer, user_ids: list[int]) -> None:
             )
             for uid in recipients
         ],
-        context={"role": BoardMembership.Role.MEMBER},
+        context={"role": role},
     )
 
 

@@ -3058,6 +3058,15 @@ export interface ImportOptions {
   /** #1949, JSON only: the day (YYYY-MM-DD) a shifted board is dated around.
    *  Omit for today (UTC). Ignored when nothing shifts. */
   shift_dates_to?: string;
+  /** #1527, CSV only: type a `Custom:` / `Swimlane Custom:` column `number`,
+   *  `checkbox` or `date` when at least three non-empty cells all have that
+   *  type's canonical shape, instead of always creating a `text` field. Omit
+   *  for the default (`false`); echoed in `options_applied` only when sent. */
+  infer_field_types?: boolean;
+  /** #1441, JSON only: add the file's `members` to the new board, matched by
+   *  username among the people the importer can see, roles capped at `member`.
+   *  Omit for the default (`false`); echoed in `options_applied` only when sent. */
+  import_members?: boolean;
 }
 
 /** What a sample board carries, derived from its contents (#1452). */
@@ -3080,8 +3089,30 @@ export interface SampleBoardSummary {
   date_anchor: string;
 }
 
-/** Date-shift options: echoed in `options_applied` only when sent or applied. */
-type ShiftOptionKey = 'shift_dates_from' | 'shift_dates' | 'shift_dates_to';
+/** Options echoed in `options_applied` only when sent (or, for the date shift, applied). */
+type OptionallyEchoedKey =
+  | 'shift_dates_from' | 'shift_dates' | 'shift_dates_to' | 'infer_field_types' | 'import_members';
+
+/** A custom field column a CSV import typed from its cells (#1527). */
+export interface ImportInferredFieldType {
+  /** The CSV header, e.g. `Custom: Points`. */
+  column: string;
+  field_type: 'number' | 'checkbox' | 'date';
+}
+
+/** What a JSON import with `import_members` did with the file's `members` (#1441). */
+export interface ImportMemberCounts {
+  in_file: number;
+  added: number;
+  /** Not on the instance, inactive and outside the importer's pool count alike. */
+  unmatched: number;
+  /** Added as `member` because the file named `admin`. */
+  role_capped: number;
+  /** Malformed, repeated, the importer, or already holding that role or higher. */
+  skipped: number;
+  /** Who was added, with the role actually granted; sorted by username. Usernames are local to one instance. */
+  added_members: { username: string; role: string }[];
+}
 
 /** Counts of file contents left out by the chosen import options (#119). */
 export interface ImportSkippedCounts {
@@ -3110,14 +3141,19 @@ export interface ImportSkippedCounts {
 }
 
 export interface ImportSummary {
-  /** The five include flags are always echoed; the shift options only when sent or applied. */
-  options_applied: Required<Omit<ImportOptions, ShiftOptionKey>> & Pick<ImportOptions, ShiftOptionKey>;
+  /** The five include flags are always echoed; the shift options, `infer_field_types` and `import_members` only when sent or applied. */
+  options_applied: Required<Omit<ImportOptions, OptionallyEchoedKey>> & Pick<ImportOptions, OptionallyEchoedKey>;
   skipped: ImportSkippedCounts;
   /** CSV import only: values or columns dropped (bounded, at most 21 entries). Absent on JSON and Trello. */
   warnings?: string[];
   /** JSON import only (#2973): facts about the restore that lost nothing from the file,
    *  e.g. that the export restriction was reset to the default. Absent on older servers. */
   notices?: string[];
+  /** CSV import with `infer_field_types: true` only (#1527): the columns created with a
+   *  type other than `text`, in header order; empty when none were. Absent otherwise. */
+  inferred_field_types?: ImportInferredFieldType[];
+  /** JSON import with `import_members: true` only (#1441). Absent otherwise. */
+  members?: ImportMemberCounts;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.
