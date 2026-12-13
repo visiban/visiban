@@ -1,6 +1,6 @@
 import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import HealthStatusPill, { HealthListingPill } from '../components/Common/HealthStatusPill'
 import HealthStatusControl from '../components/Common/HealthStatusControl'
@@ -96,19 +96,60 @@ describe('HealthStatusPill (#1133)', () => {
     expect(btn).toHaveAccessibleDescription(/Lane health status: Off track\./)
   })
 
-  it('a collapsed pill names itself with the shared Tooltip on hover and focus, and has no native title (#3068)', async () => {
+  it('a collapsed pill shows the shared Tooltip on hover and focus, and has no native title (#3068)', async () => {
     const user = userEvent.setup()
     render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." onClick={() => {}} />)
     const btn = screen.getByRole('button', { name: 'Health status: Off track' })
     expect(btn).not.toHaveAttribute('title')
     await user.tab()
     expect(btn).toHaveFocus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: Off track.')
     expect(btn).toHaveAccessibleName('Health status: Off track')
     await user.tab()
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
     await user.hover(btn)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: Off track.')
+  })
+
+  it('the tooltip shows the full sentence while the word is visible, and is not added to the description (#3113, #3114)', async () => {
+    const user = userEvent.setup()
+    const title = 'Health status: Off track. Set 3d ago by Priya. Click to change.'
+    render(<HealthStatusPill value="off_track" collapseLabel title={title} onClick={() => {}} />)
+    const btn = screen.getByRole('button', { name: 'Health status: Off track' })
+    await user.hover(btn)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.textContent).toBe(title)
+    expect(tip).toHaveClass('whitespace-normal')
+    expect(btn.getAttribute('aria-describedby')!.split(' ')).not.toContain(tip.id)
+    expect(btn).toHaveAccessibleDescription(title)
+  })
+
+  it('below md the word is hidden, so the tooltip is the short name (#3113)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      const user = userEvent.setup()
+      render(<HealthStatusPill value="off_track" collapseLabel title="Health status: Off track. Set 3d ago by Priya." onClick={() => {}} />)
+      await user.hover(screen.getByRole('button'))
+      expect((await screen.findByRole('tooltip')).textContent).toBe('Health status: Off track')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a static collapsed pill is focusable and shows its tooltip on focus (#3114)', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<HealthStatusPill value="at_risk" collapseLabel title="Health status: At risk. Set 3d ago by Priya." />)
+    await user.tab()
+    const pill = container.querySelector('[data-health-status]') as HTMLElement
+    expect(pill).toHaveFocus()
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent('Set 3d ago by Priya.')
+    expect(pill.getAttribute('aria-describedby')!.split(' ')).not.toContain(tip.id)
+  })
+
+  it('an uncollapsed static pill is not a tab stop (#3114)', () => {
+    const { container } = render(<HealthStatusPill value="at_risk" title="Health status: At risk." />)
+    expect(container.querySelector('[data-health-status]')).not.toHaveAttribute('tabindex')
   })
 
   it('a shape-only or static collapsed pill also uses the Tooltip; an uncollapsed pill keeps its native title (#3068)', async () => {
@@ -423,12 +464,14 @@ describe('health review cue (#2244)', () => {
     expect(cue?.days).toBe(10)
   })
 
-  it('shows on listing pills (full and compact) and in the header control', () => {
+  it('shows on listing pills (full and compact) and in the header control', async () => {
     const fields = {
       ...own('at_risk'), health_status_changed_at: new Date(Date.now() - 18 * DAY).toISOString(),
       health_review_due_at: new Date(Date.now() - DAY).toISOString(),
     }
     const { unmount } = render(<HealthListingPill fields={fields} className="ml-auto" />)
+    // Inside a row button, so not a tab stop.
+    expect(document.querySelector('[data-health-review-cue]')).not.toHaveAttribute('tabindex')
     expect(screen.getByText('Not reviewed in 18 days')).toBeInTheDocument()
     expect(document.querySelector('[data-health-review-cue]')?.querySelector('svg')).not.toBeNull()
     expect(document.querySelector('.ml-auto')).toContainElement(screen.getByText('Not reviewed in 18 days'))
@@ -439,12 +482,21 @@ describe('health review cue (#2244)', () => {
     compact.unmount()
     const readOnly = renderControl({ canEdit: false, ...fields })
     expect(screen.getByText('Not reviewed in 18 days')).toBeInTheDocument()
-    // Non-admins cannot act, so no "Confirm or change" hint.
-    expect(document.querySelector('[data-health-review-cue]')).toHaveAttribute('title', 'Not reviewed in 18 days')
+    // #3074: the shared Tooltip, no native title. Non-admins cannot act, so no "Confirm or change" hint.
+    const readerCue = document.querySelector('[data-health-review-cue]') as HTMLElement
+    expect(readerCue).not.toHaveAttribute('title')
+    expect(readerCue).not.toHaveAttribute('aria-describedby')
+    fireEvent.focus(readerCue)
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Not reviewed in 18 days')
+    expect(readerCue).not.toHaveAttribute('aria-describedby')
     readOnly.unmount()
     renderControl({ ...fields, collapseLabel: true })
     const cue = document.querySelector('[data-health-review-cue]') as HTMLElement
-    expect(cue).toHaveAttribute('title', 'Not reviewed in 18 days. Confirm or change the status to clear this.')
+    expect(cue).not.toHaveAttribute('title')
+    expect(cue).toHaveAttribute('tabindex', '0')
+    expect(cue).toHaveAccessibleDescription('Confirm or change the status to clear this.')
+    fireEvent.focus(cue)
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Not reviewed in 18 days. Confirm or change the status to clear this.')
     expect(within(cue).getByText('18d')).toHaveClass('md:hidden')
     expect(within(cue).getByText('Not reviewed in 18 days')).toHaveClass('sr-only', 'md:not-sr-only')
   })
