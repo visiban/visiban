@@ -3110,6 +3110,8 @@ export interface ImportMemberCounts {
   role_capped: number;
   /** Malformed, repeated, the importer, or already holding that role or higher. */
   skipped: number;
+  /** Who was added, with the role actually granted; sorted by username. Usernames are local to one instance. */
+  added_members: { username: string; role: string }[];
 }
 
 /** Counts of file contents left out by the chosen import options (#119). */

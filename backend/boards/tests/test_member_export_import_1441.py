@@ -165,7 +165,7 @@ class MemberImportOffTests(_Base):
         new, summary = self._imported(_payload(), {"import_members": True})
         self.assertEqual(self._roles(new), {"imp1441": ADMIN})
         self.assertEqual(summary["members"], {
-            "in_file": 0, "added": 0, "unmatched": 0, "role_capped": 0, "skipped": 0,
+            "in_file": 0, "added": 0, "unmatched": 0, "role_capped": 0, "skipped": 0, "added_members": [],
         })
 
     def test_option_must_be_a_boolean(self):
@@ -192,7 +192,16 @@ class MemberImportOnTests(_Base):
         })
         self.assertEqual(summary["members"], {
             "in_file": 4, "added": 3, "unmatched": 0, "role_capped": 1, "skipped": 1,
+            "added_members": [
+                {"username": "Ana1441", "role": COLLABORATOR},
+                {"username": "bo1441", "role": MEMBER},
+                {"username": "cy1441", "role": VIEWER},
+            ],
         })
+        self.assertEqual(
+            {e["username"]: e["role"] for e in summary["members"]["added_members"]},
+            {u: r for u, r in self._roles(new).items() if u != "imp1441"},
+        )
         self.assertIs(summary["options_applied"]["import_members"], True)
 
     def test_hostile_file_is_matched_only_within_the_pool(self):
@@ -219,6 +228,7 @@ class MemberImportOnTests(_Base):
         self.assertFalse(new.memberships.filter(is_moderator=True).exists())
         self.assertEqual(summary["members"], {
             "in_file": 12, "added": 1, "unmatched": 3, "role_capped": 1, "skipped": 8,
+            "added_members": [{"username": "Ana1441", "role": MEMBER}],
         })
 
     def test_unmatched_counts_do_not_tell_outsiders_from_unknown_names(self):

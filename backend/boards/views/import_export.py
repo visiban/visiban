@@ -3023,7 +3023,9 @@ def _import_members(board, importer, group, entries, user_map, counts):
 
     ``user_map`` comes from ``_resolve_import_users``, so only people in the
     importer's pool (Rule 5) can be matched; anyone else, inactive or not on
-    the instance counts as ``unmatched`` alike, so the counts are no oracle.
+    the instance counts as ``unmatched`` alike, so ``unmatched`` is the
+    non-oracle count. ``skipped`` may reflect all-content access, the same
+    fact the assignable set already shows (Rule 5, #1716).
     Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
     importer, or for someone the board already gives that role or higher
     (all-content access, or the group's role), the rule invite redemption
@@ -3065,6 +3067,14 @@ def _import_members(board, importer, group, entries, user_map, counts):
         rows.append(BoardMembershipModel(board=board, user=user, role=role))
     BoardMembershipModel.objects.bulk_create(rows)
     counts["added"] = len(rows)
+    # Usernames are local to one instance (a restore onto another instance, a
+    # deleted owner or a rename can match a different person), so the importer
+    # is told who was actually added. This discloses nothing new: the importer
+    # is the new board's admin and can read the roster anyway.
+    counts["added_members"] = sorted(
+        ({"username": m.user.username, "role": m.role} for m in rows),
+        key=lambda e: e["username"].lower(),
+    )
     for role in BoardMembershipModel.Role.values:
         _trello._notify_added_members(
             board, importer, [m.user_id for m in rows if m.role == role],
@@ -3863,6 +3873,7 @@ class BoardImportExportMixin:
                 member_counts = {
                     "in_file": len(data.get("members") or ()), "added": 0, "unmatched": 0,
                     "role_capped": 0, "skipped": member_skipped,
+                    "added_members": [],
                 }
                 _import_members(board, request.user, group, member_entries, user_map, member_counts)
 

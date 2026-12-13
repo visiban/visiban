@@ -802,7 +802,8 @@ Add a dated note under this record, change **Status** to Accepted, and copy the 
 | File to import | **E** | A file could put any account on the instance onto a board, or make someone an admin | Matches only within the Rule 5 pool, the same as every other name in the file. Roles are capped at the invite ceiling (`BoardInviteLink.GRANTABLE_ROLES`: member, collaborator, viewer); `admin` imports as `member` and is counted. Moderator, group and site roles are never written |
 | File to import | **E** | A direct row outranks the group role, so a file could lower someone's access or add a row that changes nothing | No row when the person already holds that role or higher on the new board through its group, or has all-content access; the same rule as invite redemption (`_would_create_membership`) |
 | File to import | **I** | The summary counts could tell the importer which usernames exist on the instance | Not in the pool, inactive and nonexistent all count as `unmatched`, the same as assignees (Rule 7 shape) |
-| Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends, with the same opt-out (#2122), after the commit |
+| Import to people | **R** | A file could put someone on a board without their knowledge | Each person added gets the `board_invite` notice an ordinary member add sends (#2122), after the commit, except people who turned `notif_board_invite` off: they are added without a notice, the same as the members endpoint. The importer sees who was added in `import_summary.members.added_members` |
+| File to import | **S** | Usernames are local to one instance: a restore onto another instance, a deleted owner or a self-service rename can match a different person than the file's author meant | `added_members` (`{username, role}`, role after the cap) tells the importer exactly who got a row; it discloses nothing new, since the importer is the new board's admin and reads the roster anyway. The dialog toggle (not built yet, remains under #1441) should preview who will be added |
 | API to database | **D** | A long member list | The list is capped at 1000 entries (`_IMPORT_MAX_MEMBERS`); one pool query for every name in the file, and with `import_members` the member names count toward the same 1000 distinct-username cap as the file's other names; the group-role lookup for the matched people is one query, not one per person |
 
 No existing board is read or written, and nothing here crosses the OSS/enterprise extension surface.
@@ -818,6 +819,10 @@ No existing board is read or written, and nothing here crosses the OSS/enterpris
 - **CSV** carries no members and refuses the option as unknown.
 
 **Limits listed for owner sign-off (no cap added):** one import can notify up to 1000 people (the username cap), so about 10,000 notices an hour at `BoardImportThrottle`'s 10 imports an hour. That is the same shape as the Trello importer's `add_matched_members`; each recipient can opt out with `notif_board_invite`.
+
+**Limit listed for owner sign-off (no code change):** the import writes no per-member `member.added` change-feed row (the members endpoint does); the record is `board.created` with the actor, `import_options` and `member_count`. The Trello importer's matched-members path has the same gap, and an enterprise audit consumer of `BOARD_EVENT_HOOKS` sees only the count today. Options: per-member `member.added` rows with the importer as actor for both importers; the added user ids in the `board.created` payload; or accept it.
+
+**Note for future guards:** both importers write `BoardMembership` with `bulk_create`, which sends no `post_save`, so any future board-member guard for directory-managed groups (#3063, open) must cover them explicitly.
 
 **Left open:** the import dialog has no toggle yet; the option is API only. Adding it needs `ux-design` and remains under #1441, which stays open.
 

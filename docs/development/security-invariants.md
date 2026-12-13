@@ -285,11 +285,12 @@ so a file can never grant `admin`, a moderator flag or a group or site role;
 there is no row for the importer, an all-content user, or someone whose group
 role on the new board is already that role or higher (the rule
 `invites._would_create_membership` applies). Unmatched, deactivated and
-out-of-pool names count alike in `import_summary.members.unmatched`. This is not a new authority: the importer is the
+out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count; `skipped` may reflect all-content access, the same fact the assignable set already shows (#1716). `added_members` lists who got a row. This is not a new authority: the importer is the
 new board's admin and could add the same people through the members endpoint.
 Like that endpoint, the import tells each person it added with a
-`board_invite` notification (#2122), so a file cannot put someone on a board
-silently. It records no `member.added` event, because the board is created in
+`board_invite` notification (#2122), unless that person turned `notif_board_invite`
+off (the members endpoint behaves the same), and the importer sees who was added
+in `import_summary.members.added_members`. It records no `member.added` event, because the board is created in
 the same transaction and no client can be subscribed to it yet.
 
 Imported history rows (JSON movement `moved_by`, activity `actor`) and imported

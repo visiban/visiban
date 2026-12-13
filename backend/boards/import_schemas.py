@@ -69,6 +69,13 @@ class ImportInferredFieldTypeSerializer(serializers.Serializer):
     field_type = serializers.ChoiceField(choices=["number", "checkbox", "date"])
 
 
+class ImportAddedMemberSerializer(serializers.Serializer):
+    """One person the import gave a membership row (#1441)."""
+
+    username = serializers.CharField()
+    role = serializers.CharField(help_text="The role actually granted, after the cap at `member`.")
+
+
 class ImportMemberCountsSerializer(serializers.Serializer):
     """What a JSON import with ``import_members`` did with the file's ``members`` (#1441)."""
 
@@ -85,6 +92,10 @@ class ImportMemberCountsSerializer(serializers.Serializer):
         "Entries not added for another reason: malformed or an unknown role, a repeated "
         "username, the importer, or someone who already has that role or higher on the "
         "board (all-content access, or the group's role)."
+    ))
+    added_members = ImportAddedMemberSerializer(many=True, help_text=(
+        "Who was added and with which role (after the cap), sorted by username. Usernames are "
+        "local to one instance, so on another instance a name may be a different person."
     ))
 
 
