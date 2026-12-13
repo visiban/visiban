@@ -308,7 +308,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               />
               {/* #2542: static hint at the point of choice between a child card and a checklist item. */}
               <p id={titleHintId} className="text-xs text-fg-muted" data-testid="child-title-hint">A child card has its own workflow on another board. For a simple to-do, use the checklist.</p>
-              <HelpLink topic="work-breakdown" variant="text" className="self-start" />
+              <HelpLink topic="work-breakdown" variant="text" className="self-start text-xs" />
             </div>
           )}
 
@@ -330,7 +330,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
                 ]}
               />
               <p id={neededHelpId} className="text-xs text-fg-muted">Options: Now, then each later column on {boardName}.</p>
-              <HelpLink topic="planned-children" variant="text" className="self-start" />
+              <HelpLink topic="planned-children" variant="text" className="self-start text-xs" />
               {needed !== "now" && (
                 <div id={neededHintId} className="text-xs text-fg-muted" data-testid="needed-lead-time-hint">
                   <p>Lead time without dates: split the work.</p>

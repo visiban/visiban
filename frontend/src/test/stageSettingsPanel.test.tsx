@@ -66,6 +66,12 @@ describe('StageSettingsPanel help links (#2592)', () => {
     expect(screen.getByRole('region', { name: 'Sub-columns, in order' })).toContainElement(links[0])
     expect(screen.getByRole('region', { name: 'Tracks, any order' })).toContainElement(links[1])
   })
+
+  it('draws each Which tool? link at the text-xs size of the hint above it (#2278 artboard comparison)', () => {
+    renderPanel()
+    // A block-level text link inherits the panel's text-base, which rendered it larger than its own footnote.
+    screen.getAllByRole('link', { name: /Which tool\?/ }).forEach((l) => expect(l).toHaveClass('text-xs'))
+  })
 })
 
 describe('StageSettingsPanel (#2278)', () => {

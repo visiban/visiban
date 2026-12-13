@@ -259,8 +259,9 @@ test.describe('board redesign baseline', () => {
   // empty state is `board-state-empty.png` above. Each is held in place by a request or socket that
   // never answers, or by a fixed URL param, so the frame is stable. components.png and
   // stages-settings.png are not captured here because they are a component sheet and a settings panel,
-  // not board states. The Stage settings visual match to stages-settings.png stays open under #2278;
-  // components.png has no capture yet.
+  // not board states. The Stage settings panel was compared with stages-settings.png at 1440px dark and light
+  // under #2278; the differences and their classification are in docs/development/board-redesign.md
+  // § Artboard comparison. components.png has no capture yet.
   // Known remaining divergence from the reference (#2450, #2389 landed): the offline banner stays amber
   // while reconnecting on purpose (#2342, danger only once failed), and the Filter panel's second active
   // filter is Overdue, not the reference's APAC lane rule. Column names truncate on one line with the

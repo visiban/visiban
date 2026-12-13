@@ -46,6 +46,9 @@ describe('AddChildDialog help links (#2592)', () => {
     await screen.findByRole('dialog', { name: 'Add child' })
     expect(screen.getByRole('link', { name: /Which tool\? about choosing between/ })).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool'))
     expect(screen.getByRole('link', { name: /About planned children about planned children, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/child-cards/#planned-child'))
+    // #2278 artboard comparison: links that follow a text-xs hint match its size.
+    expect(screen.getByRole('link', { name: /Which tool\? about choosing between/ })).toHaveClass('text-xs')
+    expect(screen.getByRole('link', { name: /About planned children about planned children, opens docs/ })).toHaveClass('text-xs')
   })
 
   it('carries one child-cards link', async () => {
