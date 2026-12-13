@@ -166,10 +166,51 @@ class MovePreviewTests(_Tree, TestCase):
         self.assertEqual([u["id"] for u in gained["results"]], [self.back.pk])
         changed = c.get(url, {"parent": self.backend.pk, "change": "role_changed"}).json()
         self.assertEqual([u["id"] for u in changed["results"]], [self.both.pk])
+        unchanged = c.get(url, {"parent": self.backend.pk, "change": "unchanged"}).json()
+        self.assertEqual({u["id"] for u in unchanged["results"]}, {self.mover.pk, self.member.pk})
+        self.assertEqual(unchanged["count"], 2)
         self.assertNotIn("email", lost["results"][0])
         self.assertEqual(c.get(url, {"parent": self.backend.pk, "change": "all"}).status_code, 400)
         self.assertEqual(c.get(url, {"parent": self.hidden.pk, "change": "lost"}).status_code, 400)
         self.assertEqual(_client(self.member).get(url, {"parent": self.backend.pk, "change": "lost"}).status_code, 403)
+
+    def test_people_authorizes_before_it_validates_change(self):
+        # A caller who may not move the group learns nothing from the change
+        # parameter: 403 whatever it says, never the 400 that names the values.
+        url = f"/api/v1/groups/{self.team.pk}/move-preview/people/"
+        r = _client(self.member).get(url, {"parent": self.backend.pk, "change": "bogus"})
+        self.assertEqual(r.status_code, 403, r.content)
+
+    def test_all_content_user_on_the_old_chain_is_not_lost(self):
+        site_admin = User.objects.create_user(username="siteadmin", password="pw")
+        User.objects.filter(pk=site_admin.pk).update(is_site_admin=True, can_access_all_content=True)
+        GroupMembership.objects.create(group=self.platform, user=site_admin, role=MEMBER)
+        diff = compute_access_diff(self.team, self.backend)
+        self.assertNotIn(site_admin.pk, diff.lost_user_ids)
+        self.assertEqual(diff.lost_user_ids, frozenset({self.plat.pk}))
+        self.assertEqual(self.preview(self.backend.pk).json()["access"]["lost"], 1)
+
+    def test_links_revoked_counts_an_old_chain_admins_invite_and_share_links(self):
+        import uuid
+
+        from boards.models import Board
+        from groups.models import GroupInviteLink
+
+        padmin = User.objects.create_user(username="padmin", password="pw")
+        GroupMembership.objects.create(group=self.platform, user=padmin, role=ADMIN)
+        GroupInviteLink.objects.create(
+            group=self.team, created_by=padmin, token_hash="h3031-links-1", prefix="vbng_x",
+            role="member", delivery="link", is_active=True,
+        )
+        Board.objects.filter(pk=self.board.pk).update(share_token=uuid.uuid4(), share_enabled_by=padmin)
+        self.assertEqual(self.preview(self.backend.pk).json()["links_revoked"], {"invite": 1, "share": 1})
+        # At top level mover lapses too, and mover's own board-admin row must not
+        # hide padmin's link: a share link stands on its enabler's role only.
+        self.assertTrue(BoardMembership.objects.filter(board=self.board, user=self.mover, role="admin").exists())
+        self.assertEqual(self.preview("top").json()["links_revoked"], {"invite": 1, "share": 1})
+        # The enabler's own board-admin row keeps the link.
+        BoardMembership.objects.create(board=self.board, user=padmin, role="admin")
+        self.assertEqual(self.preview(self.backend.pk).json()["links_revoked"], {"invite": 1, "share": 0})
 
     def test_throttled_per_user(self):
         from groups.views import GroupMovePreviewThrottle
@@ -237,6 +278,30 @@ class MoveActionTests(_Tree, TestCase):
         self.assertEqual(undo.status_code, 201, undo.content)
         self.plat_card.refresh_from_db()
         self.assertEqual(self.plat_card.assignee_id, self.plat.pk)
+
+    def test_unassign_rejudges_each_card_under_the_lock(self):
+        # The diff is computed before the lock; a card whose assignee is still
+        # assignable after the move (here member's, whose direct row travels)
+        # must stay assigned and leave no undo row.
+        import dataclasses
+
+        real = compute_access_diff
+
+        def padded(group, new_parent):
+            diff = real(group, new_parent)
+            return dataclasses.replace(diff, unassign_card_ids=(*diff.unassign_card_ids, self.member_card.pk))
+
+        with mock.patch.object(access_diff, "compute_access_diff", side_effect=padded):
+            with self.captureOnCommitCallbacks(execute=True):
+                r = self.move(self.backend.pk, card_assignment="unassign")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["cards_unassigned"], 1)
+        self.member_card.refresh_from_db()
+        self.plat_card.refresh_from_db()
+        self.assertEqual(self.member_card.assignee_id, self.member.pk)
+        self.assertIsNone(self.plat_card.assignee_id)
+        self.assertFalse(GroupMoveUnassignment.objects.filter(card_id=self.member_card.pk).exists())
+        self.assertEqual(GroupMoveUnassignment.objects.count(), 1)
 
     def test_unassign_over_cap_is_refused_with_the_count(self):
         with mock.patch.object(access_diff, "UNASSIGN_MAX_CARDS", 0):

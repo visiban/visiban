@@ -34,7 +34,7 @@ from the old parent chain to the new one.
 
 Query count is fixed for a subtree (depth is capped at six levels): one query
 per subtree level, one membership read, one board read, one card scan, the
-``AccessSnapshot`` reads and two link counts.
+``AccessSnapshot`` reads, one site-admin read and two link counts.
 """
 
 from dataclasses import dataclass
@@ -51,6 +51,7 @@ class AccessDiff:
     lost_user_ids: frozenset
     gained_user_ids: frozenset
     role_changed_user_ids: frozenset
+    unchanged_user_ids: frozenset
     unchanged_count: int
     unassign_card_ids: tuple
     subgroups_at_max_depth: int
@@ -131,7 +132,17 @@ def compute_access_diff(group, new_parent):
     people = set(direct)
     for gid in (*old_chain, *new_chain):
         people.update(roles_by_group.get(gid, {}))
-    lost, gained, changed, unchanged = set(), set(), set(), 0
+    if people:
+        # Site admins reach every group through ``can_access_all_content``, so
+        # no move changes their access and no link they made lapses with one.
+        # One query; without it a site admin on the old chain read as "lost".
+        from django.contrib.auth import get_user_model
+
+        people -= set(
+            get_user_model().objects.filter(pk__in=people, can_access_all_content=True)
+            .values_list("pk", flat=True)
+        )
+    lost, gained, changed, unchanged = set(), set(), set(), set()
     old_admin_only = set()
     for uid in people:
         before = _effective(rank, direct.get(uid), _nearest(old_chain, roles_by_group, uid))
@@ -143,7 +154,7 @@ def compute_access_diff(group, new_parent):
         elif before != after:
             changed.add(uid)
         elif before is not None:
-            unchanged += 1
+            unchanged.add(uid)
         if before == GroupMembership.Role.ADMIN and after != GroupMembership.Role.ADMIN:
             old_admin_only.add(uid)
 
@@ -190,12 +201,17 @@ def compute_access_diff(group, new_parent):
             invite_revoked = GroupInviteLink.objects.filter(
                 group_id__in=subtree_ids, created_by_id__in=lapsing, is_active=True, used_at__isnull=True,
             ).count()
+            # A link survives only on the standing of its own enabler (the rule
+            # ``revoke_lapsed_share_links`` applies), so the board-admin row that
+            # keeps it must be the enabler's, not any lapsing admin's.
+            from django.db.models import Exists, OuterRef
+
             share_revoked = (
                 Board.objects.filter(group_id__in=subtree_ids, share_token__isnull=False, share_enabled_by_id__in=lapsing)
                 .exclude(
-                    pk__in=BoardMembership.objects.filter(
-                        role=BoardMembership.Role.ADMIN, user_id__in=lapsing,
-                    ).values("board_id")
+                    Exists(BoardMembership.objects.filter(
+                        board_id=OuterRef("pk"), user_id=OuterRef("share_enabled_by_id"), role=BoardMembership.Role.ADMIN,
+                    ))
                 )
                 .count()
             )
@@ -204,7 +220,8 @@ def compute_access_diff(group, new_parent):
         lost_user_ids=frozenset(lost),
         gained_user_ids=frozenset(gained),
         role_changed_user_ids=frozenset(changed),
-        unchanged_count=unchanged,
+        unchanged_user_ids=frozenset(unchanged),
+        unchanged_count=len(unchanged),
         unassign_card_ids=unassign,
         subgroups_at_max_depth=at_max,
         invite_links_revoked=invite_revoked,

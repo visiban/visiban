@@ -1175,7 +1175,8 @@ class GroupViewSet(viewsets.ModelViewSet):
     @extend_schema(
         summary="List the people a group move would affect (See who)",
         description=(
-            "Paginated (#3031). `change` is `lost`, `gained` or `role_changed`. "
+            "Paginated (#3031). `change` is `lost`, `gained`, `role_changed` or "
+            "`unchanged` (people whose role on the group stays the same). "
             "Lists only people the caller already sees: rows of the moved group's "
             "roster (direct or inherited) and of the target's roster, both of "
             "which the caller administers. Same authorization as the preview."
@@ -1183,7 +1184,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         parameters=[
             OpenApiParameter("parent", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True),
             OpenApiParameter("change", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
-                             enum=["lost", "gained", "role_changed"]),
+                             enum=["lost", "gained", "role_changed", "unchanged"]),
         ],
         responses={200: BoardUserSerializer(many=True)},
     )
@@ -1198,11 +1199,13 @@ class GroupViewSet(viewsets.ModelViewSet):
         # answered once the caller has passed the group and target checks.
         _group, _target, diff = self._move_preview_input(request)
         change = request.query_params.get("change")
-        if change not in ("lost", "gained", "role_changed"):
-            raise ValidationError({"change": ["Use lost, gained or role_changed."]})
-        ids = {
-            "lost": diff.lost_user_ids, "gained": diff.gained_user_ids, "role_changed": diff.role_changed_user_ids,
-        }[change]
+        ids_by_change = {
+            "lost": diff.lost_user_ids, "gained": diff.gained_user_ids,
+            "role_changed": diff.role_changed_user_ids, "unchanged": diff.unchanged_user_ids,
+        }
+        if change not in ids_by_change:
+            raise ValidationError({"change": ["Use lost, gained, role_changed or unchanged."]})
+        ids = ids_by_change[change]
         from django.contrib.auth import get_user_model
 
         qs = get_user_model().objects.filter(pk__in=list(ids)).order_by("display_name", "pk")

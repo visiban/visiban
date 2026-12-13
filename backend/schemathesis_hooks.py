@@ -769,6 +769,10 @@ _PATH_PARAM_OVERRIDES = {
         "id": "group_pk", "link_id": "group_invite_link_id",
     },
     "/api/v1/groups/{id}/history/": {"id": "group_pk"},  # #3032
+    # #3031 — the fuzz user is a plain MEMBER, so the move routes answer a declared 403.
+    "/api/v1/groups/{id}/move/": {"id": "group_pk"},
+    "/api/v1/groups/{id}/move-preview/": {"id": "group_pk"},
+    "/api/v1/groups/{id}/move-preview/people/": {"id": "group_pk"},
     # #3032 — the fuzz user is a plain MEMBER, so undo answers a declared 403.
     "/api/v1/groups/{id}/history/{entry_id}/undo/": {
         "id": "group_pk", "entry_id": "group_history_entry_id",

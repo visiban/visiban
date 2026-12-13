@@ -231,9 +231,9 @@ An update that arrives while the group is being deleted waits for the delete to 
 | `404 Not Found` | The caller cannot see the group. |
 | `429 Too Many Requests` | Throttle scope `group_move_preview`, 60 per minute per user, shared with `move-preview/people/`. |
 
-### `GET /api/v1/groups/{id}/move-preview/people/?parent=<id>|top&change=lost|gained|role_changed`
+### `GET /api/v1/groups/{id}/move-preview/people/?parent=<id>|top&change=lost|gained|role_changed|unchanged`
 
-*(1.3+, #3031)* The people behind one count of the preview (the "See who" list). Same authorization, `parent` rules, errors and throttle as `move-preview/`. `change` is required: `lost`, `gained` or `role_changed`; anything else is `400` `{"change": ["Use lost, gained or role_changed."]}`. Only people the caller already sees are listed (rows of the moved group's roster and the target's roster, both of which the caller administers). Paginated with `offset` and `page_size` (default 50, max 200), ordered by display name.
+*(1.3+, #3031)* The people behind one count of the preview (the "See who" list). Same authorization, `parent` rules, errors and throttle as `move-preview/`. `change` is required: `lost`, `gained`, `role_changed` or `unchanged` (*1.3+*, the people whose role on the group stays the same); anything else is `400` `{"change": ["Use lost, gained, role_changed or unchanged."]}`, answered only after the caller passes the authorization checks (a caller who may not move the group gets `403`, whatever `change` says). Only people the caller already sees are listed (rows of the moved group's roster and the target's roster, both of which the caller administers). Paginated with `offset` and `page_size` (default 50, max 200), ordered by display name.
 
 ```json
 {
