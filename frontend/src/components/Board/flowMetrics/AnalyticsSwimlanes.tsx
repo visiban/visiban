@@ -172,6 +172,8 @@ export default function AnalyticsSwimlanes({
   const [attempt, setAttempt] = useState(0);
   const { days, labelId } = filters;
   const parentId = filters.parentId ?? null;
+  // #3020: blocked share leaves External blocks out when asked; a refetch key like the rest.
+  const excludeExternalBlocks = filters.excludeExternalBlocks === true;
   // The attempt the last request was sent for: a first load and a Retry go at once, any other
   // change waits out FILTER_DEBOUNCE_MS, as on the Overview (#2776).
   const sentAttempt = useRef<number | null>(null);
@@ -189,11 +191,11 @@ export default function AnalyticsSwimlanes({
     const send = () => {
       sentAttempt.current = attempt;
       // The signal aborts the request itself too, so a superseded one stops holding a connection (#2776).
-      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId, ...(parentId !== null && { parentId }) }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
+      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }) }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
         .then((result) => {
           if (!current) return;
           setData(result);
-          setFetched({ filters: { days, labelId, swimlaneId: null, ...(parentId !== null && { parentId }) }, groupId, at: Date.now() });
+          setFetched({ filters: { days, labelId, swimlaneId: null, ...(parentId !== null && { parentId }), ...(excludeExternalBlocks && { excludeExternalBlocks }) }, groupId, at: Date.now() });
           setLoading(false);
         })
         .catch((error: unknown) => {
@@ -209,7 +211,7 @@ export default function AnalyticsSwimlanes({
     return () => { current = false; clearTimeout(timer); controller.abort(); };
     // timeZone is a refetch key only (#2051).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onParentRejected is the page's stable state setter; it is not a refetch key
-  }, [boardId, days, labelId, parentId, groupId, attempt, timeZone]);
+  }, [boardId, days, labelId, parentId, excludeExternalBlocks, groupId, attempt, timeZone]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetched?.filters ?? null, fetched?.at ?? null); }, [fetched, onFetchedFilters]);
@@ -291,7 +293,7 @@ export default function AnalyticsSwimlanes({
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {failed && (
             <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
+              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || (fetched.filters.excludeExternalBlocks === true) !== excludeExternalBlocks || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
               {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Retry
               </button>}
