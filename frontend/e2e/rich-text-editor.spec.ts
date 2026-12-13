@@ -473,4 +473,27 @@ test.describe('rich text editor', () => {
     // 4.5:1 against a white surface needs a luminance of at most (1.05 / 4.5) - 0.05.
     expect(lum).toBeLessThanOrEqual(1.05 / 4.5 - 0.05)
   })
+
+  // #3096: real focus handling of the discard prompt, which jsdom's mocked editor cannot show.
+  test('Escape on a changed description asks, keeps the draft on Cancel, and discards on Discard', async ({ page }) => {
+    await routeCardWithPatchCapture(page, {})
+    const { dialog, editor } = await openDescriptionEditor(page)
+    await editor.click()
+    await page.keyboard.press(END_OF_LINE)
+    await page.keyboard.type(' long draft')
+
+    await page.keyboard.press('Escape')
+    const prompt = dialog.getByRole('group', { name: 'Discard' })
+    await expect(prompt).toContainText('Discard unsaved changes?')
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+    await expect(prompt).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await expect(editor).toContainText('long draft')
+
+    await page.keyboard.press('Escape')
+    await prompt.getByRole('button', { name: 'Discard' }).click()
+    await expect(editor).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('long draft')).toHaveCount(0)
+  })
 })

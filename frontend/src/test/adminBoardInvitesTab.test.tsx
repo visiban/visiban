@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardInvitesTab from '../components/Admin/BoardInvitesTab'
@@ -7,6 +7,9 @@ import type { AdminBoardInviteLink } from '../types'
 
 // #439 — Admin → Board Invites: every board's invites with a status filter,
 // pagination and inline revoke.
+
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 
 vi.mock('../api/auth', () => ({
   getAdminBoardInviteLinks: vi.fn(),
@@ -330,3 +333,42 @@ describe('BoardInvitesTab — gate fixes (#439)', () => {
   })
 })
 
+describe('BoardInvitesTab phone layout (#3072)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    phone.on = true
+  })
+  afterEach(() => { phone.on = false })
+
+  it('stacks each invite in its own item, with Revoke only on a pending one', async () => {
+    mockList.mockResolvedValue(page([
+      row(),
+      row({ id: 2, status: 'used', delivery: 'email', created_by_username: null, prefix: 'vbnb_cd2' }),
+    ]))
+    render(<BoardInvitesTab />)
+    const [first, second] = await screen.findAllByTestId('board-invite-card')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(first).toHaveTextContent('Launch Plan')
+    expect(first).toHaveTextContent('Created by alice')
+    expect(within(first).getByRole('button', { name: 'Revoke invite vbnb_ab1 for Launch Plan' })).toBeInTheDocument()
+    expect(second).toHaveTextContent('Email')
+    expect(second).toHaveTextContent('Account removed')
+    expect(within(second).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('confirms under the item: Cancel returns focus to Revoke, confirm revokes', async () => {
+    const user = userEvent.setup()
+    mockList.mockResolvedValue(page([row()]))
+    mockRevoke.mockResolvedValue(undefined)
+    render(<BoardInvitesTab />)
+    const card = await screen.findByTestId('board-invite-card')
+    const name = 'Revoke invite vbnb_ab1 for Launch Plan'
+    await user.click(within(card).getByRole('button', { name }))
+    await user.click(within(card).getByRole('button', { name: 'Cancel' }))
+    expect(within(card).getByRole('button', { name })).toHaveFocus()
+    await user.click(within(card).getByRole('button', { name }))
+    await user.click(within(card).getByRole('button', { name: 'Revoke invite' }))
+    expect(mockRevoke).toHaveBeenCalledWith(1)
+    expect(await screen.findByText('No pending board invites.')).toBeInTheDocument()
+  })
+})

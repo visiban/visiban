@@ -2,9 +2,9 @@
 
 <a id="card-descriptions"></a>
 
-Click a card's description to edit it, using the toolbar or typed markdown. Click outside to save.
+Click a card's description to edit it, using the toolbar or typed markdown. Select **Save** to keep your changes.
 
-**Why it matters:** There is no Save button. Changes are sent to the server on blur.
+**Why it matters:** Nothing is sent to the server until you select **Save**, and **Escape** asks before it discards a changed draft.
 
 **How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins can edit any card; members can edit cards they created (moderators any card). Viewers and collaborators can only read.
 
@@ -14,7 +14,9 @@ Click anywhere on the description area. A toolbar appears and the cursor lands a
 
 - **Empty description:** view mode shows the placeholder "Add a description…". Click it to start writing.
 - **Pencil icon (✎):** appears at the top right on hover. Clicking it also enters edit mode.
-- **Save:** click anywhere outside the description. The editor closes and shows the formatted result immediately.
+- **Save:** select **Save**. The editor closes and shows the formatted result immediately.
+- **Cancel:** select **Cancel** to discard your changes and restore the saved text. It does not ask.
+- **Escape:** with no changes, Escape leaves edit mode. With unsaved changes it asks **Discard unsaved changes?** **Discard** restores the saved text; **Cancel**, or Escape again, keeps you editing.
 
 !!! tip
     Drag the description area's bottom edge to resize it vertically. This helps with long descriptions that would otherwise scroll inside the editor.
