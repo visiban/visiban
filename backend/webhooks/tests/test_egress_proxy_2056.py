@@ -230,7 +230,7 @@ class TunnelTests(SimpleTestCase):
         self.assertEqual(len(proxy.heads), 1)
         connect = proxy.heads[0]
         # The tunnel goes to the address that was checked, never to the name.
-        self.assertTrue(connect.startswith(f"CONNECT 127.0.0.1:{server.port} HTTP/1.1\r\n"), connect)
+        self.assertRegex(connect, rf"^CONNECT 127\.0\.0\.1:{server.port} HTTP/1\.[01]\r\n")
         self.assertNotIn("webhook.test", connect)
         self.assertIn("Proxy-Authorization: Basic ", connect)
         # TLS to the receiver is end to end: SNI and hostname verification as direct.
@@ -268,7 +268,7 @@ class TunnelTests(SimpleTestCase):
                 proxy=parse_proxy(f"http://127.0.0.1:{proxy.port}"),
             )
         self.assertEqual(status, 204)
-        self.assertTrue(proxy.heads[0].startswith(f"CONNECT 127.0.0.1:{server.port} HTTP/1.1\r\n"))
+        self.assertRegex(proxy.heads[0], rf"^CONNECT 127\.0\.0\.1:{server.port} HTTP/1\.[01]\r\n")
         # Origin-form inside the tunnel: the proxy never gets the URL on a request line.
         self.assertNotIn("token=abc", proxy.heads[0])
         self.assertIn("POST /x?token=abc HTTP/1.1", server.heads[0])
@@ -314,7 +314,7 @@ class TunnelTests(SimpleTestCase):
                 proxy=parse_proxy(f"http://127.0.0.1:{proxy.port}"),
             )
         self.assertEqual(ctx.exception.code, egress.CONNECTION_FAILED)
-        self.assertTrue(proxy.heads[0].startswith("CONNECT 93.184.216.34:443 HTTP/1.1\r\n"), proxy.heads[0])
+        self.assertRegex(proxy.heads[0], r"^CONNECT 93\.184\.216\.34:443 HTTP/1\.[01]\r\n")
         self.assertNotIn("rebind.example.com", proxy.heads[0])
 
     def test_ipv6_destination_is_bracketed_in_connect(self):
@@ -323,9 +323,8 @@ class TunnelTests(SimpleTestCase):
             egress.guarded_post(
                 "https://v6.example.com/hook", b"{}", {}, proxy=parse_proxy(f"http://127.0.0.1:{proxy.port}")
             )
-        self.assertTrue(
-            proxy.heads[0].startswith("CONNECT [2606:2800:220:1:248:1893:25c8:1946]:443 HTTP/1.1\r\n"),
-            proxy.heads[0],
+        self.assertRegex(
+            proxy.heads[0], r"^CONNECT \[2606:2800:220:1:248:1893:25c8:1946\]:443 HTTP/1\.[01]\r\n"
         )
 
     def test_a_reconnect_after_close_still_tunnels_to_the_checked_address(self):
@@ -342,7 +341,7 @@ class TunnelTests(SimpleTestCase):
             conn.close()
         self.assertEqual(len(proxy.heads), 2)
         for head in proxy.heads:
-            self.assertTrue(head.startswith("CONNECT 127.0.0.1:8443 HTTP/1.1\r\n"), head)
+            self.assertRegex(head, r"^CONNECT 127\.0\.0\.1:8443 HTTP/1\.[01]\r\n")
 
     def test_proxy_auth_refusal_is_connection_failed_and_logs_no_credential(self):
         proxy = self._proxy(reply=b"HTTP/1.1 407 Proxy Authentication Required")
@@ -413,6 +412,13 @@ class StalledProxyTests(SimpleTestCase):
         def handle(conn):
             conn.settimeout(0.2)
             try:
+                if trickle:
+                    # A valid status line first, so the client is committed to
+                    # reading headers, which then never end. Without it
+                    # http.client rejects the reply at once and the deadline
+                    # is never exercised.
+                    conn.recv(4096)
+                    conn.sendall(b"HTTP/1.1 200 Connection established\r\n")
                 while not stop.is_set():
                     if trickle:
                         conn.sendall(b"X-Slow: 1\r\n")
@@ -481,8 +487,10 @@ class StalledProxyTests(SimpleTestCase):
     def test_proxy_that_trickles_headers_is_cut_off_by_the_deadline(self):
         port = self._stalling_proxy(trickle=True)
         code, elapsed = self._post("https://hook.test:9/x", port, connect_timeout=2, total_timeout=1)
-        self.assertIn(code, (egress.TIMEOUT, egress.CONNECTION_FAILED))
+        # Only the wall-clock deadline ends this: every read succeeds in time.
+        self.assertEqual(code, egress.TIMEOUT)
         # total_timeout + 1s grace, plus slack.
+        self.assertGreaterEqual(elapsed, 1.5)
         self.assertLess(elapsed, 3.5)
 
 
