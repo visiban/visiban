@@ -46,7 +46,7 @@ export function inProgressCount(
  * it counts where cards are now, so a card that reached the point and moved back to an earlier column is
  * not in it. Shown with the sentence above in the popover and the phone sheet (one source).
  */
-export const IN_PROGRESS_POSITIONAL_NOTE = "This counts where cards are now. A card moved back before it is not included.";
+export const IN_PROGRESS_POSITIONAL_NOTE = "This counts where cards are now. A card that was moved back to an earlier column is not counted.";
 
 /**
  * The "{N} cards are in progress past it." line of the commitment popover (#2931). Zero reads "No cards", one is singular,

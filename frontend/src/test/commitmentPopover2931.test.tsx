@@ -45,7 +45,7 @@ beforeEach(() => { vi.clearAllMocks() })
 
 describe('IN_PROGRESS_POSITIONAL_NOTE (#2985)', () => {
   it('says the count is where cards are now, so a card moved back is not included', () => {
-    expect(IN_PROGRESS_POSITIONAL_NOTE).toBe('This counts where cards are now. A card moved back before it is not included.')
+    expect(IN_PROGRESS_POSITIONAL_NOTE).toBe('This counts where cards are now. A card that was moved back to an earlier column is not counted.')
   })
 })
 
