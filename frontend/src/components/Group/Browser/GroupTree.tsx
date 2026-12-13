@@ -64,7 +64,7 @@ export function GroupTreeHeader() {
  * `rowActions` is the slot later issues fill (add affordance, grip).
  */
 export default function GroupTree({
-  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowActions, rowAfter, createdIds, filtering = false,
+  rows, selectedId, onSelect, onToggle, onOpen, onStar, label, rowLead, rowActions, rowAfter, createdIds, filtering = false,
 }: {
   rows: VisibleRow[];
   selectedId: number | null;
@@ -73,6 +73,8 @@ export default function GroupTree({
   onOpen: (id: number) => void;
   onStar: (group: Group) => void;
   label: string;
+  /** Rendered first in the row, before the indent (Organize mode's grip, #3031). */
+  rowLead?: (row: VisibleRow) => ReactNode;
   rowActions?: (row: VisibleRow) => ReactNode;
   /** An inline row rendered right after a row (the add-subgroup input, #3030); outside the treeitem so it keeps its own keys. */
   rowAfter?: (row: VisibleRow) => ReactNode;
@@ -176,6 +178,7 @@ export default function GroupTree({
             } ${row.context ? "opacity-75" : ""}`}
           >
             <div className="flex-1 min-w-0 flex items-center gap-1 py-1.5">
+              {rowLead?.(row)}
               {Array.from({ length: depth }, (_, i) => (
                 <span key={i} aria-hidden="true" className="self-stretch w-5 shrink-0 flex justify-center -my-1.5">
                   <span className="w-px bg-line" />

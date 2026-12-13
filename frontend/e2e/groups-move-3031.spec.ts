@@ -23,7 +23,9 @@ const platform = grp('Platform', eng.id)
 const infra = grp('Infrastructure', platform.id)
 const backend = grp('Backend', eng.id)
 const north = grp('Northwind Partners', null, { navigation_only: true, can_place_boards: false, current_user_role: null, member_preview: [] })
-const GROUPS = [acme, eng, platform, infra, backend, north]
+const ops = grp('Operations', null)
+const runbooks = grp('Runbooks', ops.id)
+const GROUPS = [acme, eng, platform, infra, backend, north, ops, runbooks]
 for (const g of GROUPS) {
   g.subgroup_count = GROUPS.filter((c) => c.parent === g.id).length
   g.parent_name = GROUPS.find((p) => p.id === g.parent)?.name ?? null
@@ -134,4 +136,80 @@ test('phone: Move… opens the picker as a bottom sheet with 44 px controls', as
   const review = sheet.getByRole('button', { name: 'Review move' })
   expect((await review.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await page.screenshot({ path: 'test-results/3031-shots/06-phone-sheet-light.png' })
+})
+
+// Organize mode (#3031 AC1-3, 2b, artboard 3): hold the grip 250 ms, drop on a row or the Top level zone.
+async function center(locator: import('@playwright/test').Locator) {
+  const b = (await locator.boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+async function lift(page: import('@playwright/test').Page, name: string) {
+  await page.getByRole('button', { name: 'Organize' }).click()
+  const grip = page.locator(`[aria-label="Move ${name} (hold to drag)"]`)
+  const g = await center(grip)
+  await page.mouse.move(g.x, g.y)
+  await page.mouse.down()
+  await page.waitForTimeout(350)
+  await page.mouse.move(g.x + 10, g.y + 10, { steps: 4 })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`organize: hold, drag over targets with reasons, drop opens the confirmation (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/groups')
+    const tree = page.getByRole('tree', { name: 'Groups' })
+    await lift(page, 'Infrastructure')
+    await expect(page.getByTestId('top-level-drop')).toBeVisible()
+    await expect(tree.getByRole('treeitem', { name: /^Platform/ })).toContainText('Already its parent')
+    await expect(tree.getByRole('treeitem', { name: /^Northwind/ })).toContainText('Not an admin here')
+    const target = await center(tree.getByRole('treeitem', { name: /^Backend/ }))
+    await page.mouse.move(target.x, target.y, { steps: 8 })
+    await expect(tree.getByRole('treeitem', { name: /^Backend/ })).toContainText('Drop to move here')
+    await page.screenshot({ path: `test-results/3031-shots/03-organize-drag-${theme}.png` })
+    await page.mouse.up()
+    const confirm = page.getByRole('dialog', { name: 'Move Infrastructure?' })
+    await expect(confirm.getByTestId('move-after-path')).toHaveText('Acme Corp › Engineering › Backend › Infrastructure')
+    expect(moveBodies).toEqual([])
+  })
+}
+
+test('organize: a click on the grip does not lift; Esc cancels a drag; the grip says Hold to move', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/groups')
+  await page.getByRole('button', { name: 'Organize' }).click()
+  const grip = page.locator('[aria-label="Move Infrastructure (hold to drag)"]')
+  await grip.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Hold to move')
+  await grip.click()
+  await expect(page.getByTestId('top-level-drop')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done organizing' }).click()
+  await lift(page, 'Infrastructure')
+  await expect(page.getByTestId('top-level-drop')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('top-level-drop')).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('organize: a collapsed group opens after a 600 ms hover; the Top level zone accepts a drop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/groups')
+  const tree = page.getByRole('tree', { name: 'Groups' })
+  const opsRow = tree.getByRole('treeitem', { name: /^Operations/ })
+  if ((await opsRow.getAttribute('aria-expanded')) === 'true') {
+    await opsRow.click()
+    await page.keyboard.press('ArrowLeft')
+  }
+  await expect(opsRow).toHaveAttribute('aria-expanded', 'false')
+  await lift(page, 'Infrastructure')
+  const o = await center(opsRow)
+  await page.mouse.move(o.x, o.y, { steps: 8 })
+  await expect(opsRow).toHaveAttribute('aria-expanded', 'true', { timeout: 2000 })
+  await expect(tree.getByRole('treeitem', { name: /^Runbooks/ })).toBeVisible()
+  const top = await center(page.getByTestId('top-level-drop'))
+  await page.mouse.move(top.x, top.y, { steps: 8 })
+  await expect(page.getByTestId('top-level-drop')).toContainText('Drop to move here')
+  await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: 'Move Infrastructure?' })).toBeVisible()
 })

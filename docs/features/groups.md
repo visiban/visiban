@@ -138,7 +138,7 @@ The numbers are a preview. **Move group** checks everything again at the moment 
 
 After the move, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores.
 
-**Yes, but:** drag and drop in an Organize mode is not available yet; use **Move…**.
+**Organize mode.** On a wide screen, people who can move at least one group see **Organize** next to the filters. It adds a grip to each group you can move. Hold the grip for 250 ms to lift the group (a plain click does nothing, and the grip's tooltip says "Hold to move"), then drag it onto its new parent. While you drag, groups you can't drop on say why, the row under the pointer reads "Drop to move here", a collapsed group opens after you hover over it for 600 ms, and a dashed **Top level** zone appears above the tree. Esc cancels. Dropping opens the same confirmation as **Move…**, so nothing moves until you choose **Move group**. Choose **Done organizing** to hide the grips. On a phone, use **Move…** in the group's detail screen, which opens the picker as a bottom sheet.
 
 ## Subgroups
 
