@@ -365,7 +365,7 @@ describe('FlowMetricsDashboard states', () => {
     expect(range.className).not.toContain('border-primary-soft')
     await userEvent.click(range)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    await waitFor(() => expect(cycleMock).toHaveBeenLastCalledWith(9, { days: 30, swimlaneId: null, labelId: null }))
+    await waitFor(() => expect(cycleMock).toHaveBeenLastCalledWith(9, { days: 30, swimlaneId: null, labelId: null, parentId: null }))
     await screen.findByTestId('flow-cycle-time')
     await userEvent.click(screen.getByRole('button', { name: /, Label$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Urgent' }))
@@ -1012,7 +1012,7 @@ describe('the bottleneck panel (#2261)', () => {
     await waitFor(() => expect(seeButton).toHaveFocus())
     await userEvent.click(panel.getByRole('button', { name: 'Open on board' }))
     // #3103: the board opens on the slice being read; here no swimlane or label is filtered.
-    expect(onGoToBoard).toHaveBeenCalledWith({ swimlaneId: null, labelId: null })
+    expect(onGoToBoard).toHaveBeenCalledWith({ swimlaneId: null, labelId: null, parentId: null })
   })
 
   it('says "Too early to say" when no column is named and the 85th percentile is withheld', async () => {
@@ -1203,7 +1203,7 @@ describe('period labels during a refetch (#2261)', () => {
     blockedMock.mockReturnValue(new Promise<FlowBlocked>((resolve) => { release = resolve }))
     await userEvent.click(screen.getByRole('button', { name: /, Date range$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    await waitFor(() => expect(blockedMock).toHaveBeenLastCalledWith(9, { days: 30, swimlaneId: null, labelId: null }))
+    await waitFor(() => expect(blockedMock).toHaveBeenLastCalledWith(9, { days: 30, swimlaneId: null, labelId: null, parentId: null }))
     expect(screen.getByText('Block reasons over the last 90 days, longest first.')).toBeInTheDocument()
     expect(screen.queryByText('Block reasons over the last 30 days, longest first.')).not.toBeInTheDocument()
     release(even)
