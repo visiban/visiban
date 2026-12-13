@@ -70,6 +70,14 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
   // "site_admin" role (can_access_all_content) does not pass it, so it gets no dead link.
   const canSettings = user.is_site_admin || group.current_user_role === "admin";
 
+  // The group's access line for admins (#3034): custom when someone holds a direct role that
+  // raises them above what they inherit; otherwise it inherits; a root has nothing to say.
+  const customCount = group.custom_direct_count ?? 0;
+  const parent = path.length > 0 ? path[path.length - 1] : null;
+  const accessSummary = customCount > 0
+    ? { variant: "direct" as const, label: `Custom access · ${customCount} direct` }
+    : parent ? { variant: "inherited" as const, label: `Inherits access from ${parent.name}` } : null;
+
   return (
     <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
       <div className="flex flex-col gap-1">
@@ -114,6 +122,11 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
               {badge && <AccessBadge variant={badge.variant} label="Admin" />}
               <span>{line}{line ? " · " : ""}Level {level} of 6</span>
+            </div>
+          )}
+          {canSettings && accessSummary && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary" data-testid="panel-access-summary">
+              <AccessBadge variant={accessSummary.variant} label={accessSummary.label} />
             </div>
           )}
           <div className="flex flex-wrap gap-2">

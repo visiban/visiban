@@ -276,7 +276,7 @@ Change a member's role. Requires group admin. Cannot modify the membership of a 
 
 Valid roles: `admin`, `member`, `collaborator`, `viewer`
 
-**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }`. Unlike the rows of `GET .../members/`, it carries no `is_inherited`, `inherited_from`, `inherited_from_group` or `inherited_role`.
+**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the role the person would hold from their nearest ancestor membership, or `null`). It is the same payload as the `member.updated` frame.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A non-numeric `{user_id}` in the path is `404`, as before.
 

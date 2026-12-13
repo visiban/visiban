@@ -1,6 +1,5 @@
-import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import GroupDetail from '../pages/GroupDetail'
@@ -28,7 +27,7 @@ vi.mock('../hooks/useGroupSocket', () => ({
   useGroupSocket: () => ({ connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }),
 }))
 vi.mock('../api/groups', () => ({
-  getGroup: vi.fn(), getGroupMembers: vi.fn(), getSubgroups: vi.fn(), getGroupBoards: vi.fn(),
+  getGroup: vi.fn(), getGroupMembers: vi.fn(), getGroupMembersPaged: vi.fn(), getSubgroups: vi.fn(), getGroupBoards: vi.fn(),
   getGroupDescendantBoardsPaged: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),
   createGroupBoard: vi.fn(), removeGroupMember: vi.fn(), updateGroupMemberRole: vi.fn(), updateGroup: vi.fn(),
   setGroupHealthStatus: vi.fn(), getGroupHealthHistory: vi.fn(), deleteGroup: vi.fn(),
@@ -45,11 +44,12 @@ vi.mock('../api/auth', () => ({
   getSiteConfig: vi.fn().mockResolvedValue({ registration_open: true, registration_mode: 'open', demo_mode: false, demo_login: null, invite_email_available: false }),
 }))
 
-import { getGroup, getGroupMembers, getSubgroups, getGroupBoards, createGroupBoard, deleteGroup, updateGroup, transferGroupOwnership, updateGroupMemberRole } from '../api/groups'
+import { getGroup, getGroupMembers, getGroupMembersPaged, getSubgroups, getGroupBoards, createGroupBoard, deleteGroup, updateGroup, transferGroupOwnership, updateGroupMemberRole } from '../api/groups'
 import { deleteBoard } from '../api/boards'
 
 const mockGetGroup = getGroup as ReturnType<typeof vi.fn>
 const mockGetGroupMembers = getGroupMembers as ReturnType<typeof vi.fn>
+const mockGetPaged = getGroupMembersPaged as ReturnType<typeof vi.fn>
 const mockGetSubgroups = getSubgroups as ReturnType<typeof vi.fn>
 const mockGetGroupBoards = getGroupBoards as ReturnType<typeof vi.fn>
 const mockCreateGroupBoard = createGroupBoard as ReturnType<typeof vi.fn>
@@ -89,6 +89,8 @@ const board = (over: Partial<Board> = {}) => ({
 function setup(group: Partial<Group>, user: User, opts: { boards?: Board[]; subgroups?: Group[]; members?: GroupMembership[] } = {}) {
   mockGetGroup.mockResolvedValue({ ...baseGroup, ...group })
   mockGetGroupMembers.mockResolvedValue(opts.members ?? allMembers)
+  const rows = opts.members ?? allMembers
+  mockGetPaged.mockResolvedValue({ count: rows.length, offset: 0, page_size: 50, results: rows })
   mockGetSubgroups.mockResolvedValue(opts.subgroups ?? [])
   mockGetGroupBoards.mockResolvedValue(opts.boards ?? [board()])
   return user
@@ -128,6 +130,8 @@ describe('GroupDetail Access tab wiring (#3034)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Change role for Mia' }))
     const callsBefore = mockGetGroupMembers.mock.calls.length
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role for Mia' }), 'viewer')
+    expect(mockUpdateRole).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Save role for Mia' }))
     await waitFor(() => expect(mockUpdateRole).toHaveBeenCalledWith(1, 2, 'viewer'))
     await waitFor(() => expect(mockGetGroupMembers.mock.calls.length).toBeGreaterThan(callsBefore))
   })
@@ -139,6 +143,7 @@ describe('GroupDetail Access tab wiring (#3034)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Change role for Mia' }))
     const callsBefore = mockGetGroupMembers.mock.calls.length
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role for Mia' }), 'viewer')
+    await userEvent.click(screen.getByRole('button', { name: 'Save role for Mia' }))
     expect(await screen.findByText('A direct role here cannot be lower than admin.')).toBeInTheDocument()
     expect(mockGetGroupMembers.mock.calls.length).toBe(callsBefore)
   })
@@ -156,5 +161,25 @@ describe('GroupDetail Access tab wiring (#3034)', () => {
     renderPage(admin, '/groups/1?tab=access')
     await waitFor(() => expect(mockGetGroup).toHaveBeenCalled())
     expect(screen.queryByTestId('group-access-tab')).toBeNull()
+  })
+
+  it('reads the people from the paged endpoint and shows the server total', async () => {
+    setup({}, admin)
+    mockGetPaged.mockResolvedValue({ count: 120, offset: 0, page_size: 50, results: allMembers })
+    renderPage(admin, '/groups/1?tab=access')
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeInTheDocument()
+    expect(mockGetPaged).toHaveBeenCalledWith(1, 0, 50)
+    expect(screen.getByText('Showing 4 of 120')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => expect(mockGetPaged).toHaveBeenCalledWith(1, 4, 50))
+  })
+
+  it('the tab strip renders on Settings too, linking back to Access and Overview', async () => {
+    setup({}, admin)
+    renderPage(admin, '/groups/1?tab=settings')
+    const nav = await screen.findByRole('navigation', { name: 'Group sections' })
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(within(nav).getByRole('link', { name: 'Access' }))
+    expect(await screen.findByTestId('group-access-tab')).toBeInTheDocument()
   })
 })

@@ -2441,8 +2441,8 @@ export interface GroupMembership {
   inherited_from: string | null;
   /**
    * #3034: the ancestor group an inherited row comes from (same group as
-   * `inherited_from`, with its id); null on a direct row. Absent on the
-   * role-change response and `member.added` rows.
+   * `inherited_from`, with its id); null on a direct row. Present on every
+   * members list row, the role-change response and the member.* frames.
    */
   inherited_from_group?: { id: number; name: string } | null;
   /**

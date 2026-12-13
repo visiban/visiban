@@ -1424,13 +1424,19 @@ class GroupViewSet(viewsets.ModelViewSet):
             group_id = group.pk
 
             def _broadcast_membership_updated(gid=group_id, data=membership_data, uid=target_user.pk):
-                from .broadcast import broadcast_group_event, broadcast_member_inherited_rows
+                from .broadcast import (
+                    broadcast_group_event,
+                    broadcast_member_descendant_direct_rows,
+                    broadcast_member_inherited_rows,
+                )
                 # member.* mirrors the board channel's member.added/updated/removed
                 # naming so a single frontend socket layer handles both channels.
                 broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_UPDATED, data)
                 # Subgroups that list the user inherited from this group now
                 # show the new role (#2235).
                 broadcast_member_inherited_rows(gid, uid)
+                # The user's direct rows below carry inherited_role (#3034).
+                broadcast_member_descendant_direct_rows(gid, uid)
 
             transaction.on_commit(_broadcast_membership_updated)
         return Response(membership_data)

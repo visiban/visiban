@@ -1291,9 +1291,17 @@ can let one demotion through; that outcome is the same one a move may leave and
 is tolerated for the same reason.
 
 Coverage: `groups/tests/test_group_access_roles_3034.py`, including
-`MembershipCreatorScanTests`, which fails when a new function creates a
-`GroupMembership` with a role without being listed, and checks that the listed
-non-admin writers call the shared check.
+`MembershipCreatorScanTests`. Its AST scan walks every non-test, non-migration
+backend module that mentions a membership and fails on a function not listed in
+`KNOWN_MEMBERSHIP_CREATORS` that does any of these, by name: `create`,
+`get_or_create`, `update_or_create` or `bulk_create` on `GroupMembership` or a
+`memberships` related manager (not a board's); constructs `GroupMembership(...)`
+with a role; calls `.update(role=...)` on such a queryset; or assigns
+`<...membership...>.role =` in a module that handles `GroupMembership`. It checks
+that the listed non-admin writers call the shared check. It is a name-based
+guess: a role written through a variable not named like a membership, or by raw
+SQL, is not seen, and Django admin writes are covered by the admin's own tests,
+not this scan.
 
 ## How to add a rule
 

@@ -428,3 +428,50 @@ def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None
             **member_row_source_fields(source=(source_id, source_name), inherited_role=None),
         }
         broadcast_group_event(gid, EVT_MEMBER_UPDATED, row, actor_id=actor_id)
+
+
+def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, actor_id: int | None = None) -> None:
+    """Refresh the user's DIRECT rows in the subtree below ``group_id`` after a role change (#3034).
+
+    A direct row carries ``inherited_role``, the role the user holds on the
+    nearest ancestor, so re-roling ``group_id`` makes the user's direct rows
+    in its descendants stale ("raised here from X" would show the old X) on
+    any open Access tab. Each such row is re-sent as ``member.updated``
+    built by ``direct_member_frame``, the same builder as the REST row. Call
+    post-commit. Bounded like ``broadcast_member_inherited_rows`` (depth cap,
+    ``INHERITED_ROW_FANOUT_MAX`` frames) and best-effort.
+
+    Not refreshed here: the descendants' ``custom_direct_count`` (a group's
+    count of raising rows can change with the same role change). Pages pick
+    it up on their next group read.
+    """
+    from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
+    from .serializers import direct_member_frame
+
+    try:
+        seen = {group_id}
+        frontier = [group_id]
+        for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
+            level = [
+                gid for gid in Group.objects.filter(parent_id__in=frontier).values_list("id", flat=True)
+                if gid not in seen
+            ]
+            if not level:
+                break
+            seen.update(level)
+            frontier = level
+        seen.discard(group_id)
+        if not seen:
+            return
+        memberships = list(
+            GroupMembership.objects.filter(user_id=user_id, group_id__in=seen)
+            .select_related("user", "group").order_by("group_id")[:INHERITED_ROW_FANOUT_MAX]
+        )
+        frames = [(m.group_id, direct_member_frame(m)) for m in memberships]
+    except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
+        logger.warning(
+            "group member direct-row fan-out dropped: group_id=%s error=%s", group_id, type(exc).__name__,
+        )
+        return
+    for gid, frame in frames:
+        broadcast_group_event(gid, EVT_MEMBER_UPDATED, frame, actor_id=actor_id)

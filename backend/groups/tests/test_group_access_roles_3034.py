@@ -345,8 +345,43 @@ class CustomDirectCountTests(_Tree):
         self.assertEqual(self._counts()[self.root.pk], 0)
 
 
+class DescendantDirectRowBroadcastTests(_Tree):
+    """A role change refreshes the user's direct rows below the group, deferred on commit (#3034)."""
+
+    def test_role_change_sends_member_updated_for_descendant_direct_rows(self):
+        GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.MEMBER)
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.ADMIN)
+        with mock.patch("groups.broadcast.broadcast_group_event") as sent:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                response = self.client.patch(
+                    f"/api/v1/groups/{self.root.pk}/members/{self.alice.pk}/", {"role": Role.VIEWER}, format="json",
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(sent.call_count, 0, "nothing is sent before commit")
+            for callback in callbacks:
+                callback()
+        frames = {c.args[0]: c.args[2] for c in sent.call_args_list if c.args[1] == "member.updated"}
+        # Own channel, then the descendants' direct rows (eng, team); both are frames
+        # built by direct_member_frame, so they carry the source keys.
+        self.assertIn(self.eng.pk, frames)
+        self.assertIn(self.team.pk, frames)
+        team_frame = frames[self.team.pk]
+        self.assertFalse(team_frame["is_inherited"])
+        self.assertEqual(team_frame["role"], Role.ADMIN)
+        # The nearest ancestor holding a row is Engineering's (member), unchanged by the root's change.
+        self.assertEqual(team_frame["inherited_role"], Role.MEMBER)
+        self.assertEqual(frames[self.eng.pk]["inherited_role"], Role.VIEWER)
+
+    def test_group_without_subgroups_sends_no_descendant_frames(self):
+        GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
+        with mock.patch("groups.broadcast.broadcast_group_event") as sent:
+            group_broadcast.broadcast_member_descendant_direct_rows(self.team.pk, self.alice.pk)
+        self.assertEqual(sent.call_count, 0)
+
+
 BACKEND = Path(__file__).resolve().parents[2]
-_CREATE_METHODS = {"create", "get_or_create", "update_or_create"}
+_CREATE_METHODS = {"create", "get_or_create", "update_or_create"}  # bulk_create is handled apart
 # Every function that creates a GroupMembership with a role. Each either writes
 # admin (never below an inherited admin) or calls
 # ``refuse_role_below_inherited_admin`` first (Rule 25).
@@ -356,12 +391,51 @@ KNOWN_MEMBERSHIP_CREATORS = {
     "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
     "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
     "boards/management/commands/seed_demo_data.py:_create_demo_group": "demo data on a fresh tree",
+    "groups/services.py:set_member_role": "the one role writer (`.role =`): calls refuse_role_below_inherited_admin",
     "factories.py:_add_owner_membership": "test factory: the owner's admin row",
 }
 CHECKED = {
+    "groups/services.py:set_member_role",
     "groups/views.py:post",
     "groups/invite_registration.py:_grant_membership",
 }
+
+
+def _writes_role(node, imports_group_membership):
+    """Whether one AST node writes a group membership's role (best effort, by name).
+
+    Covers: ``GroupMembership.objects.create / get_or_create / update_or_create /
+    bulk_create``, a ``GroupMembership(...)`` constructed with a role,
+    related-manager writes (``group.memberships.create(...)``), a queryset
+    ``.update(role=...)`` on a membership queryset, and ``<x>membership<y>.role = ...``
+    assignment (followed by a save somewhere). It cannot see a role written
+    through a variable that is not named like a membership.
+    """
+    if isinstance(node, ast.Call):
+        text = ast.unparse(node)
+        keys = {k.arg for k in node.keywords}
+        if isinstance(node.func, ast.Name) and node.func.id == "GroupMembership":
+            return "role" in keys
+        if isinstance(node.func, ast.Attribute):
+            receiver = ast.unparse(node.func.value)
+            # ``board.memberships`` is the board's own related manager, not a group role writer.
+            on_memberships = "GroupMembership" in receiver or (
+                imports_group_membership and "memberships" in receiver.lower() and "board" not in receiver.lower()
+            )
+            if node.func.attr in _CREATE_METHODS and on_memberships:
+                return "role" in keys or "'role'" in text
+            if node.func.attr == "bulk_create" and on_memberships:
+                return True
+            if node.func.attr == "update" and "role" in keys and on_memberships:
+                return True
+    if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        # A name-based guess, so only in a module that handles GroupMembership at all.
+        return imports_group_membership and any(
+            isinstance(t, ast.Attribute) and t.attr == "role" and "membership" in ast.unparse(t.value).lower()
+            for t in targets
+        )
+    return False
 
 
 def _membership_creators():
@@ -371,22 +445,16 @@ def _membership_creators():
         if "/tests/" in f"/{rel}" or "/migrations/" in rel or rel.startswith(("venv", ".venv")):
             continue
         text = path.read_text(encoding="utf-8")
-        if "GroupMembership" not in text:
+        if "embership" not in text:
             continue
+        has_group_membership = "GroupMembership" in text
         tree = ast.parse(text)
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             src = ast.get_source_segment(text, fn) or ""
-            for node in ast.walk(fn):
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr in _CREATE_METHODS
-                    and "GroupMembership" in ast.unparse(node.func.value)
-                    and ("role" in {k.arg for k in node.keywords} or "'role'" in ast.unparse(node))
-                ):
-                    found[f"{rel}:{fn.name}"] = src
+            if any(_writes_role(node, has_group_membership) for node in ast.walk(fn)):
+                found[f"{rel}:{fn.name}"] = src
     return found
 
 

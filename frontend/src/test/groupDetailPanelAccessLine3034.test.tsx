@@ -1,0 +1,48 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { Group, User } from '../types'
+
+vi.mock('../api/groups', () => ({ getGroupBoards: vi.fn().mockResolvedValue([]) }))
+import GroupDetailPanel from '../components/Group/Browser/GroupDetailPanel'
+
+const grp = (over: Partial<Group>) => ({
+  id: 2, name: 'Platform', description: '', is_starred: false, navigation_only: false, can_place_boards: false,
+  member_count: 3, board_count: 0, subgroup_count: 0, parent: 1, current_user_role: 'admin', current_user_role_source: null,
+  custom_direct_count: 0, effective_health_status: null, health_status_source: null, health_status_changed_at: null,
+  ...over,
+}) as unknown as Group
+const parent = grp({ id: 1, name: 'Engineering', parent: null })
+
+function renderPanel(group: Group, path: Group[], isSiteAdmin = false) {
+  return render(
+    <MemoryRouter>
+      <GroupDetailPanel user={{ id: 7, is_site_admin: isSiteAdmin } as unknown as User} group={group} path={path} subgroups={[]}
+        onStar={() => {}} onSelect={() => {}} />
+    </MemoryRouter>,
+  )
+}
+
+describe('GroupDetailPanel access line (#3034)', () => {
+  it('says Custom access with the direct count when the group has raising direct roles', () => {
+    renderPanel(grp({ custom_direct_count: 2 }), [parent])
+    const chip = screen.getByText('Custom access · 2 direct')
+    expect(chip.closest('[data-access]')).toHaveAttribute('data-access', 'direct')
+  })
+
+  it('says Inherits access from the parent when the count is 0', () => {
+    renderPanel(grp({}), [parent])
+    const chip = screen.getByText('Inherits access from Engineering')
+    expect(chip.closest('[data-access]')).toHaveAttribute('data-access', 'inherited')
+  })
+
+  it('says nothing on a root group', () => {
+    renderPanel(grp({ id: 1, name: 'Engineering', parent: null }), [])
+    expect(screen.queryByTestId('panel-access-summary')).toBeNull()
+  })
+
+  it('shows nothing to someone who does not administer the group', () => {
+    renderPanel(grp({ current_user_role: 'member', custom_direct_count: 2 }), [parent])
+    expect(screen.queryByTestId('panel-access-summary')).toBeNull()
+  })
+})

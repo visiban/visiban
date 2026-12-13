@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResyncedState } from "../hooks/useResyncedState";
 import { canDeleteGroup } from "../utils/canDeleteGroup";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
@@ -52,6 +52,7 @@ import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
 import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
@@ -1367,6 +1368,32 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const tabParam = searchParams.get("tab");
   const view = isAdmin && tabParam === "settings" ? "settings"
     : isAdmin && tabParam === "access" && group?.navigation_only !== true ? "access" : "overview";
+  // The Access tab reads its own paged list (#3034); a change to the page's live member list
+  // (a socket frame, a refetch) re-reads the pages already loaded.
+  const accessMembers = useAccessMembers(groupId, view === "access");
+  const reloadAccessMembers = accessMembers.reload;
+  const membersSeen = useRef(members);
+  useEffect(() => {
+    if (membersSeen.current === members) return;
+    membersSeen.current = members;
+    if (view === "access") void reloadAccessMembers();
+  }, [members, view, reloadAccessMembers]);
+  // Inherited roles reach every descendant, not only the direct subgroups.
+  const descendantCount = useMemo(() => {
+    const kids = new Map<number, number[]>();
+    for (const g of shellGroups) if (g.parent != null) kids.set(g.parent, [...(kids.get(g.parent) ?? []), g.id]);
+    let n = 0;
+    const stack = [...(kids.get(groupId) ?? [])];
+    const seen = new Set<number>();
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      n++;
+      stack.push(...(kids.get(id) ?? []));
+    }
+    return Math.max(n, subgroups.length);
+  }, [shellGroups, groupId, subgroups.length]);
   // A view switch unmounts the control that was pressed; the new view's h2 takes focus (#2478).
   const firstViewRef = useRef(true);
   useEffect(() => {
@@ -2243,19 +2270,27 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             navLabel="Group settings sections"
             sections={settingsSections}
             title={
+              <>
               <PageHeading
                 headingRef={viewHeadingRef}
                 title="Group settings"
                 description={`Manage ${group.name}'s members, invites, defaults and labels.`}
                 actions={<Button variant="quiet" onClick={() => setSearchParams({})}>Back to group</Button>}
               />
+              {!group.navigation_only && <div className="mt-4"><GroupPageTabs active="settings" /></div>}
+              </>
             }
           />
         ) : view === "access" ? (
           <OverviewLayout heading={<GroupPageTabs active="access" />}>
             <GroupAccessTab
               group={group}
-              members={members}
+              members={accessMembers.rows}
+              total={accessMembers.total}
+              loading={accessMembers.loading}
+              loadingMore={accessMembers.loadingMore}
+              onLoadMore={accessMembers.rows.length < accessMembers.total ? accessMembers.loadMore : undefined}
+              descendantCount={descendantCount}
               subgroups={subgroups}
               canAdminister={(id) => user.is_site_admin === true || shellGroups.some((g) => g.id === id && g.can_place_boards)}
               viewerIsSiteAdmin={user.is_site_admin === true}
@@ -2266,6 +2301,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   return roleChangeErrorText(err);
                 }
                 void refetchMembers();
+                void reloadAccessMembers();
                 return null;
               }}
               headingRef={viewHeadingRef}

@@ -45,6 +45,10 @@ async function mock(page: Page, viewerRole: string, theme: 'light' | 'dark') {
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(json({ count: GROUPS.length, results: GROUPS })))
   await page.route(/\/api\/v1\/groups\/11\/$/, (r) => r.fulfill(json({ ...GROUPS[2], current_user_role: viewerRole })))
   await page.route(/\/api\/v1\/groups\/11\/members\/$/, (r) => r.fulfill(json(MEMBERS(viewerRole))))
+  await page.route(/\/api\/v1\/groups\/11\/members\/paged\/(\?.*)?$/, (r) => {
+    const rows = MEMBERS(viewerRole)
+    return r.fulfill(json({ count: rows.length, offset: 0, page_size: 50, results: rows }))
+  })
   await page.route(/\/api\/v1\/groups\/11\/members\/\d+\/$/, (r) => r.fulfill(json({ detail: REFUSAL, code: 'below_inherited_admin' }, 400)))
   await page.route(/\/api\/v1\/groups\/11\/subgroups\/$/, (r) => r.fulfill(json(SUBGROUPS)))
   await page.route(/\/api\/v1\/groups\/11\/boards\/$/, (r) => r.fulfill(json([])))
@@ -68,6 +72,15 @@ test('a group admin sees the Access tab', async ({ page }) => {
   await expect(page.getByTestId('group-access-tab')).toBeVisible()
 })
 
+test('the tab strip is on every view it names, Settings included', async ({ page }) => {
+  await mock(page, 'admin', 'light')
+  await page.goto('/groups/11?tab=settings')
+  const nav = page.getByRole('navigation', { name: 'Group sections' })
+  await expect(nav.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  await nav.getByRole('link', { name: 'Access' }).click()
+  await expect(page.getByTestId('group-access-tab')).toBeVisible()
+})
+
 test('a non-admin has no Access tab', async ({ page }) => {
   await mock(page, 'member', 'light')
   await page.goto('/groups/11?tab=access')
@@ -83,7 +96,7 @@ test('inherited rows and direct raised or lowered rows read differently', async 
   const sam = table.getByRole('row', { name: /Sam Alvarez/ })
   await expect(sam).toContainText('Inherited from Engineering')
   await expect(sam.getByRole('link', { name: 'Change on Engineering' })).toBeVisible()
-  await expect(table.getByRole('row', { name: /Lee Kim/ })).toContainText('Ask an Acme Corp admin')
+  await expect(table.getByRole('row', { name: /Lee Kim/ })).toContainText('Ask an admin of Acme Corp')
   const jordan = table.getByRole('row', { name: /Jordan Tran/ })
   await expect(jordan).toContainText('Raised here from Member')
   await expect(jordan).toContainText('raises inherited role')
@@ -97,6 +110,7 @@ test('Change role shows the below-inherited-admin refusal', async ({ page }) => 
   await openAccess(page, 'light')
   await page.getByRole('button', { name: 'Change role for Jordan Tran' }).click()
   await page.getByRole('combobox', { name: 'Role for Jordan Tran' }).selectOption('viewer')
+  await page.getByRole('button', { name: 'Save role for Jordan Tran' }).click()
   await expect(page.getByTestId('group-access-tab').getByRole('alert')).toHaveText(REFUSAL)
 })
 
@@ -139,7 +153,15 @@ for (const theme of ['light', 'dark'] as const) {
       await mock(page, 'admin', theme)
       await openAccess(page, theme)
       await expect(page.getByTestId('access-people-table')).toContainText('Lee Kim')
-      await page.screenshot({ path: `${process.cwd()}/../test-results/3034-shots/08-group-access-direct-vs-inherited-${width}-${theme}.png`, fullPage: width !== 1440 })
+      const path = `${process.cwd()}/../test-results/3034-shots/08-group-access-direct-vs-inherited-${width}-${theme}.png`
+      if (width === 1440) {
+        await page.screenshot({ path })
+      } else {
+        // fullPage does not follow the scroll inside <main>: let the container grow to its content, then shoot the page.
+        const h = await page.locator('main').last().evaluate((el) => el.scrollHeight)
+        await page.setViewportSize({ width, height: Math.max(844, h + 60) })
+        await page.screenshot({ path })
+      }
     })
   }
 }

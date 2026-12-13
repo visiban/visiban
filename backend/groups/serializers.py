@@ -1219,9 +1219,10 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
     # drf-spectacular generates an accurate schema for the members endpoint.
     is_inherited = serializers.BooleanField(read_only=True, required=False)
     inherited_from = serializers.CharField(read_only=True, required=False, allow_null=True)
-    # #3034: set by the members actions and the inherited-row broadcast. Not
-    # read_only, so the schema does not promise them on the role-change and
-    # member.added rows, which are built from the membership alone.
+    # #3034: set by the members actions, the inherited-row broadcast and
+    # ``direct_member_frame`` (the role-change response and member.added /
+    # member.updated frames). Not read_only, so the schema does not promise
+    # them on a row built from the membership alone.
     inherited_from_group = GroupRoleSourceSerializer(
         required=False, allow_null=True,
         help_text="The ancestor group ({id, name}) an inherited row comes from; "
