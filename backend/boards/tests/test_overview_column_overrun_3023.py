@@ -2,7 +2,7 @@
 
 The Overview's 1 MiB size budget (#2854) is held by cutting card lists and thinning
 ``cumulative_flow.days`` (#2873). Nothing caps a board's column count, and every column costs
-roughly 0.6 KB across the sections that carry one entry per column (``columns`` of
+about 0.6 KB with short column names (more with long ones) across the sections that carry one entry per column (``columns`` of
 ``cumulative_flow``, ``dwell`` and ``blocked``, with its count on the two days kept, and
 ``wip_age.columns``), so a board with enough columns passes 1 MiB even with the days thinned to
 two. That overrun is an accepted limit (#3023, owner decision): the server never drops a column,
@@ -29,7 +29,8 @@ from boards.views.analytics import OVERVIEW_BYTE_BUDGET
 COLUMNS = 9000
 DAYS = 30
 # The range the round-2 audit found: per added column the three aggregate sections cost ~470 B
-# (cumulative flow ~145, dwell ~250, blocked ~75) and ``wip_age.columns`` ~100 B. At 2,100
+# (cumulative flow ~145, dwell ~250, blocked ~75) and ``wip_age.columns`` ~100 B: about 0.6 KB
+# per column with short column names, more with long ones. At 2,100
 # columns the aggregate sections are ~0.94 MiB, under the budget on their own, but with the
 # uncuttable ``wip_age.columns`` the response cannot fit. A check that summed only the three
 # aggregate sections went on to empty ``wip_age.samples`` and still passed 1 MiB.
@@ -185,10 +186,12 @@ class FitOverviewSectionsUnitTests(SimpleTestCase):
         self.assertTrue(sections["wip_age"]["sampled"])
         self.assertGreater(kept, 0)
         self.assertLess(kept, 200)
-        self.assertLessEqual(
-            sum(analytics._json_bytes(section) for section in sections.values()),
-            OVERVIEW_BYTE_BUDGET - analytics._OVERVIEW_BYTE_MARGIN,
-        )
+        total = sum(analytics._json_bytes(section) for section in sections.values())
+        self.assertLessEqual(total, OVERVIEW_BYTE_BUDGET - analytics._OVERVIEW_BYTE_MARGIN)
+        # The cut uses the room: each list section gets its floor added back to its share, so
+        # the total lands within about one sample row (~2 KB with its `cards` entry) per
+        # cut list of the budget, not far under it.
+        self.assertGreater(total, OVERVIEW_BYTE_BUDGET - analytics._OVERVIEW_BYTE_MARGIN - 2 * 2100)
 
     def test_when_the_uncuttable_bytes_fill_the_budget_the_lists_are_left_whole(self):
         # 900 KB of aggregate sections fit on their own; 150 KB of `wip_age.columns` beside
