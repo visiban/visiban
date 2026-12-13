@@ -19,9 +19,9 @@ Click **+ New board**. The Create Board modal offers 11 templates:
 
 Columns are the stages in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
 
-- **Add a column:** click **+ Column** in the board toolbar (after **View**) to add one at the end, or open a column header's **`⋮`** menu and choose **Add column left…** or **Add column right…** to insert one beside it. Both work from the keyboard. As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it inserts a column there. Only board admins can add columns.
+- **Add a column:** click **+ Column** in the board toolbar (after **View**) to add one at the end, or open a column header's **`⋮`** menu and choose **Insert column left** or **Insert column right** to insert one beside it. Both work from the keyboard. As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it inserts a column there. Only board admins can add columns.
 - **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
-- **Everything else:** open the header's overflow menu and choose **Edit**.
+- **Everything else:** open the header's **`⋮`** menu and choose **Column settings…**: General, Limits & aging, Entering this column, Completion and Stage.
 
 **Go deeper:** WIP limits, weight limits, and every other column option are in [Lay out the board: Columns](../features/board.md#columns).
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
-import { render, screen, within, cleanup } from '@testing-library/react'
+import { act, waitFor, render, screen, within, cleanup } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { createCard } from '../api/cards'
@@ -32,12 +32,17 @@ vi.mock('../components/Board/EditSwimlaneModal', () => ({
       <button onClick={() => p.onUpdated({ id: 9 })}>save-lane</button><button onClick={() => p.onDeleted(1)}>delete-lane</button><button onClick={p.onClose}>close-lane</button></div>
   ),
 }))
-vi.mock('../components/Board/EditColumnModal', () => ({
-  default: (p: { column: { name: string }; initialTab?: string; onUpdated: (c: unknown) => void; onRequestDelete: (c: unknown) => void; onClose: () => void }) => (
-    <div role="dialog" aria-label="Edit Column"><span>{p.column.name}</span><span data-testid="col-tab">{p.initialTab ?? 'settings'}</span>
-      <button onClick={() => p.onUpdated({ id: 8 })}>save-col</button><button onClick={() => p.onRequestDelete(p.column)}>delete-col</button><button onClick={p.onClose}>close-col</button></div>
-  ),
-}))
+// #3115: Column settings (was EditColumnModal). The admin form is stubbed; the member's read-only form renders for real.
+vi.mock('../components/Board/ColumnSettingsDialog', async (importOriginal) => {
+  const Real = (await importOriginal<typeof import('../components/Board/ColumnSettingsDialog')>()).default
+  return {
+    default: (p: React.ComponentProps<typeof Real>) => p.readOnly ? <Real {...p} /> : (
+      <div role="dialog" aria-label="Column settings"><span>{p.column.name}</span><span data-testid="col-tab">{p.initialSection ?? 'general'}</span>
+        <button onClick={() => p.onUpdated({ id: 8 } as Parameters<typeof p.onUpdated>[0])}>save-col</button><button onClick={p.onClose}>close-col</button>
+        {p.onOpenBoardRules && <button onClick={p.onOpenBoardRules}>rules-col</button>}</div>
+    ),
+  }
+})
 
 const col = (id: number, name: string, extra: Partial<Column> = {}) =>
   ({ id, name, position: id, color: '#6B7280', wip_limit: null, weight_limit: null, is_done: false, allow_card_creation: true, policy: null, ...extra }) as unknown as Column
@@ -286,13 +291,33 @@ describe('PhoneBoard editing controls (#2277)', () => {
     setup(cb)
     await openActions(user)
     await user.click(screen.getByTestId('phone-column-actions'))
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('general')
     await user.click(screen.getByText('save-col'))
     expect(cb.onColumnUpdated).toHaveBeenCalled()
     await user.click(screen.getByTestId('phone-column-actions'))
-    await user.click(screen.getByText('delete-col'))
-    expect(cb.onRequestDeleteColumn).toHaveBeenCalled()
     await user.click(screen.getByText('close-col'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // #3115: Column settings has no Delete; the phone column actions keep the only delete path.
+    const del = screen.getByTestId('phone-column-delete')
+    expect(del).toHaveTextContent('Delete column…')
+    expect(del.className).toContain('min-h-11')
+    await user.click(del)
+    expect(cb.onRequestDeleteColumn).toHaveBeenCalledTimes(1)
+  })
+
+  it('Column settings links to Board settings › Rules for the column when the board offers it (#3115)', async () => {
+    const user = userEvent.setup()
+    const onOpenEntryRequirements = vi.fn()
+    setup({ ...edit(), onOpenEntryRequirements })
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    await user.click(screen.getByText('rules-col'))
+    expect(onOpenEntryRequirements).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+    setup(edit())
+    await openActions(user)
+    await user.click(screen.getByTestId('phone-column-actions'))
+    expect(screen.queryByText('rules-col')).not.toBeInTheDocument()
   })
 
   it('adds a column or swimlane, and focuses or exits a lane', async () => {
@@ -380,7 +405,7 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(onSwimlaneUpdated).toHaveBeenCalled()
     await user.click(screen.getByTestId('phone-column-policy'))
     await user.click(screen.getByText('edit-policy'))
-    expect(screen.getByTestId('col-tab')).toHaveTextContent('policy')
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('entering')
   })
 
   it('opens Stage settings straight from the column actions for admins only (#2368)', async () => {
@@ -399,7 +424,7 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(screen.queryByTestId('phone-column-stage-settings')).not.toBeInTheDocument()
   })
 
-  it('offers members Column details in place of Edit column (#2913)', async () => {
+  it('offers members Column details in place of Column settings (#2913)', async () => {
     const user = userEvent.setup()
     setup({ isAdmin: false, columns: [col(1, 'Prospect')], swimlanes: lanes })
     await user.click(screen.getByRole('button', { name: 'Column details for Prospect' }))
@@ -818,6 +843,75 @@ describe('PhoneBoard sub-column switcher (#2278)', () => {
   })
 })
 
+describe('PhoneBoard sub-column opened on (#3086)', () => {
+  const subs = [{ id: 31, uid: 's31', position: 0, name: 'Doing' }, { id: 32, uid: 's32', position: 1, name: 'Ready' }]
+  const columns = [col(1, 'Build', { sub_columns: subs }), col(2, 'Test', { sub_columns: subs })]
+  const pressed = (name: string) => expect(screen.getByRole("button", { name: (n) => n.startsWith(`${name},`) })).toHaveAttribute('aria-pressed', 'true')
+
+  it('opens on the first sub-column that holds a card, per column, and keeps a tapped choice', async () => {
+    const user = userEvent.setup()
+    setup({ columns, cards: [card(1, 1, 1, { gates_passed: 1 }), card(2, 2, 1, { gates_passed: 0 })] })
+    pressed('Ready')
+    expect(screen.getByText('Card 1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Doing,/ }))
+    pressed('Doing')
+    await user.click(screen.getByRole('tab', { name: /Test/ }))
+    pressed('Doing')
+    await user.click(screen.getByRole('tab', { name: /Build/ }))
+    pressed('Ready')
+  })
+
+  it('falls back to the first sub-column when every one is empty', () => {
+    setup({ columns, cards: [] })
+    pressed('Doing')
+  })
+
+  it('counts only cards that match the filters and sit in a shown lane', () => {
+    setup({
+      columns,
+      cards: [card(1, 1, 1, { gates_passed: 0 }), card(2, 1, 1, { gates_passed: 1 }), card(3, 1, 99, { gates_passed: 0 })],
+      filteredCardIds: new Set([2, 3]),
+    })
+    pressed('Ready')
+  })
+
+  it('returns to the first sub-column after adding a card, so the new card is in view', async () => {
+    const user = userEvent.setup()
+    vi.mocked(createCard).mockResolvedValue(card(50, 1, 1))
+    setup({ columns, cards: [card(1, 1, 1, { gates_passed: 1 })] })
+    pressed('Ready')
+    await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
+    await user.type(screen.getByLabelText('New card title in Build, North'), 'Hello{Enter}')
+    await waitFor(() => pressed('Doing'))
+  })
+
+  it('keeps a sub-column tapped on another column while the card was being added', async () => {
+    const user = userEvent.setup()
+    let done!: (c: ReturnType<typeof card>) => void
+    vi.mocked(createCard).mockReturnValue(new Promise((r) => { done = r }) as ReturnType<typeof createCard>)
+    setup({ columns, cards: [card(1, 1, 1, { gates_passed: 1 }), card(2, 2, 1, { gates_passed: 0 })] })
+    await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
+    await user.type(screen.getByLabelText('New card title in Build, North'), 'Hello{Enter}')
+    await user.click(screen.getByRole('tab', { name: /Test/ }))
+    await user.click(screen.getByRole('button', { name: /^Ready,/ }))
+    await act(async () => { done(card(50, 1, 1)) })
+    pressed('Ready')
+  })
+
+  it('chooses once Show sub-columns is turned on', () => {
+    const props = (showSubColumns: boolean) => (
+      <PhoneBoard
+        columns={columns} swimlanes={[lane(1, 'North')]} cards={[card(1, 1, 1, { gates_passed: 1 })]} boardId={1} canEdit
+        filteredCardIds={null} collapsedSwimlaneIds={new Set()} onToggleSwimlane={() => {}} selectedCardIds={new Set()}
+        onToggleCardSelection={() => {}} onCardClick={() => {}} showSubColumns={showSubColumns}
+      />
+    )
+    const view = render(props(false))
+    view.rerender(props(true))
+    pressed('Ready')
+  })
+})
+
 describe('PhoneBoard four-way switcher (#2531)', () => {
   it('keeps the count and the full name accessible when long names truncate', () => {
     const names = ['Triage and intake', 'Technical review', 'Doing the work', 'Checked and ready']
@@ -1076,7 +1170,7 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
   })
 
-  it('Change for <column> opens the Settings tab; Show stale cards and Edit all columns call through', async () => {
+  it('Change for <column> opens Limits & aging; Show stale cards and Edit all columns call through', async () => {
     const user = userEvent.setup()
     const onShowStale = vi.fn()
     const onOpenStalenessSetting = vi.fn()
@@ -1089,7 +1183,7 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     expect(onOpenStalenessSetting).toHaveBeenCalledTimes(1)
     await user.click(screen.getByTestId('column-stale-pill'))
     await user.click(screen.getByRole('button', { name: 'Change for Prospect' }))
-    expect(screen.getByTestId('col-tab')).toHaveTextContent('settings')
+    expect(screen.getByTestId('col-tab')).toHaveTextContent('limits')
   })
 
   it.each([
@@ -1108,5 +1202,30 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     setup({ ...props({ staleness_source: 'column', effective_staleness_threshold_days: 14 }), cards: [card(1, 1, 1, { column_entered_at: old, last_moved_at: old }), card(2, 1, 1)] })
     await user.click(await screen.findByTestId('column-stale-pill'))
     expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Prospect is stale now.')
+  })
+})
+
+describe('PhoneBoard card face: ownership and lane marks (#3089, #3092)', () => {
+  const flag = { id: 41, name: 'Security', field_type: 'checkbox', position: 0, show_on_card: true, choices: [] } as unknown as CustomFieldDefinition
+  const mine = [card(1, 1, 1, { created_by: { id: 1 } as Card['created_by'] })]
+  const ghost = () => screen.queryByRole('button', { name: /^Security: not set/ })
+
+  it.each([
+    ['the creator', { currentUserId: 1 }, true],
+    ['a colleague', { currentUserId: 99 }, false],
+    ['an unknown user', {}, false],
+    ["someone who may modify others' content", { currentUserId: 99, canModifyOthers: true }, true],
+  ])('quick edit for %s', (_who, extra, allowed) => {
+    setup({ cards: mine, customFieldDefinitions: [flag], onCardUpdated: vi.fn(), ...extra })
+    expect(!!ghost()).toBe(allowed)
+  })
+
+  it("draws a pinned dimension as not applicable when the card's lane marks it", () => {
+    const dimension = { ...flag, is_dimension: true, field_type: 'dropdown', choices: ['Pending'], choice_resolutions: {} } as CustomFieldDefinition
+    setup({
+      swimlanes: [{ ...lane(1, 'North'), not_applicable_field_ids: [41] } as Swimlane],
+      cards: mine, customFieldDefinitions: [dimension],
+    })
+    expect(document.querySelector('li[data-dimension-state]')).toHaveAttribute('data-dimension-state', 'not_applicable')
   })
 })

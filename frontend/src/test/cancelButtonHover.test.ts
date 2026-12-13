@@ -11,7 +11,7 @@
  * whose classes are built some other way is reported as unresolved so it gets looked at.
  * `className={buttonClasses("<variant>"…)}` resolves to that variant's classes from
  * `components/Page/buttonClasses.ts`, and a shared `<Button>` labeled Cancel must pass
- * `variant="quiet"`.
+ * `variant="quiet"`, as must one whose label is the `{cancelLabel}` prop (InlineConfirm, #3115).
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -65,7 +65,8 @@ function cancelButtons(): CancelButton[] {
       const end = src.indexOf('</Button>', at)
       if (end === -1) break
       const body = src.slice(at, end)
-      if (!/>\s*Cancel\s*$|"Cancel"/.test(body)) continue
+      // InlineConfirm renders `{cancelLabel}` (default "Cancel", "Keep editing" in a discard prompt, #3115).
+      if (!/>\s*Cancel\s*$|"Cancel"|>\s*\{cancelLabel\}\s*$/.test(body)) continue
       const where = `${relative(SRC, file)}:${src.slice(0, at).split('\n').length}`
       const variant = /variant="(\w+)"/.exec(body)
       found.push({ where, classes: variant ? variantClasses(variant[1]) : null })

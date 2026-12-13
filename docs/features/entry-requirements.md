@@ -32,7 +32,7 @@ Each column chooses one mode. New requirements start in **Warn**.
   the record names the requirements, never the card's values.
 - **Block**: the move is refused. A board admin can move it anyway with a
   reason, and so can the card's assignee when the board allows
-  [assignee overrides](sub-columns.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
+  [assignee overrides](board.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
   the board and is saved to the card's history.
 - **Hard**: the move is refused for every role.
 
@@ -145,7 +145,7 @@ Unmet is shown in amber, never red: a card that doesn't meet a requirement is no
 ## Setting them up
 
 Board admins set requirements in **Board settings › Rules & limits › Entry
-requirements**, or from a column's **⋮** menu with **Entry requirements…**,
+requirements**, or from a column's **Column settings… › Entering this column**, which shows a read-only summary and links here,
 which opens the same place with that column selected. Search **Find a setting**
 for "entry requirements" to jump there.
 

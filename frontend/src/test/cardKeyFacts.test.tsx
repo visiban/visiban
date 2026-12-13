@@ -620,3 +620,29 @@ describe('CardDetail Dimensions Change value (#2617)', () => {
     expect(row.dataset.jumpTint).toBeUndefined()
   })
 })
+
+describe('buildKeyFacts in a split stage (#3082)', () => {
+  const input = (card: Card, board: BoardFull) => ({ card, board, userTimezone: 'UTC', userDateFormat: 'MM/DD/YYYY' })
+  const split = () => {
+    const board = makeBoard()
+    board.columns = [
+      { ...board.columns[0], name: 'Build', sub_columns: [{ id: 1, uid: 'a', name: 'Doing', position: 0 }, { id: 2, uid: 'b', name: 'Review', position: 1 }] },
+      board.columns[1],
+    ]
+    return board
+  }
+
+  it('names the sub-column the card is in', () => {
+    const [column] = buildKeyFacts(input(makeCard({ gates_passed: 1 }), split()))
+    expect(column.text).toBe('Build · Review')
+    expect(column.label).toBe('Build · Review, column and sub-column. Go to Move')
+  })
+
+  it('reads the first sub-column with no gates passed, ahead of the swimlane', () => {
+    const board = split()
+    board.swimlanes = [...board.swimlanes, { ...board.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Growth' }]
+    const [column] = buildKeyFacts(input(makeCard(), board))
+    expect(column.text).toBe('Build · Doing · Platform')
+    expect(column.staticLabel).toBe('Build · Doing · Platform, column, sub-column and swimlane')
+  })
+})

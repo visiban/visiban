@@ -82,6 +82,9 @@ interface OverflowMenuProps {
   escapePriority?: number;
   /** A muted, non-interactive line under the items (the Board menu's "Live: connected", #2927). */
   footer?: ReactNode;
+  /** A non-interactive line above the items (the column menu's color dot and name, #3115). Decorative: the menu's
+   *  `ariaLabel` already names what it acts on, so it is aria-hidden and never takes focus. */
+  heading?: ReactNode;
 }
 
 /**
@@ -113,6 +116,7 @@ export default function OverflowMenu({
   align = "right",
   escapePriority,
   footer,
+  heading,
 }: OverflowMenuProps) {
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
@@ -283,6 +287,11 @@ export default function OverflowMenu({
       }}
       className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[240px] max-w-[320px] overflow-y-auto max-sm:[&_[role=menuitem]]:min-h-11 [@media(pointer:coarse)]:[&_[role=menuitem]]:min-h-11"
     >
+      {heading !== undefined && (
+        <div aria-hidden="true" data-testid="overflow-menu-heading" className="flex items-center gap-2 px-4 pt-1.5 pb-2 mb-1 border-b border-line text-xs font-semibold text-fg-secondary min-w-0">
+          {heading}
+        </div>
+      )}
       {items.map((item, i) => (
         <div key={item.id}>
           {item.separatorBefore && (
