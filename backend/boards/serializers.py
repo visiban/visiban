@@ -3754,8 +3754,9 @@ def _open_visit_start():
     archived / done-column short-circuit: the ``moved_at`` of the movement
     that opened the card's visit to its current column, or NULL when no visit
     is open there. ``_annotate_entry_override`` bounds the override to the same
-    visit (#2656), and needs it for done columns too, so both read this one
-    definition of a visit.
+    visit (#2656) with an equivalent, cheaper test rather than this subquery
+    (#3064); see the comment there before changing what opens or closes a
+    visit here.
     """
     from .models import CardMovement as _CM
     types = _CM.MovementType
@@ -4150,28 +4151,74 @@ def _annotate_entry_override(qs):
 
     Why the visit bound: matching on the column alone let a card that was
     forced into a column, moved out, and moved back in without force show the
-    old visit's "Overridden". The bound is ``_open_visit_start`` (the start of
-    ``column_entered_at``'s visit, without its done-column short-circuit):
+    old visit's "Overridden". The visit is ``_open_visit_start``'s (the start
+    of ``column_entered_at``'s visit, without its done-column short-circuit):
     every override is written after the movement that opened its visit (create,
-    move and restore save the movement first), so ``created_at >=`` the visit
-    start keeps this visit's override and drops an earlier one. No open visit
-    (archived, or a column changed with no movement) means no override.
+    move and restore save the movement first), so an override belongs to the
+    current visit exactly when no visit event follows it. Archived means no
+    override (the archive row follows it). The bound is computed that way, not
+    as ``created_at >= _open_visit_start()``, for cost (#3064, below).
     """
     if "_entry_override_at" in qs.query.annotations:
         return qs
-    from .models import CardOverride as _CO
-    # ``alias`` keeps the visit start out of the SELECT; the override subquery
-    # inlines it through ``OuterRef``, so it costs no query of its own.
-    qs = qs.alias(_entry_visit_start=_open_visit_start())
-    latest = _CO.objects.filter(
+    from .models import CardMovement as _CM, CardOverride as _CO
+    in_column = _CO.objects.filter(
         card=_db_models.OuterRef("pk"),
         column=_db_models.OuterRef("column_id"),
         kind=_CO.Kind.ENTRY_REQUIREMENTS,
-        created_at__gte=_db_models.OuterRef("_entry_visit_start"),
     ).order_by("-created_at", "-id")
+    # The visit bound (#3064). An override is written right after the
+    # movement that opened its visit (create, move and restore save the
+    # movement first), so "created at or after this visit's start" is the
+    # same as "no visit event for the card since": no archive, restore or
+    # column-changing move dated after the override (and not after now, the
+    # ``_open_visit_start`` rule for imported rows). That reads movements by
+    # (card, moved_at) with no column-key joins. Bounding with
+    # ``_open_visit_start()`` itself, as an alias read by both subqueries,
+    # inlined that whole movement subquery twice more into the card read
+    # (``_column_entered_at``'s copy is the first), and Django resolved and
+    # compiled each copy on every request: about 6ms of CPU per card search
+    # on the nightly fixture, half of its median drift (#3064). Column ids,
+    # not the visit definition's uid keys, are enough here: the override's
+    # column is the card's current column, so it exists, and the move that
+    # left it after the override has it as ``from_column`` and a different
+    # (or deleted, so NULL) ``to_column``. Same-column moves (a swimlane
+    # change) close no visit, as in ``_open_visit_start``.
+    # The one case the two forms differ: no movement opened the visit the
+    # override sits in (the card reached the column by a Django admin edit,
+    # or the opening row was purged while the override was kept, which
+    # ``purge_card_history``'s windows can do only if a window edge falls
+    # between a move and its override). ``_open_visit_start`` is NULL there,
+    # so the old bound hid the override; this one shows it. Both writers of
+    # overrides save the movement first, so the API never produces it.
+    types = _CM.MovementType
+    visit_event_since = _CM.objects.filter(
+        card=_db_models.OuterRef("card_id"),
+        moved_at__gt=_db_models.OuterRef("created_at"),
+        moved_at__lte=timezone.now(),
+    ).filter(
+        Q(movement_type__in=[types.ARCHIVED, types.UNARCHIVED])
+        | (
+            Q(movement_type=types.MOVE)
+            & (
+                Q(from_column__isnull=True, to_column__isnull=False)
+                | Q(from_column__isnull=False, to_column__isnull=True)
+                | (
+                    Q(from_column__isnull=False, to_column__isnull=False)
+                    & ~Q(from_column=F("to_column"))
+                )
+            )
+        )
+    )
+    # Only ``_entry_override_at`` carries the bound. The reason needs none:
+    # when this visit has an override, the newest override in the column is
+    # that one (it is newer still, so no visit event follows it either), and
+    # when it has none, ``_entry_override_at`` is NULL and ``_entry_override``
+    # returns ``""`` whatever the reason subquery found.
+    this_visit = in_column.filter(~_db_models.Exists(visit_event_since))
     return qs.annotate(
-        _entry_override_at=_db_models.Subquery(latest.values("created_at")[:1]),
-        _entry_override_reason=_db_models.Subquery(latest.values("reason")[:1]),
+        _entry_override_at=_db_models.Subquery(this_visit.values("created_at")[:1]),
+        _entry_override_reason=_db_models.Subquery(in_column.values("reason")[:1]),
     )
 
 
