@@ -1,0 +1,143 @@
+import { test, expect, type Page, type Locator } from './fixtures/test'
+import { routeAuth } from './helpers'
+import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
+
+// #3122 / #3123 / #3077 — the board header row holds this board's controls (Live, Activity, Board actions ⋮), and
+// the board toolbar is one row at 1280px and wider, giving way in a fixed order on measured overflow. Geometry, so
+// it runs in a real browser.
+
+// Long lane names make the Lanes and Go to lane labels long, as the issue's test line asks.
+const LANES = ['Alpha platform reliability', 'Bravo customer onboarding', 'Charlie billing migration'].map((name, i) => ({
+  ...SWIMLANE, id: i + 1, uid: `lane0000${i + 1}x`, name, position: i, wip_limit: 50,
+}))
+// 129 cards, so the count reads "129 cards · 3 lanes" (a long count).
+const CARDS = Array.from({ length: 129 }, (_, k) => ({
+  ...CARD, id: 1000 + k, uid: `g${String(k).padStart(10, '0')}`, title: `Give-way card ${k + 1}`, swimlane: LANES[k % 3].id, position: k, due_date: null,
+}))
+
+async function openBoard(page: Page) {
+  await routeAuth(page)
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS }) }),
+  )
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  )
+  await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+  })
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await expect(page.getByText('Give-way card 1', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+}
+
+const centerY = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }
+
+/** Every control the row must keep on one line, in drawn order. */
+function rowControls(page: Page) {
+  const controls = page.getByTestId('board-controls')
+  return {
+    controls,
+    items: [
+      controls.getByTestId('board-toolbar').getByRole('button', { name: 'Board', exact: true }),
+      controls.getByRole('group', { name: 'Show', exact: true }),
+      controls.locator('[data-filters-trigger]'),
+      controls.getByRole('button', { name: /^Lanes \(shared\)/ }),
+      controls.getByRole('button', { name: /^View options/ }).first(),
+      controls.getByTestId('board-count'),
+      controls.getByRole('button', { name: 'Add column', exact: true }),
+    ],
+  }
+}
+
+async function expectOneRow(page: Page) {
+  const { controls, items } = rowControls(page)
+  const y0 = await centerY(items[0])
+  for (const item of items) {
+    await expect(item).toBeVisible()
+    expect(Math.abs((await centerY(item)) - y0), `${item} is on the first line`).toBeLessThanOrEqual(4)
+  }
+  // Drawn order is DOM order: each control starts right of the one before it.
+  let lastX = -1
+  for (const item of items) {
+    const x = (await item.boundingBox())!.x
+    expect(x).toBeGreaterThan(lastX)
+    lastX = x
+  }
+  expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+}
+
+test.describe('board header row (#3122)', () => {
+  test('Live, Activity and Board actions sit in the header; the toolbar keeps no Export or Settings button', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openBoard(page)
+    const header = page.getByRole('banner')
+    const actions = header.getByTestId('board-header-actions')
+    await expect(actions.getByText('Live', { exact: true })).toBeVisible()
+    await expect(actions.getByRole('button', { name: 'Activity and history' })).toBeVisible()
+    const kebab = actions.getByRole('button', { name: 'Board actions', exact: true })
+    await expect(kebab).toHaveAttribute('aria-keyshortcuts', '.')
+    // Board name, then the board's own controls, then the search: one header line.
+    expect(Math.abs((await centerY(kebab)) - (await centerY(header.getByRole('button', { name: /switch board$/ }))))).toBeLessThanOrEqual(4)
+    const nav = page.getByRole('navigation', { name: 'Board toolbar' })
+    await expect(nav.getByRole('button', { name: /^Export/ })).toHaveCount(0)
+    await expect(nav.getByRole('button', { name: /^Settings/ })).toHaveCount(0)
+    await kebab.click()
+    const menu = page.getByRole('menu', { name: 'Board actions' })
+    await expect(menu.getByRole('menuitem')).toHaveText([/Board settings/, /Export board/, /Full history/, /Keyboard shortcuts/])
+  })
+})
+
+test.describe('board toolbar give-way (#3123)', () => {
+  for (const width of [1280, 1440]) {
+    test(`one row at ${width}px with a long count and long lane labels`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openBoard(page)
+      await expectOneRow(page)
+    })
+  }
+
+  // #3077: a test that fails on the wrap whatever fonts the runner has. Letter spacing widens every glyph by the
+  // same amount on any font, so this stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
+  test('one row at 1440px with wider font metrics injected (#3077)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openBoard(page)
+    await page.addStyleTag({ content: '[data-testid="board-controls"] * { letter-spacing: 0.06em !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })
+    await expectOneRow(page)
+    // The row stays one line by giving way, not by luck: at least the counts shortened.
+    expect(Number(await page.getByTestId('board-controls').getAttribute('data-give-way'))).toBeGreaterThanOrEqual(1)
+  })
+
+  test('the steps run in order as the viewport narrows, and Filters, Lanes and View never give way', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openBoard(page)
+    const controls = page.getByTestId('board-controls')
+    const seen: number[] = []
+    for (let width = 1440; width >= 640; width -= 40) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect.poll(() => controls.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 || el.getAttribute('data-give-way') === '5')).toBe(true)
+      const step = Number(await controls.getAttribute('data-give-way'))
+      seen.push(step)
+      // What each step gives up, and what never goes.
+      await expect(controls.locator('[data-filters-trigger]')).toBeVisible()
+      await expect(controls.getByRole('button', { name: /^Lanes \(shared\)/ })).toBeVisible()
+      await expect(controls.getByRole('button', { name: /^View options/ }).first()).toBeVisible()
+      const count = controls.getByTestId('board-count')
+      if (step >= 5) await expect(count).toHaveCount(0)
+      else if (step >= 1) { await expect(count).toHaveAttribute('data-short', 'true'); await expect(count).toContainText('129 cards') }
+      else await expect(count).toHaveText(/129 cards · 3 lanes/)
+      const overdueWord = controls.locator('[data-show-chip="overdue"] > span').nth(1)
+      await expect(overdueWord).toHaveClass(step >= 3 ? /sr-only/ : /^(?!.*sr-only).*$/)
+      // Step 4: the tabs leave the row for their own line above it.
+      await expect(controls.getByTestId('board-toolbar')).toHaveCount(step >= 4 ? 0 : 1)
+      if (step >= 4) expect(await centerY(page.getByTestId('board-toolbar'))).toBeLessThan(await centerY(controls.locator('[data-filters-trigger]')))
+      const columnWord = controls.getByTestId('toolbar-add-column').locator('span').nth(1)
+      await expect(columnWord).toHaveClass(step >= 5 ? /sr-only/ : /^(?!.*sr-only).*$/)
+    }
+    // Monotonic: a narrower viewport never takes back a step.
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1])
+    expect(seen[seen.length - 1]).toBeGreaterThanOrEqual(3)
+    // Widening gives the steps back.
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await expect.poll(async () => Number(await controls.getAttribute('data-give-way'))).toBeLessThanOrEqual(seen[0])
+  })
+})

@@ -174,7 +174,7 @@ test.describe('tabs row collapse (#2927)', () => {
       await expect(boardMenu(page)).toBeVisible()
       await page.keyboard.press('.')
       await expect(tabsRow(page)).not.toHaveAttribute('aria-hidden', 'true')
-      await expect(page.getByRole('menu', { name: 'More board actions' })).toBeVisible()
+      await expect(page.getByRole('menu', { name: 'Board actions' })).toBeVisible()
     })
   }
 

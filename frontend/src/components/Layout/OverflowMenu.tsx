@@ -50,7 +50,7 @@ interface OverflowMenuProps {
   onExternalOpenChange?: (open: boolean) => void;
   /**
    * Accessible name for both the trigger button and the menu panel.
-   * Defaults to "More board actions" so the Row 2 board-toolbar usage
+   * Defaults to "Board actions" so the Row 2 board-toolbar usage
    * stays unchanged. Per-column kebabs pass "Column actions".
    */
   ariaLabel?: string;
@@ -73,6 +73,10 @@ interface OverflowMenuProps {
   /** Trigger tooltip; defaults to the trigger's accessible name. */
   triggerTitle?: string;
   triggerTestId?: string;
+  /** #3122/#3043: a 44px trigger on coarse pointers at every width (the default trigger is 44px on phones only). */
+  coarseTarget?: boolean;
+  /** `aria-keyshortcuts` on the trigger, for a menu with its own shortcut (Board actions: `.`). */
+  triggerAriaKeyshortcuts?: string;
   /** Which trigger edge the panel lines up with. Defaults to "right" (the kebab case). */
   align?: "left" | "right";
   /**
@@ -107,13 +111,15 @@ export default function OverflowMenu({
   onDismissDot,
   externalOpen,
   onExternalOpenChange,
-  ariaLabel = "More board actions",
+  ariaLabel = "Board actions",
   triggerDescribedBy,
   triggerIcon,
   triggerClassName,
   triggerAriaLabel,
   triggerTitle,
   triggerTestId,
+  coarseTarget = false,
+  triggerAriaKeyshortcuts,
   align = "right",
   escapePriority,
   footer,
@@ -397,7 +403,8 @@ export default function OverflowMenu({
         aria-describedby={triggerDescribedBy}
         title={triggerTitle ?? triggerAriaLabel ?? ariaLabel}
         data-testid={triggerTestId}
-        className={triggerClassName ?? `relative p-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        aria-keyshortcuts={triggerAriaKeyshortcuts}
+        className={triggerClassName ?? `relative p-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 ${coarseTarget ? "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 " : ""}rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open
             ? "text-info-on-tint bg-info/10"
             : "text-fg-tertiary hover:text-fg hover:bg-surface-hover"

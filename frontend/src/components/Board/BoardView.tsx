@@ -6,7 +6,8 @@ import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSen
 import { inProgressCount, resolveCommitmentColumn } from "../../utils/commitment";
 import { parseDueRangeParams } from "../../utils/dueRangeFilter";
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../../utils/stageFilter";
-import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import React, { useState, useCallback, useContext, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
 import { boardColorsInUse } from "../../utils/boardColors";
@@ -36,6 +37,8 @@ import ConnectionStatus from "../Common/ConnectionStatus";
 import { useIsStale } from "../../hooks/useIsStale";
 import BoardChromeMenu, { BoardTabsRowReveal } from "./BoardChromeMenu";
 import { useBoardChromeCollapse } from "../../hooks/useBoardChromeCollapse";
+import { useToolbarGiveWay, GIVE_WAY_LAST_STEP } from "../../hooks/useToolbarGiveWay";
+import { BoardHeaderSlotContext } from "./boardHeaderSlot";
 import {
   DndContext,
   DragOverlay,
@@ -175,11 +178,10 @@ import { NONE_OVERLAY_ID, getGridOverlay, listGridOverlays, resolveGridOverlayId
 import { buildGridOverlayState } from "../../gridOverlays/slot";
 import GridOverlayLegend from "./GridOverlay/GridOverlayLegend";
 import { filterCards, unionSearchIds, hasActiveClientFilters, pruneStaleFilters } from "../../utils/filterCards";
-import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter, BOARD_TOOLBAR_WIDE_PX } from "../../utils/showChips";
+import { parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, type ShowChipFilter } from "../../utils/showChips";
 import ShowChips, { BoardCountStatus, CollapseAllLanesButton, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
-import { useMinWidth } from "../../hooks/useMinWidth";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -2779,15 +2781,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // Bare `.` — open the overflow menu. Guarded by the input-tag check
         // above so a period typed into a text field does not fire. 
         e.preventDefault();
-        // #2927: the `⋯` lives in tier 1. A collapsed row expands first, and the menu opens once the row has
-        // settled (onChromeSettled), so it is placed against the trigger where it ends up and no scrollTop
-        // compensation scroll comes after it: an anchored menu closes on an outside scroll.
-        if (chromeCollapsedRef.current) {
-          overflowOnSettleRef.current = true;
-          expandChromeRef.current();
-        } else {
-          setOverflowOpen((v) => !v);
-        }
+        // #3122: Board actions ⋮ lives in the board header row (or, with no page header, at the end of the toolbar
+        // row), neither of which the #2927 scroll rule collapses, so it opens at once in every state.
+        setOverflowOpen((v) => !v);
       }
     };
     document.addEventListener("keydown", handler);
@@ -3034,16 +3030,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Several chips can be on (#2934): `?show=overdue,stale`; a single value still reads.
   const showParamRaw = searchParams.get("show");
   const showChips = useMemo(() => parseShowChips(showParamRaw), [showParamRaw]);
-  // #2926 — the one toolbar row: at BOARD_TOOLBAR_WIDE_PX and wider the chips sit in line; below it they
-  // render on a second line, in that DOM position (never CSS `order`, #2861). The lane-order status host
-  // is a line under the toolbar that LaneOrderControl portals into only when it has something to say.
-  const toolbarWide = useMinWidth(BOARD_TOOLBAR_WIDE_PX);
+  // #3123 — the one toolbar row: the chips sit in line at every desktop width and give way on measured overflow
+  // (useToolbarGiveWay), never at a breakpoint. The lane-order status host is a line under the toolbar that
+  // LaneOrderControl portals into only when it has something to say.
   // #2927 — tier 1 collapses into `● Board ▾` while the user scrolls deep into the board (useBoardChromeCollapse).
   // A drag (mouse or keyboard: dnd-kit sets the active item for both) freezes it; open menus and dialogs, Move to
   // among them, are found by the hook's DOM probe. Only the Board tab on a desktop can collapse, and a degraded
   // connection or the Activity drawer keeps the row shown.
   const [chromeEl, setChromeEl] = useState<HTMLDivElement | null>(null);
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const toolbarNavRef = useRef<HTMLElement>(null);
   const [liveRegionHost, setLiveRegionHost] = useState<HTMLDivElement | null>(null);
   // Board ▾ only ever shows a connected, fresh socket: anything else (or stale) keeps the row, and its status, shown.
   const isStale = useIsStale(socketStatus, socketLastEventAt);
@@ -3062,23 +3058,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // focus freeze).
   const focusCurrentTabSoon = () => {
     window.requestAnimationFrame(() => {
-      chromeEl?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+      // #3123: through the nav, not chromeEl: with the tabs inline in the toolbar row, Board ▾ takes their place, so
+      // the tabs' box this closure saw may not be the one that just mounted.
+      toolbarNavRef.current?.querySelector<HTMLElement>('[data-testid="board-toolbar"] [aria-current="page"]')?.focus({ preventScroll: true });
     });
   };
   // The menu never outlives the collapsed state it belongs to.
   useEffect(() => { if (!chromeCollapsed) setBoardMenuOpen(false); }, [chromeCollapsed]);
-  const chromeCollapsedRef = useRef(chromeCollapsed);
-  chromeCollapsedRef.current = chromeCollapsed;
   const expandChromeRef = useRef(chromeCollapse.expand);
   expandChromeRef.current = chromeCollapse.expand;
-  // `.` on a collapsed row opens the ⋯ menu once the row has settled: when its height transition has really ended,
-  // never on a fixed timer. On a large board the expand's commit alone can outlast a timer, and the compensating
-  // scroll that follows would close the menu the timer opened. A collapse that settles first drops the request.
-  const overflowOnSettleRef = useRef(false);
-  const onChromeSettled = useCallback((collapsed: boolean) => {
-    if (overflowOnSettleRef.current && !collapsed) setOverflowOpen(true);
-    overflowOnSettleRef.current = false;
-  }, []);
+  // #3122: on a desktop board page, Live, Activity and Board actions ⋮ are portaled into the board header row,
+  // which never collapses; on a phone (and with no page header) they stay in the toolbar row.
+  const boardHeaderSlot = useContext(BoardHeaderSlotContext);
+  const actionsInHeader = boardHeaderSlot !== null && !isPhone;
+  // #3123: the desktop toolbar row, measured for the give-way order (useToolbarGiveWay).
+  const [controlsRowEl, setControlsRowEl] = useState<HTMLDivElement | null>(null);
   const [laneStatusHost, setLaneStatusHost] = useState<HTMLDivElement | null>(null);
   const setShowChips = useCallback((next: readonly ShowChipFilter[]) => {
     setSearchParams((prev) => {
@@ -4418,16 +4412,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // toolbar buttons (#2435), so their #2450 copies are gone on a desktop; Full history replaces the History tab.
     // #2907: a phone toolbar shows neither (at 320px, offline, they left the view tab strip 0px wide), so there
     // the menu is where they live. Same gating as the toolbar buttons: canExport, isAdmin.
-    if (isPhone && canExport) {
-      items.push({
-        id: "export-board",
-        label: "Export board",
-        icon: ExportIcon,
-        shortcut: formatShortcut({ mod: true, shift: true, key: "E" }),
-        onSelect: () => setShowExport(true),
-      });
-    }
-    if (isPhone && isAdmin) {
+    // #3122: Board actions ⋮ holds the board-wide actions at every width, now that the toolbar's labeled Export and
+    // Settings buttons are gone: Board settings (admins), Export board (when export is allowed), then Full history and
+    // Keyboard shortcuts. Rename board stays the header's pencil button beside the name (see the MR's deviations).
+    if (isAdmin) {
       items.push({
         id: "board-settings",
         label: "Board settings",
@@ -4436,10 +4424,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onSelect: () => setShowSettings(true),
       });
     }
+    if (canExport) {
+      items.push({
+        id: "export-board",
+        label: "Export board",
+        icon: ExportIcon,
+        shortcut: formatShortcut({ mod: true, shift: true, key: "E" }),
+        onSelect: () => setShowExport(true),
+      });
+    }
     items.push({
       id: "full-history",
       label: "Full history",
       icon: HistoryIcon,
+      separatorBefore: items.length > 0,
       shortcut: "H",
       onSelect: () => setViewRef.current("history"),
     });
@@ -4456,7 +4454,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [isPhone, canExport, isAdmin]);
+  }, [canExport, isAdmin]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -4470,6 +4468,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </div>
   );
 
+  // #3123: the desktop Board-tab toolbar's measured give-way step (0 = nothing given up). Called before the per-tab
+  // early returns; only the Board tab on a desktop draws the measured row, so every other state reads 0.
+  const giveWayStep = useToolbarGiveWay(
+    controlsRowEl,
+    view === "board" && !isPhone,
+    `${view}|${childrenMode}|${matrixMode}|${chromeCollapsed}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}`,
+  );
   // #2763 tier 1: the board-wide controls render on EVERY tab (Board, Lens, Summary, Analytics and the full
   // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are
   // built here, above the per-tab branches, and every branch mounts them. Before, only the Board branch mounted
@@ -4486,46 +4491,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           aria-label="Activity and history"
           aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
           data-tour-step="history"
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-[899px]:px-0 max-[899px]:w-9 max-sm:h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
             drawerOpen ? "text-info-on-tint bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
           }`}
         >
           {ActivityDrawerIcon}
-          {/* Icon-only on phones (#2333); the text stays in the DOM as the accessible name. */}
-          <span className="max-sm:sr-only">Activity</span>
+          {/* Icon-only below 900px (#2333, #3122); the text stays in the DOM as the accessible name. */}
+          <span className="max-[899px]:sr-only">Activity</span>
         </button>
       </Tooltip>
-      {canExport && !isPhone && (
-        <Tooltip content={`Export board ${formatShortcut({ mod: true, shift: true, key: "E" })}`}>
-          <button type="button"
-            onClick={() => setShowExport(true)}
-            aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, shift: true, key: "E" })}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            {ExportIcon}
-            {/* Icon-only on phones, like Activity; the text stays in the DOM as the accessible name (WCAG 2.5.3). */}
-            <span className="max-sm:sr-only">Export</span>
-          </button>
-        </Tooltip>
-      )}
-      {isAdmin && !isPhone && (
-        <Tooltip content={`Board settings ${formatShortcut({ mod: true, key: "," })}`}>
-          <button type="button"
-            onClick={() => setShowSettings(true)}
-            aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "," })}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            {SettingsIcon}
-            <span className="max-sm:sr-only">Settings</span>
-          </button>
-        </Tooltip>
-      )}
       <OverflowMenu
         items={overflowItems}
         showDot={!overflowSeen}
         onDismissDot={markOverflowSeen}
         externalOpen={overflowOpen}
         onExternalOpenChange={setOverflowOpen}
+        coarseTarget
+        triggerAriaKeyshortcuts="."
       />
     </>
   );
@@ -4669,12 +4651,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // content, which the Activity drawer overlays as it does the board grid.
   // Live first, then the borderless Activity, Export and Settings, then ⋮ (#2763 tier 1). On a phone Live shows only
   // when the connection is not healthy (hideWhenHealthyOnPhone).
-  const tierOneRight = (
-    <div data-testid="board-actions" className="flex items-center gap-1 shrink-0">
+  const tierOneControls = (
+    <div data-testid="board-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0">
       {liveStatus}
       {tierOneButtons}
     </div>
   );
+  // #3122: in the board header row on a desktop board page (a portal keeps their state, handlers and overlays here).
+  const tierOneRight = actionsInHeader && boardHeaderSlot ? createPortal(tierOneControls, boardHeaderSlot) : tierOneControls;
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
@@ -4894,7 +4878,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // Filters and View open panels over the board, so they stay bordered and live in tier 2 (#2763); on a phone they
   // stay in the one toolbar row (#2348).
-  const filtersAndView = (
+  const filtersControl = (
     <>
               {childrenMode ? (
                 // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
@@ -4939,6 +4923,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
               />
               )}
+    </>
+  );
+  const viewControl = (
+    <>
               <span ref={presetPickerRef} className="contents">
                 <BoardViewMenu
                   icon={ViewMenuIcon}
@@ -5057,6 +5045,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               </span>
     </>
   );
+  const filtersAndView = <>{filtersControl}{viewControl}</>;
 
   // #2926 — the column header row is a fixed height for the whole board: 56px when any column draws a
   // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
@@ -5073,11 +5062,36 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3026 — the same gate, plus at least one lane: with none, the empty state's "+ Add swimlane" is the control.
   const openAddSwimlaneAt = (boardIndex: number | null) => { setInsertSwimlanePosition(boardIndex); setShowAddSwimlane(true); };
   const addSwimlaneShown = addColumnShown && board.swimlanes.length > 0;
-  const toolbarDivider = <span aria-hidden="true" className="w-px h-5 bg-line-strong shrink-0" />;
-  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} />;
+  // #3123 give-way steps 3 and 1/5 (see useToolbarGiveWay).
+  const toolbarChips = <ToolbarShowChips active={showChips} counts={showChipCountsValue} onChange={setShowChips} compact={giveWayStep >= 3} />;
+  const tabsOwnLine = giveWayStep >= 4;
+  const tabStrip = (
+    <ViewTabStrip view={view}>
+      <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
+    </ViewTabStrip>
+  );
+  // #2927/#3123: `● Board ▾` in the tabs' own spot while the scroll rule folds them. The board-wide actions live in the
+  // board header row now (#3122), so the menu holds only the tabs and "Show board tabs".
+  const boardMenu = (
+    <BoardChromeMenu
+      view={view}
+      showLens={showLensTab}
+      canExport={canExport}
+      isAdmin={isAdmin}
+      open={boardMenuOpen}
+      onOpenChange={setBoardMenuOpen}
+      onView={(v) => { setViewRef.current(v); focusCurrentTabSoon(); }}
+      onActivity={actionsInHeader ? undefined : () => setDrawerOpen(true)}
+      onExport={actionsInHeader ? undefined : () => setShowExport(true)}
+      onSettings={actionsInHeader ? undefined : () => setShowSettings(true)}
+      onShortcuts={actionsInHeader ? undefined : () => setShowShortcuts(true)}
+      onShowTabs={() => { chromeCollapse.expand(); focusCurrentTabSoon(); }}
+      onUnmountWithFocus={focusCurrentTabSoon}
+    />
+  );
   const toolbarCount = (
     <span className="inline-flex items-center gap-1.5 min-w-0">
-      <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />
+      <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} short={giveWayStep >= 1} hideText={giveWayStep >= GIVE_WAY_LAST_STEP} />
       {/* #1851 — once per session, the first time a filter is applied (phone: its own line under the toolbar). */}
       {!isPhone && (
         <span role="status" className="text-xs text-fg-secondary" data-testid="swimlane-values-filter-note">
@@ -5098,110 +5112,89 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity, Export, Settings and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
-      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
-        {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). It collapses on scroll (#2927). */}
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}
         <div ref={setLiveRegionHost} data-testid="connection-live-region-host" />
-        <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed} onSettled={onChromeSettled}>
-        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
-          {isPhone && showModeControl}
-          <ViewTabStrip view={view}>
-            <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
-          </ViewTabStrip>
-          {/* Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs instead of a tier 2 row. */}
-          {isPhone && <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>}
-          <div className="flex-1 max-sm:hidden" />
-          {tierOneRight}
-        </div>
-        </BoardTabsRowReveal>
-        {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
-        {!isPhone && (
-          // #2926 — one toolbar row: mode switch, Lanes, Show chips, count text and Clear, then Collapse all,
-          // Filters and View, then the end slot: the admin's "+ Column" (#3025) or `● Board ▾` while tier 1 is collapsed (#2927), an empty spacer otherwise. DOM order is tab order.
-          <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 border-t border-line">
+        {isPhone ? (
+          // Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs. Unchanged by #3123.
+          <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
+          <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-1 gap-y-1 px-3 ${showModeControl ? "" : "flex-nowrap"}`}>
             {showModeControl}
-            {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
-            {childrenMode && childrenTotal != null && (
-              <span data-testid="children-board-total" className="text-sm text-fg-secondary">
-                <span className="font-semibold text-fg">{childrenTotal}</span> in progress{childrenBlocked ? ` · ${childrenBlocked}` : ""}
-              </span>
+            {tabStrip}
+            <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>
+            {tierOneRight}
+          </div>
+          </BoardTabsRowReveal>
+        ) : (
+          <>
+            {/* #3123 give-way step 4: the shown tabs take their own line above the row. This line is what the #2927
+                scroll rule collapses; Board ▾ then starts the row below. */}
+            {tabsOwnLine && (
+              <BoardTabsRowReveal ref={setChromeEl} collapsed={chromeCollapsed}>
+                <div data-testid="board-toolbar" className="min-h-10 flex items-center gap-x-2 px-3">
+                  {tabStrip}
+                </div>
+              </BoardTabsRowReveal>
             )}
-            {laneOrderShown && (
-              <>
-                {toolbarWide && showModeControl && toolbarDivider}
-                <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
-                {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
-              </>
-            )}
-            {toolbarWide && quickFiltersShown && (
-              <>
-                {(showModeControl || laneOrderShown) && toolbarDivider}
-                {toolbarChips}
-                {toolbarDivider}
-                {toolbarCount}
-              </>
-            )}
-            <div className="ml-auto flex items-center gap-2 flex-wrap">
+            {/* #3123: one row, "what I see, then create": the tabs (or Board ▾ in the same spot while the #2927 scroll
+                rule folds them), quick filters, Filters, the lane controls, View, then the counts and + Column after a
+                spacer. DOM order is drawn order and tab order. It never wraps by breakpoint: on measured overflow the
+                controls give way one step at a time (useToolbarGiveWay), and only past the last step may it wrap. */}
+            <div
+              ref={setControlsRowEl}
+              data-testid="board-controls"
+              data-give-way={giveWayStep}
+              className={`min-h-12 [@media(pointer:coarse)]:min-h-14 flex items-center gap-x-2 gap-y-1 px-3 py-1.5 ${giveWayStep >= GIVE_WAY_LAST_STEP ? "flex-wrap" : "flex-nowrap"}${tabsOwnLine ? " border-t border-line" : ""}`}
+            >
+              {chromeCollapsed ? (
+                <div data-testid="board-toolbar-board-menu" className="flex shrink-0">{boardMenu}</div>
+              ) : !tabsOwnLine && (
+                <div ref={setChromeEl} data-testid="board-toolbar" className="flex items-center shrink-0">{tabStrip}</div>
+              )}
+              {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
+              {childrenMode && childrenTotal != null && (
+                <span data-testid="children-board-total" className="text-sm text-fg-secondary shrink-0 whitespace-nowrap">
+                  <span className="font-semibold text-fg">{childrenTotal}</span> in progress{childrenBlocked ? ` · ${childrenBlocked}` : ""}
+                </span>
+              )}
+              {quickFiltersShown && toolbarChips}
+              <div className="flex items-center gap-2 shrink-0">{filtersControl}</div>
+              {/* The lane controls keep their places until the Lanes menu (#3124) takes them. */}
+              {laneOrderShown && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <LaneOrderControl variant="toolbar" statusHost={laneStatusHost} state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+                  {laneJumpShown && <LaneJumpPicker entries={laneJumpEntries} hiddenCount={laneJumpHidden} hideUnmatched={!!unmatchedLaneIds?.size} currentLaneId={currentJumpLaneId} onJump={jumpToLane} />}
+                </div>
+              )}
               {quickFiltersShown && (
                 <CollapseAllLanesButton allLanesCollapsed={allLanesCollapsed} laneCount={board.swimlanes.length} onToggle={allLanesCollapsed ? onShowAllSwimlanes : onHideAllSwimlanes} />
               )}
-              {filtersAndView}
+              <div className="flex items-center gap-2 shrink-0">{viewControl}</div>
+              {/* The Cards / Children / Matrix switch keeps its place until View › Show as (#3125) takes it. */}
+              {showModeControl}
+              <div className="flex-1 min-w-0" />
+              {quickFiltersShown && <div className="flex items-center shrink-0">{toolbarCount}</div>}
+              {addColumnShown && (
+                // #3025 — the toolbar's create action, last (it changes the board; everything before it changes the view).
+                // #3041: a Tooltip names it at every width, so the icon-only step-5 state is named on hover and focus.
+                <Tooltip content="Add column">
+                <button
+                  type="button"
+                  data-testid="toolbar-add-column"
+                  aria-label="Add column"
+                  onClick={openAddColumnAtEnd}
+                  className="inline-flex items-center justify-center gap-1 h-9 min-w-9 px-2.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                >
+                  <span aria-hidden="true">+</span>
+                  <span className={giveWayStep >= GIVE_WAY_LAST_STEP ? "sr-only" : undefined}>Column</span>
+                </button>
+                </Tooltip>
+              )}
+              {/* No page header (a BoardView rendered alone): the board-wide controls end the row. */}
+              {!actionsInHeader && tierOneRight}
+              <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="basis-full empty:hidden" />
             </div>
-            {/* `min-[1280px]` must stay a literal for Tailwind; keep it equal to BOARD_TOOLBAR_WIDE_PX. */}
-            {/* #2927: while tier 1 is collapsed the slot holds `● Board ▾`, the last element of the first line at every
-                width (DOM order is tab order); otherwise it is the empty 88px spacer phase 1 reserved. */}
-            {chromeCollapsed ? (
-              <div data-testid="board-toolbar-end-slot" className="min-[1280px]:min-w-[88px] flex justify-end shrink-0">
-                <BoardChromeMenu
-                  view={view}
-                  showLens={showLensTab}
-                  canExport={canExport}
-                  isAdmin={isAdmin}
-                  open={boardMenuOpen}
-                  onOpenChange={setBoardMenuOpen}
-                  onView={(v) => { setViewRef.current(v); focusCurrentTabSoon(); }}
-                  onActivity={() => setDrawerOpen(true)}
-                  onExport={() => setShowExport(true)}
-                  onSettings={() => setShowSettings(true)}
-                  onShortcuts={() => setShowShortcuts(true)}
-                  onAddColumn={addColumnShown ? openAddColumnAtEnd : undefined}
-                  onShowTabs={() => { chromeCollapse.expand(); focusCurrentTabSoon(); }}
-                  onUnmountWithFocus={focusCurrentTabSoon}
-                />
-              </div>
-            ) : (
-              addColumnShown ? (
-                // #3025 — the toolbar's create action, after View (it changes the board; the controls before it change
-                // the view). It lives in the end slot phase 1 reserved, at most its 88px, so it adds no width: the row
-                // stays one line where it was one line, and Board ▾ takes the slot on collapse without a reflow (the
-                // action is then Board ▾'s "Add column"). Its text is sr-only below 1440px, like Go to lane's.
-                <div data-testid="board-toolbar-end-slot" className="min-[1280px]:w-[88px] ml-auto flex justify-end shrink-0">
-                  {/* #3041 — the label is hidden below 1440px, so the shared Tooltip (hover and focus) names it at every width. */}
-                  <Tooltip content="Add column">
-                  <button
-                    type="button"
-                    data-testid="toolbar-add-column"
-                    aria-label="Add column"
-                    onClick={openAddColumnAtEnd}
-                    className="inline-flex items-center justify-center gap-1 h-9 px-2.5 max-w-[88px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover transition motion-reduce:transition-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                  >
-                    <span aria-hidden="true">+</span>
-                    <span className="max-[1439px]:sr-only">Column</span>
-                  </button>
-                  </Tooltip>
-                </div>
-              ) : (
-                <div aria-hidden="true" data-testid="board-toolbar-end-slot" className="hidden min-[1280px]:block w-[88px] h-8 shrink-0" />
-              )
-            )}
-            {!toolbarWide && quickFiltersShown && (
-              <div data-testid="board-toolbar-second-line" className="basis-full flex items-center gap-2 flex-wrap">
-                {toolbarChips}
-                {toolbarCount}
-              </div>
-            )}
-            <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="basis-full empty:hidden" />
-          </div>
+          </>
         )}
       </nav>
 

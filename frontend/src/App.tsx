@@ -57,6 +57,7 @@ import { getBoardHealthHistory, recomputeBoardHealth, setBoardHealthStatus, star
 import { applyHealthRecompute, boardHealthAuto, pickBoardHealth } from "./utils/healthStatus";
 import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
+import { BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
 
 export default function App() {
   const { user, loading: authLoading, sessionUnavailable, logout, updateUser } = useAuth();
@@ -392,6 +393,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
     if (!renaming) restoreRenameFocus.current = false;
     wasRenaming.current = renaming;
   }, [renaming]);
+  // #3122: BoardView portals Live, Activity and Board actions ⋮ into this header slot (see boardHeaderSlot.ts).
+  const [boardHeaderSlot, setBoardHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [isStarred, setIsStarred] = useState(false);
   const [starLoading, setStarLoading] = useState(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deps are specific fields; including the full board object causes spurious re-runs
@@ -493,6 +496,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
         user={user}
         onLogout={onLogout}
         onUserUpdated={onUserUpdated}
+        afterBreadcrumb={board ? <div ref={setBoardHeaderSlot} data-testid="board-header-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0" /> : undefined}
         breadcrumb={[
           ...(board?.group ? [{ label: board.group_name ?? "Group", href: `/groups/${board.group}` }] : []),
           {
@@ -622,6 +626,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
           // piece of BoardView state (the board-scoped localStorage hooks, the
           // active preset and its Undo notice, filters, scroll) would carry
           // over to the next board.
+          <BoardHeaderSlotContext.Provider value={boardHeaderSlot}>
           <BoardView
             key={board.id}
             onBoardDeleted={handleBack}
@@ -633,6 +638,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             onUserUpdated={onUserUpdated}
             onEntryFillIn={onEntryFillIn}
           />
+          </BoardHeaderSlotContext.Provider>
         )}
       </div>
     </div>

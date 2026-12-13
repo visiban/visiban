@@ -156,7 +156,7 @@ test.describe('board phone layout', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     // View has no button of its own on phones: the Filter button opens it (#2340).
     await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', 'Activity and history', 'More board actions']) {
+    for (const name of ['Filters and view options', 'Activity and history', 'Board actions']) {
       const btn = toolbar.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
@@ -294,7 +294,7 @@ test.describe('board phone layout', () => {
       await page.keyboard.press('Escape')
     }
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'More board actions' }).click()
+    await page.getByRole('button', { name: 'Board actions' }).click()
     await sweep('[role="menu"]')
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /Account menu/ }).click()

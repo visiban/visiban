@@ -326,15 +326,25 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(screen.queryByRole('button', { name: 'Board menu' })).not.toBeInTheDocument()
   })
 
-  it('"+ Column" holds the end slot while expanded; collapsed, Board ▾ takes the slot and its menu offers Add column (#3025)', async () => {
+  it('collapsed, Board ▾ takes the tabs\' spot and holds only the tabs and Show board tabs; expanded, + Column ends the row (#3123)', async () => {
     const { unmount } = render(<BoardView />)
-    expect(screen.queryByTestId('toolbar-add-column')).not.toBeInTheDocument()
+    const controls = screen.getByTestId('board-controls')
+    // Board ▾ is the row's first control, where the tabs were.
+    expect(controls.firstElementChild).toBe(screen.getByTestId('board-toolbar-board-menu'))
+    expect(screen.getByRole('button', { name: 'Add column' })).toBeInTheDocument()
     const menu = await openMenu()
-    expect(within(menu).getByRole('menuitem', { name: 'Add column' })).toBeInTheDocument()
+    const items = within(menu).getAllByRole('menuitemradio').concat(within(menu).queryAllByRole('menuitem'))
+    expect(within(menu).queryByRole('menuitem', { name: /Add column|Activity|Export|Settings|Keyboard shortcuts/ })).toBeNull()
+    expect(items.length).toBeGreaterThan(0)
     unmount()
     chrome.collapsed = false
     render(<BoardView />)
-    expect(screen.getByTestId('board-toolbar-end-slot')).toContainElement(screen.getByRole('button', { name: 'Add column' }))
+    const row = screen.getByTestId('board-controls')
+    expect(row.firstElementChild).toBe(screen.getByTestId('board-toolbar'))
+    const buttons = within(row).getAllByRole('button')
+    const add = screen.getByRole('button', { name: 'Add column' })
+    // + Column is the row's last control before the board-wide controls (no page header in this test).
+    expect(buttons.indexOf(add)).toBe(buttons.indexOf(within(row).getByRole('button', { name: 'Activity and history' })) - 1)
   })
 
   it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
@@ -484,18 +494,12 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(chrome.expand).toHaveBeenCalledTimes(1)
   })
 
-  it('`.` on a collapsed row expands it, then opens the ⋯ menu once the row has settled, not on a timer', async () => {
-    const { rerender } = render(<BoardView />)
+  it('`.` on a collapsed row opens Board actions at once, without expanding: ⋮ is never in the folded tabs (#3122)', async () => {
+    render(<BoardView />)
     document.body.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '.', bubbles: true }))
-    expect(chrome.expand).toHaveBeenCalledTimes(1)
-    // The mocked hook does not re-render on expand(): while the row has not expanded, no amount of time opens it.
-    await new Promise((r) => setTimeout(r, 400))
-    expect(screen.queryAllByRole('menu', { hidden: true })).toHaveLength(0)
-    // The row expands; jsdom runs no transition, so it settles a frame later, like reduced motion.
-    chrome.collapsed = false
-    rerender(<BoardView />)
-    await waitFor(() => expect(screen.queryAllByRole('menu', { hidden: true }).length).toBeGreaterThan(0), { timeout: 1500 })
+    expect(chrome.expand).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument())
   })
 
   it('`.` on an expanded row toggles the ⋯ menu at once, without expanding', async () => {

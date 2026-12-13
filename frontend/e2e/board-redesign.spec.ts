@@ -248,7 +248,7 @@ test.describe('board redesign baseline', () => {
     // #2763 supersedes #2450's menu item: the menu is Full history + Keyboard shortcuts only.
     test('overflow menu', async ({ page }) => {
       await openBoard(page, 'dark')
-      await page.getByRole('button', { name: 'More board actions' }).click()
+      await page.getByRole('button', { name: 'Board actions' }).click()
       await expect(page.getByRole('menu')).toBeVisible()
       await page.mouse.move(0, 0)
       await expectShot(page, 'board-menu-more.png', SHOT)

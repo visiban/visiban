@@ -27,9 +27,15 @@ interface Props {
   onUserUpdated: (user: User) => void;
   /** The page's one primary action (for example New board), placed before notifications. */
   primaryAction?: React.ReactNode;
+  /**
+   * #3122 — the board header's own controls (Live, Activity, Board actions ⋮), drawn right after the board name,
+   * star and health, before the centered search. Passing it also switches the search to the board widths: full
+   * at 1180px and up, at most 240px from 900px, an icon below 900px.
+   */
+  afterBreadcrumb?: React.ReactNode;
 }
 
-export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly }: Props) {
+export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly, afterBreadcrumb }: Props) {
   // Hosted demo (#1193): mark-read is not on DEMO_ALLOWED_WRITES.
   const demoMode = useInstanceFlags().demo_mode;
   const [unreadCount, setUnreadCount] = useState(0);
@@ -223,6 +229,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             );
           })}
         </nav>
+        {afterBreadcrumb}
         <div className="flex-1 flex justify-center min-w-0 max-sm:flex-none [@media(pointer:coarse)]:min-w-12">
           {/* Global search entry (#852, #869). Dispatches visiban:open-palette
               which GlobalCommandPalette at the shell / board-page level
@@ -234,15 +241,15 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             onClick={() => window.dispatchEvent(new CustomEvent("visiban:open-palette"))}
             aria-label={searchLabel.ariaLabel}
             title={searchLabel.title}
-            className="flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent"
+            className={`flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent${afterBreadcrumb ? " min-[900px]:max-[1179px]:max-w-[240px] max-[899px]:w-11 max-[899px]:px-0 max-[899px]:justify-center" : ""}`}
           >
             <span className="flex items-center gap-2 min-w-0">
               <SearchIcon />
-              <span className="max-sm:hidden truncate">{searchLabel.placeholder}</span>
+              <span className={`max-sm:hidden truncate${afterBreadcrumb ? " max-[899px]:hidden" : ""}`}>{searchLabel.placeholder}</span>
             </span>
             {/* The space keeps the placeholder and shortcut as separate words in the button's text, which the aria-label must contain (#2467). */}
             {" "}
-            <kbd aria-hidden="true" className="max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted">{formatShortcut({ mod: true, key: "K" })}</kbd>
+            <kbd aria-hidden="true" className={`max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted${afterBreadcrumb ? " max-[1179px]:hidden" : ""}`}>{formatShortcut({ mod: true, key: "K" })}</kbd>
           </button>
         </div>
         <div className="flex items-center gap-3 max-sm:gap-0 shrink-0">

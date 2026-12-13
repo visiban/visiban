@@ -160,7 +160,7 @@ test('a viewer sees the tables and no Edit widgets', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Add a widget' })).toHaveCount(0)
   // A viewer has no Board settings entry point; the section's read-only state for members and
   // viewers is covered in boardSettingsSummaryWidgets2664.test.tsx.
-  await page.getByRole('button', { name: 'More board actions' }).click()
+  await page.getByRole('button', { name: 'Board actions' }).click()
   await expect(page.getByRole('menuitem', { name: /^Board settings/ })).toHaveCount(0)
 })
 

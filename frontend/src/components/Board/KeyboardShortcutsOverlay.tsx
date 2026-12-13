@@ -79,7 +79,7 @@ function buildSections({ showLens, canOpenSettings, canExport }: { showLens: boo
         { key: "J", description: "Go to the next lane" },
         { key: "K", description: "Go to the previous lane" },
         { key: "Y", description: "Toggle the Archived tab of the Activity drawer" },
-        { key: ".", description: "Open the More board actions menu (Full history, Keyboard shortcuts; on a phone also Export board and Board settings, if your role allows)" },
+        { key: ".", description: "Open the Board actions menu (Full history, Keyboard shortcuts)" },
         ...(canOpenSettings ? [{ key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" }] : []),
         { key: formatShortcut({ mod: true, shift: true, key: "L" }), description: "Switch card layout (compact / expanded)" },
         { key: formatShortcut({ mod: true, key: "\\" }), description: "Toggle the activity drawer" },

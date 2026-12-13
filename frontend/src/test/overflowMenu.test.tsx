@@ -32,14 +32,14 @@ describe('OverflowMenu', () => {
         onDismissDot={() => {}}
       />,
     )
-    expect(screen.getByRole('button', { name: 'More board actions' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Board actions' })).toBeInTheDocument()
   })
 
   it('sets aria-describedby on the trigger only when triggerDescribedBy is passed (#2083)', () => {
     const { rerender } = render(<OverflowMenu items={[item('a', 'Alpha')]} />)
-    expect(screen.getByRole('button', { name: 'More board actions' })).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByRole('button', { name: 'Board actions' })).not.toHaveAttribute('aria-describedby')
     rerender(<OverflowMenu items={[item('a', 'Alpha')]} triggerDescribedBy="why-short" />)
-    expect(screen.getByRole('button', { name: 'More board actions' })).toHaveAttribute('aria-describedby', 'why-short')
+    expect(screen.getByRole('button', { name: 'Board actions' })).toHaveAttribute('aria-describedby', 'why-short')
   })
 
   it('does not render at all when the items array is empty', () => {
@@ -58,7 +58,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     expect(screen.getByRole('menu')).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Alpha' })).toBeInTheDocument()
@@ -75,7 +75,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Alpha' }))
     expect(onSelect).toHaveBeenCalledOnce()
@@ -114,7 +114,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     expect(onDismissDot).toHaveBeenCalledOnce()
   })
@@ -151,7 +151,7 @@ describe('OverflowMenu', () => {
         onDismissDot={() => {}}
       />,
     )
-    const trigger = screen.getByRole('button', { name: 'More board actions' })
+    const trigger = screen.getByRole('button', { name: 'Board actions' })
     await userEvent.setup().click(trigger)
     expect(screen.getByRole('menu')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -171,7 +171,7 @@ describe('OverflowMenu', () => {
       </div>,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     expect(screen.getByRole('menu')).toBeInTheDocument()
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Outside' }))
@@ -190,7 +190,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     const kbds = screen.getAllByText(/⌘⇧E|\?/)
     const kbdEls = kbds.filter((el) => el.tagName === 'KBD')
@@ -209,7 +209,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     const separators = screen.getAllByRole('separator')
     expect(separators.length).toBe(1)
@@ -231,7 +231,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     const menuItem = screen.getByRole('menuitem', { name: /Alpha/ })
     expect(menuItem).toBeDisabled()
@@ -252,7 +252,7 @@ describe('OverflowMenu', () => {
       />,
     )
     await userEvent.setup().click(
-      screen.getByRole('button', { name: 'More board actions' }),
+      screen.getByRole('button', { name: 'Board actions' }),
     )
     expect(onExternalOpenChange).toHaveBeenCalledWith(true)
   })
@@ -261,7 +261,7 @@ describe('OverflowMenu', () => {
     let activeDuringSelect: Element | null = null
     const onSelect = vi.fn(() => { activeDuringSelect = document.activeElement })
     render(<OverflowMenu items={[item('a', 'Alpha', { onSelect })]} />)
-    const trigger = screen.getByRole('button', { name: 'More board actions' })
+    const trigger = screen.getByRole('button', { name: 'Board actions' })
     await userEvent.setup().click(trigger)
     await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Alpha' }))
     expect(activeDuringSelect).toBe(trigger)
@@ -283,7 +283,7 @@ describe('OverflowMenu', () => {
     }
     const user = userEvent.setup()
     render(<Harness />)
-    const trigger = screen.getByRole('button', { name: 'More board actions' })
+    const trigger = screen.getByRole('button', { name: 'Board actions' })
     await user.click(trigger)
     await user.click(screen.getByRole('menuitem', { name: 'Open it' }))
     const dialog = await screen.findByRole('dialog', { name: 'Thing' })
@@ -297,7 +297,7 @@ describe('OverflowMenu', () => {
   it('does not move focus or call onSelect for a disabled item (#1775)', async () => {
     const onSelect = vi.fn()
     render(<OverflowMenu items={[item('a', 'Alpha', { onSelect, disabled: true, disabledReason: 'No' })]} />)
-    await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
     fireEvent.click(screen.getByRole('menuitem'))
     expect(onSelect).not.toHaveBeenCalled()
     expect(screen.getByRole('menu')).toBeInTheDocument()
@@ -324,7 +324,7 @@ describe('OverflowMenu — keyboard navigation', () => {
         onDismissDot={() => {}}
       />,
     )
-    const trigger = screen.getByRole('button', { name: 'More board actions' })
+    const trigger = screen.getByRole('button', { name: 'Board actions' })
     fireEvent.click(trigger)
     // The autofocus runs on a setTimeout(0) tick
     vi.runAllTimers()
@@ -343,7 +343,7 @@ describe('OverflowMenu — keyboard navigation', () => {
         onDismissDot={() => {}}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
     vi.runAllTimers()
     const alpha = screen.getByRole('menuitem', { name: 'Alpha' })
     alpha.focus()
@@ -359,7 +359,7 @@ describe('OverflowMenu — keyboard navigation', () => {
         onDismissDot={() => {}}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
     vi.runAllTimers()
     const alpha = screen.getByRole('menuitem', { name: 'Alpha' })
     alpha.focus()

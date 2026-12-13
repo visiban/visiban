@@ -122,7 +122,13 @@ const toolbarFocusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emp
  * itself and leaves the others on, so Overdue and Stale can be on together; focus stays on the
  * clicked chip. Counts are for the whole board.
  */
-export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChipActive; counts: Record<ShowChipKey, number>; onChange: (next: ShowChipFilter[]) => void }) {
+export function ToolbarShowChips({ active, counts, onChange, compact = false }: {
+  active: ShowChipActive;
+  counts: Record<ShowChipKey, number>;
+  onChange: (next: ShowChipFilter[]) => void;
+  /** #3123 give-way step 3: swatch and count only; the word stays as the accessible name and the tooltip. */
+  compact?: boolean;
+}) {
   const list = showChipList(active);
   return (
     <div role="group" aria-label="Show" data-testid="show-chips" className="flex items-center gap-1.5 shrink-0">
@@ -147,12 +153,13 @@ export function ToolbarShowChips({ active, counts, onChange }: { active: ShowChi
               aria-hidden="true"
               className={`inline-block w-2.5 h-2.5 rounded-sm shrink-0 ${swatch === "neutral" ? "bg-fg-tertiary" : STATUS_SQUARE_CLASS[swatch]}`}
             />
-            <span>{SHOW_CHIP_LABEL[key]}</span>
+            <span className={compact ? "sr-only" : undefined}>{SHOW_CHIP_LABEL[key]}</span>
             <span className="tabular-nums">{n}</span>
             <span className="sr-only">{n === 1 ? "card" : "cards"}</span>
           </button>
         );
-        return key === "stale" ? <Tooltip key={key} content={STALE_CHIP_TOOLTIP}>{chip}</Tooltip> : chip;
+        if (key === "stale") return <Tooltip key={key} content={compact ? `${SHOW_CHIP_LABEL[key]}. ${STALE_CHIP_TOOLTIP}` : STALE_CHIP_TOOLTIP}>{chip}</Tooltip>;
+        return compact ? <Tooltip key={key} content={SHOW_CHIP_LABEL[key]}>{chip}</Tooltip> : chip;
       })}
     </div>
   );
@@ -175,7 +182,7 @@ export function InProgressSegment({ n }: { n: number }) {
   );
 }
 
-export function BoardCountStatus({ active, drawn, total, laneCount, inProgress = null, onClear }: {
+export function BoardCountStatus({ active, drawn, total, laneCount, inProgress = null, onClear, short = false, hideText = false }: {
   active: ShowChipActive;
   drawn?: number | null;
   total?: number | null;
@@ -183,8 +190,14 @@ export function BoardCountStatus({ active, drawn, total, laneCount, inProgress =
   /** #2952: BoardView's `commitmentInProgress`; shown after the count on the unfiltered line only. */
   inProgress?: number | null;
   onClear: () => void;
+  /** #3123 give-way step 1: the unfiltered line shortens to "29 cards"; the full text is its tooltip and accessible name. */
+  short?: boolean;
+  /** #3123 give-way step 5: the count text hides. Clear (the active-filter control) never gives way. */
+  hideText?: boolean;
 }) {
   const { text, clearable } = boardCountText({ active, drawn, total, lanes: laneCount });
+  const fullText = !clearable && inProgress !== null && text ? `${text} · ${inProgress} in progress` : text;
+  const shortened = short && !clearable && total != null;
   const [announcement, setAnnouncement] = useState("");
   // Compare the set as a string: a list prop is a new array on every render (#2934).
   const activeKey = showChipList(active).join(",");
@@ -202,10 +215,17 @@ export function BoardCountStatus({ active, drawn, total, laneCount, inProgress =
   };
   return (
     <>
-      {text && (
+      {text && !hideText && (shortened ? (
+        <Tooltip content={fullText}>
+          <span data-testid="board-count" data-short="true" className="text-xs text-fg-secondary tabular-nums whitespace-nowrap">
+            <span aria-hidden="true">{total} {total === 1 ? "card" : "cards"}</span>
+            <span className="sr-only">{fullText}</span>
+          </span>
+        </Tooltip>
+      ) : (
         <span data-testid="board-count" title={text} className="text-xs text-fg-secondary tabular-nums truncate max-w-[11rem]">{text}</span>
-      )}
-      {text && !clearable && inProgress !== null && (
+      ))}
+      {text && !hideText && !shortened && !clearable && inProgress !== null && (
         <span className="text-xs text-fg-secondary tabular-nums shrink-0" data-testid="board-count-in-progress"><InProgressSegment n={inProgress} /></span>
       )}
       {text && clearable && <span aria-hidden="true" className="text-xs text-fg-tertiary">·</span>}

@@ -39,10 +39,14 @@ export interface BoardChromeMenuProps {
   canExport: boolean;
   isAdmin: boolean;
   onView: (v: TabName | "history") => void;
-  onActivity: () => void;
-  onExport: () => void;
-  onSettings: () => void;
-  onShortcuts: () => void;
+  /**
+   * #3122: the board-wide actions. Omitted, as BoardView does once they live in the board header row (which never
+   * collapses), the menu holds only the tabs and "Show board tabs" (#3123). Passed: the pre-#3122 items.
+   */
+  onActivity?: () => void;
+  onExport?: () => void;
+  onSettings?: () => void;
+  onShortcuts?: () => void;
   /** #3025: the toolbar's "+ Column" while tier 1 is collapsed (Board ▾ takes its end slot). Omitted: no item. */
   onAddColumn?: () => void;
   onShowTabs: () => void;
@@ -98,12 +102,12 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
     ...(showLens ? [tab("lens", "Lens", "L")] : []),
     tab("summary", "Summary", "S"),
     tab("analytics", "Analytics", "A"),
-    { id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity },
-    ...(canExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
-    ...(isAdmin ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
+    ...(props.onActivity ? [{ id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity }] : []),
+    ...(canExport && props.onExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
+    ...(isAdmin && props.onSettings ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
     ...(props.onAddColumn ? [{ id: "add-column", label: "Add column", onSelect: props.onAddColumn }] : []),
-    { id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") },
-    { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts },
+    ...(props.onActivity ? [{ id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") }] : []),
+    ...(props.onShortcuts ? [{ id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts }] : []),
     { id: "show-tabs", label: "Show board tabs", separatorBefore: true, onSelect: props.onShowTabs },
   ];
 

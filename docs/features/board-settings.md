@@ -6,7 +6,7 @@ Board admins change settings, members, and the public share link here.
 
 ## Board settings
 
-Open **Settings** in the board toolbar (or press `⌘,` / `Ctrl+,`). Board settings has a left sidebar of sections, grouped:
+Open **Board settings** from **Board actions ⋮** in the board header (or press `⌘,` / `Ctrl+,`). Board settings has a left sidebar of sections, grouped:
 
 | Group | Sections |
 |---|---|

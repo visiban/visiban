@@ -472,20 +472,20 @@ const defaultProps = () => ({})
 // settings are labeled toolbar buttons, #2435); archived, collapse/expand, density, overlay and
 // preset live in the View menu (#2269).
 function openOverflowMenu(): HTMLElement {
-  if (!screen.queryByRole('menu', { name: 'More board actions' })) {
-    fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+  if (!screen.queryByRole('menu', { name: 'Board actions' })) {
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
   }
-  return screen.getByRole('menu', { name: 'More board actions' })
+  return screen.getByRole('menu', { name: 'Board actions' })
 }
 function overflowItem(name: RegExp): HTMLElement {
   return within(openOverflowMenu()).getByRole('menuitem', { name })
 }
-// #2435/#2450: Export and Settings are toolbar buttons; the overflow menu repeats them as items.
+// #3122: Export and Settings are Board actions items now (the toolbar buttons #2435 added are gone).
 function settingsBtn(): HTMLElement {
-  return screen.getByRole('button', { name: 'Settings' })
+  return overflowItem(/^Board settings/)
 }
 function exportBtn(): HTMLElement {
-  return screen.getByRole('button', { name: 'Export' })
+  return overflowItem(/^Export board/)
 }
 function openViewPanel() {
   if (!screen.queryByTestId('view-menu-panel')) fireEvent.click(screen.getByRole('button', { name: 'View' }))
@@ -768,30 +768,22 @@ describe('BoardView', () => {
     expect(screen.getByRole('button', { name: /^Filters/ })).toBeInTheDocument()
   })
 
-  it('renders Export and Settings toolbar buttons before the overflow kebab, with no divider (#2435)', () => {
+  it('the toolbar draws no Export or Settings button: they are Board actions items, and ⋮ advertises `.` (#3122)', () => {
     render(<BoardView {...defaultProps()} />)
     const toolbar = screen.getByRole('navigation', { name: 'Board toolbar' })
-    const names = within(toolbar).getAllByRole('button').map((b) => b.textContent?.trim() || b.getAttribute('aria-label'))
-    const at = (n: string) => names.findIndex((x) => x === n)
-    expect(at('Export')).toBeGreaterThan(at('Activity'))
-    expect(at('Settings')).toBe(at('Export') + 1)
-    // Settings sits before the overflow kebab, which closes the row.
-    const more = within(toolbar).getByRole('button', { name: 'More board actions' })
-    expect(settingsBtn().compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(toolbar).queryByRole('separator')).not.toBeInTheDocument()
-    // WCAG 2.5.3: the accessible name starts with the visible label.
-    expect(exportBtn()).toHaveTextContent('Export')
-    expect(settingsBtn()).toHaveTextContent('Settings')
+    expect(within(toolbar).queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
+    expect(within(toolbar).queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Board actions' })).toHaveAttribute('aria-keyshortcuts', '.')
+    expect(exportBtn()).toBeInTheDocument()
+    expect(settingsBtn()).toBeInTheDocument()
   })
 
-  it('Export and Settings tooltips carry the shortcut, and the buttons advertise it', () => {
+  it('the Export board and Board settings items show their shortcuts (#3122)', () => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
     Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
     render(<BoardView {...defaultProps()} />)
-    expect(exportBtn().getAttribute('data-tooltip')).toBe('Export board ⌘⇧E')
-    expect(settingsBtn().getAttribute('data-tooltip')).toBe('Board settings ⌘,')
-    expect(exportBtn()).toHaveAttribute('aria-keyshortcuts', 'Meta+Shift+E')
-    expect(settingsBtn()).toHaveAttribute('aria-keyshortcuts', 'Meta+,')
+    expect(exportBtn()).toHaveTextContent('⌘⇧E')
+    expect(settingsBtn()).toHaveTextContent('⌘,')
   })
 
   it('clicking Export opens the export modal', async () => {
@@ -3688,16 +3680,13 @@ describe('BoardView', () => {
   })
 
   describe('toolbar zone layout', () => {
-    it('tier 1 carries tabs and Activity, tier 2 Filter and View; dividers only in tier 2, decorative (#2269, #2763, #2926)', () => {
+    it('one toolbar row: the tabs, Filters and View, no dividers; Activity in board-actions (#2269, #3122, #3123)', () => {
       render(<BoardView {...defaultProps()} />)
-      const toolbar = screen.getByTestId('board-toolbar')
       const controls = screen.getByTestId('board-controls')
-      expect(toolbar.querySelectorAll('.w-px')).toHaveLength(0)
-      const dividers = controls.querySelectorAll('.w-px')
-      expect(dividers.length).toBeGreaterThan(0)
-      dividers.forEach((d) => expect(d).toHaveAttribute('aria-hidden', 'true'))
-      expect(within(toolbar).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-      expect(within(toolbar).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      expect(controls.querySelectorAll('.w-px')).toHaveLength(0)
+      expect(controls).toContainElement(screen.getByTestId('board-toolbar'))
+      expect(within(screen.getByTestId('board-toolbar')).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
+      expect(within(screen.getByTestId('board-actions')).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
       for (const name of [/^Filters/, 'View']) {
         expect(within(controls).getByRole('button', { name })).toBeInTheDocument()
       }
@@ -3745,7 +3734,7 @@ describe('BoardView', () => {
       Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
-      expect(exportBtn().getAttribute('data-tooltip')).toBe('Export board Ctrl+Shift+E')
+      expect(exportBtn()).toHaveTextContent('Ctrl+Shift+E')
       expect(screen.getByLabelText('Activity and history').getAttribute('data-tooltip')).toBe('Activity and history (Ctrl+\\)')
     })
 
@@ -3755,21 +3744,23 @@ describe('BoardView', () => {
       expect(statusRegions.length).toBeGreaterThanOrEqual(1)
     })
 
-    it('Row 2 is a <nav> landmark labeled "Board toolbar" whose tier 1 row has a 40px minimum height', () => {
+    it('Row 2 is a <nav> landmark labeled "Board toolbar" whose one row is 48px (56px on touch) (#3123)', () => {
       render(<BoardView {...defaultProps()} />)
       const nav = screen.getByRole('navigation', { name: 'Board toolbar' })
       expect(nav.tagName).toBe('NAV')
-      expect(screen.getByTestId('board-toolbar').className).toMatch(/(^|\s)min-h-10(\s|$)/)
+      expect(screen.getByTestId('board-controls').className).toMatch(/(^|\s)min-h-12(\s|$)/)
+      expect(screen.getByTestId('board-controls').className).toContain('[@media(pointer:coarse)]:min-h-14')
       expect(nav.className).toMatch(/bg-surface/)
     })
 
-    it('the toolbar row wraps instead of scrolling sideways', () => {
+    it('the toolbar row never scrolls sideways: one nowrap row that gives way on measured overflow (#3123)', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByRole('navigation', { name: 'Board toolbar' }).className).not.toMatch(/overflow-x-auto|min-w-max/)
-      for (const el of [screen.getByTestId('board-toolbar'), screen.getByTestId('board-controls')]) {
-        expect(el.className).toMatch(/(^|\s)flex-wrap(\s|$)/)
-        expect(el.className).not.toMatch(/overflow-x-auto|min-w-max/)
-      }
+      const controls = screen.getByTestId('board-controls')
+      expect(controls.className).toMatch(/(^|\s)flex-nowrap(\s|$)/)
+      expect(controls.className).not.toMatch(/overflow-x-auto|min-w-max/)
+      // jsdom lays nothing out, so nothing overflows and no step is taken.
+      expect(controls).toHaveAttribute('data-give-way', '0')
     })
 
     it('filter row exposes role="search" labeled "Board filters" when filters are open', async () => {
@@ -4019,15 +4010,15 @@ describe('BoardView', () => {
   describe('Overflow kebab + . shortcut (#853)', () => {
     it('renders the overflow kebab next to the connection status', () => {
       render(<BoardView {...defaultProps()} />)
-      expect(screen.getByRole('button', { name: 'More board actions' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Board actions' })).toBeInTheDocument()
     })
 
-    it('overflow menu lists exactly Full history and Keyboard shortcuts, even for an admin (#2763 supersedes #2450)', async () => {
+    it('Board actions lists Board settings, Export board, Full history and Keyboard shortcuts for an admin (#3122)', async () => {
       render(<BoardView currentUser={fakeUser} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
-      // Export and Board settings stay labeled toolbar buttons (#2435); their menu copies are gone.
-      expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace(/[H?]$/, ''))).toEqual(['Full history', 'Keyboard shortcuts'])
-      expect(screen.queryByRole('menuitem', { name: /Export board|Board settings/ })).not.toBeInTheDocument()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
+      const items = screen.getAllByRole('menuitem').map((m) => m.textContent ?? '')
+      expect(items).toHaveLength(4)
+      ;['Board settings', 'Export board', 'Full history', 'Keyboard shortcuts'].forEach((label, i) => expect(items[i].startsWith(label)).toBe(true))
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
@@ -4036,7 +4027,7 @@ describe('BoardView', () => {
     it('overflow Full history opens the history view (#2763)', async () => {
       const user = userEvent.setup()
       render(<BoardView currentUser={fakeUser} />)
-      await user.click(screen.getByRole('button', { name: 'More board actions' }))
+      await user.click(screen.getByRole('button', { name: 'Board actions' }))
       await user.click(screen.getByRole('menuitem', { name: /^Full history/ }))
       expect((mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams()).get('view')).toBe('history')
     })
@@ -4044,20 +4035,20 @@ describe('BoardView', () => {
     it('a viewer who cannot export still gets the same two overflow items (#2763)', async () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }) })
       render(<BoardView currentUser={fakeUser} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
       expect(screen.getAllByRole('menuitem')).toHaveLength(2)
     })
 
     it('overflow menuitems carry a visible keyboard-focus ring (#1234)', async () => {
       render(<BoardView currentUser={fakeUser} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
       expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ }).className).toMatch(/focus:ring-2 focus:ring-primary-emphasis/)
     })
 
     it('. key opens the overflow menu when no input is focused', () => {
       render(<BoardView {...defaultProps()} />)
       fireEvent.keyDown(document, { key: '.' })
-      expect(screen.getByRole('menu', { name: 'More board actions' })).toBeInTheDocument()
+      expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
     })
 
     it('. key does NOT open the menu when focus is inside a text input', () => {
@@ -4070,7 +4061,7 @@ describe('BoardView', () => {
       const input = screen.getByTestId('outside-input')
       input.focus()
       fireEvent.keyDown(input, { key: '.' })
-      expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
     })
 
     it('does not auto-expand the kebab at sub-`lg` widths: nothing folds into it any more (#2269)', async () => {
@@ -4081,7 +4072,7 @@ describe('BoardView', () => {
       try {
         render(<BoardView {...defaultProps()} />)
         await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-        expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
       } finally {
@@ -4100,7 +4091,7 @@ describe('BoardView', () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(1000)
         })
-        expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
         expect(localStorage.getItem('user:prefs:overflow-seen')).toBeNull()
       } finally {
         vi.useRealTimers()
@@ -4131,15 +4122,15 @@ describe('BoardView', () => {
           await vi.advanceTimersByTimeAsync(200)
         })
         fireEvent.keyDown(document, { key: '.' })
-        expect(screen.getByRole('menu', { name: 'More board actions' })).toBeInTheDocument()
+        expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument()
         // Dismiss via Escape, then advance past the auto-expand deadline.
         fireEvent.keyDown(document, { key: 'Escape' })
-        expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
         await act(async () => {
           await vi.advanceTimersByTimeAsync(600)
         })
         // Auto-expand timer must NOT have re-opened the menu.
-        expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
       } finally {
         vi.useRealTimers()
         Object.defineProperty(window, 'matchMedia', {
@@ -4169,7 +4160,7 @@ describe('BoardView', () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(1000)
         })
-        expect(screen.queryByRole('menu', { name: 'More board actions' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menu', { name: 'Board actions' })).not.toBeInTheDocument()
       } finally {
         vi.useRealTimers()
         Object.defineProperty(window, 'matchMedia', {
@@ -4184,7 +4175,7 @@ describe('BoardView', () => {
       // Start with no prior seen pref — dot should render
       localStorage.removeItem('user:prefs:overflow-seen')
       const { container } = render(<BoardView {...defaultProps()} />)
-      const trigger = screen.getByRole('button', { name: 'More board actions' })
+      const trigger = screen.getByRole('button', { name: 'Board actions' })
       // Dot is a pointer-events-none <span> inside the trigger
       expect(trigger.querySelector('.bg-primary-emphasis')).not.toBeNull()
 
@@ -4715,11 +4706,11 @@ describe('BoardView', () => {
       Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
     })
 
-    it('Export board modal: Escape returns focus to the toolbar Export button', async () => {
+    it('Export board modal: Escape returns focus to the Board actions trigger (#3122)', async () => {
       const user = userEvent.setup()
       render(<BoardView {...defaultProps()} currentUser={fakeUser} />)
-      const trigger = exportBtn()
-      await user.click(trigger)
+      const trigger = screen.getByRole('button', { name: 'Board actions' })
+      await user.click(exportBtn())
       await screen.findByRole('dialog', { name: /Export board/i })
       await user.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('dialog', { name: /Export board/i })).not.toBeInTheDocument())
@@ -4732,14 +4723,14 @@ describe('BoardView', () => {
     // item, holds focus when the surface mounts (the trap captures its opener
     // during that render).
     it.each([
-      ['Board settings', 'Settings', 'settings-modal'],
-      ['Keyboard shortcuts', 'More board actions', 'shortcuts-overlay'],
+      ['Board settings', 'Board actions', 'settings-modal'],
+      ['Keyboard shortcuts', 'Board actions', 'shortcuts-overlay'],
     ])('%s: the opening control holds focus when the surface opens', async (label, triggerName, testId) => {
       const user = userEvent.setup()
       render(<BoardView {...defaultProps()} currentUser={fakeUser} />)
       const trigger = screen.getByRole('button', { name: triggerName })
       await user.click(trigger)
-      if (label === 'Keyboard shortcuts') await user.click(screen.getByRole('menuitem', { name: /Keyboard shortcuts/i }))
+      await user.click(screen.getByRole('menuitem', { name: new RegExp(label, 'i') }))
       expect(await screen.findByTestId(testId)).toBeInTheDocument()
       expect(trigger).toHaveFocus()
     })

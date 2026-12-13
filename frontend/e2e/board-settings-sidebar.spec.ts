@@ -55,7 +55,7 @@ test.describe('toolbar at 390px (#2435)', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     await expect(toolbar.getByRole('button', { name: 'Export' })).toHaveCount(0)
     await expect(toolbar.getByRole('button', { name: 'Settings' })).toHaveCount(0)
-    await toolbar.getByRole('button', { name: 'More board actions' }).click()
+    await toolbar.getByRole('button', { name: 'Board actions' }).click()
     for (const name of [/^Export board/, /^Board settings/]) {
       const item = page.getByRole('menuitem', { name })
       await expect(item).toBeVisible()

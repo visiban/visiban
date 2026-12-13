@@ -23,7 +23,7 @@ A signed-out visitor, a non-member, and an account with a pending password or us
 
 ## Connection status
 
-The board toolbar shows (just before **Activity**) the connection state. A healthy connection stays quiet:
+The board header shows **Live** (just before **Activity**; on a phone, in the toolbar row), the connection state. A healthy connection stays quiet:
 
 - 🟢 **Live**: connected. A bare dot; the word "Live" shows on wide screens only
 - 🟡 **Reconnecting…**: the connection dropped and the client is retrying. A board shows **Offline** in amber to match its offline banner, and pauses moves until it is live again; group pages keep **Reconnecting…**
