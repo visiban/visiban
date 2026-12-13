@@ -7,7 +7,7 @@ from .views import (
     SiteConfigView, UserSearchView, WSTicketView,
 )
 from .admin_views import (
-    AdminActionLogView, AdminLegacyTokenListView, AdminSettingsView, AdminUsersView, AdminUserDetailView,
+    AdminActionLogView, AdminLegacyTokenListView, AdminLegacyTokenRevokeView, AdminSettingsView, AdminUsersView, AdminUserDetailView,
     AdminEmailSettingsView, AdminEmailTestView,
     AdminInviteLinkListCreateView,
     AdminInviteLinkSendView,
@@ -44,6 +44,7 @@ urlpatterns = [
     path("admin/email-settings/test/", AdminEmailTestView.as_view()),
     path("admin/action-log/", AdminActionLogView.as_view()),
     path("admin/legacy-tokens/", AdminLegacyTokenListView.as_view()),
+    path("admin/legacy-tokens/<int:pk>/", AdminLegacyTokenRevokeView.as_view()),
     path("admin/users/", AdminUsersView.as_view()),
     path("admin/users/<int:pk>/", AdminUserDetailView.as_view()),
     path("admin/users/<int:pk>/deactivate/", AdminUserDeactivateView.as_view()),

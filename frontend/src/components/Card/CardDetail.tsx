@@ -2557,9 +2557,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   is valid for this user, just meaningless on a board with no
                   fields, so there's nothing to render rather than an empty
                   placeholder section. No `is_required` indicator anywhere here —
-                  the field is API-exposed but server-unenforced in v1, so a
+                  the flag is deprecated and never enforced in 1.x (#1433), so a
                   required-field asterisk would promise validation that doesn't
-                  exist. */}
+                  exist; column entry requirements (#1923) are the real rule. */}
               {/* Field sets (#2570): a board with at least one set renders its
                   fields as blocks in this same slot; a board with none keeps
                   the flat section below exactly as before. */}

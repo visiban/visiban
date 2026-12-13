@@ -14,7 +14,7 @@ Swimlane fields are a separate per-board schema from [card fields](custom-fields
 
 **Filtering:** every swimlane field type can hide lanes from the board, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value); see [Text operators and wildcards](filtering.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
 
-**Yes, but:** `is_required` is not yet enforced; see [Limitations](custom-fields.md#limitations-in-this-release).
+**Yes, but:** `is_required` is deprecated and never enforced, and swimlane fields have no entry-requirement equivalent; see [Limitations](custom-fields.md#limitations-in-this-release).
 
 ### Managing swimlane fields (Board Settings → Swimlane fields)
 

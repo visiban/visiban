@@ -22,8 +22,9 @@ from django.template.response import TemplateResponse
 from accounts.models import User
 
 from . import broadcast as group_broadcast
+from .admin_health import HealthChangeInlineBase
 from .counts import annotate_group_counts
-from .models import Group
+from .models import Group, GroupHealthChange
 from .serializers import GroupSerializer, full_group_access
 from .services import GroupTransferError, transfer_group_ownership
 
@@ -50,6 +51,12 @@ class TransferOwnershipForm(forms.Form):
         )
 
 
+class GroupHealthChangeInline(HealthChangeInlineBase):
+    """Read-only group health history (#3069), newest first."""
+
+    model = GroupHealthChange
+
+
 @admin.register(Group)
 class GroupAdmin(admin.ModelAdmin):
     list_display = ("name", "owner", "owner_is_active", "parent", "created_at")
@@ -57,6 +64,7 @@ class GroupAdmin(admin.ModelAdmin):
     search_fields = ("name", "owner__username", "owner__email")
     list_filter = ("owner__is_active",)
     actions = ["transfer_ownership"]
+    inlines = [GroupHealthChangeInline]
 
     @admin.display(
         boolean=True, description="Owner active", ordering="owner__is_active"

@@ -2235,6 +2235,9 @@ def annotate_has_values(queryset):
     })
 
 
+# is_required is deprecated (#1433): kept for API compatibility (1.x contract
+# forbids removing a serializer field), flagged in the schema, never enforced.
+@extend_schema_serializer(deprecate_fields=["is_required"])
 class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
     """The board-scoped schema half of a custom field.
 
@@ -2288,7 +2291,7 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "field_set",
         ]
         read_only_fields = ["id", "uid", "position", "created_at", "field_set"]
-        # Schema-only (#1077): class token without a model help_text migration.
+        # Schema-only (#1077, deprecated #1433): no model help_text migration.
         extra_kwargs = {
             "is_required": {"help_text": field_enforcement.CUSTOM_FIELD_IS_REQUIRED},
         }
@@ -3043,6 +3046,9 @@ class CustomFieldValuesField(serializers.Field):
         return pairs
 
 
+# is_required is deprecated (#1433): kept for API compatibility (1.x contract
+# forbids removing a serializer field), flagged in the schema, never enforced.
+@extend_schema_serializer(deprecate_fields=["is_required"])
 class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
     """The board-scoped schema half of a swimlane custom field (#1140).
 
@@ -3087,7 +3093,7 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "band_visibility", "created_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at"]
-        # Schema-only (#1077): class token without a model help_text migration.
+        # Schema-only (#1077, deprecated #1433): no model help_text migration.
         extra_kwargs = {
             "is_required": {"help_text": field_enforcement.SWIMLANE_CUSTOM_FIELD_IS_REQUIRED},
         }
@@ -7780,12 +7786,20 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         only ``equals``; the client writes ``equals: ""`` for every non-eq op so
         that SPA sees an inactive filter rather than a wrong one).
 
+        #3051 — a non-eq op with a non-empty ``equals`` is a 400, as #1847 does
+        for date/text/list: a pre-#2357 SPA would apply that ``equals`` as an
+        exact match and show a wrong filter. Write-only: a row stored before
+        this check still lists unchanged (see decisions.md, "Saved-filter number
+        operators require an empty legacy equals").
+
         Bounds are opaque strings here — nothing server-side applies a card
         filter, so the client decides what a non-numeric bound means. A min
         greater than max is a valid (empty-result) filter, not a 400.
         """
         err = serializers.ValidationError
         op = self._cf_op("number", entry, self._CF_NUMBER_OPS, "eq")
+        if op != "eq" and entry["equals"]:
+            raise err("state_json.customFields number equals must be empty unless op is eq.")
         self._validate_operand_strings("number", entry, ("min", "max"))
         # Whitespace-only counts as blank, matching the client's finiteBound.
         if op == "between" and not (entry.get("min", "").strip() or entry.get("max", "").strip()):

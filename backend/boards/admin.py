@@ -9,6 +9,7 @@ from django.http import Http404, HttpResponseRedirect
 
 from rest_framework.exceptions import NotFound
 
+from groups.admin_health import HealthChangeInlineBase
 from groups.broadcast import broadcast_group_event as _broadcast_group_event
 
 from . import broadcast as _broadcast
@@ -1254,33 +1255,16 @@ class SwimlaneAdminForm(ColorAdminFormMixin, forms.ModelForm):
         return cleaned
 
 
-class SwimlaneHealthChangeInline(admin.TabularInline):
-    """Read-only lane health history (#3052), newest first.
-
-    History rows carry attribution, so they are written only by
-    ``groups.health_history`` and never editable here; a lane save from the
-    admin already records its own row through ``record_if_changed``.
-    """
+class SwimlaneHealthChangeInline(HealthChangeInlineBase):
+    """Read-only lane health history (#3052), newest first."""
 
     model = SwimlaneHealthChange
-    extra = 0
-    can_delete = False
-    fields = ("changed_at", "changed_by", "kind", "from_status", "to_status", "note", "reason")
-    readonly_fields = fields
-    ordering = ("-changed_at", "-id")
-    verbose_name_plural = "Health history"
 
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related("changed_by").order_by("-changed_at", "-id")
 
-    def has_add_permission(self, request, obj=None):
-        return False
+class BoardHealthChangeInline(HealthChangeInlineBase):
+    """Read-only board health history (#3069), newest first."""
 
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+    model = BoardHealthChange
 
 
 @admin.register(Swimlane)
@@ -1553,6 +1537,7 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
     """
 
     form = BoardAdminForm
+    inlines = [BoardHealthChangeInline]
     # #2242: written only by groups.health_history (with the history row).
     # #2245: the computed columns are written only by
     # boards.services.health_compute (with their history rows); the admin

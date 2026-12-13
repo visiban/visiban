@@ -34,7 +34,7 @@
  *   Saved filters    saved-filters            features/saved-filters#saving-a-filter     (saved filters panel)
  *   Shortcuts        shortcuts                features/keyboard-shortcuts#keyboard-shortcuts (overlay)
  *   User menu        help/pageTopic.ts: board.overview, groups, admin.panel, else home
- *   Site admin       admin.general, admin.email, admin.users, admin.invites, admin.board-invites  administration/admin-panel#...  (section headings)
+ *   Site admin       admin.general, admin.email, admin.users, admin.invites, admin.board-invites, admin.legacy-tokens  administration/admin-panel#...  (section headings)
  *   Group overview   groups.members                              (Members card heading)
  *   Not in scope     the home page (#2474) and the app shell (#2473) are outside #2593's area list. SSO/OIDC has
  *                    no UI surface in the app (configured by env vars), so it has no link.
@@ -264,6 +264,12 @@ export const HELP_TOPICS = {
     subject: "board invites",
     summary: "How to review and revoke every board's invites.",
   },
+  "admin.legacy-tokens": {
+    path: "administration/admin-panel/",
+    anchor: "legacy-tokens-section",
+    subject: "legacy tokens",
+    summary: "How to find and revoke tokens created before 1.2.",
+  },
   "admin.panel": {
     path: "administration/admin-panel/",
     anchor: "general-and-email-sections",
@@ -335,6 +341,12 @@ export const HELP_TOPICS = {
     anchor: "create-a-token",
     subject: "personal access tokens",
     summary: "How to create, scope and revoke a token.",
+  },
+  "tokens.legacy": {
+    path: "features/personal-access-tokens/",
+    anchor: "tokens-created-before-12",
+    subject: "tokens created before 1.2",
+    summary: "What a token without scopes can do and how to replace it.",
   },
   mcp: {
     path: "features/mcp-server/",

@@ -68,6 +68,7 @@ from .models import (
     record_email_settings_changes,
     record_invite_link_created,
     record_invite_link_revoked,
+    record_legacy_token_revoked,
     record_email_test,
     record_site_setting_changes,
     snapshot_email_setting,
@@ -1097,7 +1098,7 @@ def legacy_token_queryset():
 class AdminLegacyTokenListView(APIView):
     """GET /api/v1/admin/legacy-tokens/ — unexpired pre-1.2 tokens, for rotation (#1571).
 
-    Read-only: revoking another user's token from here is out of scope. Site
+    Revoking one is :class:`AdminLegacyTokenRevokeView`. Site
     admins only, like every endpoint in this module; a token needs the
     ``admin`` and ``read`` scopes (the path baseline). Lists every owner's
     tokens because the point is to find whom to ask to rotate before
@@ -1140,6 +1141,52 @@ class AdminLegacyTokenListView(APIView):
         return paginator.get_paginated_response(
             AdminLegacyTokenSerializer(page, many=True).data
         )
+
+
+class AdminLegacyTokenRevokeView(APIView):
+    """DELETE /api/v1/admin/legacy-tokens/{id}/ — revoke another user's legacy token (#3045).
+
+    Same revocation as the owner's own ``DELETE /api/v1/auth/tokens/{id}/``: the
+    row is deleted, so the next request with it fails as an unknown token and a
+    WebSocket opened with it closes at its next credential re-check. The lookup
+    is confined to ``scopes IS NULL`` rows (a scoped token is not this
+    endpoint's to revoke) and answers 404 for anything else, an expired legacy
+    token included (it is not listed and cannot authenticate). A repeat revoke
+    is 404 too, since the row is gone; that keeps the call idempotent in effect
+    and writes no second log row. The audit row shares the transaction.
+    """
+
+    permission_classes = _ADMIN_PERMISSIONS
+
+    @extend_schema(
+        operation_id="api_v1_admin_legacy_tokens_revoke",
+        responses={
+            204: None,
+            404: inline_serializer(
+                name="AdminLegacyTokenNotFound", fields={"detail": drf_serializers.CharField()},
+            ),
+        },
+    )
+    @transaction.atomic
+    def delete(self, request, pk):
+        # Locked so two concurrent revokes cannot both find the row and each
+        # record a revocation; the loser sees no row and answers 404.
+        token = (
+            legacy_token_queryset()
+            .select_for_update(of=("self",))
+            .filter(pk=pk)
+            .first()
+        )
+        if token is None:
+            return Response({"detail": "Legacy token not found."}, status=status.HTTP_404_NOT_FOUND)
+        record_legacy_token_revoked(token, actor=request.user, source=AdminActionLog.Source.ADMIN_API)
+        token.delete()
+        # Ids only: never the token value or hash, and no owner email.
+        logger.info(
+            "legacy_token.revoked pat_id=%d owner_id=%d revoked_by=%d",
+            pk, token.user_id, request.user.pk,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ``status`` values for GET /api/admin/users/ (#2501), each a filter on the

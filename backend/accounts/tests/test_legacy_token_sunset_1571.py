@@ -10,7 +10,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -286,3 +286,204 @@ class AdminLegacyTokenListTests(_Base):
     @override_settings(PAT_REFUSE_LEGACY_TOKENS=True)
     def test_list_still_works_for_a_session_admin_with_the_switch_on(self):
         self.assertEqual(self._admin_client().get(LIST).json()["count"], 1)
+
+
+class AdminLegacyTokenRevokeTests(_Base):
+    """DELETE /api/v1/admin/legacy-tokens/{id}/ (#3045)."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = User.objects.create_user(username="admin_3045", password=PW)
+        User.objects.filter(pk=self.admin.pk).update(is_site_admin=True)
+        self.admin.refresh_from_db()
+
+    def _admin_client(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        return client
+
+    def _url(self, pk=None):
+        return f"{LIST}{pk if pk is not None else self.legacy.pk}/"
+
+    def _rows(self):
+        from accounts.models import AdminActionLog
+
+        return AdminActionLog.objects.filter(action=AdminActionLog.Action.LEGACY_TOKEN_REVOKED)
+
+    def test_anonymous_is_401_and_token_survives(self):
+        self.assertEqual(APIClient().delete(self._url()).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+
+    def test_non_admin_is_403_even_for_own_token(self):
+        client = APIClient()
+        client.force_authenticate(self.user)
+        self.assertEqual(client.delete(self._url()).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+        self.assertFalse(self._rows().exists())
+
+    def test_admin_token_without_the_admin_scope_is_403(self):
+        _, raw = PersonalAccessToken.generate(self.admin, "no-admin", scopes=[SCOPE_READ, SCOPE_WRITE])
+        r = self._client(raw).delete(self._url())
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+
+    def test_admin_token_with_the_admin_scope_revokes(self):
+        _, raw = PersonalAccessToken.generate(
+            self.admin, "admin-write", scopes=[SCOPE_ADMIN, SCOPE_WRITE]
+        )
+        r = self._client(raw).delete(self._url())
+        self.assertEqual(r.status_code, status.HTTP_204_NO_CONTENT, r.content)
+
+    def test_admin_token_with_only_admin_read_scope_cannot_write(self):
+        _, raw = PersonalAccessToken.generate(
+            self.admin, "admin-read", scopes=[SCOPE_ADMIN, SCOPE_READ]
+        )
+        r = self._client(raw).delete(self._url())
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+
+    def test_site_admin_revokes_and_the_token_then_fails_auth(self):
+        self.assertEqual(self._client(self.legacy_raw).get(ME).status_code, status.HTTP_200_OK)
+        r = self._admin_client().delete(self._url())
+        self.assertEqual(r.status_code, status.HTTP_204_NO_CONTENT, r.content)
+        self.assertFalse(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+        self.assertEqual(
+            self._client(self.legacy_raw).get(ME).status_code, status.HTTP_401_UNAUTHORIZED
+        )
+        # The owner's scoped token is untouched.
+        self.assertEqual(self._client(self.scoped_raw).get(ME).status_code, status.HTTP_200_OK)
+
+    def test_open_websocket_credential_is_no_longer_live(self):
+        from accounts.ws_auth import CREDENTIAL_PAT, _credential_ref_is_live
+
+        cred = {"kind": CREDENTIAL_PAT, "ref": self.legacy.pk}
+        self.assertTrue(_credential_ref_is_live(cred, self.user))
+        self._admin_client().delete(self._url())
+        self.assertFalse(_credential_ref_is_live(cred, self.user))
+
+    def test_action_log_row_names_token_and_owner_but_never_the_secret(self):
+        from accounts.models import AdminActionLog
+
+        self._admin_client().delete(self._url())
+        (row,) = self._rows()
+        self.assertEqual(row.source, AdminActionLog.Source.ADMIN_API)
+        self.assertEqual(row.actor_id, self.admin.pk)
+        self.assertEqual(row.actor_username, self.admin.username)
+        self.assertEqual(
+            row.metadata,
+            {
+                "token_id": self.legacy.pk,
+                "prefix": self.legacy.prefix,
+                "owner_id": self.user.pk,
+                "owner_username": self.user.username,
+            },
+        )
+        dumped = repr(row.metadata) + row.action
+        self.assertNotIn(self.legacy_raw, dumped)
+        self.assertNotIn(self.legacy.token_hash, dumped)
+
+    def test_request_logs_ids_only(self):
+        with self.assertLogs("accounts.admin_views", level="INFO") as logs:
+            self._admin_client().delete(self._url())
+        text = "\n".join(logs.output)
+        self.assertIn(f"pat_id={self.legacy.pk}", text)
+        self.assertNotIn(self.legacy_raw, text)
+        self.assertNotIn(self.legacy.token_hash, text)
+
+    def test_unknown_id_is_404_with_no_row(self):
+        r = self._admin_client().delete(self._url(999999))
+        self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(self._rows().exists())
+
+    def test_scoped_token_is_404_and_survives(self):
+        r = self._admin_client().delete(self._url(self.scoped.pk))
+        self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.scoped.pk).exists())
+
+    def test_empty_scope_token_is_404_and_survives(self):
+        empty, _ = PersonalAccessToken.generate(self.user, "empty-3045", scopes=[])
+        self.assertEqual(
+            self._admin_client().delete(self._url(empty.pk)).status_code, status.HTTP_404_NOT_FOUND
+        )
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=empty.pk).exists())
+
+    def test_expired_legacy_token_is_404(self):
+        expired, _ = PersonalAccessToken.generate(
+            self.user, "expired-3045", expires_at=timezone.now() - timedelta(days=1)
+        )
+        self.assertEqual(
+            self._admin_client().delete(self._url(expired.pk)).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_repeat_revoke_is_404_and_logs_once(self):
+        client = self._admin_client()
+        self.assertEqual(client.delete(self._url()).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(client.delete(self._url()).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self._rows().count(), 1)
+
+    def test_revoked_token_leaves_the_list(self):
+        client = self._admin_client()
+        client.delete(self._url())
+        self.assertEqual(client.get(LIST).json()["count"], 0)
+
+    def test_admin_can_revoke_their_own_legacy_token(self):
+        own, _ = PersonalAccessToken.generate(self.admin, "own-3045")
+        self.assertEqual(
+            self._admin_client().delete(self._url(own.pk)).status_code, status.HTTP_204_NO_CONTENT
+        )
+
+    def test_guard_without_a_user_denies(self):
+        """Absent-input guard (#1075): the permission chain given no user denies."""
+        from rest_framework.test import APIRequestFactory
+
+        from accounts.admin_views import AdminLegacyTokenRevokeView
+
+        request = APIRequestFactory().delete(self._url())
+        response = AdminLegacyTokenRevokeView.as_view()(request, pk=self.legacy.pk)
+        self.assertIn(response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+        self.assertTrue(PersonalAccessToken.objects.filter(pk=self.legacy.pk).exists())
+
+
+class AdminLegacyTokenRevokeRaceTests(TransactionTestCase):
+    """Two simultaneous revokes of one token: one 204, one 404, one log row (#3045)."""
+
+    def setUp(self):
+        from django.db import connection
+
+        if connection.vendor == "sqlite":
+            self.skipTest("SQLite has no SELECT FOR UPDATE or concurrent writes; needs PostgreSQL.")
+        self.admin = User.objects.create_user(username="race_admin_3045", password=PW)
+        User.objects.filter(pk=self.admin.pk).update(is_site_admin=True)
+        self.admin.refresh_from_db()
+        owner = User.objects.create_user(username="race_owner_3045", password=PW)
+        self.token, _ = PersonalAccessToken.generate(owner, "race-3045")
+
+    def test_concurrent_revokes_yield_one_success(self):
+        import threading
+
+        from django.db import connections
+
+        from accounts.models import AdminActionLog
+
+        results = []
+        barrier = threading.Barrier(2)
+
+        def attempt():
+            client = APIClient()
+            client.force_authenticate(self.admin)
+            try:
+                barrier.wait()
+                results.append(client.delete(f"{LIST}{self.token.pk}/").status_code)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=attempt) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), [status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND])
+        self.assertEqual(
+            AdminActionLog.objects.filter(action=AdminActionLog.Action.LEGACY_TOKEN_REVOKED).count(), 1
+        )

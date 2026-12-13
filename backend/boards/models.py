@@ -2918,6 +2918,10 @@ class CustomFieldDefinition(models.Model):
         default=False,
         help_text="Pin this field's value to the card face. Max 2 per board.",
     )
+    # Deprecated (#1433): kept for the 1.x API contract and never enforced in
+    # 1.x; column entry requirements (#1923) are the per-column rule. The
+    # help_text below is left as-is because changing it emits an AlterField
+    # migration; the API description lives in visiban/field_enforcement.py.
     is_required = models.BooleanField(
         default=False,
         help_text=(
@@ -3241,6 +3245,10 @@ class SwimlaneCustomFieldDefinition(models.Model):
             "so the safe default is the closed one."
         ),
     )
+    # Deprecated (#1433): kept for the 1.x API contract and never enforced in
+    # 1.x; column entry requirements (#1923) are the per-column rule. The
+    # help_text below is left as-is because changing it emits an AlterField
+    # migration; the API description lives in visiban/field_enforcement.py.
     is_required = models.BooleanField(
         default=False,
         help_text=(

@@ -161,6 +161,7 @@ and an audit log an admin can edit is not evidence of anything.
 | `user.reactivated` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 | `invite_link.created` | `{"invite_id": 7, "delivery": "link", "single_use": false, "expires_at": "2026-12-18T12:00:00+00:00"}` *(1.3+; `delivery` is `link` or `email`; `expires_at` is `null` for a link that never expires)* |
 | `invite_link.revoked` | `{"invite_id": 7, "delivery": "link", "reason": "admin"}` *(1.3+; `reason` is `admin`, or `email_failed` when an emailed invite could not be sent)* |
+| `legacy_token.revoked` | `{"token_id": 17, "prefix": "vbn_3f9a", "owner_id": 42, "owner_username": "jordan"}` *(1.3+; a site admin revoked another user's legacy token; never the token value or hash)* |
 
 **Yes, but:** new action types may be added in any minor release; treat an unrecognized `action` as an
 opaque string rather than failing on it.
@@ -266,7 +267,7 @@ opaque string rather than failing on it.
 List every unexpired personal access token created before 1.2 (no scopes recorded), across all
 users, so an administrator can ask each owner to replace theirs before
 `PAT_REFUSE_LEGACY_TOKENS` is turned on (see [Legacy tokens](authentication.md#legacy-tokens)).
-Read-only: an administrator cannot revoke another user's token here yet (#3045); an admin UI tab for this list is tracked in #3044.
+To revoke one, see [`DELETE /api/v1/admin/legacy-tokens/{id}/`](#delete-apiv1adminlegacy-tokensid).
 
 Site-admin only. A personal access token needs the `admin` and `read` scopes. Anonymous requests
 get `401`; a user who is not a site admin, or a token without the `admin` scope, gets `403`.
@@ -305,6 +306,31 @@ never-used tokens last.
 `prefix` is the same non-secret display prefix the owner sees in their own token list.
 `last_used_at` and `expires_at` are `null` for a token never used or that never expires. The owner's
 email address is not included.
+
+### `DELETE /api/v1/admin/legacy-tokens/{id}/`
+
+> **Added in 1.3** (#3045)
+
+Revoke one listed legacy token, whoever owns it. This is the same revocation the owner gets from
+[`DELETE /api/v1/auth/tokens/{id}/`](authentication.md): the token is deleted, so the next request
+with it gets `401`, and a WebSocket opened with it closes at its next credential re-check. The
+owner's other tokens are not touched, and the owner is not notified.
+
+Site-admin only. A personal access token needs the `admin` and `write` scopes. Anonymous requests
+get `401`; a user who is not a site admin, or a token without those scopes, gets `403`. An
+administrator may revoke their own legacy token here too.
+
+| Status | When |
+|---|---|
+| `204 No Content` | The token was revoked. No body. |
+| `404 Not Found` | `{"detail": "Legacy token not found."}`: no such id, or the token is not a legacy token (it has scopes, including an empty list), or it has expired. |
+
+**Revoking twice:** the first call answers `204`; the token is gone, so a repeat answers `404` and
+writes no second log entry. Clients treat `404` after a successful revoke as "already done".
+
+Recorded in the [action log](#action-log) as `legacy_token.revoked` with
+`{"token_id": 17, "prefix": "vbn_3f9a", "owner_id": 42, "owner_username": "jordan"}`. The token
+value and its hash are never stored or logged.
 
 ---
 

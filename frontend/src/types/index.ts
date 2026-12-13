@@ -732,7 +732,7 @@ export interface CustomFieldDefinition {
    * Optional because a payload from a server before 1.3 does not carry it.
    */
   has_values?: boolean;
-  /** Declared but not enforced in v1 — see the serializer. */
+  /** @deprecated No effect (#1433); stored and returned for API compatibility, never enforced in 1.x. Use column entry requirements to require a card field. */
   is_required: boolean;
   help_text: string;
   /** Display-only text shown before a number value, e.g. `"$"` (#1391). `""` = none. Never stripped. */
@@ -892,7 +892,7 @@ export interface SwimlaneCustomFieldDefinition {
    * to hide client-side.
    */
   is_admin_only: boolean;
-  /** Declared but not enforced in v1 — see the serializer. */
+  /** @deprecated No effect (#1433); stored and returned for API compatibility, never enforced in 1.x. */
   is_required: boolean;
   help_text: string;
   /** Display-only text shown before a number value, e.g. `"$"` (#1391). `""` = none. Never stripped. */
@@ -2698,6 +2698,20 @@ export interface BoardInviteLink {
  * token, returned once and never again. */
 export interface CreatedBoardInviteLink extends BoardInviteLink {
   token: string;
+}
+
+/** One pre-1.2 personal access token in the site-admin list (#3044). Mirrors `AdminLegacyTokenSerializer`; never carries the token value or the owner's email. */
+export interface AdminLegacyToken {
+  id: number;
+  name: string;
+  /** Non-secret display prefix the owner also sees in their own token list. */
+  prefix: string;
+  owner: { id: number; username: string };
+  created_at: string;
+  /** Null for a token never used. */
+  last_used_at: string | null;
+  /** Null for a token that never expires. */
+  expires_at: string | null;
 }
 
 /** One row of the site-admin GET /admin/board-invite-links/ list (#439):

@@ -1182,6 +1182,11 @@ class AdminActionLog(models.Model):
         # recorded here (docs/architecture/open-core-boundary.md).
         INVITE_LINK_CREATED = "invite_link.created", "Site invite link created"
         INVITE_LINK_REVOKED = "invite_link.revoked", "Site invite link revoked"
+        # A site admin revoked another user's legacy (pre-1.2, unscoped)
+        # personal access token (#3045), by record_legacy_token_revoked. The
+        # metadata names the token by id and display prefix and its owner by id
+        # and username: never the token value or its hash.
+        LEGACY_TOKEN_REVOKED = "legacy_token.revoked", "Legacy token revoked"
 
     class Source(models.TextChoices):
         """Which operator path performed the action."""
@@ -1389,6 +1394,27 @@ def record_invite_link_revoked(link, *, actor, source, reason="admin") -> "Admin
         source=source,
         actor=actor,
         metadata={"invite_id": link.pk, "delivery": link.delivery, "reason": reason},
+    )
+
+
+def record_legacy_token_revoked(token, *, actor, source) -> "AdminActionLog":
+    """Append a ``legacy_token.revoked`` row for personal access token *token* (#3045).
+
+    Call in the transaction that deletes the token. ``prefix`` is the non-secret
+    display prefix the owner and the admin list already show; the raw value and
+    the stored hash are never recorded (CLAUDE.md: no tokens in logs), so the
+    row cannot be used to authenticate. The owner is stored by id and username.
+    """
+    return AdminActionLog.record(
+        action=AdminActionLog.Action.LEGACY_TOKEN_REVOKED,
+        source=source,
+        actor=actor,
+        metadata={
+            "token_id": token.pk,
+            "prefix": token.prefix,
+            "owner_id": token.user_id,
+            "owner_username": token.user.username,
+        },
     )
 
 

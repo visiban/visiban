@@ -989,3 +989,54 @@ The window is the documented revocation bound: `docs/api/websockets.md` § Acces
 - Admitting new people to an invite-only instance stays a site-admin decision, because any user can create a group and become its admin.
 
 **Yes, but:** making someone an admin takes a second step, a role change after they join. See [Invite people with a link](../features/group-invites.md).
+
+---
+
+<a id="saved-filter-number-operators-require-an-empty-legacy-equals"></a>
+
+## Saved-filter number operators require an empty legacy equals
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#3051). 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** #1847 made the saved-filter API refuse a date, text or list entry whose new `op` comes with a non-empty legacy key (`equals`, `query`, `values`). The number operators of #2357 came first and only asked clients to write `equals: ""`. Can the API enforce that for number entries now, under the 1.x saved-filter contract?
+
+**Facts checked:**
+
+- **Before this change**, `POST /api/v1/boards/{id}/saved-filters/` accepted and stored `{kind: "number", op: "between", min: "1", max: "5", equals: "3"}`.
+- **A release from before #2357 (1.2.x)** reads only `equals` and applies it as an exact match, so it would show that entry as "= 3", the wrong cards. This is the harm #1847 guards against for the other kinds.
+- **#2357 shipped only in pre-release tags** `v1.3.0-alpha.1` and `v1.3.0-alpha.2`, not in a beta or GA. No 1.2.x client could have saved a number `op`. #1847's guard is in no tag yet.
+- **Validation runs on write only.** The list endpoint returns stored rows as they are, so a row an alpha stored against the rule still lists. The Filter panel writes `equals: ""` for every operator but `eq` (`frontend/src/utils/numberFilter.ts`), so it never hits the new `400`.
+
+**Decision:** enforce the rule. `_validate_number_operator` returns a `400` for a non-empty `equals` with `between`, `empty` or `not_empty`, like the other kinds. An explicit or absent `eq` keeps its `equals`.
+
+**Why:** the number operators are new in 1.3 and have reached only alpha tags, so tightening them now breaks no 1.x GA client. A mismatched pair is provably wrong in an older release. Enforcing also gives every custom-field kind the same rule.
+
+**Yes, but:** a script written against a 1.3 alpha that sends a filled `equals` with a number `op` now gets a `400` and must send `""`. No upgrade-guide row was added: the guide is for 1.2.x installs, which had no number operators. The changelog fragment `changelog.d/3051.changed.md` covers alpha testers. The rule is in [Saved Filters](../api/boards.md#saved-filters).
+
+**If the owner prefers option (b), documenting the gap as accepted:** revert the check in `_validate_number_operator` and its tests, and restore the "not checked this way" note in `docs/api/boards.md`.
+
+---
+
+<a id="custom-field-is-required-is-deprecated-not-enforced"></a>
+
+## Custom field `is_required` is deprecated, not enforced
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#1433). 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** `CustomFieldDefinition.is_required` and `SwimlaneCustomFieldDefinition.is_required` have been stored, editable through the API, and never enforced since 1.2. [Field Enforcement](field-enforcement.md) (#1077) lists each scaffold with a tracking issue that either wires it or retires it. Which one, under the 1.x API contract?
+
+**Facts checked:**
+
+- **No code path reads the flag.** It is in both definition serializers, the JSON export and import, the field-set library copy (`_COPIED_DEFINITION_ATTRS`), the sample boards and the seed data. No card or swimlane write checks it, the MCP tools do not expose it, and no Django admin form shows it.
+- **No screen sets or shows it.** The web client sends `is_required` only in test fixtures, and card detail deliberately shows no required marker. So a board can hold `true` only from an API client, an import, or a field copied from such a board.
+- **Since 1.3, column [Entry requirements](../features/entry-requirements.md) (#1923) do the job for card fields, and do it better.** The *is filled* condition requires a card field before a card enters a column. It is set per column, so a field can be optional in Backlog and required in Review, and it can warn, block with an override reason on record, or hard-block. A card-wide `is_required` could only make a field required everywhere, from the moment a card is created.
+- **Enforcing it now would break existing installs.** Any board where an API client or import set `is_required: true` accepts card and swimlane writes that leave the field empty today. Enforcing would turn those writes into `400`s for API clients, MCP agents and the web client, which has no required marker to warn the user first.
+- **Swimlane fields have no Entry requirements equivalent.** Requirements gate cards entering columns; a swimlane does not move.
+
+**Decision:** retire both flags by deprecating them in place. They stay in every serializer, are still accepted, stored and returned, and are copied, exported and imported unchanged. The OpenAPI schema marks them `deprecated: true`, and their descriptions (`visiban/field_enforcement.py`) say they have no effect, will not be enforced in any 1.x release, and point card fields to Entry requirements. The model `help_text` is left alone, because changing it would emit an `AlterField` migration for a documentation-only change. The same pattern was used for `allowed_priorities` (#1429) and `default_board_member_role` (#1430).
+
+**Why:** Entry requirements already cover the need for card fields, per column and with an override record. A second, cruder rule would duplicate that, and enforcing it would break writes that 1.x clients make today. The 1.x contract forbids removing the field, so deprecation is as far as retiring can go before 2.0.
+
+**Yes, but:** a team that wants a swimlane field to be required has no rule for it. Nobody has asked for one; if someone does, it gets its own issue and design, not this flag. Removing the flag is a 2.0 change.
+
+**If the owner prefers enforcement instead:** it has to be opt-in to stay non-breaking, for example a per-board switch that is off by default, and it would need a required marker in card detail and the Edit Swimlane modal, so that the web client does not hit `400`s it cannot explain. That is a new feature with its own `ux-design` pass. Reverting this change means dropping `deprecate_fields` from both serializers and restoring the scaffold descriptions.

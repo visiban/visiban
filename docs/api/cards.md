@@ -304,7 +304,7 @@ Update card fields. Requires member or above. Returns `404 Not Found` if the car
 - A `field_definition` id that does not belong to this card's board is rejected with `400`,
   as is the same field appearing twice in one payload.
 - Setting a value is a card edit: it uses the same role allow-list and ownership gate as any other field, bumps `version`, and appears in the `card.updated` WebSocket payload.
-- `is_required` is **not enforced** in this release.
+- A field definition's `is_required` is **deprecated (#1433) and never enforced** in 1.x: a create or update that leaves it empty is accepted. Column [entry requirements](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) are the way to require a value.
 
 **Errors:**
 - `400 Bad Request` with the message on `custom_field_values` for any of the above. The whole update is rolled back, so one failed value never leaves a card half-updated.
