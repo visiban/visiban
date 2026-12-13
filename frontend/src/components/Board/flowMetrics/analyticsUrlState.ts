@@ -15,6 +15,9 @@ export const ANALYTICS_PARAM = {
   swimlane: "a_swimlane",
   label: "a_label",
   parent: "a_parent",
+  /** #3105: an explicit window's first and last day, `YYYY-MM-DD`; both or neither. */
+  from: "a_from",
+  to: "a_to",
   /** #3020: "1" leaves External blocks out of the blocked figures. */
   excludeExternal: "a_ext",
   by: "a_by",
@@ -32,6 +35,34 @@ export const ANALYTICS_PARAM_NAMES: readonly string[] = Object.values(ANALYTICS_
 /** The periods the filter bar offers; anything else in `a_days` is ignored. */
 export const ANALYTICS_DAY_OPTIONS = [30, 90, 180, 365] as const;
 export const ANALYTICS_DEFAULT_DAYS = 90;
+/** #3105: the longest explicit window the server accepts (`from_date`/`to_date`). */
+export const ANALYTICS_MAX_RANGE_DAYS = 366;
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+/** A real calendar day as `YYYY-MM-DD`, or null ("2026-02-30", "abc"). */
+function parseDay(raw: string | null): number | null {
+  if (raw === null || !ISO_DAY.test(raw)) return null;
+  const at = Date.parse(`${raw}T00:00:00Z`);
+  return Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== raw ? null : at;
+}
+
+/**
+ * #3105: the inclusive length of a window, or null when it is not one the server accepts
+ * (a malformed day, an end before the start, longer than ANALYTICS_MAX_RANGE_DAYS).
+ */
+export function rangeDays(from: string | null | undefined, to: string | null | undefined): number | null {
+  const start = parseDay(from ?? null);
+  const end = parseDay(to ?? null);
+  if (start === null || end === null || end < start) return null;
+  const days = Math.round((end - start) / DAY_MS) + 1;
+  return days > ANALYTICS_MAX_RANGE_DAYS ? null : days;
+}
+
+/** #3105: the period's identity, for comparing two selections: a range or a preset. */
+export const periodKey = (f: Pick<FlowFilters, "days" | "fromDate" | "toDate">) =>
+  f.fromDate && f.toDate ? `${f.fromDate}~${f.toDate}` : String(f.days);
 
 export type AnalyticsTab = "overview" | "swimlanes";
 
@@ -64,21 +95,36 @@ function parseId(raw: string | null): number | null {
  */
 export function parseAnalyticsFilters(params: URLSearchParams): FlowFilters {
   const days = Number(params.get(ANALYTICS_PARAM.days));
+  // #3105: a valid explicit window wins over a preset; an invalid one is ignored like any bad value.
+  const fromDate = params.get(ANALYTICS_PARAM.from);
+  const toDate = params.get(ANALYTICS_PARAM.to);
+  const custom = rangeDays(fromDate, toDate);
   // #2754: named only when set, so a selection without a parent keeps its three-key shape.
   const parentId = parseId(params.get(ANALYTICS_PARAM.parent));
   return {
-    days: (ANALYTICS_DAY_OPTIONS as readonly number[]).includes(days) ? days : ANALYTICS_DEFAULT_DAYS,
+    days: custom ?? ((ANALYTICS_DAY_OPTIONS as readonly number[]).includes(days) ? days : ANALYTICS_DEFAULT_DAYS),
     swimlaneId: parseId(params.get(ANALYTICS_PARAM.swimlane)),
     labelId: parseId(params.get(ANALYTICS_PARAM.label)),
     ...(parentId !== null && { parentId }),
     // #3020: named only when on, like the parent, so the default shape is unchanged.
     ...(params.get(ANALYTICS_PARAM.excludeExternal) === "1" && { excludeExternalBlocks: true }),
+    // #3105: named only when set, like the parent, so a preset keeps its shape.
+    ...(custom !== null && { fromDate: fromDate as string, toDate: toDate as string }),
   };
 }
 
 /** Writes `filters` into `next`, leaving a parameter out when it holds its default. */
 export function writeAnalyticsFilters(next: URLSearchParams, filters: FlowFilters): void {
-  if (filters.days === ANALYTICS_DEFAULT_DAYS) next.delete(ANALYTICS_PARAM.days);
+  // #3105: an explicit window replaces the preset in the URL; a preset clears the window.
+  const custom = filters.fromDate && filters.toDate && rangeDays(filters.fromDate, filters.toDate) !== null;
+  if (custom) {
+    next.set(ANALYTICS_PARAM.from, filters.fromDate as string);
+    next.set(ANALYTICS_PARAM.to, filters.toDate as string);
+  } else {
+    next.delete(ANALYTICS_PARAM.from);
+    next.delete(ANALYTICS_PARAM.to);
+  }
+  if (custom || filters.days === ANALYTICS_DEFAULT_DAYS) next.delete(ANALYTICS_PARAM.days);
   else next.set(ANALYTICS_PARAM.days, String(filters.days));
   if (filters.swimlaneId === null) next.delete(ANALYTICS_PARAM.swimlane);
   else next.set(ANALYTICS_PARAM.swimlane, String(filters.swimlaneId));

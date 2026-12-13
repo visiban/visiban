@@ -33,6 +33,7 @@ import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
 import type { DrillLink } from "./analyticsUrlState";
+import { periodKey } from "./analyticsUrlState";
 
 interface Props {
   boardId: number;
@@ -240,7 +241,7 @@ export default function AnalyticsOverview({
   // for, not the live selection: otherwise a pending refetch would show the wrong state.
   const shownFilters = fetchedFilters ?? filters;
   // The filter bar can name a selection (or a breakdown) the kept numbers were never computed for.
-  const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId
+  const differs = (shown: FlowFilters) => periodKey(shown) !== periodKey(filters) || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId
     || (shown.parentId ?? null) !== (filters.parentId ?? null)
     || (shown.excludeExternalBlocks === true) !== (filters.excludeExternalBlocks === true);
   const unapplied = differs(shownFilters) || JSON.stringify(overview.fetchedGrouping) !== JSON.stringify(grouping);
@@ -249,8 +250,12 @@ export default function AnalyticsOverview({
   // after a failed refetch it does not undo the newer selection in the filter bar (#2786).
   const changeFromShown = (next: FlowFilters) => {
     const parentId = (next.parentId ?? null) === (shownFilters.parentId ?? null) ? filters.parentId : next.parentId;
+    // #3105: a chip that changed the period (Show last 90 days) drops a window; otherwise keep the live one.
+    const period = periodKey(next) === periodKey(shownFilters)
+      ? { days: filters.days, ...(filters.fromDate && filters.toDate && { fromDate: filters.fromDate, toDate: filters.toDate }) }
+      : { days: next.days, ...(next.fromDate && next.toDate && { fromDate: next.fromDate, toDate: next.toDate }) };
     onFiltersChange({
-      days: next.days === shownFilters.days ? filters.days : next.days,
+      ...period,
       swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
       labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
       ...(parentId != null && { parentId }),
@@ -262,10 +267,9 @@ export default function AnalyticsOverview({
   const selectParent = useCallback((parentId: number) => {
     headingRef?.current?.focus();
     onFiltersChange({
-      days: filters.days, swimlaneId: filters.swimlaneId, labelId: filters.labelId, parentId,
-      ...(filters.excludeExternalBlocks && { excludeExternalBlocks: true }),
+      ...filters, parentId,
     });
-  }, [filters.days, filters.swimlaneId, filters.labelId, filters.excludeExternalBlocks, onFiltersChange, headingRef]);
+  }, [filters, onFiltersChange, headingRef]);
   // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
@@ -339,13 +343,13 @@ export default function AnalyticsOverview({
   // The rows on screen can be exported as they are when they were fetched for the filters on screen, in the board's zone.
   const heatmapFilters = heatmap.fetchedFilters;
   const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
-    && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
+    && periodKey(heatmapFilters) === periodKey(shownFilters) && heatmapFilters.swimlaneId === shownFilters.swimlaneId
     && heatmapFilters.labelId === shownFilters.labelId
     && (heatmapFilters.parentId ?? null) === (shownFilters.parentId ?? null)
     && (heatmapFilters.excludeExternalBlocks === true) === (shownFilters.excludeExternalBlocks === true) && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
-  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${shownFilters.excludeExternalBlocks === true}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${filters.excludeExternalBlocks === true}|${timeZone}`;
+  const shownKey = `${periodKey(shownFilters)}|${periodKey(filters)}|${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${shownFilters.excludeExternalBlocks === true}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${filters.excludeExternalBlocks === true}|${timeZone}`;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -378,6 +382,7 @@ export default function AnalyticsOverview({
         boardId, shownFilters.days, undefined, {
           swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null,
           excludeExternalBlocks: shownFilters.excludeExternalBlocks === true,
+          fromDate: shownFilters.fromDate, toDate: shownFilters.toDate,
         },
         undefined, { signal: controller.signal },
       ), cancelableWait, controller.signal) as AnalyticsData | null;

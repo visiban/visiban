@@ -39,11 +39,23 @@ export interface FlowFilters {
    * existing request is unchanged.
    */
   excludeExternalBlocks?: boolean;
+  /**
+   * #3105 — an explicit window, `YYYY-MM-DD` in the board's zone, inclusive. Both or neither:
+   * when set, `from_date`/`to_date` are sent instead of `days`, and `days` holds its length so
+   * period-labelled copy still reads it.
+   */
+  fromDate?: string;
+  toDate?: string;
 }
 
-function flowParams({ days, swimlaneId, labelId, parentId, excludeExternalBlocks }: FlowFilters) {
+/** #3105: `from_date`/`to_date` for an explicit window, else `days`; never both (the server refuses both). */
+export function periodParams({ days, fromDate, toDate }: Pick<FlowFilters, 'days' | 'fromDate' | 'toDate'>) {
+  return fromDate && toDate ? { from_date: fromDate, to_date: toDate } : { days };
+}
+
+function flowParams({ days, swimlaneId, labelId, parentId, excludeExternalBlocks, fromDate, toDate }: FlowFilters) {
   return {
-    days,
+    ...periodParams({ days, fromDate, toDate }),
     ...(swimlaneId !== null && { swimlane_id: swimlaneId }),
     ...(labelId !== null && { label_id: labelId }),
     ...(parentId != null && { parent_id: parentId }),
@@ -164,7 +176,7 @@ export const getFlowSwimlanes = (
   client
     .get<FlowSwimlaneComparison>(`/api/v1/boards/${boardId}/metrics/swimlanes/`, {
       params: {
-        days: filters.days,
+        ...periodParams(filters),
         ...(filters.labelId !== null && { label_id: filters.labelId }),
         ...(filters.parentId != null && { parent_id: filters.parentId }),
         ...(filters.excludeExternalBlocks && { exclude_external_blocks: true }),

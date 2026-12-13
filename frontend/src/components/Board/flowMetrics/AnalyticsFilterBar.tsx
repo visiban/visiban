@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowParents } from "../../../types";
@@ -6,6 +7,63 @@ import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
 import type { Breakdown } from "./breakdown";
 import { DEFAULT_DAYS, RANGES } from "./useAnalyticsFilters";
+import { ANALYTICS_MAX_RANGE_DAYS, rangeDays } from "./analyticsUrlState";
+import { formatDate } from "./flowFormat";
+
+/** The Date range entry that opens the two date fields (#3105); never sent anywhere. */
+const CUSTOM = -1;
+const DAY_MS = 86_400_000;
+const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
+const dayLabel = (day: string) => formatDate(`${day}T00:00:00Z`);
+const INPUT = "text-sm px-2 py-1.5 rounded border border-line-strong bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+
+/**
+ * #3105: From and To fields for an explicit window, applied together so a half-typed range never
+ * fetches. The window is inclusive, at most ANALYTICS_MAX_RANGE_DAYS long, as the server allows.
+ */
+function CustomRange({ filters, onApply, onCancel }: {
+  filters: FlowFilters; onApply: (fromDate: string, toDate: string) => void; onCancel: () => void;
+}) {
+  // A new window starts as the last two weeks, ending today.
+  const [from, setFrom] = useState(filters.fromDate ?? isoDay(Date.now() - 13 * DAY_MS));
+  const [to, setTo] = useState(filters.toDate ?? isoDay(Date.now()));
+  const [error, setError] = useState<string | null>(null);
+  const apply = () => {
+    if (rangeDays(from, to) === null) {
+      setError(!from || !to ? "Enter both dates."
+        : to < from ? "The end date must not be before the start date."
+          : `Pick at most ${ANALYTICS_MAX_RANGE_DAYS} days.`);
+      return;
+    }
+    setError(null);
+    onApply(from, to);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Custom date range" data-testid="analytics-custom-range">
+      <label className="flex items-center gap-1 text-sm text-fg-secondary">
+        From
+        <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={INPUT}
+          aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
+      </label>
+      <label className="flex items-center gap-1 text-sm text-fg-secondary">
+        To
+        <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={INPUT}
+          aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
+      </label>
+      <button type="button" onClick={apply}
+        className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+        Apply
+      </button>
+      {!filters.fromDate && (
+        <button type="button" onClick={onCancel}
+          className="text-sm px-2 py-1.5 rounded text-fg-tertiary hover:text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          Cancel
+        </button>
+      )}
+      {error && <p id="analytics-range-error" role="alert" className="text-sm text-danger-on-tint">{error}</p>}
+    </div>
+  );
+}
 
 interface Props {
   filters: FlowFilters;
@@ -48,17 +106,41 @@ export default function AnalyticsFilterBar({
   const plural = (parents?.term_plural ?? "Parents").toLowerCase();
   const anyArchived = parentList.some((p) => p.archived);
   const shownParent = filters.parentId == null ? undefined : parentList.find((p) => p.id === filters.parentId);
+  // #3105: an explicit window shows its fields; "Custom range…" opens them before one is applied.
+  const custom = Boolean(filters.fromDate && filters.toDate);
+  const [editingRange, setEditingRange] = useState(false);
+  const { fromDate: _from, toDate: _to, ...presetFilters } = filters;
+  const rangeOptions = [
+    ...RANGES,
+    { value: CUSTOM, label: custom ? `${dayLabel(filters.fromDate as string)} – ${dayLabel(filters.toDate as string)}` : "Custom range…" },
+  ];
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Filters">
       {/* The default is not an active filter: it keeps the neutral trigger. */}
       <SingleSelectDropdown
         label="Last 90 days"
         ariaLabel="Date range"
-        options={RANGES}
-        selected={filters.days === DEFAULT_DAYS ? null : filters.days}
-        onChange={(value) => onFiltersChange({ ...filters, days: value ?? DEFAULT_DAYS })}
+        options={rangeOptions}
+        selected={custom || editingRange ? CUSTOM : filters.days === DEFAULT_DAYS ? null : filters.days}
+        onChange={(value) => {
+          if (value === CUSTOM) { setEditingRange(true); return; }
+          setEditingRange(false);
+          // A preset replaces an explicit window (#3105).
+          onFiltersChange({ ...presetFilters, days: value ?? DEFAULT_DAYS });
+        }}
         portalMenu
       />
+      {(custom || editingRange) && (
+        <CustomRange
+          key={`${filters.fromDate ?? ""}~${filters.toDate ?? ""}`}
+          filters={filters}
+          onApply={(fromDate, toDate) => {
+            setEditingRange(false);
+            onFiltersChange({ ...filters, days: rangeDays(fromDate, toDate) as number, fromDate, toDate });
+          }}
+          onCancel={() => setEditingRange(false)}
+        />
+      )}
       {showSwimlane && (
         <SingleSelectDropdown
           label="All swimlanes"

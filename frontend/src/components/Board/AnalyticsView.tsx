@@ -61,7 +61,9 @@ function viewHref(current: URLSearchParams, view: "overview" | "swimlanes"): str
 }
 
 /** The period in words, in the board's zone like every bucket (UTC by default): "Aug 16 – Nov 14". */
-function periodText({ days }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+function periodText({ days, fromDate, toDate }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+  // #3105: an explicit window names its own days (calendar dates, so read in UTC, not shifted by the zone).
+  if (fromDate && toDate) return `${formatDate(`${fromDate}T00:00:00Z`)} – ${formatDate(`${toDate}T00:00:00Z`)}`;
   // Ends when the numbers arrived, as the cycle chart's axis does (#2786); now, only before the first answer.
   const end = fetchedAt ?? Date.now();
   return `${formatDate(end - days * DAY_MS, timeZone)} – ${formatDate(end, timeZone)}`;
@@ -140,7 +142,7 @@ export default function AnalyticsView({
   // `filters` would refetch every chart and close an open drill-down.
   const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
   const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
-  const { days } = urlFilters;
+  const { days, fromDate, toDate } = urlFilters;
   const headingRef = useRef<HTMLHeadingElement>(null);
   // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
   const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
@@ -167,8 +169,9 @@ export default function AnalyticsView({
     () => ({
       days, swimlaneId, labelId, ...(parentId !== null && { parentId }),
       ...(excludeExternalBlocks && { excludeExternalBlocks }),
+      ...(fromDate && toDate && { fromDate, toDate }),
     }),
-    [days, swimlaneId, labelId, parentId, excludeExternalBlocks],
+    [days, swimlaneId, labelId, parentId, excludeExternalBlocks, fromDate, toDate],
   );
   // Both unmount the state whose button was pressed: focus moves to the page heading first.
   const dropParent = useCallback(() => {

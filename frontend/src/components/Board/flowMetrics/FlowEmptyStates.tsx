@@ -2,6 +2,7 @@ import type { FlowFilters } from "../../../api/flowMetrics";
 import { chartTint } from "../../../utils/chartScale";
 import { HATCH_CSS as HATCH } from "./hatch";
 import { DEFAULT_DAYS, RANGES } from "./useAnalyticsFilters";
+import { formatDate } from "./flowFormat";
 
 const PRIMARY_BUTTON = "px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const SECONDARY_BUTTON = "px-3 py-1.5 text-sm rounded border border-line-strong text-fg-secondary hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -88,8 +89,14 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
   const swimlane = filters.swimlaneId === null ? null : swimlanes.find((s) => s.id === filters.swimlaneId)?.name ?? "this swimlane";
   const label = filters.labelId === null ? null : labels.find((l) => l.id === filters.labelId)?.name ?? "this label";
   const parent = filters.parentId == null ? null : parentTitle ?? "this parent";
-  const shortPeriod = filters.days < DEFAULT_DAYS;
-  const periodLabel = RANGES.find((r) => r.value === filters.days)?.label ?? `Last ${filters.days} days`;
+  // #3105: an explicit window is always a removable filter; removing it goes back to the default preset.
+  const shortPeriod = Boolean(filters.fromDate && filters.toDate) || filters.days < DEFAULT_DAYS;
+  const { fromDate: _from, toDate: _to, ...presetFilters } = filters;
+  const lastNinety = { ...presetFilters, days: DEFAULT_DAYS };
+  // #3105: an explicit window names its days ("Jun 1 – Jun 14"), never a preset it is not.
+  const periodLabel = filters.fromDate && filters.toDate
+    ? `${formatDate(`${filters.fromDate}T00:00:00Z`)} – ${formatDate(`${filters.toDate}T00:00:00Z`)}`
+    : RANGES.find((r) => r.value === filters.days)?.label ?? `Last ${filters.days} days`;
   const subject = [
     swimlane !== null ? `in the ${swimlane} swimlane` : null,
     label !== null ? `with the label ${label}` : null,
@@ -99,7 +106,7 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
   if (swimlane !== null) chips.push({ key: "swimlane", text: swimlane, remove: () => onFiltersChange({ ...filters, swimlaneId: null }) });
   if (label !== null) chips.push({ key: "label", text: label, remove: () => onFiltersChange({ ...filters, labelId: null }) });
   if (parent !== null) chips.push({ key: "parent", text: parent, remove: () => onFiltersChange({ ...filters, parentId: null }) });
-  if (shortPeriod) chips.push({ key: "period", text: periodLabel, remove: () => onFiltersChange({ ...filters, days: DEFAULT_DAYS }) });
+  if (shortPeriod) chips.push({ key: "period", text: periodLabel, remove: () => onFiltersChange(lastNinety) });
   return (
     <div
       className="bg-surface border border-line rounded-lg p-8 flex flex-col items-center gap-3 text-center min-w-0"
@@ -128,7 +135,7 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
       )}
       <div className="flex flex-col items-center gap-2">
         {shortPeriod && (
-          <button type="button" onClick={() => onFiltersChange({ ...filters, days: DEFAULT_DAYS })} className={PRIMARY_BUTTON}>
+          <button type="button" onClick={() => onFiltersChange(lastNinety)} className={PRIMARY_BUTTON}>
             {`Show last ${DEFAULT_DAYS} days`}
           </button>
         )}

@@ -70,7 +70,7 @@ A board with more than 100 swimlanes shows 100 rows at a time: a line above the 
 
 One filter bar drives every panel on the page, the heatmap, stalled and blocked sections included; no panel has a period control of its own.
 
-- **Date range:** the last 30, 90, 180 or 365 days. **90 by default**, because a weekly median needs five whole weeks and percentiles need enough finished cards.
+- **Date range:** the last 30, 90, 180 or 365 days. **90 by default**, because a weekly median needs five whole weeks and percentiles need enough finished cards. <span class="vb-version" title="Added in 1.3">1.3+</span> **Custom range…** opens **From** and **To** date fields for a specific window, such as the two weeks around an outage; **Apply** sets both at once. Both days are included, in the board's time zone, and a window can be up to 366 days long. The menu then names the window ("Nov 1 – Nov 14"), and picking a preset goes back to it. Every panel follows the window, the heatmap and **Export CSV** included. What is "now" stays now: **Needs attention**, WIP age, cards in a column and the heatmap's Current mode describe the board today, and the heatmap's stalled cards are stalled today. Comparing one period with another is not offered.
 - **Parent:** on a board whose cards have a parent you can open, a filter named after the parent boards' term (for example **Initiative**) narrows the Overview and the Swimlanes view to one parent's children. Archived parents come last, under **Archived**, and with more than five parents the menu has a search box. While it is set, a line under the filter bar reads, for example, "Showing Billing v2 · 15 cards" (the parent's cards on this board), with **Clear**. A shared link to a parent that is not one of this board's parents you can open shows one state, "This initiative isn't on this board", whatever the reason, with **Show all initiatives** and **Clear all filters**; it never names the parent. In the API, `parent_id` on any `metrics/*` endpoint does the same; any id that is not such a parent gets the one error `parent_id: Not a parent on this board.` The **How work flows** Table view and **Export CSV** are narrowed by it too: the older `analytics/` endpoint that feeds them takes the same `parent_id`, with the same check and the same error.
 - **Swimlane** and **Label:** use each card's current swimlane and labels. The Swimlane filter selects the cards in that swimlane now, even when a breakdown or the Swimlanes view counts some of their work under another swimlane (see [Break down by](#break-down-by)).
 
@@ -82,7 +82,8 @@ Period, Swimlane, Label, Parent, **Break down by**, **Group lanes by**, **Sort**
 
 | Parameter | Values | Left out when |
 |---|---|---|
-| `a_days` | `30`, `90`, `180`, `365` | 90 (the default) |
+| `a_days` | `30`, `90`, `180`, `365` | 90 (the default), or a custom range is set |
+| `a_from`, `a_to` | A custom range's first and last day, `YYYY-MM-DD` (1.3+); both or neither | no custom range |
 | `a_swimlane` | a swimlane id on this board | no swimlane filter |
 | `a_label` | a label id on this board | no label filter |
 | `a_parent` | a parent card id | no parent filter |
@@ -316,7 +317,7 @@ Click **Export CSV**, at the right of the filter bar, to download the heatmap da
 
 ### API reference
 
-**API:** `GET /api/v1/boards/{id}/analytics/?days=30`. The charts use the [flow metrics endpoints](../api/boards.md#flow-metrics): the Overview reads all of them through one [`metrics/overview`](../api/boards.md#get-apiv1boardsidmetricsoverview) request, which loads the board's history once instead of once per chart.
+**API:** `GET /api/v1/boards/{id}/analytics/?days=30`, or <span class="vb-version" title="Added in 1.3">1.3+</span> `?from_date=2026-11-01&to_date=2026-11-14` for an explicit window, validated as on `metrics/*` (inclusive, board time zone, at most 366 days, not combined with `days`). The charts use the [flow metrics endpoints](../api/boards.md#flow-metrics): the Overview reads all of them through one [`metrics/overview`](../api/boards.md#get-apiv1boardsidmetricsoverview) request, which loads the board's history once instead of once per chart.
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|

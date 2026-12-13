@@ -33,7 +33,11 @@ export function useAnalyticsFilters(url?: AnalyticsUrlParams) {
       update((p) => writeAnalyticsFilters(p, typeof next === "function" ? next(parseAnalyticsFilters(p)) : next)),
     [update],
   );
-  const setDays = useCallback((days: number) => update((p) => writeAnalyticsFilters(p, { ...parseAnalyticsFilters(p), days })), [update]);
+  // A preset replaces an explicit window (#3105).
+  const setDays = useCallback((days: number) => update((p) => {
+    const { fromDate: _from, toDate: _to, ...rest } = parseAnalyticsFilters(p);
+    writeAnalyticsFilters(p, { ...rest, days });
+  }), [update]);
   const setSwimlaneId = useCallback((swimlaneId: number | null) => update((p) => writeAnalyticsFilters(p, { ...parseAnalyticsFilters(p), swimlaneId })), [update]);
   const setLabelId = useCallback((labelId: number | null) => update((p) => writeAnalyticsFilters(p, { ...parseAnalyticsFilters(p), labelId })), [update]);
   const clear = useCallback(() => update((p) => writeAnalyticsFilters(p, { days: DEFAULT_DAYS, swimlaneId: null, labelId: null })), [update]);
