@@ -18,6 +18,8 @@ interface Props {
   /** Undefined until the first answer. */
   blocked: Result<FlowBlocked> | undefined;
   days: number;
+  /** The data was fetched without External blocks (#3020). */
+  excludeExternalBlocks?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * period it shows an empty state that names the next action (#2457), and
  * Cycle time keeps its half width.
  */
-function BlockedSection({ blocked, days }: Props) {
+function BlockedSection({ blocked, days, excludeExternalBlocks = false }: Props) {
   const data = blocked?.data;
   if (!data) return <PanelPlaceholder title="Why cards get blocked" failed={blocked?.error !== undefined} height="h-24" />;
   if (data.total.blocks === 0 && data.reasons.length === 0) {
@@ -39,7 +41,9 @@ function BlockedSection({ blocked, days }: Props) {
       >
         <div className="flex items-center gap-2"><h2 id="analytics-blocked-heading" className="text-sm font-semibold text-fg">Why cards get blocked</h2><HelpLink topic="analytics.blocked" /></div>
         <p className="text-sm text-fg-tertiary" data-testid="analytics-blocked-empty">
-          No block reasons recorded in this period. Mark a card as blocked and give a reason on the board, and the reasons rank here by time blocked.
+          {excludeExternalBlocks
+            ? "No Internal or uncategorized block reasons in this period. External blocks are excluded."
+            : "No block reasons recorded in this period. Mark a card as blocked and give a reason on the board, and the reasons rank here by time blocked."}
         </p>
       </section>
     );

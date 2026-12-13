@@ -84,6 +84,37 @@ describe('block category in the card detail (#3020)', () => {
     await waitFor(() => expect(screen.getByTestId('card-block-status')).toHaveTextContent('Block category: External'))
   })
 
+  it('keeps the new category on screen when the reload after the change fails', async () => {
+    mockBlocks.mockResolvedValueOnce([makeBlock({ category: 'internal' })]).mockRejectedValue(new Error('offline'))
+    mockSetCategory.mockResolvedValue({ ...blocked, version: 5 })
+    render(<Harness card={blocked} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Block category/ }))
+    await act(async () => { fireEvent.click(await screen.findByText('External')) })
+    await waitFor(() => expect(mockBlocks).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('button', { name: /Block category/ })).toHaveTextContent('External')
+  })
+
+  it('clears the category with Uncategorized', async () => {
+    mockBlocks.mockResolvedValue([makeBlock({ category: 'external' })])
+    mockSetCategory.mockResolvedValue({ ...blocked, version: 5 })
+    render(<Harness card={blocked} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Block category/ }))
+    await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: 'Uncategorized' })) })
+    expect(mockSetCategory).toHaveBeenCalledWith(1, 7, null)
+  })
+
+  it('can go back to Uncategorized in the block form', async () => {
+    mockBlock.mockResolvedValue(blocked)
+    render(<Harness card={makeCard()} initialMode="block" />)
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Acquisition' } })
+    fireEvent.click(screen.getByRole('button', { name: /Category/ }))
+    fireEvent.click(await screen.findByText('External'))
+    fireEvent.click(screen.getByRole('button', { name: /Category/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Uncategorized' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', null)
+  })
+
   it('shows a failed change as a toast and keeps the category', async () => {
     mockBlocks.mockResolvedValue([makeBlock({ category: 'internal' })])
     mockSetCategory.mockRejectedValue({ response: { data: { code: 'card_not_blocked' } } })

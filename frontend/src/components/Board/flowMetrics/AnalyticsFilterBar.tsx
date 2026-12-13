@@ -98,7 +98,7 @@ export default function AnalyticsFilterBar({
         />
       )}
       {/* #3020: a native checkbox (accent-primary), off by default; only External blocks leave the numbers. */}
-      <label className="inline-flex items-center gap-2 min-h-6 max-sm:min-h-11 px-1 text-sm text-fg-secondary cursor-pointer">
+      <label className="inline-flex items-center gap-2 min-h-6 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-1 text-sm text-fg-secondary cursor-pointer">
         <input
           type="checkbox"
           checked={filters.excludeExternalBlocks === true}

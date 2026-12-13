@@ -289,7 +289,7 @@ A block someone marked **External** in the [card detail](blocked-cards.md#intern
 - Elapsed age and cycle time do not change: blocked time is reported beside them, never subtracted.
 - The card stays blocked on the board, and the count of cards blocked now still includes it.
 
-The option is off by default, so every board reads as before. It is kept in the URL (`a_ext=1`), so a copied link keeps it, and **Clear all filters** turns it off. In the API it is `exclude_external_blocks=true` on `metrics/*` and on the heatmap's `analytics` endpoint. Uncategorized and Internal blocks always count.
+The option is off by default, so every board reads as before. It is kept in the URL (`a_ext=1`), so a copied link keeps it, and **Clear all filters** turns it off. In the API it is `exclude_external_blocks=true` on `metrics/*` and on the heatmap's `analytics` endpoint. Uncategorized and Internal blocks always count. With the option on and nothing left to list, **Why cards get blocked** says that no Internal or uncategorized block reasons were recorded in the period and that External blocks are excluded.
 
 ### Empty states
 

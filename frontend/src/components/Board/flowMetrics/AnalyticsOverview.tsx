@@ -466,7 +466,7 @@ export default function AnalyticsOverview({
         // the charts, which is safe because it follows the data itself, not a sibling's state.
         <div aria-busy={busy} className={`min-w-0 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
           {narrowed
-            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null, ...(filters.excludeExternalBlocks && { excludeExternalBlocks: true }) })}
+            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })}
                 parentTitle={parents.status === "ready" ? parents.data.parents.find((p) => p.id === shownFilters.parentId)?.title : undefined} onBeforeChange={() => headingRef?.current?.focus()} />
             : <NoHistoryState onGoToBoard={onGoToBoard} />}
         </div>
@@ -560,7 +560,7 @@ export default function AnalyticsOverview({
           <AnalyticsQuestion id="why" title="Why is it stuck?" hint="Block reasons, and the cards that need attention now.">
             <ChartRow>
               <RegionSlot busy={busy}>
-                <BlockedSection blocked={results?.blocked} days={shownDays} />
+                <BlockedSection blocked={results?.blocked} days={shownDays} excludeExternalBlocks={shownFilters.excludeExternalBlocks === true} />
               </RegionSlot>
               <RegionSlot busy={busy}>
                 <AttentionSection attention={results?.attention} swimlanes={swimlanes} columns={columns} onOpenCard={onOpenCard} />

@@ -220,7 +220,7 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
     expect(screen.queryByText(/not narrowed by/)).toBeNull()
     await userEvent.click(button)
     await waitFor(() => expect(vi.mocked(getBoardAnalytics)).toHaveBeenCalled())
-    expect(vi.mocked(getBoardAnalytics).mock.calls[0][3]).toEqual({ swimlaneId: null, labelId: null, parentId: 1 })
+    expect(vi.mocked(getBoardAnalytics).mock.calls[0][3]).toEqual({ swimlaneId: null, labelId: null, parentId: 1, excludeExternalBlocks: false })
   })
 
   it('sends parent_id to analytics/ only when a parent is set', async () => {

@@ -33,9 +33,12 @@ function errorCopy(err: unknown, fallback: string): string {
   return typeof data.detail === "string" ? data.detail : fallback;
 }
 
-/** #3020: the category choices; none selected is "Uncategorized" (null). */
-const CATEGORY_OPTIONS: { value: BlockCategory; label: string; description: string }[] = [
-  { value: "internal", label: "Internal", description: "Waiting on the team or another team here." },
+/** #3020: the category choices; "uncategorized" stands for null, which the menu cannot hold as a value. */
+type CategoryChoice = BlockCategory | "uncategorized";
+const toCategory = (choice: CategoryChoice | null): BlockCategory | null => (choice === "uncategorized" ? null : choice);
+const CATEGORY_OPTIONS: { value: CategoryChoice; label: string; description?: string }[] = [
+  { value: "uncategorized", label: "Uncategorized" },
+  { value: "internal", label: "Internal", description: "Waiting on your team or another team in your organization." },
   { value: "external", label: "External", description: "Waiting on someone outside, such as a customer. Analytics can leave it out." },
 ];
 
@@ -100,11 +103,14 @@ export default function CardBlockSection({
 
   // Block history, for the totals. Refetched when the block state changes
   // (ours or another session's) and when the panel's refresh signal fires.
+  // The card and block state `blocks` was last loaded for: a failed reload of the same one keeps the rows (#3020).
+  const loadedFor = useRef("");
   useEffect(() => {
     let cancelled = false;
+    const key = `${card.id}|${card.blocked_at}`;
     getCardBlocks(boardId, card.id)
-      .then((rows) => { if (!cancelled) setBlocks(rows); })
-      .catch(() => { if (!cancelled) setBlocks(null); });
+      .then((rows) => { if (!cancelled) { loadedFor.current = key; setBlocks(rows); } })
+      .catch(() => { if (!cancelled && loadedFor.current !== key) setBlocks(null); });
     return () => { cancelled = true; };
     // card.version: a category change (#3020) bumps it without touching blocked_at.
   }, [boardId, card.id, card.blocked_at, card.version, refreshSignal]);
@@ -189,6 +195,8 @@ export default function CardBlockSection({
     setCategoryBusy(true);
     try {
       const updated = await setBlockCategory(boardId, card.id, next);
+      // Shown at once: the reload the new card version triggers may be slow or fail.
+      setBlocks((rows) => rows?.map((b) => (b.unblocked_at === null ? { ...b, category: next } : b)) ?? null);
       onCardUpdated(updated);
       setAnnouncement(`Block category: ${blockCategoryName(next)}`);
     } catch (err) {
@@ -249,9 +257,12 @@ export default function CardBlockSection({
             label="Uncategorized"
             ariaLabel="Category"
             options={CATEGORY_OPTIONS}
-            selected={category}
-            onChange={setCategory}
+            selected={category ?? "uncategorized"}
+            active={category !== null}
+            onChange={(next) => setCategory(toCategory(next))}
             escapePriority={43}
+            className="[@media(pointer:coarse)]:min-h-11"
+            portalMenu
           />
         </div>
       )}
@@ -313,9 +324,12 @@ export default function CardBlockSection({
                       label="Uncategorized"
                       ariaLabel="Block category"
                       options={CATEGORY_OPTIONS}
-                      selected={openBlock.category ?? null}
-                      onChange={(next) => { void changeCategory(next); }}
-                      escapePriority={41}
+                      selected={openBlock.category ?? "uncategorized"}
+                      active={openBlock.category != null}
+                      onChange={(next) => { void changeCategory(toCategory(next)); }}
+                      escapePriority={43}
+                      className="[@media(pointer:coarse)]:min-h-11"
+                      portalMenu
                     />
                   </div>
                 ) : (
