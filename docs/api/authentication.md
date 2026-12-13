@@ -440,7 +440,7 @@ When the operator sets `PAT_REFUSE_LEGACY_TOKENS=true`, a legacy token is refuse
 {"detail": "This token was created before scoped tokens and is no longer accepted. Create a new token with scopes."}
 ```
 
-An expired legacy token, or one whose owner is inactive, keeps its own `401` message. The switch is off in 1.3. It is planned to turn on by default in 1.4.0, and setting it to `false` will keep legacy tokens working until 2.0. Site admins can list the remaining legacy tokens with [`GET /api/v1/admin/legacy-tokens/`](admin.md#get-apiv1adminlegacy-tokens).
+An expired legacy token, or one whose owner is inactive, keeps its own `401` message. The switch is off in 1.3. It is planned to turn on by default in 1.4.0, and setting it to `false` will keep legacy tokens working until 2.0. Site admins can list the remaining legacy tokens in **Admin → People → Legacy tokens** ([guide](../administration/admin-panel.md#legacy-tokens-section)) or with [`GET /api/v1/admin/legacy-tokens/`](admin.md#get-apiv1adminlegacy-tokens).
 
 ### Scopes never widen access
 
