@@ -165,3 +165,23 @@ describe('series panel (#1774)', () => {
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
   })
 })
+
+describe('series extreme magnitudes (#1774)', () => {
+  it('axisTicks terminates on a non-finite max', async () => {
+    const { axisTicks } = await import('../utils/chartScale')
+    expect(axisTicks(Infinity)).toEqual([0])
+    expect(axisTicks(1.5e308)).toHaveLength(1)
+    expect(axisTicks(NaN)).toEqual([0])
+    expect(axisTicks(1e15).length).toBeLessThan(20)
+  })
+
+  it('renders a mixed-sign panel at the cap without hanging', () => {
+    const cap = 1e15
+    const p: ExtensionPanel = {
+      id: 'big', type: 'series', title: 'Big', labels: ['a', 'b'],
+      series: [{ label: 'S', values: [cap, -cap] }],
+    }
+    render(<ExtensionPanels panels={[p]} />)
+    expect(screen.getByRole('img', { name: /Big/ })).toBeInTheDocument()
+  })
+})

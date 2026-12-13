@@ -55,7 +55,9 @@ export function niceCeil(value: number): number {
 
 /** Evenly spaced ticks from 0 to `max`, with at most `count` steps of a readable size. */
 export function axisTicks(max: number, count = 4): number[] {
+  if (!Number.isFinite(max) || max <= 0) return [0];
   const step = niceCeil(max / count);
+  if (!Number.isFinite(step) || step <= 0) return [0];
   const ticks: number[] = [];
   for (let tick = 0; tick <= max + step / 1000; tick += step) ticks.push(tick);
   return ticks;

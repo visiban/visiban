@@ -205,3 +205,18 @@ describe('parseExtensionPanels: series (#1774)', () => {
     skipped(series({}, { data: null }))
   })
 })
+
+describe('series extreme magnitudes (#1774)', () => {
+  const one = (values: (number | null)[]) => ({
+    id: 'x', title: 'X', type: 'series',
+    data: { labels: values.map((_, i) => `p${i}`), series: [{ label: 'a', values }] },
+  })
+
+  it.each([1.5e308, -1.5e308, 1.7e308, 1e15 * 10])('skips a panel with %s (axis math would overflow)', (v) => {
+    expect(parseExtensionPanels([one([1, v])])).toEqual([])
+  })
+
+  it('accepts a value exactly at the cap, either sign', () => {
+    expect(parseExtensionPanels([one([LIMITS.seriesValueAbsMax, -LIMITS.seriesValueAbsMax])])).toHaveLength(1)
+  })
+})

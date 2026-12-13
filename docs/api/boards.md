@@ -468,7 +468,7 @@ Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`bo
 `series` data (a line chart; added in 1.3, #1774): `{"labels": [...], "series": [{"label": ..., "values": [...]}]}`
 
 - 1-60 `labels`, each a string of 1-40 characters, naming the points left to right (dates, weeks or any text). They are shared by every series.
-- 1-4 `series`; each `label` is a string of 1-80 characters. `values` has exactly one entry per label, in the same order, each a finite number or `null` (a gap in the line, shown as `—` in the table). A `values` array of a different length skips the panel.
+- 1-4 `series`; each `label` is a string of 1-80 characters. `values` has exactly one entry per label, in the same order, each a finite number with an absolute value of at most 1e15, or `null` (a gap in the line, shown as `—` in the table). A `values` array of a different length skips the panel.
 - The web UI draws every series in the chart hue, told apart by dash pattern and mark shape in payload order, with a direct label at the line's last point and a legend. It also gives a text summary and a Chart | Table switch, so the same numbers are available as a table. No color, dash, shape or axis setting comes from the payload.
 
 Rendering rules:

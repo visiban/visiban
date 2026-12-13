@@ -70,6 +70,7 @@ export const LIMITS = {
   seriesMax: 4,
   pointsMax: 60,
   pointLabelMax: 40,
+  seriesValueAbsMax: 1e15,
 } as const;
 
 const warned = new Set<string>();
@@ -178,7 +179,8 @@ function parseSeries(base: PanelBase, data: Record<string, unknown>): SeriesPane
     if (!Array.isArray(s.values) || s.values.length !== labels.length) fail("series length mismatch");
     const values = s.values.map((v): number | null => {
       if (v === null) return null;
-      if (typeof v === "number" && Number.isFinite(v)) return v;
+      // The cap keeps axis math finite: a value near 1e308 makes the tick step Infinity.
+      if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMITS.seriesValueAbsMax) return v;
       return fail("invalid series value");
     });
     return { label, values };
