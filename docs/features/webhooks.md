@@ -178,6 +178,36 @@ A board admin who tries to save a destination that is not allowed sees one messa
 
 If outbound HTTPS goes through a proxy that re-signs it with a corporate root CA (Zscaler, Netskope and similar), every delivery fails with `tls_error` until the server trusts that root. Set `OUTBOUND_TLS_EXTRA_CA_FILE` (Helm: `backend.outboundTls.extraCA`); the root is added to the public ones, and the address checks, pinning and hostname verification above are unchanged. See [Running behind a TLS-inspecting proxy](../administration/tls-inspecting-proxy.md).
 
+### Through an egress proxy
+
+Added in 1.3. If your network requires every outbound connection to go through an explicit proxy, set `WEBHOOK_EGRESS_PROXY` (Helm: `backend.settings.webhookEgressProxy`) on every service that runs the backend image, including the dispatcher:
+
+```bash
+WEBHOOK_EGRESS_PROXY=http://proxy.internal:3128
+# with a proxy account (percent-encode special characters):
+# WEBHOOK_EGRESS_PROXY=http://$PROXY_USER:$PROXY_PASSWORD@proxy.internal:3128
+```
+
+Unset, webhooks are delivered directly, as before. `HTTPS_PROXY` and `HTTP_PROXY` are never read for webhooks, so a proxy exported for other tools does not change where webhooks go. Only an `http://` proxy address with an explicit port is accepted; `https://` (TLS to the proxy) and SOCKS proxies are refused. A malformed value stops the server at startup with `ImproperlyConfigured: WEBHOOK_EGRESS_PROXY: <reason>`, which never repeats the value.
+
+**How a delivery goes through the proxy:**
+
+1. Visiban checks the destination exactly as it does without a proxy: it resolves the name and refuses the delivery if any address is private, loopback, link-local, a cloud metadata endpoint or otherwise not allowed (see [Private and LAN destinations](#private-and-lan-destinations)). A refused destination never reaches the proxy.
+2. It asks the proxy for a tunnel with `CONNECT <checked IP>:<port>`, the address it just checked, not the hostname. The proxy has nothing to look up, so a name that resolves somewhere else on a second lookup cannot redirect the delivery.
+3. TLS to the receiver runs end to end inside the tunnel, with the same SNI and hostname verification as a direct connection. `http://` destinations (only ever allowlisted private ones) go through a tunnel too, so the proxy never receives the webhook URL on a request line.
+
+Redirects are still not followed. A proxy that refuses the tunnel (`403`, `407`) or can't be reached shows as `connection_failed` on the webhook.
+
+**The trade-offs:**
+
+- **Your proxy sees an IP address, not a name.** Rules on the proxy that allow destinations by domain name (Squid's `dstdomain`, for example) don't match a `CONNECT` to an IP address. Allow the receivers by address, or use rules that read the TLS SNI name (Squid `ssl_bump peek` with `ssl::server_name`), which Visiban sends as the receiver's hostname.
+- **The proxy itself is trusted.** Visiban checks the destination before it contacts the proxy, but it cannot see what the proxy does with the tunnel. A proxy can still log which address and port each webhook went to, refuse or delay deliveries, and, if it inspects TLS, read everything, including the URL path and token and the signed body. A TLS-inspecting proxy also needs its root in `OUTBOUND_TLS_EXTRA_CA_FILE` (see [Behind a TLS-inspecting proxy](#behind-a-tls-inspecting-proxy)).
+- **The proxy's own address is not checked.** It is your setting, and it is usually on a private network, so the private-address rules don't apply to it.
+- **Allowlisted private destinations go through the proxy too.** There is no bypass list: with the setting on, every delivery uses the proxy, so the proxy must be able to reach any destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS`. Many proxies only allow `CONNECT` to port 443 by default (Squid's `SSL_ports`); allow the other ports your receivers use.
+- **The password is in an environment variable.** A user name and password in the URL are sent to the proxy only, as `Proxy-Authorization`, and never logged or sent to the receiver. On Helm the value renders into the pod spec in plain text, so prefer a proxy that admits the dispatcher by its source address.
+
+The reasoning behind this design is in [Webhooks tunnel through a proxy to the checked address](../architecture/decisions.md#webhooks-tunnel-through-a-proxy-to-the-checked-address).
+
 ### Dispatcher egress policy (Kubernetes)
 
 Added in 1.3. The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed. It is off by default and needs a CNI that enforces NetworkPolicy (Calico, Cilium). It does nothing on kind's default networking.
@@ -202,7 +232,7 @@ Everything else is refused, including the Kubernetes API and other pods in the c
 The policy is never rendered in public demo mode (`demo.enabled`): there the demo egress policy already limits the dispatcher, like every other Visiban pod, to DNS and the chart's own datastores, and this policy's public egress rule would widen that.
 
 !!! warning "Keep `WEBHOOK_ALLOWED_PRIVATE_TARGETS` and `allowedCIDRs` in step"
-    A private destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS` (`backend.settings.webhookAllowedPrivateTargets`) is admitted by the application, but the network policy still blocks it. Add its address to `allowedCIDRs` too, for example `["192.168.10.0/24"]`. The same applies to an external PostgreSQL or Valkey on a private address (`externalDatabase`, `externalRedis`): without an `allowedCIDRs` entry the dispatcher loses its database.
+    A private destination in `WEBHOOK_ALLOWED_PRIVATE_TARGETS` (`backend.settings.webhookAllowedPrivateTargets`) is admitted by the application, but the network policy still blocks it. Add its address to `allowedCIDRs` too, for example `["192.168.10.0/24"]`. The same applies to an external PostgreSQL or Valkey on a private address (`externalDatabase`, `externalRedis`): without an `allowedCIDRs` entry the dispatcher loses its database. With `WEBHOOK_EGRESS_PROXY` set, add the proxy's address too, or every delivery fails with `connection_failed`.
 
 If your pod, service or node ranges are not in the default deny list, replace `denyCIDRs` with the ranges your cluster uses. Some CNIs do not apply `ipBlock` rules to pod IPs, so the policy is defense in depth; the application-level check remains the primary control.
 

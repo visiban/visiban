@@ -136,6 +136,14 @@ backend:
     # IPs or private CIDRs that webhooks may target (in-cluster n8n, a LAN
     # host). Empty = public destinations only. With --set, escape commas (a\,b).
     webhookAllowedPrivateTargets: ""
+    # WEBHOOK_EGRESS_PROXY (#2056): http://host:port of an explicit proxy every
+    # webhook delivery tunnels through (CONNECT to the checked destination IP).
+    # Empty = deliver directly; HTTPS_PROXY is never read for webhooks. The value
+    # renders into the pod spec in plain text, so prefer a proxy that admits the
+    # dispatcher by source address over one that needs a password here. With
+    # webhooks.dispatcher.networkPolicy on, add the proxy's address to its
+    # allowedCIDRs.
+    webhookEgressProxy: ""
     # SMTP_ALLOW_PRIVATE_HOSTS (#1878): true lets a mail host entered in the
     # admin UI sit on the local machine (loopback or link-local). Default false.
     smtpAllowPrivateHosts: false

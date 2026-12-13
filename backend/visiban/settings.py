@@ -766,6 +766,18 @@ SMTP_ALLOW_PRIVATE_HOSTS = env.bool("SMTP_ALLOW_PRIVATE_HOSTS", default=False)
 # link-local and cloud-metadata addresses need an exact single-address entry.
 # A /0 or a public range is a startup error (webhooks.E002). See visiban/egress.py.
 WEBHOOK_ALLOWED_PRIVATE_TARGETS = env("WEBHOOK_ALLOWED_PRIVATE_TARGETS", default="")
+# Operator egress proxy for webhook delivery (#2056): http://[user:pass@]host:port.
+# Empty (default) delivers directly, as before; HTTPS_PROXY is never read for
+# webhooks. When set, every delivery opens a CONNECT tunnel through it to the
+# already-checked destination IP, so the address rules above still decide where
+# a webhook may go. A malformed value stops startup here (daphne never runs
+# system checks); the message names a fixed reason, never the value, which may
+# hold a password.
+WEBHOOK_EGRESS_PROXY = env("WEBHOOK_EGRESS_PROXY", default="").strip()
+if WEBHOOK_EGRESS_PROXY:
+    from visiban.egress import parse_proxy as _parse_webhook_egress_proxy
+
+    _parse_webhook_egress_proxy(WEBHOOK_EGRESS_PROXY)
 WEBHOOK_CONNECT_TIMEOUT_SECONDS = env.float("WEBHOOK_CONNECT_TIMEOUT_SECONDS", default=3.0)
 WEBHOOK_TIMEOUT_SECONDS = env.float("WEBHOOK_TIMEOUT_SECONDS", default=10.0)
 WEBHOOK_MAX_PER_BOARD = env.int("WEBHOOK_MAX_PER_BOARD", default=10)

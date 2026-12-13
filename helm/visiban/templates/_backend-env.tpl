@@ -297,6 +297,11 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: WEBHOOK_ALLOWED_PRIVATE_TARGETS
   value: {{ $ctx.Values.backend.settings.webhookAllowedPrivateTargets | quote }}
 {{- end }}
+{{- /* WEBHOOK_EGRESS_PROXY (#2056). Rendered only when set; unset delivers directly. */}}
+{{- if $ctx.Values.backend.settings.webhookEgressProxy }}
+- name: WEBHOOK_EGRESS_PROXY
+  value: {{ $ctx.Values.backend.settings.webhookEgressProxy | quote }}
+{{- end }}
 {{- if $ctx.Values.backend.settings.smtpAllowPrivateHosts }}
 - name: SMTP_ALLOW_PRIVATE_HOSTS
   value: "true"
