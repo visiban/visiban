@@ -102,6 +102,18 @@ describe('Tooltip wrap and describe (#3113, #3114)', () => {
     expect(tip.style.left).toBe('158px')
   })
 
+  it('mouseenter then focus (a tap) leaves no timer that reopens it after blur', () => {
+    vi.useFakeTimers()
+    render(<Tooltip content="Name" delay={300}><button type="button">tap</button></Tooltip>)
+    const btn = screen.getByRole('button')
+    fireEvent.mouseEnter(btn)
+    fireEvent.focus(btn)
+    fireEvent.blur(btn)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
   it('describe={false} keeps the tooltip out of the trigger description', async () => {
     render(<Tooltip content="Name" delay={0} describe={false}><button type="button">Name</button></Tooltip>)
     const btn = screen.getByRole('button')

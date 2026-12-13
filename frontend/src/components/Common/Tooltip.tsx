@@ -61,6 +61,9 @@ export default function Tooltip({ content, children, position = "bottom", delay 
 
   const show = () => {
     if (disabled) return;
+    // A tap fires both mouseenter and focus: without this the first timer is orphaned and can show the
+    // tooltip after a blur has already hidden it.
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       if (!triggerRef.current) return;
       const r = triggerRef.current.getBoundingClientRect();
