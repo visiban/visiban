@@ -188,7 +188,7 @@ WEBHOOK_EGRESS_PROXY=http://proxy.internal:3128
 # WEBHOOK_EGRESS_PROXY=http://$PROXY_USER:$PROXY_PASSWORD@proxy.internal:3128
 ```
 
-Unset, webhooks are delivered directly, as before. `HTTPS_PROXY` and `HTTP_PROXY` are never read for webhooks, so a proxy exported for other tools does not change where webhooks go. Only an `http://` proxy address with an explicit port is accepted; `https://` (TLS to the proxy) and SOCKS proxies are refused. A malformed value stops the server at startup with `ImproperlyConfigured: WEBHOOK_EGRESS_PROXY: <reason>`, which never repeats the value.
+Unset, webhooks are delivered directly, as before. `HTTPS_PROXY` and `HTTP_PROXY` are never read for webhooks, so a proxy exported for other tools does not change where webhooks go. Only an `http://` proxy address with an explicit port is accepted; `https://` (TLS to the proxy) and SOCKS proxies are refused. A malformed value stops the server at startup with `ImproperlyConfigured: WEBHOOK_EGRESS_PROXY: <reason>`, which never repeats the value. The Helm chart does not pattern-check the value either, because Helm prints a rejected value, password included, into CI and GitOps logs; the check happens at startup, where the error never repeats it.
 
 **How a delivery goes through the proxy:**
 

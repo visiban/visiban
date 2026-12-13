@@ -24,6 +24,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
@@ -397,6 +398,92 @@ class TunnelTests(SimpleTestCase):
 
 
 # ─── The dispatcher reads the setting ─────────────────────────────────────────
+
+
+class StalledProxyTests(SimpleTestCase):
+    """A proxy that stalls during tunnel setup fails closed, in bounded time (#2056)."""
+
+    def _stalling_proxy(self, trickle):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(5)
+        sock.settimeout(0.2)
+        stop = threading.Event()
+
+        def handle(conn):
+            conn.settimeout(0.2)
+            try:
+                while not stop.is_set():
+                    if trickle:
+                        conn.sendall(b"X-Slow: 1\r\n")
+                        stop.wait(0.3)
+                    else:
+                        stop.wait(0.1)
+            except OSError:
+                pass
+            finally:
+                conn.close()
+
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = sock.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                threading.Thread(target=handle, args=(conn,), daemon=True).start()
+
+        threading.Thread(target=serve, daemon=True).start()
+
+        def close():
+            stop.set()
+            sock.close()
+
+        self.addCleanup(close)
+        return sock.getsockname()[1]
+
+    def _post(self, url, port, **timeouts):
+        """Run guarded_post on a thread with a hard test-level bound; return (code, elapsed)."""
+        result = {}
+
+        def run():
+            started = time.monotonic()
+            try:
+                with _resolving("127.0.0.1"):
+                    egress.guarded_post(
+                        url, b"{}", {}, allowlist=LOOPBACK,
+                        proxy=parse_proxy(f"http://127.0.0.1:{port}"), **timeouts,
+                    )
+                result["code"] = None
+            except EgressError as exc:
+                result["code"] = exc.code
+            result["elapsed"] = time.monotonic() - started
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(4)
+        self.assertFalse(thread.is_alive(), "delivery hung past the test-level bound")
+        return result["code"], result["elapsed"]
+
+    def test_proxy_that_never_answers_fails_closed(self):
+        port = self._stalling_proxy(trickle=False)
+        # Outcome names differ by scheme today: an https destination reports
+        # `timeout`, an http one `connection_failed` (the tunnel setup error is
+        # not classified as a timeout there). Pinned as-is; both fail closed.
+        code, elapsed = self._post("https://hook.test:9/x", port, connect_timeout=0.5, total_timeout=1)
+        self.assertIn(code, (egress.TIMEOUT, egress.CONNECTION_FAILED))
+        self.assertLess(elapsed, 3)
+        code, elapsed = self._post("http://hook.test:9/x", port, connect_timeout=0.5, total_timeout=1)
+        self.assertIn(code, (egress.TIMEOUT, egress.CONNECTION_FAILED))
+        self.assertLess(elapsed, 3)
+
+    def test_proxy_that_trickles_headers_is_cut_off_by_the_deadline(self):
+        port = self._stalling_proxy(trickle=True)
+        code, elapsed = self._post("https://hook.test:9/x", port, connect_timeout=2, total_timeout=1)
+        self.assertIn(code, (egress.TIMEOUT, egress.CONNECTION_FAILED))
+        # total_timeout + 1s grace, plus slack.
+        self.assertLess(elapsed, 3.5)
 
 
 class DispatchProxySettingTests(SimpleTestCase):
