@@ -226,7 +226,7 @@ GitHub reads use the OAuth account linked to the signed-in Visiban user. If your
 
 If your GitHub token expires or is revoked, the lens shows an authentication error with a link to re-authorize. Other board members with a linked GitHub account aren't affected, because reads are per-user.
 
-GitLab public repositories are read anonymously and need no linked account.
+GitLab public repositories need no linked account. They are read anonymously unless the operator sets an [instance token](#gitlab-rate-limits-and-the-instance-token); with one, reads are authenticated as that token's account but still limited to public projects.
 
 ### GitHub's rate limits and terms
 
@@ -260,7 +260,7 @@ Set two optional environment variables on the backend and restart it:
 
 - **Use a service account.** On gitlab.com, service accounts are available on the **Free** tier since GitLab 18.11 (up to 100 per top-level group, created by a group Owner). A service account isn't tied to one person, and it gets its own per-user rate bucket. Project and group access tokens need Premium or Ultimate.
 - **Scope:** `read_api` only. Record the expiry date and rotate the token before it expires. An expired or revoked token makes every GitLab lens show "Could not fetch issues from the provider", and the backend logs a warning saying GitLab rejected `GIT_LENS_GITLAB_TOKEN`.
-- **Public projects only.** With a token, the lens first checks the project: it must be `public`, with issues open to everyone (and, for Pipeline columns, the repository and merge requests too). Anything else gets the same "Repository not found" answer an anonymous read gets, and confidential issues are never requested. So a board admin can't read a private project through the token, even one the service account can see. The check is cached for 5 minutes per project, so after a project is made private its last public board can stay visible for up to about 15 minutes (this check plus the board cache).
+- **Public projects only.** With a token, the lens first checks the project: it must be `public`, with issues open to everyone (and, for Pipeline columns, the repository and merge requests too). Anything else gets the same "Repository not found" answer an anonymous read gets. Confidential issues are never requested, and any issue GitLab returns without an explicit `confidential: false` is dropped, in case a self-managed instance ignores that filter. So a board admin can't read a private project through the token, even one the service account can see. The check is cached for 5 minutes per project, so after a project is made private its last public board can stay visible for up to about 15 minutes (this check plus the board cache).
 - **Give the service account no memberships.** It needs no group or project memberships to read public projects, and should have none. Then a leaked token, or the short window after a project is made private, exposes nothing beyond public data.
 - **Never use an admin or `api`-scoped token.** On a self-managed GitLab an admin token reads every project, including issues hidden for banned users, and an `api` token can write. Use `read_api` on a non-admin account.
 - **`internal` projects are refused.** On a self-managed GitLab with anonymous access turned off, every project is `internal` or `private`, so such an instance shows nothing unless its projects are `public`.

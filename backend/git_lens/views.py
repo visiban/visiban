@@ -159,9 +159,11 @@ LENS_FETCH_BUDGET_WINDOW = 300    # seconds
 # can create a board, become its admin, and PUT a new repo_slug, minting a fresh
 # per-repo budget each time (1 PUT + 12 GETs). Without this the only remaining
 # bound is the global 5000/hour UserRateThrottle — ~400x looser than the per-repo
-# budget implies. That matters most for GitLab, whose reads are ANONYMOUS and
-# therefore charged to the instance's own IP: one account could saturate
-# gitlab.com's unauthenticated per-IP limit and break the lens for everyone on the
+# budget implies. That matters most for GitLab, whose reads never use the viewer's
+# account: they are anonymous (charged to the instance's own IP) or, with the
+# operator's GIT_LENS_GITLAB_TOKEN (#1645), authenticated as one shared bot account
+# and still gated to public data. Either way one Visiban account could exhaust the
+# single shared GitLab rate limit and break the lens for everyone on the
 # instance. Generous enough that viewing several lens boards in one sitting never
 # reaches it (#1067 security-review).
 LENS_USER_FETCH_BUDGET = LENS_FETCH_BUDGET * 4
@@ -176,9 +178,12 @@ LENS_USER_FETCH_BUDGET = LENS_FETCH_BUDGET * 4
 #   * two aux paginations (branches + open MRs, MAX_AUX_PAGES each) inside
 #     _enrich_{github,gitlab}_pipeline, which runs whenever column_dim ==
 #     "pipeline" (providers.py), plus
-#   * ONE milestone-roster page (_github_milestone_map), needed since #1067 moved
-#     GitHub milestone filtering server-side. It is capped at a single page
-#     precisely so this formula stays a small, checkable constant.
+#   * ONE extra call. For GitHub it is the milestone-roster page
+#     (_github_milestone_map), needed since #1067 moved GitHub milestone filtering
+#     server-side and capped at a single page precisely so this formula stays a
+#     small, checkable constant. For GitLab in instance-token mode (#1645) it is
+#     the project-visibility check (_require_public_gitlab_project), at most one
+#     call per fetch. A fetch is one provider or the other, so one slot covers both.
 # An earlier version of this formula counted only the issue pages, so the assertion
 # passed (45 >= 30) while the guarantee this comment claims was false for every
 # pipeline fetch. Keep every outbound leg represented here: the assert is the only
