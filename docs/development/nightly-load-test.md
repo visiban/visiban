@@ -962,7 +962,7 @@ The fix removes the retained part. It doesn't remove the startup part: about 190
 
 ### The p50 drift
 
-`card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is tracked in [#3064](https://gitlab.com/visiban/visiban/-/issues/3064).
+`card_search` p50 rose from about 67ms (baseline job 18346366386, 2026-11-25) to 77-92ms. Between `f22f8d19a` and `04155e10` the cross-board card query's serializer gained `dimension_plans`, `dimension_states`, `reference_count`, `entry_override_at`, `entry_override_reason` and `next_action`, with their prefetches (#2656, #2890, #2893). That is the likely driver, but it isn't measured here: the step needs an A/B of the two commits on one database, ideally on a NUC. That bisect is tracked in [#3064](https://gitlab.com/visiban/visiban/-/issues/3064). **Superseded (#3064):** measured; about half of it was the entry-override visit bound (#2656) and is fixed, see [the December 2026 `card_search` p50 drift](#the-december-2026-card_search-p50-drift-3064).
 
 ## The December 2026 `card_search` tail after the fix — #3008
 
@@ -1003,6 +1003,44 @@ Two collections in 40 sit at samples 39 and 40, above the nearest-rank p95. Thre
 
 ### Budgets
 
-Unchanged. The tail was not inherent: it was a collector pause, and it is now about 8ms locally instead of about 31ms. The derivation rule permits a re-derivation only once a tail is shown to be inherent, so none was made. The `card_search` p50 drift (about 67ms at the 2026-11-25 derivation, 77-92ms since) is still unmeasured and still the smaller part of the headroom problem; see [The p50 drift](#the-p50-drift).
+Unchanged. The tail was not inherent: it was a collector pause, and it is now about 8ms locally instead of about 31ms. The derivation rule permits a re-derivation only once a tail is shown to be inherent, so none was made. The `card_search` p50 drift (about 67ms at the 2026-11-25 derivation, 77-92ms since) is still unmeasured and still the smaller part of the headroom problem; see [The p50 drift](#the-p50-drift). **Superseded (#3064):** see [the December 2026 `card_search` p50 drift](#the-december-2026-card_search-p50-drift-3064).
 
 **What the next NUC run should show.** `card_search` p95 within a few ms of its pre-#3007 fast cluster (about 85-95ms on a p50 near 79ms), `card_search_multi_board` p95 near 110-115ms, and the p99 of `cards_archived`, `board_movements`, `board_movements_dated`, `card_timeline_counts` and `notifications_list` back near their p95. `board_full` p50 should fall by roughly 50ms. If `card_search` p95 then sits in the high 90s with no collection tail, the remaining gap is the p50 drift, not the collector.
+
+## The December 2026 `card_search` p50 drift — #3064
+
+**Verdict: about half of the drift was one serializer change, the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656), and it is fixed. The rest is the per-card cost of fields the cross-board card query gained in the same window, and it is inherent to them. No budget changed.**
+
+`card_search` p50 on the NUC rose from about 67ms at the 2026-11-25 derivation (`f22f8d19a`) to 94-97ms on 12-13, after #3008 removed the collector tail. The query count didn't move (8 queries on both builds), so the cost had to be Python per request.
+
+### Cause
+
+`_card_queryset()` reads a card's open visit to its column with one correlated subquery, `_open_visit_start()`: the movements that open or close a visit, their column-key joins, and a nested `EXISTS` for the creation row. `_column_entered_at` uses it. #2656 bounded `entry_override_at` and `entry_override_reason` to the current visit with `created_at >= _open_visit_start()`, applied to both subqueries. Django inlines every reference to a subquery, so the card read's `SELECT` carried that movement subquery three times (9 reads of `card_movements` instead of 5, 14.0k characters of SQL instead of 8.8k), and resolved and compiled each copy on every request. The SQL time didn't change, because with no overrides the bound is never evaluated, but the Python time did.
+
+### The fix
+
+The override's bound is now "no visit event for the card after the override": no archive, no restore and no column-changing move dated after the override's `created_at` and not after now. This is the same rule, because every override is written right after the movement that opened its visit (create, move and restore save the movement first). A card's override then belongs to its current visit exactly when nothing has opened or closed a visit since. Only `entry_override_at` carries the bound. The reason subquery takes the newest override in the column, and the serializer returns `""` whenever `entry_override_at` is NULL, so an earlier visit's reason never shows. The response is unchanged. `boards/tests/test_entry_override_on_card_2656.py` holds both versions to the same answer on each case where they could differ: a swimlane-only move, archive then a plain or forced restore, a future-dated (imported) move, out and back in by hand, and an override stamped at its move's exact instant. Those cases pass on both builds. A test pins the SQL shape (one `_visit_start` subquery, 6 reads of `card_movements`), and it fails on the old code.
+
+### Measured
+
+Measured on a laptop: the CI job's fixture (`seed_demo_data`, `LOAD_TEST_SCALE=20`, `LOAD_TEST_EXTRA_BOARDS=199`, about 6.2k cards and 48k movements) on PostgreSQL in the dev compose stack, with the Django test client in one process. Each request was `GET /api/v1/cards/?search=the`, 5 warmups and then 60 timed, and the three builds ran interleaved, three rounds. The host was busy (load average about 20), so wall times varied 2x between rounds and aren't used. The table gives per-request process CPU time, which the load barely moved: the spread across rounds is under 4ms. It also gives the time to compile the card read for 200 boards (`as_sql()`, median of 200).
+
+| Build | `demo2` CPU p50 | `demo3` CPU p50 | Card read compile p50 | `card_movements` reads in the card `SELECT` |
+|---|---|---|---|---|
+| `f22f8d19a` (2026-11-25 derivation) | 38.5-42.1ms | 38.2-39.9ms | 3.9-4.2ms | 5 |
+| `6a6018227` (main before the fix) | 51.9-53.9ms | 50.0-52.3ms | 7.2-7.9ms | 9 |
+| The fix | 45.6-48.2ms | 43.7-46.0ms | 4.8-5.2ms | 6 |
+
+Here the drift is about 12ms of CPU, and the fix takes back about 6ms of it. The NUC's drift was about 27ms on a slower CPU. If it scales the same way, the next NUC run should show a `card_search` p50 in the low 80s. That is expected, not measured.
+
+### The remainder
+
+The remaining 6-7ms comes from the fields themselves. In a cProfile of 20 `demo2` requests on both builds (the profiler roughly doubles each figure):
+
+- the prefetch step went from 31.8 to 39.5ms per request, including the `dimension_plans` prefetch;
+- serializer `to_representation` went from 16.8 to 21.1ms, with twice the nested-serializer calls, for the `dimension_plans` and `dimension_states` lists on every card;
+- `_annotate_item_counts`, the `attachment_count` and `reference_count` subqueries (#2890), took 3.2ms;
+- the cheaper override bound still takes 4.8ms;
+- the per-row stale check went from 0.45 to 1.5ms.
+
+Each of these is the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. If the NUC p50 still leaves `card_search` without its 40% headroom after this fix, the derivation rule applies: re-derive from a NUC run with the cost recorded here as inherent. Budgets never change to fit.
