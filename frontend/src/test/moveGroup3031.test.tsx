@@ -67,7 +67,9 @@ describe('move target reasons (#3031)', () => {
     expect(moveTargetReason(chain[4], team, all, h)).toBe(REASON_TOO_DEEP)
     expect(moveTargetReason(chain[3], team, all, h)).toBeNull()
   })
-  it('lets only parent-chain admins (or the group admin at top level) move', () => {
+  // The third argument is the viewer's can_access_all_content (the flag the server's admin
+  // rule reads), not is_site_admin: GroupsPage and GroupDetail pass user.can_access_all_content.
+  it('lets only parent-chain admins (or the group admin at top level, or all-content access) move', () => {
     expect(canMoveGroup(team, byId, false)).toBe(true)
     expect(canMoveGroup(grp({ id: 7, parent: 6 }), new Map([...byId, [7, grp({ id: 7, parent: 6 })]]), false)).toBe(false)
     expect(canMoveGroup(outside, byId, false)).toBe(false)
@@ -113,6 +115,23 @@ describe('MoveGroupDialog (#3031)', () => {
     await waitFor(() => expect(onMoved).toHaveBeenCalled())
     expect(moveGroup).toHaveBeenCalledWith(4, 3, 'unassign')
     expect(onMoved.mock.calls[0][1]).toBe('Backend')
+  })
+
+  it('offers See who on the unchanged row too, asking for change=unchanged', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview())
+    vi.mocked(getMovePreviewPeople).mockResolvedValue({ count: 1, results: [{ id: 5, username: 'una', display_name: 'Una' } as never] })
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    await screen.findByText('Inherited access will change')
+    fireEvent.click(screen.getByRole('button', { name: 'See who: 9 people unchanged' }))
+    expect(await screen.findByText('Una')).toBeInTheDocument()
+    expect(getMovePreviewPeople).toHaveBeenCalledWith(4, 3, 'unchanged')
+  })
+
+  it('offers no See who on a row with a zero count', async () => {
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ access: { lost: 1, gained: 0, role_changed: 0, unchanged: 0 } }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    await screen.findByText('Inherited access will change')
+    expect(screen.getAllByRole('button', { name: /^See who/ })).toHaveLength(1)
   })
 
   it('keeps Move group unavailable on a guard refusal, and warns about level six', async () => {

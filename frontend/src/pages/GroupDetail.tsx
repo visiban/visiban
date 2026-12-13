@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResyncedState } from "../hooks/useResyncedState";
 import { canDeleteGroup } from "../utils/canDeleteGroup";
+import { canMoveGroup } from "../utils/groupParents";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { useEscapeStack } from "../hooks/useEscapeStack";
@@ -617,6 +618,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // "Move back…" after the undo window (#3032, #3031): a new move with its own
   // confirmation, preset to the parent the History row moved the group from.
   const [movingBack, setMovingBack] = useState<GroupHistoryEntry | null>(null);
+  // Move back… is offered only to someone who may move the group (docs/features/groups.md),
+  // by the same rule as Move to… on the Groups page; the server re-checks on the move.
+  const mayMoveGroup = useMemo(() => {
+    if (!group) return false;
+    const byId = new Map(shellGroups.map((g) => [g.id, g] as const));
+    byId.set(group.id, group);
+    return canMoveGroup(group, byId, user.can_access_all_content === true);
+  }, [group, shellGroups, user.can_access_all_content]);
   const phoneViewport = useIsPhoneViewport();
   const { announceMove } = useUndoMoveToast(useCallback(() => refetchGroup(), [refetchGroup]));
   const refetchSubgroups = useCallback(() => readSubgroups(() => getSubgroups(groupId), { onError: handleGroupReadError }), [readSubgroups, groupId, handleGroupReadError]);
@@ -2285,12 +2294,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               </>
             }
           >
-            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={setMovingBack} />
+            <GroupHistoryTab groupId={group.id} headingRef={viewHeadingRef} onMoveBack={mayMoveGroup ? setMovingBack : undefined} />
             {movingBack && (
               <MoveGroupDialog
                 group={group}
                 groups={shellGroups.some((g) => g.id === group.id) ? shellGroups : [...shellGroups, group]}
-                initialTarget={movingBack.from_parent?.id ?? null}
+                // A from-parent the viewer can't see has no id: open the picker
+                // with nothing chosen rather than preselect Top level.
+                initialTarget={movingBack.from_parent === null ? null : movingBack.from_parent.id ?? undefined}
                 placement={phoneViewport ? "bottom" : "center"}
                 onClose={() => setMovingBack(null)}
                 onMoved={(result, parentName) => {

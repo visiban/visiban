@@ -7,7 +7,7 @@ import { WarningIcon } from "../Common/StatusIcons";
 import { MAX_GROUP_LEVEL, moveTargetReason, pathWithSelf, subtreeHeight } from "../../utils/groupParents";
 import GroupParentPicker from "./GroupParentPicker";
 
-type Change = "lost" | "gained" | "role_changed";
+type Change = "lost" | "gained" | "role_changed" | "unchanged";
 type CardChoice = "keep_flag" | "unassign";
 
 function plural(n: number, one: string, many: string) {
@@ -42,7 +42,7 @@ function SeeWho({ groupId, parent, change }: { groupId: number; parent: number |
   );
 }
 
-const PILLS: Record<Change | "unchanged", string> = {
+const PILLS: Record<Change, string> = {
   lost: "bg-danger/20 text-danger-on-tint",
   gained: "bg-success/20 text-success-on-tint",
   role_changed: "bg-warning/20 text-warning-on-tint",
@@ -115,7 +115,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     }
   };
 
-  const accessRows: { key: Change | "unchanged"; count: number; pill: string; words: string }[] = preview ? [
+  const accessRows: { key: Change; count: number; pill: string; words: string }[] = preview ? [
     { key: "lost", count: preview.access.lost, pill: `−${preview.access.lost}`, words: `${preview.access.lost === 1 ? "person loses" : "people lose"} access` },
     { key: "gained", count: preview.access.gained, pill: `+${preview.access.gained}`, words: `${preview.access.gained === 1 ? "person gains" : "people gain"} access` },
     { key: "role_changed", count: preview.access.role_changed, pill: String(preview.access.role_changed), words: "change role" },
@@ -185,14 +185,14 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                         <div className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
                           <span className="flex-1">{row.words}</span>
-                          {row.key !== "unchanged" && row.count > 0 && (
-                            <button type="button" aria-label={`See who: ${row.words}`} aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : (row.key as Change))}
+                          {row.count > 0 && (
+                            <button type="button" aria-label={`See who: ${row.words}`} aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : row.key)}
                               className="text-xs text-info underline underline-offset-2 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11">
                               See who
                             </button>
                           )}
                         </div>
-                        {open === row.key && <SeeWho groupId={group.id} parent={target} change={row.key as Change} />}
+                        {open === row.key && <SeeWho groupId={group.id} parent={target} change={row.key} />}
                       </div>
                     ))}
                   </ListWell>

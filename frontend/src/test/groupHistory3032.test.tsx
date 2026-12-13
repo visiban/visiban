@@ -137,6 +137,13 @@ describe("GroupHistoryTab", () => {
     expect(api.getGroupHistory).toHaveBeenCalledTimes(1);
   });
 
+  it("offers no Move back… to a from-parent the viewer can't see (#3031)", async () => {
+    api.getGroupHistory.mockResolvedValue({ results: [entry({ from_parent: ref(null, null, false), undo_deadline: null })], has_more: false });
+    render(<GroupHistoryTab groupId={7} onMoveBack={vi.fn()} />);
+    await screen.findByTestId("group-history-entry-1");
+    expect(screen.queryByRole("button", { name: "Move back…" })).not.toBeInTheDocument();
+  });
+
   it("offers no Move back… when the page provides none", async () => {
     api.getGroupHistory.mockResolvedValue({ results: [entry({ undo_deadline: null })], has_more: false });
     render(<GroupHistoryTab groupId={7} />);

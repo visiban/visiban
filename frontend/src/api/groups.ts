@@ -191,7 +191,7 @@ export const getMovePreview = (groupId: number, parent: number | null) =>
     .then((r) => r.data);
 
 /** "See who": one page of the people a move would affect (#3031). */
-export const getMovePreviewPeople = (groupId: number, parent: number | null, change: "lost" | "gained" | "role_changed") =>
+export const getMovePreviewPeople = (groupId: number, parent: number | null, change: "lost" | "gained" | "role_changed" | "unchanged") =>
   client
     .get<{ count: number; results: BoardUser[] }>(`/api/v1/groups/${groupId}/move-preview/people/`, {
       params: { parent: previewParent(parent), change, page_size: 8 },

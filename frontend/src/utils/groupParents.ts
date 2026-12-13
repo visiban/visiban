@@ -98,9 +98,12 @@ export function moveTargetReason(target: Group, moving: Group, byId: ReadonlyMap
   return null;
 }
 
-/** Whether the viewer may move `group` at all: admin of its current parent chain, or of the group itself at top level (#3036). */
-export function canMoveGroup(group: Group, byId: ReadonlyMap<number, Group>, isSiteAdmin: boolean): boolean {
-  if (isSiteAdmin) return true;
+/**
+ * Whether the viewer may move `group` at all: admin of its current parent chain, or of the group itself at top level (#3036).
+ * `hasAllContentAccess` is the viewer's `can_access_all_content`, the flag the server's admin rule reads (not `is_site_admin`).
+ */
+export function canMoveGroup(group: Group, byId: ReadonlyMap<number, Group>, hasAllContentAccess: boolean): boolean {
+  if (hasAllContentAccess) return true;
   if (group.navigation_only) return false;
   if (group.parent === null) return group.current_user_role === "admin";
   const parent = byId.get(group.parent);

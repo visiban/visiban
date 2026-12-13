@@ -127,17 +127,21 @@ test('⌘Z in a text field is left to the field, not the move undo', async ({ pa
   expect(undoCalls).toBe(1)
 })
 
-test('phone: Move… opens the picker as a bottom sheet with 44 px controls', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/groups?in=${platform.id}&group=${infra.id}`)
-  await page.getByRole('button', { name: 'Move…' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Move Infrastructure to…' })
-  await expect(sheet).toBeVisible()
-  await expect(sheet.getByPlaceholder('Search groups')).toBeVisible()
-  const review = sheet.getByRole('button', { name: 'Review move' })
-  expect((await review.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await page.screenshot({ path: 'test-results/3031-shots/06-phone-sheet-light.png' })
-})
+// Phone in both themes (artboard 6): the build shots the owner compares side by side.
+for (const theme of ['light', 'dark'] as const) {
+  test(`phone: Move… opens the picker as a bottom sheet with 44 px controls (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/groups?in=${platform.id}&group=${infra.id}`)
+    await page.getByRole('button', { name: 'Move…' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Move Infrastructure to…' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByPlaceholder('Search groups')).toBeVisible()
+    const review = sheet.getByRole('button', { name: 'Review move' })
+    expect((await review.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await page.screenshot({ path: `test-results/3031-shots/06-phone-sheet-${theme}.png` })
+  })
+}
 
 // Organize mode (#3031 AC1-3, 2b, artboard 3): hold the grip 250 ms, drop on a row or the Top level zone.
 async function center(locator: import('@playwright/test').Locator) {

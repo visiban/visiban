@@ -165,7 +165,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     if (entry.group.id === null) return;
     getGroup(entry.group.id).then(addGroup).catch(() => { /* converges on the next load */ });
   }, [addGroup]));
-  const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, !!user.is_site_admin), [byId, user.is_site_admin]);
+  const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, user.can_access_all_content === true), [byId, user.can_access_all_content]);
   const canOrganize = useMemo(() => groups.some((g) => mayMove(g)), [groups, mayMove]);
   // Rights can change under an open page (socket, role change): Organize ends with them.
   useEffect(() => { if (!canOrganize) setOrganize(false); }, [canOrganize]);
