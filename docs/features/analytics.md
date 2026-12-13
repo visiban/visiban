@@ -276,6 +276,21 @@ Under **Why is it stuck?**, **Why cards get blocked** ranks the reasons cards we
 
 A block counts for the part of it inside the period. A block that is still open counts up to now; on a card that is archived it stops at the archive, and if the card is restored it counts up to now again, archived period included. **A block never counts while the card is in a done column** (*changed in 1.3*), even if nobody unblocked the card. If the card is reopened while still blocked, the block counts again from the reopen, and a block set on a card in a done column counts from when the card leaves it. Moving between two done columns does not end the time in done. The card stays marked blocked on the board until you unblock it. The **Total blocked time** in the [card detail](blocked-cards.md) leaves nothing out, so for a card that spent part of a block in a done column it can be more than Analytics counts. Done columns are read as they are marked now, so marking a column done takes the time cards spent blocked in it out of past periods too. When a card is in a done column now and no recorded move says when it got there, the time that cannot be placed outside done counts nothing, except a closed block set outside a done column, which keeps its own start and end. The same rule applies to the Blocked time tile, blocked share, WIP age's blocked days, the Analytics API and the MCP analytics tools. A deleted card's finished blocks still count up to their unblock, and their reasons still appear, although its movements are not in the heatmap; a block that was still open when the card was deleted is left out, reason included. **Deleting a card can raise a past figure:** leaving out the time in done needs the card's moves, so a deleted card's finished block counts from its start to its unblock again, even if the card spent part of it in a done column. Times under a day show in hours. Blocks by another card (relations) are not timed. When nothing was blocked in the period the panel stays in place and says so, so the layout does not shift.
 
+<a id="exclude-external-blocks"></a>
+
+### Exclude external blocks
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A block someone marked **External** in the [card detail](blocked-cards.md#internal-or-external-blocks), such as a customer being acquired, can sit for months and fill the blocked numbers with time your team cannot act on. Turn on **Exclude external blocks** on the filter bar to leave those blocks out:
+
+- The Blocked time tile, **Why cards get blocked**, blocked share on the Swimlanes view and the blocked days beside WIP age count only Internal and uncategorized blocks.
+- **Needs attention** no longer lists a card as blocked because of an External block alone. A card that is also stalled or past the 85th percentile is still listed for that, and a card another card blocks (relations) is still listed as blocked.
+- Elapsed age and cycle time do not change: blocked time is reported beside them, never subtracted.
+- The card stays blocked on the board, and the count of cards blocked now still includes it.
+
+The option is off by default, so every board reads as before. It is kept in the URL (`a_ext=1`), so a copied link keeps it, and **Clear all filters** turns it off. In the API it is `exclude_external_blocks=true` on `metrics/*` and on the heatmap's `analytics` endpoint. Uncategorized and Internal blocks always count.
+
 ### Empty states
 
 Every empty state names the next action, except **Needs attention** with nothing to list, which is good news and says so. When no block overlapped the period, **Why cards get blocked** stays on the page and says no blocked reasons were recorded, and that marking a card blocked with a reason on the board fills it. The other panels say how to get data into them (move cards between columns) or how to widen the view (a longer Date range, or **Clear all filters**).

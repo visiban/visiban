@@ -54,7 +54,7 @@ from ..models import (
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_roles
 from ..serializers import (
     _PARKED_CUSTOM_FIELD_VALUES, _PARKED_DIMENSION_PLANS,
-    BlockCardSerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
+    BlockCardSerializer, BlockCategorySerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
     CardSerializer, CardMovementSerializer, CardGateTransitionSerializer, CardCommentSerializer,
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
     CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
@@ -1311,7 +1311,8 @@ class CardViewSet(viewsets.ModelViewSet):
     @extend_schema(
         summary="Block a card",
         description=(
-            "Marks the card manually blocked with a required reason. Records a "
+            "Marks the card manually blocked with a required reason and an optional "
+            "`category` (`internal` / `external`, since 1.3). Records a "
             "`CardBlock` row and a `blocked` activity, bumps `version`, and "
             "broadcasts `card.updated`. Member+ role; a member may block only "
             "cards they created (the edit rule)."
@@ -1337,6 +1338,39 @@ class CardViewSet(viewsets.ModelViewSet):
         result = card_services.block_card(
             actor=request.user, board=board, role=role, card_id=pk,
             reason=body.validated_data["reason"],
+            category=body.validated_data["category"],
+            render=self._refetch_card_data,
+        )
+        return Response(result.payload)
+
+    @extend_schema(
+        summary="Set the category of a card's open block",
+        description=(
+            "Added in 1.3 (#3020). Sets the open block's `category` to `internal` or "
+            "`external`, or clears it with null (uncategorized). A change records a "
+            "`block_category_changed` activity, bumps `version`, and broadcasts "
+            "`card.updated`; repeating the current category changes nothing. Closed "
+            "blocks are never rewritten. Same roles as block."
+        ),
+        request=BlockCategorySerializer,
+        responses={
+            200: CardSerializer,
+            400: OpenApiResponse(description="`category` is missing or not `internal`, `external` or null."),
+            403: OpenApiResponse(description="Viewer or collaborator, or a member changing a block on another user's card."),
+            404: OpenApiResponse(description="Card not found on this board, or archived."),
+            409: OpenApiResponse(description="`code: card_not_blocked` — the card has no open block."),
+        },
+    )
+    @action(detail=True, methods=["put"], url_path="block/category")
+    def block_category(self, request, board_pk=None, pk=None):
+        """Change the open block's category; validated here, at the boundary (#3020)."""
+        board, role = self._board_and_role()
+        role = card_services.require_mutation_role(actor=request.user, board=board, role=role)
+        body = BlockCategorySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        result = card_services.set_block_category(
+            actor=request.user, board=board, role=role, card_id=pk,
+            category=body.validated_data["category"],
             render=self._refetch_card_data,
         )
         return Response(result.payload)

@@ -30,6 +30,7 @@
     "cards[].blocks[]",
     "cards[].blocks[].blocked_at",
     "cards[].blocks[].blocked_by",
+    "cards[].blocks[].category",
     "cards[].blocks[].column",
     "cards[].blocks[].imported_from_username",
     "cards[].blocks[].reason",

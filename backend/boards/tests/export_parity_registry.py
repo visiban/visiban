@@ -192,6 +192,7 @@ EXPORTED = {
         "blocked_at": "blocked_at", "blocked_by": "blocked_by", "reason": "reason",
         "unblocked_at": "unblocked_at", "unblocked_by": "unblocked_by", "resolution": "resolution",
         "column_name": "column", "imported_from_username": "imported_from_username",
+        "category": "category",
     },
     "CardGateTransition": {
         "kind": "kind", "from_index": "from_index", "to_index": "to_index", "column_name": "column",

@@ -127,6 +127,9 @@ export function activityLabel(
       const head = typeof seconds === "number" ? `Unblocked after ${formatBlockedDuration(seconds * 1000, 2)}` : "Unblocked";
       return d.to_value ? `${head}: ${d.to_value}` : d.from_value ? `${head} (was: ${d.from_value})` : head;
     }
+    // #3020: the open block's category set, changed or cleared.
+    case "block_category_changed":
+      return `Block category: ${blockCategoryName(d.from_value)} → ${blockCategoryName(d.to_value)}`;
     // Any custom field value change (#1921); item_text names the field.
     case "custom_field_changed":
       return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
@@ -247,4 +250,11 @@ export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "
     return g.kind === "reopen" ? `${who} moved back to ${where}` : `${who} moved to ${where}`;
   }
   return `${who}: ${activityLabel(entry.event_type, entry.data, userDateFormat)}`;
+}
+
+/** "Internal", "External", or "Uncategorized" for a stored block category ("" or unknown, #3020). */
+export function blockCategoryName(value: string | null | undefined): string {
+  if (value === "internal") return "Internal";
+  if (value === "external") return "External";
+  return "Uncategorized";
 }

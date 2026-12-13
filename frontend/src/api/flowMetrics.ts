@@ -33,14 +33,21 @@ export interface FlowFilters {
    * need not name it. `metrics/*` and the heatmap's `analytics` both take it.
    */
   parentId?: number | null;
+  /**
+   * #3020 — leave blocks categorized External out of the blocked figures and of
+   * Needs attention's "blocked" reason. Optional and sent only when true, so an
+   * existing request is unchanged.
+   */
+  excludeExternalBlocks?: boolean;
 }
 
-function flowParams({ days, swimlaneId, labelId, parentId }: FlowFilters) {
+function flowParams({ days, swimlaneId, labelId, parentId, excludeExternalBlocks }: FlowFilters) {
   return {
     days,
     ...(swimlaneId !== null && { swimlane_id: swimlaneId }),
     ...(labelId !== null && { label_id: labelId }),
     ...(parentId != null && { parent_id: parentId }),
+    ...(excludeExternalBlocks && { exclude_external_blocks: true }),
   };
 }
 
@@ -160,6 +167,7 @@ export const getFlowSwimlanes = (
         days: filters.days,
         ...(filters.labelId !== null && { label_id: filters.labelId }),
         ...(filters.parentId != null && { parent_id: filters.parentId }),
+        ...(filters.excludeExternalBlocks && { exclude_external_blocks: true }),
         ...(groupByFieldId !== undefined && { group_by_field_id: groupByFieldId }),
       },
       signal,

@@ -34,6 +34,16 @@ Both events appear in the card's *Activity* tab ("Blocked: Waiting on customer",
 
 ---
 
+### Internal or external blocks
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A block can carry a **Category**: **Internal** (waiting on your team or another team in your organization) or **External** (waiting on someone outside, such as a customer). Pick it in the block form under Reason, or change it later from the **Block category** menu in the blocked banner. Leaving it unset keeps the block **Uncategorized**, which is how every block from before 1.3 reads, and how it behaves.
+
+The category does nothing on the board. It matters only in [Analytics](analytics.md#exclude-external-blocks), where **Exclude external blocks** can leave External blocks out of the blocked figures. Who may set or change it follows the block rule below. Each change is recorded in the card's history ("Block category: Uncategorized → External"), and a block opened with a category records that category too. Only the open block's category can change; a closed block keeps the category it had.
+
+The API takes an optional `category` on `POST .../cards/{id}/block/` and changes it with `PUT .../cards/{id}/block/category/`; each block in `GET .../cards/{id}/blocks/` and in a JSON export carries `category` (`internal`, `external` or `null`). A file without it, from any earlier version, imports as uncategorized.
+
 ## On the board
 
 A blocked card shows the blocked glyph (a filled circle with a bar) first in its metadata row, at every card density and in the compact layout, so blocked work stands out while you scan a column:

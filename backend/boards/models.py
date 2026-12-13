@@ -1746,6 +1746,9 @@ class CardActivity(models.Model):
         # ``CardBlock``; these rows keep the card's activity trail complete.
         BLOCKED = "blocked", "Blocked"
         UNBLOCKED = "unblocked", "Unblocked"
+        # #3020: the open block's category set, changed or cleared. from/to are
+        # the stored values ("internal", "external", "" = uncategorized).
+        BLOCK_CATEGORY_CHANGED = "block_category_changed", "Block category changed"
         # #1909 / #1921: any custom field value set, changed or cleared, on
         # every transport. ``item_text`` is the field's name at write time;
         # from/to are the stored values ("" = no value).
@@ -1982,6 +1985,13 @@ class CardActivity(models.Model):
         )
 
 
+class BlockCategory(models.TextChoices):
+    """Where a manual block's cause sits (#3020); a block may also have none (null)."""
+
+    INTERNAL = "internal", "Internal"
+    EXTERNAL = "external", "External"
+
+
 class CardBlock(models.Model):
     """One manual block of a card, from block to unblock (#1149).
 
@@ -2082,6 +2092,18 @@ class CardBlock(models.Model):
     # keeps the username the file named as the blocker, as plain text.
     imported_from_username = models.CharField(
         max_length=150,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
+    # Whether the block is on the team itself or outside it (#3020). Null is
+    # "uncategorized", every block from before the field and every block
+    # nobody categorized, and reads exactly as blocks always did. Only
+    # External changes anything, and only where analytics is asked to leave
+    # external blocks out (``exclude_external_blocks``). Not derivable from
+    # ``reason``, which is free text.
+    category = models.CharField(
+        max_length=8,  # pragma: no mutate -- schema constant (migration-check)
+        choices=BlockCategory.choices,
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )

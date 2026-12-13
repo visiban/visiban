@@ -136,8 +136,13 @@ export default function AnalyticsView({
     || (parents.status === "ready" && !parents.data.parents.some((p) => p.id === urlParentId))
   );
   const parentId = parentUnavailable ? null : urlParentId;
+  const excludeExternalBlocks = urlFilters.excludeExternalBlocks === true;
   const filters = useMemo<FlowFilters>(
-    () => ({ days, swimlaneId, labelId, ...(parentId !== null && { parentId }) }), [days, swimlaneId, labelId, parentId],
+    () => ({
+      days, swimlaneId, labelId, ...(parentId !== null && { parentId }),
+      ...(excludeExternalBlocks && { excludeExternalBlocks }),
+    }),
+    [days, swimlaneId, labelId, parentId, excludeExternalBlocks],
   );
   // Both unmount the state whose button was pressed: focus moves to the page heading first.
   const dropParent = useCallback(() => {

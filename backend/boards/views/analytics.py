@@ -1,5 +1,6 @@
 """BoardViewSet mixin for summary and analytics actions."""
 
+import dataclasses
 import datetime
 import json
 import logging
@@ -589,6 +590,8 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
     label_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     # Only one visible parent's children (#2754); see ``validate_parent_id``.
     parent_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
+    # #3020: leave External blocks out of the blocked figures; see ``_with_block_filter``.
+    exclude_external_blocks = serializers.BooleanField(required=False, default=False)
 
     def _in_bounds(self, value):
         if not _MIN_FLOW_DATE <= value <= _MAX_FLOW_DATE:
@@ -687,6 +690,8 @@ class AnalyticsFilterQuerySerializer(_ListLimitMixin, serializers.Serializer):
     swimlane_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     label_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     parent_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
+    # #3020: leave External blocks out of the blocked figures; see ``_with_block_filter``.
+    exclude_external_blocks = serializers.BooleanField(required=False, default=False)
 
     validate_swimlane_id = FlowMetricsQuerySerializer.validate_swimlane_id
     validate_label_id = FlowMetricsQuerySerializer.validate_label_id
@@ -1013,16 +1018,28 @@ def _flow_range(params, now, board):
     return flow_metrics.rolling_range(params.get("days", flow_metrics.DEFAULT_RANGE_DAYS), now=now, zone=zone)
 
 
+def _with_block_filter(flow, params):
+    """``flow`` set to leave External blocks out when the request asks (#3020).
+
+    Must run before any section reads the flow: the block rows are read once
+    per flow and range and then shared. Absent or false keeps ``flow`` as it
+    is, so every existing caller's numbers are unchanged.
+    """
+    if params.get("exclude_external_blocks"):
+        return dataclasses.replace(flow, exclude_external_blocks=True)
+    return flow
+
+
 def _load_range_flow(board, params, now, flow_range):
     """Only the cards that can change a metric inside ``flow_range`` (#2425, see ``can_affect_range``).
 
     Cost follows the cards live now or active since the range opened, not the
     board's age; the numbers are the same as on a whole-history ``load_board_flow``.
     """
-    return flow_metrics.load_range_flow(
+    return _with_block_filter(flow_metrics.load_range_flow(
         board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
         parent_id=params.get("parent_id"),
-    )
+    ), params)
 
 
 def _grouping(board, params, flow, user):
@@ -1070,6 +1087,15 @@ _FLOW_FILTER_PARAMETERS = [
             "Added in 1.3 (#2754). Only the cards whose current parent is this card. It must be a parent of "
             "this board's cards on a board the caller can open (see `metrics/parents`); any other id gets "
             "the one 400 `parent_id: Not a parent on this board.`"
+        ),
+    ),
+    OpenApiParameter(
+        name="exclude_external_blocks", type=OpenApiTypes.BOOL, location=OpenApiParameter.QUERY, required=False,
+        description=(
+            "Added in 1.3 (#3020). `true` leaves blocks categorized `external` out of blocked time, "
+            "blocked reasons, blocked share and WIP age's `blocked_days`, and stops an external block alone "
+            "from listing a card under `blocked` in attention. Uncategorized and `internal` blocks always "
+            "count. Elapsed age and cycle time never change. Default `false`."
         ),
     ),
 ]
@@ -2428,6 +2454,14 @@ class BoardAnalyticsMixin:
                     "`parent_id: Not a parent on this board.`"
                 ),
             ),
+            OpenApiParameter(
+                name="exclude_external_blocks", type={"type": "boolean"},
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Since 1.3 (#3020): `true` leaves blocks categorized `external` out of the blocked "
+                    "time, as on `metrics/*`. Default `false`."
+                ),
+            ),
             _LIMIT_PARAMETER,
         ],
         responses={200: _BOARD_ANALYTICS_RESPONSE, 400: _ANALYTICS_400, **_ADMISSION_RESPONSES},
@@ -2576,6 +2610,7 @@ class BoardAnalyticsMixin:
                 board, flow_range, columns=columns, swimlane_id=swimlane_filter, label_id=label_filter,
                 parent_id=parent_filter, also_matching=extra, on_card_rows=heatmap_card,
             )
+            flow = _with_block_filter(flow, filters)
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
             # Additive (#2834): the open stays Age mode cannot measure, as in MCP aging_cards (#2828).
             age_excluded = flow_metrics.current_dwell_excluded(flow, live_outside_done_only=True)
@@ -3019,9 +3054,9 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             # Only live not-done cards: the block rows are their own query, and
             # blocked_now counts only those cards (see load_live_wip).
-            flow = flow_metrics.load_live_wip(
+            flow = _with_block_filter(flow_metrics.load_live_wip(
                 board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"), now=now,
-            )
+            ), params)
             return _rendered(self, request, flow_metrics.blocked_summary(flow, _flow_range(params, now, board)))
 
     @extend_schema(
@@ -3132,9 +3167,9 @@ class BoardAnalyticsMixin:
         with _analytics_slot(request, board, "metrics_overview"):
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
-            flow = flow_metrics.load_cumulative_flow(
+            flow = _with_block_filter(flow_metrics.load_cumulative_flow(
                 board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
-            )
+            ), params)
             grouping = _grouping(board, params, flow, request.user)
             limit = params.get("limit")
             sections = {

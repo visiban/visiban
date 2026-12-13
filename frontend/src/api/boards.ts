@@ -295,6 +295,8 @@ export interface BoardAnalyticsFilters {
   labelId?: number | null
   /** #2754: one visible parent's children; the server refuses any other id with the one fixed 400. */
   parentId?: number | null
+  /** #3020: leave External blocks out of `blocked`; sent only when true. */
+  excludeExternalBlocks?: boolean
 }
 
 export const getBoardAnalytics = (
@@ -318,6 +320,7 @@ export const getBoardAnalytics = (
         ...(filters.swimlaneId != null && { swimlane_id: filters.swimlaneId }),
         ...(filters.labelId != null && { label_id: filters.labelId }),
         ...(filters.parentId != null && { parent_id: filters.parentId }),
+        ...(filters.excludeExternalBlocks && { exclude_external_blocks: true }),
       },
     })
     .then((r) => r.data);

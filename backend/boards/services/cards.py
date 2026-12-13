@@ -3099,13 +3099,15 @@ def _bump_version(card):
     card.refresh_from_db(fields=["version"])
 
 
-def block_card(*, actor, board, card_id, reason, render, role=None):
+def block_card(*, actor, board, card_id, reason, render, role=None, category=None):
     """Mark a card manually blocked, with a reason (#1149).
 
     Member+ role and the ownership gate, the same boundary as editing the card
     (``update_card``), because the blocked state is a field of the card. The
     reason must already be validated (non-blank, length-capped) by the caller's
-    serializer; it is stored verbatim.
+    serializer; it is stored verbatim. ``category`` (#3020) is a
+    ``BlockCategory`` value or None (uncategorized), also validated by the
+    caller; when set, a ``block_category_changed`` activity records it.
 
     Writes, in one transaction under the card lock: an open ``CardBlock`` row
     (who, when, why, and the column the card is in), the denormalized
@@ -3149,6 +3151,7 @@ def block_card(*, actor, board, card_id, reason, render, role=None):
             blocked_at=now,
             blocked_by=actor,
             reason=reason,
+            category=category,
             column=column,
             column_name=column.name,
             column_uid=column.uid,
@@ -3162,6 +3165,13 @@ def block_card(*, actor, board, card_id, reason, render, role=None):
             card=card, event_type=CardActivity.EventType.BLOCKED,
             from_value="", to_value=reason, actor=actor,
         )
+        if category:
+            # A block opened with a category records it as the first change
+            # (#3020), so the audit trail names every category a block held.
+            CardActivity.objects.create(
+                card=card, event_type=CardActivity.EventType.BLOCK_CATEGORY_CHANGED,
+                from_value="", to_value=category, actor=actor,
+            )
         payload = render(card)
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
         # Blocked is a rollup state on the parent (#2210): ping its board, ids only.
@@ -3220,6 +3230,57 @@ def unblock_card(*, actor, board, card_id, render, resolution="", role=None):
         # Blocked is a rollup state on the parent (#2210): ping its board, ids only.
         from .card_links import announce_children_changed
         announce_children_changed([card.pk], board=board, actor_id=actor.id)
+        _fire_hooks("card.updated", card.id, board_id, actor.id)
+    return CardMutationResult(card=card, payload=payload)
+
+
+def set_block_category(*, actor, board, card_id, category, render, role=None):
+    """Set, change or clear the category of a card's open block (#3020).
+
+    Same role and ownership gate as ``block_card``: the category is part of
+    the block, which is a field of the card. ``category`` is a
+    ``BlockCategory`` value or None (uncategorized), validated by the caller.
+
+    Only the open row changes; a closed block is never rewritten. A change
+    writes a ``block_category_changed`` ``CardActivity`` (from/to: the stored
+    values, "" for uncategorized), bumps the version and broadcasts
+    ``card.updated`` like a block, so open clients refetch the block list. A
+    request that repeats the current category writes nothing and returns the
+    card as it is, so the audit trail holds only real changes.
+
+    A card with no open block raises ``CardNotBlocked`` (409), decided under
+    the card lock like an unblock.
+    """
+    role = _resolve_role(actor, board, role)
+    _require_mutation_role(role)
+    card = _fetch_for_block(card_id, board)
+    _require_own_content(
+        board, role, actor, card, denial="You can only change blocks on cards you created.",
+    )
+
+    board_id = card.board_id
+    with transaction.atomic():
+        locked = lock_card_for_write(card.pk)
+        _adopt_locked_state(card, locked)
+        if card.archived_at is not None:
+            raise CardNotFound()
+        if card.blocked_at is None:
+            raise CardNotBlocked()
+        block = CardBlock.objects.filter(card=card, unblocked_at__isnull=True).first()
+        if block is None:
+            raise CardNotBlocked()
+        if block.category == category:
+            return CardMutationResult(card=card, payload=render(card))
+        previous = block.category
+        CardBlock.objects.filter(pk=block.pk).update(category=category)
+        Card.objects.filter(pk=card.pk).update(updated_at=timezone.now())
+        _bump_version(card)
+        CardActivity.objects.create(
+            card=card, event_type=CardActivity.EventType.BLOCK_CATEGORY_CHANGED,
+            from_value=previous or "", to_value=category or "", actor=actor,
+        )
+        payload = render(card)
+        _broadcast_after_commit(board_id, _broadcast.EVT_CARD_UPDATED, payload, actor.id)
         _fire_hooks("card.updated", card.id, board_id, actor.id)
     return CardMutationResult(card=card, payload=payload)
 

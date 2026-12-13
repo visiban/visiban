@@ -46,7 +46,7 @@ from ..services.entry_requirements import (
 )
 from ..models import (
     Board, BoardExportLog, BoardFavorite, BoardMembership as BoardMembershipModel, Card,
-    CardActivity, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
+    BlockCategory, CardActivity, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
     CardMovement, CardRelation, Column, ColumnEntryRequirement, ComputedValueDefinition, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
@@ -356,6 +356,8 @@ def _block_export_entry(blk):
         "resolution": blk.resolution,
         "column": blk.column_name,
         "imported_from_username": blk.imported_from_username,
+        # Additive (#3020): "internal", "external", or null (uncategorized).
+        "category": blk.category,
     }
 
 
@@ -2870,6 +2872,18 @@ def _imported_card_blocks(card_obj, card_data, column_map, importer, history_on)
     return rows
 
 
+def _imported_block_category(entry):
+    """The file's block ``category`` (#3020), or None (uncategorized).
+
+    Absent (every file from before the field), null, or a value this version
+    does not know reads as uncategorized: the same leniency the importer
+    applies to an unknown movement type, and uncategorized is how every
+    block behaved before categories existed, so nothing is lost.
+    """
+    value = entry.get("category") if entry else None
+    return value if value in BlockCategory.values else None
+
+
 def _imported_block_row(entry, *, identity, column_map, default_column, importer,
                         blocked_at, unblocked_at, reason, resolution, imported_name):
     """One imported ``CardBlock``, on a live card or a deleted one (#1149, #2413).
@@ -2895,6 +2909,7 @@ def _imported_block_row(entry, *, identity, column_map, default_column, importer
         column_name=column.name if column else column_name,
         column_uid=column.uid if column else "",
         imported_from_username=imported_name,
+        category=_imported_block_category(entry),
     )
 
 

@@ -223,11 +223,11 @@ BASE_PAYLOAD = {
             "blocks": [{
                 "blocked_at": "2026-11-03T09:00:00+00:00", "blocked_by": _ME, "reason": "Waiting",
                 "unblocked_at": "2026-11-03T12:00:00+00:00", "unblocked_by": _ME, "resolution": "Answered",
-                "column": "Doing",
+                "column": "Doing", "category": "external",
             }, {
                 "blocked_at": "2026-11-01T09:00:00+00:00", "blocked_by": None, "reason": "Earlier",
                 "unblocked_at": "2026-11-01T10:00:00+00:00", "unblocked_by": None, "resolution": "",
-                "column": "To do", "imported_from_username": _SRC,
+                "column": "To do", "imported_from_username": _SRC, "category": None,
             }],
             "gate_transitions": [{
                 "kind": "pass", "from_index": 0, "to_index": 1, "column": "Doing", "sub_column": "Build",

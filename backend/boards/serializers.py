@@ -57,7 +57,7 @@ from .permissions import (
 
 from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
-    Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
+    Board, BlockCategory, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardReference, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
@@ -3380,6 +3380,29 @@ class BlockCardSerializer(serializers.Serializer):
             "required": "Enter a reason to block this card.",
         },
     )
+    # #3020: optional, so every existing caller is unchanged; absent or null
+    # is uncategorized, which reads as blocks always did.
+    category = serializers.ChoiceField(
+        choices=BlockCategory.choices,
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="Optional: `internal` or `external`. Omitted or null leaves the block uncategorized.",
+    )
+
+
+class BlockCategorySerializer(serializers.Serializer):
+    """Body of ``PUT .../cards/{id}/block/category/`` (#3020).
+
+    ``category`` is required, so an empty body is a 400 rather than a silent
+    clear; ``null`` clears it on purpose.
+    """
+
+    category = serializers.ChoiceField(
+        choices=BlockCategory.choices,
+        allow_null=True,
+        help_text="`internal`, `external`, or null for uncategorized. Required.",
+    )
 
 
 class UnblockCardSerializer(serializers.Serializer):
@@ -3412,6 +3435,8 @@ class CardBlockSerializer(serializers.ModelSerializer):
             "id", "blocked_at", "blocked_by", "reason", "unblocked_at",
             "unblocked_by", "resolution", "column_name", "column_uid",
             "duration_seconds", "imported_from_username",
+            # Additive (#3020): "internal", "external", or null (uncategorized).
+            "category",
         ]
         read_only_fields = fields
 

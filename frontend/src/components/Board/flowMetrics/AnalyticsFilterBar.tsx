@@ -97,6 +97,16 @@ export default function AnalyticsFilterBar({
           portalMenu
         />
       )}
+      {/* #3020: a native checkbox (accent-primary), off by default; only External blocks leave the numbers. */}
+      <label className="inline-flex items-center gap-2 min-h-6 max-sm:min-h-11 px-1 text-sm text-fg-secondary cursor-pointer">
+        <input
+          type="checkbox"
+          checked={filters.excludeExternalBlocks === true}
+          onChange={(e) => onFiltersChange({ ...filters, excludeExternalBlocks: e.target.checked })}
+          className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+        />
+        Exclude external blocks
+      </label>
       {breakdown && onBreakdownChange && (
         <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} parentTerm={parentTerm} />
       )}

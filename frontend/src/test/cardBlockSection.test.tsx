@@ -37,7 +37,7 @@ function makeBlock(overrides: Partial<CardBlock> = {}): CardBlock {
   return {
     id: 1, blocked_at: '2026-10-01T00:00:00Z', blocked_by: USER, reason: 'Waiting on customer',
     unblocked_at: null, unblocked_by: null, resolution: '', column_name: 'Doing', column_uid: 'col1',
-    duration_seconds: 0, imported_from_username: null,
+    duration_seconds: 0, imported_from_username: null, category: null,
     ...overrides,
   }
 }
@@ -115,7 +115,7 @@ describe('CardBlockSection (#1149)', () => {
     render(<Harness card={makeCard()} initialMode="block" onUpdated={onUpdated} />)
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: '  Waiting on customer ' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
-    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Waiting on customer')
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Waiting on customer', null)
     expect(onUpdated).toHaveBeenCalledWith(blockedCard)
     expect(screen.queryByTestId('card-block-form')).not.toBeInTheDocument()
     const banner = await screen.findByTestId('card-blocked-banner')
