@@ -31,6 +31,15 @@ function CustomRange({ filters, timeZone, onApply, onCancel }: {
   const [from, setFrom] = useState(filters.fromDate ?? shiftDay(today, -13));
   const [to, setTo] = useState(filters.toDate ?? today);
   const [error, setError] = useState<string | null>(null);
+  // A window changed elsewhere (Back, a chip) re-seeds the fields. Done during render, not by
+  // remounting with a key: a remount would drop focus from Apply or the field to <body>.
+  const [seenPeriod, setSeenPeriod] = useState(periodKey(filters));
+  if (seenPeriod !== periodKey(filters)) {
+    setSeenPeriod(periodKey(filters));
+    setFrom(filters.fromDate ?? shiftDay(today, -13));
+    setTo(filters.toDate ?? today);
+    setError(null);
+  }
   const apply = () => {
     if (rangeDays(from, to) === null) {
       setError(!from || !to ? "Enter both dates."
@@ -123,7 +132,9 @@ export default function AnalyticsFilterBar({
   const [seenKey, setSeenKey] = useState(filtersKey);
   if (seenKey !== filtersKey) {
     setSeenKey(filtersKey);
-    if (cleared && editingRange) setEditingRange(false);
+    // An applied window keeps the fields up by itself (`custom`), so the editing flag ends here
+    // and not in onApply: the URL may update a render later, which would unmount the fields.
+    if ((cleared || custom) && editingRange) setEditingRange(false);
   }
   const { fromDate: _from, toDate: _to, ...presetFilters } = filters;
   const rangeOptions = [
@@ -149,12 +160,9 @@ export default function AnalyticsFilterBar({
       />
       {(custom || editingRange) && (
         <CustomRange
-          // A window changed elsewhere (Back, a chip) re-seeds the fields.
-          key={periodKey(filters)}
           filters={filters}
           timeZone={timeZone}
           onApply={(fromDate, toDate) => {
-            setEditingRange(false);
             onFiltersChange({ ...filters, days: rangeDays(fromDate, toDate) as number, fromDate, toDate });
           }}
           onCancel={() => {

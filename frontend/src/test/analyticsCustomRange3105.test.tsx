@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import type { FlowFilters } from '../api/flowMetrics'
 import userEvent from '@testing-library/user-event'
 
 // #3105: an explicit date window in the Analytics filter bar, kept in the URL and sent as from_date/to_date.
@@ -207,5 +209,42 @@ describe('custom window follow-ups (#3105)', () => {
     expect(screen.getByLabelText('From')).toBeInTheDocument()
     rerender(<AnalyticsFilterBar filters={base as never} {...props} />)
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+  })
+})
+
+describe('Custom range keeps focus (#3105)', () => {
+  function Stateful() {
+    const [filters, setFilters] = useState<FlowFilters>(base)
+    return <AnalyticsFilterBar filters={filters} onFiltersChange={setFilters} swimlanes={[]} labels={[]} />
+  }
+  const openFields = async (user: ReturnType<typeof userEvent.setup>) => {
+    render(<Stateful />)
+    await user.click(screen.getByRole('button', { name: /Date range/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Custom range…' }))
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-14' } })
+  }
+
+  it('stays on Apply after applying, and on the field after Enter', async () => {
+    const user = userEvent.setup()
+    await openFields(user)
+    const apply = screen.getByRole('button', { name: 'Apply' })
+    await user.click(apply)
+    expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('–')
+    expect(apply).toHaveFocus()
+    const to = screen.getByLabelText('To')
+    fireEvent.change(to, { target: { value: '2026-11-20' } })
+    to.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('20')
+    expect(to).toHaveFocus()
+    expect(to).toHaveValue('2026-11-20')
+  })
+
+  it('returns to the Date range trigger after Cancel', async () => {
+    const user = userEvent.setup()
+    await openFields(user)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Date range/ })).toHaveFocus())
   })
 })
