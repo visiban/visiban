@@ -42,6 +42,13 @@ export function inProgressCount(
 }
 
 /**
+ * Why the board's in-progress count can be lower than the cards the analytics age still tracks (#2985):
+ * it counts where cards are now, so a card that reached the point and moved back to an earlier column is
+ * not in it. Shown with the sentence above in the popover and the phone sheet (one source).
+ */
+export const IN_PROGRESS_POSITIONAL_NOTE = "This counts where cards are now. A card that was moved back to an earlier column is not counted.";
+
+/**
  * The "{N} cards are in progress past it." line of the commitment popover (#2931). Zero reads "No cards", one is singular,
  * so the sentence never says "0 cards" or "1 cards".
  */

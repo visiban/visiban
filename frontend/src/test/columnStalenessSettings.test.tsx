@@ -28,6 +28,7 @@ vi.mock("../hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => phone.
 const M = {
   required: "Enter a number of days.",
   zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  zeroBoard: "Use 1 day or more.",
   negative: "Enter a whole number of days, like 14.",
   tooMany: "At most 36500 days (100 years).",
   notANumber: "Enter a whole number of days, like 14.",
@@ -100,6 +101,12 @@ describe("parseStaleDays: the AC-13 messages, as the server words them", () => {
 
   it.each([["1", 1], ["36500", 36500], [" 14 ", 14], ["14.0", 14]])("%j is %d days", (raw, n) => {
     expect(parseStaleDays(raw, false)).toEqual({ days: n, error: null });
+  });
+
+  it("#3061: the board default's zero message gives no 'Never goes stale' advice", () => {
+    expect(parseStaleDays("0", false, "board")).toEqual({ days: null, error: M.zeroBoard });
+    expect(M.zeroBoard).not.toContain("Never goes stale");
+    expect(parseStaleDays("0", false)).toEqual({ days: null, error: M.zero });
   });
 
   it("empty is the board default where the caller allows it", () => {
@@ -553,6 +560,16 @@ describe("pasted units are trimmed on blur (#3056, canvas artboard 6)", () => {
     expect(days("Review")).toHaveValue("two weeks");
     expect(days("Review")).toHaveAccessibleDescription(M.notANumber);
     expect(screen.queryByTestId("stale-hint-2")).not.toBeInTheDocument();
+  });
+
+  it("#3061: a 0 in the Board default field reads 'Use 1 day or more.'", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.clear(boardField());
+    await user.type(boardField(), "0");
+    await user.tab();
+    expect(boardField()).toHaveAccessibleDescription(expect.stringContaining(M.zeroBoard));
+    expect(boardField()).not.toHaveAccessibleDescription(expect.stringContaining("Never goes stale"));
   });
 
   it("the Board default field shows the live hint and trims a pasted unit", async () => {

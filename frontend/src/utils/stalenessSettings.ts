@@ -12,6 +12,8 @@ export const MAX_STALE_DAYS = 36500;
 export const STALE_DAYS_MESSAGES = {
   required: "Enter a number of days.",
   zero: "Use 1 day or more. To turn staleness off here, choose Never goes stale.",
+  /** The board default has no "Never goes stale" control, so its zero message gives no such advice (#3061). */
+  zeroBoard: "Use 1 day or more.",
   negative: "Enter a whole number of days, like 14.",
   tooMany: `At most ${MAX_STALE_DAYS} days (100 years).`,
   notANumber: "Enter a whole number of days, like 14.",
@@ -22,7 +24,7 @@ export type ParsedStaleDays = { days: number | null; error: null } | { days: nul
 
 /** Mirrors the server's `parse_staleness_days`, check order included. Empty is
  *  `null` when `allowEmpty` (a column following the board), else an error. */
-export function parseStaleDays(raw: string, allowEmpty: boolean): ParsedStaleDays {
+export function parseStaleDays(raw: string, allowEmpty: boolean, scope: "column" | "board" = "column"): ParsedStaleDays {
   const fail = (error: string): ParsedStaleDays => ({ days: null, error });
   const value = raw.trim();
   if (value === "") return allowEmpty ? { days: null, error: null } : fail(STALE_DAYS_MESSAGES.required);
@@ -33,7 +35,7 @@ export function parseStaleDays(raw: string, allowEmpty: boolean): ParsedStaleDay
     if (!Number.isInteger(n)) return fail(STALE_DAYS_MESSAGES.partOfDay);
   } else return fail(STALE_DAYS_MESSAGES.notANumber);
   if (n < 0) return fail(STALE_DAYS_MESSAGES.negative);
-  if (n === 0) return fail(STALE_DAYS_MESSAGES.zero);
+  if (n === 0) return fail(scope === "board" ? STALE_DAYS_MESSAGES.zeroBoard : STALE_DAYS_MESSAGES.zero);
   if (n > MAX_STALE_DAYS) return fail(STALE_DAYS_MESSAGES.tooMany);
   return { days: n, error: null };
 }

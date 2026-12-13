@@ -30,6 +30,7 @@ from boards.models import (
     Column, Swimlane,
 )
 from boards.serializers import ColumnSerializer, PublicColumnSerializer
+from boards import models as models_module
 from boards.services import staleness as st
 from boards.services.setting_changes import AUDITED_BOARD_SETTINGS, column_staleness_value, encode_column_staleness
 from boards.utils import create_template_columns
@@ -168,6 +169,14 @@ class StaleRuleParityTests(TestCase):
 
 
 class ValidationTests(TestCase):
+    def test_column_model_zero_message_is_the_column_one(self):
+        """The column's Django admin runs ``full_clean``: its 0 gets the column's own advice (#3061)."""
+        from django.core.exceptions import ValidationError
+        col = Column(name="C", staleness_threshold_days=0)
+        with self.assertRaises(ValidationError) as ctx:
+            col.full_clean(exclude=["board", "uid"])
+        self.assertEqual(ctx.exception.message_dict["staleness_threshold_days"], [st.MSG_ZERO])
+
     def test_accepted(self):
         for value, expected in ((1, 1), (36500, 36500), ("14", 14), (" 14 ", 14), (2.0, 2), ("2.0", 2)):
             with self.subTest(value=value):
@@ -236,6 +245,16 @@ class ColumnApiTests(_Fixture):
                 self.assertEqual(self.patch_col(self.member, body).status_code, 403)
         self.col.refresh_from_db()
         self.assertEqual((self.col.staleness_threshold_days, self.col.never_stale), (None, False))
+
+    def test_board_default_zero_has_its_own_message(self):
+        # #3061: the board default has no "Never goes stale" control, so its zero message differs.
+        with self.assertRaises(st.StalenessDaysError) as ctx:
+            st.parse_staleness_days(0, allow_empty=False, board_default=True)
+        self.assertEqual(str(ctx.exception), st.MSG_ZERO_BOARD)
+        with self.assertRaises(st.StalenessDaysError) as ctx:
+            st.parse_staleness_days("0", allow_empty=False, board_default=True)
+        self.assertEqual(str(ctx.exception), st.MSG_ZERO_BOARD)
+        self.assertNotEqual(st.MSG_ZERO_BOARD, st.MSG_ZERO)
 
     def test_bad_values_are_400_with_the_messages(self):
         for value, message in (
@@ -421,7 +440,7 @@ class ExportImportTests(_Fixture):
     def test_invalid_values_are_400(self):
         cases = (
             ({"staleness_threshold_days": -1}, None, st.MSG_NEGATIVE),
-            ({"staleness_threshold_days": "0"}, None, st.MSG_ZERO),
+            ({"staleness_threshold_days": "0"}, None, st.MSG_ZERO_BOARD),
             ({"staleness_threshold_days": 36501}, None, st.MSG_TOO_MANY),
             ({"stale_warning_pct": 101}, None, "stale_warning_pct"),
             ({}, {"staleness_threshold_days": 1.5}, st.MSG_PART_OF_DAY),
@@ -440,6 +459,10 @@ class ExportImportTests(_Fixture):
                 resp = self._import(data)
                 self.assertEqual(resp.status_code, 400, resp.content)
                 self.assertIn(needle, resp.data["detail"])
+                if needle == st.MSG_ZERO_BOARD:
+                    # "Use 1 day or more." is a substring of the column's zero message, so
+                    # also prove the board-only wording (#3061): no "Never goes stale" control.
+                    self.assertNotIn("Never goes stale", resp.data["detail"])
 
 
 class TemplateTests(TestCase):
@@ -505,6 +528,9 @@ class StalenessMessageWordingParityTests(TestCase):
     def test_message_literals(self):
         self.assertEqual(st.MSG_REQUIRED, "Enter a number of days.")
         self.assertEqual(st.MSG_ZERO, "Use 1 day or more. To turn staleness off here, choose Never goes stale.")
+        self.assertEqual(st.MSG_ZERO_BOARD, "Use 1 day or more.")
+        self.assertEqual(st.MSG_ZERO_BOARD, models_module.MSG_ZERO_BOARD)
+        self.assertEqual(st.MSG_ZERO, models_module.MSG_ZERO_COLUMN)
         self.assertEqual(st.MSG_TOO_MANY, "At most 36500 days (100 years).")
         self.assertEqual(st.MSG_NOT_A_NUMBER, "Enter a whole number of days, like 14.")
         self.assertEqual(st.MSG_NEGATIVE, "Enter a whole number of days, like 14.")

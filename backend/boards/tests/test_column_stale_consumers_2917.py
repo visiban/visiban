@@ -25,7 +25,7 @@ from boards.serializers import (
 )
 from boards.services import health_compute
 from boards.services.staleness import (
-    MSG_ZERO, StaleRule, board_stale_days, stale_age_start,
+    MSG_ZERO_BOARD, StaleRule, board_stale_days, stale_age_start,
 )
 from groups.models import Group, GroupMembership
 
@@ -399,14 +399,16 @@ class BoardThresholdFloorTests(_Fixture, TestCase):
         url = f"/api/v1/boards/{self.board.pk}/"
         res = self.client.patch(url, {"staleness_threshold_days": 0}, format="json")
         self.assertEqual(res.status_code, 400)
-        self.assertIn(MSG_ZERO, str(res.json()))
+        self.assertIn(MSG_ZERO_BOARD, str(res.json()))
+        self.assertNotIn("Never goes stale", str(res.json()))  # #3061: the board default has no such control
         self.assertEqual(self.client.patch(url, {"staleness_threshold_days": 1}, format="json").status_code, 200)
 
     def test_model_validation_rejects_zero(self):
         # The Django admin's form runs the model's validators.
         self.board.staleness_threshold_days = 0
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError) as ctx:
             self.board.full_clean()
+        self.assertEqual(ctx.exception.message_dict["staleness_threshold_days"], [MSG_ZERO_BOARD])
 
     def test_stored_zero_reads_as_one_day(self):
         Board.objects.filter(pk=self.board.pk).update(staleness_threshold_days=0)

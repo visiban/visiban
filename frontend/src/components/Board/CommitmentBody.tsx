@@ -1,6 +1,6 @@
 import { Button } from "../Page";
 import HelpLink from "../Common/HelpLink";
-import { inProgressSentence } from "../../utils/commitment";
+import { IN_PROGRESS_POSITIONAL_NOTE, inProgressSentence } from "../../utils/commitment";
 
 interface Props {
   columnName: string;
@@ -21,6 +21,7 @@ export default function CommitmentBody({ columnName, inProgress, onChangeSetting
       <div className="flex flex-col gap-1 text-sm text-fg-secondary">
         <p className="break-words">Cycle time and age start when a card reaches <span className="font-medium text-fg">{columnName}</span> or a later column.</p>
         <p data-testid="commitment-in-progress">{inProgressSentence(inProgress)}</p>
+        <p data-testid="commitment-in-progress-note">{IN_PROGRESS_POSITIONAL_NOTE}</p>
         <p>Changing it re-measures past cards.</p>
       </div>
       {onChangeSetting && (

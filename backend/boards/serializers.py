@@ -36,7 +36,7 @@ from groups.serializers import (
 )
 
 from .services import lane_field_tiers
-from .services.staleness import MSG_ZERO as _STALENESS_MSG_ZERO
+from .services.staleness import MSG_ZERO_BOARD as _STALENESS_MSG_ZERO_BOARD
 from .broadcast import (
     EVT_SWIMLANE_CREATED,
     EVT_SWIMLANE_REORDERED,
@@ -6177,8 +6177,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # unknown id and a group the caller may not use answer with the same
         # body — see validate_group.
         extra_kwargs = {
-            # #3022: the column threshold's message for 0 (#2913 AC-13), not DRF's.
-            "staleness_threshold_days": {"error_messages": {"min_value": _STALENESS_MSG_ZERO}},
+            # #3022/#3061: the board default's own message for 0 (no "Never goes stale" advice: only a column has that control), not DRF's.
+            "staleness_threshold_days": {"error_messages": {"min_value": _STALENESS_MSG_ZERO_BOARD}},
             **_BOARD_ENFORCEMENT_EXTRA_KWARGS,
             "group": {"error_messages": {"does_not_exist": _BOARD_GROUP_NOT_ALLOWED_MSG}},
         }

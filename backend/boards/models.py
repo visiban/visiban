@@ -70,6 +70,10 @@ class BoardTemplate(models.Model):
 
 # Largest staleness_threshold_days a board may store; see the field's comment.
 MAX_STALENESS_THRESHOLD_DAYS = 36500
+# Twin of services.staleness.MSG_ZERO_BOARD (that module imports no models; a test asserts they match).
+MSG_ZERO_BOARD = "Use 1 day or more."
+# Twin of services.staleness.MSG_ZERO, for the column field's validator (the column's Django admin).
+MSG_ZERO_COLUMN = "Use 1 day or more. To turn staleness off here, choose Never goes stale."
 
 
 class Board(models.Model):
@@ -92,13 +96,13 @@ class Board(models.Model):
     # is far past any real use. Existing stored values are untouched; only new writes are checked.
     staleness_threshold_days = models.PositiveIntegerField(
         default=7,
-        # 1 or more since #3022, with the column threshold's message (#2913
-        # AC-13): 0 made every card stale at once. A tightening of new writes
+        # 1 or more since #3022, with its own message, MSG_ZERO_BOARD (#3061; the column's
+        # message advises "Never goes stale", which a board has no control for): 0 made every card stale at once. A tightening of new writes
         # only. Rows already holding 0 (and a JSON import of an export that
         # carries 0, kept for the round trip by #2916) stay readable: every
         # consumer that does date math reads the value through staleness.board_stale_days, which
         # treats 0 as 1, and the API keeps returning the stored number.
-        validators=[MinValueValidator(1, message="Enter 1 day or more."), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
+        validators=[MinValueValidator(1, message=MSG_ZERO_BOARD), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
         help_text="Days a card may sit in a column before it is stale, when the column has no threshold of its own. 1 to %d." % MAX_STALENESS_THRESHOLD_DAYS,
     )
     stale_warning_pct = models.PositiveSmallIntegerField(
@@ -921,7 +925,7 @@ class Column(models.Model):
     # as on Board.staleness_threshold_days; no index).
     staleness_threshold_days = models.PositiveIntegerField(
         null=True, blank=True, default=None,
-        validators=[MinValueValidator(1), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
+        validators=[MinValueValidator(1, message=MSG_ZERO_COLUMN), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
         help_text=(
             "Days in this column before a card is considered stale. Empty uses the board's "
             "threshold. 1 to %d." % MAX_STALENESS_THRESHOLD_DAYS

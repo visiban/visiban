@@ -48,6 +48,9 @@ STALENESS_SOURCES = (SOURCE_BOARD, SOURCE_COLUMN, SOURCE_NEVER, SOURCE_DONE)
 MAX_DAYS = 36500  # == models.MAX_STALENESS_THRESHOLD_DAYS; asserted in tests.
 MSG_REQUIRED = "Enter a number of days."
 MSG_ZERO = "Use 1 day or more. To turn staleness off here, choose Never goes stale."
+# The board default has no "Never goes stale" control (only a column does), so it
+# gets its own zero message rather than advice it cannot follow (#3061).
+MSG_ZERO_BOARD = "Use 1 day or more."
 MSG_NEGATIVE = "Enter a whole number of days, like 14."
 MSG_TOO_MANY = f"At most {MAX_DAYS} days (100 years)."
 MSG_NOT_A_NUMBER = "Enter a whole number of days, like 14."
@@ -61,7 +64,7 @@ class StalenessDaysError(ValueError):
     """A staleness threshold that breaks an AC-13 rule; ``str()`` is the message."""
 
 
-def parse_staleness_days(value, *, allow_empty):
+def parse_staleness_days(value, *, allow_empty, board_default=False):
     """Return ``value`` as whole days (1..36500), or ``None`` for empty.
 
     Accepts an int or a numeric string; surrounding spaces are ignored.
@@ -105,7 +108,8 @@ def parse_staleness_days(value, *, allow_empty):
     if value < 0:
         raise StalenessDaysError(MSG_NEGATIVE)
     if value == 0:
-        raise StalenessDaysError(MSG_ZERO)
+        # The board default has no "Never goes stale" control, so it must not be told to choose it (#3061).
+        raise StalenessDaysError(MSG_ZERO_BOARD if board_default else MSG_ZERO)
     if value > MAX_DAYS:
         raise StalenessDaysError(MSG_TOO_MANY)
     return value
