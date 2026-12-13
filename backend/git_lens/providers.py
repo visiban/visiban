@@ -356,6 +356,7 @@ def _provider_get(url, *, headers, params, raise_for, provider, kind, repo):
         )
 
 
+@sensitive_variables("headers", "token")
 def _paginate(url, headers, base_params, raise_for, *, provider, kind, repo, cap=MAX_AUX_PAGES) -> list[dict]:
     """Fetch a paginated list endpoint up to ``cap`` pages, raising on upstream
     errors via the provider's ``raise_for``. Shared by the branch/MR aux fetches."""
@@ -618,6 +619,7 @@ def _github_issue(raw: dict) -> NormalizedIssue:
     )
 
 
+@sensitive_variables("headers", "token")
 def _github_milestone_map(repo_path: str, headers: dict, token: str | None, repo: str = "") -> tuple[dict[str, int], bool]:
     """Return ``(title -> number, roster_is_complete)`` for the repo's milestones.
 
@@ -695,6 +697,7 @@ def _github_milestone_map(repo_path: str, headers: dict, token: str | None, repo
 
 
 @register("github")
+@sensitive_variables("headers", "token")
 def github_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -807,6 +810,7 @@ def github_fetch(token: str | None, repo: str, config: LensConfig, filters: Lens
     return _finalize(issues, truncated, "github", repo, source_url, config, closed_limit, closed_truncated)
 
 
+@sensitive_variables("headers", "token")
 def _enrich_github_pipeline(issues, repo_path, headers, repo="") -> None:
     """Fetch the repo's branches and open PRs and link them to issues so the
     pipeline columns can place Doing (has branch) / Review (open PR)."""
@@ -926,10 +930,15 @@ def _drop_confidential(batch, token):
     that can see confidential issues on a self-managed GitLab that mishandles the
     param would otherwise put them in the shared board cache (#1645). Anonymous
     reads are unchanged.
+
+    An item is kept only when ``confidential`` is exactly ``False``: a missing,
+    null or non-boolean field is dropped, because a guard on a possibly-absent
+    input denies when it is absent (#1075). GitLab's issues API always sends the
+    field, so this costs nothing on a well-behaved instance.
     """
     if not token:
         return batch
-    return [raw for raw in batch if not raw.get("confidential")]
+    return [raw for raw in batch if isinstance(raw, dict) and raw.get("confidential") is False]
 
 
 def _access_open(level) -> bool:
@@ -1006,6 +1015,7 @@ def _require_public_gitlab_project(project_base: str, headers: dict, repo: str, 
 
 
 @register("gitlab")
+@sensitive_variables("headers", "token")
 def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     """Read one GitLab project's issues; see ``_gitlab_fetch``.
 
@@ -1120,6 +1130,7 @@ def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: Len
     )
 
 
+@sensitive_variables("headers", "token")
 def _enrich_gitlab_pipeline(issues, project_base, headers, repo="") -> None:
     """Fetch the project's branches and open MRs and link them to issues so the
     pipeline columns can place Doing (has branch) / Review (open MR)."""

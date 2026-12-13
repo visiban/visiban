@@ -13,9 +13,11 @@ import logging
 import os
 import subprocess
 import sys
+from unittest import skipIf
 from unittest.mock import MagicMock, patch
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
@@ -26,7 +28,12 @@ from git_lens.types import LensConfig, LensFilters
 
 # Letters and a dot, never pure digits (#2866), so it cannot collide with an id.
 TOKEN = "glpat-Sentinel.1645-xyzzy"
-ISSUE = {"iid": 7, "title": "t", "web_url": "u", "state": "opened", "labels": [], "assignees": [], "milestone": None}
+# GitLab's issues API always sends ``confidential``; token mode keeps an issue only
+# when it is exactly False, so every token-mode fixture carries it.
+ISSUE = {
+    "iid": 7, "title": "t", "web_url": "u", "state": "opened", "labels": [], "assignees": [],
+    "milestone": None, "confidential": False,
+}
 PUBLIC_PROJECT = {
     "visibility": "public",
     "issues_access_level": "enabled",
@@ -156,6 +163,14 @@ class UnsetIsUnchangedTests(_CacheCleared):
         data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters(closed_limit=20))
         self.assertEqual({i.number for i in data.issues}, {8, 9, 10, 11})
 
+    @patch("git_lens.providers.requests.get")
+    def test_anonymous_mode_keeps_items_without_a_confidential_field(self, mock_get):
+        # The exact-False rule is token-mode only; anonymous reads drop nothing.
+        missing = {k: v for k, v in ISSUE.items() if k != "confidential"}
+        mock_get.side_effect = _router(issues=[{**missing, "iid": 40}, {**ISSUE, "iid": 41, "confidential": None}])
+        data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+        self.assertEqual({i.number for i in data.issues}, {40, 41})
+
 
 @override_settings(GIT_LENS_GITLAB_TOKEN=TOKEN, GIT_LENS_GITLAB_URL="")
 class TokenSetTests(_CacheCleared):
@@ -220,6 +235,32 @@ class TokenSetTests(_CacheCleared):
         mock_get.side_effect = _state_router()
         data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters(closed_limit=20))
         self.assertEqual({i.number for i in data.issues}, {10, 11})
+
+    @patch("git_lens.providers.requests.get")
+    def test_missing_null_or_non_bool_confidential_is_dropped(self, mock_get):
+        # #1075: a guard on a possibly-absent input denies when it is absent. Only an
+        # explicit False is kept, on both the open and the closed pass.
+        missing = {k: v for k, v in ISSUE.items() if k != "confidential"}
+        open_items = [
+            {**missing, "iid": 20},
+            {**ISSUE, "iid": 21, "confidential": None},
+            {**ISSUE, "iid": 22, "confidential": "false"},
+            {**ISSUE, "iid": 23, "confidential": False},
+        ]
+        closed_items = [
+            {**missing, "iid": 30, "state": "closed"},
+            {**ISSUE, "iid": 31, "state": "closed", "confidential": None},
+            {**ISSUE, "iid": 33, "state": "closed", "confidential": False},
+        ]
+
+        def get(url, **kwargs):
+            if url.rstrip("/").endswith("/issues"):
+                return _resp(closed_items if kwargs["params"].get("state") == "closed" else open_items)
+            return _resp(PUBLIC_PROJECT)
+
+        mock_get.side_effect = get
+        data = providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters(closed_limit=20))
+        self.assertEqual({i.number for i in data.issues}, {23, 33})
 
     @patch("git_lens.providers.requests.get")
     def test_not_found_verdict_is_cached_so_a_guessed_path_is_not_slower(self, mock_get):
@@ -356,6 +397,9 @@ class BadBaseUrlAtFetchTests(SimpleTestCase):
         self.assertNotIn("gitlab.internal", str(cm.exception))
 
 
+# git_lens.views imports the lens models, and the git_lens app is only installed
+# with GIT_LENS_ENABLED; the backend-test-git-lens CI job runs this one.
+@skipIf(not settings.GIT_LENS_ENABLED, "git_lens experiment disabled; set GIT_LENS_ENABLED=true")
 class BoardCacheKeyTests(SimpleTestCase):
     def _key(self):
         from git_lens.types import LensFilters
