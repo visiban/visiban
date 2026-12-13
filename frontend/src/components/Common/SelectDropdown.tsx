@@ -6,6 +6,7 @@ import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import SelectedCheck from "./SelectedCheck";
 import { useTypeahead } from "../../hooks/useTypeahead";
+import { hasFixedContainingBlock } from "../../utils/fixedContainingBlock";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 
 export interface SelectDropdownOption<T extends string> {
@@ -89,10 +90,11 @@ export default function SelectDropdown<T extends string>({
   // Trigger rect captured at open time; the menu is a `position: fixed` portal
   // so a scrolling modal or panel ancestor can never clip it (#1480).
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; left: number; minWidth: number } | null>(null);
-  // #2725: the nearest `aria-modal` dialog around the trigger, captured at open time. The phone sheet is portaled into
-  // it, not <body>, so it is part of that dialog: a screen reader that honors `aria-modal` (WebKit, so VoiceOver)
-  // prunes everything outside the dialog holding focus, and the sheet would be pruned with the page behind.
-  const [modalHost, setModalHost] = useState<HTMLElement | null>(null);
+  // #2725 / #3073: the nearest `aria-modal` dialog around the trigger, captured at open time. The phone sheet and the
+  // anchored menu are portaled into it, not <body>, so it is part of that dialog: a screen reader that honors `aria-modal` (WebKit, so VoiceOver)
+  // prunes everything outside the dialog holding focus, and the options would be pruned with the page behind.
+  // `pinnable` is false when the dialog would become the containing block of a `position: fixed` child.
+  const [modalHost, setModalHost] = useState<{ el: HTMLElement; pinnable: boolean } | null>(null);
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
@@ -116,7 +118,8 @@ export default function SelectDropdown<T extends string>({
       const left = clampLeftToVisible(rect.left, minWidth);
       setAnchor({ top: rect.top, bottom: rect.bottom, left, minWidth });
     }
-    setModalHost(triggerRef.current?.closest<HTMLElement>('[aria-modal="true"]') ?? null);
+    const host = triggerRef.current?.closest<HTMLElement>('[aria-modal="true"]');
+    setModalHost(host ? { el: host, pinnable: !hasFixedContainingBlock(host) } : null);
     setOpen(true);
   }, []);
 
@@ -128,9 +131,11 @@ export default function SelectDropdown<T extends string>({
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
   });
-  // The anchored menu stays on <body>; only the sheet joins the trigger's modal dialog (#2725). `position: fixed`
-  // still pins it to the viewport because neither host dialog has a transform, filter or contain at rest.
-  const sheetHost = modalHost ?? document.body;
+  // Both join the trigger's modal dialog (#2725, #3073). The sheet's two host dialogs have no transform, filter or
+  // contain at rest. An anchored menu can open in any dialog, so one that would re-anchor or clip `position: fixed`
+  // keeps the menu on <body>, where it is placed correctly though a screen reader honoring `aria-modal` may miss it.
+  const sheetHost = modalHost?.el ?? document.body;
+  const menuHost = modalHost?.pinnable ? modalHost.el : document.body;
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, options.length]);
 
   useDropdownEscape(open, close, triggerRef, escapePriority);
@@ -327,6 +332,8 @@ export default function SelectDropdown<T extends string>({
             maxHeight: "70dvh", display: "flex", flexDirection: "column",
           } : {
             position: "fixed",
+            // A host dialog's `space-y-*` margin would shift a fixed child off its trigger (#3073).
+            margin: 0,
             top: top ?? 0,
             left: anchor.left,
             minWidth: anchor.minWidth,
@@ -420,7 +427,7 @@ export default function SelectDropdown<T extends string>({
             />
           )}
         </div>,
-        sheet ? sheetHost : document.body,
+        sheet ? sheetHost : menuHost,
       )}
     </div>
   );

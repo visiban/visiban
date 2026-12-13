@@ -1032,3 +1032,44 @@ describe('SelectDropdown disabled options (#2719, #1692)', () => {
     expect(screen.getByRole('listbox')).toBeInTheDocument()
   })
 })
+
+describe('SelectDropdown anchored menu host (#3073)', () => {
+  const options = [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana' }]
+  const open = (style?: React.CSSProperties, modal = true) => {
+    const onChange = vi.fn()
+    render(
+      <div role="dialog" aria-modal={modal || undefined} aria-label="Host" style={style}>
+        <SelectDropdown value="a" onChange={onChange} options={options} ariaLabel="Fruit" />
+      </div>,
+    )
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.click(trigger)
+    return { trigger, onChange }
+  }
+
+  it('portals into the aria-modal dialog, selects from it, and closes on Tab and Escape', () => {
+    const { trigger, onChange } = open()
+    const dialog = screen.getByRole('dialog', { name: 'Host' })
+    expect(dialog).toContainElement(screen.getByRole('listbox'))
+    fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
+    expect(onChange).toHaveBeenCalledWith('b')
+    fireEvent.click(trigger)
+    fireEvent.keyDown(trigger, { key: 'Tab' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.click(trigger)
+    fireEvent.keyDown(trigger, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('stays on <body> outside a modal dialog', () => {
+    open(undefined, false)
+    expect(screen.getByRole('dialog', { name: 'Host' })).not.toContainElement(screen.getByRole('listbox'))
+  })
+
+  it('stays on <body> when the dialog would re-anchor a fixed child', () => {
+    open({ transform: 'translateX(0px)' })
+    expect(screen.getByRole('dialog', { name: 'Host' })).not.toContainElement(screen.getByRole('listbox'))
+  })
+})
