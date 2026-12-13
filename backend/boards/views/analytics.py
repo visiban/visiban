@@ -1114,7 +1114,8 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when an integer `limit` is sent, "
         "`wip_age.samples` is cut to at most 170 (#2848), and each section's card list is cut to a byte budget so the "
         "response stays under 1 MiB however long its titles and names are (#2854); each cut list says `sampled: true`. "
-        "The sections with no card list are never cut, so a board whose columns and days alone pass 1 MiB still can. "
+        "`cumulative_flow.days` is thinned first; no column is dropped, so a board whose columns alone fill the budget "
+        "can still pass 1 MiB, an accepted limit (#3023). "
         "Without `limit`, with `limit=all`, and on `metrics/wip-age/`, nothing is cut this way."
     ),
 )
@@ -1954,14 +1955,17 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # Each is over 1 MiB alone, so no count cap can hold the budget. Instead the four list sections
 # share the room the other three leave:
 #   room = 1 MiB - _OVERVIEW_BYTE_MARGIN - bytes(cumulative_flow + dwell + blocked)
+#          - each list section's emptied size (its per-column entries and shell, which no cut removes)
+# and each list section's budget is its emptied size plus its share of that room (#3023).
 # The three aggregate sections hold no per-card list (only counts per column and day, column
 # names, and blocked's top 10 block reasons), so they do not grow with the number of cards. Each list section is guaranteed its share of the room
 # (_OVERVIEW_SECTION_SHARES, which sum to 1); room a smaller section does not use goes to the
 # others (_section_budgets). The shares follow the per-row costs above, so when every section is
 # at its worst each chart still keeps a readable number of rows (the test fixture keeps 47
-# WIP-age samples, 56 cycle-time cards, 46 throughput cards and 28 attention items, 1,022,278 B
+# WIP-age samples, 56 cycle-time cards, 46 throughput cards and 27 attention items, 1,017,885 B
 # in all, where the uncut lists were several MB). Because the budgets never add up
-# to more than the room, the whole Overview stays under 1 MiB. With ordinary titles (tens of
+# to more than the room, the whole Overview stays under 1 MiB, except on a board whose columns
+# alone fill it (below). With ordinary titles (tens of
 # ASCII characters) a row is a few hundred bytes and nothing is cut.
 # The margin covers the section keys and braces of the outer object and the ~1.3 KB a CI run
 # measured above a local one (#2848).
@@ -1971,12 +1975,15 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # the bottleneck and every ``columns`` figure, computed before the cut, still agree), and says so
 # with ``sampled: true`` and ``days_total`` on ``cumulative_flow`` (#2873). It leaves the card
 # lists at least ``_OVERVIEW_LIST_RESERVE`` bytes, and takes the rest of the room.
-# What it does NOT hold, by decision (#3023, an accepted limit): a board whose COLUMNS alone pass
-# 1 MiB (``columns`` of the three aggregate sections, ~1 KB per column with its two-day cumulative
-# flow). Nothing caps a board's column count, and no per-column entry is cut or summarized, since
-# either would remove response data under the API contract; when the columns alone fill the budget
-# the response passes 1 MiB and the lists are left as ``limit`` cut them, not emptied
-# (test_overview_column_overrun_3023.py pins this).
+# What it does NOT hold, by decision (#3023, an accepted limit): a board whose COLUMNS alone fill
+# the budget. The per-column sections are ``columns`` of ``cumulative_flow`` (with its count on the
+# two days kept), ``dwell`` and ``blocked``, and ``wip_age.columns`` (~80 B per column), which no
+# row cut removes. Nothing caps a board's column count, and no per-column entry is cut or
+# summarized, since either would remove response data under the API contract. When the aggregate
+# sections plus each list section's emptied size reach the budget (after the days are thinned to
+# two), no cut can hold it: the response passes 1 MiB and the lists are left as ``limit`` cut them,
+# not emptied. Below that, the lists are cut to fit as above and the response stays under 1 MiB
+# (test_overview_column_overrun_3023.py pins both).
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
 # Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
@@ -2075,6 +2082,22 @@ def _thin_cumulative_flow(sections, media_type=None):
         cfd["days_total"] = len(days)
 
 
+def _emptied_bytes(section, apply, slots, media_type=None):
+    """Bytes of ``section`` with its card lists emptied by ``apply(0)``: the part no cut removes.
+
+    A list section also carries per-column or shell bytes (``wip_age.columns`` is one entry per
+    column, ~80 B each) that ``_fit_rows`` cannot cut. ``slots`` are the ``(holder, key)`` pairs
+    ``apply`` rewrites; they are put back afterwards, so the section is left as it was.
+    """
+    saved = [(holder, key, holder[key]) for holder, key in slots]
+    apply(0)
+    try:
+        return _json_bytes(section, media_type)
+    finally:
+        for holder, key, value in saved:
+            holder[key] = value
+
+
 def _fit_overview_sections(sections, flow, media_type=None):
     """Cut the Overview's four per-card lists to their byte budgets (#2854), see the comment above.
 
@@ -2082,13 +2105,6 @@ def _fit_overview_sections(sections, flow, media_type=None):
     ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
     """
     _thin_cumulative_flow(sections, media_type)
-    fixed = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked"))
-    if fixed >= OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
-        # The uncut sections alone fill the budget, so no cut can hold it: keep the lists as the
-        # ``limit`` cut left them rather than send empty charts beside non-zero counts.
-        return
-    sizes = {name: _json_bytes(sections[name], media_type) for name in _OVERVIEW_SECTION_SHARES}
-    budgets = _section_budgets(max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0), sizes)
 
     wip = sections["wip_age"]
     wip_samples = wip["samples"]
@@ -2096,9 +2112,6 @@ def _fit_overview_sections(sections, flow, media_type=None):
     def apply_wip(n):
         wip["samples"] = _downsampled(wip_samples, n)
         wip["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in wip["samples"]))
-
-    if sizes["wip_age"] > budgets["wip_age"] and _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip, media_type):
-        wip["sampled"] = True
 
     cycle = sections["cycle_time"]
     lead = cycle["lead_time"]
@@ -2109,10 +2122,6 @@ def _fit_overview_sections(sections, flow, media_type=None):
         cycle["cards"] = flow_metrics.card_directory(
             flow, (s["card_uid"] for samples in (cycle["samples"], lead["samples"]) for s in samples),
         )
-
-    if sizes["cycle_time"] > budgets["cycle_time"] and _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle, media_type):
-        cycle["sampled"] = cycle["sampled"] or len(cycle["samples"]) < len(cycle_samples)
-        lead["sampled"] = lead["sampled"] or len(lead["samples"]) < len(lead_samples)
 
     throughput = sections["throughput"]
     entries = [
@@ -2125,9 +2134,6 @@ def _fit_overview_sections(sections, flow, media_type=None):
             entry["card_uids"] = uids[:n]
         throughput["cards"] = flow_metrics.card_directory(flow, (u for entry, _ in entries for u in entry["card_uids"]))
 
-    if sizes["throughput"] > budgets["throughput"] and _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput, media_type):
-        throughput["sampled"] = True
-
     attention = sections["attention"]
     items = attention["items"]
 
@@ -2135,25 +2141,72 @@ def _fit_overview_sections(sections, flow, media_type=None):
         attention["items"] = items[:n]
         attention["cards"] = flow_metrics.card_directory(flow, (item["card_uid"] for item in attention["items"]))
 
+    floors = {
+        "wip_age": _emptied_bytes(wip, apply_wip, [(wip, "samples"), (wip, "cards")], media_type),
+        "cycle_time": _emptied_bytes(
+            cycle, apply_cycle, [(cycle, "samples"), (lead, "samples"), (cycle, "cards")], media_type,
+        ),
+        "throughput": _emptied_bytes(
+            throughput, apply_throughput,
+            [(entry, "card_uids") for entry, _ in entries] + [(throughput, "cards")], media_type,
+        ),
+        "attention": _emptied_bytes(attention, apply_attention, [(attention, "items"), (attention, "cards")], media_type),
+    }
+    floor = sum(floors.values())
+
+    def room():
+        fixed = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked"))
+        return OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed - floor
+
+    if room() < 0:
+        # The lists' uncuttable parts are larger than the reserve the days left them: thin the
+        # days for those first, as far as the two that always stay (#2873).
+        _rethin_cumulative_flow(sections, media_type, lists=floor)
+    left = room()
+    if left < 0:
+        # The uncuttable bytes alone (the aggregate sections and each list section emptied, its
+        # per-column entries included) fill the budget, so no cut can hold it: keep the lists as
+        # the ``limit`` cut left them rather than send empty charts beside non-zero counts (#3023).
+        return
+    sizes = {name: _json_bytes(sections[name], media_type) for name in _OVERVIEW_SECTION_SHARES}
+    # Share only the cuttable bytes, then give each section back its floor: every budget is at
+    # least what the section weighs emptied, so a cut always lands under it, and the budgets add
+    # up to no more than the room the aggregate sections leave.
+    shares = _section_budgets(left, {name: sizes[name] - floors[name] for name in sizes})
+    budgets = {name: floors[name] + shares[name] for name in sizes}
+
+    if sizes["wip_age"] > budgets["wip_age"] and _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip, media_type):
+        wip["sampled"] = True
+
+    if sizes["cycle_time"] > budgets["cycle_time"] and _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle, media_type):
+        cycle["sampled"] = cycle["sampled"] or len(cycle["samples"]) < len(cycle_samples)
+        lead["sampled"] = lead["sampled"] or len(lead["samples"]) < len(lead_samples)
+
+    if sizes["throughput"] > budgets["throughput"] and _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput, media_type):
+        throughput["sampled"] = True
+
     if sizes["attention"] > budgets["attention"] and _fit_rows(attention, budgets["attention"], len(items), apply_attention, media_type):
         attention["sampled"] = True
 
     _rethin_cumulative_flow(sections, media_type)
 
 
-def _rethin_cumulative_flow(sections, media_type=None):
+def _rethin_cumulative_flow(sections, media_type=None, lists=None):
     """Thin the days again when the lists' uncuttable parts left the whole response over budget (#2873).
 
     ``_thin_cumulative_flow`` reserves at most ``_OVERVIEW_LIST_RESERVE`` for the four list sections,
     but their ``columns``, ``grouping`` and per-period counts cannot be cut, only their card rows.
     When those fixed parts are larger than the reserve, the days were left too many; take the
-    overage out of the days, down to the two that always stay.
+    overage out of the days, down to the two that always stay. ``lists`` stands in for the four
+    list sections' bytes when given: their emptied size, before any row is cut (#3023).
     """
     cfd = sections["cumulative_flow"]
     days = cfd["days"]
     if len(days) <= 2:
         return
-    total = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked", *_OVERVIEW_SECTION_SHARES))
+    if lists is None:
+        lists = sum(_json_bytes(sections[name], media_type) for name in _OVERVIEW_SECTION_SHARES)
+    total = lists + sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked"))
     over = total - (OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN)
     if over <= 0:
         return
