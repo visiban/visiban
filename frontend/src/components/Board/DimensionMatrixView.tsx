@@ -19,8 +19,8 @@ import { effectiveStaleDays } from "../../utils/staleness";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
 
-const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11";
-const QUIET = "inline-flex items-center max-sm:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
+const QUIET = "inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const CARD_COL = 300;
 const DIM_COL = 184;
 
@@ -306,7 +306,7 @@ export default function DimensionMatrixView({
           data-testid="matrix-outstanding-toggle"
           aria-pressed={outstanding}
           onClick={() => setOutstanding((v) => !v)}
-          className={`inline-flex items-center gap-1 max-sm:min-h-11 text-sm border rounded py-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${outstanding ? "px-2 border-primary-soft text-info bg-surface font-semibold" : "px-[1.0625rem] border-line-strong text-fg-secondary bg-surface hover:bg-surface-hover"}`}
+          className={`inline-flex items-center gap-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm border rounded py-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${outstanding ? "px-2 border-primary-soft text-info bg-surface font-semibold" : "px-[1.0625rem] border-line-strong text-fg-secondary bg-surface hover:bg-surface-hover"}`}
         >
           {outstanding && <CheckIcon className="w-3.5 h-3.5" />}
           Only outstanding checks
@@ -325,7 +325,7 @@ export default function DimensionMatrixView({
           {keyVisible ? "Hide key" : "Show key"}
         </button>
         {viewCustom && (
-          <button type="button" className={QUIET} aria-label="Reset matrix view to defaults" onClick={resetView}>Reset view</button>
+          <button type="button" className={QUIET} aria-label="Reset matrix view to defaults (sort, group and dimensions)" onClick={resetView}>Reset view</button>
         )}
         {segChips.map(([fid, v]) => {
           const text = dimensionFilterSummary({ ...v, values: [] });
@@ -334,7 +334,7 @@ export default function DimensionMatrixView({
               key={fid}
               type="button"
               data-testid={`matrix-filter-chip-${fid}`}
-              className="inline-flex items-center gap-1 max-sm:min-h-11 text-xs border border-primary-soft text-info bg-surface px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="inline-flex items-center gap-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs border border-info/40 text-info-on-tint bg-primary-emphasis/10 px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               aria-label={`Remove filter ${fieldName(fid)}: ${text}`}
               onClick={() => onClearDimensionFilter(fid)}
             >
@@ -355,7 +355,7 @@ export default function DimensionMatrixView({
       {ignoredFilters.length > 0 && (
         <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
           <span aria-hidden="true">ⓘ </span>
-          Not applied in Matrix: {ignoredFilters.join(", ")}. The matrix server reads only search, assignee, label, priority and each dimension&apos;s Resolution, Unassigned and Stale, so these can&apos;t narrow it. Change them in Filters.
+          Not applied in Matrix: {ignoredFilters.join(", ")}. The matrix can&apos;t apply these; change them in Filters.
         </p>
       )}
 
@@ -456,7 +456,7 @@ export default function DimensionMatrixView({
           <div data-testid="matrix-all-ready" className="flex flex-col items-center gap-2 p-8 text-center">
             <p className="text-sm font-semibold text-fg">Every card is ready</p>
             <p className="text-sm text-fg-secondary">No card has an open or unset check across the shown dimensions.</p>
-            <button type="button" className={SECONDARY} autoFocus onClick={() => setOutstanding(false)}>Show everything</button>
+            <button type="button" className={SECONDARY} onClick={() => setOutstanding(false)}>Show everything</button>
           </div>
         )}
 
@@ -784,7 +784,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
-        className={`bg-surface border rounded px-2 py-1 max-sm:min-h-11 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+        className={`bg-surface border rounded px-2 py-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
       >
         Dimensions {shown.length} of {all.length}
       </button>
@@ -801,8 +801,8 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
                 </label>
                 {on && (
                   <>
-                    <button type="button" aria-label={`Move ${d.name} left`} disabled={idx === 0} onClick={() => onMove(d.id, -1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">←</button>
-                    <button type="button" aria-label={`Move ${d.name} right`} disabled={idx === shown.length - 1} onClick={() => onMove(d.id, 1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">→</button>
+                    <button type="button" aria-label={`Move ${d.name} left`} disabled={idx === 0} onClick={() => onMove(d.id, -1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11">←</button>
+                    <button type="button" aria-label={`Move ${d.name} right`} disabled={idx === shown.length - 1} onClick={() => onMove(d.id, 1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11">→</button>
                   </>
                 )}
               </div>

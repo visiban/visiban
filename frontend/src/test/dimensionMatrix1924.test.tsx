@@ -799,9 +799,9 @@ describe('dimension matrix #2746', () => {
     renderMatrix()
     await screen.findByText('Fix login')
     expect(qs(0)).toBe('dims=12&sort=attention&group=none&page_size=50')
-    fireEvent.click(screen.getByRole('button', { name: 'Reset matrix view to defaults' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset matrix view to defaults (sort, group and dimensions)' }))
     await waitFor(() => expect(qs()).toBe('group=column&page_size=50'))
-    expect(screen.queryByRole('button', { name: 'Reset matrix view to defaults' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset matrix view to defaults (sort, group and dimensions)' })).not.toBeInTheDocument()
   })
 
   it('falls back to defaults for an unreadable remembered view', async () => {

@@ -192,7 +192,6 @@ export function entryText(def: Pick<CustomFieldDefinition, "uid">, columns: Pick
   return names.length ? `Entry to ${names.join(", ")}` : "No entry requirement";
 }
 
-/** A group header row's text, and whether it carries the warning tone. */
 /** " · needs Technical fit, Security" (#2746): names the dimensions behind "not ready"; four or more show two and "+N more". */
 export function needsText(fieldIds: number[], fieldName: (id: number) => string): string {
   if (fieldIds.length === 0) return "";
@@ -201,6 +200,7 @@ export function needsText(fieldIds: number[], fieldName: (id: number) => string)
   return ` · needs ${shown}`;
 }
 
+/** A group header row's text, and whether it carries the warning tone. */
 export function groupHeader(
   g: DimensionMatrixGroup,
   group: MatrixGroup,
