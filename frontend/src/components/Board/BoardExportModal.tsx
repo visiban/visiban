@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import { exportBoardCsv, exportBoardJson } from "../../api/boards";
+import { EXPORT_FORMAT_HELP } from "./exportFormatHelp";
 
 interface Props {
   boardId: number;
@@ -71,9 +72,7 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
                 <div>
                   <span className="text-sm text-fg font-medium">{fmt.toUpperCase()}</span>
                   <p className="text-xs text-fg-muted mt-0.5">
-                    {fmt === "json"
-                      ? "Full history: movements, activity log, and assignees"
-                      : "Card data and each card's own movement history; no deleted-card history"}
+                    {EXPORT_FORMAT_HELP[fmt]}
                   </p>
                 </div>
               </label>

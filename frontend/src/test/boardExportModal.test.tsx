@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardExportModal from '../components/Board/BoardExportModal'
+import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
 
 vi.mock('../api/boards', () => ({
   exportBoardJson: vi.fn(),
@@ -43,8 +44,9 @@ describe('BoardExportModal', () => {
   it('CSV option says it carries per-card movement history but no deleted-card history (#2414)', () => {
     render(<BoardExportModal {...defaultProps} />)
     expect(
-      screen.getByText("Card data and each card's own movement history; no deleted-card history"),
+      screen.getByText(EXPORT_FORMAT_HELP.csv),
     ).toBeInTheDocument()
+    expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toBeInTheDocument()
     expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
   })
 

@@ -66,6 +66,7 @@ import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, pat
 import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
+import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
 
 const mockSetBoardMember = setBoardMember as ReturnType<typeof vi.fn>
 const mockRemoveBoardMember = removeBoardMember as ReturnType<typeof vi.fn>
@@ -1500,8 +1501,9 @@ describe('BoardSettingsModal — Export section', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Export' }))
     expect(
-      screen.getByText("Card data and each card's own movement history; no deleted-card history"),
+      screen.getByText(EXPORT_FORMAT_HELP.csv),
     ).toBeInTheDocument()
+    expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toBeInTheDocument()
     expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
   })
 
