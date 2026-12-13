@@ -1812,7 +1812,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSummaryWidgetsOpen(opts ?? {});
     setShowSettings(true);
   }, []);
-  // #1923: the column ⋮ "Entry requirements…" item opens Rules & limits with that column selected.
+  // #1923, #3115: Column settings › Entering's "Edit in Board settings › Rules" link opens Rules & limits with that column selected.
   const [settingsEntryColumnId, setSettingsEntryColumnId] = useState<number | undefined>(undefined);
   const openEntryRequirements = useCallback((columnId: number) => {
     setSettingsInitialTab("rules");

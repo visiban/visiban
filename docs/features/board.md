@@ -139,7 +139,7 @@ Separators are mouse-only, so admins also have keyboard-reachable ways to add a 
 To add a column:
 
 - **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**; hover or focus it to see its name. While the tabs row is tucked away after you scroll down the board, the same action is **Add column** in the **Board** menu.
-- **Add column left… / Add column right…** in a column's `⋮` kebab menu insert a column on that side of it.
+- **Insert column left / Insert column right** in a column's `⋮` kebab menu insert a column on that side of it.
 
 To add a swimlane (once the board has one; an empty board shows **+ Add swimlane** in its empty state):
 

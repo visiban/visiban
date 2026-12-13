@@ -106,7 +106,7 @@ interface Props {
   initialTab?: SettingsInitialSection;
   /** #2931: highlight this setting on open, by its `SETTINGS_INDEX` target (mount-only, like `initialTab`; pair it with the matching `initialTab`). Unknown targets are ignored. */
   initialSetting?: string;
-  /** #1923: the column ⋮ "Entry requirements…" deep link selects this column (with `initialTab="rules"`). */
+  /** #1923: Column settings' "Edit in Board settings › Rules" deep link (#3115) selects this column (with `initialTab="rules"`). */
   initialEntryColumnId?: number;
   /** #863 — opened from a `webhook_disabled` notification: the Webhooks tab focuses the first webhook that was turned off automatically. */
   focusFirstStoppedWebhook?: boolean;

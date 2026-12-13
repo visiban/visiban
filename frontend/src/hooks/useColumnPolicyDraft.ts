@@ -20,7 +20,7 @@ export interface ColumnPolicyDraft {
 /**
  * Draft state for one column's policy editor (#1101, #2156). Seeded once from
  * the column at mount and never re-seeded from later props, so a live update
- * cannot overwrite what the user is typing. Shared by EditColumnModal and the
+ * cannot overwrite what the user is typing. Shared by ColumnSettingsDialog and the
  * Board settings policies section so both surfaces diff and save the same way.
  *
  * WHY a seeded snapshot: callers send `policy` only when it changed, so saving

@@ -51,7 +51,7 @@ interface Props {
   cards: Card[];
   boardId: number;
   isAdmin: boolean;
-  /** #3025 — opens the add-column modal at `position` in the column order (this column's index to insert left, index + 1 for right). Admins only: the kebab offers "Add column left…/right…" when set. */
+  /** #3025 — opens the add-column modal at `position` in the column order (this column's index to insert left, index + 1 for right). Admins only: the kebab offers "Insert column left/right" when set. */
   onAddColumnAt?: (position: number) => void;
   /** #3025 — this column's index in `board.columns`; `onAddColumnAt` receives it (left) or it plus one (right). No default: without it the kebab offers neither item, never an insert at a guessed position. */
   columnIndex?: number;

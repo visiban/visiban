@@ -178,6 +178,7 @@ Swimlanes stack. Each lane has a band showing its name and how many cards it has
 Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**, or use the **⋯ More actions** button on a selected card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
+- **Delete column…** in **Column actions** opens the same delete confirmation as the column menu on a larger screen (board admins).
 - **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins).
 - **Move earlier** / **Move later** in the card's summary, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
 
