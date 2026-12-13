@@ -88,6 +88,25 @@ test.describe('board toolbar row (#2926)', () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
+
+  // #2763: the page-level check above cannot fail under the app shell (it is overflow-hidden), so measure the
+  // toolbar's own box: no control may end past the toolbar's right edge, and the row itself fits the viewport.
+  test('390px: no control in the toolbar row ends past the toolbar box (#2763)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await openBoard(page)
+    // Loaded content first: openBoard waited for the cards, and the toolbar has its buttons by then.
+    await expect(page.getByTestId('board-toolbar').getByRole('button').first()).toBeVisible()
+    const toolbar = await box(page.getByTestId('board-toolbar'))
+    expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(390 + 1)
+    const overshoot = await page.getByTestId('board-toolbar').evaluate((el) => {
+      const right = el.getBoundingClientRect().right
+      return [...el.querySelectorAll('button, [role="group"], input')]
+        .map((c) => ({ right: c.getBoundingClientRect(), name: c.getAttribute('aria-label') ?? c.textContent ?? '' }))
+        .filter((c) => c.right.width > 0 && c.right.right > right + 1)
+        .map((c) => c.name.slice(0, 40))
+    })
+    expect(overshoot).toEqual([])
+  })
 })
 
 test.describe('sticky lane bands (#2926)', () => {

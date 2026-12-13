@@ -917,7 +917,7 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Focus lane', 'Copy link'])
     await user.click(screen.getByRole('menuitem', { name: 'Focus lane' }))
-    expect(onFocus).toHaveBeenCalledWith(1)
+    expect(onFocus).toHaveBeenCalledWith(20)
   })
 
   it('the menu lists Focus and Copy link first, then the admin items; Exit focus when focused (#2763)', async () => {
@@ -938,7 +938,7 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     // userEvent.setup() installs its own clipboard stub; spy on that one.
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/1?show=children&lane=1`)
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/1?show=children&lane=20`)
     expect(await screen.findByText('Link copied')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
     await user.click(screen.getByRole('menuitem', { name: 'Copy link' }))
