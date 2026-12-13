@@ -2148,8 +2148,14 @@ class CardMutationQueryCountTests(TestCase):
     def test_update_query_count_constant_across_label_count(self):
         """The label-change activity entry builds its name map from the
         already-prefetched labels, so more labels must not mean more queries."""
+        # A counter, never id(object()): CPython reuses a freed object's address,
+        # so two calls could send the same title. A same-title PATCH is no change
+        # and skips the activity row and the parent/child link reads, which made
+        # the counts differ by 3 for a reason unrelated to labels.
+        calls = iter(range(1_000_000))
+
         def _patch_title():
-            self.client.patch(self._card_url(), {"title": f"t{id(object())}"}, format="json")
+            self.client.patch(self._card_url(), {"title": f"t{next(calls)}"}, format="json")
 
         baseline = _query_count(_patch_title)
         extra = [Label.objects.create(board=self.board, name=f"l{i}", color="#111") for i in range(10)]

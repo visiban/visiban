@@ -6,7 +6,8 @@
  * a 12k-card board metrics/overview drops from about 7.8 MB to about 0.6 MB (raw
  * JSON), and on a 1,000-swimlane board the heatmap keeps 300 rows. The server also cuts the
  * Overview's wip_age samples to 170 when an integer limit is sent (#2848), and cuts each section's
- * card list to a byte budget so the whole Overview stays under 1 MiB (#2854). The charts
+ * card list to a byte budget so the whole Overview stays under 1 MiB (#2854), except on a board
+ * whose columns alone fill it (#3023, an accepted limit). The charts
  * and the heatmap say when they show a sample. scripts/nightly_load_test.py mirrors this value (its self-test
  * fails on drift).
  *
