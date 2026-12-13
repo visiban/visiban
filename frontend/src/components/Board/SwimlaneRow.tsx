@@ -686,7 +686,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <button
             type="button"
             onClick={() => void copyLaneLink()}
-            aria-label={`Copy link to ${swimlane.name}`}
+            aria-label={copied === "ok" ? undefined : `Copy link to ${swimlane.name}`}
             data-testid="lane-copy-link"
             className={`inline-flex items-center min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${copied ? "opacity-100" : LANE_REVEAL} transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
           >
@@ -733,7 +733,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               ]}
             />
           </span>
-          <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
+          <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}{copied === "ok" ? `Link to ${swimlane.name} copied` : ""}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
           {/* #2940 — the Band fields as "Label value" pairs, after the name and health and before Details.
