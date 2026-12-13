@@ -45,6 +45,17 @@ describe('type-to-jump (#3097)', () => {
     document.removeEventListener('keydown', onDocument)
   })
 
+  it('OverflowMenu: a key shown as an item shortcut runs that item', () => {
+    vi.useFakeTimers()
+    const onSelect = vi.fn()
+    render(<OverflowMenu items={[{ id: 'a', label: 'Archive', onSelect: vi.fn() }, { id: 'h', label: 'Full history', shortcut: 'H', onSelect }]} />)
+    fireEvent.click(screen.getByRole('button'))
+    act(() => { vi.advanceTimersByTime(10) })
+    key('h')
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('UserMenu: jumps to links, buttons and the labeled theme buttons', () => {
     const user = { id: 1, username: 'sam', display_name: 'Sam', email: 's@example.com' } as unknown as User
     render(<MemoryRouter><UserMenu user={user} open onOpenChange={vi.fn()} onLogout={vi.fn()} /></MemoryRouter>)

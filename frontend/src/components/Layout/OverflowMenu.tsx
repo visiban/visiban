@@ -224,6 +224,16 @@ export default function OverflowMenu({
   };
 
   const handleItemKeyDown = (e: React.KeyboardEvent, i: number) => {
+    // A key an item shows as its shortcut runs that item: typeahead would otherwise keep it from the board (#3097).
+    const shortcut = e.ctrlKey || e.metaKey || e.altKey
+      ? -1
+      : items.findIndex((it) => !it.disabled && it.shortcut?.toLowerCase() === e.key.toLowerCase());
+    if (shortcut >= 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      itemRefs.current[shortcut]?.click();
+      return;
+    }
     const hit = typeahead(e, items, i);
     if (hit !== null) {
       if (hit >= 0) focusItem(hit);
