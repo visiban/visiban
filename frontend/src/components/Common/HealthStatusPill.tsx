@@ -110,6 +110,10 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
   // focus at every width (the #3041 rule), and the native title is dropped so the two never stack.
   const sharedTooltip = Boolean(title) && (collapseLabel || shapeOnly);
   const nativeTitle = sharedTooltip ? undefined : title;
+  // The tooltip carries the pill's short accessible name (same text as its name, so it fits at the band's
+  // edge on a phone); the long `title` sentence moves into the hidden description the pill references.
+  const shortName = `${srPrefix}${label}${inheritedFrom ? `, inherited from ${inheritedFrom}` : ""}${srSuffix}`;
+  const describedText = sharedTooltip ? [title, description].filter(Boolean).join(" ") || undefined : description;
   if (onClick) {
     // The description sits outside the button (hidden, still referenced), so
     // it describes the trigger without becoming part of its name.
@@ -125,7 +129,7 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
         aria-expanded={ariaDisabled ? undefined : (expanded ?? false)}
         aria-disabled={ariaDisabled ? true : undefined}
         aria-busy={busy ? true : undefined}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={describedText ? descriptionId : undefined}
         data-health-status={value}
       >
         {content}
@@ -133,17 +137,27 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
     );
     return (
       <>
-      {sharedTooltip ? <Tooltip content={title as string} disabled={expanded}>{trigger}</Tooltip> : trigger}
-      {description && <span id={descriptionId} hidden>{description}</span>}
+      {sharedTooltip ? <Tooltip content={shortName} disabled={expanded}>{trigger}</Tooltip> : trigger}
+      {describedText && <span id={descriptionId} hidden>{describedText}</span>}
       </>
     );
   }
   const staticPill = (
-    <span className={classes} title={nativeTitle} data-health-status={value}>
+    <span
+      className={classes}
+      title={nativeTitle}
+      aria-describedby={describedText && sharedTooltip ? descriptionId : undefined}
+      data-health-status={value}
+    >
       {content}
     </span>
   );
-  return sharedTooltip ? <Tooltip content={title as string}>{staticPill}</Tooltip> : staticPill;
+  return sharedTooltip ? (
+    <>
+      <Tooltip content={shortName}>{staticPill}</Tooltip>
+      {describedText && <span id={descriptionId} hidden>{describedText}</span>}
+    </>
+  ) : staticPill;
 });
 
 export default HealthStatusPill;

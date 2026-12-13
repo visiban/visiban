@@ -210,7 +210,8 @@ describe('SwimlaneRow lane health status (#2243)', () => {
     expect(pill.className).toContain('px-1.5')
     expect(pill).not.toHaveAttribute('title')
     await user.hover(pill)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent("Lane health status: At risk. Separate from the board's status. Click to change.")
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status for lane Customer A: At risk')
+    expect(pill).toHaveAccessibleDescription(/Lane health status: At risk\. Separate from the board's status\. Click to change\./)
     expect(screen.queryByRole('button', { name: 'Set health status for lane Customer A' })).toBeNull()
   })
 
@@ -405,7 +406,8 @@ describe('SwimlaneRow auto health (#2245)', () => {
     const pill = screen.getByRole('button', { name: /Health status for lane Customer A: At risk ?, calculated automatically/ })
     expect(pill).not.toHaveAttribute('title')
     await user.hover(pill)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: At risk: calculated automatically. 1 overdue.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Health status for lane Customer A: At risk ?, calculated automatically$/)
+    expect(pill).toHaveAccessibleDescription(/Lane health status: At risk: calculated automatically\. 1 overdue\./)
     expect(screen.queryByRole('button', { name: 'Set health status for lane Customer A' })).not.toBeInTheDocument()
   })
 

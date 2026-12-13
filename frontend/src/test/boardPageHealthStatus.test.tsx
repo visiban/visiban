@@ -207,7 +207,8 @@ describe('BoardPage Row 1 health status (#1133)', () => {
     const trigger = screen.getByRole('button', { name: /^Health status/ })
     expect(trigger).not.toHaveAttribute('title')
     await userEvent.setup().hover(trigger)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk (inherited from Platform). Click for history.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk, inherited from Platform')
+    expect(trigger).toHaveAccessibleDescription(/Health status: At risk \(inherited from Platform\)\. Click for history\./)
   })
 
   it('saves with the health-status action and merges the six fields from the response (#2242)', async () => {

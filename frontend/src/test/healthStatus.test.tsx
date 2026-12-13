@@ -89,7 +89,7 @@ describe('HealthStatusPill (#1133)', () => {
     const user = userEvent.setup()
     render(<HealthStatusPill value="off_track" collapseLabel title="Lane health status: Off track." description="Computed 3h ago" onClick={() => {}} />)
     const btn = screen.getByRole('button', { name: 'Health status: Off track' })
-    expect(btn).toHaveAccessibleDescription('Computed 3h ago')
+    expect(btn).toHaveAccessibleDescription(/Computed 3h ago/)
     await user.hover(btn)
     await screen.findByRole('tooltip')
     expect(btn).toHaveAccessibleDescription(/Computed 3h ago/)
@@ -103,12 +103,12 @@ describe('HealthStatusPill (#1133)', () => {
     expect(btn).not.toHaveAttribute('title')
     await user.tab()
     expect(btn).toHaveFocus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: Off track.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
     expect(btn).toHaveAccessibleName('Health status: Off track')
     await user.tab()
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
     await user.hover(btn)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: Off track.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: Off track')
   })
 
   it('a shape-only or static collapsed pill also uses the Tooltip; an uncollapsed pill keeps its native title (#3068)', async () => {
@@ -117,7 +117,7 @@ describe('HealthStatusPill (#1133)', () => {
     const pill = container.querySelector('[data-health-status]') as HTMLElement
     expect(pill).not.toHaveAttribute('title')
     await user.hover(pill)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Lane health status: At risk.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk')
     rerender(<HealthStatusPill value="at_risk" title="Health status: At risk." />)
     expect(container.querySelector('[data-health-status]')).toHaveAttribute('title', 'Health status: At risk.')
   })
