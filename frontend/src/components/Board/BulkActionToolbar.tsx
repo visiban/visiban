@@ -42,6 +42,8 @@ interface Props {
    */
   held?: BulkHeld | null;
   onHeldChange?: (held: BulkHeld | null) => void;
+  /** #3084: the leave warning's Move back, when the move took one card out of a split stage early. */
+  onMoveBack?: (card: Card, toColumnId: number) => Promise<unknown>;
   /** Replaces the selection (#2571 "Select held cards"). Without it the action is not offered. */
   onSelectCards?: (cardIds: number[]) => void;
 }
@@ -57,7 +59,7 @@ type Dropdown = "move" | "assign" | "priority" | null;
 // 44px minimum target on touch devices, for every button and menu item here (#2134).
 const TOUCH_TARGET = "[@media(pointer:coarse)]:min-h-11";
 
-export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError, held, onHeldChange, onSelectCards }: Props) {
+export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError, held, onHeldChange, onSelectCards, onMoveBack }: Props) {
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -167,7 +169,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     if (r.done.length > 0) onCardsUpdated(r.done);
     onHeldChange?.(r.held?.length && r.failureMessage ? { text: r.failureMessage, ids: r.held.map((c) => c.id) } : null);
     // Same leave warning as every other Move surface (#1102): announced, never a block.
-    notifyLeaveWarning(notifyToast, selectedCards.filter((c) => r.done.some((d) => d.id === c.id)), board.columns, column.id);
+    notifyLeaveWarning(notifyToast, selectedCards.filter((c) => r.done.some((d) => d.id === c.id)), board.columns, column.id, onMoveBack);
     finish(r.failureMessage);
   };
 

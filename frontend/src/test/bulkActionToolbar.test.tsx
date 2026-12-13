@@ -1194,11 +1194,11 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
     b.cards = b.cards.map((c) => ({ ...c, gates_passed: 0 }) as Card)
     return b
   }
-  const run = async (ids: number[], target: string) => {
+  const run = async (ids: number[], target: string, onMoveBack?: (card: Card, to: number) => Promise<unknown>) => {
     mockMoveCard.mockImplementation(async (_b: number, id: number, body: { column_id: number }) => ({ card: { ...stageBoard().cards.find((c) => c.id === id)!, column: body.column_id } }))
     render(
       <ToastProvider>
-        <BulkActionToolbar board={stageBoard()} selectedCardIds={new Set(ids)} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} />
+        <BulkActionToolbar board={stageBoard()} selectedCardIds={new Set(ids)} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} onMoveBack={onMoveBack} />
       </ToastProvider>
     )
     const user = userEvent.setup()
@@ -1210,6 +1210,13 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
   it('names the stage for one card that left it early', async () => {
     await run([100], 'Done')
     expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent('Left Review in Doing, before Ready')
+  })
+
+  it('hands the one card that left early to Move back (#3084)', async () => {
+    const onMoveBack = vi.fn().mockResolvedValue(undefined)
+    await run([100], 'Done', onMoveBack)
+    await userEvent.click(await screen.findByRole('button', { name: 'Move back' }))
+    expect(onMoveBack).toHaveBeenCalledWith(expect.objectContaining({ id: 100, column: 10 }), 11)
   })
 
   it('counts several cards that left early', async () => {

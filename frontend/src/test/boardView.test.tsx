@@ -1483,6 +1483,26 @@ describe('BoardView', () => {
       expect(off.get('f_blocked')).toBeNull()
     })
 
+    // #3083 — the Sub-column and Track state filters travel in the URL.
+    it('reads f_sub and f_tracks, writes them back, and removes them when cleared', () => {
+      mockSearchParams = new URLSearchParams('f_sub=31,x,32&f_tracks=open,bogus')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      const base = capturedFilterBarProps.filters as Record<string, unknown>
+      expect(base.trackStates).toEqual(['open'])
+      const onChange = (capturedFilterBarProps as { onChange?: (f: unknown) => void }).onChange!
+      const resolve = (from: string) => (mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams(from))
+      act(() => { onChange({ ...base, subColumnIds: [31, 32], trackStates: ['done', 'open'] }) })
+      expect(resolve('').get('f_sub')).toBe('31,32')
+      expect(resolve('').get('f_tracks')).toBe('done,open')
+      act(() => { onChange({ ...base, subColumnIds: undefined, trackStates: undefined }) })
+      const cleared = resolve('f_sub=31&f_tracks=open')
+      expect(cleared.has('f_sub')).toBe(false)
+      expect(cleared.has('f_tracks')).toBe(false)
+    })
+
     // #2209 — the Children tab's "Open on <board>" link lands with f_parent set.
     it('reads the Parent filter from ?f_parent=<id>, writes it back, and removes it when cleared', () => {
       mockSearchParams = new URLSearchParams('f_parent=5')
@@ -5972,6 +5992,49 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     await drop('cell:12:20')
     await waitFor(() => expect(moveSpy).toHaveBeenCalled())
     expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent(WARNING)
+  })
+
+  describe('Move back on the leave warning (#3084)', () => {
+    // The mock move does not change the board, so the test applies it and re-renders, as useBoard would.
+    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true }), apply = true) => {
+      const build = (column: number, gates: number) => defaultContext({
+        board: makeBoard({ columns, cards: [{ ...reviewCard(1, gates), column }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11, 1)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      await drop('cell:12:20')
+      if (apply) {
+        mockBoardContextValue = build(12, 0)
+        view.rerender(ui())
+      }
+      await screen.findByTestId('gates-open-warning')
+      return { moveSpy, button: screen.getByRole('button', { name: 'Move back' }) }
+    }
+
+    it('restores the column, lane, position and sub-column, and says so', async () => {
+      const { moveSpy, button } = await leave()
+      await userEvent.click(button)
+      await waitFor(() => expect(moveSpy).toHaveBeenLastCalledWith(1, 11, 20, 1, 1))
+      expect(moveSpy).toHaveBeenCalledTimes(2)
+      expect((await screen.findAllByText('Moved back to Review: Ready.')).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('button', { name: 'Move back' })).not.toBeInTheDocument()
+    })
+
+    it('does not move a card that has changed since', async () => {
+      const { moveSpy, button } = await leave(undefined, false)
+      await userEvent.click(button)
+      expect((await screen.findAllByText('Not moved back: the card has changed since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops the warning when the move back is refused, leaving the refusal to say why', async () => {
+      const spy = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValue({ ok: false, error: new Error('x') })
+      const { button } = await leave(spy)
+      await userEvent.click(button)
+      await waitFor(() => expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument())
+      expect(screen.queryByText(/^Moved back/)).not.toBeInTheDocument()
+    })
   })
 
   it('drag: a sub-column drop on the same stage does not warn', async () => {

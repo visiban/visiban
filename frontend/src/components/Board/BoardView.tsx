@@ -4,6 +4,7 @@ import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections 
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { inProgressCount, resolveCommitmentColumn } from "../../utils/commitment";
 import { parseDueRangeParams } from "../../utils/dueRangeFilter";
+import { sanitizeSubColumnIds, sanitizeTrackStates } from "../../utils/stageFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -122,7 +123,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, LEAVE_WARNING_KEY, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
@@ -525,6 +526,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The board at call time, for the leave warning's pre-move copy of the card.
   const latestBoardRef = useRef(boardOrNull);
   latestBoardRef.current = boardOrNull;
+  // #3084: the leave warning's Move back. Restores column, lane, position and sub-column through the
+  // raw move, so going back never raises a second leave warning; a refusal keeps its own toast.
+  const moveBack = useCallback(async (before: Card, toColumnId: number) => {
+    const b = latestBoardRef.current;
+    const now = b?.cards.find((c) => c.id === before.id);
+    const column = b?.columns.find((c) => c.id === before.column);
+    if (movesPausedRef.current) {
+      notifyToast({ key: LEAVE_WARNING_KEY, variant: "danger", title: MOVES_PAUSED_REASON });
+      return;
+    }
+    // Moved again, archived or deleted since: moving "back" would undo someone else's change.
+    if (!now || !column || now.column !== toColumnId) {
+      notifyToast({ key: LEAVE_WARNING_KEY, variant: "info", title: "Not moved back: the card has changed since." });
+      return;
+    }
+    const subs = stageSubColumns(column);
+    const gatesPassed = subs.length > 0 ? cardSubColumnIndex(before, column) : 0;
+    const outcome = await onMoveCardRaw(before.id, before.column, before.swimlane, before.position, gatesPassed);
+    if (outcome && outcome.ok === false) {
+      dismissToast(LEAVE_WARNING_KEY);
+      return;
+    }
+    const sub = subs[gatesPassed]?.name;
+    notifyToast({ key: LEAVE_WARNING_KEY, variant: "success", title: `Moved back to ${column.name}${sub ? `: ${sub}` : ""}.` });
+  }, [onMoveCardRaw, notifyToast, dismissToast]);
   // These two are also the one place a single-card move raises the leave
   // warning (#1102): drag, entry checklist, peek, phone, card detail and the
   // forced move all end here. The card menu and bulk toolbar move through
@@ -534,17 +560,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await onMoveCardRaw(...args);
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1]);
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], moveBack);
     return outcome;
-  }, [onMoveCardRaw, notifyToast]);
+  }, [onMoveCardRaw, notifyToast, moveBack]);
   const forceMoveCardTo = useCallback<typeof forceMoveCardToRaw>(async (...args) => {
     if (movesPausedRef.current) return { ok: false, error: new Error(MOVES_PAUSED_REASON) };
     const b = latestBoardRef.current;
     const before = b?.cards.find((c) => c.id === args[0]);
     const outcome = await forceMoveCardToRaw(...args);
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1]);
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], moveBack);
     return outcome;
-  }, [forceMoveCardToRaw, notifyToast]);
+  }, [forceMoveCardToRaw, notifyToast, moveBack]);
 
   // BoardView is only rendered when board is non-null (guarded by the parent).
   // The non-null assertion keeps the existing contract without changing every
@@ -1912,16 +1938,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2742 — the Due date Custom range travels as f_due_from / f_due_to (YYYY-MM-DD, either optional).
     const fDueFrom = searchParams.get("f_due_from");
     const fDueTo = searchParams.get("f_due_to");
+    // #3083 — the Sub-column and Track state filters travel as f_sub=<ids> and f_tracks=<states>.
+    const fSub = searchParams.get("f_sub");
+    const fTracks = searchParams.get("f_tracks");
     // #1309 — "Match any" travels as f_join=or ("and" is the default and is never written).
     const fJoin = searchParams.get("f_join");
     // f_join alone is not a filter: custom-field filters never travel in the URL, so letting it count
     // would replace every stored filter with an empty set on reload.
-    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
+    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null || fSub !== null || fTracks !== null;
     if (!hasUrlFilters) return fJoin === "or" ? { ...persistedFilters, cardJoin: "or" as const } : persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
     const dueRange = parseDueRangeParams(fDueFrom, fDueTo);
+    const subColumnIds = sanitizeSubColumnIds(fSub?.split(",").filter(Boolean).map(Number));
+    const trackStates = sanitizeTrackStates(fTracks?.split(","));
     const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
       ? (fDue as typeof persistedFilters["dueDate"])
       : null;
@@ -1931,6 +1962,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ...(dueRange && duePreset === null ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
+      ...(subColumnIds ? { subColumnIds } : {}),
+      ...(trackStates ? { trackStates } : {}),
       search: fSearch ?? "",
       assigneeIds: fAssignees ? fAssignees.split(",").map(Number).filter((n) => !isNaN(n)) : [],
       labelIds: fLabels ? fLabels.split(",").map(Number).filter((n) => !isNaN(n)) : [],
@@ -2008,6 +2041,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_due_from");
       if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
       else prev.delete("f_due_to");
+      if (next.subColumnIds?.length) prev.set("f_sub", next.subColumnIds.join(","));
+      else prev.delete("f_sub");
+      if (next.trackStates?.length) prev.set("f_tracks", next.trackStates.join(","));
+      else prev.delete("f_tracks");
       if (toView) {
         prev.set("view", toView);
         clearAnalyticsParams(prev);
@@ -2439,7 +2476,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         r.done.forEach((c) => onCardUpdated(c));
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
-        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id);
+        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, moveBack);
         finish(r.failureMessage, successMessage("move", cards, column.name));
         return;
       }
@@ -5911,6 +5948,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           held={bulkHeld}
           onHeldChange={setBulkHeld}
           onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
+          onMoveBack={moveBack}
         />
       )}
 
