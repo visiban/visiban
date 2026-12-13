@@ -81,8 +81,10 @@ function CriteriaList({ kind, legend, items, onChange, nextKey, onAnnounce, desc
     onAnnounce(`${noun} moved to position ${to + 1} of ${items.length}.`);
   };
 
+  // min-w-0: a fieldset defaults to min-width: min-content, so at 320px its row of 44px buttons pushed it past the
+  // phone sheet (#3115).
   return (
-    <fieldset className="flex flex-col gap-1.5" aria-describedby={describedBy}>
+    <fieldset className="flex flex-col gap-1.5 min-w-0" aria-describedby={describedBy}>
       <legend className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">{legend}</legend>
       {items.length === 0 ? (
         <p className="text-xs text-fg-tertiary italic">No criteria yet.</p>

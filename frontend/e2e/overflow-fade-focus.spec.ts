@@ -135,13 +135,14 @@ test.describe('Overflow fades never cover the focused control (#2180)', () => {
 
   // --- #2186: the remaining hosts ---------------------------------------
 
-  test('Edit Column modal body: tabbing down the settings fields', async ({ page }) => {
+  test('Column settings body: tabbing down the General fields (#3115, was Edit Column)', async ({ page }) => {
     await routeAuth(page)
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     await page.getByText('To Do').first().dblclick()
-    const body = page.getByRole('region', { name: 'Column settings' })
+    // #3115: the section panel (a tabpanel named by its rail entry) is the dialog's scroll region.
+    const body = page.getByRole('dialog', { name: 'Column settings' }).getByRole('tabpanel', { name: 'General' })
     await expect(body).toBeVisible()
     await body.locator('input').first().focus()
     await walkClearOfFades(page, 'Tab', 8, '[role="dialog"]')

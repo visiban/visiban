@@ -1113,7 +1113,7 @@ test.describe('phone board settings modal (#2404)', () => {
 // #2407: the shared ModalWrapper carries one container rule (MODAL_PHONE_TOUCH_TARGETS), so every modal's controls are
 // lifted to 44px at 390px through it. All 30 <ModalWrapper sites are covered (Board settings in its own #2404 block
 // above, every tab). Swept here, one test per modal: this block (Keyboard shortcuts, Add Column, Add
-// Swimlane, Edit Column, Edit Swimlane, Delete card confirm, Export Board, Import board, New Board) and the REMAINING
+// Swimlane, Column settings, Edit Swimlane, Delete card confirm, Export Board, Import board, New Board) and the REMAINING
 // block below (Delete column, Archive card, Add child, Admin Add user, Admin Transfer boards & deactivate, both Delete field dialogs, Move board, Trello import, Join a
 // group, Create group, Delete board on the dashboard, Force password change, Force username rename, Connect provider).
 // Also swept in REMAINING: GroupDetail "Delete board?" and "Delete group" (group server state mocked by routeGroup),
@@ -1128,7 +1128,7 @@ test.describe('phone ModalWrapper modals (#2407)', () => {
     ['Keyboard shortcuts', 'Keyboard shortcuts', async (page) => { await page.keyboard.press('?') }],
     ['Add Column', 'Add Column', async (page) => { await page.getByRole('button', { name: '+ Add column' }).dispatchEvent('click') }],
     ['Add Swimlane', 'Add Swimlane', async (page) => { await page.getByRole('button', { name: '+ Add swimlane' }).dispatchEvent('click') }],
-    ['Edit Column', 'Edit Column', async (page) => {
+    ['Column settings', 'Column settings', async (page) => {
       await page.getByTestId('phone-column-actions-toggle').dispatchEvent('click')
       await page.getByTestId('phone-column-actions').dispatchEvent('click')
     }],

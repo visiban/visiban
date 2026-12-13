@@ -23,6 +23,7 @@ import type { StageRemap } from "../../hooks/useBoard";
 import { draftPolicy, nextCriterionKey, useColumnDraft, type DraftSection } from "../../hooks/useColumnDraft";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useOverflowFade } from "../../hooks/useOverflowFade";
 
 /** Column settings' sections (#3115). Deep links open on one: the policy popover's Edit policy opens Entering. */
 export type ColumnSettingsSection = DraftSection | "stage";
@@ -122,6 +123,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
   const uid = useId();
   const tabRefs = useRef(new Map<ColumnSettingsSection, HTMLButtonElement>());
   const panelRef = useRef<HTMLDivElement>(null);
+  const { moreBelow, onScroll: onPanelScroll } = useOverflowFade(panelRef, [section, phoneView, entering.entry.length, completion.done.length]);
   // The Name field takes focus when the dialog opens on General on a wide screen, never on a later visit.
   const autoFocusNameRef = useRef(!readOnly && !isPhone && (!initialSection || initialSection === "general"));
   useEffect(() => { autoFocusNameRef.current = false; }, []);
@@ -488,6 +490,9 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
           </button>
         </div>
       )}
+      {/* One focusable scroll region (#1455), with a bottom fade while more is below (#2180); scroll-pb keeps the
+          focused control clear of it. */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
       <div
         ref={panelRef}
         role={isPhone ? "region" : "tabpanel"}
@@ -495,7 +500,8 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         aria-labelledby={isPhone ? undefined : `${uid}-label-${section}`}
         aria-label={isPhone ? sectionLabel : undefined}
         tabIndex={0}
-        className="flex-1 min-h-0 overflow-y-auto px-6 max-sm:px-4 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        onScroll={onPanelScroll}
+        className="flex-1 min-h-0 overflow-y-auto scroll-pb-8 px-6 max-sm:px-4 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         <h3 className="text-base font-semibold text-fg mb-3">{sectionLabel}</h3>
         {body}
@@ -522,6 +528,10 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
             </div>
           </div>
         )}
+      </div>
+      {moreBelow && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface to-transparent" />
+      )}
       </div>
     </div>
   );
