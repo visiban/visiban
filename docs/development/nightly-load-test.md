@@ -1005,11 +1005,11 @@ Two collections in 40 sit at samples 39 and 40, above the nearest-rank p95. Thre
 
 Unchanged. The tail was not inherent: it was a collector pause, and it is now about 8ms locally instead of about 31ms. The derivation rule permits a re-derivation only once a tail is shown to be inherent, so none was made. The `card_search` p50 drift (about 67ms at the 2026-11-25 derivation, 77-92ms since) is still unmeasured and still the smaller part of the headroom problem; see [The p50 drift](#the-p50-drift). **Superseded (#3064):** see [the December 2026 `card_search` p50 drift](#the-december-2026-card_search-p50-drift-3064).
 
-**What the next NUC run should show.** `card_search` p95 within a few ms of its pre-#3007 fast cluster (about 85-95ms on a p50 near 79ms), `card_search_multi_board` p95 near 110-115ms, and the p99 of `cards_archived`, `board_movements`, `board_movements_dated`, `card_timeline_counts` and `notifications_list` back near their p95. `board_full` p50 should fall by roughly 50ms. If `card_search` p95 then sits in the high 90s with no collection tail, the remaining gap is the p50 drift, not the collector.
+**What the next NUC run should show.** `card_search` p95 within a few ms of its pre-#3007 fast cluster (about 85-95ms on a p50 near 79ms). **Superseded (#3064):** the p50 was already 94-97ms on 12-13, so that prediction does not describe the current state; see [#3076](https://gitlab.com/visiban/visiban/-/issues/3076), `card_search_multi_board` p95 near 110-115ms, and the p99 of `cards_archived`, `board_movements`, `board_movements_dated`, `card_timeline_counts` and `notifications_list` back near their p95. `board_full` p50 should fall by roughly 50ms. If `card_search` p95 then sits in the high 90s with no collection tail, the remaining gap is the p50 drift, not the collector.
 
 ## The December 2026 `card_search` p50 drift — #3064
 
-**Verdict: about half of the drift was one serializer change, the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656), and it is fixed. The rest is the per-card cost of fields the cross-board card query gained in the same window, and it is inherent to them. No budget changed.**
+**Verdict: the entry-override visit bound from [#2656](https://gitlab.com/visiban/visiban/-/issues/2656) re-inlined a subquery three times per card read, and that is fixed. It recovers about 6ms of a roughly 12ms serializer drift; the other 6ms looks inherent to the fields the query gained. A further step of about 15ms on the NUC on 2026-12-13 is unexplained and is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). This change is not shown to turn the nightly gate green. No budget changed.**
 
 `card_search` p50 on the NUC rose from about 67ms at the 2026-11-25 derivation (`f22f8d19a`) to 94-97ms on 12-13, after #3008 removed the collector tail. The query count didn't move (8 queries on both builds), so the cost had to be Python per request.
 
@@ -1031,7 +1031,7 @@ Measured on a laptop: the CI job's fixture (`seed_demo_data`, `LOAD_TEST_SCALE=2
 | `6a6018227` (main before the fix) | 51.9-53.9ms | 50.0-52.3ms | 7.2-7.9ms | 9 |
 | The fix | 45.6-48.2ms | 43.7-46.0ms | 4.8-5.2ms | 6 |
 
-Here the drift is about 12ms of CPU, and the fix takes back about 6ms of it. The NUC's drift was about 27ms on a slower CPU. If it scales the same way, the next NUC run should show a `card_search` p50 in the low 80s. That is expected, not measured.
+Here the drift is about 12ms of CPU, and the fix takes back about 6ms of it. The NUC agrees on the size of the first step: the #3008 table above shows a NUC p50 of 79.2ms and 79.4ms on 2026-12-11 and 12-12, at builds that already contained #2656, so the drift from `f22f8d19a` to just before 12-13 was about 12ms (67 to 79), the same as the laptop's. The 94-97ms on 2026-12-13 (job 18920902375 at `49330cf96`; the re-measure gave a p50 of 94.1ms at a host load near 1.2) is a further step of about 15ms. This A/B neither reproduces nor explains it. It is tracked in [#3076](https://gitlab.com/visiban/visiban/-/issues/3076). No prediction is made for the next NUC p50.
 
 ### The remainder
 
@@ -1041,6 +1041,8 @@ The remaining 6-7ms comes from the fields themselves. In a cProfile of 20 `demo2
 - serializer `to_representation` went from 16.8 to 21.1ms, with twice the nested-serializer calls, for the `dimension_plans` and `dimension_states` lists on every card;
 - `_annotate_item_counts`, the `attachment_count` and `reference_count` subqueries (#2890), took 3.2ms;
 - the cheaper override bound still takes 4.8ms;
-- the per-row stale check went from 0.45 to 1.5ms.
+- the per-row stale check (`_row_is_stale`) went from 0.45 to 1.5ms. `is_stale` was already in the payload, so this is its evaluation getting costlier, and the cause wasn't isolated.
 
-Each of these is the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. If the NUC p50 still leaves `card_search` without its 40% headroom after this fix, the derivation rule applies: re-derive from a NUC run with the cost recorded here as inherent. Budgets never change to fit.
+`next_action` (#2893) is ruled out: it is a plain model column listed in the serializer's `fields` (`backend/boards/views/card_query.py:161`), with no subquery or prefetch.
+
+The other items are the price of a field the payload now carries. None is a repeated cost like the one fixed here, and the response contract keeps them all. That "inherent" reading rests on the cProfile comparison above, not on an A/B with the fields removed. No NUC run was done for this fix, so the gate is not shown to go green. [#3076](https://gitlab.com/visiban/visiban/-/issues/3076) is open to bisect the 12-13 step (`48aa419e1..49330cf96`), run the nightly on the NUC with this fix, and re-derive from that run per the derivation rule only if the remaining cost proves inherent. Budgets never change to fit.
