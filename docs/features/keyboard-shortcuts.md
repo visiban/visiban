@@ -86,14 +86,14 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
 | <kbd>F</kbd> | Toggle the filter bar |
 | <kbd>E</kbd> | Collapse or expand every swimlane and column |
-| <kbd>C</kbd> | Collapse the hovered swimlane |
+| <kbd>C</kbd> | Collapse or expand the hovered swimlane |
 | <kbd>J</kbd> | Go to the next lane *(1.3+)* |
 | <kbd>K</kbd> | Go to the previous lane *(1.3+)* |
 | <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer (brings back the [tabs row](board.md#the-tabs-row-tucks-away-while-you-scroll) first if it is folded away) |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](rbac/roles.md#permission-table)) |
-| <kbd>.</kbd> | Open the **⋮** (More board actions) menu: **Full history** and **Keyboard shortcuts** (brings back the folded-away tabs row first; while it is folded away the same items are in **Board ▾**) |
+| <kbd>.</kbd> | Open the **⋮** (More board actions) menu: **Full history** and **Keyboard shortcuts**, and on a phone also **Export board** and **Board settings** if your role allows (brings back the folded-away tabs row first; while it is folded away the same items are in **Board ▾**) |
 | <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
 
 - **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
@@ -195,7 +195,9 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 | <kbd>Shift+Enter</kbd> | On a parent row, open the parent card |
 | <kbd>Esc</kbd> | Leave the grid, back to the lane's collapse button |
 
-<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd> and <kbd>/</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+
+The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kbd>⌘⇧E</kbd> only if your role may export the board.
 
 ## Matrix
 
