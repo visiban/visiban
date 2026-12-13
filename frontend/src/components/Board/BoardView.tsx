@@ -3071,9 +3071,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const toggleMatrixResolution = useCallback((fieldId: number, res: DimensionFilterResolution) => {
     setFilters(toggleDimensionResolution(filters, fieldId, res));
   }, [filters, setFilters]);
-  const setMatrixDimensionFilter = useCallback((fieldId: number, next: MatrixDimensionFilter) => {
-    setFilters(setDimensionKeys(filters, fieldId, next));
-  }, [filters, setFilters]);
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
   const matrixIgnoredFilters = useMemo(() => matrixIgnoredFilterNames(filters, board.custom_field_definitions), [filters, board.custom_field_definitions]);
   const matrixLockedDims = useMemo(() => matrixLockedDimensionIds(filters.customFields, board.custom_field_definitions), [filters.customFields, board.custom_field_definitions]);
@@ -3539,6 +3536,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
     filters, setFilters, activeFilterId: appliedFilterId, setActiveFilterId: setAppliedFilterId, notify: notifyToast, dismiss: dismissToast,
   });
+  // A matrix toolbar chip's remove and the matrix's Clear filters take the Filter bar's undo path (#2696).
+  const setMatrixDimensionFilter = useCallback((fieldId: number, next: MatrixDimensionFilter, undoMessage?: string) => {
+    const nextFilters = setDimensionKeys(filters, fieldId, next);
+    if (undoMessage) changeWithUndo(nextFilters, undoMessage); else setFilters(nextFilters);
+  }, [filters, setFilters, changeWithUndo]);
+  const clearMatrixFilters = useCallback((activeCount: number) => {
+    changeWithUndo(EMPTY_FILTER, `${activeCount} filter${activeCount === 1 ? "" : "s"} cleared`);
+  }, [changeWithUndo]);
   // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
   const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
@@ -5394,7 +5399,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
             onBackToCards={() => setShowMode("cards")}
             onSetUpDimensions={isAdmin ? openCardFields : undefined}
-            onClearFilters={() => { setFilters(EMPTY_FILTER); }}
+            onClearFilters={clearMatrixFilters}
             onToggleResolution={toggleMatrixResolution}
             onSetDimensionFilter={setMatrixDimensionFilter}
             lockedDimensionIds={matrixLockedDims}

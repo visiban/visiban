@@ -212,7 +212,7 @@ The matrix is a third layout of the **Board** tab, beside **Cards** and **Childr
 - **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
 
 !!! note "Not in this release"
-    Nested child rows are not yet available. The matrix cannot apply these Filter panel rows: due date, card fields (other than a dimension's Resolution, Unassigned and Stale), blocked only, sub-columns, track states, the lane filter, parent, parent lane, planned, and entry requirements (tracked in #3075). When any of them is active the matrix says "Not applied in Matrix" and names them, with the reason.
+    Nested child rows are not yet available. The matrix cannot apply these Filter panel rows: due date, card fields (other than a dimension's Resolution, Unassigned and Stale), blocked only, match any (when the Filter panel joins with Any), sub-columns, track states, the lane filter, parent, parent lane, planned, and entry requirements (tracked in #3075). When any of them is active the matrix says "Not applied in Matrix" and names them, with the reason.
 
 ## Lane bands and Details
 

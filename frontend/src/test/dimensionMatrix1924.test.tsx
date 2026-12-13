@@ -784,6 +784,21 @@ describe('dimension matrix #2746', () => {
     await waitFor(() => expect(screen.queryByTestId('matrix-all-ready')).not.toBeInTheDocument())
   })
 
+  it('shows the all-ready and no-results states on a phone, without "Showing 0 cards" (#2746)', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ phone: true })
+    expect(await screen.findByTestId('matrix-all-ready')).toBeInTheDocument()
+    expect(screen.queryByText(/Showing 0 cards/)).not.toBeInTheDocument()
+  })
+
+  it('shows the no-results state on a phone when a filter empties the list (#2746)', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ phone: true, filters: { search: 'zzz', assigneeIds: [], labelIds: [], priorities: [], dimension: {} } })
+    expect(await screen.findByTestId('matrix-no-results')).toBeInTheDocument()
+  })
+
   it('does not claim readiness when a filter is also active', async () => {
     localStorage.clear()
     getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
@@ -821,7 +836,7 @@ describe('dimension matrix #2746', () => {
       filters={{ ...filters, dimension: { 11: { resolutions: ['open'], unassigned: false, stale: true } } }} />)
     await screen.findByText('Fix login')
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Security review: open' }))
-    expect(onSetDimensionFilter).toHaveBeenLastCalledWith(11, { resolutions: [], unassigned: false, stale: true })
+    expect(onSetDimensionFilter).toHaveBeenLastCalledWith(11, { resolutions: [], unassigned: false, stale: true }, "Security review: open removed")
   })
 
   it('does not touch the shared filter when a column is hidden', async () => {

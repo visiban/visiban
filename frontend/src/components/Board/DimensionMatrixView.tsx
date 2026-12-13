@@ -45,11 +45,11 @@ export interface DimensionMatrixViewProps {
   /** Admin only: Board settings › Card fields. */
   onSetUpDimensions?: () => void;
   /** Clears the shared Filter panel and search, for the no-results state. */
-  onClearFilters?: () => void;
+  onClearFilters?: (activeCount: number) => void;
   /** A header count segment toggles that resolution in the shared Filter panel's filter for the field (#2746). */
   onToggleResolution: (fieldId: number, res: DimensionMatrixResolution) => void;
   /** A toolbar chip's remove: sets the field's shared dimension keys with that one part dropped (#2746, #2653 chips). */
-  onSetDimensionFilter: (fieldId: number, next: MatrixDimensionFilter) => void;
+  onSetDimensionFilter: (fieldId: number, next: MatrixDimensionFilter, undoMessage?: string) => void;
   /** Dimension fields whose Filter-panel entry has exact choices or another operator: the matrix cannot apply it, so their counts are disabled. */
   lockedDimensionIds?: number[];
   refreshKey?: number;
@@ -90,6 +90,7 @@ export default function DimensionMatrixView({
   const [notice, setNotice] = useState("");
   const [phoneFocusId, setPhoneFocusId] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const chipMessage = useRef<string | null>(null);
   const focusAfterLoad = useRef<number | null>(null);
 
   const dims = useMemo(
@@ -245,13 +246,15 @@ export default function DimensionMatrixView({
   };
 
   // The shared Filter panel's dimension chips, built by the #2653 builder: states, Unassigned and Stale each dismiss alone.
+  // A chip's remove names itself in the Undo toast, as the Filter bar's chips do (#2696).
   const segChips = dimFilters.flatMap(([fid, v]) => dimensionFilterChips(
     { id: fid, name: fieldName(fid) },
     { kind: "choice", values: [], resolutions: v.resolutions.length > 0 ? v.resolutions : undefined, unassigned: v.unassigned || undefined, stale: v.stale || undefined },
-    (n) => onSetDimensionFilter(fid, { resolutions: n.resolutions ?? [], unassigned: n.unassigned === true, stale: n.stale === true }),
+    (n) => onSetDimensionFilter(fid, { resolutions: n.resolutions ?? [], unassigned: n.unassigned === true, stale: n.stale === true }, chipMessage.current ?? undefined),
   ));
   const hasSharedFilters = !!filters.search.trim() || filters.assigneeIds.length > 0 || filters.labelIds.length > 0 || filters.priorities.length > 0 || segChips.length > 0;
-  const clearAll = () => { onClearFilters?.(); };
+  const activeFilterCount = (filters.search.trim() ? 1 : 0) + filters.assigneeIds.length + filters.labelIds.length + filters.priorities.length + segChips.length;
+  const clearAll = () => { onClearFilters?.(activeFilterCount); };
   const viewCustom = matrixViewIsCustom({ sort: sortGroup.sort, group: sortGroup.group, shownIds, outstanding });
   const resetView = () => {
     setSortGroup({ sort: DEFAULT_MATRIX_VIEW.sort, group: DEFAULT_MATRIX_VIEW.group });
@@ -306,6 +309,29 @@ export default function DimensionMatrixView({
   const template = `${CARD_COL}px repeat(${dims.length}, ${DIM_COL}px)`;
   let lastGroup: number | null = null;
 
+  // The all-ready and no-results blocks render in both layouts: a phone has no other empty state (#2746).
+  const emptyStates = (
+    <>
+      {status === "ready" && total === 0 && outstanding && !hasSharedFilters && (
+        <div data-testid="matrix-all-ready" className="flex flex-col items-center gap-2 p-8 text-center">
+          <p className="text-sm font-semibold text-fg">Every card is ready</p>
+          <p className="text-sm text-fg-secondary">No card has an open or unset check across the shown dimensions.</p>
+          <button type="button" className={SECONDARY} onClick={() => setOutstanding(false)}>Show everything</button>
+        </div>
+      )}
+
+      {status === "ready" && total === 0 && !(outstanding && !hasSharedFilters) && (
+        <div data-testid="matrix-no-results" className="flex flex-col items-center gap-2 p-8 text-center">
+          <p className="text-sm font-semibold text-fg">No cards match these filters</p>
+          {hasSharedFilters && (
+            <div className="flex gap-2">
+              <button type="button" className={SECONDARY} onClick={clearAll}>Clear filters</button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
   return (
     <div data-testid="dimension-matrix" className="relative flex-1 min-h-0 flex flex-col bg-canvas">
       <div role="toolbar" aria-label="Matrix options" className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-line bg-surface">
@@ -342,7 +368,7 @@ export default function DimensionMatrixView({
             data-testid={`matrix-filter-chip-${c.key.replace(/^cf:/, "")}`}
             className="inline-flex items-center gap-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs border border-info/40 text-info-on-tint bg-primary-emphasis/10 px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             aria-label={`Remove filter ${c.label}`}
-            onClick={c.onDismiss}
+            onClick={() => { chipMessage.current = `${c.label} removed`; try { c.onDismiss(); } finally { chipMessage.current = null; } }}
           >
             {c.label} <span aria-hidden="true">✕</span>
           </button>
@@ -367,6 +393,7 @@ export default function DimensionMatrixView({
       {keyVisible && <MatrixKey />}
 
       {phone ? (
+        <>
         <PhoneMatrixList
           dims={dims}
           focusId={phoneFocusId ?? dims[0]?.id ?? null}
@@ -386,6 +413,8 @@ export default function DimensionMatrixView({
           moreStatus={moreStatus}
           onMore={requestMore}
         />
+        {emptyStates}
+        </>
       ) : (
       <div className="relative flex-1 min-h-0 overflow-auto" data-testid="matrix-scroll" style={peekRow ? { scrollPaddingRight: PEEK_WIDTH_PX } : undefined}>
         <div
@@ -458,24 +487,7 @@ export default function DimensionMatrixView({
           })}
         </div>
 
-        {status === "ready" && total === 0 && outstanding && !hasSharedFilters && (
-          <div data-testid="matrix-all-ready" className="flex flex-col items-center gap-2 p-8 text-center">
-            <p className="text-sm font-semibold text-fg">Every card is ready</p>
-            <p className="text-sm text-fg-secondary">No card has an open or unset check across the shown dimensions.</p>
-            <button type="button" className={SECONDARY} onClick={() => setOutstanding(false)}>Show everything</button>
-          </div>
-        )}
-
-        {status === "ready" && total === 0 && !(outstanding && !hasSharedFilters) && (
-          <div data-testid="matrix-no-results" className="flex flex-col items-center gap-2 p-8 text-center">
-            <p className="text-sm font-semibold text-fg">No cards match these filters</p>
-            {hasSharedFilters && (
-              <div className="flex gap-2">
-                <button type="button" className={SECONDARY} onClick={clearAll}>Clear filters</button>
-              </div>
-            )}
-          </div>
-        )}
+        {emptyStates}
 
         {status === "error" && (
           <div role="alert" data-testid="matrix-error" className="flex flex-col items-center gap-2 p-8 text-center">
@@ -580,7 +592,7 @@ function DimensionHeader({ def, entry, counts, busy, active, locked, sortBy, onS
                 aria-describedby={locked ? `matrix-locked-${def.id}` : undefined}
                 tabIndex={zero || n == null ? -1 : undefined}
                 onClick={() => { if (!off && !busy) onSegment(s.res); }}
-                className={`rounded min-h-6 px-1 inline-flex items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${active.includes(s.res) ? "text-info font-semibold underline" : zero || locked ? "text-fg-muted cursor-default" : "text-fg-secondary hover:text-fg"}`}
+                className={`rounded min-h-6 [@media(pointer:coarse)]:min-h-11 px-1 inline-flex items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${active.includes(s.res) ? "text-info font-semibold underline" : zero || locked ? "text-fg-muted cursor-default" : "text-fg-secondary hover:text-fg"}`}
               >
                 {n ?? "–"} {s.word}
               </button>
@@ -869,7 +881,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
         ))}
       </div>
       {focused && <p className="px-4 text-xs text-fg-secondary">{countsLine(counts[String(focused.id)]) || "Counts loading"}</p>}
-      {status === "ready" && (
+      {status === "ready" && total > 0 && (
         <p className="px-4 py-1 text-xs text-fg-secondary">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
       )}
       {status === "loading" && <p className="px-4 py-3 text-sm text-fg-secondary">Loading cards…</p>}
