@@ -21,6 +21,8 @@ import dataclasses
 import io
 import json
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -351,7 +353,8 @@ class ExcludeExternalBlocksApiTests(FlowFixture):
             card=card, board=self.board, column=self.doing, column_name="Doing", column_uid=self.doing.uid,
             reason="Acquisition", blocked_at=self.ago(5), category=BlockCategory.EXTERNAL,
         )
-        self.card = card
+        # Not ``self.card``: that name is FlowFixture's card factory, used by ``path``.
+        self.blocked_card = card
 
     def get(self, endpoint, query=""):
         resp = self.client.get(f"/api/v1/boards/{self.board.id}/{endpoint}/{query}")
@@ -366,7 +369,7 @@ class ExcludeExternalBlocksApiTests(FlowFixture):
     def test_overview_and_attention_endpoints(self):
         overview = self.get("metrics/overview", "?exclude_external_blocks=true")
         self.assertEqual(overview["blocked"]["total"]["blocks"], 0)
-        reasons = lambda payload: {i["card_uid"]: i["reasons"] for i in payload["items"]}.get(self.card.uid, [])  # noqa: E731
+        reasons = lambda payload: {i["card_uid"]: i["reasons"] for i in payload["items"]}.get(self.blocked_card.uid, [])  # noqa: E731
         # Still listed as stalled (30 days in Doing), never as blocked.
         self.assertNotIn("blocked", reasons(overview["attention"]))
         attention = self.get("metrics/attention", "?exclude_external_blocks=true")
@@ -380,6 +383,37 @@ class ExcludeExternalBlocksApiTests(FlowFixture):
         heat_on = self.get("analytics", "?exclude_external_blocks=true")
         heat_off = self.get("analytics")
         self.assertNotEqual(heat_on["blocked"], heat_off["blocked"])
+
+    def _external_block(self, card, days_ago=5):
+        Card.objects.filter(pk=card.pk).update(blocked_at=self.ago(days_ago), blocked_reason="Acquisition")
+        CardBlock.objects.create(
+            card=card, board=self.board, column=self.doing, column_name="Doing", column_uid=self.doing.uid,
+            reason="Acquisition", blocked_at=self.ago(days_ago), category=BlockCategory.EXTERNAL,
+        )
+
+    def test_the_option_adds_no_queries_per_card(self):
+        """The exclusion is a filter on the block read and two set queries, never a read per card.
+
+        Same shape as ``test_pre_buffer_seed_adds_no_queries_per_card``: one
+        External-blocked card, then four more, and the count must not move on
+        any endpoint the option reaches.
+        """
+        endpoints = ["analytics", "metrics/overview", "metrics/attention", "metrics/wip-age", "metrics/blocked"]
+        query = "?exclude_external_blocks=true"
+
+        def counts():
+            out = {}
+            for endpoint in endpoints:
+                with CaptureQueriesContext(connection) as ctx:
+                    self.get(endpoint, query)
+                out[endpoint] = len(ctx)
+            return out
+
+        counts()  # warm per-process caches (SiteSetting and the like) so they do not skew the first read
+        one = counts()
+        for _ in range(4):
+            self._external_block(self.path(self.backlog, 40, self.doing, 30))
+        self.assertEqual(one, counts())
 
     def test_an_invalid_value_is_400(self):
         resp = self.client.get(f"/api/v1/boards/{self.board.id}/metrics/blocked/?exclude_external_blocks=maybe")
