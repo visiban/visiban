@@ -16,7 +16,8 @@ import { useEscapeStack } from "./useEscapeStack";
  *
  * Keep editing (and Escape) returns focus to whatever held it when the prompt opened, so a keyboard user lands back
  * on the control they left instead of on the page body (#3115). When that element is gone or can't take focus,
- * `fallbackFocus` (the dialog's scroll region) takes it.
+ * `fallbackFocus` (the dialog's scroll region) takes it. The return is on only when `fallbackFocus` is passed: Board
+ * settings omits it because its own `useConfirmFocusReturn` sends focus to the modal's Close button (#1367).
  */
 export function useDiscardGuard({ dirty, onDiscard, escapeLevel = 40.63, fallbackFocus }: {
   dirty: boolean;
@@ -41,6 +42,7 @@ export function useDiscardGuard({ dirty, onDiscard, escapeLevel = 40.63, fallbac
     setAsking(false);
     const el = returnFocusRef.current;
     returnFocusRef.current = null;
+    if (!fallbackFocus) return;
     if (el instanceof HTMLElement && el !== document.body && el.isConnected) el.focus();
     if (!(el instanceof HTMLElement) || document.activeElement !== el) fallbackFocus?.()?.focus();
   }, [fallbackFocus]);
