@@ -209,7 +209,9 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         # inherited_role (#3034).
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
-            [(self.child.pk, "member.removed"), (self.grandchild.pk, "member.updated")],
+            [(self.child.pk, "member.removed"), (self.grandchild.pk, "member.updated"),
+             # ... and its custom_direct_count may change with it (#3070).
+             (self.grandchild.pk, "group.updated")],
         )
 
     def test_removing_the_farther_row_leaves_the_nearer_source_alone(self):
@@ -219,7 +221,8 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         # Child keeps its direct row, whose inherited_role is refreshed (#3034).
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
-            [(self.root.pk, "member.removed"), (self.child.pk, "member.updated")],
+            [(self.root.pk, "member.removed"), (self.child.pk, "member.updated"),
+             (self.child.pk, "group.updated")],  # #3070
         )
 
     def test_removed_row_with_an_unknown_role_sends_no_update(self):
