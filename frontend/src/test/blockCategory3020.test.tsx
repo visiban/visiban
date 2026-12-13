@@ -115,6 +115,26 @@ describe('block category in the card detail (#3020)', () => {
     expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', null)
   })
 
+  it('keeps the category when the checked option is clicked again in the banner', async () => {
+    mockBlocks.mockResolvedValue([makeBlock({ category: 'external' })])
+    render(<Harness card={blocked} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Block category/ }))
+    await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: /^External/ })) })
+    expect(mockSetCategory).not.toHaveBeenCalled()
+  })
+
+  it('keeps the chosen category in the block form when it is clicked again', async () => {
+    mockBlock.mockResolvedValue(blocked)
+    render(<Harness card={makeCard()} initialMode="block" />)
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Acquisition' } })
+    fireEvent.click(screen.getByRole('button', { name: /Category/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^External/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Category/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^External/ }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block card' })) })
+    expect(mockBlock).toHaveBeenCalledWith(1, 7, 'Acquisition', 'external')
+  })
+
   it('shows a failed change as a toast and keeps the category', async () => {
     mockBlocks.mockResolvedValue([makeBlock({ category: 'internal' })])
     mockSetCategory.mockRejectedValue({ response: { data: { code: 'card_not_blocked' } } })

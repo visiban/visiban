@@ -54,7 +54,7 @@ function dispatch(e: KeyboardEvent): void {
  *   44 — also a card's unsaved Next action (CardDimensionsSection, #2826): keeps the draft and the sheet;
  *        false unless the field has focus with an unsaved change
  *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
- *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
+ *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036, and the block-category menus (CardBlockSection, #3020; above the 42 form; register only while open, so they never contend with the title input or the mention popup)
  *   42 — card-detail block/unblock reason form (CardBlockSection, #1149)
  *   41.5 — Board Settings "Off track at N flagged cards" input (HealthOffTrackInput, #2826): reverts; false unless focused and edited
  *   41 — above a host at 40: the card-detail custom-field value dropdown (CustomFieldEditRow, #1478), the

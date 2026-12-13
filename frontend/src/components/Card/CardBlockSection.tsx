@@ -259,7 +259,7 @@ export default function CardBlockSection({
             options={CATEGORY_OPTIONS}
             selected={category ?? "uncategorized"}
             active={category !== null}
-            onChange={(next) => setCategory(toCategory(next))}
+            onChange={(next) => { if (next !== null) setCategory(toCategory(next)); }}
             escapePriority={43}
             className="[@media(pointer:coarse)]:min-h-11"
             portalMenu
@@ -326,7 +326,7 @@ export default function CardBlockSection({
                       options={CATEGORY_OPTIONS}
                       selected={openBlock.category ?? "uncategorized"}
                       active={openBlock.category != null}
-                      onChange={(next) => { void changeCategory(toCategory(next)); }}
+                      onChange={(next) => { if (next !== null) void changeCategory(toCategory(next)); }}
                       escapePriority={43}
                       className="[@media(pointer:coarse)]:min-h-11"
                       portalMenu
