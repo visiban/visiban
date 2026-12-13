@@ -5,6 +5,7 @@ import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampL
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import SelectedCheck from "./SelectedCheck";
+import { useTypeahead } from "../../hooks/useTypeahead";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 
 export interface SelectDropdownOption<T extends string> {
@@ -60,8 +61,6 @@ interface Props<T extends string> {
 }
 
 const MIN_MENU_WIDTH = 96;
-/** Typed characters count as one search until this long passes without a key. */
-const TYPEAHEAD_RESET_MS = 700;
 
 export default function SelectDropdown<T extends string>({
   value,
@@ -97,10 +96,9 @@ export default function SelectDropdown<T extends string>({
   const listboxId = useId();
   const optionIdPrefix = useId();
   const disabledSummaryId = useId();
-  // Type-to-jump: the characters typed so far, and the match to land on when the
-  // first keystroke is what opened the menu (the open effect would otherwise
-  // reset the highlight to the selected option).
-  const typeaheadRef = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({ text: "", timer: null });
+  // Type-to-jump (#2051: a ~400-entry list), and the match to land on when the first keystroke is what opened the
+  // menu (the open effect would otherwise reset the highlight to the selected option).
+  const typeahead = useTypeahead();
   const pendingIndexRef = useRef<number | null>(null);
 
   const close = useCallback(() => {
@@ -183,29 +181,6 @@ export default function SelectDropdown<T extends string>({
     document.getElementById(`${optionIdPrefix}-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex, optionIdPrefix]);
 
-  useEffect(() => () => {
-    if (typeaheadRef.current.timer) clearTimeout(typeaheadRef.current.timer);
-  }, []);
-
-  /** Jump to the first option whose label starts with the typed text (#2051: a ~400-entry list). */
-  const typeahead = (char: string) => {
-    const state = typeaheadRef.current;
-    if (state.timer) clearTimeout(state.timer);
-    state.text += char.toLowerCase();
-    state.timer = setTimeout(() => { state.text = ""; state.timer = null; }, TYPEAHEAD_RESET_MS);
-    // One repeated character cycles through the options starting with it, like a native select.
-    const repeated = state.text.length > 1 && [...state.text].every((c) => c === state.text[0]);
-    const needle = repeated ? state.text[0] : state.text;
-    const from = repeated || state.text.length === 1 ? activeIndex + 1 : Math.max(activeIndex, 0);
-    for (let n = 0; n < options.length; n++) {
-      const i = (Math.max(from, 0) + n) % options.length;
-      if (!options[i].disabled && options[i].label.toLowerCase().startsWith(needle)) {
-        if (open) setActiveIndex(i); else { pendingIndexRef.current = i; openMenu(); }
-        return;
-      }
-    }
-  };
-
   /** The nearest enabled option from `from` (inclusive) stepping by `step`, or -1 (#2719: disabled options are skipped). */
   const enabledFrom = (from: number, step: 1 | -1) => {
     for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i].disabled) return i;
@@ -223,11 +198,12 @@ export default function SelectDropdown<T extends string>({
   const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return;
     // A printable key (a space counts only mid-word) jumps to the matching option.
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key !== " " || typeaheadRef.current.text)) {
-      e.preventDefault();
-      // Keep the letter from reaching the board's document-level shortcuts.
-      e.stopPropagation();
-      typeahead(e.key);
+    const hit = typeahead(e, options, activeIndex);
+    if (hit !== null) {
+      if (hit >= 0) {
+        if (open) setActiveIndex(hit);
+        else { pendingIndexRef.current = hit; openMenu(); }
+      }
       return;
     }
     switch (e.key) {
