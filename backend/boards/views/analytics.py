@@ -950,7 +950,11 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
     ):
         stale_col_name = col_id_to_name.get(card.column_id)
         if stale_col_name:
-            dwells.append((stale_col_name, (period_end - period_cutoff).total_seconds() / 86400 if period_end != now else float(days)))
+            # A custom window (#3105) counts only the part of it that has elapsed; one wholly in the future, nothing.
+            span = float(days) if period_end == now and period_cutoff == now - datetime.timedelta(days=days) \
+                else (period_end - period_cutoff).total_seconds() / 86400
+            if span > 0:
+                dwells.append((stale_col_name, span))
 
     # ── Velocity ──────────────────────────────────────────────────────
     # Only cards whose last movement fell at or after period_cutoff, measured
@@ -2670,6 +2674,8 @@ class BoardAnalyticsMixin:
             flow = flow_metrics.load_recent_dwell(
                 board, flow_range, columns=columns, swimlane_id=swimlane_filter, label_id=label_filter,
                 parent_id=parent_filter, also_matching=extra, on_card_rows=heatmap_card,
+                # #3105: a custom window ends at midnight after to_date; current dwell is still as of now.
+                now=now,
             )
             flow = _with_block_filter(flow, filters)
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)

@@ -203,7 +203,8 @@ export default function AnalyticsOverview({
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
   useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters, overview.fetchedAt); }, [fetchedFilters, overview.fetchedAt, onFetchedFilters]);
-  useLayoutEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
+  // The heatmap too (perf-check): a Refresh mid-load would abort it while the server still holds its slot.
+  useLayoutEffect(() => { onLoadingChange?.(loading || heatmap.loading); }, [loading, heatmap.loading, onLoadingChange]);
 
   const cycle = results?.cycle.data;
   const throughput = results?.throughput.data;

@@ -15,7 +15,7 @@ const CUSTOM = -1;
 const DAY_MS = 86_400_000;
 const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 const dayLabel = (day: string) => formatDate(`${day}T00:00:00Z`);
-const INPUT = "text-sm px-2 py-1.5 rounded border border-line-strong bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const INPUT = "text-sm px-2 py-1 rounded border border-line-strong bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 
 /**
  * #3105: From and To fields for an explicit window, applied together so a half-typed range never
@@ -51,12 +51,12 @@ function CustomRange({ filters, onApply, onCancel }: {
           aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
       </label>
       <button type="button" onClick={apply}
-        className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+        className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg font-medium hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
         Apply
       </button>
       {!filters.fromDate && (
         <button type="button" onClick={onCancel}
-          className="text-sm px-2 py-1.5 rounded text-fg-tertiary hover:text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          className="text-sm px-2 py-1.5 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
           Cancel
         </button>
       )}
@@ -123,7 +123,8 @@ export default function AnalyticsFilterBar({
         options={rangeOptions}
         selected={custom || editingRange ? CUSTOM : filters.days === DEFAULT_DAYS ? null : filters.days}
         onChange={(value) => {
-          if (value === CUSTOM) { setEditingRange(true); return; }
+          // Re-picking the selected entry sends null: with a window shown, that keeps it (ux-review).
+          if (value === CUSTOM || (value === null && (custom || editingRange))) { setEditingRange(true); return; }
           setEditingRange(false);
           // A preset replaces an explicit window (#3105).
           onFiltersChange({ ...presetFilters, days: value ?? DEFAULT_DAYS });
@@ -132,13 +133,16 @@ export default function AnalyticsFilterBar({
       />
       {(custom || editingRange) && (
         <CustomRange
-          key={`${filters.fromDate ?? ""}~${filters.toDate ?? ""}`}
           filters={filters}
           onApply={(fromDate, toDate) => {
             setEditingRange(false);
             onFiltersChange({ ...filters, days: rangeDays(fromDate, toDate) as number, fromDate, toDate });
           }}
-          onCancel={() => setEditingRange(false)}
+          onCancel={() => {
+            setEditingRange(false);
+            // The group unmounts: focus goes back to the Date range trigger, not <body>.
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="group"][aria-label="Filters"] button')?.focus());
+          }}
         />
       )}
       {showSwimlane && (

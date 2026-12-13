@@ -105,3 +105,14 @@ class AnalyticsDateRangeTests(TestCase):
         lane = self._lane(resp)
         # In To Do since 20 days ago: the window's in-period To Do stay is at most the 5+ elapsed days.
         self.assertLessEqual(lane["avg_days_per_column"]["To Do"], 6.0)
+
+    def test_current_dwell_stays_as_of_now_for_a_past_window(self):
+        # perf-check: the flow service's now must be the request's, not the window end.
+        past = self._lane(self._get(from_date=self._date(30), to_date=self._date(25)))
+        rolling = self._lane(self._get(days=30))
+        self.assertAlmostEqual(past["age_avg_days_per_column"]["To Do"], rolling["age_avg_days_per_column"]["To Do"], places=1)
+        self.assertAlmostEqual(rolling["age_avg_days_per_column"]["To Do"], 20.0, places=0)
+
+    def test_a_window_wholly_in_the_future_counts_no_dwell(self):
+        lane = self._lane(self._get(from_date=self._date(-5), to_date=self._date(-10)))
+        self.assertFalse(any(lane["avg_days_per_column"].get(c) for c in ("To Do", "Doing")))

@@ -107,7 +107,7 @@ function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone
         type="button"
         onClick={() => { if (!loading) onRefresh(); }}
         aria-disabled={loading || undefined}
-        className="self-center px-3 py-1.5 text-sm rounded border border-line-strong bg-surface text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+        className="self-center px-3 py-1.5 text-sm rounded border border-line-strong bg-surface text-fg font-medium hover:bg-surface-hover transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
       >
         {loading ? "Refreshing…" : "Refresh"}
       </button>
