@@ -133,7 +133,8 @@ for (const theme of ['light', 'dark'] as const) {
 test('New group dialog on a phone: picker rows and footer stay inside 390px with 44px targets', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/groups')
-  await page.getByRole('button', { name: 'New group', exact: true }).click()
+  // On a phone the header button is gone; the drill-down's bottom bar ("+ New group") opens the dialog (#3035).
+  await page.getByRole('button', { name: '+ New group', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'New group' })
   await expect(dialog).toBeVisible()
   const box = await dialog.boundingBox()
