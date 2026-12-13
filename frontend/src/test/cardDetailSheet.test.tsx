@@ -855,10 +855,25 @@ describe('CardDetail sheet — click-catcher (#1914)', () => {
     const user = userEvent.setup()
     const props = defaultProps()
     render(<CardDetail {...props} />)
+    // #3073: a host dialog that re-anchors `position: fixed` (here a transform) keeps the menu on document.body,
+    // outside the dialog's DOM, which is the case the React-tree "inside" rule exists for.
+    dialog().style.transform = 'translateX(0px)'
     await user.click(screen.getAllByRole('combobox')[0])
     const option = await screen.findByRole('option', { name: 'Jane Doe' })
-    // The menu is portaled to document.body, outside the dialog's DOM.
     expect(dialog().contains(option)).toBe(false)
+    await user.click(option)
+    expect(props.onClose).not.toHaveBeenCalled()
+  })
+
+  it('keeps a dropdown portaled into the sheet (#3073) from closing it', async () => {
+    mountBoard()
+    const user = userEvent.setup()
+    const props = defaultProps()
+    render(<CardDetail {...props} />)
+    await user.click(screen.getAllByRole('combobox')[0])
+    const option = await screen.findByRole('option', { name: 'Jane Doe' })
+    // At rest the sheet has no transform, so the anchored menu joins its aria-modal host.
+    expect(dialog().contains(option)).toBe(true)
     await user.click(option)
     expect(props.onClose).not.toHaveBeenCalled()
   })
