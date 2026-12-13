@@ -374,3 +374,80 @@ class DescendantCustomCountTests(TestCase):
         self.assertEqual(
             sum(1 for c in sent.call_args_list if c.args[:2] == (team.pk, "group.updated")), 1,
         )
+
+
+class MoveAuthorityTests(_Tree, TestCase):
+    """The owner rule (2026-12-12) on all three routes, plus absent inputs and no-access callers."""
+
+    def setUp(self):
+        cache.clear()
+        self.build()
+        # Admin of Team (direct) and of the target Backend, but not of Team's
+        # current parent chain (Platform, Root): may not move Team.
+        self.team_admin = User.objects.create_user(username="teamadmin", password="pw")
+        GroupMembership.objects.create(group=self.team, user=self.team_admin, role=ADMIN)
+        GroupMembership.objects.create(group=self.backend, user=self.team_admin, role=ADMIN)
+
+    def _people(self, user, **params):
+        return _client(user).get(f"/api/v1/groups/{self.team.pk}/move-preview/people/", params)
+
+    def test_group_admin_without_parent_chain_admin_is_refused_everywhere(self):
+        preview = self.preview(self.backend.pk, user=self.team_admin)
+        people = self._people(self.team_admin, parent=self.backend.pk, change="lost")
+        move = self.move(self.backend.pk, user=self.team_admin)
+        for r in (preview, people, move):
+            self.assertIn(r.status_code, (400, 403), r.content)
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.parent_id, self.platform.pk)
+        self.assertFalse(GroupHistoryEntry.objects.exists())
+
+    def test_top_level_group_admin_may_preview_its_own_group(self):
+        top = Group.objects.create(name="Top", owner=self.team_admin)
+        GroupMembership.objects.create(group=top, user=self.team_admin, role=ADMIN)
+        r = _client(self.team_admin).get(f"/api/v1/groups/{top.pk}/move-preview/", {"parent": self.backend.pk})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_people_without_change_or_parent_is_400(self):
+        no_change = self._people(self.mover, parent=self.backend.pk)
+        no_parent = self._people(self.mover, change="lost")
+        self.assertEqual(no_change.status_code, 400, no_change.content)
+        self.assertEqual(no_parent.status_code, 400, no_parent.content)
+
+    def test_non_member_gets_404_and_anonymous_401_on_every_route(self):
+        routes = [
+            ("get", f"/api/v1/groups/{self.team.pk}/move-preview/", {"parent": self.backend.pk}),
+            ("get", f"/api/v1/groups/{self.team.pk}/move-preview/people/", {"parent": self.backend.pk, "change": "lost"}),
+            ("post", f"/api/v1/groups/{self.team.pk}/move/", {"parent": self.backend.pk}),
+        ]
+        for method, url, data in routes:
+            r = getattr(_client(self.outsider), method)(url, data, format="json") if method == "post" else _client(self.outsider).get(url, data)
+            self.assertEqual(r.status_code, 404, (url, r.content))
+            anon = getattr(APIClient(), method)(url, data)
+            self.assertIn(anon.status_code, (401, 403), (url, anon.content))
+
+
+class DescendantFramesQueryTests(TestCase):
+    """#3070 perf: the descendant group.updated payloads cost the same queries for 2 groups or 6."""
+
+    def _count_for(self, n):
+        from django.db import connection as conn
+        from django.test.utils import CaptureQueriesContext
+
+        from groups.broadcast import _descendant_group_frames
+
+        owner = User.objects.create_user(username=f"o{n}", password="pw")
+        root = Group.objects.create(name=f"R{n}", owner=owner)
+        mid = Group.objects.create(name=f"M{n}", owner=owner, parent=root)
+        ids = []
+        for i in range(n):
+            g = Group.objects.create(name=f"G{n}-{i}", owner=owner, parent=mid)
+            GroupMembership.objects.create(group=g, user=owner, role=MEMBER)
+            ids.append(g.pk)
+        with CaptureQueriesContext(conn) as ctx:
+            frames = _descendant_group_frames(ids)
+        self.assertEqual([gid for gid, _ in frames], ids)
+        self.assertTrue(all("custom_direct_count" in p for _, p in frames))
+        return len(ctx.captured_queries)
+
+    def test_query_count_is_constant_in_the_number_of_groups(self):
+        self.assertEqual(self._count_for(2), self._count_for(6))

@@ -26,7 +26,9 @@ from visiban.request_shape import (
 )
 from visiban.utils import get_client_ip
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle
+
+from visiban.cache_outage import FailOpenUserRateThrottle
 from rest_framework.views import APIView
 
 from visiban.invite_email import InviteEmailBadRequestSerializer, InviteEmailErrorSerializer
@@ -631,8 +633,12 @@ def _NO_GROUP_ROLE(group):
     return None, None
 
 
-class GroupMovePreviewThrottle(UserRateThrottle):
-    """Per-user limit shared by both move-preview reads (#3031): each walks a subtree."""
+class GroupMovePreviewThrottle(FailOpenUserRateThrottle):
+    """Per-user limit shared by both move-preview reads (#3031): each walks a subtree.
+
+    Fail-open like the default ``user`` scope, so a cache outage does not
+    turn these reads into errors.
+    """
 
     scope = "group_move_preview"
 

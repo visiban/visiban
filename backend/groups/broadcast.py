@@ -484,21 +484,34 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
 
 
 def _descendant_group_frames(group_ids):
-    """``[(group_id, group.updated payload)]`` for ``group_ids``, in one annotated read (#3070)."""
+    """``[(group_id, group.updated payload)]`` for ``group_ids``, in one annotated read (#3070).
+
+    Serialized as one list, loaded like the subgroups listing: the full parent
+    chain (the health walk and the access resolver read it), labels, the
+    member preview, and the list serializer's shared health map and single
+    ``managed_by`` provider call. Up to ``INHERITED_ROW_FANOUT_MAX`` groups,
+    so a per-group query here would cost hundreds on the request thread.
+    """
     if not group_ids:
         return []
     from django.db.models import BooleanField, Value
 
-    from .counts import annotate_group_counts
+    from .counts import annotate_group_counts, prefetch_member_preview
     from .models import Group
-    from .serializers import GroupSerializer, full_group_access
+    from .serializers import _PARENT_CHAIN_RELATED, GroupSerializer, full_group_access
 
-    groups = (
-        annotate_group_counts(Group.objects.select_related("owner", "parent"))
-        .annotate(_is_starred=Value(False, output_field=BooleanField()))
-        .filter(pk__in=group_ids)
-        .order_by("pk")
+    groups = list(
+        prefetch_member_preview(
+            annotate_group_counts(
+                Group.objects.select_related("owner", "health_status_changed_by", *_PARENT_CHAIN_RELATED)
+                .prefetch_related("labels")
+            )
+            .annotate(_is_starred=Value(False, output_field=BooleanField()))
+            .filter(pk__in=group_ids)
+            .order_by("pk")
+        )
     )
     # Full detail: each payload goes to that group's own channel, whose
     # subscribers are its members; there is no request viewer here.
-    return [(g.pk, GroupSerializer(g, context={"group_access": full_group_access}).data) for g in groups]
+    data = GroupSerializer(groups, many=True, context={"group_access": full_group_access}).data
+    return [(g.pk, payload) for g, payload in zip(groups, data)]
