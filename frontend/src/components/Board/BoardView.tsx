@@ -5190,8 +5190,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 </button>
                 </Tooltip>
               )}
-              {/* No page header (a BoardView rendered alone): the board-wide controls end the row. */}
-              {!actionsInHeader && tierOneRight}
+              {/* A portal into the board header on a board page (#3122); with no page header (a BoardView rendered
+                  alone) the board-wide controls end the row. */}
+              {tierOneRight}
               <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="basis-full empty:hidden" />
             </div>
           </>

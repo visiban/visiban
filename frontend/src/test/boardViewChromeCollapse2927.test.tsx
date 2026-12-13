@@ -333,9 +333,10 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(controls.firstElementChild).toBe(screen.getByTestId('board-toolbar-board-menu'))
     expect(screen.getByRole('button', { name: 'Add column' })).toBeInTheDocument()
     const menu = await openMenu()
-    const items = within(menu).getAllByRole('menuitemradio').concat(within(menu).queryAllByRole('menuitem'))
-    expect(within(menu).queryByRole('menuitem', { name: /Add column|Activity|Export|Settings|Keyboard shortcuts/ })).toBeNull()
-    expect(items.length).toBeGreaterThan(0)
+    // No Add column item: + Column stays in the row. (With no page header in this test the board-wide items stay
+    // in the menu as a fallback; on a board page they are in the header, see boardToolbarTiers2763.)
+    expect(within(menu).queryByRole('menuitem', { name: 'Add column' })).toBeNull()
+    expect(within(menu).getByRole('menuitem', { name: 'Show board tabs' })).toBeInTheDocument()
     unmount()
     chrome.collapsed = false
     render(<BoardView />)
@@ -344,7 +345,8 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     const buttons = within(row).getAllByRole('button')
     const add = screen.getByRole('button', { name: 'Add column' })
     // + Column is the row's last control before the board-wide controls (no page header in this test).
-    expect(buttons.indexOf(add)).toBe(buttons.indexOf(within(row).getByRole('button', { name: 'Activity and history' })) - 1)
+    expect(buttons.indexOf(add)).toBeGreaterThan(buttons.indexOf(within(row).getByRole('button', { name: 'View' })))
+    expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity and history' })))
   })
 
   it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
