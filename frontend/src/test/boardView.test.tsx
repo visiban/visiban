@@ -173,9 +173,9 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
-      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''}>
+      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
@@ -194,7 +194,7 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
 }))
 vi.mock('../components/Card/CardItem', () => ({
   // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- test stub: a bare clickable div standing in for the real card, never rendered to users
-  default: ({ card, compact, overlay, inDoneColumn, onClick }: { card: { title: string }; compact?: boolean; overlay?: boolean; inDoneColumn?: boolean; onClick?: (opts?: { peek?: boolean }) => void }) => <div onClick={(e) => onClick?.(e.shiftKey ? { peek: true } : undefined)} data-compact={String(compact ?? false)} data-overlay={String(!!overlay)} data-in-done-column={String(inDoneColumn ?? false)}>{card.title}</div>,
+  default: ({ card, compact, overlay, inDoneColumn, onClick, onCardUpdated }: { onCardUpdated?: unknown; card: { title: string }; compact?: boolean; overlay?: boolean; inDoneColumn?: boolean; onClick?: (opts?: { peek?: boolean }) => void }) => <div onClick={(e) => onClick?.(e.shiftKey ? { peek: true } : undefined)} data-compact={String(compact ?? false)} data-overlay={String(!!overlay)} data-in-done-column={String(inDoneColumn ?? false)} data-quick-edit={String(!!onCardUpdated)}>{card.title}</div>,
 }))
 // #2278: the sub-column Move tests hand BoardView's props to the REAL CardDetail.
 const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/cards's factory reads it during import
@@ -1484,6 +1484,50 @@ describe('BoardView', () => {
       act(() => { onChange({ ...base, blockedOnly: false }) })
       const off = (mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams('f_blocked=1'))
       expect(off.get('f_blocked')).toBeNull()
+    })
+
+    // #3083 — the Sub-column and Track state filters travel in the URL.
+    it('reads f_sub and f_tracks, writes them back, and removes them when cleared', () => {
+      mockSearchParams = new URLSearchParams('f_sub=31,x,32&f_tracks=open,bogus')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      const base = capturedFilterBarProps.filters as Record<string, unknown>
+      expect(base.trackStates).toEqual(['open'])
+      const onChange = (capturedFilterBarProps as { onChange?: (f: unknown) => void }).onChange!
+      const resolve = (from: string) => (mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams(from))
+      act(() => { onChange({ ...base, subColumnIds: [31, 32], trackStates: ['done', 'open'] }) })
+      expect(resolve('').get('f_sub')).toBe('31,32')
+      expect(resolve('').get('f_tracks')).toBe('done,open')
+      act(() => { onChange({ ...base, subColumnIds: undefined, trackStates: undefined }) })
+      const cleared = resolve('f_sub=31&f_tracks=open')
+      expect(cleared.has('f_sub')).toBe(false)
+      expect(cleared.has('f_tracks')).toBe(false)
+    })
+
+    it.each([
+      ['a reload of the stored stage filters keeps the whole stored set', 'f_sub=31', 'only'],
+      ['a link naming other sub-columns replaces the stored set', 'f_sub=32', undefined],
+    ])('%s (#3083)', (_name, query, planned) => {
+      // Stored under the board's own key, as usePersistedFilters reads it.
+      localStorage.setItem('board:1:filters', JSON.stringify({ search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, subColumnIds: [31], plannedFilter: 'only' }))
+      mockSearchParams = new URLSearchParams(query)
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect((capturedFilterBarProps.filters as { plannedFilter?: string }).plannedFilter).toBe(planned)
+    })
+
+    it('a link without f_join means And, even over a stored Match any (#3083)', () => {
+      localStorage.setItem('board:1:filters', JSON.stringify({ search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, subColumnIds: [31], cardJoin: 'or' }))
+      mockSearchParams = new URLSearchParams('f_sub=31')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect((capturedFilterBarProps.filters as { cardJoin?: string }).cardJoin).not.toBe('or')
     })
 
     // #2209 — the Children tab's "Open on <board>" link lands with f_parent set.
@@ -5977,6 +6021,94 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent(WARNING)
   })
 
+  describe('Move back on the leave warning (#3084)', () => {
+    // The mock move does not change the board, so the test applies it and re-renders, as useBoard would.
+    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true }), apply = true, swimlane = 20) => {
+      const build = (column: number, gates: number) => defaultContext({
+        board: makeBoard({ columns, cards: [{ ...reviewCard(1, gates), column, swimlane: column === 12 ? swimlane : 20 }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11, 1)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      await drop('cell:12:20')
+      if (apply) {
+        mockBoardContextValue = build(12, 0)
+        view.rerender(ui())
+      }
+      await screen.findByTestId('gates-open-warning')
+      return { moveSpy, button: screen.getByRole('button', { name: 'Move back' }) }
+    }
+
+    it('restores the column, lane, position and sub-column, and says so', async () => {
+      const { moveSpy, button } = await leave()
+      await userEvent.click(button)
+      await waitFor(() => expect(moveSpy).toHaveBeenLastCalledWith(1, 11, 20, 1, 1))
+      expect(moveSpy).toHaveBeenCalledTimes(2)
+      expect((await screen.findAllByText('Moved back to Review: Ready.')).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('button', { name: 'Move back' })).not.toBeInTheDocument()
+    })
+
+    it('does not move a card that has changed since', async () => {
+      const { moveSpy, button } = await leave(undefined, false)
+      await userEvent.click(button)
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not move a card that changed lane in the destination column', async () => {
+      const { moveSpy, button } = await leave(undefined, true, 21)
+      await userEvent.click(button)
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not move a card that changed only its sub-column in a gated destination', async () => {
+      const gated = columns.map((c) => (c.id === 12 ? { ...c, sub_columns: subs } : c)) as BoardFull['columns']
+      const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+      const build = (column: number, gates: number) => defaultContext({
+        board: makeBoard({ columns: gated, cards: [{ ...reviewCard(1, gates), column }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11, 1)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      await drop('cell:12:20:0')
+      mockBoardContextValue = build(12, 1) // same column and lane
+      view.rerender(ui())
+      await screen.findByTestId('gates-open-warning')
+      await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('moves back after a card menu Move to…', async () => {
+      vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 } } as never)
+      const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+      const build = (column: number) => defaultContext({
+        board: makeBoard({ columns, cards: [{ ...reviewCard(1, 0), column }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      fireEvent.click(screen.getByTestId('open-menu-1'))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Done' }))
+      await screen.findByTestId('gates-open-warning')
+      mockBoardContextValue = build(12)
+      view.rerender(ui())
+      await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
+      await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 1, 0))
+      expect((await screen.findAllByText('Moved back to Review: Doing.')).length).toBeGreaterThan(0)
+    })
+
+    it('drops the warning when the move back is refused, leaving the refusal to say why', async () => {
+      const spy = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValue({ ok: false, error: new Error('x') })
+      const { button } = await leave(spy)
+      await userEvent.click(button)
+      await waitFor(() => expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument())
+      expect(screen.queryByText(/^Moved back/)).not.toBeInTheDocument()
+    })
+  })
+
   it('drag: a sub-column drop on the same stage does not warn', async () => {
     const moveSpy = setupBoard()
     await drop('cell:11:20:1')
@@ -6229,5 +6361,44 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       act(() => { capturedOnDragEnd!(endOnCell) })
       await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 22, 20], [20, 21, 22], { reason: 'manual' }))
     })
+  })
+})
+
+describe("BoardView passes the card ownership rule down to quick edit (#3089)", () => {
+  const colleague = { ...fakeUser, id: 99 }
+  const moderator = () => makeBoard({ current_user_role: 'member', owner: fakeUser, members: [{ id: 2, user: colleague, role: 'member', is_moderator: true, joined_at: '' }] })
+  const plain = () => makeBoard({ current_user_role: 'member', owner: fakeUser, members: [{ id: 2, user: colleague, role: 'member', is_moderator: false, joined_at: '' }] })
+  const theirCard = {
+    id: 1, column: 10, swimlane: 20, title: 'Their card', position: 0, priority: 'medium', assignee: null, labels: [], custom_field_values: [], weight: 1,
+    created_by: { id: 1 }, version: 1, is_stale: false, archived_at: null,
+  } as never
+
+  it.each([
+    ['a moderator', moderator, 'true'],
+    ['an admin', () => makeBoard({ current_user_role: 'admin' }), 'true'],
+    ['a plain member', plain, 'false'],
+  ])('tells the swimlane rows what %s may change', (_who, board, expected) => {
+    mockBoardContextValue = defaultContext({ board: board() })
+    render(<BoardView currentUser={colleague} />)
+    expect(screen.getByTestId('swim-20')).toHaveAttribute('data-can-modify-others', expected)
+  })
+
+  it.each([
+    ['a moderator', moderator, 'true'],
+    ['a plain member', plain, 'false'],
+  ])("on a phone, gives %s quick edit on a colleague's card accordingly", async (_who, board, expected) => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    })
+    try {
+      mockBoardContextValue = defaultContext({ board: { ...board(), cards: [theirCard] } })
+      render(<BoardView currentUser={colleague} />)
+      await act(async () => {})
+      expect(screen.getByText('Their card')).toHaveAttribute('data-quick-edit', expected)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
   })
 })

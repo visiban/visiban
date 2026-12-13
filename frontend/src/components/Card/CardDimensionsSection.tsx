@@ -35,7 +35,7 @@ interface Props {
   refreshSignal?: number;
 }
 
-const FIELD = "w-full rounded border border-line-strong bg-surface px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 disabled:opacity-60";
+const FIELD = "w-full rounded border border-line-strong bg-surface px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 disabled:opacity-60 read-only:opacity-60";
 
 /** A plan field another person changed while this sheet was open. */
 type RemoteField = "owner" | "next" | "date";
@@ -112,6 +112,8 @@ function DimensionBlockView({
   const [dateDraft, setDateDraft] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<SaveError | null>(null);
+  // #3089: the server refused this person (403). Permanent, so no Retry and no reconnect retry; drafts stay on screen.
+  const [forbidden, setForbidden] = useState(false);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
@@ -191,6 +193,7 @@ function DimensionBlockView({
   const lastSaved = useRef<Partial<Record<SaveError["kind"], { value: string | number | null; at: number }>>>({});
 
   const send = async (next: { owner_id: number | null; next_action: string; target_date: string | null }, onOk: () => void, fail: SaveError) => {
+    if (forbidden) return;
     const entry = { plan: next, kind: fail.kind };
     inFlight.current.add(entry);
     const sentAt = ++saveClock.current;
@@ -205,7 +208,14 @@ function DimensionBlockView({
       setError((e) => (e?.kind !== fail.kind ? e : (e.sentAt ?? 0) > sentAt ? { ...e, base: sent } : null));
       onOk();
       onCardUpdated(updated);
-    } catch {
+    } catch (err) {
+      // A 403 with a `code` is another fence (the shared demo), not this card's ownership rule.
+      const res = (err as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+      if (res?.status === 403 && !res.data?.code) {
+        setForbidden(true);
+        setError(null);
+        return;
+      }
       const own = lastSaved.current[fail.kind];
       setError({ ...fail, sentAt, base: own && own.at > sentAt ? own.value : fail.base });
     } finally {
@@ -489,6 +499,7 @@ function DimensionBlockView({
                     ref={ownerRef}
                     className={FIELD}
                     value={ownerId === null ? "" : String(ownerId)}
+                    disabled={forbidden}
                     onChange={(e) => saveOwner(e.target.value === "" ? null : Number(e.target.value))}
                   >
                     <option value="">Unassigned</option>
@@ -496,7 +507,7 @@ function DimensionBlockView({
                   </select>
                 </label>
                 {!ownerConflict && remoteNote("owner")}
-                {ownerConflict && (
+                {ownerConflict && !forbidden && (
                   <ConflictNotice
                     testId={`dimension-conflict-owner-${def.id}`}
                     who={changerName ?? "Someone"}
@@ -516,6 +527,7 @@ function DimensionBlockView({
                     type="date"
                     className={FIELD}
                     value={targetDate}
+                    readOnly={forbidden}
                     onChange={(e) => {
                       if (dateDraft === null) setDateBase(serverDate);
                       setDateDraft(e.target.value);
@@ -524,7 +536,7 @@ function DimensionBlockView({
                   />
                 </label>
                 {remoteNote("date")}
-                {dateConflict && (
+                {dateConflict && !forbidden && (
                   <ConflictNotice
                     testId={`dimension-conflict-date-${def.id}`}
                     who={changerName ?? "Someone"}
@@ -545,6 +557,7 @@ function DimensionBlockView({
                   maxLength={NEXT_ACTION_MAX}
                   className={FIELD}
                   value={nextAction}
+                  readOnly={forbidden}
                   aria-describedby={counter ? countId : undefined}
                   onChange={(e) => {
                     if (nextDraft === null) setNextBase(serverNext);
@@ -554,7 +567,7 @@ function DimensionBlockView({
                   onBlur={(e) => { if (!conflict) saveText(e.target.value); }}
                 />
                 {remoteNote("next")}
-                {conflict && (
+                {conflict && !forbidden && (
                   <ConflictNotice
                     testId={`dimension-conflict-${def.id}`}
                     who={changerName ?? "Someone"}
@@ -574,6 +587,7 @@ function DimensionBlockView({
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
+              {forbidden && <p role="alert" className="text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
               {error && !errorSuperseded && (
                 <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
                   <span>{error.message}</span>

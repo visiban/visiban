@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { cardMovedActivity, leaveWarningForMove, notifyLeaveWarning } from '../utils/stages'
+import type { ToastInput } from '../utils/toastQueue'
 import { moveChoices, moveCardsToColumn, parseMoveChoice } from '../utils/cardActions'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { Card, Column, Swimlane } from '../types'
@@ -34,6 +35,24 @@ describe('leave warning (#1102): one helper for every Move surface', () => {
     notify.mockClear()
     notifyLeaveWarning(notify, [card(1, 2, 1)], [plain, stage, done], 3)
     expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('offers Move back only for a one-card move that left early, with a handler (#3084)', () => {
+    const notify = vi.fn((_t: ToastInput) => 1)
+    const moveBack = vi.fn().mockResolvedValue(undefined)
+    const early = card(1, 2, 0)
+    notifyLeaveWarning(notify, [early], [plain, stage, done], 3, moveBack)
+    const toast = notify.mock.calls[0][0]
+    expect(toast.action).toMatchObject({ label: 'Move back', undo: true })
+    expect(toast).not.toHaveProperty('durationMs')
+    void toast.action!.onAction()
+    expect(moveBack).toHaveBeenCalledWith(early, 3)
+    notifyLeaveWarning(notify, [card(1, 2, 0), card(2, 2, 2)], [plain, stage, done], 3, moveBack)
+    notifyLeaveWarning(notify, [early], [plain, stage, done], 3)
+    for (const call of notify.mock.calls.slice(1)) {
+      expect(call[0].action).toBeUndefined()
+      expect(call[0].durationMs).toBe(6000)
+    }
   })
 })
 

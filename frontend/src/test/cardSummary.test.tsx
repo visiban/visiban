@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, act, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { isCardSheetKey } from '../utils/keyboard'
@@ -780,6 +780,7 @@ describe('CardSummary — card section switches (#2891)', () => {
 describe('CardSummary — editable pinned fields', () => {
   const editBoard = {
     ...board,
+    current_user_role: 'admin',
     custom_field_definitions: [
       { id: 11, name: 'Stage', field_type: 'dropdown', choices: ['A', 'B'], position: 0, show_on_card: true },
       { id: 12, name: 'Signed', field_type: 'checkbox', choices: [], position: 1, show_on_card: true },
@@ -831,6 +832,7 @@ describe('CardSummary — editable pinned fields', () => {
 describe('CardSummary — popover editor for every field type (#2921)', () => {
   const fieldBoard = {
     ...board,
+    current_user_role: 'admin',
     custom_field_definitions: [
       { id: 21, name: 'Notes', field_type: 'text', choices: [], position: 0, show_on_card: true },
       { id: 22, name: 'Points', field_type: 'number', choices: [], position: 1, show_on_card: true },
@@ -995,5 +997,33 @@ describe('CardSummary — focus and names (#2892)', () => {
     unmount()
     expect(document.activeElement).toBe(input)
     input.remove()
+  })
+})
+
+// #3089: a member's peek on a colleague's card offers no field edit and no "Fill in".
+describe("CardSummary — a colleague's card", () => {
+  const owned = { ...card, created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' } } as unknown as Card
+  const memberBoard = {
+    ...board,
+    current_user_role: 'member',
+    custom_field_definitions: [{ id: 11, name: 'Stage', field_type: 'dropdown', choices: ['A'], position: 0, show_on_card: true }],
+  } as unknown as BoardFull
+
+  it('shows pinned values as text for a colleague, and as buttons for the creator', () => {
+    setup({ board: memberBoard, card: owned, currentUserId: 99 })
+    expect(screen.queryByTestId('summary-edit-11')).toBeNull()
+    cleanup()
+    setup({ board: memberBoard, card: owned, currentUserId: 1 })
+    expect(screen.getByTestId('summary-edit-11')).toBeInTheDocument()
+  })
+
+  it('offers no "Fill in" on an entry refusal', async () => {
+    const error = { response: { status: 409, data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Proposal', mode: 'block', unmet: [], also: [] } } }
+    setup({ board: memberBoard, card: owned, currentUserId: 99, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error }) })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Column'), '1')
+    await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Fill in' })).toBeNull()
   })
 })

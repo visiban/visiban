@@ -17,7 +17,7 @@ import type { ThresholdLevel } from "./customFieldValue";
 import type { ThresholdDirection } from "../types";
 import { formatDueDate } from "./date";
 import { activeDueDate } from "./plannedFields";
-import { isPinnedValueField } from "./stages";
+import { cardSubColumnIndex, isGatedStage, isPinnedValueField, stageSubColumns } from "./stages";
 import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
 import { todayInTimezone } from "./date";
 import { resolveCardSections } from "../components/Board/cardSections";
@@ -85,13 +85,20 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   const swimlane = board.swimlanes.find((s) => s.id === card.swimlane);
   if (column) {
     const withLane = board.swimlanes.length > 1 && !!swimlane;
+    // #3082: a split stage names the sub-column the card is in.
+    const sub = isGatedStage(column) ? stageSubColumns(column)[cardSubColumnIndex(card, column)] : undefined;
+    const stage = sub ? `${column.name} · ${sub.name}` : column.name;
+    const text = withLane ? `${stage} · ${swimlane.name}` : stage;
+    const what = withLane
+      ? sub ? "column, sub-column and swimlane" : "column and swimlane"
+      : sub ? "column and sub-column" : "column";
     facts.push({
       key: "column",
       target: "move",
       glyph: "▸",
-      text: withLane ? `${column.name} · ${swimlane.name}` : column.name,
-      label: `${withLane ? `${column.name} · ${swimlane.name}, column and swimlane` : `${column.name}, column`}. Go to Move`,
-      staticLabel: withLane ? `${column.name} · ${swimlane.name}, column and swimlane` : `${column.name}, column`,
+      text,
+      label: `${text}, ${what}. Go to Move`,
+      staticLabel: `${text}, ${what}`,
     });
   }
 

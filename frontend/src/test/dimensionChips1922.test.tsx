@@ -108,8 +108,27 @@ describe("CardItem attention count honors the lane rule (#2617)", () => {
     render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} />);
     expect(screen.getByTestId("card-dimension-attention")).toHaveTextContent("1 needs attention");
   });
+  it("draws a pinned chip as not applicable on the card face when the lane says so (#3092)", () => {
+    const c = full({ 1: "Pending" }, []);
+    const { container } = render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} laneNotApplicableIds={[1]} />);
+    expect(container.querySelector("li[data-dimension-state]")).toHaveAttribute("data-dimension-state", "not_applicable");
+  });
   it("dimensionsNeedingAttention skips lane-N/A ids", () => {
     const c = card({ 1: "Pending" }, [plan(1, "2000-01-01")]);
     expect(dimensionsNeedingAttention(c, [def(1, "Security")], "2026-11-28", [1])).toEqual([]);
+  });
+});
+
+describe("pinned chips and the lane's not-applicable mark (#3092)", () => {
+  const defs = [def(1, "Security"), def(2, "Budget")];
+
+  it("marks a lane-not-applicable chip over the card's own value", () => {
+    const states = pinnedDimensionStates(card({ 1: "Pending", 2: "Approved" }), defs, [], [1]);
+    expect(states.map((s) => [s.name, s.state, s.fromLane])).toEqual([["Security", "not_applicable", true], ["Budget", "done", false]]);
+  });
+
+  it("shows the card's own value when no lane ids are given", () => {
+    const states = pinnedDimensionStates(card({ 1: "Pending" }), defs);
+    expect(states.map((s) => [s.state, s.fromLane])).toEqual([["open", false], ["open", false]]);
   });
 });

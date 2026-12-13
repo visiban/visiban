@@ -100,7 +100,7 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 
 **Unset pinned fields:** a pinned field with no value can show as a dashed "ghost" chip (the field name and a dash):
 
-- **Checkbox and dropdown** fields show the ghost at every [card density](cards.md#card-density) when you can edit the board. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
+- **Checkbox and dropdown** fields show the ghost at every [card density](cards.md#card-density) when you can edit the card. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
 - **Other types** (text, number, date, URL, multi-select) show the ghost only at **Dense** density. At **Comfortable** and **Standard** they stay hidden until they have a value, because they are set from the card detail, not the card face.
 
 *Changed in 1.3:* an unset checkbox or dropdown keeps its ghost chip at Comfortable and Standard density.
@@ -108,6 +108,8 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 ### Quick edit from the card face
 
 Checkbox and dropdown chips are editable without opening the card. Click a checkbox chip to toggle it; click a dropdown chip to pick a value from a popover. A dotted underline under the value marks it editable, always visible rather than only on hover.
+
+Members can change values only on cards they created; admins, the board owner and moderators can change them on any card.
 
 Edit text, number, date, URL, and multi-select fields in the card detail panel. Clicking a URL chip's hostname opens the link in a new tab without opening the card.
 

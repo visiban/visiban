@@ -312,6 +312,8 @@ A multi-field form that some roles may view but not change (the admin Email sett
 
 This is a deliberate exception to "omit controls, never disabled" (Withheld row actions, and the card-detail sub-section rule) and to the plain read-only text line used for single-value settings. Those rules cover a control that does nothing for the viewer. Here the stored values are the content the viewer came for, and bare text lines would drop the labels and layout they rely on. Do not use this pattern for a navigation link or a single action; omit those.
 
+**Card content the viewer may not edit (#3089):** show the value dimmed or as plain text, with no pointer or hover affordance (the selected pill or chip stays at full strength). One note names who can edit, and the controls point to it with `aria-describedby`.
+
 ## One-time token reveal
 
 When a token or secret is shown exactly once after creation (e.g. invite links, PATs), use an inline expanded state on the newly created row — never a modal or toast:

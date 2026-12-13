@@ -207,7 +207,8 @@ describe('BoardPage Row 1 health status (#1133)', () => {
     const trigger = screen.getByRole('button', { name: /^Health status/ })
     expect(trigger).not.toHaveAttribute('title')
     await userEvent.setup().hover(trigger)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Health status: At risk, inherited from Platform')
+    // #3113: the word is visible at this width, so hover shows the full sentence.
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Health status: At risk (inherited from Platform). Click for history.')
     expect(trigger).toHaveAccessibleDescription(/Health status: At risk \(inherited from Platform\)\. Click for history\./)
   })
 

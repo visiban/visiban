@@ -183,6 +183,16 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
 
 See [Field Enforcement](../architecture/field-enforcement.md).
 
+<a id="letting-a-cards-assignee-move-it-anyway-since-13"></a>
+
+### Letting a card's assignee move it anyway
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+By default only board admins can use **Move anyway** past a WIP or weight limit in Block mode. A board admin can turn on **Let a card's assignee move it anyway** (Board settings › Rules & limits › WIP & weight limits). The card's assignee can then move it past a Block limit too, with a reason, unless they assigned the card to themselves. Hard limits still stop everyone.
+
+Every override is recorded in the card's history with who did it, on what basis (admin or assignee) and the reason. The reason is visible to everyone on the board. Turning the switch on or off, and changing any WIP or weight enforcement setting, is recorded too.
+
 ### At-limit WIP indicator
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
@@ -438,7 +448,6 @@ Each link opens that topic's section on its own page.
 
 - <a id="sub-columns-and-tracks-13"></a>[Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks)
 - <a id="filtering-by-sub-column-and-track-state"></a>[Filtering by sub-column and track state](sub-columns.md#filtering-by-sub-column-and-track-state)
-- <a id="letting-a-cards-assignee-move-it-anyway-since-13"></a>[Letting a card's assignee move it anyway](sub-columns.md#letting-a-cards-assignee-move-it-anyway)
 - <a id="sub-columns-and-tracks"></a>[Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks)
 - <a id="stage-settings"></a>[Stage settings](sub-columns.md#stage-settings)
 

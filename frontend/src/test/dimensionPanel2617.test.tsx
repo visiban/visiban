@@ -377,3 +377,36 @@ describe("hover peek Dimensions row (#2617)", () => {
     expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("not applicable");
   });
 });
+
+describe("a refused plan save (#3089)", () => {
+  const refusal = (data: Record<string, string>) => ({ response: { status: 403, data } });
+  const typeAndLeave = () => {
+    const box = screen.getAllByLabelText("Next action")[0] as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Draft text" } });
+    fireEvent.blur(box);
+    return box;
+  };
+
+  it("says it is not allowed, keeps the text, and never retries", async () => {
+    fetchCard.mockReset();
+    putPlan.mockRejectedValueOnce(refusal({ detail: "You can only edit cards you created." }));
+    renderSection(makeCard({}, [plan(1, { owner: user(1, "Marcus Hale") })]));
+    const box = typeAndLeave();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only the card's creator or an admin can edit this.");
+    expect(box.value).toBe("Draft text");
+    expect(box.readOnly).toBe(true);
+    expect(screen.getAllByLabelText("Owner")[0]).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    fireEvent(window, new Event("online"));
+    fireEvent.blur(box);
+    expect(putPlan).toHaveBeenCalledTimes(1);
+    expect(fetchCard).not.toHaveBeenCalled();
+  });
+
+  it("keeps Retry for a 403 from another fence, which carries a code", async () => {
+    putPlan.mockRejectedValueOnce(refusal({ code: "demo_read_only", detail: "Demo" }));
+    renderSection(makeCard({}));
+    typeAndLeave();
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});

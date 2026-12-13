@@ -26,6 +26,7 @@ import BoardView from "./components/Board/BoardView";
 import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
 import type { EntryFillTarget } from "./components/Board/entryResolve";
 import EntryWarnToast from "./components/Board/EntryWarnToast";
+import { canEditCardContent, canModifyOthersContentInDemo } from "./utils/cardContentAccess";
 import EntryResolveDialog from "./components/Board/EntryResolveDialog";
 import { updateCard as apiUpdateCard } from "./api/cards";
 import type { EntryUnmetItem } from "./types";
@@ -348,6 +349,11 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   useEffect(() => { if (!moveError) setValuesSaved(false); }, [moveError]);
   // Viewers and collaborators cannot edit a card's fields, so they get no Fill in action.
   const canFillIn = board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
+  // #3089: a member who did not create the card may move it but not fill it in.
+  const demoMode = useInstanceFlags().demo_mode;
+  const canFillCard = (cardId: number) => canFillIn && !!board && canEditCardContent(
+    board.cards.find((c) => c.id === cardId), user.id, canModifyOthersContentInDemo(board, user.id, demoMode),
+  );
   const resolveCard = entryResolve ? board?.cards.find((c) => c.id === entryResolve.cardId) : undefined;
   // "Fill in" in the card sheet's Move popover and the peek's Move form (#2571) opens the same dialog, for
   // the refused target column. The retry sends the surface's own `target`, not the toast's pending move.
@@ -374,7 +380,6 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // the fallback toast was the visitor's only explanation. Refuse up front
   // like the other card/board controls in frontend/CLAUDE.md § Hosted demo
   // surfaces, rather than letting the click round-trip to a 403.
-  const demoMode = useInstanceFlags().demo_mode;
 
   const [renaming, setRenaming] = useState(false);
   // After a rename closes (saved or canceled) focus goes back to the Rename button.
@@ -566,7 +571,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             fields={board?.custom_field_definitions}
             valuesSaved={valuesSaved}
             held={entryResolve !== null}
-            onFillIn={canFillIn && retryMoveCard && moveError.code === "entry_requirements_unmet" && pendingMoveCardId != null
+            onFillIn={retryMoveCard && moveError.code === "entry_requirements_unmet" && pendingMoveCardId != null && canFillCard(pendingMoveCardId)
               ? () => setEntryResolve({ mode: "move", cardId: pendingMoveCardId, columnName: moveError.column_name, unmet: moveError.unmet })
               : undefined}
           />
@@ -577,6 +582,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             warning={entryWarning}
             onDismiss={clearEntryWarning}
             fields={board?.custom_field_definitions}
+            canFill={canFillCard(entryWarning.cardId)}
             onFillIn={canFillIn ? (w) => setEntryResolve({ mode: "warn", cardId: w.cardId, columnName: w.columnName, unmet: w.unmet }) : undefined}
           />
         )}

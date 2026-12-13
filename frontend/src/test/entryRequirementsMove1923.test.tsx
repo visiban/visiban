@@ -131,7 +131,7 @@ describe('EntryWarnToast', () => {
     const opened = vi.fn()
     const listener = (ev: Event) => opened((ev as CustomEvent).detail)
     window.addEventListener('visiban:open-card', listener)
-    render(wrap(<EntryWarnToast warning={{ cardId: 9, columnName: 'Negotiation', unmet: [amount], seq: 1 }} onDismiss={onDismiss} />))
+    render(wrap(<EntryWarnToast canFill warning={{ cardId: 9, columnName: 'Negotiation', unmet: [amount], seq: 1 }} onDismiss={onDismiss} />))
     const t = within(await screen.findByTestId('entry-warn-toast'))
     expect(t.getByText('Moved to Negotiation · 1 entry requirement not met')).toBeInTheDocument()
     expect(t.getByText(/Needs: Amount more than 50,000\./)).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('EntryWarnToast', () => {
   })
 
   it('words a two-requirement miss in the plural', async () => {
-    render(wrap(<EntryWarnToast warning={{ cardId: 9, columnName: '', unmet: [amount, meddic], seq: 1 }} onDismiss={vi.fn()} />))
+    render(wrap(<EntryWarnToast canFill warning={{ cardId: 9, columnName: '', unmet: [amount, meddic], seq: 1 }} onDismiss={vi.fn()} />))
     expect(await screen.findByText('Moved · 2 entry requirements not met')).toBeInTheDocument()
   })
 })

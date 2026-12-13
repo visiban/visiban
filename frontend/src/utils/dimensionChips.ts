@@ -20,18 +20,22 @@ export function dimensionState(card: Pick<Card, "custom_field_values">, def: Cus
   return resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
 }
 
-/** Pinned dimensions in field order, minus those already drawn as track chips. */
+/** Pinned dimensions in field order, minus those already drawn as track chips. The lane's not-applicable mark wins over the card's own value (#3092). */
 export function pinnedDimensionStates(
   card: Pick<Card, "custom_field_values">,
   definitions: CustomFieldDefinition[],
   trackStates: Pick<CardTrackState, "id">[] = [],
+  laneNotApplicableIds: readonly number[] = [],
 ): CardTrackState[] {
   const shown = new Set(trackStates.map((t) => t.id));
   return definitions
     .filter((d) => isDimensionField(d) && d.show_on_card && !shown.has(d.id))
     .sort((a, b) => a.position - b.position)
     .slice(0, DIMENSION_PIN_CAP)
-    .map((d) => ({ id: d.id, name: d.name, state: dimensionState(card, d), fromLane: false }));
+    .map((d) => {
+      const fromLane = laneNotApplicableIds.includes(d.id);
+      return { id: d.id, name: d.name, state: fromLane ? "not_applicable" as const : dimensionState(card, d), fromLane };
+    });
 }
 
 /** Names of open dimensions past their plan's target date, in field order. A lane-N/A track never counts (#2617: the lane rule wins). */
