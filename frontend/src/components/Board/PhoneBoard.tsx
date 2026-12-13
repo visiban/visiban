@@ -376,7 +376,7 @@ export default function PhoneBoard({
       setDraft("");
       setAddingLane(null);
       // A new card starts in the first sub-column: show it (#3086).
-      if (subs.length > 0) setPicked({ columnId: column.id, index: 0 });
+      if (subs.length > 0) setPicked((p) => (p?.columnId === column.id ? { columnId: column.id, index: 0 } : p));
     } catch (err) {
       // Same wording as the grid cell: a WIP or weight 409 names the column and the numbers.
       setAddError(limitBlockedMessage(err, customFieldDefinitions) ?? "Failed to add card.");

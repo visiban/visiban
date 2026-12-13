@@ -1517,6 +1517,16 @@ describe('BoardView', () => {
       expect((capturedFilterBarProps.filters as { plannedFilter?: string }).plannedFilter).toBe(planned)
     })
 
+    it('a link without f_join means And, even over a stored Match any (#3083)', () => {
+      localStorage.setItem('board:1:filters', JSON.stringify({ search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, subColumnIds: [31], cardJoin: 'or' }))
+      mockSearchParams = new URLSearchParams('f_sub=31')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      capturedFilterBarProps = {}
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      expect((capturedFilterBarProps.filters as { cardJoin?: string }).cardJoin).not.toBe('or')
+    })
+
     // #2209 — the Children tab's "Open on <board>" link lands with f_parent set.
     it('reads the Parent filter from ?f_parent=<id>, writes it back, and removes it when cleared', () => {
       mockSearchParams = new URLSearchParams('f_parent=5')
@@ -6047,6 +6057,44 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       await userEvent.click(button)
       expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
       expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not move a card that changed only its sub-column in a gated destination', async () => {
+      const gated = columns.map((c) => (c.id === 12 ? { ...c, sub_columns: subs } : c)) as BoardFull['columns']
+      const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+      const build = (column: number, gates: number) => defaultContext({
+        board: makeBoard({ columns: gated, cards: [{ ...reviewCard(1, gates), column }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11, 1)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      await drop('cell:12:20:0')
+      mockBoardContextValue = build(12, 1) // same column and lane
+      view.rerender(ui())
+      await screen.findByTestId('gates-open-warning')
+      await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
+      expect((await screen.findAllByText('Not moved back: the card has moved since.')).length).toBeGreaterThan(0)
+      expect(moveSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('moves back after a card menu Move to…', async () => {
+      vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 } } as never)
+      const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+      const build = (column: number) => defaultContext({
+        board: makeBoard({ columns, cards: [{ ...reviewCard(1, 0), column }] as never }), moveCard: moveSpy,
+      })
+      mockBoardContextValue = build(11)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      fireEvent.click(screen.getByTestId('open-menu-1'))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Done' }))
+      await screen.findByTestId('gates-open-warning')
+      mockBoardContextValue = build(12)
+      view.rerender(ui())
+      await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
+      await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 1, 0))
+      expect((await screen.findAllByText('Moved back to Review: Doing.')).length).toBeGreaterThan(0)
     })
 
     it('drops the warning when the move back is refused, leaving the refusal to say why', async () => {

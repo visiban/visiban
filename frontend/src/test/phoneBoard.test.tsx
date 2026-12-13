@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
-import { waitFor, render, screen, within, cleanup } from '@testing-library/react'
+import { act, waitFor, render, screen, within, cleanup } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { createCard } from '../api/cards'
@@ -858,6 +858,19 @@ describe('PhoneBoard sub-column opened on (#3086)', () => {
     await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
     await user.type(screen.getByLabelText('New card title in Build, North'), 'Hello{Enter}')
     await waitFor(() => pressed('Doing'))
+  })
+
+  it('keeps a sub-column tapped on another column while the card was being added', async () => {
+    const user = userEvent.setup()
+    let done!: (c: ReturnType<typeof card>) => void
+    vi.mocked(createCard).mockReturnValue(new Promise((r) => { done = r }) as ReturnType<typeof createCard>)
+    setup({ columns, cards: [card(1, 1, 1, { gates_passed: 1 }), card(2, 2, 1, { gates_passed: 0 })] })
+    await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
+    await user.type(screen.getByLabelText('New card title in Build, North'), 'Hello{Enter}')
+    await user.click(screen.getByRole('tab', { name: /Test/ }))
+    await user.click(screen.getByRole('button', { name: /^Ready,/ }))
+    await act(async () => { done(card(50, 1, 1)) })
+    pressed('Ready')
   })
 
   it('chooses once Show sub-columns is turned on', () => {

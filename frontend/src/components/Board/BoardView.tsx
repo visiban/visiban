@@ -1970,8 +1970,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const onlyStage = [fAssignees, fLabels, fPriorities, fDue, fSearch, fBlocked, fLanes, fHideUnmatched, fParent, fParentLane, fDueFrom, fDueTo].every((x) => x === null)
       && !p.search && p.assigneeIds.length === 0 && p.labelIds.length === 0 && p.priorities.length === 0 && p.dueDate === null && !p.blockedOnly
       && !p.laneFilter && p.parentFilter === undefined && p.parentLaneFilter === undefined && !p.dueRange;
-    if (onlyStage && String(subColumnIds ?? "") === String(p.subColumnIds ?? "") && String(trackStates ?? "") === String(p.trackStates ?? "")) {
-      return fJoin === "or" ? { ...p, cardJoin: "or" as const } : p;
+    if (onlyStage && String(subColumnIds ?? "") === String(p.subColumnIds ?? "") && String(trackStates ?? "") === String(p.trackStates ?? "")
+      && (p.cardJoin === "or") === (fJoin === "or")) {
+      return p;
     }
     const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
       ? (fDue as typeof persistedFilters["dueDate"])

@@ -132,6 +132,8 @@ Active filters are serialized into the page URL as query parameters, so filter c
 | `?f_join=or` | Match any (1.3+): the card filters join with **Or**. Alongside other `f_*` parameters it applies to the filters in the URL, and without `f_join` those join with **And**. On its own it applies **Or** to the filters kept in your browser and never replaces them |
 | `?f_hide_unmatched=1` | [Hide lanes with no matching cards](#lane-filters) (1.3+); any other value reads as off |
 
+Custom field, Planned and Entry requirement filters do not travel in the URL. A link that carries only `f_sub` or `f_tracks` (and possibly `f_join`) matching what your browser already holds, including the And or Or choice, is treated as a reload: your own custom field, Planned and Entry requirement filters can stay applied on it.
+
 The filter state is restored from the URL on page load and persists across reloads. Share the URL with any board member to hand off a pre-filtered view.
 
 ### Saved filters
