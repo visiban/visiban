@@ -4184,6 +4184,13 @@ def _annotate_entry_override(qs):
     # left it after the override has it as ``from_column`` and a different
     # (or deleted, so NULL) ``to_column``. Same-column moves (a swimlane
     # change) close no visit, as in ``_open_visit_start``.
+    # The one case the two forms differ: no movement opened the visit the
+    # override sits in (the card reached the column by a Django admin edit,
+    # or the opening row was purged while the override was kept, which
+    # ``purge_card_history``'s windows can do only if a window edge falls
+    # between a move and its override). ``_open_visit_start`` is NULL there,
+    # so the old bound hid the override; this one shows it. Both writers of
+    # overrides save the movement first, so the API never produces it.
     types = _CM.MovementType
     visit_event_since = _CM.objects.filter(
         card=_db_models.OuterRef("card_id"),
