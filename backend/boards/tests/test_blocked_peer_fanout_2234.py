@@ -212,6 +212,40 @@ class ServiceTests(_Fixture):
         self.assertEqual(len(per_parent), CAP)
         self.assertEqual(bulk, [])
 
+    def _sibling_frames(self, n):
+        """Run a blocker write with ``n`` parents that each have a second child; return the mock."""
+        from boards.models import CardParentLink
+        pboard, peers, parents = self._parented_peers(n)
+        extras = Card.objects.bulk_create([
+            Card(board=self.board, column=self.col, swimlane=self.lane, title=f"extra {i}",
+                 position=i, created_by=self.owner)
+            for i in range(n)
+        ])
+        by_title = {c.title: c for c in Card.objects.filter(board=pboard)}
+        CardParentLink.objects.bulk_create([
+            CardParentLink(parent=by_title[f"parent {i}"], child=extras[i]) for i in range(n)
+        ])
+        mock_broadcast = self._run(
+            lambda: svc._broadcast_blocked_peers(self.board.pk, peers, self.owner, None, None)
+        )
+        return pboard, [
+            c for c in mock_broadcast.call_args_list if c.args[1] == "card.parent_changed"
+        ]
+
+    def test_sibling_frames_keep_a_frame_per_parent_at_the_cap(self):
+        pboard, calls = self._sibling_frames(CAP)
+        self.assertEqual(len(calls), CAP)
+        for c in calls:
+            self.assertTrue(c.args[2]["siblings"])
+            self.assertEqual(c.kwargs["audience_board_id"], pboard.pk)
+
+    def test_sibling_frames_above_the_cap_are_one_reload_for_the_pair(self):
+        pboard, calls = self._sibling_frames(CAP + 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args[0], self.board.pk)
+        self.assertEqual(calls[0].args[2], RELOAD)
+        self.assertEqual(calls[0].kwargs["audience_board_id"], pboard.pk)
+
     def test_the_event_is_registered_and_subscribable(self):
         from webhooks.models import SUBSCRIBABLE_EVENT_TYPES
         self.assertEqual(broadcast.EVT_CARD_BULK_UPDATED, "card.bulk_updated")

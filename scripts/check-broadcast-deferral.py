@@ -494,7 +494,9 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "frame names one parent's children and is gated to THAT parent's board "
         "(audience_board_id), so frames for different parents cannot be "
         "merged. Bounded like announce_children_changed: the distinct parents "
-        "of the cards one write touched, each with one child board. Runs from "
+        "of the cards one write touched, each with one child board, and above "
+        "CONTAINER_RENAME_ID_CAP pairs for one (child board, parent board) "
+        "one reload frame replaces them (#2234). Runs from "
         "the single transaction.on_commit callback _announce_siblings "
         "registers, with plain (board id, board id, ids) tuples."
     ),

@@ -129,7 +129,9 @@ EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 # when one write changed more cards than it is worth a ``card.updated`` frame
 # each: today, a blocker archived, restored or deleted that blocked more than
 # ``services.cards.BLOCKED_PEER_FRAME_CAP`` cards on one board. Sent INSTEAD of
-# those per-card frames, so the frame count no longer grows with the peers;
+# those per-card frames, so the frame count no longer grows with the peers
+# (the parents' ``card.children_changed`` pings and sibling ``card.parent_changed``
+# frames are bounded the same way, above 100 per board);
 # the client re-reads the board. Up to the cap the per-card ``card.updated``
 # frames are unchanged, so a client that predates this event (and ignores it,
 # as the contract says) only misses the refresh above the cap. Ids only, and
