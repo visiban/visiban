@@ -195,6 +195,90 @@ Changing `parent` revokes unused invite links in the moved subtree whose creator
 
 An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). A `parent` that is deleted meanwhile answers the unknown-parent `400`.
 
+### `GET /api/v1/groups/{id}/move-preview/?parent=<id>|top`
+
+*(1.3+, #3031)* Preview what moving the group under `parent` would do to access, before the move. `parent` is required: a target group id, or `top` for top level. Group admin only, and the target is checked in the same order and with the same `400` answers as [`PATCH parent`](#put-apiv1groupsid--patch-apiv1groupsid), so the preview never reveals more than the move would. Read-only and side-effect free. The result is an **estimate**: the move recomputes everything under its lock and ignores whatever the client saw here.
+
+```json
+{
+  "new_path": [{"id": 11, "name": "Core services"}],
+  "moves": {"groups": 2, "boards": 9, "direct_members": 3},
+  "access": {"lost": 4, "gained": 1, "role_changed": 0, "unchanged": 12},
+  "cards_assigned_to_losers": 31,
+  "unassign_max": 500,
+  "subgroups_at_max_depth": 0,
+  "links_revoked": {"invite": 1, "share": 2},
+  "guard_refusal": null
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `new_path` | array | Groups from the root down to the new parent, each `{id, name}`. Empty for top level. |
+| `moves` | object | `groups` (the moved group plus its subgroups), `boards`, and `direct_members` carried along. |
+| `access` | object | Member counts for the moved subtree: `lost`, `gained`, `role_changed` and `unchanged`. |
+| `cards_assigned_to_losers` | integer | Cards assigned to people who would lose access. |
+| `unassign_max` | integer | The most cards `card_assignment: "unassign"` accepts; above it the move answers `400 unassign_over_cap`. |
+| `subgroups_at_max_depth` | integer | Subgroups that would sit at the deepest allowed level (6). |
+| `links_revoked` | object | `invite` and `share` links the move would revoke. |
+| `guard_refusal` | object / null | `{"detail": "<reason>", "code": "group_move_refused"}` when an installed extension would refuse the move; otherwise `null`. |
+
+| Status | When |
+|---|---|
+| `400 Bad Request` | `parent` missing or empty (`{"parent": ["This field is required. Use top for top level."]}`); the same `parent` errors as `PATCH` (unknown or not-administered target, cycle, depth); or the group is already there (`{"parent": ["This group is already there."]}`). |
+| `401 Unauthorized` | Unauthenticated. |
+| `403 Forbidden` | Not a group admin. |
+| `404 Not Found` | The caller cannot see the group. |
+| `429 Too Many Requests` | Throttle scope `group_move_preview`, 60 per minute per user, shared with `move-preview/people/`. |
+
+### `GET /api/v1/groups/{id}/move-preview/people/?parent=<id>|top&change=lost|gained|role_changed`
+
+*(1.3+, #3031)* The people behind one count of the preview (the "See who" list). Same authorization, `parent` rules, errors and throttle as `move-preview/`. `change` is required: `lost`, `gained` or `role_changed`; anything else is `400` `{"change": ["Use lost, gained or role_changed."]}`. Only people the caller already sees are listed (rows of the moved group's roster and the target's roster, both of which the caller administers). Paginated with `offset` and `page_size` (default 50, max 200), ordered by display name.
+
+```json
+{
+  "count": 4,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    {"id": 3, "username": "priya", "display_name": "Priya", "avatar_url": ""}
+  ]
+}
+```
+
+Each row has the public user fields `id`, `username`, `display_name` and `avatar_url` (no email).
+
+### `POST /api/v1/groups/{id}/move/`
+
+*(1.3+, #3031)* Move the group under another group or to top level, through the same writer as `PATCH parent`, after the user confirms the preview. Group admin, plus the same authority, target and structure rules as [`PATCH parent`](#put-apiv1groupsid--patch-apiv1groupsid). The access diff is recomputed under the lock. Recorded in History with its undo window; broadcasts `group.updated`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `parent` | integer / null | Yes | New parent group id, or `null` for top level. Omitting it is `400`. |
+| `card_assignment` | string | No | `"keep_flag"` (default) leaves cards with people who lose access, flagged for reassignment; `"unassign"` unassigns them now. |
+
+**Response `200 OK`:**
+
+```json
+{
+  "group": {"id": 18, "name": "Payments", "parent": 11},
+  "history_entry_id": 412,
+  "undo_expires_at": "2026-12-12T17:48:13Z",
+  "cards_unassigned": 0
+}
+```
+
+`group` is the full group object, as `GET /groups/{id}/` returns it (other fields omitted above). `history_entry_id` is the History row to pass to [undo](#post-apiv1groupsidhistoryentry_idundo). `undo_expires_at` is when the undo window closes (10 seconds after the move; the server accepts 5 more seconds of grace). `cards_unassigned` is the number of cards unassigned, `0` for `keep_flag`.
+
+| Status | When |
+|---|---|
+| `400 Bad Request` | `parent` missing; `parent` names an unknown or not-administered group, the group itself or a subgroup, or would exceed 6 levels (same body as `PATCH parent`); `{"parent": ["This group is already there."]}`; invalid `card_assignment`. |
+| `400 Bad Request` | `{"detail": "...", "code": "unassign_over_cap", "count": 612, "max": 500}` — `card_assignment: "unassign"` with more cards than the cap. Nothing is saved. |
+| `401 Unauthorized` | Unauthenticated. |
+| `403 Forbidden` | Not a group admin, or no authority over the group's place in the tree. |
+| `403 Forbidden` | `{"detail": "<reason>", "code": "group_move_refused"}` — an installed extension refused the move; nothing is saved. |
+| `404 Not Found` | The caller cannot see the group. |
+
 ### `POST /api/v1/groups/{id}/health-status/`
 
 *(1.3+, #2242)* Set or confirm the group's own health status. This is the explicit action behind the editor's **Save** and **Confirm status**: it always records a history row, even when `status` equals the current value (a *reconfirm*, which refreshes `health_status_changed_at`), and it is the only write that stores a note. A `PATCH`/`PUT` of `health_status` (and a create, or a Django admin edit) records a row only when the value changes, with no note. Group admin only (`403 Forbidden` otherwise; `404 Not Found` for a group you cannot see).
@@ -268,9 +352,9 @@ A row whose `from_status` equals `to_status` is a reconfirm. A `null` status mea
 | `subject_user` | object / null | The member whose role changed (`group.role_changed`); otherwise `null`. |
 | `from_role`, `to_role` | string / null | Role before and after (`group.role_changed`); otherwise `null`. |
 | `groups_moved`, `boards_moved` | integer / null | Counts carried along by a move. |
-| `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move. |
-| `cards_affected` | integer / null | Cards affected by a move, or, on a row created by an undo (`undoes` set), cards the undo restored to their previous assignee. |
-| `card_assignment` | string / null | How card assignments were handled for a move. |
+| `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move. *(1.3+, #3031)* Filled for moves made through `POST /groups/{id}/move/`; `null` for a move made through `PATCH parent`. |
+| `cards_affected` | integer / null | *(1.3+, #3031)* Filled for moves made through `POST /groups/{id}/move/`, `null` for `PATCH parent`. Cards affected by a move, or, on a row created by an undo (`undoes` set), cards the undo restored to their previous assignee. |
+| `card_assignment` | string / null | How card assignments were handled for a move: `keep_flag` or `unassign` (from `POST move/`); `null` for `PATCH parent`. |
 | `undoes` | integer / null | For a row created by an undo, the id of the move it reverted; otherwise `null`. |
 | `undone_at` | string / null | When this move was undone, or `null`. |
 | `undo_deadline` | string / null | When the requesting user's undo window closes (10 seconds after the move). `null` unless you made this move, it has not been undone, and it is still the group's latest move. The server accepts a further 5 seconds of grace. |
@@ -279,7 +363,7 @@ A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the
 
 ### `POST /api/v1/groups/{id}/history/{entry_id}/undo/`
 
-*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row; being the group's latest move, it can itself be undone by the same person within its own window. When the move unassigned cards (`card_assignment: "unassign"`), each card that is still unassigned and not archived, and whose previous assignee is assignable on its board again, is reassigned to them as an ordinary card update: a `card.updated` event, a webhook and an activity row, but no "You were assigned" notification. Nothing writes the unassignment records yet, so until the move confirmation ships an undo restores no cards. No request body.
+*(1.3+, #3032)* Undo a move of this group by moving it back to its previous parent (or to top level). Group admins only, and only the person who made the move, within 10 seconds of it (plus a 5 second server grace), and only while it is still the group's latest move. The undo is a new move, authorized and guarded like any other, and records its own History row; being the group's latest move, it can itself be undone by the same person within its own window. When the move unassigned cards (`card_assignment: "unassign"`), each card that is still unassigned and not archived, and whose previous assignee is assignable on its board again, is reassigned to them as an ordinary card update: a `card.updated` event, a webhook and an activity row, but no "You were assigned" notification. A move made with `POST /groups/{id}/move/` and `card_assignment: "unassign"` records the unassignments, so its undo restores those cards. No request body.
 
 **Response `201 Created`:** the new History row, in the shape above (its `undoes` is `entry_id`). When the undone move unassigned cards, `cards_affected` is the number restored; cards skipped by a re-check are not counted. Undoing an undo moves the group back and does not unassign cards the first undo restored.
 

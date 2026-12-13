@@ -1188,10 +1188,12 @@ class GroupViewSet(viewsets.ModelViewSet):
     def move_preview_people(self, request, pk=None):
         from rest_framework.exceptions import ValidationError
 
+        # Authorize first (#3031 threat model): a bad ``change`` is only
+        # answered once the caller has passed the group and target checks.
+        _group, _target, diff = self._move_preview_input(request)
         change = request.query_params.get("change")
         if change not in ("lost", "gained", "role_changed"):
             raise ValidationError({"change": ["Use lost, gained or role_changed."]})
-        _group, _target, diff = self._move_preview_input(request)
         ids = {
             "lost": diff.lost_user_ids, "gained": diff.gained_user_ids, "role_changed": diff.role_changed_user_ids,
         }[change]

@@ -132,7 +132,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     >
       {step === "pick" ? (
         <div className="flex flex-col gap-3 p-4">
-          <GroupParentPicker groups={groups.filter((g) => g.id !== group.id)} value={target} onChange={setTarget} disabledReason={disabledReason} label="New parent" currentValue={group.parent} />
+          <GroupParentPicker groups={groups} value={target} onChange={setTarget} disabledReason={disabledReason} label="New parent" currentValue={group.parent} />
           {pickedReason && <p className="text-xs text-fg-secondary">{pickedReason}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
@@ -241,7 +241,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
             </p>
             <div className="flex gap-2">
               <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
-              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" aria-disabled={!canMove} disabled={saving} onClick={submit}>
+              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} onClick={submit}>
                 {saving ? "Moving…" : "Move group"}
               </Button>
             </div>
