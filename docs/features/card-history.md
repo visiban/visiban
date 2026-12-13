@@ -46,6 +46,8 @@ Some entries say more:
 
 Seven toggles above the timeline choose what it shows: **Column moves**, **Sub-column moves**, **Comments**, **Field changes**, **Checklist**, **Attachments**, and **System events**. Each shows the card's count for that type. All start on, and at least one stays on.
 
+Comment edits and deletions are listed under **Comments**, and relations added or removed under **System events** (both new in 1.3).
+
 > **Changed in 1.3**
 
 These toggles are the only timeline filter; a saved **Show full history** choice is ignored.
@@ -87,6 +89,9 @@ The activity log tracks field changes:
 | Description change | Flagged (content not stored) |
 | Label change | Labels added (+) and removed (-) |
 | Comment added | Flagged |
+| Comment edited (1.3+) | Flagged (the old wording is not stored) |
+| Comment deleted (1.3+) | Flagged (the comment's text is not stored) |
+| Relation added / removed (1.3+) | The relation from this card's side (blocks, blocked by, relates to) and the other card's title when it changed. Recorded on both cards |
 | Attachment added / deleted | Flagged |
 | Checklist item added / checked / unchecked / deleted | Item text |
 | Due date change | Old and new date (or "none" if cleared) |

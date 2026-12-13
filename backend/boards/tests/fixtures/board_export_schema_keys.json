@@ -47,6 +47,7 @@
     "cards[].comments[].author",
     "cards[].comments[].body",
     "cards[].comments[].created_at",
+    "cards[].comments[].edited_at",
     "cards[].comments[].imported_from_username",
     "cards[].created_at",
     "cards[].created_by",

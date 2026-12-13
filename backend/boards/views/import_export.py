@@ -3518,6 +3518,8 @@ class BoardImportExportMixin:
                     )
             for _child, _child_label, _key in (
                 ("comments", "comment", "created_at"),
+                # #3136: when the author last edited the comment.
+                ("comments", "comment", "edited_at"),
                 ("movements", "movement", "moved_at"),
                 ("activities", "activity", "created_at"),
                 ("blocks", "block", "blocked_at"),
@@ -4257,6 +4259,9 @@ class BoardImportExportMixin:
                             # The file's author is kept as text, never matched
                             # to an account, as for history rows (#1675, #1702).
                             imported_from_username=_imported_from_username(comment_data, "author"),
+                            # #3136: kept so "edited" survives a round trip;
+                            # validated as a timestamp with created_at above.
+                            edited_at=comment_data.get("edited_at") or None,
                         ),
                         comment_data.get("created_at"),
                     ))
@@ -5530,6 +5535,8 @@ class BoardImportExportMixin:
                             "created_at": c.created_at.isoformat(),
                             # Additive (#1702); null unless the comment was imported.
                             "imported_from_username": c.imported_from_username,
+                            # Additive (#3136); null unless the author edited it.
+                            "edited_at": c.edited_at.isoformat() if c.edited_at else None,
                         }
                         for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
                     ],

@@ -767,6 +767,8 @@ def _serialize_comment(comment):
         # Same as the REST field (#1702): the source's author name on an
         # imported comment, whose ``author`` is the importer; null otherwise.
         "imported_from_username": comment.imported_from_username,
+        # Additive (#3136): when the author last edited it; null if never.
+        "edited_at": comment.edited_at.isoformat() if comment.edited_at else None,
     }
 
 

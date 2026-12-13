@@ -108,6 +108,35 @@ def _picker_params(request):
 _VIEWER_DENIED = "Viewers cannot perform this action."
 
 
+def _record_relation_history(event_type, relation, from_card, to_card, actor):
+    """Write one relation history row on each end of ``relation`` (#3137).
+
+    Each row is told from its own card's side: the ``from_card`` of a
+    ``blocks`` row "blocks" the other card, the ``to_card`` is "blocked_by" it,
+    and a symmetric type reads the same from both ends. ``item_text`` is the
+    other card's title now; the value sits in ``to_value`` on an added row and
+    in ``from_value`` on a removed one, like the link rows (#2890).
+    """
+    added = event_type == CardActivity.EventType.RELATION_ADDED
+    inverse = (
+        relation.relation_type
+        if relation.relation_type in CardRelation.SYMMETRIC_TYPES
+        else "blocked_by"
+    )
+    rows = []
+    for card, side, other in (
+        (from_card, relation.relation_type, to_card),
+        (to_card, inverse, from_card),
+    ):
+        rows.append(CardActivity(
+            card=card, event_type=event_type, actor=actor,
+            from_value="" if added else side,
+            to_value=side if added else "",
+            item_text=other.title,
+        ))
+    CardActivity.objects.bulk_create(rows)
+
+
 def _annotation_denied(role):
     """403 response when ``role`` may not write card comments or attachments, else ``None``.
 
@@ -1851,7 +1880,8 @@ class CardViewSet(viewsets.ModelViewSet):
     # Maps ?event_types filter group names to their concrete event_type values
     # in CardActivity. "move" is handled separately (CardMovement items).
     _TIMELINE_ACTIVITY_GROUPS = {
-        "comment": ["comment_added"],
+        # Since 1.3: edits (#3136) and deletions (#3137).
+        "comment": ["comment_added", "comment_edited", "comment_deleted"],
         "field": [
             "priority_change", "weight_change", "assignee_change",
             "label_change", "title_change", "description_change", "due_date_change",
@@ -1888,6 +1918,8 @@ class CardViewSet(viewsets.ModelViewSet):
             "planned_released", "needed_changed",
             # Since 1.3 (#1923): a limit overridden with force.
             "override_used",
+            # Since 1.3 (#3137): same-board relations added or removed.
+            "relation_added", "relation_removed",
         ],
     }
     # Every group timeline() accepts, as published in the schema (#1975).
@@ -2439,11 +2471,117 @@ class CardViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_403_FORBIDDEN,
                 )
         with transaction.atomic():
+            # Hold the card row (#1587): the history row below is a child of
+            # the card, so a delete that committed first answers 404 here.
+            card_services.lock_card_for_write(card.pk)
             comment.delete()
+            # #3137: the row records that a comment was removed, never its
+            # body (from/to stay blank), so deleting a comment still removes
+            # its words from everything a board member can read.
+            CardActivity.objects.create(
+                card=card, event_type=CardActivity.EventType.COMMENT_DELETED,
+                from_value="", to_value="", actor=request.user,
+            )
             card_data = self._refetch_card_data(card)
             board_id = board.id
             _broadcast.record_board_event(board_id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        summary="Edit your own comment on a card",
+        description=(
+            "Since 1.3 (#3136). Replaces the comment's `body` and sets `edited_at`. Only the "
+            "comment's author may edit it, with the role needed to post (collaborator and "
+            "above); the moderator entitlement does not extend to editing someone else's "
+            "words. Records a `comment_edited` history entry and broadcasts `card.updated`. "
+            "Users @mentioned in the new body who were not mentioned before are notified; "
+            "nobody else is, and card watchers are not re-notified. An unchanged body is a "
+            "no-op that returns the comment as stored."
+        ),
+        request=CardCommentSerializer,
+        responses={
+            200: CardCommentSerializer,
+            400: OpenApiResponse(description="Missing, blank or over-long `body`."),
+            403: OpenApiResponse(
+                description="Not the comment's author, or a viewer.",
+                response=inline_serializer(name="CommentEditDenied", fields={"detail": serializers.CharField()}),
+            ),
+            404: OpenApiResponse(description="No such comment on this card."),
+        },
+    )
+    @delete_comment.mapping.patch
+    def edit_comment(self, request, board_pk=None, pk=None, comment_pk=None):
+        """Edit a comment's body. Author only (#3136)."""
+        board, role = self._board_and_role()
+        # Same role rule as posting a comment: collaborators and above.
+        denied = _annotation_denied(role)
+        if denied is not None:
+            return denied
+        card = get_object_or_404(Card, pk=pk, board=board)
+        comment = get_object_or_404(CardComment, pk=comment_pk, card=card)
+        # Object-level ownership: only the author. Unlike delete, there is no
+        # moderator override: a moderator may remove a comment, but putting
+        # words in someone else's name is not moderation. A comment whose
+        # author account was deleted (author_id NULL) is editable by nobody;
+        # the comparison is against a concrete id so NULL never matches.
+        if comment.author_id is None or comment.author_id != request.user.id:
+            return Response(
+                {"detail": "You can only edit your own comments."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = CardCommentSerializer(comment, data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        new_body = serializer.validated_data["body"]
+        with transaction.atomic():
+            card_services.lock_card_for_write(card.pk)
+            # Re-read under the card lock: a concurrent delete or edit that
+            # committed first decides what "the old body" is, so a mention is
+            # never notified twice by two racing edits.
+            comment = get_object_or_404(CardComment.objects.select_related("author"), pk=comment.pk, card=card)
+            old_body = comment.body
+            if new_body == old_body:
+                return Response(CardCommentSerializer(comment).data)
+            comment.body = new_body
+            comment.edited_at = timezone.now()
+            comment.save(update_fields=["body", "edited_at", "updated_at"])
+            CardActivity.objects.create(
+                card=card, event_type=CardActivity.EventType.COMMENT_EDITED,
+                from_value="", to_value="", actor=request.user,
+            )
+            card_data = self._refetch_card_data(card)
+            _broadcast.record_board_event(board.id, _broadcast.EVT_CARD_UPDATED, card_data, actor_id=request.user.id)
+            # Only users the edit newly mentions: fixing a typo must not
+            # re-notify anyone the original comment already reached (#3136).
+            added_mentions = set(extract_mentions(new_body)) - set(extract_mentions(old_body))
+            if added_mentions:
+                member_ids = self._board_context()["member_ids"]
+                member_users = list(
+                    User.objects.filter(
+                        username__in=added_mentions,
+                        pk__in=member_ids,
+                        notif_mentioned=True,
+                    ).exclude(pk=request.user.pk)
+                )
+                create_notifications(
+                    [
+                        Notification(
+                            recipient=u,
+                            actor=request.user,
+                            action_type=Notification.ActionType.MENTIONED,
+                            verb=quoted_card_verb(f"{request.user.username} mentioned you in", card.title),
+                            card=card,
+                            board=board,
+                            mention_source=Notification.MentionSource.COMMENT,
+                        )
+                        for u in member_users
+                    ],
+                    context={
+                        "source": "comment",
+                        "comment_id": comment.pk,
+                        "comment_body": comment.body,
+                    },
+                )
+        return Response(CardCommentSerializer(comment).data)
 
     @extend_schema(
         summary="List attachments on a card",
@@ -3281,6 +3419,9 @@ class CardViewSet(viewsets.ModelViewSet):
                 raise CodedValidationError(
                     "relation_exists", "That relation already exists."
                 ) from None
+            _record_relation_history(
+                CardActivity.EventType.RELATION_ADDED, relation, from_card, to_card, request.user,
+            )
             self._broadcast_relation_change(board, from_card, to_card, request)
 
         # Serialize from the requesting card's point of view, which may be
@@ -3331,7 +3472,21 @@ class CardViewSet(viewsets.ModelViewSet):
         from_card, to_card = relation.from_card, relation.to_card
 
         with transaction.atomic():
+            # Both ends get a history row (#3137), so hold both card rows,
+            # in pk order like the create path, so a concurrent card delete
+            # cannot commit between the relation delete and the inserts.
+            locked = list(
+                Card.objects.select_for_update()
+                .filter(pk__in=sorted({from_card.pk, to_card.pk}))
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+            if len(locked) != len({from_card.pk, to_card.pk}):
+                raise CardNotFound()
             relation.delete()
+            _record_relation_history(
+                CardActivity.EventType.RELATION_REMOVED, relation, from_card, to_card, request.user,
+            )
             self._broadcast_relation_change(board, from_card, to_card, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

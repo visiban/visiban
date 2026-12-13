@@ -173,6 +173,8 @@ EXPORTED = {
     "CardComment": {
         "author": "author", "body": "body", "created_at": "created_at",
         "imported_from_username": "imported_from_username",
+        # #3136: when the author last edited it; null if never.
+        "edited_at": "edited_at",
     },
     "CardRelation": {"from_card": "from", "to_card": "to", "relation_type": "kind"},
     "CardMovement": {

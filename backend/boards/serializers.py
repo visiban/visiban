@@ -3324,8 +3324,11 @@ class CardCommentSerializer(serializers.ModelSerializer):
             # Additive (#1702): the source's author name on a comment created
             # by an import (``author`` is then the importer), null otherwise.
             "imported_from_username",
+            # Additive (#3136): when the author last edited the body; null
+            # if never edited. Set by the server only.
+            "edited_at",
         ]
-        read_only_fields = ["imported_from_username"]
+        read_only_fields = ["imported_from_username", "edited_at"]
 
 
 class CardActivitySerializer(serializers.ModelSerializer):

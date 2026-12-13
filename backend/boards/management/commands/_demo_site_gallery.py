@@ -1365,6 +1365,8 @@ TEAM_BOARD = {
     "next_actions": {
         "Dark mode color system -- token audit": ("Confirm the scope with the requester", "jordan"),
     },
+    # Relation and comment edit/delete History rows (#3136, #3137).
+    "comment_and_relation_history": True,
     "checklist_plans": {
         "Board activity heatmap aggregation job": ("Review pull request", "admin", -2),
     },
