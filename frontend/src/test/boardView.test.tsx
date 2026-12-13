@@ -4730,7 +4730,7 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} currentUser={fakeUser} />)
       const trigger = screen.getByRole('button', { name: triggerName })
       await user.click(trigger)
-      await user.click(screen.getByRole('menuitem', { name: new RegExp(label, 'i') }))
+      await user.click(screen.getByRole('menuitem', { name: (n) => n.startsWith(label) }))
       expect(await screen.findByTestId(testId)).toBeInTheDocument()
       expect(trigger).toHaveFocus()
     })
