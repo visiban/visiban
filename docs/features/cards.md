@@ -130,12 +130,12 @@ Hover over a card for 600 ms to open a read-only **peek popover**. It shows the 
 
 ## Card layout
 
-The **Card layout** control in the toolbar's **View** menu switches between two card display modes:
+The **Card layout** control in the toolbar's **View** menu switches between two card display modes. It is not the same as [Card density](#card-density): layout sets how cards are arranged, and density sets how much each full card shows. The menu says this under each control. Density makes no visible change while the layout is Compact.
 
 | Mode | Description |
 |---|---|
 | **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
-| **Compact** | One row per card: the title, then the card's most urgent signal as a glyph and a short word ("Blocked", "Overdue", "Due soon"), the weight when your board uses weight limits, and the owner's initials last. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards show no stale word (see [Card aging tint](card-history.md#card-aging-tint)) |
+| **Compact** | One-line cards, two across in each cell: the title, then the card's most urgent signal as a glyph and a short word ("Blocked", "Overdue", "Due soon"), the weight when your board uses weight limits, and the owner's initials last. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards show no stale word (see [Card aging tint](card-history.md#card-aging-tint)) |
 
 The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
 

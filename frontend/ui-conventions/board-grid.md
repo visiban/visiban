@@ -225,6 +225,7 @@ empty state. Rules:
 - **`role="group"`, never `role="region"`** — the board is capped at four landmarks
   (§ Top chrome). Swatches are `aria-hidden`; each legend row carries an `sr-only` level
   prefix, and an unused level renders `—`, never `0`.
+- **Card density and Card layout each carry a hint (#3099).** "Dense" and "Compact" read as synonyms, so a `text-xs text-fg-secondary` line under each segmented control says what it changes, tied to the group with `aria-describedby`. The Density line changes to "No visible change while the layout is Compact." while the one-line card (which ignores density) is on. Keep both lines in step with what `CardItem` does.
 - **The Overlay picker lives in the View menu (#2269).** It is a `SingleSelectDropdown` with `portalMenu` inside the View panel, below Card density and Card layout. It maps "None" to `selected={null}` so the trigger reads `Overlay` at rest and takes the primitive's active treatment, showing the overlay's own name, exactly when one is on. It is a selection, so it never moves to the overflow menu.
 - **Overlay ids are a persisted contract.** `board:{boardId}:grid-overlay` stores the raw
   id and unknown ids decay to `none` through `resolveGridOverlayId` — a board preset
