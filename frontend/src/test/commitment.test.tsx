@@ -44,6 +44,11 @@ describe('inProgressCount', () => {
     const shuffled = [columns[2], columns[0], columns[1], columns[3], columns[4]]
     expect(inProgressCount(shuffled, cards, 'c2')).toBe(3)
   })
+  it('is positional (#2985): a card that reached the point and moved back is not counted', () => {
+    // Card 1 once sat in Review (past the point) and was dragged back to Backlog: the server's age
+    // keeps counting it, the board's "N in progress" does not. Documented in flow-metrics.md.
+    expect(inProgressCount(columns, [card(1, 1), card(2, 3)], 'c2')).toBe(1)
+  })
   it('skips archived cards', () => {
     expect(inProgressCount(columns, [card(1, 2), card(2, 2, '2026-01-01T00:00:00Z')], 'c2')).toBe(1)
   })

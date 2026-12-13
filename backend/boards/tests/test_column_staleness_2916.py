@@ -30,6 +30,7 @@ from boards.models import (
     Column, Swimlane,
 )
 from boards.serializers import ColumnSerializer, PublicColumnSerializer
+from boards import models as models_module
 from boards.services import staleness as st
 from boards.services.setting_changes import AUDITED_BOARD_SETTINGS, column_staleness_value, encode_column_staleness
 from boards.utils import create_template_columns
@@ -421,7 +422,7 @@ class ExportImportTests(_Fixture):
     def test_invalid_values_are_400(self):
         cases = (
             ({"staleness_threshold_days": -1}, None, st.MSG_NEGATIVE),
-            ({"staleness_threshold_days": "0"}, None, st.MSG_ZERO),
+            ({"staleness_threshold_days": "0"}, None, st.MSG_ZERO_BOARD),
             ({"staleness_threshold_days": 36501}, None, st.MSG_TOO_MANY),
             ({"stale_warning_pct": 101}, None, "stale_warning_pct"),
             ({}, {"staleness_threshold_days": 1.5}, st.MSG_PART_OF_DAY),
@@ -505,6 +506,8 @@ class StalenessMessageWordingParityTests(TestCase):
     def test_message_literals(self):
         self.assertEqual(st.MSG_REQUIRED, "Enter a number of days.")
         self.assertEqual(st.MSG_ZERO, "Use 1 day or more. To turn staleness off here, choose Never goes stale.")
+        self.assertEqual(st.MSG_ZERO_BOARD, "Use 1 day or more.")
+        self.assertEqual(st.MSG_ZERO_BOARD, models_module.MSG_ZERO_BOARD)
         self.assertEqual(st.MSG_TOO_MANY, "At most 36500 days (100 years).")
         self.assertEqual(st.MSG_NOT_A_NUMBER, "Enter a whole number of days, like 14.")
         self.assertEqual(st.MSG_NEGATIVE, "Enter a whole number of days, like 14.")

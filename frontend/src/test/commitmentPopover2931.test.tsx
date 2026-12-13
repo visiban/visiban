@@ -8,7 +8,7 @@ import { render, screen, within, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColumnHeader from '../components/Board/ColumnHeader'
 import CommitmentPopover from '../components/Board/CommitmentPopover'
-import { inProgressSentence } from '../utils/commitment'
+import { IN_PROGRESS_POSITIONAL_NOTE, inProgressSentence } from '../utils/commitment'
 import Tooltip from '../components/Common/Tooltip'
 import type { Column } from '../types'
 
@@ -42,6 +42,12 @@ function renderHeader(over: Partial<React.ComponentProps<typeof ColumnHeader>> =
 const glyph = () => screen.getByRole('button', { name: GLYPH_NAME })
 
 beforeEach(() => { vi.clearAllMocks() })
+
+describe('IN_PROGRESS_POSITIONAL_NOTE (#2985)', () => {
+  it('says the count is where cards are now, so a card moved back is not included', () => {
+    expect(IN_PROGRESS_POSITIONAL_NOTE).toBe('This counts where cards are now. A card moved back before it is not included.')
+  })
+})
 
 describe('inProgressSentence', () => {
   it('says "No cards" for zero, singular for one, plural otherwise', () => {

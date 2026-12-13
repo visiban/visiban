@@ -1071,7 +1071,7 @@ def _validate_import_board_settings(data):
                 # AC-13 "1 day or more" rule is for columns and new input.
                 kwargs["staleness_threshold_days"] = 0
             else:
-                kwargs["staleness_threshold_days"] = parse_staleness_days(raw_days, allow_empty=False)
+                kwargs["staleness_threshold_days"] = parse_staleness_days(raw_days, allow_empty=False, board_default=True)
         except StalenessDaysError as exc:
             return None, None, f"'staleness_threshold_days': {exc}"
     warn_pct = data.get("stale_warning_pct")

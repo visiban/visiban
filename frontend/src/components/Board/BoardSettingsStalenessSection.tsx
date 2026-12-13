@@ -63,7 +63,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
   const savedBoard = boardStaleDays(board.staleness_threshold_days ?? 14);
   const boardText = draft.board ?? String(savedBoard);
-  const boardParsed = parseStaleDays(boardText, false);
+  const boardParsed = parseStaleDays(boardText, false, "board");
   const valueOf = (c: Column) => draft.columns[c.id] ?? savedColumnStaleness(c);
   const editable = columns.filter((c) => !c.is_done && !valueOf(c).never);
   const boardDirty = draft.board !== undefined && draft.board.trim() !== String(savedBoard);
@@ -115,7 +115,7 @@ export default function BoardSettingsStalenessSection({ board, isAdmin, draft, o
   const blurBoard = () => {
     const next = trimStaleDaysInput(boardText);
     if (next !== boardText) onDraftChange((prev) => ({ ...prev, board: next === String(savedBoard) ? undefined : next }));
-    setError("board", next !== String(savedBoard) ? parseStaleDays(next, false).error : null);
+    setError("board", next !== String(savedBoard) ? parseStaleDays(next, false, "board").error : null);
   };
   const blurColumn = (c: Column) => {
     const v = valueOf(c);
