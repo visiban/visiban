@@ -100,7 +100,7 @@ test.describe('board toolbar row (#2926)', () => {
     expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(390 + 1)
     const overshoot = await page.getByTestId('board-toolbar').evaluate((el) => {
       const right = el.getBoundingClientRect().right
-      return [...el.querySelectorAll('button, [role="group"], input')]
+      return Array.from(el.querySelectorAll('button, [role="group"], input'))
         .map((c) => ({ right: c.getBoundingClientRect(), name: c.getAttribute('aria-label') ?? c.textContent ?? '' }))
         .filter((c) => c.right.width > 0 && c.right.right > right + 1)
         .map((c) => c.name.slice(0, 40))
