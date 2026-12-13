@@ -196,7 +196,7 @@ export function entryText(def: Pick<CustomFieldDefinition, "uid">, columns: Pick
 /** " · needs Technical fit, Security" (#2746): names the dimensions behind "not ready"; four or more show two and "+N more". */
 export function needsText(fieldIds: number[], fieldName: (id: number) => string): string {
   if (fieldIds.length === 0) return "";
-  const names = fieldIds.map(fieldName);
+  const names = fieldIds.map((id) => fieldName(id));
   const shown = names.length >= 4 ? `${names.slice(0, 2).join(", ")} +${names.length - 2} more` : names.join(", ");
   return ` · needs ${shown}`;
 }
