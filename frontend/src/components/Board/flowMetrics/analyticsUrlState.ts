@@ -10,6 +10,12 @@ import type { SwimlaneSort } from "./swimlanesFormat";
  * choice; the Swimlanes view adds Group lanes by and Sort (#2546). Every parameter is optional and a default is never written, so an
  * existing `?view=analytics` link is unchanged and means exactly what it did.
  */
+/** #3103: the slice of the board an Analytics reader was looking at, for Open on board. */
+export interface BoardSlice {
+  swimlaneId?: number | null;
+  labelId?: number | null;
+}
+
 export const ANALYTICS_PARAM = {
   days: "a_days",
   swimlane: "a_swimlane",

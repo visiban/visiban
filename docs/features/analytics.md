@@ -127,7 +127,7 @@ The panel names the column the server reports as the bottleneck (the column that
 - **Queue:** cards in the column at the start and end of the period, the column's WIP limit when one is set, and how many cards arrive and leave per week.
 - <span class="vb-version" title="Added in 1.3">1.3+</span> **Handoff**, for a column split into sub-columns with cards in its last one: "5 of the 11 are waiting in Ready for QA, which takes 7.8 cards a week, so the queue is at the handoff." The rate is how many cards leave the column each week (a card leaves a split column from its last sub-column). "So the queue is at the handoff" is added only when the last sub-column holds at least as many cards as each of the others.
 
-**See the N cards** opens the [column drawer](#column-drawer) for that column; **Open on board** goes back to the board. Without a bottleneck the panel says **Too early to say** (no 85th percentile of cycle time yet) or **No bottleneck** (no column's queue grew in the period). Both also cover a board where only the first column's queue grew, since that column is never named.
+**See the N cards** opens the [column drawer](#column-drawer) for that column; **Open on board** goes back to the board. <span class="vb-version" title="Changed in 1.3">1.3+</span> It carries the Analytics **Swimlane** and **Label** filters with it: the board opens with a "Lane name is" lane filter for that swimlane and that label in the card filter, both shown in the Filter panel and cleared like any other filter. With neither set, it opens the board as it was. Without a bottleneck the panel says **Too early to say** (no 85th percentile of cycle time yet) or **No bottleneck** (no column's queue grew in the period). Both also cover a board where only the first column's queue grew, since that column is never named.
 
 Column settings show the first column that is not done as a checked, disabled **Not named as the bottleneck** checkbox, so the rule is visible where you edit the column.
 
@@ -206,7 +206,7 @@ Four charts built from the movement log, so you can see how long work takes and 
 
 ### Dwell time heatmap
 
-Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that stage during the selected period.
+Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that stage during the selected period. <span class="vb-version" title="Added in 1.3">1.3+</span> Select a cell (click, or Tab to it and press Enter) to open the [column drawer](#column-drawer) for its column, listing the cards there under the page's filters; pick the swimlane in the filter bar first to see only that row's cards.
 
 #### Done column exclusion
 

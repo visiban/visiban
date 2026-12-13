@@ -1,4 +1,5 @@
 import HelpLink from "../Common/HelpLink";
+import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { FlowFilters } from "../../api/flowMetrics";
@@ -40,7 +41,8 @@ interface Props {
   /** Swimlane custom fields, for the Swimlanes view's "Group lanes by" (#2267). */
   swimlaneFields?: { id: number; name: string }[];
   /** "Go to board" and "Open on board" switch back to the board. */
-  onGoToBoard?: () => void;
+  /** #3103: Open on board passes the slice being read (swimlane, label), so the board narrows to it. */
+  onGoToBoard?: (slice?: BoardSlice) => void;
   /**
    * The router's search params (#2318). Period, Swimlane, Label, Break down by and the
    * Overview/Swimlanes choice are kept there, beside `?view=analytics`, so a reload or a

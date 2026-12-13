@@ -1,4 +1,5 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
+import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
@@ -2077,6 +2078,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // deps: `setFilters` changes with `setSearchParams`, so a captured copy would rebuild the URL from stale params.
   const setFiltersRef = useRef(setFilters);
   setFiltersRef.current = setFilters;
+  // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
+  // read. A swimlane becomes a "Lane name is" lane rule and a label a label filter, both visible in
+  // the Filter panel and cleared like any other; other filters the reader had stay.
+  const openBoardSlice = useCallback((slice?: BoardSlice) => {
+    const current = effectiveFiltersRef.current;
+    const lane = slice?.swimlaneId == null ? undefined : board.swimlanes.find((s) => s.id === slice.swimlaneId);
+    setFilters({
+      ...current,
+      ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
+      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
+    }, "board");
+  }, [board.swimlanes, setFilters]);
 
   // #852 — search scope ("board" | "all"). URL-persisted via ?scope=all so the
   // selection is link-shareable; absent ⇒ default "board". Selecting "all"
@@ -4707,6 +4720,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <SummaryView
             boardId={board.id}
             columns={board.columns.map((c) => c.name)}
+            onOpenSwimlane={(swimlaneId) => openBoardSlice({ swimlaneId })}
             before={
               <SummaryWidgets
                 board={board}
@@ -4766,7 +4780,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // exactly the fields the lane filter offers (same helper, same rule).
             // The lane filter's built-ins (#2336) are text, never a grouping field.
             swimlaneFields={laneFields.flatMap((f) => (typeof f.id === "number" && (f.field_type === "dropdown" || f.field_type === "checkbox") ? [{ id: f.id, name: f.name }] : []))}
-            onGoToBoard={() => setView("board")}
+            onGoToBoard={openBoardSlice}
           />
         </SectionErrorBoundary>
         {selectedCard && (

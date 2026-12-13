@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import type { ReactNode } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
 import { segmentPadding } from "../../Common/segmentPadding";
@@ -76,7 +77,22 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
+/**
+ * #3103: a heatmap cell's value, as a button that opens the cards behind it when the column has a
+ * drawer. The name is the cell's own text plus where it goes, so the table header still reads first.
+ */
+function CellContent({ open, col, children }: { open: (() => void) | null; col: string; children: ReactNode }) {
+  if (!open) return <>{children}</>;
+  return (
+    <button type="button" onClick={open} data-testid="dwell-cell-open"
+      className="w-full rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:min-h-11">
+      {children}
+      <span className="sr-only">, open the cards in {col}</span>
+    </button>
+  );
+}
+
+export default function DwellTable({ data, mode, days, canExport = false, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: { data: AnalyticsData; mode: ViewMode; days: number; /** #3103: opens the cards behind a cell (its column's drawer); null for a column with no drawer. */ onOpenCell?: ((col: string) => (() => void) | null);  /** #3105: an explicit window's first and last day, named instead of the last `days`. */ fromDate?: string; toDate?: string; canExport?: boolean; /** Admins only (#2913): opens the column thresholds in Board settings. */ onEditThresholds?: () => void; /** The board's zone (#2051), for the threshold-change dates; UTC by default. */ timeZone?: string }) {
   const period = periodPhrase(days, fromDate, toDate);
   const { stale_warning_pct: warningPct } = data;
 
@@ -251,6 +267,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                           className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
+                          <CellContent open={onOpenCell?.(col) ?? null} col={col}>
                           {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                           {avg !== null ? `${avg}d` : isEmptyColumn(col) ? "No cards" : "—"}
                           {level && <span className="sr-only"> {level.label}</span>}
@@ -261,6 +278,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                           )}
                           {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
                           {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
+                          </CellContent>
                         </td>
                         {/* Sub-column medians carry no heat tier: the threshold is for the whole column. */}
                         {subs.map(sub => {

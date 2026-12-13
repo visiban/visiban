@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { BoardSlice } from "./analyticsUrlState";
 import type { ReactNode, RefObject } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
@@ -48,7 +49,8 @@ interface Props {
   /** #2913: admins only, the heatmap's "Edit column thresholds". */
   onEditThresholds?: () => void;
   onOpenCard?: (cardId: number) => void;
-  onGoToBoard?: () => void;
+  /** #3103: Open on board passes the slice being read, so the board narrows to it. */
+  onGoToBoard?: (slice?: BoardSlice) => void;
   /** Where focus goes when Retry is pressed, so it does not drop to <body>. */
   headingRef?: RefObject<HTMLElement | null>;
   /**
@@ -274,6 +276,12 @@ export default function AnalyticsOverview({
   // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
+  // #3103: Open on board lands on the slice being read; "Go to board" (no history yet) has none.
+  const goToBoard = useCallback(() => onGoToBoard?.(), [onGoToBoard]);
+  const goToBoardSlice = useCallback(
+    () => onGoToBoard?.({ swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId }),
+    [onGoToBoard, shownFilters.swimlaneId, shownFilters.labelId],
+  );
   const openColumn = useCallback(
     (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate }, filtered)),
     [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays, shownFilters.fromDate, shownFilters.toDate],
@@ -485,7 +493,7 @@ export default function AnalyticsOverview({
           {narrowed
             ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })}
                 parentTitle={parents.status === "ready" ? parents.data.parents.find((p) => p.id === shownFilters.parentId)?.title : undefined} onBeforeChange={() => headingRef?.current?.focus()} />
-            : <NoHistoryState onGoToBoard={onGoToBoard} />}
+            : <NoHistoryState onGoToBoard={onGoToBoard && goToBoard} />}
         </div>
       ) : (
         <>
@@ -501,7 +509,7 @@ export default function AnalyticsOverview({
                   filtered={filtered}
                   failed={settled && !cumulative}
                   onOpenColumn={openColumn}
-                  onGoToBoard={onGoToBoard}
+                  onGoToBoard={onGoToBoard && goToBoardSlice}
                   parentLine={bottleneckParentLine(wipAge, cumulative?.bottleneck_column_uid ?? null)}
                 />
               </RegionSlot>
