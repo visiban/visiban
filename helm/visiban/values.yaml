@@ -125,6 +125,11 @@ backend:
     # (nginx's 60 s default), so a slow refresh above 3 can return 504 while
     # the fetch still fills the cache (see docs/administration/configuration.md).
     gitLensMaxPages: null
+    # GIT_LENS_GITLAB_URL (#1645): the GitLab the lens reads, https only, e.g.
+    # "https://gitlab.example.com" for a self-managed instance. Empty (default)
+    # renders nothing, so the backend default of https://gitlab.com applies. The
+    # optional read_api token is secret.gitLensGitlabToken, below.
+    gitLensGitlabUrl: ""
     # Outbound webhooks (#863). true renders WEBHOOKS_ENABLED=true on every
     # backend container; also enable webhooks.dispatcher below, or nothing is
     # delivered. Refused together with demo.enabled. docs/features/webhooks.md.
@@ -462,8 +467,14 @@ secret:
   # if OIDC is enabled (OIDC_SERVER_URL is read from values, not the Secret). Add
   # email-password if backend.email.backend is "smtp" (or empty with
   # backend.email.host set) and backend.email.existingSecret is empty. Keys for
-  # unused providers can be empty strings.
+  # unused providers can be empty strings. Optionally add git-lens-gitlab-token
+  # (see gitLensGitlabToken below); a missing key leaves the lens anonymous.
   existingSecret: ""
+  # GIT_LENS_GITLAB_TOKEN (#1645): optional read_api token (a GitLab service
+  # account) the Issue Board Lens sends instead of reading GitLab anonymously.
+  # Only used when existingSecret is empty and backend.settings.gitLensEnabled is
+  # true. Empty (default) keeps anonymous reads.
+  gitLensGitlabToken: ""
   # Django SECRET_KEY — only used when existingSecret is empty.
   # Generate with: python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
   djangoSecretKey: "change-me-in-production"

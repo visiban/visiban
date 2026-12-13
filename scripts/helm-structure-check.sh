@@ -2463,6 +2463,39 @@ check_git_lens_max_pages() {
   [ "$bad" -eq 0 ] && pass "GIT_LENS_MAX_PAGES is absent by default, renders the set value in the backend container, and is bounded 1..10 by the schema"
 }
 
+check_git_lens_gitlab() {
+  section "18c. GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN are absent by default; the URL is https-only; the token needs the lens on (#1645)"
+  local got bad=0
+  for name in GIT_LENS_GITLAB_URL GIT_LENS_GITLAB_TOKEN; do
+    got="$(backend_env_value "$name")"
+    if [ -n "$got" ]; then
+      fail "$name renders by default, expected absent: $got"; bad=1
+    fi
+  done
+  got="$(backend_env_value GIT_LENS_GITLAB_URL --set backend.settings.gitLensGitlabUrl=https://git.example.com)"
+  if ! grep -qE '^deployment/backend=https://git.example.com$' <<< "$got"; then
+    fail "gitLensGitlabUrl does not render GIT_LENS_GITLAB_URL on the backend: ${got:-<none>}"; bad=1
+  fi
+  got="$(backend_env_value GIT_LENS_GITLAB_URL --set backend.settings.gitLensGitlabUrl=http://git.example.com)"
+  if [ "$got" != "RENDER-ERROR" ]; then
+    fail "an http:// gitLensGitlabUrl should fail schema validation but rendered: ${got:-<none>}"; bad=1
+  fi
+  # A token with the lens off renders nothing: the variable would be dead weight.
+  got="$(backend_env_value GIT_LENS_GITLAB_TOKEN --set secret.gitLensGitlabToken=structure-check-token)"
+  if [ -n "$got" ]; then
+    fail "GIT_LENS_GITLAB_TOKEN renders with the lens off: $got"; bad=1
+  fi
+  got="$(backend_env_value GIT_LENS_GITLAB_TOKEN --set backend.settings.gitLensEnabled=true --set secret.gitLensGitlabToken=structure-check-token)"
+  if ! grep -qE '^deployment/backend=' <<< "$got"; then
+    fail "gitLensEnabled + secret.gitLensGitlabToken does not render GIT_LENS_GITLAB_TOKEN on the backend: ${got:-<none>}"; bad=1
+  fi
+  # The token is a secretKeyRef, never a literal value in the pod spec.
+  if grep -q 'structure-check-token' <<< "$got"; then
+    fail "GIT_LENS_GITLAB_TOKEN renders the token as a literal env value: $got"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN are absent by default, the URL is https-only, and the token is a Secret reference rendered only with the lens on"
+}
+
 # ---------------------------------------------------------------------------
 # 19. The webhook-secret sweep CronJob survives `--reuse-values` (#2119).
 # ---------------------------------------------------------------------------
@@ -2568,6 +2601,7 @@ run_all_checks() {
   check_pat_refuse_legacy_tokens
   check_db_pool
   check_git_lens_max_pages
+  check_git_lens_gitlab
   check_sweep_webhook_secrets_fallback
   check_dispatcher_egress_policy
   check_share_cache_and_rollout

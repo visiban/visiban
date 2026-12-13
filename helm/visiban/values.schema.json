@@ -127,6 +127,11 @@
               "minimum": 1,
               "maximum": 10
             },
+            "gitLensGitlabUrl": {
+              "description": "GIT_LENS_GITLAB_URL (#1645). The GitLab the Issue Board Lens reads, https only. Empty (default) leaves the variable unset, so the backend default of https://gitlab.com applies. The backend validates the rest at startup.",
+              "type": "string",
+              "pattern": "^(https://[^\\s@?#]+)?$"
+            },
             "webhooksEnabled": {
               "description": "WEBHOOKS_ENABLED (#863). true lets board admins register outbound webhooks; false (default) leaves the variable unset. Refused together with demo.enabled.",
               "type": "boolean"
@@ -425,7 +430,11 @@
       "additionalProperties": false,
       "properties": {
         "existingSecret": { "type": "string" },
-        "djangoSecretKey": { "type": "string" }
+        "djangoSecretKey": { "type": "string" },
+        "gitLensGitlabToken": {
+          "description": "GIT_LENS_GITLAB_TOKEN (#1645). Optional read_api GitLab token for the Issue Board Lens, stored in the chart-managed Secret as git-lens-gitlab-token. Empty (default) keeps anonymous reads.",
+          "type": "string"
+        }
       }
     },
     "postgresql": {

@@ -22,7 +22,7 @@ Set `GIT_LENS_ENABLED=true`, then pick a provider and `owner/repo` in **Board Se
 ## Prerequisites
 
 - **Operator:** sets `GIT_LENS_ENABLED=true`. When it is absent or `false`, there is no Lens tab, no Lens settings, and no related API surface.
-- **Board admin configuring the lens:** needs a linked GitHub account (GitHub repositories) or a Visiban login (GitLab public repositories are read anonymously).
+- **Board admin configuring the lens:** needs a linked GitHub account (GitHub repositories) or a Visiban login (GitLab public repositories are read anonymously, or with the operator's optional [instance token](#gitlab-rate-limits-and-the-instance-token)).
 - **Repository:** only **public repositories** are supported in this release. Private repositories are not accessible.
 
 ---
@@ -123,7 +123,7 @@ The pipeline view derives a workflow from what's actually happening in the repos
 
 Each card shows the branch name or MR that placed it there, so you see the evidence without opening the issue.
 
-- Branch and open-MR detection requires the repository to be on **github.com** or **gitlab.com**; GitLab reads are anonymous.
+- Branch and open-MR detection requires the repository to be on **github.com**, **gitlab.com**, or the self-managed GitLab named by `GIT_LENS_GITLAB_URL`. GitLab reads are anonymous unless the operator sets an [instance token](#gitlab-rate-limits-and-the-instance-token).
 - This evidence is fetched only for the Pipeline view, bounded by the lens's shared cache.
 - For the full precedence rules and payload shape, see [Pipeline column dimension](../api/git-lens.md#pipeline-column-dimension) in the API reference.
 
@@ -192,7 +192,7 @@ The lens doesn't poll. Click **Refresh** in the provenance banner above the boar
 !!! tip
     Refresh after closing a sprint or milestone to update the board before your retrospective.
 
-**Watch out:** to protect your provider's API rate limit, which everyone viewing the same repository shares, fetches are capped:
+**Watch out:** to protect your provider's API rate limit, which everyone viewing the same repository shares, fetches are capped (for GitLab, see also [GitLab rate limits and the instance token](#gitlab-rate-limits-and-the-instance-token)):
 
 - **Refresh:** once every 30 seconds per person, per repository.
 - **Pivots and filter changes too:** 12 fetches per five minutes.
@@ -228,6 +228,58 @@ If your GitHub token expires or is revoked, the lens shows an authentication err
 
 GitLab public repositories are read anonymously and need no linked account.
 
+### GitHub's rate limits and terms
+
+These describe the lens's current behavior; nothing here needs configuring. From [GitHub's REST rate-limit docs](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) and [Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service):
+
+- **Unauthenticated:** 60 requests per hour per IP. The lens never reads GitHub anonymously; it requires the viewer's token.
+- **Authenticated users:** 5,000 per hour **per user**, shared across all of that user's personal access tokens, OAuth apps and user-authorized apps. A viewer who uses other GitHub tools heavily can see the lens throttled, and the other way around.
+- **GitHub App installation tokens:** at least 5,000 per hour, rising with repository count; 15,000 per hour on Enterprise Cloud. The lens doesn't use one.
+- **Secondary limits:** about 100 concurrent requests, plus per-minute point limits, independent of the hourly quota. Exceeding them returns `403` or `429`.
+- **ToS section H:** "You may not share API tokens to exceed GitHub's rate limitations." Per-viewer tokens comply. Don't pool or share tokens to get around the limits; excessive use can get an account's API access suspended.
+- **ToS section B.3:** one free machine account per person, used only for automation. Keep that in mind before creating a "lens bot" GitHub account.
+
+---
+
+<a id="gitlab-rate-limits-and-the-instance-token"></a>
+
+## GitLab rate limits and the instance token <span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Every GitLab read comes from the **Visiban server**, not the viewer's browser. Without a token, all boards and all users on an instance share gitlab.com's anonymous limit for the server's IP address: **60 requests per hour**. That includes everyone behind the same NAT, and every visitor of a demo instance.
+
+**Why one board can use it all:** the shared cache fetches about once a minute while a board is being viewed. Each fetch is 1 to 3 issue pages, plus up to 4 more calls for [Pipeline columns](#pipeline-columns). That's 60 to 420 calls per hour against a 60-per-hour cap. When gitlab.com answers `429`, the board keeps showing its cached data for up to 10 minutes, then shows a rate-limit error until the hour resets.
+
+### Setting an instance token (operators)
+
+Set two optional environment variables on the backend and restart it:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GIT_LENS_GITLAB_TOKEN` | unset | A `read_api` token sent with every GitLab lens request. Unset keeps today's anonymous reads exactly. |
+| `GIT_LENS_GITLAB_URL` | `https://gitlab.com` | The GitLab the lens reads. Set it to a self-managed instance, such as `https://gitlab.example.com` or `https://example.com/gitlab`. |
+
+- **Use a service account.** On gitlab.com, service accounts are available on the **Free** tier since GitLab 18.11 (up to 100 per top-level group, created by a group Owner). A service account isn't tied to one person, and it gets its own per-user rate bucket. Project and group access tokens need Premium or Ultimate.
+- **Scope:** `read_api` only. Record the expiry date and rotate the token before it expires. An expired or revoked token makes every GitLab lens show an authentication error.
+- **Public projects only.** With a token, the lens first checks the project: it must be `public`, with issues open to everyone (and, for Pipeline columns, the repository and merge requests too). Anything else gets the same "Repository not found" answer an anonymous read gets, and confidential issues are never requested. So a board admin can't read a private project through the token, even one the service account can see. The check is cached for 5 minutes per project.
+- **The token goes to one host.** It is sent only to `GIT_LENS_GITLAB_URL`'s host. Board admins choose a repository path, never a host.
+- **The URL is validated at startup:** `https` only, no `user:password@`, no query, fragment, percent-escapes or `..`. A bad value stops the backend from starting with an error that doesn't repeat the value.
+- **Confirm the mode:** at startup the backend logs `git_lens gitlab mode=token host=gitlab.com` (or `mode=anonymous`). The token itself is never logged.
+
+### What can go wrong with a token from a Free account
+
+- **Sustained cap.** The service account gets 5,000 requests per hour. Work it out as calls per fetch × boards being viewed × 60 fetches per hour: at the default of up to 4 calls per fetch for an issue board (3 issue pages and the project check), 20 boards open all day use about 4,800 per hour. Pipeline columns or a raised `GIT_LENS_MAX_PAGES` add more.
+- **Burst cap.** Free accounts also get 100 requests per minute. A cold cache, such as after a restart while many boards load at once, can hit it.
+- **Shared group bucket.** GitLab also limits each **top-level group** on Free to 5,000 per hour and 400 per minute. Lens reads of a project probably count against that project's top-level group, so a lens pointed at your own Free group's project can compete with your team's CI, git clones and API use: a busy lens could get your own pipelines rate-limited. GitLab's docs don't yet say exactly which bucket is charged.
+- **Single-owner risk.** A human's personal access token instead of a service account shares that person's 5,000 per hour with their own `glab`, IDE and agent use, and the lens breaks when they leave or the token expires.
+- **Where to look.** A throttled board shows the rate-limit error (`rate_limited`, with the provider's `Retry-After` value when it sends one), and the **Synced X ago** indicator stops advancing while stale data is shown. The [usage report](#monitoring-outbound-api-usage) counts `rate_limited` outcomes for `gitlab`.
+
+### Workarounds
+
+- **Self-host GitLab** and point `GIT_LENS_GITLAB_URL` at it. Self-managed instances set their own limits (**Admin → Settings → Network → User and IP rate limits**), so the gitlab.com tier limits don't apply. This is the main option for heavy use.
+- **Upgrade the namespace.** From January 2027, Premium and Ultimate raise the per-user cap to 15,000 and 25,000 per hour.
+- **Reduce call volume.** Use milestone, label and assignee filters, avoid Pipeline columns on busy boards, and keep fewer lens boards per repository. The shared cache already turns many viewers of one board into one fetch.
+- **Without a token**, expect the 60-per-hour ceiling above: one open board can use it up.
+
 ---
 
 ## Large repositories
@@ -246,7 +298,8 @@ The cap applies per refresh. An operator can raise it for the whole instance wit
 
 | Limitation | Detail |
 |---|---|
-| Public repositories only | Private repositories are not supported. Attempting to configure one produces an error. |
+| Public repositories only | Private repositories are not supported. Attempting to configure one produces an error. This holds with a GitLab instance token too. |
+| GitLab rate limit | Without `GIT_LENS_GITLAB_TOKEN`, every GitLab lens on the instance shares gitlab.com's anonymous 60 requests per hour. See [GitLab rate limits and the instance token](#gitlab-rate-limits-and-the-instance-token). |
 | Read-only | Issues cannot be created, edited, closed, or labeled from Visiban. |
 | Single repository per board | Each board can have at most one lens configuration. |
 | No automatic refresh | Data must be refreshed manually. |
@@ -264,6 +317,8 @@ The cap applies per refresh. An operator can raise it for the whole instance wit
 | "GitHub account not linked" prompt. | Link your GitHub account in **Settings → Connected accounts** and reload the Lens tab. |
 | "GitHub API error (301)" or another upstream error after the repository was renamed or transferred. | The Lens does not follow redirects, so a moved repository returns an upstream error. Update the connection's repository slug to the new `owner/name`. |
 | Issues are missing or stale. | Click **Refresh** in the provenance banner above the board to pull the latest data from the provider. |
+| GitLab boards show a rate-limit error or stop updating. | The instance is at gitlab.com's limit. See [GitLab rate limits and the instance token](#gitlab-rate-limits-and-the-instance-token). |
+| Every GitLab board shows an authentication error. | The operator's `GIT_LENS_GITLAB_TOKEN` expired or was revoked. Rotate it and restart the backend. |
 | The issue cap notice appears. | Filter the view by milestone, label, or assignee to focus on a subset of work. Those filters are applied at the provider, so they reach issues beyond the cap. An operator can raise the cap to at most 1,000 issues with `GIT_LENS_MAX_PAGES`. |
 | A GitHub milestone filter returns an empty board. | No milestone with that exact title exists in the repository. Milestone titles are matched exactly, including capitalization, so pick one from the suggestions to be sure. |
 
@@ -275,7 +330,7 @@ The cap applies per refresh. An operator can raise it for the whole instance wit
 
 Site admins can read `GET /api/v1/admin/git-lens/usage/` to see the lens's outbound GitHub and GitLab calls, and why they have a hard upper bound. The usage report's fields may change while the lens is experimental.
 
-**Why it matters:** the Issue Board Lens reads GitHub and GitLab on behalf of the people viewing a lens board. GitLab reads are anonymous, so they count against your **instance's** IP address and the rate limit gitlab.com applies to it. GitHub reads use each viewer's own token.
+**Why it matters:** the Issue Board Lens reads GitHub and GitLab on behalf of the people viewing a lens board. GitLab reads are anonymous unless the operator sets `GIT_LENS_GITLAB_TOKEN`, so by default they count against your **instance's** IP address and the rate limit gitlab.com applies to it ([details](#gitlab-rate-limits-and-the-instance-token)). GitHub reads use each viewer's own token.
 
 Two surfaces are available only while `GIT_LENS_ENABLED=true`:
 
@@ -368,7 +423,7 @@ However many people view it or how they filter, the lens cannot generate unbound
 | Limit | Default | Effect |
 |---|---|---|
 | Shared cache (`cache_soft_ttl_seconds`) | 60 s | Everyone viewing the same GitLab repository, pivot and filter shares one fetch per minute. GitHub is cached per viewer. |
-| Calls per fetch (`max_outbound_calls_per_fetch`) | 9 | At most 3 issue pages (`max_issue_pages`, set by `GIT_LENS_MAX_PAGES`), 1 page of recently updated closed issues (read separately since 1.3 so closed issues don't use the open-issue budget), 2 branch pages, 2 merge-request pages and 1 milestone page. Each extra issue page adds one call here and ten seconds to the fetch lock. |
+| Calls per fetch (`max_outbound_calls_per_fetch`) | 9 | At most 3 issue pages (`max_issue_pages`, set by `GIT_LENS_MAX_PAGES`), 1 page of recently updated closed issues (read separately since 1.3 so closed issues don't use the open-issue budget), 2 branch pages, 2 merge-request pages and 1 milestone page (GitHub) or 1 project-visibility check (GitLab with an instance token; a fetch reads one provider, so the bound is the same). Each extra issue page adds one call here and ten seconds to the fetch lock. |
 | Fetches per user per repository (`fetch_budget_per_user_repo`) | 12 per 5 min | Covers refreshes, pivots and new filter values alike. |
 | Fetches per user across all repositories (`fetch_budget_per_user`) | 48 per 5 min | Stops one account from multiplying its budget by pointing boards at many repositories. |
 | Calls per user (`max_outbound_calls_per_user_per_window`) | 432 per 5 min | The product of the two lines above: the most one account can cause, whatever it does. |

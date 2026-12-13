@@ -313,6 +313,20 @@ GIT_LENS_ENABLED = env.bool("GIT_LENS_ENABLED", default=False)
 # Read as a string on purpose: env.int would refuse to boot on a non-number, and
 # clamp_max_pages turns any unusable value into the default instead.
 GIT_LENS_MAX_PAGES = env.str("GIT_LENS_MAX_PAGES", default="3")
+# Optional instance-level GitLab token and self-managed base URL (#1645). Unset,
+# the lens reads gitlab.com anonymously exactly as before. The token should be a
+# read_api token for a dedicated service account; git_lens.providers sends it only
+# to GIT_LENS_GITLAB_URL's host, and only for projects that are public. The URL is
+# env-only (never a board setting) so no board admin can choose where the token
+# goes, and a bad value refuses to boot rather than surfacing later as a 502.
+GIT_LENS_GITLAB_TOKEN = env.str("GIT_LENS_GITLAB_TOKEN", default="")
+from git_lens.gitlab_url import InvalidGitLabURL as _InvalidGitLabURL  # noqa: E402
+from git_lens.gitlab_url import normalize_gitlab_base_url as _normalize_gitlab_base_url  # noqa: E402
+
+try:
+    GIT_LENS_GITLAB_URL = _normalize_gitlab_base_url(env.str("GIT_LENS_GITLAB_URL", default=""))
+except _InvalidGitLabURL as _exc:
+    raise ImproperlyConfigured(str(_exc)) from None
 
 # MCP (Model Context Protocol) server — exposes Visiban boards to AI agents
 # over the Streamable HTTP transport at /mcp (#511). Off by default: it is a

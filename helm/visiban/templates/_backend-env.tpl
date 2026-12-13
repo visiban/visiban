@@ -283,6 +283,23 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: GIT_LENS_MAX_PAGES
   value: {{ $ctx.Values.backend.settings.gitLensMaxPages | int | toString | quote }}
 {{- end }}
+{{- /* GIT_LENS_GITLAB_URL / GIT_LENS_GITLAB_TOKEN (#1645). The URL renders only
+  when set. The token renders only with the lens on and a token to read: from
+  the chart Secret when secret.gitLensGitlabToken is set, or from an
+  existingSecret's optional git-lens-gitlab-token key (optional: true, so a
+  Secret without the key keeps the lens anonymous instead of failing the pod). */}}
+{{- if $ctx.Values.backend.settings.gitLensGitlabUrl }}
+- name: GIT_LENS_GITLAB_URL
+  value: {{ $ctx.Values.backend.settings.gitLensGitlabUrl | quote }}
+{{- end }}
+{{- if and $ctx.Values.backend.settings.gitLensEnabled (or $ctx.Values.secret.gitLensGitlabToken $ctx.Values.secret.existingSecret) }}
+- name: GIT_LENS_GITLAB_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: git-lens-gitlab-token
+      optional: true
+{{- end }}
 {{- /* Outbound webhooks (#863). Rendered only when set, like the flags above. */}}
 {{- if $ctx.Values.backend.settings.webhooksEnabled }}
 - name: WEBHOOKS_ENABLED

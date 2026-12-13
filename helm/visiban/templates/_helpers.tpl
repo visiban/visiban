@@ -173,6 +173,9 @@ gitlab-client-secret: {{ .Values.backend.oauth.gitlab.clientSecret | quote }}
 oidc-client-id: {{ .Values.backend.oauth.oidc.clientId | quote }}
 oidc-client-secret: {{ .Values.backend.oauth.oidc.clientSecret | quote }}
 {{- end }}
+{{- if .Values.secret.gitLensGitlabToken }}
+git-lens-gitlab-token: {{ .Values.secret.gitLensGitlabToken | quote }}
+{{- end }}
 {{- if and (include "visiban.emailSmtpPassword" .) (not .Values.backend.email.existingSecret) }}
 {{ .Values.backend.email.passwordKey | default "email-password" }}: {{ .Values.backend.email.password | quote }}
 {{- end }}
