@@ -421,7 +421,7 @@ export const COMMENTS: CardComment[] = [
     body: 'Northwind confirmed the 14 IdP groups. Role mapping is ready for review.',
     created_at: ago(2 * DAY + 3 * HOUR),
     updated_at: ago(2 * DAY + 3 * HOUR),
-    imported_from_username: null,
+    imported_from_username: null, edited_at: null,
   },
 ]
 

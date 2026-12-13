@@ -28,6 +28,7 @@ vi.mock('../api/cards', () => ({
   getCardTimeline: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
   addCardComment: vi.fn(),
   deleteComment: vi.fn(),
+  editComment: vi.fn(),
   updateCard: vi.fn(),
   getCardAttachments: vi.fn().mockResolvedValue([]),
   getCardReferences: vi.fn().mockResolvedValue([]),
@@ -2214,6 +2215,55 @@ describe('CardDetail', () => {
       await waitFor(() => expect(getChecklist as ReturnType<typeof vi.fn>).toHaveBeenCalledTimes(2))
       expect(screen.queryByText('Item A')).not.toBeInTheDocument()
       expect(screen.queryByText('Item B')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('edit your own comment (#3136)', () => {
+    beforeEach(() => rememberCardDetailTab('comments'))
+    const otherUser = { ...fakeUser, id: fakeUser.id + 1000, username: 'someone_else_3136' }
+    async function renderWith(author: typeof fakeUser, extra: Record<string, unknown> = {}) {
+      const { getCardComments } = await import('../api/cards')
+      ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([
+        { id: 1, author, body: 'Helo world', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null, ...extra },
+      ])
+      const user = userEvent.setup()
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      await screen.findByText('Helo world')
+      return user
+    }
+
+    it('saves the new body and shows "edited"', async () => {
+      const { editComment } = await import('../api/cards')
+      ;(editComment as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: 1, author: fakeUser, body: 'Hello world', created_at: new Date().toISOString(), updated_at: '',
+        imported_from_username: null, edited_at: new Date().toISOString(),
+      })
+      const user = await renderWith(fakeUser)
+      await user.click(screen.getByRole('button', { name: 'Edit comment' }))
+      const box = screen.getByRole('textbox', { name: 'Edit comment' })
+      await user.clear(box)
+      await user.type(box, 'Hello world')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      expect(editComment).toHaveBeenCalledWith(defaultProps().board.id, defaultProps().card.id, 1, 'Hello world')
+      expect(await screen.findByText('Hello world')).toBeInTheDocument()
+      expect(screen.getByText('edited')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Edit comment' })).not.toBeInTheDocument()
+    })
+
+    it('Cancel leaves the comment as it was', async () => {
+      const { editComment } = await import('../api/cards')
+      ;(editComment as ReturnType<typeof vi.fn>).mockClear()
+      const user = await renderWith(fakeUser)
+      await user.click(screen.getByRole('button', { name: 'Edit comment' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByText('Helo world')).toBeInTheDocument()
+      expect(editComment).not.toHaveBeenCalled()
+    })
+
+    it("offers no Edit on someone else's comment, and shows a stored edit", async () => {
+      await renderWith(otherUser, { edited_at: new Date().toISOString() })
+      expect(screen.queryByRole('button', { name: 'Edit comment' })).not.toBeInTheDocument()
+      expect(screen.getByText('edited')).toBeInTheDocument()
     })
   })
 
