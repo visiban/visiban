@@ -3330,6 +3330,34 @@ class JoinGroupView(APIView):
 
                 transaction.on_commit(_broadcast_member_added)
 
+            # Still inside the transaction, holding the group lock taken
+            # above (#3134): a group delete queued behind this join waits on
+            # that lock, and once the join commits it may remove the group
+            # before a re-fetch outside the transaction runs, which raised
+            # Group.DoesNotExist (a 500). Reading and serializing the group
+            # here answers the join from the state it committed.
+            # Re-fetch the group with the same annotations that GroupViewSet.get_queryset()
+            # applies so GroupSerializer.get_member_count / board_count / subgroup_count
+            # and get_is_starred() read from annotated attributes instead of issuing up to
+            # 4 extra subqueries against the bare instance (#722).
+            # The full parent chain (six levels, as in _annotated_groups) so the
+            # can_place_boards admin check walks loaded rows at any depth (#1692).
+            annotated_group = annotate_group_counts(
+                Group.objects.select_related(
+                    "owner", *["__".join(["parent"] * d) for d in range(1, 7)],
+                ).prefetch_related("labels")
+            ).annotate(
+                _is_starred=Exists(
+                    GroupFavorite.objects.filter(user=request.user, group=OuterRef("pk"))
+                ),
+            ).get(pk=link.group_id)
+            # The caller holds a direct membership on this group (get_or_create
+            # above), so nothing is withheld; saying so skips the ancestor walk
+            # GroupSerializer would otherwise run.
+            group_data = GroupSerializer(
+                annotated_group, context={"request": request, "group_access": full_group_access},
+            ).data
+
         logger.info(
             "Invite token redeemed. token=%s group_id=%s user_id=%s new_member=%s ip=%s outcome=success",
             link.prefix,
@@ -3338,25 +3366,4 @@ class JoinGroupView(APIView):
             created,
             ip,
         )
-        # Re-fetch the group with the same annotations that GroupViewSet.get_queryset()
-        # applies so GroupSerializer.get_member_count / board_count / subgroup_count
-        # and get_is_starred() read from annotated attributes instead of issuing up to
-        # 4 extra subqueries against the bare instance (#722).
-        # The full parent chain (six levels, as in _annotated_groups) so the
-        # can_place_boards admin check walks loaded rows at any depth (#1692).
-        annotated_group = annotate_group_counts(
-            Group.objects.select_related(
-                "owner", *["__".join(["parent"] * d) for d in range(1, 7)],
-            ).prefetch_related("labels")
-        ).annotate(
-            _is_starred=Exists(
-                GroupFavorite.objects.filter(user=request.user, group=OuterRef("pk"))
-            ),
-        ).get(pk=link.group_id)
-        # The caller holds a direct membership on this group (get_or_create
-        # above), so nothing is withheld; saying so skips the ancestor walk
-        # GroupSerializer would otherwise run.
-        group_data = GroupSerializer(
-            annotated_group, context={"request": request, "group_access": full_group_access},
-        ).data
         return Response(group_data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
