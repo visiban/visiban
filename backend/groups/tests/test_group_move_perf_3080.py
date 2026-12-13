@@ -18,7 +18,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from boards.models import CardActivity
-from boards.tests.test_reassignment_3033 import _card
+from boards.tests.test_reassignment_3033 import _board, _card
 from boards.views import _helpers as board_helpers
 from groups import access_diff
 from groups.access_diff import compute_access_diff
@@ -197,3 +197,76 @@ class BulkRenderTests(_Tree, TestCase):
         with CaptureQueriesContext(connection) as none:
             record_card_updated_frames(self.board, [], self.mover.pk, board_helpers.render_card_payloads)
         self.assertEqual(len(none), 0)
+
+
+class UnassignQueryCountTests(_Tree, TestCase):
+    """The total query cost of ``_unassign_cards`` across N cards (#3080 perf gate).
+
+    Each card still costs its own row lock and ``update_card``'s per-card
+    work (the savepoint, its re-reads, the two writes, the reload, the
+    ``assignee_change`` activity row and the parent-link read), the same as a
+    manual unassign, so the total grows with N. What must not grow is that
+    per-card cost: the board locks, the access snapshot, the render pass and
+    the undo rows are paid once per call or once per board.
+    """
+
+    # Measured on this branch. A new per-card read shows up here as a
+    # higher number; lower it when update_card gets cheaper.
+    PER_CARD_QUERIES = 13
+
+    def setUp(self):
+        cache.clear()
+        self.build()
+        # Keep the cards assigned through the move, then unassign them
+        # directly: plat has lost access, so every card qualifies.
+        r = self.move(self.backend.pk)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.entry = GroupHistoryEntry.objects.get()
+        self.board_two = _board("Team board two", self.mover, group=self.team)
+
+    def _cost(self, per_board, boards):
+        from groups.moves import _unassign_cards
+
+        ids = [
+            _card(board, f"plat q{per_board}.{board.pk}.{i}", assignee=self.plat).pk
+            for board in boards for i in range(per_board)
+        ]
+        cache.clear()
+        real = board_helpers.render_card_payloads
+        with mock.patch("boards.broadcast.record_board_event", return_value=1) as recorded, \
+                mock.patch.object(board_helpers, "render_card_payloads", side_effect=real) as render, \
+                CaptureQueriesContext(connection) as ctx:
+            done = _unassign_cards(self.entry, ids, self.mover)
+        self.assertEqual(done, len(ids))
+        frames = [c for c in recorded.call_args_list if c.args[1] == "card.updated"]
+        self.assertEqual(len(frames), len(ids))
+        self.assertEqual(render.call_count, len(boards))
+        return len(ctx), render
+
+    def test_total_is_linear_with_a_pinned_per_card_cost(self):
+        one, _ = self._cost(1, [self.board])
+        two, _ = self._cost(2, [self.board])
+        five, _ = self._cost(5, [self.board])
+        self.assertEqual((two - one, five - one), (self.PER_CARD_QUERIES, 4 * self.PER_CARD_QUERIES), (one, two, five))
+
+    def test_two_boards_render_once_each_and_cost_only_the_per_card_queries_more(self):
+        one_each, _ = self._cost(1, [self.board, self.board_two])
+        three_each, render = self._cost(3, [self.board, self.board_two])
+        self.assertEqual(three_each - one_each, 4 * self.PER_CARD_QUERIES)
+        # One render pass per board, in board pk order, each with only its own cards.
+        rendered = [(c.args[0].pk, len(c.args[1])) for c in render.call_args_list]
+        self.assertEqual(rendered, sorted([(self.board.pk, 3), (self.board_two.pk, 3)]))
+
+    def test_two_boards_in_one_move_render_once_per_board(self):
+        _card(self.board_two, "plat two", assignee=self.plat)
+        undo = _client(self.mover).post(f"/api/v1/groups/{self.team.pk}/history/{self.entry.pk}/undo/")
+        self.assertEqual(undo.status_code, 201, undo.content)
+        real = board_helpers.render_card_payloads
+        with mock.patch.object(board_helpers, "render_card_payloads", side_effect=real) as render, \
+                mock.patch("boards.broadcast.record_board_event", return_value=1):
+            r = self.move(self.backend.pk, card_assignment="unassign")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["cards_unassigned"], 2)
+        self.assertEqual(
+            [c.args[0].pk for c in render.call_args_list], sorted([self.board.pk, self.board_two.pk]),
+        )
