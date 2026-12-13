@@ -32,7 +32,6 @@ The caller owns the ``group.updated`` broadcast: a REST update broadcasts once
 for the whole request, after its other fields are saved.
 """
 
-import functools
 import logging
 from dataclasses import dataclass
 
@@ -511,12 +510,12 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         # The old and new parents' own pages list this group among their
         # subgroups (with its "Custom (+N direct)" count) and show the move
         # in their History tab (#3081): one group.updated each, after commit.
-        from .broadcast import broadcast_move_parents_updated
+        def _broadcast_parents(old=old_parent_id, new=new_parent_id, aid=getattr(actor, "pk", None)):
+            from .broadcast import broadcast_move_parents_updated
 
-        transaction.on_commit(functools.partial(
-            broadcast_move_parents_updated, old_parent_id, new_parent_id,
-            actor_id=getattr(actor, "pk", None),
-        ))
+            broadcast_move_parents_updated(old, new, actor_id=aid)
+
+        transaction.on_commit(_broadcast_parents)
         send_after_commit(
             group_moved,
             "group_moved",

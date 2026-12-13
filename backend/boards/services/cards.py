@@ -1741,7 +1741,8 @@ def update_card(
             CardActivity.objects.bulk_create(activities)
 
         if deferred_card_updates is not None:
-            deferred_card_updates.append(card.pk)
+            # Collected at the end of the block, below, so a later step that
+            # raises leaves no id behind for a write that rolled back.
             payload = None
         else:
             payload = render(card)
@@ -1764,6 +1765,8 @@ def update_card(
                 assignment_notifications,
                 context={"previous_assignee_name": old_assignee_name},
             )
+        if deferred_card_updates is not None:
+            deferred_card_updates.append(card.pk)
     return CardMutationResult(card=card, payload=payload)
 
 
