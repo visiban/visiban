@@ -933,17 +933,32 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
   })
 
   it('Copy link (button and menu) writes the lane link and says so (#2763)', async () => {
-    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
     const user = userEvent.setup()
     // userEvent.setup() installs its own clipboard stub; spy on that one.
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/1?show=children&lane=20`)
+    // The documented lane link is ?focus=<id>: Children mode's ?show=children&lane= is ignored on a board without it.
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/1?focus=20`)
     expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Link to Customer A copied')
     await user.click(screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }))
     await user.click(screen.getByRole('menuitem', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledTimes(2)
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/boards/1?focus=20`)
+    unmount()
+    // Same URL on a board with Children mode (childrenAction set): never the mode-switching link.
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} childrenAction={{ inProgress: 3, onOpen: vi.fn() }} />)
+    await user.click(screen.getByRole('button', { name: 'Copy link to Customer A' }))
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/boards/1?focus=20`)
+  })
+
+  it('the lane menu wrapper reveals without the no-op focus: class; the focusable buttons keep it (#2763)', () => {
+    render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    const wrap = screen.getByRole('button', { name: 'Actions for swimlane "Customer A"' }).parentElement!.parentElement!
+    expect(wrap.className).toContain('group-hover:opacity-100')
+    expect(wrap.className).not.toContain('focus:opacity-100')
+    expect(screen.getByRole('button', { name: 'Copy link to Customer A' }).className).toContain('focus:opacity-100')
   })
 
   it('Copy link failure is said on screen (#2763)', async () => {

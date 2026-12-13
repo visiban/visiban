@@ -15,7 +15,7 @@ import type { HealthStatus } from "../../constants/healthStatus";
 import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/healthStatus";
 import BoardCell from "./BoardCell";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
-import { inProgressChip, laneLink } from "../../utils/childrenMode";
+import { inProgressChip } from "../../utils/childrenMode";
 import OverflowMenu from "../Layout/OverflowMenu";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
@@ -230,7 +230,9 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
 // The band's lane actions (#2763), as Children mode's REVEAL (#2862): drawn on band hover or keyboard focus anywhere
 // in the band, while the lane menu is open (its items take focus in a portal), and always where there is no hover.
 // Opacity only, so Tab still reaches them.
-const LANE_REVEAL = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100";
+// The wrapper span around the menu is not focusable, so it takes the reveal without `focus:opacity-100` (a no-op there).
+const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100";
+const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
 
 export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
@@ -261,13 +263,13 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   // as `bandSlots` fit, #2663), and "Details opens the Details grid plus Hidden on band
   // (N = details + hidden the viewer may see). A board with no tiers set resolves them by
   // position (`resolveLaneTiers`), so it no longer keeps the pre-#2439 "N fields" grid.
-  // Copy link (#2763): the same lane link Children mode copies. The state clears itself so the label does not stick.
+  // Copy link (#2763): the `?focus=<lane id>` link (docs/features/swimlanes.md); `laneLink` would switch a recipient into Children mode, or do nothing on a board without it. The state clears itself so the label does not stick.
   const [copied, setCopied] = useState<null | "ok" | "fail">(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
   const copyLaneLink = async () => {
     try {
-      await navigator.clipboard.writeText(laneLink(window.location.origin, boardId, swimlane.id));
+      await navigator.clipboard.writeText(`${window.location.origin}/boards/${boardId}?focus=${swimlane.id}`);
       setCopied("ok");
     } catch {
       setCopied("fail");
@@ -711,7 +713,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           {/* The lane menu renders for every role (#2763): Focus and Copy link first, the admin items after.
               Same reveal as the buttons; the open state is held here because a portaled menu breaks focus-within. */}
           <span
-            className={`shrink-0 inline-flex ${LANE_REVEAL} transition-opacity motion-reduce:transition-none ${menuOpen ? "!opacity-100" : ""}`}
+            className={`shrink-0 inline-flex ${LANE_REVEAL_WRAP} transition-opacity motion-reduce:transition-none ${menuOpen ? "!opacity-100" : ""}`}
             onDoubleClick={(e) => e.stopPropagation()}
           >
             <OverflowMenu
