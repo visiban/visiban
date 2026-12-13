@@ -32,22 +32,30 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   const pruneRef = useRef(pruneByIds);
   pruneRef.current = pruneByIds;
 
-  useEffect(() => {
+  // A failed load is its own state: without it an outage looks like "no groups"
+  // and the Groups page would offer its first-run empty state.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadNav = useCallback(() => {
     // Every page: the flow index drops pairs whose ends are missing from this
     // list, so page one alone would hide toggles for a viewer with >50 boards (#2643).
-    Promise.all([listAllGroups(), listAllBoards()])
+    return Promise.all([listAllGroups(), listAllBoards()])
       .then(([g, b]) => {
         setGroups(g);
         setBoards(b);
+        setLoadFailed(false);
         // Drop Recent entries whose board is no longer accessible (deleted,
         // membership revoked, or stale storage from a reset instance).
-        pruneByIds(new Set(b.map((brd) => brd.id)));
+        pruneRef.current(new Set(b.map((brd) => brd.id)));
       })
-      .catch(() => {})
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
-  // pruneByIds is recreated each render but only reads storage; run once on mount.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load, see comment above
   }, []);
+  useEffect(() => { void loadNav(); }, [loadNav]);
+  const reloadNav = useCallback(() => {
+    setLoading(true);
+    setLoadFailed(false);
+    void loadNav();
+  }, [loadNav]);
 
   // Upstream/downstream pairs (#2643) load on their own: the drawer and
   // switcher work without them, so a slow or failed load only hides the
@@ -170,5 +178,5 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
   }, []);
 
-  return { loading, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup, flows, flowsStatus, flowsFromPoll, reloadFlows };
+  return { loading, loadFailed, reloadNav, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup, flows, flowsStatus, flowsFromPoll, reloadFlows };
 }

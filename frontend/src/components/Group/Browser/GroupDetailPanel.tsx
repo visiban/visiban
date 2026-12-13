@@ -36,7 +36,7 @@ const BOARD = "M2 2.5h8v7H2zM6 2.5v7";
  * does not fire a request per row, and never for a navigation-only group
  * (the server would answer 403).
  */
-export default function GroupDetailPanel({ user, group, path, subgroups, onStar, onStartSubgroup, onSelect }: {
+export default function GroupDetailPanel({ user, group, path, subgroups, onStar, onStartSubgroup, onSelect, phone = false }: {
   user: User;
   group: Group;
   path: Group[];
@@ -44,6 +44,8 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
   onStar: (group: Group) => void;
   onStartSubgroup?: (group: Group) => void;
   onSelect: (id: number) => void;
+  /** Full-screen phone variant: one column, no card chrome, 44 px actions. Admin-only actions are omitted, not disabled. */
+  phone?: boolean;
 }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [boardsFailed, setBoardsFailed] = useState(false);
@@ -68,6 +70,8 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
   // Settings is admin-only on the group page; placing boards is its own right.
   // Same test as the group page's `isAdmin`, which decides whether the settings tab opens. The
   // "site_admin" role (can_access_all_content) does not pass it, so it gets no dead link.
+  // 44 px actions: always on a phone, on touch screens elsewhere.
+  const tall = phone ? "min-h-11" : "[@media(pointer:coarse)]:min-h-11";
   const canSettings = user.is_site_admin || group.current_user_role === "admin";
 
   // The group's access line for admins (#3034): custom when someone holds a direct role that
@@ -87,14 +91,14 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
       : group.current_user_role_source ? `Access comes from ${group.current_user_role_source.name}` : "You're a direct member";
 
   return (
-    <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
+    <aside aria-label={`${group.name} details`} className={phone ? "flex flex-col gap-4" : "w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto"}>
       <div className="flex flex-col gap-1">
         {path.length > 0 && (
           <nav aria-label="Group path" className="text-xs text-fg-tertiary">
             {path.map((p, i) => (
               <span key={p.id}>
                 {i > 0 && <span aria-hidden="true"> › </span>}
-                <button type="button" onClick={() => onSelect(p.id)} className="inline-flex items-center [@media(pointer:coarse)]:min-h-11 hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>
+                <button type="button" onClick={() => onSelect(p.id)} className={`inline-flex items-center ${tall} hover:text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{p.name}</button>
               </span>
             ))}
           </nav>
@@ -106,7 +110,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
             aria-pressed={group.is_starred}
             aria-label={`Star ${group.name}`}
             onClick={() => onStar(group)}
-            className={`w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
+            className={`${phone ? "w-11 h-11" : "w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"} inline-flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${group.is_starred ? "text-warning" : "text-fg-tertiary hover:text-fg"}`}
           >
             <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden="true" focusable="false">
               <path d="M8 1.5 9.9 5.6l4.4.5-3.3 3 .9 4.4L8 11.3l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill={group.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
@@ -140,23 +144,23 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
           {!canSettings && memberLine && (
             <p className="text-sm text-fg-secondary" data-testid="panel-access-plain">{memberLine}</p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Link to={`/groups/${group.id}`} className={buttonClasses("primary", { className: "gap-1.5 [@media(pointer:coarse)]:min-h-11" })}>Open group<Glyph d={CHEVRON} /></Link>
+          <div className={phone ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
+            <Link to={`/groups/${group.id}`} className={buttonClasses("primary", { className: `gap-1.5 ${tall} ${phone ? "col-span-2" : ""}` })}>Open group<Glyph d={CHEVRON} /></Link>
             {group.can_place_boards && onStartSubgroup && (
-              <Button variant="secondary" className="gap-1.5 [@media(pointer:coarse)]:min-h-11" onClick={() => onStartSubgroup(group)}><Glyph d={PLUS} />New subgroup</Button>
+              <Button variant="secondary" className={`gap-1.5 ${tall}`} onClick={() => onStartSubgroup(group)}><Glyph d={PLUS} />New subgroup</Button>
             )}
             {group.can_place_boards && (
-              <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: "[@media(pointer:coarse)]:min-h-11" })}>New board</Link>
+              <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: tall })}>New board</Link>
             )}
             {canSettings && (
-              <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses("quiet", { className: "[@media(pointer:coarse)]:min-h-11" })}>Settings</Link>
+              <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses(phone ? "secondary" : "quiet", { className: tall })}>Settings</Link>
             )}
           </div>
 
           <section aria-labelledby={`members-${group.id}`} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <SectionLabel id={`members-${group.id}`}>Members · {group.member_count}</SectionLabel>
-              <Link to={`/groups/${group.id}`} className={`text-xs text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center [@media(pointer:coarse)]:min-h-11`}>View all</Link>
+              <Link to={`/groups/${group.id}`} className={`text-xs text-info underline underline-offset-2 hover:text-info-on-tint focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded inline-flex items-center ${tall}`}>View all</Link>
             </div>
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">
@@ -197,7 +201,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
               <ListWell as="ul" label={`Subgroups of ${group.name}`}>
                 {subgroups.map((s) => (
                   <ListRow key={s.id} as="li" interactive>
-                    <button type="button" onClick={() => onSelect(s.id)} className={`flex-1 min-w-0 text-left break-words text-fg hover:underline [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{s.name}</button>
+                    <button type="button" onClick={() => onSelect(s.id)} className={`flex-1 min-w-0 text-left break-words text-fg hover:underline ${tall} focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>{s.name}</button>
                   </ListRow>
                 ))}
               </ListWell>
