@@ -28,9 +28,9 @@ Everyone on the board can read these policies in **Board settings → Rules & li
 
 **From a column:**
 
-1. In the column header, open the **⋮** menu and choose **Add policy…** (or **Edit settings…**, then the **Policy** tab). On a column that already has a policy, click **Policy** in the header, then **Edit policy**.
+1. In the column header, open the **⋮** menu and choose **Column settings…**, then **Entering this column**. On a column that already has a policy, click **Policy** in the header, then **Edit policy**, which opens the same section. Entry criteria are **Guidance**: they are shown, or confirmed, but never enforced.
 2. Under **Entry criteria**, click **+ Add criterion** and type one criterion per line, for example *Acceptance criteria written* or *Has an owner*.
-3. Under **Definition of done**, add what must be true before the card leaves the column, for example *Reviewed by a second engineer*.
+3. In the **Completion** section, under **Definition of done**, add what must be true before the card leaves the column, for example *Reviewed by a second engineer*.
 4. Use the **↑** and **↓** buttons to put the criteria in order, and **×** to remove one.
 5. Choose what happens when a card enters:
     - **Show the criteria** (the default): the criteria appear in the header and while a card is dragged over the column.

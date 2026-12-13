@@ -1,4 +1,4 @@
-// #2913 MR-D: staleness settings helpers, the Edit column field, Column details
+// #2913 MR-D: staleness settings helpers, the Column settings field, Column details
 // and the Rules & limits table.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -6,8 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import BoardSettingsStalenessSection from "../components/Board/BoardSettingsStalenessSection";
 import ColumnStalenessField from "../components/Board/ColumnStalenessField";
-import EditColumnModal from "../components/Board/EditColumnModal";
-import ColumnDetailsModal from "../components/Board/ColumnDetailsModal";
+import ColumnSettingsDialog from "../components/Board/ColumnSettingsDialog";
 import {
   countStaleNow, describeStalenessChange, EMPTY_STALENESS_DRAFT, fieldMessage, parseStaleDays,
   trimStaleDaysInput,
@@ -355,12 +354,12 @@ describe("a board default of 0 stored before 1.3 counts as 1", () => {
     expect(screen.getByText("Board default: 1 day")).toBeInTheDocument();
     expect(screen.getByTestId("stale-row-2")).toHaveTextContent("1 day");
     unmount();
-    render(<ColumnDetailsModal column={column(2, "Review")} boardDays={0} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog readOnly initialSection="limits" boardId={1} onUpdated={vi.fn()} column={column(2, "Review")} boardStaleDays={0} onClose={vi.fn()} />);
     expect(screen.getByText("1 day · Board default")).toBeInTheDocument();
   });
 
-  it("offers 1 day in Edit column", () => {
-    render(<EditColumnModal boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} cardCount={0} boardStaleDays={0} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} />);
+  it("offers 1 day in Column settings", () => {
+    render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={column(1, "A", { staleness_threshold_days: 9 })} boardStaleDays={0} onUpdated={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Use board default (1 day)" })).toBeInTheDocument();
   });
 });
@@ -369,8 +368,9 @@ describe("concurrent changes by another admin", () => {
   it("a rename does not send back the staleness values the modal opened with", async () => {
     const user = userEvent.setup();
     const props = { boardId: 1, cardCount: 0, onUpdated: vi.fn(), onRequestDelete: vi.fn(), onClose: vi.fn() };
-    const { rerender } = render(<EditColumnModal {...props} column={column(1, "A")} />);
-    rerender(<EditColumnModal {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
+    // #3115: Name is in General; the staleness values it opened with live in Limits & aging.
+    const { rerender } = render(<ColumnSettingsDialog initialSection="general" {...props} column={column(1, "A")} />);
+    rerender(<ColumnSettingsDialog initialSection="general" {...props} column={column(1, "A", { staleness_threshold_days: 9, never_stale: true })} />);
     await user.type(screen.getByRole("textbox", { name: "Name *" }), "B");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.updateColumn.mock.calls[0][2]).not.toHaveProperty("staleness_threshold_days");
@@ -386,9 +386,9 @@ describe("concurrent changes by another admin", () => {
   });
 });
 
-describe("Edit column › Settings: Stale after", () => {
+describe("Column settings › Limits & aging: Stale after", () => {
   const open = (col: Column) =>
-    render(<EditColumnModal boardId={1} column={col} cardCount={0} boardStaleDays={14} onUpdated={vi.fn()} onRequestDelete={vi.fn()} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog initialSection="limits" boardId={1} column={col} boardStaleDays={14} onUpdated={vi.fn()} onClose={vi.fn()} />);
   const field = () => screen.getByRole("textbox", { name: "Stale after" });
   const saveColumn = () => screen.getByRole("button", { name: "Save" });
 
@@ -471,28 +471,29 @@ describe("Edit column › Settings: Stale after", () => {
     expect(await screen.findByText(M.tooMany)).toBeInTheDocument();
   });
 
-  it("locks the field in a done column without claiming its value applies", () => {
+  it("locks the field in a done column and says, per #1845, the board default applies but done cards are left out (#3115)", () => {
     open(column(4, "Done", { is_done: true, staleness_threshold_days: 3 }));
     expect(field()).toBeDisabled();
     expect(screen.queryByRole("checkbox", { name: "Never goes stale" })).toBeNull();
-    expect(screen.getByText(/never flagged stale on the board/)).toBeInTheDocument();
+    expect(screen.getByText(/A done column keeps the board default, and its cards are left out of the stale digest, board health and Needs attention\./)).toBeInTheDocument();
+    expect(screen.queryByText(/never flagged stale/)).toBeNull();
   });
 });
 
-describe("ColumnDetailsModal", () => {
+describe("Column settings, read-only member form (was ColumnDetailsModal)", () => {
   it.each([
     [column(1, "A"), "14 days · Board default"],
     [served(1, "A", { staleness_threshold_days: 1 }), "1 day · Custom"],
     [column(1, "A", { never_stale: true }), "Never"],
-    [column(1, "A", { is_done: true, staleness_threshold_days: 3 }), "Not flagged stale (done column)"],
+    [column(1, "A", { is_done: true, staleness_threshold_days: 3 }), "Board default (done column)"],
   ])("reads the setting as text", (col, text) => {
-    render(<ColumnDetailsModal column={col} boardDays={14} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog readOnly initialSection="limits" boardId={1} onUpdated={vi.fn()} column={col} boardStaleDays={14} onClose={vi.fn()} />);
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("says only 'Board default' when the board value is unknown", () => {
-    render(<ColumnDetailsModal column={column(1, "A")} boardDays={undefined} onClose={vi.fn()} />);
+    render(<ColumnSettingsDialog readOnly initialSection="limits" boardId={1} onUpdated={vi.fn()} column={column(1, "A")} boardStaleDays={undefined} onClose={vi.fn()} />);
     expect(screen.getByText("Board default")).toBeInTheDocument();
   });
 });

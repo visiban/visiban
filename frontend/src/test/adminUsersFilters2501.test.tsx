@@ -12,6 +12,7 @@ vi.mock('../components/Common/Avatar', () => ({ default: () => <span data-testid
 
 const api = vi.hoisted(() => ({ getAdminUsers: vi.fn(), patchAdminUser: vi.fn(), deactivateAdminUser: vi.fn(), createAdminUser: vi.fn() }))
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getAdminUsers: (...a: unknown[]) => api.getAdminUsers(...a),
   patchAdminUser: (...a: unknown[]) => api.patchAdminUser(...a),
   deactivateAdminUser: (...a: unknown[]) => api.deactivateAdminUser(...a),

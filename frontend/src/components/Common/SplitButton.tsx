@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { domTypeaheadItem, useTypeahead } from "../../hooks/useTypeahead";
 
 export interface SplitButtonProps {
   /** Label on the primary action segment (static — do not flip per state). */
@@ -117,7 +118,18 @@ export default function SplitButton({
     else openMenu();
   };
 
+  // Type-to-jump over the rendered menu items (#3097); the menu content is the caller's, so it is read from the DOM.
+  const typeahead = useTypeahead({ wordsOnly: true });
+  const jumpTo = (e: React.KeyboardEvent) => {
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
+    const hit = typeahead(e, items.map((el) => domTypeaheadItem(el)), items.indexOf(document.activeElement as HTMLElement));
+    if (hit === null) return false;
+    if (hit >= 0) items[hit].focus();
+    return true;
+  };
+
   const handleChevronKeyDown = (e: React.KeyboardEvent) => {
+    if (open && jumpTo(e)) return;
     if (!open && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       openMenu();
@@ -132,6 +144,7 @@ export default function SplitButton({
       role="menu"
       id={menuId}
       aria-label={menuAriaLabel ?? `${primaryLabel} menu`}
+      onKeyDown={jumpTo}
       style={{ position: "fixed", top: anchor.top, right: anchor.right }}
       className="z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[200px]"
     >

@@ -22,12 +22,13 @@ vi.mock('@dnd-kit/sortable', () => ({
 }))
 
 vi.mock('../components/Board/BoardCell', () => ({
-  default: ({ column, swimlane, overlayCell, overlayLabel, currentCardId }: { column: Column; swimlane: Swimlane; overlayCell?: { value: number } | null; overlayLabel?: string; currentCardId?: number | null }) => (
+  default: ({ column, swimlane, overlayCell, overlayLabel, currentCardId, canModifyOthers }: { canModifyOthers?: boolean; column: Column; swimlane: Swimlane; overlayCell?: { value: number } | null; overlayLabel?: string; currentCardId?: number | null }) => (
     <div
       data-testid={`cell-${column.id}-${swimlane.id}`}
       data-current-card-id={String(currentCardId ?? '')}
       data-overlay-value={overlayCell ? String(overlayCell.value) : ''}
       data-overlay-label={overlayLabel ?? ''}
+      data-can-modify-others={String(canModifyOthers ?? false)}
     >
       Cell
     </div>
@@ -1450,5 +1451,14 @@ describe('SwimlaneRow — sortBand wiring (#2714)', () => {
     unmount()
     render(<SwimlaneRow {...defaultProps()} swimlane={l} collapsed sortBand={probe('health', l)} />)
     expect(screen.getByTestId('probe')).toHaveTextContent('Health: Off track')
+  })
+})
+
+describe('SwimlaneRow hands the card ownership rule to its cells (#3089)', () => {
+  it.each([true, false])('passes canModifyOthers=%s to every cell', (canModifyOthers) => {
+    render(<SwimlaneRow {...defaultProps()} canModifyOthers={canModifyOthers} />)
+    for (const c of columns) {
+      expect(screen.getByTestId(`cell-${c.id}-${swimlane.id}`)).toHaveAttribute('data-can-modify-others', String(canModifyOthers))
+    }
   })
 })

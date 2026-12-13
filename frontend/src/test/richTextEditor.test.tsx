@@ -1314,3 +1314,69 @@ describe('COLOR_STYLE_PATTERN (#2097)', () => {
     'color: expression(alert(1))',
   ])('rejects %s', (v) => expect(COLOR_STYLE_PATTERN.test(v)).toBe(false))
 })
+
+// #3096: Escape on a changed draft asks before discarding.
+describe('RichTextEditor discard prompt', () => {
+  const press = () => act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+
+  function open(dirty: boolean, onSave = vi.fn(), showActions = true) {
+    const fake = makeFakeEditor('original')
+    vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
+    render(<RichTextEditor value="original" onSave={onSave} showActions={showActions} />)
+    fireEvent.click(screen.getByTitle('Edit description'))
+    if (dirty) fake.editor.storage.markdown.getMarkdown.mockReturnValue('original plus a long draft')
+    return { ...fake, onSave }
+  }
+
+  afterEach(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the mocked module types useEditor as always returning Editor; the real mock returns null
+    vi.mocked(useEditor).mockReturnValue(null as any)
+  })
+
+  it('cancels at once when nothing changed', () => {
+    open(false)
+    press()
+    expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+  })
+
+  it('asks first on a changed draft, and Cancel keeps editing with focus back on the editor', () => {
+    const { commands } = open(true)
+    press()
+    const prompt = screen.getByRole('group', { name: 'Discard' })
+    expect(prompt).toHaveTextContent('Discard unsaved changes?')
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    commands.focus.mockClear()
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }))
+    expect(commands.focus).toHaveBeenCalled()
+    expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
+    expect(commands.setContent).not.toHaveBeenCalled()
+  })
+
+  it('a second Escape closes the prompt and keeps the draft', () => {
+    const { commands } = open(true)
+    press()
+    commands.focus.mockClear()
+    press()
+    expect(commands.focus).toHaveBeenCalled()
+    expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('tiptap-editor')).toBeInTheDocument()
+  })
+
+  it('Discard restores the original text without saving', () => {
+    const { commands, onSave } = open(true)
+    press()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Discard' }))
+    expect(commands.setContent).toHaveBeenCalledWith('original')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
+  })
+
+  it('without Save and Cancel buttons, focus leaving the prompt saves like any press outside', () => {
+    const { onSave } = open(true, vi.fn(), false)
+    press()
+    fireEvent.blur(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Cancel' }))
+    expect(onSave).toHaveBeenCalledWith('original plus a long draft')
+  })
+})

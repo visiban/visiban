@@ -1,5 +1,12 @@
 import React, { useRef, useState, useId, useEffect, useLayoutEffect, cloneElement } from "react";
 import { createPortal } from "react-dom";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+
+/** Gap between trigger and box, and the least space kept to the viewport edge. */
+const GAP = 6;
+const EDGE = 8;
+/** Above every dialog, menu and toast: a visible tooltip is what the first Escape dismisses (WCAG 1.4.13). */
+const TOOLTIP_ESCAPE_PRIORITY = 62;
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- accepts any cloned child element; only cloneElement's shape matters here */
 type AnyElement = React.ReactElement<any>;
@@ -32,6 +39,8 @@ export default function Tooltip({ content, children, position = "bottom", delay 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
+  // The side shown: `position`, or the other one when the measured box fits only there.
+  const [side, setSide] = useState(position);
   const id = useId();
 
   // #1305 — the trigger element (and this Tooltip along with it) can unmount
@@ -67,9 +76,9 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     timerRef.current = setTimeout(() => {
       if (!triggerRef.current) return;
       const r = triggerRef.current.getBoundingClientRect();
-      const top = position === "top" ? r.top - 6 : r.bottom + 6;
       const left = r.left + r.width / 2;
-      setCoords({ top, left });
+      setCoords({ top: position === "top" ? r.top - GAP : r.bottom + GAP, left });
+      setSide(position);
       setVisible(true);
     }, delay);
   };
@@ -79,6 +88,40 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     timerRef.current = null;
     setVisible(false);
   };
+
+  // #3119: flip before paint when the box (any number of lines) would leave the viewport on the preferred side.
+  useLayoutEffect(() => {
+    const el = tooltipRef.current;
+    const trigger = triggerRef.current;
+    if (!visible || !el || !trigger) return;
+    const r = trigger.getBoundingClientRect();
+    const height = el.offsetHeight + GAP + EDGE;
+    const fits = { top: r.top >= height, bottom: window.innerHeight - r.bottom >= height };
+    const other = position === "top" ? "bottom" : "top";
+    const next = !fits[position] && fits[other] ? other : position;
+    setSide(next);
+    setCoords((c) => {
+      const top = next === "top" ? r.top - GAP : r.bottom + GAP;
+      return !c || c.top === top ? c : { top, left: c.left };
+    });
+  }, [visible, content, position]);
+
+  // Escape dismisses the tooltip without moving the pointer or focus (WCAG 1.4.13), and nothing else.
+  useEscapeStack(() => {
+    if (!visible || disabled) return false;
+    hide();
+  }, TOOLTIP_ESCAPE_PRIORITY);
+
+  // A scroll that moves the trigger would leave the `position: fixed` box behind, so it hides (#3119).
+  useEffect(() => {
+    if (!visible) return;
+    const onScroll = (e: Event) => {
+      const trigger = triggerRef.current;
+      if (trigger && e.target instanceof Node && e.target.contains(trigger)) setVisible(false);
+    };
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, [visible]);
 
   // React 19 keeps a child's `ref` in its props, and cloneElement's `ref` replaces it: forward the
   // node to the child's own ref too, so a trigger that needs its element (a popover's focus return,
@@ -125,7 +168,7 @@ export default function Tooltip({ content, children, position = "bottom", delay 
             position: "fixed",
             top: coords.top,
             left: coords.left,
-            transform: position === "top" ? "translate(-50%, -100%)" : "translate(-50%, 0)",
+            transform: side === "top" ? "translate(-50%, -100%)" : "translate(-50%, 0)",
           }}
         >
           {content}

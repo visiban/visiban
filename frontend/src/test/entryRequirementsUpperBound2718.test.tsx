@@ -127,7 +127,7 @@ describe('toasts format the bound with the board fields', () => {
   })
 
   it('EntryWarnToast', async () => {
-    render(wrap(<EntryWarnToast warning={{ cardId: 9, columnName: 'Qualified', unmet: [item({ operator: 'lt' })], seq: 1 }} onDismiss={vi.fn()} fields={fields} />))
+    render(wrap(<EntryWarnToast canFill warning={{ cardId: 9, columnName: 'Qualified', unmet: [item({ operator: 'lt' })], seq: 1 }} onDismiss={vi.fn()} fields={fields} />))
     const t = within(await screen.findByTestId('entry-warn-toast'))
     expect(t.getByText(/Needs: Win probability less than 20%\./)).toBeInTheDocument()
   })

@@ -4,6 +4,7 @@ import { INVITE_ROLE_LABELS } from "../../constants/invites";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import type { AdminBoardInviteLink, AdminBoardInviteStatusFilter } from "../../types";
 import { Button, EmptyState, FilterPill, InlineConfirm, ListWell, PageHeading, StatusPill, type StatusTone } from "../Page";
 
@@ -35,11 +36,18 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+function confirmMessage(row: AdminBoardInviteLink): string {
+  return row.delivery === "email"
+    ? `Revoke this invite to ${row.board_name}? The person it was emailed to will no longer be able to join.`
+    : `Revoke this invite link to ${row.board_name}? Anyone holding it will no longer be able to join.`;
+}
+
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (n: number) => void } = {}) {
+  const isPhone = useIsPhoneViewport();
   const [statusFilter, setStatusFilter] = useState<AdminBoardInviteStatusFilter>("pending");
   const [rows, setRows] = useState<AdminBoardInviteLink[]>([]);
   const [total, setTotal] = useState(0);
@@ -53,13 +61,7 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
   const [revokeError, setRevokeError] = useState<{ id: number; message: string } | null>(null);
   const revokeTriggerRef = useConfirmFocusReturn(confirmId);
   const confirmingRow = confirmId === null ? undefined : rows.find((r) => r.id === confirmId);
-  useConfirmAnnouncement(
-    !confirmingRow
-      ? null
-      : confirmingRow.delivery === "email"
-        ? `Revoke this invite to ${confirmingRow.board_name}? The person it was emailed to will no longer be able to join.`
-        : `Revoke this invite link to ${confirmingRow.board_name}? Anyone holding it will no longer be able to join.`,
-  );
+  useConfirmAnnouncement(confirmingRow ? confirmMessage(confirmingRow) : null);
   // A revoke that removes its own row (or its Revoke button) leaves nothing
   // for useConfirmFocusReturn to return to: focus moves to the heading.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -158,6 +160,55 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
     }
   };
 
+  // One status, Revoke button and confirm for both layouts (table row and phone card):
+  // same state, same focus return.
+  const renderStatus = (row: AdminBoardInviteLink) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className={row.status === "revoked" ? "line-through" : undefined}>
+        <StatusPill tone={statusTone(row.status)} label={capitalize(row.status)} />
+      </span>
+      {row.status === "pending" && !row.can_register && (
+        <span
+          className="px-2 py-0.5 text-xs rounded-full border border-line text-fg-tertiary"
+          title="New people can't create an account from this invite on this site."
+        >
+          Existing accounts only
+        </span>
+      )}
+    </div>
+  );
+
+  const renderRevoke = (row: AdminBoardInviteLink) => (
+    <Button
+      variant="quiet"
+      buttonRef={revokeTriggerRef(row.id)}
+      onClick={() => { setRevokeError(null); setConfirmId(row.id); }}
+      aria-label={`Revoke invite ${row.prefix} for ${row.board_name}`}
+    >
+      Revoke
+    </Button>
+  );
+
+  const renderConfirm = (row: AdminBoardInviteLink) => {
+    const inFlight = revokingId === row.id;
+    const failure = revokeError?.id === row.id && revokeError.message === GENERIC_REVOKE_ERROR ? revokeError.message : null;
+    return (
+      <div className="min-w-0 break-words">
+        <InlineConfirm
+          message={confirmMessage(row)}
+          actionLabel="Revoke invite"
+          busy={inFlight}
+          onConfirm={() => void handleRevoke(row)}
+          onCancel={() => { if (inFlight) return; setConfirmId(null); setRevokeError(null); }}
+        />
+        {/* Failure slot only (#2232): the question is announced by useConfirmAnnouncement. */}
+        <p role="status" aria-live="polite" aria-atomic="true" className={failure ? "mt-1 text-xs text-danger" : "sr-only"}>
+          {failure ?? ""}
+        </p>
+      </div>
+    );
+  };
+
   const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 1;
   const currentPage = pageSize > 0 ? Math.floor(offset / pageSize) + 1 : 1;
   const emptyMessage = statusFilter === "all" ? "No board invites yet." : `No ${statusFilter} board invites.`;
@@ -199,6 +250,20 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
       ) : (
         <>
           <ListWell>
+            {isPhone ? rows.map((row) => {
+              const isConfirming = confirmId === row.id;
+              return (
+                <div key={row.id} data-testid="board-invite-card" className="min-w-0 rounded-lg px-3 py-2 text-sm">
+                  <div className="text-fg break-words">{row.board_name}</div>
+                  <div className="mt-1">{renderStatus(row)}</div>
+                  <div className="mt-1 text-xs text-fg-muted break-words">
+                    {INVITE_ROLE_LABELS[row.role] ?? row.role} · {row.delivery === "email" ? "Email" : "Link"} · Expires {formatDate(row.expires_at)} · {row.created_by_username ? `Created by ${row.created_by_username}` : "Account removed"}
+                  </div>
+                  {row.status === "pending" && !isConfirming && <div className="mt-2">{renderRevoke(row)}</div>}
+                  {isConfirming && renderConfirm(row)}
+                </div>
+              );
+            }) : (
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-fg-tertiary text-[13px] uppercase tracking-[0.06em]">
@@ -215,7 +280,6 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                 {rows.map((row) => {
                   const pending = row.status === "pending";
                   const isConfirming = confirmId === row.id;
-                  const inFlight = revokingId === row.id;
                   return (
                     <Fragment key={row.id}>
                       <tr className="hover:bg-surface transition-colors">
@@ -225,19 +289,7 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                         <td className="px-3 py-2 text-fg-secondary">{INVITE_ROLE_LABELS[row.role] ?? row.role}</td>
                         <td className="px-3 py-2 text-fg-secondary">{row.delivery === "email" ? "Email" : "Link"}</td>
                         <td className="px-3 py-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={row.status === "revoked" ? "line-through" : undefined}>
-                              <StatusPill tone={statusTone(row.status)} label={capitalize(row.status)} />
-                            </span>
-                            {pending && !row.can_register && (
-                              <span
-                                className="px-2 py-0.5 text-xs rounded-full border border-line text-fg-tertiary"
-                                title="New people can't create an account from this invite on this site."
-                              >
-                                Existing accounts only
-                              </span>
-                            )}
-                          </div>
+                          {renderStatus(row)}
                         </td>
                         <td className="px-3 py-2 text-fg-muted">{formatDate(row.expires_at)}</td>
                         <td className="px-3 py-2 text-fg-secondary">
@@ -246,34 +298,13 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          {pending && !isConfirming && (
-                            <Button
-                              variant="quiet"
-                              buttonRef={revokeTriggerRef(row.id)}
-                              onClick={() => { setRevokeError(null); setConfirmId(row.id); }}
-                              aria-label={`Revoke invite ${row.prefix} for ${row.board_name}`}
-                            >
-                              Revoke
-                            </Button>
-                          )}
+                          {pending && !isConfirming && renderRevoke(row)}
                         </td>
                       </tr>
                       {isConfirming && (
                         <tr>
                           <td colSpan={7} className="px-3 pb-2">
-                            <InlineConfirm
-                              message={row.delivery === "email"
-                                ? `Revoke this invite to ${row.board_name}? The person it was emailed to will no longer be able to join.`
-                                : `Revoke this invite link to ${row.board_name}? Anyone holding it will no longer be able to join.`}
-                              actionLabel="Revoke invite"
-                              busy={inFlight}
-                              onConfirm={() => void handleRevoke(row)}
-                              onCancel={() => { if (inFlight) return; setConfirmId(null); setRevokeError(null); }}
-                            />
-                            {/* Failure slot only (#2232): the question is announced by useConfirmAnnouncement. */}
-                            <p role="status" aria-live="polite" aria-atomic="true" className={revokeError?.id === row.id && revokeError.message === GENERIC_REVOKE_ERROR ? "mt-1 text-xs text-danger" : "sr-only"}>
-                              {revokeError?.id === row.id && revokeError.message === GENERIC_REVOKE_ERROR ? revokeError.message : ""}
-                            </p>
+                            {renderConfirm(row)}
                           </td>
                         </tr>
                       )}
@@ -282,6 +313,7 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                 })}
               </tbody>
             </table>
+            )}
           </ListWell>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-secondary">

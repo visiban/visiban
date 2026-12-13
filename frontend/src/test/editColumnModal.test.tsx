@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import EditColumnModal from '../components/Board/EditColumnModal'
+import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import type { Column } from '../types'
 
 vi.mock('../api/boards', () => ({
@@ -28,35 +28,30 @@ function makeColumn(overrides: Partial<Column> = {}): Column {
   }
 }
 
-describe('EditColumnModal', () => {
+describe('ColumnSettingsDialog', () => {
   const onUpdated = vi.fn()
-  const onRequestDelete = vi.fn()
   const onClose = vi.fn()
 
   beforeEach(() => { vi.clearAllMocks() })
 
-  it('the body scroll region reserves the bottom fade height as scroll padding (#2180)', () => {
+  it('the section body is the one scroll region under a fixed footer (#2180, #3115)', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={makeColumn({ is_done: false })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
-    expect(screen.getByRole('region', { name: 'Column settings' })).toHaveClass('scroll-pb-8')
+    expect(screen.getByRole('tabpanel', { name: 'General' })).toHaveClass('overflow-y-auto')
   })
 
   it('renders is_done checkbox unchecked for a non-done column', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog initialSection="completion"
         boardId={1}
         column={makeColumn({ is_done: false })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -66,12 +61,10 @@ describe('EditColumnModal', () => {
 
   it('renders is_done checkbox checked for a done column', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog initialSection="completion"
         boardId={1}
         column={makeColumn({ is_done: true })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -84,12 +77,10 @@ describe('EditColumnModal', () => {
     mockUpdateColumn.mockResolvedValue(updatedColumn)
 
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog initialSection="completion"
         boardId={1}
         column={makeColumn({ is_done: false })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -111,19 +102,17 @@ describe('EditColumnModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('shows analytics behavior section label', () => {
+  it('labels the Completion section and says past flow metrics are recalculated (#3115)', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog initialSection="completion"
         boardId={1}
         column={makeColumn()}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
-    expect(screen.getByText('Analytics behavior')).toBeInTheDocument()
-    expect(screen.getByText(/Cards moved into this column are counted as completed/)).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Completion' })).toHaveTextContent('recalculates past cycle time, lead time, throughput and the flow chart')
+    expect(screen.getByText(/Cards moved into this column count as completed/)).toBeInTheDocument()
   })
 
   it('includes is_done=false when saving without toggling', async () => {
@@ -131,12 +120,10 @@ describe('EditColumnModal', () => {
     mockUpdateColumn.mockResolvedValue(updatedColumn)
 
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={makeColumn({ is_done: false })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -152,12 +139,10 @@ describe('EditColumnModal', () => {
 
   it('color swatch buttons have aria-label', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={makeColumn({ color: '#6B7280' })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -168,12 +153,10 @@ describe('EditColumnModal', () => {
 
   it('shows a persisted custom color on the custom trigger, with no preset selected (#2095)', () => {
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={makeColumn({ color: '#123abc' })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -184,12 +167,10 @@ describe('EditColumnModal', () => {
   it('selected color swatch has aria-pressed=true, others false', () => {
     const selectedColor = '#6B7280'
     render(
-      <EditColumnModal
+      <ColumnSettingsDialog
         boardId={1}
         column={makeColumn({ color: selectedColor })}
-        cardCount={0}
         onUpdated={onUpdated}
-        onRequestDelete={onRequestDelete}
         onClose={onClose}
       />
     )
@@ -202,20 +183,21 @@ describe('EditColumnModal', () => {
 
   it('has a WIP limit help link on Settings and an entry-criteria one on Policy (#2592)', async () => {
     const user = userEvent.setup()
-    render(<EditColumnModal boardId={1} column={makeColumn()} cardCount={0} onUpdated={onUpdated} onRequestDelete={onRequestDelete} onClose={onClose} />)
+    render(<ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={onUpdated} onClose={onClose} />)
+    await user.click(screen.getByRole('tab', { name: /^Limits & aging/ }))
     expect(screen.getByRole('link', { name: 'Learn more about WIP limits, opens docs' })).toHaveAttribute('href', expect.stringContaining('/features/board/#hard-wip-enforcement'))
-    await user.click(screen.getByRole('tab', { name: 'Policy' }))
+    await user.click(screen.getByRole('tab', { name: /^Entering this column/ }))
     expect(screen.getByRole('link', { name: /Learn more about entry criteria, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/column-policies/#column-policies'))
     expect(screen.queryByRole('link', { name: /WIP limits/ })).toBeNull()
   })
 
-  it('points the Policy tab at Board settings (#2156)', async () => {
+  it('points Entering at Board settings › Rules for requirements (#2156, #3115)', async () => {
     const user = userEvent.setup()
     render(
-      <EditColumnModal boardId={1} column={makeColumn()} cardCount={0} onUpdated={onUpdated} onRequestDelete={onRequestDelete} onClose={onClose} initialTab="policy" />
+      <ColumnSettingsDialog boardId={1} column={makeColumn()} onUpdated={onUpdated} onClose={onClose} initialSection="entering" />
     )
-    expect(screen.getByText(/can also be edited together in Board settings/)).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Settings' }))
-    expect(screen.queryByText(/can also be edited together in Board settings/)).toBeNull()
+    expect(screen.getByText(/set for every column together in Board settings › Rules/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /^General/ }))
+    expect(screen.queryByText(/set for every column together in Board settings › Rules/)).toBeNull()
   })
 })

@@ -120,3 +120,32 @@ test('a long lane name and long Band values keep the band one 38px line; overflo
   await expect(page.getByTestId('swimlane-details')).not.toContainText('Europe and Africa')
   expect(Math.round((await band.boundingBox())!.height)).toBe(38)
 })
+
+// #3078 — the Band fields follow the lane menu. Focus, Copy link and the menu are invisible at rest but
+// keep their space (#2353), so there is a gap after the name; hovering reveals them and nothing moves.
+test('Band fields follow the reserved lane controls and do not shift on hover (#3078)', async ({ page }) => {
+  const board = {
+    ...BOARD_FULL,
+    current_user_role: 'admin',
+    swimlane_custom_field_definitions: [def(95, 'Regional VP', 0, 'band')],
+    swimlanes: [{ ...SWIMLANE, custom_field_values: [{ field_definition: 95, value: 'Avery Brooks' }] }],
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await routeAuth(page)
+  await routeBoard(page, board as unknown as typeof BOARD_FULL)
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+
+  const band = page.getByTestId('swimlane-band')
+  const fields = band.getByTestId('swimlane-band-fields')
+  const menu = band.getByRole('button', { name: /^Actions for swimlane/ })
+  const copy = band.getByTestId('lane-copy-link')
+  await expect(copy).toHaveCSS('opacity', '0')
+  const before = (await fields.boundingBox())!.x
+  const menuBox = (await menu.boundingBox())!
+  // One 12px band gap (less the group's -0.5 ring inset) after the menu, not a fixed column.
+  expect(before - (menuBox.x + menuBox.width)).toBeLessThanOrEqual(16)
+  await band.hover()
+  await expect(copy).toHaveCSS('opacity', '1')
+  expect((await fields.boundingBox())!.x).toBe(before)
+})

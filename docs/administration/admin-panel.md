@@ -136,6 +136,8 @@ Deactivating, making or removing an admin, revoking all-content access, and clea
 
 On a phone the row has only the **More actions** button, which opens a sheet from the bottom of the screen with the user's name and every row action, including **Deactivate** and **Make admin**, then **Cancel**. A confirmation replaces the list inside the sheet; its **Cancel** (or Esc) goes back to the list. For a user who owns boards the item reads **Transfer boards and deactivate…**, with "Choose a new owner for each of their N boards first" under it, and opens the transfer dialog full screen. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
+In the transfer dialog, Esc, clicking outside it and its close button ask **Discard unsaved changes?** once you have typed a search or picked a new owner; **Discard** closes the dialog and **Cancel** keeps your picks. The dialog's own **Cancel** button closes without asking. While the deactivation request is running the dialog cannot be closed. <span class="vb-version" title="Added in 1.3">1.3+</span>
+
 Open the menu with a click, or with the keyboard: Tab to the button, Enter/Space/↓ to open, ↑/↓ to move between items, Esc to close. Every item is keyboard-navigable and screen-reader-labeled.
 
 *(1.3+)* **On a superuser account**, a site admin who is not a superuser does not see **Deactivate**, **Reactivate**, **Grant all-content**, **Revoke all-content**, **Force password reset**, or **Clear lockout**, because the API refuses them. The row says "Only a superuser can change this account's access or sign-in." instead. **Make admin** and **Restart onboarding tour** stay where they apply.
@@ -283,7 +285,9 @@ Pick a **Status** (Pending, the default; Used; Expired; Revoked; or All). Each r
 - how it was delivered (**Email** or **Link**)
 - its status
 - when it expires
-- who created it (**—** when that account was removed)
+- who created it (**Account removed** when that account was removed)
+
+*(1.3+)* On a phone each invite is shown stacked, with **Revoke** and its confirmation under it, so nothing needs sideways scrolling.
 
 An **Existing accounts only** tag means a new person couldn't create an account from the invite on this site right now (always so for a shareable link on an invite-only site). The list shows 50 invites per page.
 
@@ -295,7 +299,7 @@ To stop an invite immediately, select **Revoke** on a pending invite and then **
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. Each row shows:
+Find the [personal access tokens created before 1.2](../features/personal-access-tokens.md#tokens-created-before-12): tokens with no scopes recorded, which keep full REST access. The tab lists every unexpired one across all users, so you can ask each owner to replace theirs before you turn on `PAT_REFUSE_LEGACY_TOKENS`. The **Legacy tokens** entry in the section list shows how many remain, and shows no number once there are none. Each row shows:
 
 - the owner's username (never their email address)
 - the token's name and its short prefix, the same one the owner sees in **Settings > Access tokens**

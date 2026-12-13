@@ -33,6 +33,7 @@ vi.mock('../components/Common/Avatar', () => ({
 }))
 
 const mockGetAdminSettings = vi.fn()
+const mockGetAdminLegacyTokens = vi.fn()
 const mockPatchAdminSettings = vi.fn()
 const mockGetAdminUsers = vi.fn()
 // The Users filter pills (#2501) are a labeled group too; the confirm lookups below mean the InlineConfirm.
@@ -53,6 +54,8 @@ const mockGetAdminBoardInviteLinks = vi.fn()
 const mockRevokeAdminBoardInviteLink = vi.fn()
 
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: (...args: unknown[]) => mockGetAdminLegacyTokens(...args),
+  revokeAdminLegacyToken: vi.fn(() => Promise.resolve()),
   getAdminSettings: (...args: unknown[]) => mockGetAdminSettings(...args),
   patchAdminSettings: (...args: unknown[]) => mockPatchAdminSettings(...args),
   getAdminUsers: (...args: unknown[]) => mockGetAdminUsers(...args),
@@ -1034,6 +1037,77 @@ describe('AdminPage — Users section', () => {
       clearVisualViewport()
     }
   })
+  })
+
+  describe('offboarding dialog close guard (#3096)', () => {
+    const owner: AdminUser = { ...fakeAdminUsers[1], owned_boards: [{ id: 42, uid: 'boarduid00042', name: 'Owned Board' }] }
+    const press = () => act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+
+    async function openDialog() {
+      mockGetAdminUsers.mockResolvedValue({ count: 2, offset: 0, page_size: 50, results: [fakeAdminUsers[0], owner] })
+      mockClientGet.mockResolvedValue({ data: [{ id: 100, username: 'u0', display_name: 'User 0', avatar_url: '' }] })
+      await renderAdminPageSettled(adminUser, 'users')
+      fireEvent.click(screen.getByRole('button', { name: /^Users\b/ }))
+      await waitFor(() => screen.getByText('@alice'))
+      fireEvent.click(screen.getByText('Deactivate'))
+      fireEvent.click(await screen.findByRole('button', { name: 'Transfer boards…' }))
+      return screen.findByPlaceholderText('Search for a member…')
+    }
+
+    it('closes on Escape without asking when nothing was entered', async () => {
+      await openDialog()
+      press()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('asks before Escape, Close or the backdrop drop the input, and Cancel keeps it', async () => {
+      const input = await openDialog()
+      fireEvent.change(input, { target: { value: 'us' } })
+      input.focus()
+      press()
+      const prompt = screen.getByRole('group', { name: 'Discard' })
+      expect(prompt).toHaveTextContent('Discard unsaved changes?')
+      fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+      expect(input).toHaveValue('us')
+      expect(input).toHaveFocus()
+
+      // A second Escape answers the prompt with its safe choice.
+      press()
+      press()
+      expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+      expect(input).toHaveFocus()
+
+      const backdrop = screen.getByRole('dialog').parentElement!
+      fireEvent.mouseDown(backdrop)
+      fireEvent.click(backdrop)
+      expect(screen.getByRole('group', { name: 'Discard' })).toBeInTheDocument()
+      press()
+      const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+      close.focus()
+      fireEvent.click(close)
+      press()
+      expect(close).toHaveFocus()
+      fireEvent.click(close)
+      fireEvent.click(within(screen.getByRole('group', { name: 'Discard' })).getByRole('button', { name: 'Discard' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('cannot be dismissed while the deactivate request is in flight', async () => {
+      mockDeactivateAdminUser.mockReturnValue(new Promise(() => { /* never resolves */ }))
+      const input = await openDialog()
+      fireEvent.change(input, { target: { value: 'us' } })
+      fireEvent.click(await screen.findByRole('button', { name: /User 0/ }, { timeout: 2000 }))
+      fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership and deactivate' }))
+      const dialog = screen.getByRole('dialog')
+      expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+      press()
+      fireEvent.mouseDown(dialog.parentElement!)
+      fireEvent.click(dialog.parentElement!)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Discard' })).not.toBeInTheDocument()
+    })
   })
 
   // Regression guard (#1305): OffboardingModal's per-board member search
@@ -2201,5 +2275,34 @@ describe('AdminPage — Retry keeps focus on the section heading (#2575)', () =>
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument())
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 3, name: heading })).toHaveFocus()
+  })
+})
+
+describe('AdminPage — Legacy tokens nav count (#3071)', () => {
+  const token = { id: 1, prefix: 'vb_abc', name: 'ci', owner: { id: 2, username: 'alice' }, created_at: '2025-01-01T00:00:00Z', last_used_at: null, expires_at: null }
+  const page = (count: number) => ({ count, offset: 0, page_size: 50, results: count ? [token] : [] })
+  const navEntry = () => screen.getByRole('button', { name: /^Legacy tokens/ })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetAdminSettings.mockResolvedValue(fakeSettings)
+    mockGetAdminUsers.mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] })
+  })
+
+  it('shows the remaining count and drops it after the last revoke', async () => {
+    mockGetAdminLegacyTokens.mockResolvedValue(page(1))
+    await renderAdminPageSettled(adminUser, 'general')
+    await waitFor(() => expect(navEntry()).toHaveTextContent('Legacy tokens1'))
+    fireEvent.click(navEntry())
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke token vb_abc owned by alice' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke token' }))
+    await waitFor(() => expect(navEntry().textContent).toBe('Legacy tokens'))
+  })
+
+  it('shows no count at zero', async () => {
+    mockGetAdminLegacyTokens.mockResolvedValue(page(0))
+    await renderAdminPageSettled(adminUser, 'general')
+    await waitFor(() => expect(mockGetAdminLegacyTokens).toHaveBeenCalled())
+    expect(navEntry().textContent).toBe('Legacy tokens')
   })
 })

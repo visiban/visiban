@@ -10,6 +10,7 @@ vi.mock('../components/Layout/Navbar', () => ({ default: () => <div data-testid=
 
 const api = vi.hoisted(() => ({ getAdminSettings: vi.fn(), patchAdminSettings: vi.fn() }))
 vi.mock('../api/auth', () => ({
+  getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getAdminSettings: (...a: unknown[]) => api.getAdminSettings(...a),
   patchAdminSettings: (...a: unknown[]) => api.patchAdminSettings(...a),
   getAdminUsers: vi.fn().mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: [], counts: { all: 1, active: 1, deactivated: 0, admins: 1 } }),

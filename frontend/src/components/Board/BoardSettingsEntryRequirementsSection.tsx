@@ -4,7 +4,7 @@
  * One editor per board, after Column policies (ux-design proposal, owner
  * decisions 2026-11-24): a stage strip picks the column, the editor below holds
  * its AND-ed conditions and its mode, and "Save requirements" sends one
- * replace-all PUT. There is no EditColumnModal tab, so a column never has two
+ * replace-all PUT. Column settings shows only a read-only summary (#3115), so a column never has two
  * save models. Lane scope is derived from the field sets and shown, never
  * chosen. Non-admins read one sentence per column.
  */
@@ -31,7 +31,7 @@ interface Props {
   isAdmin: boolean;
   /** #2672: open Board settings › Field sets, where a requirement's lanes are set. */
   onOpenFieldSets?: () => void;
-  /** Column ⋮ "Entry requirements…" deep link: select this column. */
+  /** Column settings' "Edit in Board settings › Rules" deep link (#3115): select this column. */
   initialColumnId?: number;
   /** Replace-all PUT; resolves once the board has the saved column. Rejects on failure. */
   onSave: (columnId: number, body: ReturnType<typeof toWrite>) => Promise<void>;

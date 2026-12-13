@@ -145,7 +145,7 @@ Unmet is shown in amber, never red: a card that doesn't meet a requirement is no
 ## Setting them up
 
 Board admins set requirements in **Board settings › Rules & limits › Entry
-requirements**, or from a column's **⋮** menu with **Entry requirements…**,
+requirements**, or from a column's **Column settings… › Entering this column**, which shows a read-only summary and links here,
 which opens the same place with that column selected. Search **Find a setting**
 for "entry requirements" to jump there.
 
