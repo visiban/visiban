@@ -2862,13 +2862,21 @@ def _imported_card_blocks(card_obj, card_data, column_map, importer, history_on)
             imported_name=_imported_from_username(entry, "blocked_by"),
         ))
     if card_obj.blocked_at is not None:
-        rows.append(_row(
+        row = _row(
             open_entry, blocked_at=card_obj.blocked_at, unblocked_at=None,
             reason=card_obj.blocked_reason, resolution="",
             imported_name=(
                 _imported_from_username(open_entry, "blocked_by") if open_entry else ""
             ),
-        ))
+        )
+        # The category describes the current block, not its history, so it is
+        # read from the file's open entry even with history off (#3020).
+        row.category = _imported_block_category(next((
+            entry for entry in reversed(card_data.get("blocks", []))
+            if _aware_timestamp(entry.get("blocked_at")) is not None
+            and _aware_timestamp(entry.get("unblocked_at")) is None
+        ), None))
+        rows.append(row)
     return rows
 
 

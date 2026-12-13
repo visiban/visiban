@@ -241,6 +241,19 @@ class BlockCategoryExportImportTests(_CategoryBase):
         other = Card.objects.get(board=board, title="Other card")
         self.assertIsNone(CardBlock.objects.get(card=other).category)
 
+    def test_history_off_still_restores_the_current_blocks_category(self):
+        self._history()
+        f = io.BytesIO(json.dumps(self._export()).encode())
+        f.name = "board.json"
+        resp = self.client.post(
+            "/api/v1/boards/import/", {"file": f, "options": json.dumps({"history": False})}, format="multipart",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, getattr(resp, "data", resp.content))
+        card = Card.objects.get(board_id=resp.data["id"], title="Waiting card")
+        row = CardBlock.objects.get(card=card)  # the closed block is history and is not restored
+        self.assertEqual(row.category, BlockCategory.EXTERNAL)
+        self.assertEqual(row.imported_from_username, "")
+
     def test_a_file_without_the_key_or_with_an_unknown_value_imports_uncategorized(self):
         self._history()
         payload = self._export()
