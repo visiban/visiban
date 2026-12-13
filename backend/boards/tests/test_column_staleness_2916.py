@@ -169,6 +169,14 @@ class StaleRuleParityTests(TestCase):
 
 
 class ValidationTests(TestCase):
+    def test_column_model_zero_message_is_the_column_one(self):
+        """The column's Django admin runs ``full_clean``: its 0 gets the column's own advice (#3061)."""
+        from django.core.exceptions import ValidationError
+        col = Column(name="C", staleness_threshold_days=0)
+        with self.assertRaises(ValidationError) as ctx:
+            col.full_clean(exclude=["board", "uid"])
+        self.assertEqual(ctx.exception.message_dict["staleness_threshold_days"], [st.MSG_ZERO])
+
     def test_accepted(self):
         for value, expected in ((1, 1), (36500, 36500), ("14", 14), (" 14 ", 14), (2.0, 2), ("2.0", 2)):
             with self.subTest(value=value):
@@ -522,6 +530,7 @@ class StalenessMessageWordingParityTests(TestCase):
         self.assertEqual(st.MSG_ZERO, "Use 1 day or more. To turn staleness off here, choose Never goes stale.")
         self.assertEqual(st.MSG_ZERO_BOARD, "Use 1 day or more.")
         self.assertEqual(st.MSG_ZERO_BOARD, models_module.MSG_ZERO_BOARD)
+        self.assertEqual(st.MSG_ZERO, models_module.MSG_ZERO_COLUMN)
         self.assertEqual(st.MSG_TOO_MANY, "At most 36500 days (100 years).")
         self.assertEqual(st.MSG_NOT_A_NUMBER, "Enter a whole number of days, like 14.")
         self.assertEqual(st.MSG_NEGATIVE, "Enter a whole number of days, like 14.")

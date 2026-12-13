@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import ShowChips, { BoardCountStatus } from '../components/Board/ShowChips'
 import PhoneBoard from '../components/Board/PhoneBoard'
 import type { Card, Column, Swimlane } from '../types'
+import { IN_PROGRESS_POSITIONAL_NOTE } from '../utils/commitment'
 
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
 vi.mock('../api/boards', () => ({ patchSwimlane: vi.fn(), getSwimlaneDefaultTeamAccess: vi.fn().mockResolvedValue({ members: [] }) }))
@@ -134,6 +135,7 @@ describe('PhoneBoard "Clock starts here" (#2952)', () => {
     const sheet = screen.getByRole('dialog', { name: /Commitment point/ })
     // The SAME number the stats line shows.
     expect(within(sheet).getByText('11 cards are in progress past it.')).toBeInTheDocument()
+    expect(within(sheet).getByTestId('commitment-in-progress-note')).toHaveTextContent(IN_PROGRESS_POSITIONAL_NOTE)
     expect(within(sheet).getByText(/when a card reaches/).textContent).toContain('Discovery')
     expect(within(sheet).getByRole('button', { name: 'Change in board settings' })).toBeInTheDocument()
   })

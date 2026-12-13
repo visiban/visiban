@@ -72,6 +72,8 @@ class BoardTemplate(models.Model):
 MAX_STALENESS_THRESHOLD_DAYS = 36500
 # Twin of services.staleness.MSG_ZERO_BOARD (that module imports no models; a test asserts they match).
 MSG_ZERO_BOARD = "Use 1 day or more."
+# Twin of services.staleness.MSG_ZERO, for the column field's validator (the column's Django admin).
+MSG_ZERO_COLUMN = "Use 1 day or more. To turn staleness off here, choose Never goes stale."
 
 
 class Board(models.Model):
@@ -923,7 +925,7 @@ class Column(models.Model):
     # as on Board.staleness_threshold_days; no index).
     staleness_threshold_days = models.PositiveIntegerField(
         null=True, blank=True, default=None,
-        validators=[MinValueValidator(1), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
+        validators=[MinValueValidator(1, message=MSG_ZERO_COLUMN), MaxValueValidator(MAX_STALENESS_THRESHOLD_DAYS)],
         help_text=(
             "Days in this column before a card is considered stale. Empty uses the board's "
             "threshold. 1 to %d." % MAX_STALENESS_THRESHOLD_DAYS
