@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import Board, BoardMembership, Column, Notification, Swimlane
 from boards.permissions import group_derived_board_roles
+from boards.views import import_export
 from groups.models import Group, GroupMembership
 
 IMPORT_URL = "/api/v1/boards/import/"
@@ -121,8 +122,6 @@ class MemberImportOffTests(_Base):
     MEMBERS = [{"username": "Ana1441", "role": "collaborator"}]
 
     def test_members_count_toward_the_row_cap_only_with_the_option(self):
-        from boards.views import import_export
-
         members = [{"username": "Ana1441", "role": "viewer"}, {"username": "bo1441", "role": "viewer"}]
         # Board 3 + column 1 + swimlane 1 = 5 rows, plus 2 members = 7.
         with patch.object(import_export, "_IMPORT_MAX_ROWS", 6):
@@ -288,6 +287,19 @@ class MemberListValidationTests(_Base):
         self.assertEqual(resp.json()["code"], "limit_exceeded")
         self.assertEqual(Board.objects.filter(name="Imported").count(), 0)
 
+    def test_members_list_is_not_capped_with_the_option_off(self):
+        # The export has no member cap, so a large board's file must import (#3110).
+        members = [{"username": f"u{i}x1441", "role": "viewer"} for i in range(1001)]
+        for options in (None, {"import_members": False}):
+            with self.subTest(options=options):
+                board, _summary = self._imported(_payload(members), options)
+                self.assertEqual(self._roles(board), {"imp1441": ADMIN})
+
+    def test_validator_keeps_the_cap_when_the_option_is_not_passed(self):
+        data = _payload([{"username": f"u{i}x1441", "role": "viewer"} for i in range(1001)])
+        self.assertIn("'members' has 1001 entries", str(import_export._validate_json_import_values(data)))
+        self.assertIsNone(import_export._validate_json_import_values(data, import_members=False))
+
 
 class MemberImportBulkTests(_Base):
     """The group-role lookup is one batch, not a query pair per name (perf)."""
@@ -377,6 +389,25 @@ class MemberImportEdgeTests(_Base):
         # Not resolved when the option is off, so they do not count.
         off = self._import(data)
         self.assertEqual(off.status_code, 201, off.content[:300])
+
+    def test_a_mixed_case_member_counts_once_toward_the_username_cap(self):
+        # The same two people as assignee, history actor and member, spelled
+        # differently, under a cap of exactly two (#3111).
+        card = {"title": "c", "column": "To Do", "swimlane": "General", "assignee": "Ana1441",
+                "activities": [{"event_type": "created", "actor": "BO1441",
+                                "created_at": "2026-01-01T00:00:00Z"}]}
+        data = _payload([{"username": "ana1441", "role": "viewer"}, {"username": "Bo1441", "role": "viewer"}])
+        data["cards"] = [card]
+        data["deleted_card_history"] = [{
+            "card_title": "gone",
+            "activities": [{"event_type": "created", "actor": "aNa1441",
+                            "created_at": "2026-01-01T00:00:00Z"}],
+        }]
+        with patch.object(import_export, "_IMPORT_MAX_USERNAMES", 2):
+            board, _summary = self._imported(data, {"import_members": True})
+        self.assertEqual(
+            self._roles(board), {"imp1441": ADMIN, "Ana1441": VIEWER, "bo1441": VIEWER},
+        )
 
     def test_json_import_with_members_emits_one_board_created_and_no_member_added(self):
         sent = []
