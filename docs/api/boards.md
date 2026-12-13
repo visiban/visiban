@@ -3915,6 +3915,7 @@ an empty or malformed value is a `400`, never "no filter".
 | `seg` | Repeatable, one per field: `<field_id>:<resolution>[,<resolution>]`, with resolutions from `open`, `not_set`, `done`, `not_applicable`. Keeps cards whose cell has one of them. This is the [#2653 Resolution filter](../features/dimension-fields.md#dimension-filters), so a link means the same in Cards and Matrix. The same field twice is a `400`. |
 | `unassigned` | Comma list of dimension field ids: keep cards whose dimension is open or not set and whose plan has no owner. |
 | `stale` | Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` (a set value ages from its `changed_at`; an unknown `changed_at` or an unset value ages from `column_entered_at`). |
+| `outstanding` | `true` or `false` (default). *Added in 1.3* (#2746). `true` keeps cards with at least one shown dimension (those in `dims`) open or not set, the cards with an outstanding check. `counts`, `groups` and `total` cover the narrowed set. Any other value is a `400`. |
 | `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels. |
 | `assignee` | Comma list of user ids; `none` matches unassigned cards. |
 | `priority` | Comma list of `low`, `medium`, `high`, `urgent`. |

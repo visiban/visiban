@@ -185,6 +185,12 @@ def parse_params(params, *, dims, search=""):
     out["unassigned"] = _dimension_ids(params, "unassigned", dims_by_id) or set()
     out["stale"] = _dimension_ids(params, "stale", dims_by_id) or set()
 
+    # #2746: "cards with an outstanding check" — any SHOWN dimension still open or not set.
+    outstanding = params.get("outstanding")
+    if outstanding is not None and outstanding not in ("true", "false", "1", "0"):
+        raise _bad("outstanding must be true or false.")
+    out["outstanding"] = outstanding in ("true", "1")
+
     out["column"] = _id_list(params, "column")
     out["lane"] = _id_list(params, "lane")
     out["label"] = _id_list(params, "label")
@@ -385,6 +391,8 @@ def matrix_for_viewer(board, request_params):
             age_from = cells[fid]["_age_from"]
             if not (cells[fid]["_pending"] and age_from is not None and now - age_from >= threshold):
                 failed.append(("stale", fid))
+        if p["outstanding"] and not any(cells[fid]["_pending"] for fid in p["dims"]):
+            failed.append(("outstanding", None))
         sitting_from = last_change or entered
         entries.append({
             "id": card_id, "title": title, "column": column_id, "swimlane": lane_id,
