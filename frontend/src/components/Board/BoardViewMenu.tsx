@@ -75,6 +75,8 @@ const DENSITIES: { value: CardDensity; label: string }[] = [
 ];
 
 const SECTION_LABEL = "block text-xs text-fg-secondary mb-1";
+// #3099: "Dense" and "Compact" read as synonyms, so each group says what it changes.
+const SECTION_HINT = "mt-1 text-xs text-fg-secondary";
 const BUTTON_CLASS = `flex-1 text-sm text-fg border border-line-strong rounded px-2 py-1.5 hover:bg-surface-hover transition disabled:opacity-40 disabled:cursor-not-allowed ${MENU_ITEM_FOCUS_RING}`;
 
 /**
@@ -243,19 +245,27 @@ export default function BoardViewMenu(props: Props) {
         {props.presetPicker}
       </div>
 
-      <div role="group" aria-label="Card density">
+      <div role="group" aria-label="Card density" aria-describedby={`${id}-density-hint`}>
         <span className={SECTION_LABEL}>Card density</span>
         <div className="flex border border-line-strong rounded overflow-hidden">
           {DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}
         </div>
+        {/* The one-line Compact card ignores density, so say so while it is on. Phones (`phoneHandoff`)
+            ignore the layout pref (PhoneBoard passes no `compact`), so density always applies there. */}
+        <p id={`${id}-density-hint`} className={SECTION_HINT}>
+          {cardLayout === "compact" && !props.phoneHandoff ? "No visible change while the layout is Compact." : "How much each card shows."}
+        </p>
       </div>
 
-      <div role="group" aria-label="Card layout">
+      <div role="group" aria-label="Card layout" aria-describedby={`${id}-layout-hint`}>
         <span className={SECTION_LABEL}>Card layout <kbd className="ml-1 text-fg-secondary">{formatShortcut({ mod: true, shift: true, key: "L" })}</kbd></span>
         <div className="flex border border-line-strong rounded overflow-hidden">
           {segment("Expanded", cardLayout === "expanded", () => onCardLayoutChange("expanded"), true)}
           {segment("Compact", cardLayout === "compact", () => onCardLayoutChange("compact"), false)}
         </div>
+        <p id={`${id}-layout-hint`} className={SECTION_HINT}>
+          {props.phoneHandoff ? "Applies on wider screens only." : "Expanded: one card per row. Compact: one-line cards, two across."}
+        </p>
       </div>
 
       <div>

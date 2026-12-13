@@ -58,6 +58,33 @@ function HandoffHarness({ initialRequest = 0 }: { initialRequest?: number }) {
 const panel = () => within(screen.getByRole('dialog', { name: 'View options' }))
 
 describe('BoardViewMenu', () => {
+  it('says what Card density and Card layout each change, as the group description (#3099)', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
+    expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription(
+      'Expanded: one card per row. Compact: one-line cards, two across.',
+    )
+  })
+
+  it('on phones says layout is for wider screens and density still applies (#3099)', async () => {
+    const user = userEvent.setup()
+    setup({ cardLayout: 'compact', phoneHandoff: { openRequest: 0, anchorRef: { current: null } } })
+    await user.click(trigger())
+    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
+    expect(panel().getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
+  })
+
+  it('says density changes nothing visible while the layout is Compact (#3099)', async () => {
+    const user = userEvent.setup()
+    setup({ cardLayout: 'compact' })
+    await user.click(trigger())
+    expect(panel().getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription(
+      'No visible change while the layout is Compact.',
+    )
+  })
+
   it('keyboard focus shows the shared tooltip "View", and there is no native title (#3041)', async () => {
     setup()
     expect(trigger()).not.toHaveAttribute('title')
