@@ -1179,3 +1179,28 @@ describe('PhoneBoard stale threshold pill (#3056)', () => {
     expect(screen.getByTestId('column-stale-count')).toHaveTextContent('1 card in Prospect is stale now.')
   })
 })
+
+describe('PhoneBoard card face: ownership and lane marks (#3089, #3092)', () => {
+  const flag = { id: 41, name: 'Security', field_type: 'checkbox', position: 0, show_on_card: true, choices: [] } as unknown as CustomFieldDefinition
+  const mine = [card(1, 1, 1, { created_by: { id: 1 } as Card['created_by'] })]
+  const ghost = () => screen.queryByRole('button', { name: /^Security: not set/ })
+
+  it.each([
+    ['the creator', { currentUserId: 1 }, true],
+    ['a colleague', { currentUserId: 99 }, false],
+    ['an unknown user', {}, false],
+    ["someone who may modify others' content", { currentUserId: 99, canModifyOthers: true }, true],
+  ])('quick edit for %s', (_who, extra, allowed) => {
+    setup({ cards: mine, customFieldDefinitions: [flag], onCardUpdated: vi.fn(), ...extra })
+    expect(!!ghost()).toBe(allowed)
+  })
+
+  it("draws a pinned dimension as not applicable when the card's lane marks it", () => {
+    const dimension = { ...flag, is_dimension: true, field_type: 'dropdown', choices: ['Pending'], choice_resolutions: {} } as CustomFieldDefinition
+    setup({
+      swimlanes: [{ ...lane(1, 'North'), not_applicable_field_ids: [41] } as Swimlane],
+      cards: mine, customFieldDefinitions: [dimension],
+    })
+    expect(document.querySelector('li[data-dimension-state]')).toHaveAttribute('data-dimension-state', 'not_applicable')
+  })
+})

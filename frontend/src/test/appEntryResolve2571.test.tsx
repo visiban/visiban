@@ -95,6 +95,26 @@ describe('App "Fill in" wiring (#2571)', () => {
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith())
   })
 
+  it.each([
+    ['the creator', 1, true],
+    ['a colleague', 99, false],
+  ])('the Warn toast offers Fill in to %s accordingly (#3089)', async (_who, userId, offered) => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: userId, username: 'x', email: 'x@example.test', must_change_password: false, must_change_username: false },
+      loading: false, sessionUnavailable: false, logout: vi.fn(), updateUser: vi.fn(),
+    } as never)
+    vi.mocked(useBoardContext).mockReturnValue({
+      board, loading: false, error: null, unavailable: false, retryMoveCard, clearMoveError, forceMoveCard: vi.fn(),
+      moveError: null, entryWarning: { cardId: 7, columnName: 'Won', unmet: TARGET.unmet, seq: 1 }, clearEntryWarning: vi.fn(),
+      updateCard: vi.fn(), reload: vi.fn(),
+    } as never)
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await screen.findByTestId('board-view')
+    const toast = screen.getByTestId('toast-region')
+    await waitFor(() => expect(toast).toHaveTextContent('Moved to Won'))
+    expect(!!within(toast).queryByRole('button', { name: 'Fill in' })).toBe(offered)
+  })
+
   it("offers no Fill in and move on a colleague's card (#3089)", async () => {
     vi.mocked(useAuth).mockReturnValue({
       user: { id: 99, username: 'x', email: 'x@example.test', must_change_password: false, must_change_username: false },

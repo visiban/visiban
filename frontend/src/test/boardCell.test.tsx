@@ -30,9 +30,9 @@ vi.mock('@dnd-kit/sortable', () => ({
 vi.mock('../api/cards', () => ({ createCard: vi.fn() }))
 
 vi.mock('../components/Card/CardItem', () => ({
-  default: ({ card, onClick, compact, inDoneColumn, current, onSelect, peekSuppressed, onOpenMenu, contextTarget, onCardUpdated }: { card: Card; onCardUpdated?: unknown; peekSuppressed?: boolean; onClick?: () => void; compact?: boolean; inDoneColumn?: boolean; current?: boolean; onSelect?: () => void; onOpenMenu?: unknown; contextTarget?: boolean }) => (
+  default: ({ card, onClick, compact, inDoneColumn, current, onSelect, peekSuppressed, onOpenMenu, contextTarget, onCardUpdated, laneNotApplicableIds }: { laneNotApplicableIds?: number[]; card: Card; onCardUpdated?: unknown; peekSuppressed?: boolean; onClick?: () => void; compact?: boolean; inDoneColumn?: boolean; current?: boolean; onSelect?: () => void; onOpenMenu?: unknown; contextTarget?: boolean }) => (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- test stub: a bare clickable div standing in for the real card, never rendered to users
-    <div data-testid={`card-${card.id}`} data-quick-edit={String(!!onCardUpdated)} data-card-id={card.id} data-has-menu={String(!!onOpenMenu)} data-context-target={String(!!contextTarget)} data-compact={String(compact ?? false)} data-in-done-column={String(inDoneColumn ?? false)} data-current={String(current ?? false)} data-selectable={String(!!onSelect)} data-peek-suppressed={String(peekSuppressed ?? false)} onClick={onClick}>{card.title}{onSelect && <button data-testid={`select-${card.id}`} onClick={(e) => { e.stopPropagation(); onSelect() }} />}
+    <div data-testid={`card-${card.id}`} data-lane-na={(laneNotApplicableIds ?? []).join(',')} data-quick-edit={String(!!onCardUpdated)} data-card-id={card.id} data-has-menu={String(!!onOpenMenu)} data-context-target={String(!!contextTarget)} data-compact={String(compact ?? false)} data-in-done-column={String(inDoneColumn ?? false)} data-current={String(current ?? false)} data-selectable={String(!!onSelect)} data-peek-suppressed={String(peekSuppressed ?? false)} onClick={onClick}>{card.title}{onSelect && <button data-testid={`select-${card.id}`} onClick={(e) => { e.stopPropagation(); onSelect() }} />}
     </div>
   ),
 }))
@@ -768,5 +768,12 @@ describe('BoardCell quick edit follows card ownership (#3089)', () => {
   })
   it('allows someone who may modify others\' content', () => {
     expect(quickEdit({ currentUserId: 99, canModifyOthers: true })).toBe('true')
+  })
+})
+
+describe("BoardCell hands the lane's not-applicable marks to its cards (#3092)", () => {
+  it('passes swimlane.not_applicable_field_ids', () => {
+    render(<BoardCell {...defaultProps()} swimlane={{ ...swimlane, not_applicable_field_ids: [41, 42] }} cards={[makeCard()]} />)
+    expect(screen.getByTestId('card-1')).toHaveAttribute('data-lane-na', '41,42')
   })
 })

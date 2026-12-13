@@ -170,9 +170,9 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
-      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''}>
+      <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
@@ -191,7 +191,7 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
 }))
 vi.mock('../components/Card/CardItem', () => ({
   // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- test stub: a bare clickable div standing in for the real card, never rendered to users
-  default: ({ card, compact, overlay, inDoneColumn, onClick }: { card: { title: string }; compact?: boolean; overlay?: boolean; inDoneColumn?: boolean; onClick?: (opts?: { peek?: boolean }) => void }) => <div onClick={(e) => onClick?.(e.shiftKey ? { peek: true } : undefined)} data-compact={String(compact ?? false)} data-overlay={String(!!overlay)} data-in-done-column={String(inDoneColumn ?? false)}>{card.title}</div>,
+  default: ({ card, compact, overlay, inDoneColumn, onClick, onCardUpdated }: { onCardUpdated?: unknown; card: { title: string }; compact?: boolean; overlay?: boolean; inDoneColumn?: boolean; onClick?: (opts?: { peek?: boolean }) => void }) => <div onClick={(e) => onClick?.(e.shiftKey ? { peek: true } : undefined)} data-compact={String(compact ?? false)} data-overlay={String(!!overlay)} data-in-done-column={String(inDoneColumn ?? false)} data-quick-edit={String(!!onCardUpdated)}>{card.title}</div>,
 }))
 // #2278: the sub-column Move tests hand BoardView's props to the REAL CardDetail.
 const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/cards's factory reads it during import
@@ -6358,5 +6358,44 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       act(() => { capturedOnDragEnd!(endOnCell) })
       await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 22, 20], [20, 21, 22], { reason: 'manual' }))
     })
+  })
+})
+
+describe("BoardView passes the card ownership rule down to quick edit (#3089)", () => {
+  const colleague = { ...fakeUser, id: 99 }
+  const moderator = () => makeBoard({ current_user_role: 'member', owner: fakeUser, members: [{ id: 2, user: colleague, role: 'member', is_moderator: true, joined_at: '' }] })
+  const plain = () => makeBoard({ current_user_role: 'member', owner: fakeUser, members: [{ id: 2, user: colleague, role: 'member', is_moderator: false, joined_at: '' }] })
+  const theirCard = {
+    id: 1, column: 10, swimlane: 20, title: 'Their card', position: 0, priority: 'medium', assignee: null, labels: [], custom_field_values: [], weight: 1,
+    created_by: { id: 1 }, version: 1, is_stale: false, archived_at: null,
+  } as never
+
+  it.each([
+    ['a moderator', moderator, 'true'],
+    ['an admin', () => makeBoard({ current_user_role: 'admin' }), 'true'],
+    ['a plain member', plain, 'false'],
+  ])('tells the swimlane rows what %s may change', (_who, board, expected) => {
+    mockBoardContextValue = defaultContext({ board: board() })
+    render(<BoardView currentUser={colleague} />)
+    expect(screen.getByTestId('swim-20')).toHaveAttribute('data-can-modify-others', expected)
+  })
+
+  it.each([
+    ['a moderator', moderator, 'true'],
+    ['a plain member', plain, 'false'],
+  ])("on a phone, gives %s quick edit on a colleague's card accordingly", async (_who, board, expected) => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    })
+    try {
+      mockBoardContextValue = defaultContext({ board: { ...board(), cards: [theirCard] } })
+      render(<BoardView currentUser={colleague} />)
+      await act(async () => {})
+      expect(screen.getByText('Their card')).toHaveAttribute('data-quick-edit', expected)
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
   })
 })

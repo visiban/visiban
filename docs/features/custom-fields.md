@@ -100,7 +100,7 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 
 **Unset pinned fields:** a pinned field with no value can show as a dashed "ghost" chip (the field name and a dash):
 
-- **Checkbox and dropdown** fields show the ghost at every [card density](cards.md#card-density) when you can edit the board. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
+- **Checkbox and dropdown** fields show the ghost at every [card density](cards.md#card-density) when you can edit the card. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
 - **Other types** (text, number, date, URL, multi-select) show the ghost only at **Dense** density. At **Comfortable** and **Standard** they stay hidden until they have a value, because they are set from the card detail, not the card face.
 
 *Changed in 1.3:* an unset checkbox or dropdown keeps its ghost chip at Comfortable and Standard density.
