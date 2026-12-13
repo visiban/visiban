@@ -504,7 +504,10 @@ def _announce_siblings(rows, *, actor_id, exclude=(), changed=()):
     it may read one of them and apply that ``parent`` to all; an older client
     reads each, which is equally right. At most ``CHILDREN_PER_PARENT_LIMIT``
     ids per frame (the write-side cap). Published after commit, so a rolled
-    back write sends nothing; one ``on_commit`` callback per write.
+    back write sends nothing; one ``on_commit`` callback per write. Above
+    :data:`CONTAINER_RENAME_ID_CAP` parents for one (child board, parent board)
+    pair it sends ONE ``{"card_ids": [], "reload": true}`` frame for the pair
+    instead, with the same audience (#2234).
     """
     exclude = set(exclude)
     changed = set(changed)
@@ -519,6 +522,19 @@ def _announce_siblings(rows, *, actor_id, exclude=(), changed=()):
             continue
         _parent_id, parent_board_id, child_board_id = key
         frames.append((child_board_id, parent_board_id, ids))
+    # #2234: one write can touch thousands of parents (a blocker of thousands of
+    # cards). Above CONTAINER_RENAME_ID_CAP frames for one (child board, parent
+    # board) pair, send ONE ``{"card_ids": [], "reload": true}`` for that pair
+    # instead (the #2416 shape), still gated to the parent's board. At or below
+    # the cap nothing changes.
+    per_pair = {}
+    for child_board_id, parent_board_id, _ids in frames:
+        per_pair[(child_board_id, parent_board_id)] = per_pair.get((child_board_id, parent_board_id), 0) + 1
+    over = {k for k, n in per_pair.items() if n > CONTAINER_RENAME_ID_CAP}
+    if over:
+        frames = [f for f in frames if (f[0], f[1]) not in over] + [
+            (cb, pb, None) for cb, pb in sorted(over)
+        ]
     if frames:
         transaction.on_commit(lambda frames=frames, actor_id=actor_id: _publish_sibling_frames(frames, actor_id))
 
@@ -526,9 +542,10 @@ def _announce_siblings(rows, *, actor_id, exclude=(), changed=()):
 def _publish_sibling_frames(frames, actor_id):
     """The after-commit half of :func:`_announce_siblings`: plain data only."""
     for child_board_id, parent_board_id, ids in frames:
+        # ``ids is None``: the bounded form for a pair above the cap (#2234).
+        data = {"card_ids": [], "reload": True} if ids is None else {"card_ids": ids, "siblings": True}
         _broadcast.broadcast_board_event(
-            child_board_id, _broadcast.EVT_CARD_PARENT_CHANGED,
-            {"card_ids": ids, "siblings": True},
+            child_board_id, _broadcast.EVT_CARD_PARENT_CHANGED, data,
             actor_id=actor_id, audience_board_id=parent_board_id,
         )
 
@@ -2142,7 +2159,10 @@ def announce_children_changed(card_ids, *, board=None, actor_id):
     inside the write's transaction: ``record_board_event`` writes the feed row
     there and publishes on commit, so a rollback sends nothing. Zero queries
     when ``board`` is a parent tier (its cards cannot be children); else one,
-    and at most one event per parent.
+    and at most one event per parent, or ONE ``card.children_bulk_changed
+    {"parent_ids": [], "reload": true}`` per parent board above
+    :data:`CONTAINER_RENAME_ID_CAP` parents (#2234: a card blocking thousands
+    of others must not ping thousands of parents).
 
     **Siblings (#2443):** the same writes change the sibling counts every
     other child of those parents shows, so the same read also returns each
@@ -2164,12 +2184,9 @@ def announce_children_changed(card_ids, *, board=None, actor_id):
             parent_id__in=CardParentLink.objects.filter(child_id__in=ids).values("parent_id"),
         ).values_list("parent__board_id", "parent_id", "child_id", "child__board_id", "child__archived_at")
     )
-    pairs = sorted({(pb, p) for pb, p, c, _cb, _a in rows if c in idset})
-    for parent_board_id, parent_id in pairs:
-        _broadcast.record_board_event(
-            parent_board_id, _broadcast.EVT_CARD_CHILDREN_CHANGED,
-            {"parent_id": parent_id}, actor_id=actor_id,
-        )
+    _record_children_pings(
+        sorted({(pb, p) for pb, p, c, _cb, _a in rows if c in idset}), actor_id=actor_id,
+    )
     _announce_siblings(
         [(p, pb, c, cb) for pb, p, c, cb, archived_at in rows if archived_at is None],
         actor_id=actor_id, changed=idset,
@@ -2230,14 +2247,23 @@ def _ping_parents_of_shown_children(links, *, actor_id):
     pairs = sorted(set(
         links.filter(child__archived_at__isnull=True).values_list("parent__board_id", "parent_id")
     ))
+    _record_children_pings(pairs, actor_id=actor_id)
+
+
+def _record_children_pings(pairs, *, actor_id):
+    """Record one ``card.children_changed {parent_id}`` per ``(parent_board_id, parent_id)``.
+
+    Above :data:`CONTAINER_RENAME_ID_CAP` parents on one parent board it
+    records ONE ``card.children_bulk_changed {"parent_ids": [], "reload": true}``
+    for that board instead (the #2500 bound; #2234 for the blocked-peer write),
+    so a bulk write cannot make every viewer run that many rollup reads.
+    At or below the cap nothing changes.
+    """
     by_board = {}
     for parent_board_id, parent_id in pairs:
         by_board.setdefault(parent_board_id, []).append(parent_id)
     for parent_board_id, parent_ids in by_board.items():
         if len(parent_ids) > CONTAINER_RENAME_ID_CAP:
-            # A bulk write (``clear_viewer_assignees``) can touch children of
-            # thousands of parents; one frame each would make every viewer
-            # run that many rollup reads. Same bound as #2500: one reload.
             _broadcast.record_board_event(
                 parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
                 {"parent_ids": [], "reload": True}, actor_id=actor_id,

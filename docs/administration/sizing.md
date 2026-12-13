@@ -4,7 +4,7 @@ The Helm defaults fit a small team: raise backend memory before a large board wi
 
 **Why it matters:** An undersized backend pod is OOM-killed, which drops every WebSocket.
 
-**The big picture:** [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md).
+**The big picture:** [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [WebSocket access re-checks](#websocket-access-re-check-load), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md).
 
 ## Backend memory and CPU sizing
 
@@ -148,6 +148,21 @@ By default each HTTP request opens and closes its own PostgreSQL connection. Set
 - The migration lock connection deliberately bypasses the pool.
 - See [Scaling](../architecture/scaling.md).
 
+## WebSocket access re-check load
+
+Every open board or group socket re-checks its user's access in the database, so the database load from open sockets grows with the number of sockets, not with the number of writes.
+
+**By the numbers:**
+
+- A socket re-checks at most once per window of 5 seconds plus up to 2 seconds of per-socket jitter (about 7 seconds), and only when a frame arrives after the window has lapsed. An idle socket re-checks once per 30-second keepalive ping.
+- One re-check costs about 3-4 queries: the user row and its credential, the board with its group chain, and the membership, plus a group read when the role may come from a group.
+- So N sockets on boards with steady writes cost about N x 3-4 queries every 7 seconds in the backend process that holds them. For example, 200 such sockets in one process cost about 100 queries a second. N idle sockets cost the same every 30 seconds.
+
+**Yes, but:**
+
+- A backend process runs its WebSocket database work on one thread, so under load these checks queue behind each other: the cost shows as slower frame delivery, not as errors. Each process carries only its own sockets, so more backend replicas spread the load.
+- The window is not configurable. It bounds how long a removed user's socket can keep receiving frames when the frame that would evict it is lost; see [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction). Why it stays as it is: [WebSocket access re-check cost](../architecture/decisions.md#websocket-access-recheck-cost).
+
 ## PostgreSQL lock table and the change feed
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -158,7 +173,7 @@ A transaction that writes [change feed](../api/events.md) events holds one Postg
 
 - An ordinary write uses one or two entries.
 - The largest case in the product is deactivating or deleting an account that has pending invite links on many boards, which uses one entry per such board.
-- Deleting boards, including a bulk delete in the Django admin, uses none for the deleted boards themselves, plus one per other board where a deleted card was blocking a card (that card gets a `card.updated`).
+- Deleting boards, including a bulk delete in the Django admin, uses none for the deleted boards themselves, plus one per other board where a deleted card was blocking a card (that card gets a `card.updated`, or since 1.3 that board gets one `card.bulk_updated` when it has more than 100 such cards).
 
 A single transaction therefore only nears the limit when it writes events on thousands of boards. If a write fails with `out of shared memory` and the hint `You might need to increase max_locks_per_transaction`, raise `max_locks_per_transaction` in `postgresql.conf` (or the chart's PostgreSQL configuration) and restart PostgreSQL.
 

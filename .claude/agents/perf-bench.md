@@ -21,10 +21,10 @@ Given the optional argument provided (e.g. "after adding CardChecklist relation"
 docker compose exec backend python manage.py benchmark
 ```
 
-This measures query counts for:
-- `GET /api/boards/{id}/cards/` — budget ≤ 14
-- `GET /api/boards/{id}/full/` — budget ≤ 20 (the fixture has no card parent links)
-- `GET /api/boards/{id}/summary/` — budget ≤ 10
+This measures query counts for the endpoints below. The budgets are module constants in `benchmark.py`; `test_query_counts.py` asserts the shared ones still match its own, so read the constants if these numbers look stale:
+- `GET /api/boards/{id}/cards/` — budget ≤ 14 (`CARD_LIST_BUDGET`). The command serializes `_card_queryset` directly and never goes through the viewset, so it measures less than the endpoint (9 on Postgres, #1341). It shares `CardListQueryCountTests.BUDGET`, which drives the real endpoint, so both read 14 (#1886): a count of 13 is within budget on either path, not a regression (#2008).
+- `GET /api/boards/{id}/full/` — budget ≤ 24 (`FULL_BUDGET`, shared with `BoardFullQueryCountTests.BUDGET`; the fixture has no card parent links)
+- `GET /api/boards/{id}/summary/` — budget ≤ 10 (`SUMMARY_BUDGET`)
 - `GET /api/boards/{id}/analytics/` and the eight `metrics/*` flow endpoints — budgets in `_HISTORY_ENDPOINTS` (the fixture has real movement history, #448)
 
 If any endpoint **exceeds its budget**, that is a confirmed N+1. Do not proceed to the next step until you understand why.

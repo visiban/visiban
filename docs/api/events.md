@@ -269,7 +269,11 @@ Two consequences worth knowing:
   `swimlane.deleted`, or `board.deleted` row, with no `card.deleted` row per
   card. Treat it as the delete of every card in that container. A surviving
   card that one of the deleted cards was blocking gets a `card.updated` row
-  with its lowered `blocker_count` (since 1.2), on its own board's feed. See
+  with its lowered `blocker_count` (since 1.2), on its own board's feed. Since
+  1.3 (#2234), a board with more than 100 such cards gets one
+  `card.bulk_updated` `{"card_ids": [], "reload": true}` row instead of their
+  `card.updated` rows (the same applies to archiving, restoring or deleting
+  a single card that blocks them): re-read the board. See
   [Deleting a container deletes its cards](websockets.md#deleting-a-container-deletes-its-cards).
 
 ### Fields that depend on who is reading

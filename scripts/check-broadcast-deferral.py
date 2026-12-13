@@ -405,7 +405,9 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "carries a different card's full payload, so they cannot be collapsed "
         "into one card.updated — the bound is the number of cards this one "
         "blocked, and the payloads are already rendered in a single prefetch "
-        "pass (see the function's docstring)."
+        "pass (see the function's docstring). Since #2234 the loop runs only "
+        "up to BLOCKED_PEER_FRAME_CAP peers; above it one card.bulk_updated "
+        "reload frame is sent instead, so the fan-out is bounded."
     ),
     "backend/boards/signals.py::prune_swimlane_limit_columns": (
         "One swimlane.updated per swimlane whose limit_column_ids named a "
@@ -454,25 +456,18 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "children per parent); record_board_event() defers each publish with "
         "on_commit."
     ),
-    "backend/boards/services/card_links.py::announce_children_changed": (
-        "One ids-only card.children_changed {parent_id} per distinct parent of "
-        "the changed child cards (#2210). A parent is one card; each frame names "
-        "one parent so a client re-reads just that card's per-viewer rollup, so "
-        "they cannot be collapsed. Bounded by the input: one card (move, "
-        "archive, restore, block, unblock, relation), the blocked peers of one "
-        "card, or, on a container or admin delete (_helpers.py), the blocked "
-        "peers of a whole container; at most one parent each, deduplicated "
-        "before the loop. "
-        "record_board_event() defers each publish with on_commit."
-    ),
-    "backend/boards/services/card_links.py::_ping_parents_of_shown_children": (
-        "One ids-only card.children_changed {parent_id} per distinct live parent "
-        "of the child cards whose title, assignee, lane or position changed "
-        "(#2654, #2850), or whose assignee is being deleted (#2851). Each frame "
-        "names one parent and goes to that parent's board channel, so they "
-        "cannot be collapsed. Above CONTAINER_RENAME_ID_CAP parents on one "
-        "parent board, that board gets ONE reload frame instead. Deduplicated "
-        "before the loop; one read however many parents. "
+    "backend/boards/services/card_links.py::_record_children_pings": (
+        "One ids-only card.children_changed {parent_id} per distinct parent "
+        "passed in by announce_children_changed (the changed child cards, #2210; "
+        "bounded by the input: one card, the blocked peers of one card, or of a "
+        "whole container on a container or admin delete) and by "
+        "_ping_parents_of_shown_children (children whose title, assignee, lane "
+        "or position changed, #2654, #2850, or whose assignee is being deleted, "
+        "#2851). Each frame names one parent and goes to that parent's board "
+        "channel, so they cannot be collapsed. Above CONTAINER_RENAME_ID_CAP "
+        "parents on one parent board that board gets ONE "
+        "card.children_bulk_changed {parent_ids: [], reload: true} instead "
+        "(#2234, the #2500 bound). Pairs are deduplicated before the loop. "
         "record_board_event() records in the caller's transaction and defers "
         "each publish with on_commit."
     ),
@@ -499,7 +494,9 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "frame names one parent's children and is gated to THAT parent's board "
         "(audience_board_id), so frames for different parents cannot be "
         "merged. Bounded like announce_children_changed: the distinct parents "
-        "of the cards one write touched, each with one child board. Runs from "
+        "of the cards one write touched, each with one child board, and above "
+        "CONTAINER_RENAME_ID_CAP pairs for one (child board, parent board) "
+        "one reload frame replaces them (#2234). Runs from "
         "the single transaction.on_commit callback _announce_siblings "
         "registers, with plain (board id, board id, ids) tuples."
     ),

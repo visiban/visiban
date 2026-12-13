@@ -713,8 +713,6 @@ Under A, the `card-archiving.md` sentence would instead read: "Comments, attachm
 
 ---
 
-<a id="group-membership-board-frames"></a>
-
 ## Registry retention and release image tags
 
 **Status:** Accepted. Tracking: #1074, #1190, #1196, #1409, #1541; open follow-ups #1541, #1650, #1651.
@@ -761,9 +759,11 @@ Settings and operation are in [Demo data](../administration/demo-data.md#hosted-
 
 ---
 
+<a id="group-membership-board-frames"></a>
+
 ## Board-channel frames for a group join or group role change
 
-**Status:** Proposed, owner decision pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+**Status:** Proposed, implemented as recommended (option B), owner sign-off pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
 
 **The question:** removing a user from a group sends `member.removed` on the board channel of every board where they lost access. Joining a group, or a role change on one, sends nothing on the board channel, only on the group channel. Should a join and a role change also reach the board channel, or is that a documented limitation?
 
@@ -785,9 +785,9 @@ Read in the code at `main` of 2026-11-25 (`d81ef031b`). Nothing was run for this
 
 **What goes stale, then.** On every open board in the group's subtree, other viewers' rosters do not show a user who joined, or show their old role after a change: the members panel, the assignee picker and @mention autocomplete. The user's own open board keeps its old `current_user_role`, so it shows editing controls they lost, or hides ones they gained, until a refetch. Their server-side access and the fields the socket sends them follow the new role within about 7 seconds. The web app refetches `/full/` on reconnect, on tab focus (at most every 30 seconds) and on **Refresh board** (`docs/api/websockets.md:762–767`), so the staleness lasts until the viewer next does one of those. API clients that follow the board channel or the change feed get nothing and keep the old roster until they re-read `/full/`.
 
-**The same class, out of scope here:** a board moved to another group, a group moved under another parent, and a group delete (boards' `group` is `SET_NULL`, `backend/boards/models.py:86–88`) also change who can open a board without a board-channel `member.*` frame. `docs/api/websockets.md:513` names the board move only. Tracked as #2625, open; this record does not decide it.
+**The same class, out of scope here:** a board moved to another group, a group moved under another parent, and a group delete (boards' `group` is `SET_NULL`, `backend/boards/models.py:86–88`) also change who can open a board without a board-channel `member.*` frame. `docs/api/websockets.md:513` names the board move only. Tracked as #2625, open; this record does not decide it. Update 2026-12-12: the sub-record [below](#group-tree-move-board-frames) audits the three and applies option B to them, pending sign-off (#2625); `docs/api/websockets.md` § Member events now names all three.
 
-**The race named in #1743.** `candidate_board_ids` is read before `transaction.atomic()` and before the lock at `views.py:1106–1108`. The code comment at `views.py:1059–1061` says the IDs are collected "inside the transaction", but `ATOMIC_REQUESTS` is not set (Django's default is `False`), so the read happens before any transaction opens; #2624 corrects the comment (no code is edited on this branch). Moving the read inside the block would not close the race by itself: the removal locks the group row `FOR NO KEY UPDATE` (`services.py:314`, step 2), and placing a board in a group takes only `FOR KEY SHARE` on the destination group (`lock_group_for_board_placement`, `services.py:96`), which does not conflict with it. A board moved into the subtree after the snapshot and before the delete commits is not in the list, so its `member.removed` is not sent. The consumer's re-check still closes the removed user's socket there within the window above. Other viewers' rosters on that board keep the user until a refetch. Reading the subtree's boards again in the `on_commit` callback, and evicting from the union of both reads, would close it.
+**The race named in #1743.** `candidate_board_ids` is read before `transaction.atomic()` and before the lock at `views.py:1106–1108`. The code comment at `views.py:1059–1061` says the IDs are collected "inside the transaction", but `ATOMIC_REQUESTS` is not set (Django's default is `False`), so the read happens before any transaction opens; #2624 corrects the comment (no code is edited on this branch). Update 2026-12-12: #2624 has since landed and its comment correction is on main (`backend/groups/views.py:~279`); the race itself is unchanged and stays open as described here. Moving the read inside the block would not close the race by itself: the removal locks the group row `FOR NO KEY UPDATE` (`services.py:314`, step 2), and placing a board in a group takes only `FOR KEY SHARE` on the destination group (`lock_group_for_board_placement`, `services.py:96`), which does not conflict with it. A board moved into the subtree after the snapshot and before the delete commits is not in the list, so its `member.removed` is not sent. The consumer's re-check still closes the removed user's socket there within the window above. Other viewers' rosters on that board keep the user until a refetch. Reading the subtree's boards again in the `on_commit` callback, and evicting from the union of both reads, would close it.
 
 **The fan-out cost.** Each evicted board costs one change-feed `INSERT` in its own short transaction and one channel-layer publish (`record_board_event`, `backend/boards/broadcast.py:465`), run one after another in the request that made the change. The role check before it is `get_board_role` in a loop (`views.py:1159–1163`), the N+1 that `get_board_roles` (`permissions.py:469`, a fixed two queries) exists to replace. Unlike the subgroup fan-out (500 subgroups at most, `websockets.md:678`), the board fan-out has no cap. A join or role change mirrored the same way would cost the same per board, and on every join rather than only on removal.
 
@@ -837,11 +837,113 @@ Why:
 - **B:** a docs-only MR with the text below in `docs/api/websockets.md`. No changelog fragment. The race and N+1 fix above is #2624, a separate runtime change; the same-class cases are #2625. Then close #1743.
 - **C:** an `architect` pass first (the "before" role read, the cap, the event name), then one implementation MR with: the emit in the join, registration, role change and ownership transfer paths, after commit (pending check: the enterprise repository's SCIM or directory-sync code may write group memberships too, and it is not checked out here, so its writers need the same emit); the new name in the `boards/broadcast.py` registry and `MODERATOR_BEARING_EVENTS`; a handler in `BoardView.tsx` that reuses the upsert and self-role code; the row in `websockets.md` § Member events, and `:513`, `:719` updated; tests for a join, a promotion, a demotion, a change that leaves the effective role unchanged (a nearer group, a direct membership), the subscriber filter, and the cap; an `added` fragment in `changelog.d/`. Gates: `architect`, `broadcast-check`, `perf-check`, `security-review`, `regression-check`, `api-docs`.
 
-**Docs text pending the ruling (option B).** Not published; it states as decided what is today only undecided. For `docs/api/websockets.md` § Member events, after the table:
+**Docs text for option B.** Published on `feat/1743-broadcast-decide-whether-group-join-and-` (see the 2026-12-12 note below) in place of the "Open for the owner" note, with "This is by decision" written as "This is intentional" while sign-off is pending, the links made relative to `docs/api/websockets.md`, and one sentence added on the share-link frames a demotion can still send. For `docs/api/websockets.md` § Member events, after the table:
 
 > **Watch out:** a change to a user's **group** membership sends no `member.*` frame on the board channel except removal. Joining a group, by invite link or at registration, a role change on a group, and a group ownership transfer are sent only on the [group channel](../api/websockets.md#group-channel-since-11). Every board in that group and its subgroups lists the user, with a role taken from the nearest group they belong to, but no `member.added` or `member.updated` frame announces it. Until a client re-reads `GET /api/v1/boards/{id}/full/`, its roster lacks a user who joined, or shows their old role. A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role at once and the socket applies it within the [access re-check](../api/websockets.md#access-re-check-and-eviction) window. The Visiban web app re-reads on reconnect, on tab focus and on **Refresh board** (see [Missed frames](../api/websockets.md#missed-frames)). This is by decision (#1743; see [Technology Decisions](#group-membership-board-frames)): it is not a security gap, because access is re-checked within about 7 seconds; sending these frames would add a per-board fan-out on every group join; and no one has reported a stale roster. The payload shape is a secondary consideration: `member.added` and `member.updated` carry a board membership row with a numeric `id`, and a group-inherited member has no such row.
 
 And in `:513` and `:719`, the list of changes that publish no board-channel frame becomes "joining a group, a group-membership role change or ownership transfer, a board moved to another group, or a change to the user's all-content access".
+
+**2026-12-12:** implemented as recommended on branch `feat/1743-broadcast-decide-whether-group-join-and-`; owner sign-off pending in #1743. Option B, docs only: the text above replaces the "Open for the owner" note in `docs/api/websockets.md` § Member events, both lists of changes that publish no board-channel frame (in the `is_moderator` note and in [Access re-check and eviction](../api/websockets.md#access-re-check-and-eviction)) now name joining a group and an ownership transfer, and the group channel's `member.added` and `member.updated` rows point to that note. No runtime code changed and no changelog fragment was added, as planned under B. Status stays Proposed until the owner rules; on sign-off, change it to Accepted and write "This is by decision" for "This is intentional" in that note. If the owner chooses C or A instead, that note is the text to replace. This branch also moved this record's `group-membership-board-frames` anchor, which had landed above "Registry retention and release image tags", to this heading.
+
+<a id="group-tree-move-board-frames"></a>
+
+### Same class: a board moved to another group, a group re-parented or deleted (#2625)
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#2625). Dated 2026-12-12. It applies this record's option B to the three cases it left out of scope, and follows the ruling above: if the owner chooses C or A for #1743, revisit this one with it.
+
+**The question:** each of these writes changes the effective roster of every affected board (a board lists the members of its group and its ancestors, nearest group first, below direct board members, the owner and all-content users), and none sends a board-channel `member.*` frame. Do they need frames, or the documented limitation #1743 chose for a join?
+
+**What is sent today** (verified on the code, and pinned by `backend/groups/tests/test_group_move_board_frames_2625.py`), for users who keep access to the board:
+
+| Path | Board-channel frames | Stale state in an open client | Chosen |
+|---|---|---|---|
+| Board moved to another group: `move-group`, or `PATCH /boards/{id}/` with `group` (both through `_broadcast_board_group_change`) | `board.updated` (new `group`, `group_name`; the web app merges it in `mergeBoardState` and does not re-read the roster) | Roster lacks members of the new tree; a user in both trees shows the old role; their own `current_user_role` is stale | Documented limitation |
+| Group re-parented: `groups.moves.reparent_group`, the single writer of `Group.parent` | None on the subtree's boards; only `group.updated` on the group channel, plus share-link frames when a link lapses | Roster lacks members of the new ancestors; a user whose nearest group is now a new ancestor shows the old role; their own `current_user_role` is stale | Documented limitation |
+| Group deleted: `GroupViewSet.destroy` (boards survive, `Board.group` is `SET_NULL`) | `board.updated` with `group` `null` on each subtree board | Roster keeps listing users whose role came through the deleted group; nobody who keeps access changes role, because a board membership outranks a group role | Documented limitation |
+
+The web app's rows upsert by `user.id` (`useBoard.ts`), so every path converges on the next `/full/` read: reconnect, tab focus, or **Refresh board**. None needs a full page reload.
+
+**Why the same answer as #1743:** none of the three is worse than a group join. The stale state is a list, and the role the server enforces is always the new one. The fan-out argument is stronger here, since one move can change the listing of every member of a subtree on every board below it, where a join changes one user. And there is still no report of a stale roster. The payload argument carries over unchanged: a group-inherited row has no numeric `id`.
+
+**A cheaper option than C, if the owner wants the roster current:** for the move and the delete, the board channel already carries a signal, `board.updated` with a changed `group`. The web app could re-read `/full/` when that field changes, with no new event and no server change. It would not cover a re-parent, which sends nothing on the board channel. Not implemented, because it changes client behavior beyond this audit's scope.
+
+**Docs:** the second Watch out note under [Member events](../api/websockets.md#member-events) in `docs/api/websockets.md` carries the table for API clients. The lists of changes that publish no board-channel frame (in the `is_moderator` note and in Access re-check and eviction) are unchanged: they already name a board moved to another group. On sign-off, change this status to Accepted.
+
+---
+
+<a id="bounded-blocked-peer-fan-out"></a>
+
+## Bounded blocked-peer fan-out
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#2234). Dated 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** archiving, restoring or deleting a card sends one `card.updated` per card it actively blocks (#449, #1634), so a card that blocks N others sends N frames, N change-feed rows and N webhook deliveries, with no upper bound. How should that fan-out be bounded without breaking the `{event, data}` contract?
+
+**Where the question came from:** the 1.2 `/pre-release` audit (`broadcast-check`, wave 2, #1744), not a user report. No persona panel was run for this record.
+
+**What the code did:** every path (REST archive, unarchive and delete, MCP `archive_card`, the Django admin card form and bulk delete, and column, swimlane and board deletes through `publish_blocked_peers`) reaches one function, `services.cards._broadcast_blocked_peers`. The render was already batched (one prefetch pass, constant queries), so the cost left was frames, feed rows and webhook deliveries, one per peer.
+
+### Options
+
+**A. Always one new bulk event in place of the per-card frames.** For example `card.bulk_updated` carrying every peer's serialized card.
+- *Against:* a client that predates the event ignores it, as the contract tells it to (`websockets.md` "Clients should ignore unknown event types"), and so never sees any peer's new `blocker_count`, even for a card that blocks one other. That regresses every older client, the web app tab left open across an upgrade included. A list of full cards is also unbounded in frame size.
+
+**B. Batch inside the existing event.** One `card.updated` whose payload gains, say, a `cards` list.
+- *Against:* `card.updated` is documented as one complete card. An older client applies the top-level card and drops the rest, so it is wrong for all but one peer, silently. Changing what the payload means is not additive.
+
+**C. Per-card frames up to a cap, one reload frame above it (recommended, implemented).** Up to 100 peers on one board, unchanged: a `card.updated` each. Above 100, that board gets ONE new `card.bulk_updated` `{ "card_ids": [], "reload": true }` instead, and nothing is rendered. The web app reloads the board silently on it.
+- *For:* old clients are unaffected in every case that occurs in practice (a card blocking more than 100 cards on one board). The fan-out is bounded at 100 frames per board per write, and the frame above the cap is a few bytes, whatever N is. The parents' `card.children_changed` pings are bounded the same way (#2500): above 100 distinct parents on one parent board that board gets ONE `card.children_bulk_changed {"parent_ids": [], "reload": true}` instead. So are the siblings' `card.parent_changed {card_ids, siblings}` frames, one per parent: above 100 parents for one (child board, parent board) pair that pair gets ONE `card.parent_changed {"card_ids": [], "reload": true}` instead, with the same parent-board audience. The shape and the number are the 1.3 precedent: `card.parent_changed` (#2416) and `card.children_bulk_changed` (#2500) already send `{..., "reload": true}` above 100 ids.
+- *Against:* above the cap, a client that does not handle `card.bulk_updated` (an older web app tab, a third-party socket client, a webhook subscribed only to `card.updated`) keeps the old `blocker_count` on those cards until its next resync or board read. The web app's open tabs resync on tab focus and reconnect, so they heal at the latest when the user comes back to the tab. A new event name rather than a reused one: neither existing `reload` frame means "cards changed", and reusing one would mislead a client that acts on its name.
+
+**D. Keep today's behavior.** No regression at all, and no bound.
+
+### Recommendation
+
+> **RECOMMENDATION (implementer proposal, implemented): option C, cap 100.** It is the only option that bounds the fan-out and leaves every client correct in every case below the cap. The one trade-off for the owner: above 100 blocked cards on one board, a client that predates `card.bulk_updated` misses those `blocker_count` changes until it resyncs, instead of receiving 100+ frames. If that is not acceptable, the alternative is D (no bound) for 1.3 and C at 2.0.
+
+**Implemented on branch `feat/1743-broadcast-decide-whether-group-join-and-`:** `BLOCKED_PEER_FRAME_CAP` and the reload branch in `backend/boards/services/cards.py`, `EVT_CARD_BULK_UPDATED` in `backend/boards/broadcast.py` (in `BOARD_CHANNEL_EVENTS`, so it is in the change feed and webhook-subscribable under `card.*`), the `BoardView.tsx` handler, `docs/api/websockets.md` and `docs/api/cards.md`. Tests: `backend/boards/tests/test_blocked_peer_fanout_2234.py`, `frontend/src/test/boardCardBulkUpdated2234.test.tsx`. `card_ids` is always empty in this release, so a later sender may list ids below a cap without a new event; any such use would be recorded here. On sign-off, change this status to Accepted.
+
+---
+
+<a id="websocket-access-recheck-cost"></a>
+
+## WebSocket access re-check cost
+
+**Status:** Proposed, implemented as recommended, owner sign-off pending (#2008). Dated 2026-12-12. The ruling is recorded as a dated note under this record, never as a silent rewrite.
+
+**The question:** every open board or group socket re-verifies its user's access from the database (#1477), so the database load from open sockets grows with the number of sockets. Should that cost be cut, and how, without loosening the bound on how long a removed user's socket can keep receiving frames?
+
+**Where the question came from:** the 1.2 `/pre-release` audit (full, 2026-10-29), not a user report or a measurement under load. No persona panel was run for this record.
+
+**What the code does:** `BoardConsumer._check_access` (`backend/boards/consumers.py`; `GroupConsumer` mirrors it) re-resolves access only when a frame arrives or a keepalive ping fires *and* the socket's window has lapsed: `ACCESS_RECHECK_SECONDS` (5 s) plus a per-socket jitter of up to `ACCESS_RECHECK_JITTER_SECONDS` (2 s), so about 7 s. A re-check runs `load_live_ws_user` (the user row and its handshake credential) and `_lookup_role` (the board with its group-ancestor chain, then `get_board_role`'s membership and possibly group reads): about 3-4 queries. N sockets on a board with steady writes therefore cost about N x 3-4 queries every ~7 s in the process that holds them, and N idle sockets the same every 30 s (`PING_INTERVAL`). Channels runs that work on one thread-sensitive executor per process, so under load the cost shows as frame latency, not as errors or query-count regressions.
+
+The window is the documented revocation bound: `docs/api/websockets.md` § Access re-check and eviction (and the "Watch out" notes under § Member events, which rely on it for group joins and role changes), and the WebSocket rows of Rule 2 in `docs/development/security-invariants.md`.
+
+### Options
+
+**A. Lengthen the window for non-privileged roles.** For example 30 s for viewers and members, 7 s for admins.
+- *Against:* the window bounds exposure for every role, not just admins. A removed viewer still receives card titles and descriptions until the window lapses, which is exactly the data #1477 stopped leaking. It changes a documented security bound, so it is an owner decision, not a performance default.
+
+**B. Cache the role per (user, board) per process, shared by that user's sockets.**
+- *Against:* it only saves queries when one user has several sockets on the same board in the same process (several tabs). The N in the cost is mostly distinct users. No membership or group write invalidates a role cache across processes today, so the cache could live no longer than the window without stretching the bound, which leaves it a deduplication of tabs and nothing more.
+
+**C. Resolve access per board, not per socket.** One batched query per board per window resolving every subscriber's role, with a per-process registry of the sockets on each board.
+- *For:* the only option that turns the membership and group reads from N queries into a constant number.
+- *Against:* a new subsystem (a registry and a coordinator task per board per process, with its own failure and fail-closed paths). The user row and credential checks stay per socket, because they are per credential, so it saves about half the queries, not all of them. Not justified without a measurement showing the latency.
+
+**D. Skip the re-check while no frame is forwarded.** Already how it works: the check is lazy, run only for a frame or a ping after the window lapses, so an idle socket costs one check per ping.
+
+**E. Keep the window and the per-socket check, and document the cost (recommended, implemented).**
+- *For:* the revocation bound and every document that relies on it stay true. Operators get the cost model in [Sizing](../administration/sizing.md#websocket-access-re-check-load) and can spread sockets over more replicas, since each process carries only its own sockets.
+- *Against:* the cost keeps growing linearly with open sockets.
+
+### Recommendation
+
+> **RECOMMENDATION (implementer proposal, implemented): option E.** No code change: the window stays at 5 s plus up to 2 s. If a measurement shows re-check latency under load, option C is the next step and wants its own issue; option A needs an explicit owner ruling because it loosens a security bound.
+
+**Load-test coverage:** the nightly load test (`scripts/nightly_load_test.py`) has no WebSocket scenario today. A scenario that holds N sockets on a busy board and measures frame latency needs a WebSocket client in that script, and its p95 budget can only come from a run on the load-test host, so it would land with `"budget_p95_ms": null`. It stays open under #2008 for that reason, and would need a `pending_budget` entry citing that issue.
+
+**Implemented on branch `feat/1743-broadcast-decide-whether-group-join-and-`:** this record and the [WebSocket access re-check load](../administration/sizing.md#websocket-access-re-check-load) section of the sizing page.
 
 ---
 

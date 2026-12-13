@@ -1159,6 +1159,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (selectedCardIdRef.current === updatedCard.id) {
         setCardDetailRefreshTick((t) => t + 1);
       }
+    } else if (event.event === "card.bulk_updated") {
+      // #2234: sent instead of a `card.updated` per card when one write changed more cards than that is worth (a
+      // blocker of over 100 cards archived, restored or deleted). It names no card, so any frame is a reload, and the
+      // open card's detail re-reads too, as a `card.updated` for it would have made it.
+      silentReload();
+      if (selectedCardIdRef.current != null) setCardDetailRefreshTick((t) => t + 1);
     } else if (event.event === "card.parent_changed") {
       const ids = (d as { card_ids?: unknown }).card_ids;
       // A large container rename (#2416) sends `reload: true` instead of every id.

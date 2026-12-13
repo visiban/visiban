@@ -107,7 +107,7 @@ describe('useBoardActivityHistory', () => {
 
   // #2699: saved board-order changes come back after a reload, from the change feed.
   const reorderRow = (id: number, createdAt: string, boardOrder?: object) => ({
-    id, event: 'swimlane.reordered', actor_id: 4, created_at: createdAt,
+    id, event: 'swimlane.reordered', actor_id: 4, created_at: createdAt, redacted_at: null,
     actor: { id: 4, username: 'jdiaz', display_name: 'Jordan Diaz', avatar_url: '' },
     data: { swimlanes: [], ...(boardOrder ? { board_order: boardOrder } : {}) },
   })
