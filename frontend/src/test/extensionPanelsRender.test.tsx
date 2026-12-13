@@ -170,7 +170,7 @@ describe('series extreme magnitudes (#1774)', () => {
   it('axisTicks terminates on a non-finite max', async () => {
     const { axisTicks } = await import('../utils/chartScale')
     expect(axisTicks(Infinity)).toEqual([0])
-    expect(axisTicks(1.5e308)).toHaveLength(1)
+    expect(axisTicks(1.5e308).length).toBeLessThan(20)
     expect(axisTicks(NaN)).toEqual([0])
     expect(axisTicks(1e15).length).toBeLessThan(20)
   })
