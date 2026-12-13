@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { domainTicks } from '../components/Board/SeriesPanelChart'
 import { axisTicks, linearScale, niceCeil, spreadLabels } from '../utils/chartScale'
 
 describe('linearScale', () => {
@@ -33,5 +34,21 @@ describe('spreadLabels', () => {
   it('pushes close labels apart and keeps input positions addressable', () => {
     expect(spreadLabels([50, 10, 12], 14)).toEqual([50, 10, 24])
     expect(spreadLabels([10, 11, 12], 14)).toEqual([10, 24, 38])
+  })
+})
+
+describe('domainTicks (series panel)', () => {
+  const gaps = (t: number[]) => t.slice(1).map((v, i) => +(v - t[i]).toFixed(9))
+  it.each([[-1, 100], [-3, 1000], [-250, 30]])('spaces mixed-sign %d..%d evenly and covers it', (lo, hi) => {
+    const t = domainTicks(lo, hi)
+    expect(new Set(gaps(t)).size).toBe(1)
+    expect(t).toContain(0)
+    expect(t[0]).toBeLessThanOrEqual(lo)
+    expect(t[t.length - 1]).toBeGreaterThanOrEqual(hi)
+  })
+  it('leaves all-positive output as axisTicks(niceCeil(hi))', () => {
+    expect(domainTicks(0, 20)).toEqual(axisTicks(niceCeil(20)))
+    expect(domainTicks(0, 3)).toEqual(axisTicks(niceCeil(3)))
+    expect(domainTicks(0, 0)).toEqual([0])
   })
 })

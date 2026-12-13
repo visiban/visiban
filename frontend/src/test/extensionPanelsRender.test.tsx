@@ -124,6 +124,24 @@ describe('series panel (#1774)', () => {
     expect(img.querySelectorAll('[stroke-dasharray]').length).toBeGreaterThan(0)
   })
 
+  it('tells four series apart by pairwise-distinct dash patterns and mark shapes', () => {
+    const four = {
+      ...chart,
+      series: ['A', 'B', 'C', 'D'].map((label, i) => ({ label, values: [1 + i, 2 + i, 3 + i] })),
+    }
+    render(<ExtensionPanels panels={[four]} />)
+    const img = screen.getByRole('img', { name: /Throughput trend/ })
+    const lines = [...img.querySelectorAll('polyline')]
+    expect(lines).toHaveLength(4)
+    const dashes = lines.map((l) => l.getAttribute('stroke-dasharray') ?? 'solid')
+    expect(new Set(dashes).size).toBe(4)
+    // Mark shape per series, read from the last mark of each (one per tag type here).
+    const shapeOf = (el: Element) => (el.tagName === 'polygon' ? `polygon:${el.getAttribute('points')?.split(' ').length}` : el.tagName)
+    const marks = [...img.querySelectorAll('circle, rect, polygon')]
+    const kinds = new Set(marks.map(shapeOf))
+    expect(kinds.size).toBeGreaterThanOrEqual(4)
+  })
+
   it('offers the same data as a table, with gaps shown as a dash', async () => {
     const { default: userEvent } = await import('@testing-library/user-event')
     render(<ExtensionPanels panels={[chart]} />)
