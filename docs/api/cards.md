@@ -759,7 +759,7 @@ Activity log (field changes, comments, attachments, checklist events, since 1.3 
 | `actor` | object \| `null` | User who triggered the event, or `null` if that user has since been deleted |
 | `created_at` | string | ISO 8601 timestamp |
 | `imported_from_username` | string \| `null` | *Since 1.2.* `null` unless the entry was created by a board import with history; then `actor` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
-| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. On the [link and file entries](#link-and-file-history) (#2890), the link's or file's title. `null` on every other event type and on entries recorded before 1.3. Read-only |
+| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. On the [link and file entries](#link-and-file-history) (#2890), the link's or file's title. On `relation_added` and `relation_removed` entries (#3137), the other card's title when the relation changed. `null` on every other event type and on entries recorded before 1.3. Read-only |
 | `assigned_by` | object \| `null` | *Since 1.3 (#2594).* On an `override_used` entry whose `from_value` is `assignee`, the user who assigned the card when the override was made, in the same shape as `actor`; a snapshot, so a later reassignment does not change it. `null` on every other entry, on admin overrides, on imported entries and once that user is deleted. Read-only |
 | `column_name` | string \| `null` | *Since 1.3 (#2571).* On an `override_used` entry, the name of the column the override applied to (a move's destination; for a create, a restore or a weight edit, the column the card is in), snapshotted when the override was made, so a later rename does not change it. `null` on every other entry and on entries recorded before it existed. Read-only |
 
@@ -804,11 +804,13 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 |---|---|
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
-| `comment` | `comment_added` |
+| `comment` | `comment_added`, and since 1.3 `comment_edited` (#3136) and `comment_deleted` (#3137). Neither stores the comment text: `from_value` and `to_value` are `""` |
 | `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `block_category_changed` (#3020), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](#link-and-file-history)) |
-| `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |
+| `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371), `relation_added` and `relation_removed` (#3137) |
+
+A `relation_added` or `relation_removed` entry (*since 1.3*, #3137) is written on **both** cards of the [relation](#relations-since-12). `to_value` (added) or `from_value` (removed) is this card's side of it: `blocks`, `blocked_by` or `relates_to`. `item_text` is the other card's title when the entry was written, kept after that card is renamed or deleted.
 
 A `planned_released` entry (#2371) has `from_value` `parent_reached` (the parent reached or skipped past the column; no actor) or `pulled` (the child left To do early), and `to_value` the child's due date or `""`. A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` (no actor; also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach) and `to_value` `planned` or `now`. Neither names the parent, its board, its column or the person who moved the parent.
 
@@ -962,6 +964,7 @@ List comments, oldest first. Requires board member or above. Since 1.3, accepts 
 | `body` | string | Plain text, at most 10,000 characters |
 | `created_at` | string | ISO 8601 timestamp |
 | `updated_at` | string | ISO 8601 timestamp |
+| `edited_at` | string \| `null` | *Since 1.3* (#3136). Read-only. ISO 8601 timestamp of the last [edit](#patch-apiv1boardsboard_idcardsidcommentscomment_id); `null` if the body was never edited |
 | `imported_from_username` | string \| `null` | *Since 1.2.* Read-only. `null` unless the comment was created by a JSON or Trello board import; then `author` is the importing user and this is the author name the source named (a JSON file's `author`, a Trello member's display name; `""` when it named nobody). Comments imported by earlier versions carry `null`. See [Imported history](../features/card-history.md#imported-history) |
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/comments/`
@@ -975,8 +978,30 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 { "code": "comment_quota_exceeded", "detail": "This card already has the maximum of 1000 comments." }
 ```
 
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
+*Since 1.3* (#3136). Edit your own comment. **Minimum role: Collaborator**, and only the comment's author. The moderator entitlement and the admin role do not extend to editing someone else's comment.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `body` | string | yes | The new text, at most 10,000 characters, not blank |
+
+```json
+{ "body": "Looking into this now. cc @maya" }
+```
+
+**Response** `200 OK`, the comment as in the [list](#get-apiv1boardsboard_idcardsidcomments) with `body` replaced and `edited_at` set (for example `"edited_at": "2026-07-02T14:05:11Z"`). A `body` identical to the stored one is a no-op: the comment is returned as stored, with no history entry, broadcast or notification.
+
+| Status | When |
+|---|---|
+| `400` | `body` missing, blank or over 10,000 characters |
+| `401` | Not authenticated |
+| `403` | A viewer, or not the author: `{"detail": "You can only edit your own comments."}` |
+| `404` | No such comment on this card |
+
+An edit writes a `comment_edited` [history](#history) entry (no text stored), broadcasts `card.updated`, and notifies only members @mentioned in the new body who were not mentioned before. Card watchers are not re-notified.
+
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
-Delete a comment. **Minimum role: Collaborator.** Collaborators may delete only their own comments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any comment. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Delete a comment. Writes a `comment_deleted` [history](#history) entry (since 1.3, #3137; no text stored). **Minimum role: Collaborator.** Collaborators may delete only their own comments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any comment. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
 ---
 
@@ -1385,7 +1410,7 @@ endpoint cards, so `created_by` is recorded for attribution, not authorization.
 
 ### Real-time
 
-Adding or removing a relation publishes **two** `card.updated` events on the
+Adding or removing a relation also writes a `relation_added` or `relation_removed` [history](#history) entry on each of the two cards (since 1.3, #3137), and publishes **two** `card.updated` events on the
 board channel — one per card at each end — because both cards' relation lists,
 and the blocked card's `blocker_count`, change together. Each event carries a
 complete card payload. See [WebSockets](websockets.md).
