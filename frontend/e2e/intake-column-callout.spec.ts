@@ -14,6 +14,8 @@ test.describe('intake column callout', () => {
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     // To Do is the first not-done column in the fixture, so it is the intake column.
     await page.getByText('To Do').first().dblclick()
+    // #3115: double-click opens Column settings on General; the callout is in the Completion section.
+    await page.getByRole('dialog', { name: 'Column settings' }).getByRole('tab', { name: 'Completion' }).click()
 
     const callout = page.getByTestId('intake-column-callout')
     await expect(callout).toBeVisible()
@@ -33,6 +35,7 @@ test.describe('intake column callout', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     await page.getByText('Done', { exact: true }).first().dblclick()
+    await page.getByRole('dialog', { name: 'Column settings' }).getByRole('tab', { name: 'Completion' }).click()
 
     const doneMore = page.getByTestId('done-column-more')
     await expect(doneMore).toBeVisible()

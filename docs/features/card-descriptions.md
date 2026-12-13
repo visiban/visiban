@@ -6,7 +6,7 @@ Click a card's description to edit it, using the toolbar or typed markdown. Sele
 
 **Why it matters:** Nothing is sent to the server until you select **Save**, and **Escape** asks before it discards a changed draft.
 
-**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins and members can edit; viewers and collaborators can only read.
+**How it works:** the editor parses both toolbar formatting and typed markdown, and stores the result as markdown. Mentions notify the person you name. Admins can edit any card; members can edit cards they created (moderators any card). Viewers and collaborators can only read.
 
 ## Editing a description
 

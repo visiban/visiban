@@ -6,6 +6,7 @@ import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING } from "./menuItemFocusRing";
 import SelectedCheck from "./SelectedCheck";
+import { useTypeahead } from "../../hooks/useTypeahead";
 
 export interface SingleSelectDropdownProps<T extends string | number> {
   label: string;
@@ -277,6 +278,16 @@ export default function SingleSelectDropdown<T extends string | number>({
     return () => document.removeEventListener("mousedown", handler);
   }, [open, setOpen]);
 
+  // Type-to-jump over the actions and options, in roving order (#3097). A menu with a search box has that instead.
+  const typeahead = useTypeahead({ wordsOnly: true });
+  const jumpTo = (e: React.KeyboardEvent, current: number) => {
+    if (searchLabel !== undefined) return false;
+    const hit = typeahead(e, [...actions, ...options], current);
+    if (hit === null) return false;
+    if (hit >= 0) itemRefs.current[hit]?.focus();
+    return true;
+  };
+
   const displayLabel =
     selected === null
       ? unselectedLabel ?? label
@@ -290,6 +301,7 @@ export default function SingleSelectDropdown<T extends string | number>({
       }
       return;
     }
+    if (jumpTo(e, -1)) return;
     if (e.key === "Tab" && portalMenu) {
       setOpen(false);
       return;
@@ -301,6 +313,7 @@ export default function SingleSelectDropdown<T extends string | number>({
   };
 
   const handleItemKeyDown = (e: React.KeyboardEvent, i: number) => {
+    if (jumpTo(e, i)) return;
     if (e.key === "Tab" && portalMenu) {
       // The portaled menu sits at the end of <body>, so Tab from it would leave
       // the dialog. Close and hand focus back to the trigger; the browser's own

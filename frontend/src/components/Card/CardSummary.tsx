@@ -35,6 +35,8 @@ import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
 import { markCardSheetKey } from "../../utils/keyboard";
+import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
+import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastChipLabel, moveRefusalsFor } from "../../utils/dropForecast";
@@ -228,6 +230,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus();
   }, [quickEdit]);
   const liveValueOf = (fieldId: number) => card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
+  // #3089: field edits (and "Fill in") follow the card's ownership rule; Move keeps `canEdit`.
+  const demoMode = useInstanceFlags().demo_mode;
+  const canEditContent = canEdit && canEditCardContent(card, currentUserId, canModifyOthersContentInDemo(board, currentUserId, demoMode));
   // Pinned fields edit in place (same write as the card face's chip); a conflict or failure is shown, not swallowed.
   // Resolves true when saved; false on failure (the caller keeps its editor open with the typed value).
   const commitField = async (fieldId: number, value: string, opts: { inEditor?: boolean } = {}): Promise<boolean> => {
@@ -692,7 +697,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               <div key={definition.id} className="flex justify-between gap-3">
                 <dt className="text-fg-secondary">{definition.name}</dt>
                 <dd className={`text-right min-w-0 break-words ${value === null ? "text-fg-tertiary" : "text-fg"}`}>
-                  {canEdit && definition.show_on_card ? (
+                  {canEditContent && definition.show_on_card ? (
                     <button
                       type="button"
                       data-testid={`summary-edit-${definition.id}`}
@@ -757,7 +762,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       </div>
 
       {editError && <p role="alert" className="px-4 pb-2 text-sm text-danger">{editError}</p>}
-      {quickEdit && canEdit && (() => {
+      {quickEdit && canEditContent && (() => {
         const def = (board.custom_field_definitions ?? []).find((d) => d.id === quickEdit.fieldId);
         // No definition, or a checkbox (a switch that never opens an editor): nothing to show.
         if (!def || def.field_type === "checkbox") return null;
@@ -814,12 +819,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             )}
             {forceHint && <p id={`${refusalId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
             {/* Stacked, each at its own width: Fill in above the override (#2571). */}
-            {!reasonOpen && (moveEntryRefusal || canForceMove) && <div className="flex flex-col items-start gap-1">
-            {moveEntryRefusal && (
+            {!reasonOpen && ((moveEntryRefusal && canEditContent) || canForceMove) && <div className="flex flex-col items-start gap-1">
+            {moveEntryRefusal && canEditContent && (
               // "Fill in" (#2571): the peek holds no field editors, so it opens the board's fill dialog for the
               // refused target column, which lists every unmet item. The card sheet's own markers name the
-              // card's current column, so the card is only the fallback with no dialog host. The Move form
-              // only renders for an editor, so a viewer never reaches this.
+              // card's current column, so the card is only the fallback with no dialog host.
               <button
                 type="button"
                 onClick={() => {

@@ -11,7 +11,7 @@ Download a board as CSV or JSON, or create a board from a file.
 Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
 
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
-- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
+- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the last column, **Sub-column**, names the [sub-column](sub-columns.md) a card is in (empty for a column without any); CSV import ignores it. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
 
 !!! note "Parent/child links are not exported"
     JSON export carries the board's parent and child names and the **Cards on this board can have children** setting, but not the links between cards. It also leaves out planned children (their needed-at column and planned release date), the record of removed links and the board's default child board. See [Import](#import) for what a restored board looks like. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are exported.

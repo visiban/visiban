@@ -6,6 +6,7 @@ import { userDisplayName } from "../../types";
 import Avatar from "../Common/Avatar";
 import { avatarVisibleText } from "../Common/avatarText";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { domTypeaheadItem, useTypeahead } from "../../hooks/useTypeahead";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useTheme } from "../../context/ThemeContext";
 import type { ThemePreference } from "../../context/ThemeContext";
@@ -50,6 +51,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
   const panelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
   const { preference, setPreference } = useTheme();
+  const typeahead = useTypeahead({ wordsOnly: true });
 
   const displayName = userDisplayName(user) || user.username || "Account";
   const email = user.email?.trim() || "";
@@ -90,7 +92,13 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
   };
 
   const onItemKeyDown = (e: React.KeyboardEvent, idx: number) => {
-    const count = itemRefs.current.filter(Boolean).length;
+    const elements = itemRefs.current.filter(Boolean) as HTMLElement[];
+    const hit = typeahead(e, elements.map((el) => domTypeaheadItem(el)), idx);
+    if (hit !== null) {
+      if (hit >= 0) focusItem(hit);
+      return;
+    }
+    const count = elements.length;
     if (e.key === "ArrowDown") { e.preventDefault(); focusItem(idx + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); focusItem(idx - 1); }
     else if (e.key === "Home") { e.preventDefault(); focusItem(0); }

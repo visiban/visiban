@@ -49,6 +49,10 @@ interface Props {
   /** Called with the saved column (and the server's `remapped` list) on success. */
   onSaved: (column: Column & { remapped?: { id: number; gates_passed: number; version: number }[] }) => void;
   onCancel: () => void;
+  /** #3115: false when the host dialog's footer already has a Cancel, so the section shows Save stage alone. */
+  showCancel?: boolean;
+  /** #3115: told whether the stage holds unsaved edits, for Column settings' discard guard and footer note. */
+  onDirtyChange?: (dirty: boolean) => void;
   /**
    * Where to render the status line and the Cancel / Save stage buttons. The
    * edit modal passes its fixed footer, so they stay put while the body
@@ -62,7 +66,7 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget, onDirtyChange, showCancel = true }: Props) {
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
   const [subs, setSubs] = useState<SubRow[]>(() => initialSubs.map((s) => ({ key: nextKey(), id: s.id, name: s.name })));
@@ -236,9 +240,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   // remap (services/stages.py `_remap`): a card in a removed sub-column falls
   // back to the nearest kept one before it, else the first; removing every
   // sub-column makes the column plain.
-  const consequences = useMemo(() => {
+  const consequenceSummary = useMemo(() => {
+    let moving = 0;
     const keptIds = new Set(subs.filter((s) => s.id !== undefined).map((s) => s.id));
-    if (initialSubs.length === 0) return [];
+    if (initialSubs.length === 0) return { lines: [] as string[], moving };
     // Server counts first (archived included, #2368); else the caller's cards.
     const byId = new Map((serverCounts ?? []).map((c) => [c.id, c]));
     const counts = initialSubs.map(() => 0);
@@ -265,9 +270,13 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
       const noun = counts[i] === 1 ? "card" : "cards";
       const arch = archived[i] > 0 ? ` (${archived[i]} archived)` : "";
       lines.push(`${counts[i]} ${noun}${arch} will move from ${sub.name} back to ${target}.`);
+      moving += counts[i];
     });
-    return lines;
+    return { lines, moving };
   }, [cards, column, initialSubs, subs, serverCounts]);
+  const consequences = consequenceSummary.lines;
+  // #3115: Save stage names the cards it moves, so the stage's own Save is never mistaken for the dialog's.
+  const movingCards = consequenceSummary.moving;
 
   // Removing a field's last track deletes its lane exceptions on the server (#2832), so a
   // Block or Hard "is satisfied" requirement starts to apply in those lanes: say so before Save (#2836).
@@ -283,6 +292,12 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
   const reappliedId = `${uid}-reapplied`;
 
   const canSave = subError === null && trackError === null && !saving;
+  // Unsaved edits, by value against what the panel was seeded with (rows' client keys are ignored).
+  const stageSnapshot = JSON.stringify([subs.map((r) => [r.id ?? null, r.name.trim()]), tracks.map((t) => [t.fieldId ?? null, t.name.trim()]), exceptions.map((e) => `${e.swimlaneId}:${e.fieldKey}`).sort()]);
+  const [seededSnapshot] = useState(stageSnapshot);
+  const stageDirty = stageSnapshot !== seededSnapshot;
+  useEffect(() => { onDirtyChange?.(stageDirty); }, [stageDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   // The fieldset and Save are disabled while saving, which drops focus to the body; after a failed
   // save put it back on Save so the error is read in place and a retry is one key away (WCAG 3.2/4.1.3).
   useEffect(() => {
@@ -357,7 +372,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         <p className="text-danger" role="alert">{error ?? ""}</p>
         <p className="text-fg-secondary" role="status" aria-live="polite" aria-atomic="true">{saving ? "Saving the stage…" : ""}</p>
       </div>
-      <button type="button" onClick={onCancel} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>
+      {showCancel && <button type="button" onClick={onCancel} className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Cancel</button>}
       <button
         type="button"
         ref={saveRef}
@@ -365,14 +380,14 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         disabled={!canSave}
         aria-describedby={reapplied.length > 0 ? reappliedId : undefined}
         className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded bg-button-primary text-on-primary hover:bg-button-primary-hover disabled:opacity-50 disabled:cursor-not-allowed font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-      >{saving ? "Saving…" : "Save stage"}</button>
+      >{saving ? "Saving…" : movingCards > 0 ? `Save stage · move ${movingCards} ${movingCards === 1 ? "card" : "cards"}` : "Save stage"}</button>
     </div>
   );
 
   return (
     <div ref={rootRef} className="flex flex-col gap-5" data-testid="stage-settings-panel" aria-busy={saving}>
       {/* #2543: "stage" is defined once, here and in sub-columns.md and board.md; the tab and menu item keep their names. */}
-      <p className="text-xs text-fg-muted" data-testid="stage-definition">A stage is a column. This tab holds its sub-columns and tracks.</p>
+      <p className="text-xs text-fg-muted" data-testid="stage-definition">A stage is a column. This section holds its sub-columns and tracks.</p>
       <fieldset disabled={saving} className="contents">
         {/* #2542: the hint at this point of choice says it applies to every card in the column. */}
         <section aria-labelledby={`${uid}-subs`}>

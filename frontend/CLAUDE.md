@@ -135,7 +135,7 @@ All dropdowns — `SelectDropdown` or hand-rolled — must follow this style:
 
 ## Native checkbox and radio accent
 
-When a native `<input type="checkbox">` or `<input type="radio">` is rendered with its default browser control visible (i.e. *not* the `sr-only` custom-styled radio pattern above), it **must** set `accent-primary` — never a raw palette value like `accent-blue-500` / `accent-blue-600`. The `accent-primary` token tracks the active theme (including dark mode); a hardcoded `accent-blue-*` stays the same hue regardless of theme and reads as an off-brand control. This applies to filter checkboxes (`CheckboxDropdown`), column-option checkboxes (`EditColumnModal`), and any admin toggle that keeps the native control.
+When a native `<input type="checkbox">` or `<input type="radio">` is rendered with its default browser control visible (i.e. *not* the `sr-only` custom-styled radio pattern above), it **must** set `accent-primary` — never a raw palette value like `accent-blue-500` / `accent-blue-600`. The `accent-primary` token tracks the active theme (including dark mode); a hardcoded `accent-blue-*` stays the same hue regardless of theme and reads as an off-brand control. This applies to filter checkboxes (`CheckboxDropdown`), column-option checkboxes (`ColumnSettingsDialog`), and any admin toggle that keeps the native control.
 
 ## Tooltips
 
@@ -210,14 +210,14 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Swimlane bands (#2271, #2275)** — Swimlane band layout, name, stats, fields, collapse and the Children-mode variant. → `frontend/ui-conventions/board-grid.md`
 - **Swimlane values on the band (#1851)** — Computed value text, the visible-two rule, value placeholders, one board-level failure notice, the changed-number underline. → `frontend/ui-conventions/board-grid.md`
 - **View menu rows (#2388, #2390)** — Boolean View menu options are native checkboxes, label left and box right. → `frontend/ui-conventions/board-grid.md`
-- **Column policy editor and confirm-on-entry checklist (#1101)** — `EditColumnModal` has Settings, Stage and Policy tabs; the confirm-on-entry checklist rules. → `frontend/ui-conventions/board-grid.md`
+- **Column policy editor and confirm-on-entry checklist (#1101)** — The column's guidance editor (Column settings' Entering section) and the confirm-on-entry checklist rules. → `frontend/ui-conventions/board-grid.md`
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
 - **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal; the drop forecast marks every refusing cell from drag start (#2930). → `frontend/ui-conventions/board-grid.md`
 - **Board drag state (#2930, #2885, #2931)** — One `resetDragState()` for every drag end, one stable prop per drag cue on `SwimlaneRow`, and the z-order of separator and cell cues. → `frontend/ui-conventions/board-grid.md`
 - **Commitment point (#2931)** — A 2px `bg-primary` bar in the separator left of the commitment column, every row, never interactive. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
 - **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
-- **Add-column entry points (#3025)** — Admin "+ Column" in the board toolbar (after View; never a grid track) and the kebab's "Add column left… / right…". → `frontend/ui-conventions/board-grid.md`
+- **Add-column entry points (#3025)** — Admin "+ Column" in the board toolbar (after View; never a grid track) and the kebab's "Insert column left / right". → `frontend/ui-conventions/board-grid.md`
 
 ### Card face — `frontend/ui-conventions/cards.md`
 
@@ -308,6 +308,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Board Settings tab bar (#1140)** — Board Settings field-list rows: type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
 - **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. On the board (#2656), a Block or Hard entry verdict suppresses the policy pill and its confirm. → `frontend/ui-conventions/controls-and-settings.md`
 - **Column stale threshold (per-column staleness, #3056)** — Pill, popover and settings-field copy and hints. → `frontend/ui-conventions/controls-and-settings.md`
+- **Column settings dialog (#3115)** — One dialog with a rail of sections (General, Limits & aging, Entering, Completion, Stage), each showing its value and "Edited" as text; one footer Save, discard guard, full-screen sheet on phones. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`

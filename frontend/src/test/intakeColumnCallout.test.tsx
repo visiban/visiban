@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import EditColumnModal from '../components/Board/EditColumnModal'
+import ColumnSettingsDialog from '../components/Board/ColumnSettingsDialog'
 import AddColumnModal from '../components/Board/AddColumnModal'
 import type { Column } from '../types'
 
@@ -14,11 +14,10 @@ const column = (o: Partial<Column> = {}): Column => ({
 
 const renderEdit = (col: Column, isIntakeColumn?: boolean) =>
   render(
-    <EditColumnModal boardId={1} column={col} cardCount={0} onUpdated={vi.fn()}
-      onRequestDelete={vi.fn()} onClose={vi.fn()} isIntakeColumn={isIntakeColumn} />,
+    <ColumnSettingsDialog initialSection="completion" boardId={1} column={col} onUpdated={vi.fn()} onClose={vi.fn()} isIntakeColumn={isIntakeColumn} />,
   )
 
-describe('EditColumnModal intake callout (#2298)', () => {
+describe('ColumnSettingsDialog intake callout (#2298)', () => {
   it('shows on the intake column, naming only the bottleneck pick', () => {
     renderEdit(column(), true)
     const note = screen.getByRole('note', { name: 'Intake column' })
@@ -49,8 +48,7 @@ describe('EditColumnModal intake callout (#2298)', () => {
     const { rerender } = renderEdit(column(), false)
     expect(screen.queryByTestId('intake-column-callout')).toBeNull()
     rerender(
-      <EditColumnModal boardId={1} column={column()} cardCount={0} onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()} onClose={vi.fn()} isIntakeColumn />,
+      <ColumnSettingsDialog initialSection="completion" boardId={1} column={column()} onUpdated={vi.fn()} onClose={vi.fn()} isIntakeColumn />,
     )
     expect(screen.getByTestId('intake-column-callout')).toBeInTheDocument()
   })
@@ -84,7 +82,7 @@ describe('EditColumnModal intake callout (#2298)', () => {
   })
 })
 
-describe('EditColumnModal intake checkbox and Done More (#2299)', () => {
+describe('ColumnSettingsDialog intake checkbox and Done More (#2299)', () => {
   it('shows a checked, disabled "Not named as the bottleneck" checkbox only on the intake column', () => {
     const { unmount } = renderEdit(column(), true)
     const cb = screen.getByRole('checkbox', { name: 'Not named as the bottleneck' })
@@ -99,8 +97,7 @@ describe('EditColumnModal intake checkbox and Done More (#2299)', () => {
     const { rerender } = renderEdit(column(), false)
     expect(screen.queryByRole('checkbox', { name: 'Not named as the bottleneck' })).toBeNull()
     rerender(
-      <EditColumnModal boardId={1} column={column()} cardCount={0} onUpdated={vi.fn()}
-        onRequestDelete={vi.fn()} onClose={vi.fn()} isIntakeColumn />,
+      <ColumnSettingsDialog initialSection="completion" boardId={1} column={column()} onUpdated={vi.fn()} onClose={vi.fn()} isIntakeColumn />,
     )
     expect(screen.getByRole('checkbox', { name: 'Not named as the bottleneck' })).toBeDisabled()
   })

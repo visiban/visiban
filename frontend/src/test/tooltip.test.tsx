@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import Tooltip from '../components/Common/Tooltip'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 
 describe('Tooltip', () => {
   beforeEach(() => {
@@ -120,5 +121,60 @@ describe('Tooltip wrap and describe (#3113, #3114)', () => {
     fireEvent.focus(btn)
     await screen.findByRole('tooltip')
     expect(btn).not.toHaveAttribute('aria-describedby')
+  })
+})
+
+describe('Tooltip dismissal and flip (#3119)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const open = () => {
+    render(
+      <div data-testid="scroller">
+        <Tooltip content="Hello"><button>Trigger</button></Tooltip>
+      </div>,
+    )
+    fireEvent.focus(screen.getByText('Trigger'))
+    act(() => { vi.advanceTimersByTime(300) })
+  }
+
+  it('Escape dismisses the tooltip only, and is left alone when none shows', () => {
+    const lower = vi.fn()
+    function Page() {
+      useEscapeStack(lower, 40)
+      return <Tooltip content="Hello"><button>Trigger</button></Tooltip>
+    }
+    render(<Page />)
+    fireEvent.focus(screen.getByText('Trigger'))
+    act(() => { vi.advanceTimersByTime(300) })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(lower).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(lower).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides on a scroll that moves the trigger, not on an unrelated one', () => {
+    open()
+    const elsewhere = document.body.appendChild(document.createElement('div'))
+    fireEvent.scroll(elsewhere)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.scroll(screen.getByTestId('scroller'))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    elsewhere.remove()
+  })
+
+  it('flips above the trigger when the box does not fit below', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { top: window.innerHeight - 40, bottom: window.innerHeight - 10, left: 10, width: 20 } as DOMRect,
+    )
+    open()
+    const tip = screen.getByRole('tooltip')
+    expect(tip.style.transform).toBe('translate(-50%, -100%)')
+    expect(tip.style.top).toBe(`${window.innerHeight - 46}px`)
   })
 })

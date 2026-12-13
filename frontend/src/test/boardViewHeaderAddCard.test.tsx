@@ -7,6 +7,7 @@ import React from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
+import { SHOW_BOARD_SHORTCUTS_EVENT } from '../components/Layout/shellNavModel'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -134,11 +135,16 @@ vi.mock('../components/Board/FilterBar', () => ({
   countActiveFilters: () => 0,
   isCustomFieldFilterActive: () => false,
 }))
-vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
-    <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
-  ),
-}))
+// A double by default; `realOverlay.on` renders the actual overlay, to check the role props BoardView passes it.
+const realOverlay = vi.hoisted(() => ({ on: false }))
+vi.mock('../components/Board/KeyboardShortcutsOverlay', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/Board/KeyboardShortcutsOverlay')>()
+  return {
+    default: (props: React.ComponentProps<typeof actual.default>) => realOverlay.on
+      ? <actual.default {...props} />
+      : <div data-testid="shortcuts-overlay"><button onClick={props.onClose}>Close Shortcuts</button></div>,
+  }
+})
 vi.mock('../components/Common/Tooltip', () => ({
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- test double for Tooltip's loosely-typed children prop, see Tooltip.tsx */
   default: ({ content, children }: { content: string; children: React.ReactElement<any> }) =>
@@ -407,5 +413,27 @@ describe('BoardView — column-header add card (#2317)', () => {
     setBoard(LANES, { columns: [{ ...makeBoard().columns[0], allow_card_creation: false }] })
     render(<BoardView />)
     expect(screen.queryByTestId('column-add-card')).not.toBeInTheDocument()
+  })
+})
+
+describe('BoardView — shortcuts overlay role rows (#3100)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    realOverlay.on = true
+  })
+  afterEach(() => { realOverlay.on = false })
+
+  it.each([
+    ['admin', true],
+    ['viewer', false],
+  ] as const)('%s: lists open settings and export = %s', (role, listed) => {
+    setBoard([LANES[0]], { current_user_role: role, export_min_role: 'admin' })
+    render(<BoardView />)
+    act(() => { window.dispatchEvent(new Event(SHOW_BOARD_SHORTCUTS_EVENT, { cancelable: true })) })
+    const dialog = within(screen.getByRole('dialog', { name: /keyboard shortcuts/i }))
+    expect(dialog.queryAllByText('Open board settings')).toHaveLength(listed ? 1 : 0)
+    expect(dialog.queryAllByText('Export the board')).toHaveLength(listed ? 1 : 0)
   })
 })

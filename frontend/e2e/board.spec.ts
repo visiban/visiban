@@ -105,7 +105,7 @@ test.describe('board view', () => {
     // The kebab is revealed on hover/focus; focus it and open it from the keyboard.
     await page.getByRole('button', { name: `Actions for column "${COLUMN_TODO.name}"` }).focus()
     await page.keyboard.press('Enter')
-    await page.getByRole('menuitem', { name: 'Add column right…' }).click()
+    await page.getByRole('menuitem', { name: 'Insert column right' }).click()
     await dialog.getByPlaceholder('e.g. In Progress').fill('Doing')
     await dialog.getByRole('button', { name: 'Add Column', exact: true }).click()
     await expect(dialog).toBeHidden()
