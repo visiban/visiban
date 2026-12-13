@@ -22,6 +22,19 @@ COLUMNS = 9000
 DAYS = 30
 
 
+def _padded(real, columns):
+    """The real section with ``columns`` extra entries, so `dwell` and `blocked` are wide too."""
+
+    def padded(flow, flow_range, *args, **kwargs):
+        payload = real(flow, flow_range, *args, **kwargs)
+        payload["columns"] = payload["columns"] + [
+            {**payload["columns"][0], "column_uid": f"pad-{i:05d}", "column_name": f"Pad {i}"} for i in range(columns)
+        ]
+        return payload
+
+    return padded
+
+
 class OverviewColumnOverrunTests(EndpointFixture):
     def setUp(self):
         super().setUp()
@@ -41,8 +54,10 @@ class OverviewColumnOverrunTests(EndpointFixture):
     def overview(self, params, wide=True):
         if not wide:
             return self.client.get(self.url("overview"), {"days": "90", **params})
-        with mock.patch.object(
-            flow_metrics, "cumulative_flow", lambda flow, flow_range: wide_cumulative_flow(COLUMNS, DAYS)
+        with (
+            mock.patch.object(flow_metrics, "cumulative_flow", lambda flow, flow_range: wide_cumulative_flow(COLUMNS, DAYS)),
+            mock.patch.object(flow_metrics, "column_dwell", _padded(flow_metrics.column_dwell, COLUMNS)),
+            mock.patch.object(flow_metrics, "blocked_summary", _padded(flow_metrics.blocked_summary, COLUMNS)),
         ):
             return self.client.get(self.url("overview"), {"days": "90", **params})
 
@@ -54,6 +69,7 @@ class OverviewColumnOverrunTests(EndpointFixture):
         cfd = resp.json()["cumulative_flow"]
         whole = wide_cumulative_flow(COLUMNS, DAYS)
         self.assertEqual(cfd["columns"], whole["columns"])
+        self.assertEqual(cfd["columns"][-1], whole["columns"][-1])
         # The days are thinned as far as they go, the first and last kept whole: every column
         # still has its count on both.
         self.assertEqual(cfd["days"], [whole["days"][0], whole["days"][-1]])
@@ -69,9 +85,13 @@ class OverviewColumnOverrunTests(EndpointFixture):
         self.assertEqual(len(wide["wip_age"]["samples"]), len(plain["wip_age"]["samples"]))
         self.assertEqual(len(wide["cycle_time"]["samples"]), len(plain["cycle_time"]["samples"]))
         self.assertEqual(len(wide["attention"]["items"]), len(plain["attention"]["items"]))
-        # `dwell` and `blocked` are never cut either.
-        self.assertEqual(wide["dwell"], plain["dwell"])
-        self.assertEqual(wide["blocked"], plain["blocked"])
+        # `dwell` and `blocked` are never cut either: every padded column comes back, the last
+        # included (a keep-first-N or summarizing change would drop it).
+        for key in ("dwell", "blocked"):
+            plain_columns = plain[key]["columns"]
+            self.assertEqual(len(wide[key]["columns"]), len(plain_columns) + COLUMNS)
+            self.assertEqual(wide[key]["columns"][: len(plain_columns)], plain_columns)
+            self.assertEqual(wide[key]["columns"][-1]["column_uid"], f"pad-{COLUMNS - 1:05d}")
 
     def test_without_limit_nothing_is_thinned_or_cut(self):
         cfd = self.overview({}).json()["cumulative_flow"]
