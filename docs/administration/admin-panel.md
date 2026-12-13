@@ -285,7 +285,9 @@ Pick a **Status** (Pending, the default; Used; Expired; Revoked; or All). Each r
 - how it was delivered (**Email** or **Link**)
 - its status
 - when it expires
-- who created it (**—** when that account was removed)
+- who created it (**Account removed** when that account was removed)
+
+*(1.3+)* On a phone each invite is shown stacked, with **Revoke** and its confirmation under it, so nothing needs sideways scrolling.
 
 An **Existing accounts only** tag means a new person couldn't create an account from the invite on this site right now (always so for a shareable link on an invite-only site). The list shows 50 invites per page.
 
