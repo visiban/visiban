@@ -240,7 +240,7 @@ describe("useUndoMoveToast", () => {
   it("clears the live undo when its toast leaves", () => {
     const { result } = renderHook(() => useUndoMoveToast());
     act(() => result.current.announceMove(MOVE));
-    act(() => notify.mock.calls[0][0].onDismiss("user"));
+    act(() => { notify.mock.calls[0][0].onDismiss("user"); });
     expect(result.current.undoLive).toBe(false);
   });
 });
