@@ -34,8 +34,8 @@ logger = logging.getLogger(__name__)
 # Sent when a group's parent changed, from ``groups.moves.reparent_group``.
 # Keyword arguments: group_id, old_parent_id (None: was top level),
 # new_parent_id (None: now top level), actor_id (None for a system move),
-# source, history_entry_id and undo_of_entry_id (both None for now: reserved
-# for the group history record, so receivers can rely on the keys existing).
+# source, history_entry_id (the move's ``GroupHistoryEntry`` id, #3032) and
+# undo_of_entry_id (the entry an undo reversed; None for any other move).
 group_moved = Signal()
 
 # Sent when an existing membership's role changed (both roles non-null), from
@@ -43,7 +43,7 @@ group_moved = Signal()
 # and the Django admin ownership transfer (the REST transfer requires an
 # existing admin, so it never promotes). Adding or removing a member does NOT send it.
 # Keyword arguments: group_id, user_id, old_role, new_role, actor_id (None for
-# a system change), source, history_entry_id (None for now; reserved).
+# a system change), source, history_entry_id (the change's ``GroupHistoryEntry`` id).
 group_member_role_changed = Signal()
 
 SOURCES = frozenset({"api", "system", "extension"})

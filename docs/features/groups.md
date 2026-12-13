@@ -93,6 +93,20 @@ A board row's **⋯** menu holds **Move to another group** (group admins) and **
 
 **Group settings** is in the header and at `/groups/{id}?tab=settings`, with **Find a setting** above six sections: **Members**, **Invite links**, **Health status review**, **Board defaults**, **Shared labels**, and **Danger zone**. Each has its own address, such as `?tab=settings&section=danger-zone`. Non-admins who open one see the group page.
 
+Group admins also get page tabs: **Overview** (the content above), **Access**, **History** and **Settings**, each at its own address (`?tab=access`, `?tab=history`, `?tab=settings`). A navigation-only group has neither Access nor History. Members who are not admins see only the Overview.
+
+### History
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member. A move entry records who moved it and when, the old and new parent, how many groups and boards moved, and, when the move confirmation supplied them, the counts of access lost, gained and changed and the card-assignment choice. **All**, **Moves** and **Access changes** filter the list.
+
+Entries can't be edited or deleted. They are deleted with the group and are never included in an import or export. A group you can't see, whether a parent or the group that was moved into or out of this one, is shown as "a group you can't see", never by name.
+
+**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action. An undo is a new move: it is checked against your rights and the move rules again, adds its own History entry, and gives back cards the move unassigned (**Unassign now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since. The move confirmation that records those cards isn't in the interface yet, so until it ships an undo restores no cards. Each restored card is an ordinary assignment: it shows in the card's activity and updates open boards, but the assignee is not notified, because a large move never sends a notification per card. The undo's History entry shows how many cards were restored; cards that were skipped are not counted. Share and invite links a move revoked stay revoked. An undo is itself the group's latest move, so the same person can undo it in turn within its own 10 seconds, with every check run again. The second undo moves the group back, but it does not take back cards the first undo restored; anyone who loses access shows up in Needs reassignment.
+
+After the 10 seconds the entry has no action. Putting the group back is then an ordinary move, checked like any other, with its own History entry.
+
 **Yes, but:** if you can see a group only because you belong to one of its subgroups, you get its name and nothing else: no counts, health status, or members.
 
 ## Ancestor breadcrumb chain

@@ -3834,3 +3834,45 @@ export interface WeightLimitsResult {
   limits: WeightLimitItem[];
   board: Board;
 }
+
+/** A group named on a History row (#3032). `visible: false` means the viewer may not see it (or it was deleted); `id` and `name` are then null. */
+export interface GroupHistoryGroupRef {
+  id: number | null;
+  name: string | null;
+  visible: boolean;
+}
+
+/** The closed event set of a group's History (#3032), pinned server-side. */
+export type GroupHistoryEvent = "group.moved" | "group.role_changed";
+
+/** One row of `GET /groups/{id}/history/` (#3032). Immutable. */
+export interface GroupHistoryEntry {
+  id: number;
+  event: GroupHistoryEvent;
+  created_at: string;
+  source: string;
+  actor: BoardUser | null;
+  group: GroupHistoryGroupRef;
+  /** `null` means top level. */
+  from_parent: GroupHistoryGroupRef | null;
+  to_parent: GroupHistoryGroupRef | null;
+  subject_user: BoardUser | null;
+  from_role: string | null;
+  to_role: string | null;
+  groups_moved: number | null;
+  boards_moved: number | null;
+  access_lost: number | null;
+  access_gained: number | null;
+  access_changed: number | null;
+  cards_affected: number | null;
+  card_assignment: "keep_flag" | "unassign" | null;
+  undoes: number | null;
+  undone_at: string | null;
+  /** When the viewer's own undo window closes; null when the viewer cannot undo this row. */
+  undo_deadline: string | null;
+}
+
+export interface GroupHistoryPage {
+  results: GroupHistoryEntry[];
+  has_more: boolean;
+}

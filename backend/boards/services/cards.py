@@ -1432,6 +1432,7 @@ def update_card(
     *, actor, board, card, submitted, apply, render, role=None, force=False,
     override_reason=None,
     expected_version=None,
+    notify_assignee=True,
 ):
     """Apply a field update, recording a ``CardActivity`` row per changed field.
 
@@ -1459,6 +1460,11 @@ def update_card(
     comparison is made against the row read under the card lock, not the
     caller's snapshot: comparing earlier would let a write that committed
     between the snapshot and the lock slip past the guard.
+
+    ``notify_assignee=False`` suppresses the "You were assigned" notification
+    for an assignee change; everything else (activity row, version bump,
+    webhook, broadcast) is unchanged. Only a bulk restore sets it: a large
+    operation never sends a notification per card (#3032).
 
     The whole sequence — save, activity rows, notification, deferred broadcast
     registration — is one transaction, so a failure at any step rolls back
@@ -1631,7 +1637,7 @@ def update_card(
             # run in registration order, and registering this one first would put
             # notification dispatch ahead of the card.updated broadcast every
             # other client on the board is waiting for.
-            if card.assignee and card.assignee != actor and card.assignee.notif_card_assigned:
+            if notify_assignee and card.assignee and card.assignee != actor and card.assignee.notif_card_assigned:
                 assignment_notifications.append(
                     Notification(
                         recipient=card.assignee,

@@ -160,6 +160,8 @@ def _query_real_ids():
         "reference_id": None,
         "group_invite_link_id": None,
         "group_label_id": None,
+        # #3032 — a History entry of the demo group (None until it has one).
+        "group_history_entry_id": None,
         # #1570 — card relation, and the three public-credential routes
         # (board/group join token, board share token) plus a media path.
         "relation_id": None,
@@ -186,6 +188,9 @@ def _query_real_ids():
         group_label = board.group.labels.order_by("id").first()
         if group_label is not None:
             ids["group_label_id"] = group_label.id
+        history_entry = board.group.history_entries.order_by("id").first()
+        if history_entry is not None:
+            ids["group_history_entry_id"] = history_entry.id
 
     custom_field = board.custom_field_definitions.order_by("id").first()
     if custom_field is not None:
@@ -762,6 +767,11 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/groups/{id}/invite-links/paged/": {"id": "group_pk"},  # #2253
     "/api/v1/groups/{id}/invite-links/{link_id}/": {
         "id": "group_pk", "link_id": "group_invite_link_id",
+    },
+    "/api/v1/groups/{id}/history/": {"id": "group_pk"},  # #3032
+    # #3032 — the fuzz user is a plain MEMBER, so undo answers a declared 403.
+    "/api/v1/groups/{id}/history/{entry_id}/undo/": {
+        "id": "group_pk", "entry_id": "group_history_entry_id",
     },
     "/api/v1/groups/{id}/labels/": {"id": "group_pk"},
     "/api/v1/groups/{id}/labels/paged/": {"id": "group_pk"},  # #2256

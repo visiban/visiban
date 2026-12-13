@@ -22,7 +22,11 @@ Order inside one transaction, and why:
    arguments cannot persist anything.
 5. Revoke invite and share links whose creators held admin only through the
    old ancestor chain.
-6. On commit, send ``groups.signals.group_moved``.
+6. Write the group's History row (#3032) in the same transaction. An undo
+   (``undo_of``) consumes the History row of the move it reverses here, after
+   the chain lock: lock order is always the group chain first, then the
+   History row, so an undo and a concurrent move cannot deadlock.
+7. On commit, send ``groups.signals.group_moved``.
 
 The caller owns the ``group.updated`` broadcast: a REST update broadcasts once
 for the whole request, after its other fields are saved.
@@ -31,7 +35,11 @@ for the whole request, after its other fields are saved.
 import logging
 from dataclasses import dataclass
 
+from datetime import timedelta
+
 from django.db import transaction
+from django.db.models import Exists, OuterRef
+from django.utils import timezone
 from rest_framework import serializers as drf_serializers
 from rest_framework.exceptions import NotFound
 
@@ -82,12 +90,38 @@ class GroupMoveRefused(Exception):
         self.reason = reason
 
 
+# Undo of a move (#3032): only the actor who made it, within this window plus
+# a grace for request latency, both checked server-side. After it the client
+# offers "Move back...", an ordinary new move with its own confirmation.
+UNDO_WINDOW_SECONDS = 10
+UNDO_GRACE_SECONDS = 5
+
+UNDO_EXPIRED = "undo_expired"
+UNDO_SUPERSEDED = "undo_superseded"
+UNDO_USED = "undo_used"
+UNDO_MESSAGES = {
+    UNDO_EXPIRED: "The time to undo this move has passed. Use Move back instead.",
+    UNDO_SUPERSEDED: "This group has moved again since, so this move can't be undone.",
+    UNDO_USED: "This move has already been undone.",
+}
+
+
+class UndoRefused(Exception):
+    """An undo could not consume its History row; ``code`` is one of the ``UNDO_*`` codes."""
+
+    def __init__(self, code):
+        super().__init__(UNDO_MESSAGES[code])
+        self.code = code
+        self.reason = UNDO_MESSAGES[code]
+
+
 @dataclass(frozen=True)
 class MoveResult:
     group_id: int
     old_parent_id: int | None
     new_parent_id: int | None
     moved: bool
+    history_entry_id: int | None = None
 
 
 def _guard_name(guard):
@@ -122,7 +156,138 @@ def run_move_guards(group, new_parent, actor):
         raise GroupMoveRefused(GENERIC_REFUSAL)
 
 
-def reparent_group(group, new_parent, *, actor, source):
+def _consume_undo(entry, group_id, actor):
+    """Claim ``entry`` for undo, once, or raise ``UndoRefused`` (security invariants Rule 4).
+
+    One conditional UPDATE checked by row count, so two concurrent undos of
+    one move cannot both pass: only the move's own actor, inside the window,
+    not already undone, and still the group's latest move. Runs after the
+    group chain lock, inside the move's transaction, so a refusal later in
+    the move (authority, guards, depth) rolls the claim back.
+    """
+    from .models import GroupHistoryEntry, GroupHistoryEvent
+
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=UNDO_WINDOW_SECONDS + UNDO_GRACE_SECONDS)
+    newer = GroupHistoryEntry.objects.filter(
+        group_id=group_id, event=GroupHistoryEvent.MOVED, id__gt=OuterRef("id"),
+    )
+    claimed = (
+        GroupHistoryEntry.objects.filter(
+            pk=entry.pk, group_id=group_id, event=GroupHistoryEvent.MOVED,
+            actor_id=getattr(actor, "pk", None), undone_at__isnull=True, created_at__gte=cutoff,
+        )
+        .exclude(actor_id__isnull=True)
+        .filter(~Exists(newer))
+        .update(undone_at=now)
+    )
+    if claimed == 1:
+        return
+    fresh = GroupHistoryEntry.objects.filter(pk=entry.pk).first()
+    if fresh is None or fresh.undone_at is not None:
+        raise UndoRefused(UNDO_USED)
+    if GroupHistoryEntry.objects.filter(group_id=group_id, event=GroupHistoryEvent.MOVED, id__gt=entry.pk).exists():
+        raise UndoRefused(UNDO_SUPERSEDED)
+    raise UndoRefused(UNDO_EXPIRED)
+
+
+def _subtree_counts(group_id):
+    """``(groups, boards)`` in the moved subtree, the group itself included."""
+    from boards.models import Board
+
+    from .services import _subtree_ids
+
+    ids = _subtree_ids(group_id)
+    return len(ids), Board.objects.filter(group_id__in=ids).count()
+
+
+def _restore_unassigned_cards(entry, actor):
+    """Give back the cards ``entry``'s move unassigned ("Unassign now"), where still safe.
+
+    Compare-and-set, the same write the "Reassign" flow's per-card assign
+    makes (``boards.views.reassignment._assign_one``): a card is restored only
+    while it is still unassigned and not archived (someone may have assigned or
+    archived it since), only to a previous assignee who is assignable on that
+    board again after the undo, and only where the actor may assign there. The
+    write goes through ``card_services.update_card``, so it bumps ``version``
+    and ``updated_at``, records the activity row and broadcasts ``card.updated`` on commit, exactly as a manual
+    reassignment does. Links the move revoked are never restored.
+
+    Lock order: the caller holds the group chain. Then every board row
+    ``FOR SHARE`` in pk order, then each card row in pk order, the board ->
+    card order ``update_card`` and the container deletes take, so this cannot
+    invert either.
+    """
+    from boards.models import Board, Card
+    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
+    from boards.services import cards as card_services
+    from boards.services.errors import CardServiceError
+    from boards.services.reassignment import AccessSnapshot
+    from boards.views._helpers import render_card_payloads
+
+    rows = sorted(entry.unassignments.select_related("previous_assignee"), key=lambda r: r.card_id)
+    if not rows:
+        return 0
+    # card_id is a plain integer (no FK, see GroupMoveUnassignment): a card
+    # deleted since the move has no row here and is skipped, like an archived one.
+    card_boards = dict(Card.objects.filter(pk__in=[r.card_id for r in rows]).values_list("pk", "board_id"))
+    rows = [r for r in rows if r.card_id in card_boards]
+    if not rows:
+        return 0
+    board_ids = sorted({card_boards[r.card_id] for r in rows})
+    for board_id in board_ids:
+        card_services.lock_board_for_card_write(board_id)
+    boards = {
+        b.pk: b for b in Board.objects.filter(pk__in=board_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED)
+    }
+    snapshot = AccessSnapshot(boards.values(), {r.previous_assignee_id for r in rows})
+    roles = get_board_roles(actor, list(boards.values()))
+    restored = 0
+    for row in rows:
+        board = boards.get(card_boards[row.card_id])
+        if board is None:
+            continue
+        try:
+            locked = card_services.lock_card_for_write(row.card_id)
+        except CardServiceError:
+            continue
+        if locked.assignee_id is not None or locked.archived_at is not None or locked.board_id != board.pk:
+            continue
+        # Checked under the card lock (after the board locks), so the doc'd
+        # lock order holds and the assignee check is not stale at the write.
+        if snapshot.reason(board.pk, row.previous_assignee_id) is not None:
+            continue
+        card = locked
+        previous_assignee_id = row.previous_assignee_id
+
+        def apply(card=card, previous_assignee_id=previous_assignee_id):
+            card.assignee_id = previous_assignee_id
+            # Setting the attname drops the cached (empty) assignee, so
+            # update_card's activity row resolves the restored one.
+            card.save(update_fields=["assignee", "updated_at"])
+
+        try:
+            card_services.update_card(
+                actor=actor,
+                board=board,
+                role=roles.get(board.pk),
+                card=card,
+                submitted={"assignee_id": previous_assignee_id},
+                apply=apply,
+                render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
+                # A restore can touch many cards; like the unassignment it
+                # undoes, it sends no per-card notification.
+                notify_assignee=False,
+            )
+        except CardServiceError:
+            # The actor may no longer assign on this board, or the card went;
+            # leave it unassigned, as a refused manual reassignment would.
+            continue
+        restored += 1
+    return restored
+
+
+def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assignment=None):
     """Move ``group`` under ``new_parent`` (a Group, or None for top level).
 
     ``actor`` is the acting ``User`` or ``SYSTEM``; ``None`` raises
@@ -136,6 +301,12 @@ def reparent_group(group, new_parent, *, actor, source):
     move rule fails (the same answers a PATCH gives), and ``GroupMoveRefused``
     when a guard refuses. A ``new_parent`` equal to the current parent is not a
     move: nothing is written, no guard runs and no signal is sent.
+
+    ``undo_of`` (a ``GroupHistoryEntry`` of a move) makes this the undo of
+    that move (#3032): it is consumed once under the lock (``UndoRefused``
+    otherwise), and the move is then authorized and guarded in full like any
+    other. ``card_assignment`` is the confirmation's card choice, recorded on
+    the History row.
     """
     if actor is None:
         raise ValueError("reparent_group needs an actor: a User or groups.moves.SYSTEM.")
@@ -160,12 +331,18 @@ def reparent_group(group, new_parent, *, actor, source):
             raise NotFound
         fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=group.pk)
         old_parent_id = fresh.parent_id
+        if undo_of is not None:
+            _consume_undo(undo_of, group.pk, actor)
         try:
             check_parent_change(new_parent, fresh, actor)
         except drf_serializers.ValidationError as exc:
             raise drf_serializers.ValidationError({"parent": exc.detail})
         new_parent_id = new_parent.pk if isinstance(new_parent, Group) else None
         if new_parent_id == old_parent_id:
+            if undo_of is not None:
+                # The parent already changed back by a path that wrote no
+                # History row; raising rolls the claim above back.
+                raise UndoRefused(UNDO_SUPERSEDED)
             return MoveResult(group.pk, old_parent_id, old_parent_id, moved=False)
 
         destination = (
@@ -186,6 +363,25 @@ def reparent_group(group, new_parent, *, actor, source):
         _revoke_lapsed_subtree_invite_links(Group.objects.get(pk=group.pk))
         _revoke_lapsed_subtree_share_links(group.pk)
 
+        from .models import GroupHistoryEntry, GroupHistoryEvent
+
+        groups_moved, boards_moved = _subtree_counts(group.pk)
+        entry = GroupHistoryEntry.objects.create(
+            group_id=group.pk,
+            event=GroupHistoryEvent.MOVED,
+            actor=actor if getattr(actor, "pk", None) else None,
+            source=source,
+            from_parent_id=old_parent_id,
+            to_parent_id=new_parent_id,
+            groups_moved=groups_moved,
+            boards_moved=boards_moved,
+            card_assignment=card_assignment,
+            undoes=undo_of,
+        )
+        if undo_of is not None and undo_of.card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN:
+            restored = _restore_unassigned_cards(undo_of, actor)
+            GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=restored)
+
         send_after_commit(
             group_moved,
             "group_moved",
@@ -194,7 +390,7 @@ def reparent_group(group, new_parent, *, actor, source):
             new_parent_id=new_parent_id,
             actor_id=getattr(actor, "pk", None),
             source=source,
-            history_entry_id=None,
-            undo_of_entry_id=None,
+            history_entry_id=entry.pk,
+            undo_of_entry_id=getattr(undo_of, "pk", None),
         )
-    return MoveResult(group.pk, old_parent_id, new_parent_id, moved=True)
+    return MoveResult(group.pk, old_parent_id, new_parent_id, moved=True, history_entry_id=entry.pk)
