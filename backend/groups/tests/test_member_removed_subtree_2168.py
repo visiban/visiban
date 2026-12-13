@@ -210,10 +210,11 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
             [(self.child.pk, "member.removed"), (self.grandchild.pk, "member.updated"),
-             # ... and its custom_direct_count may change with it (#3070).
-             (self.grandchild.pk, "group.updated"),
-             # ... and Child, which lists Grandchild with that count (#3081).
-             (self.child.pk, "group.updated")],
+             # ... Child, which lists Grandchild with that count (#3081), and
+             # Grandchild, whose custom_direct_count may change with it (#3070).
+             # The group.updated frames come from one read in pk order, and each
+             # goes to its own group's channel, so their relative order is moot.
+             (self.child.pk, "group.updated"), (self.grandchild.pk, "group.updated")],
         )
 
     def test_removing_the_farther_row_leaves_the_nearer_source_alone(self):
@@ -224,8 +225,9 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         self.assertEqual(
             [(gid, e) for gid, e, _ in frames],
             [(self.root.pk, "member.removed"), (self.child.pk, "member.updated"),
-             (self.child.pk, "group.updated"),  # #3070
-             (self.root.pk, "group.updated")],  # Root lists Child with that count (#3081)
+             # Root lists Child with that count (#3081); Child's own (#3070).
+             # pk order, one channel each (see the test above).
+             (self.root.pk, "group.updated"), (self.child.pk, "group.updated")],
         )
 
     def test_removed_row_with_an_unknown_role_sends_no_update(self):
