@@ -565,7 +565,8 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
   const keepEditing = () => {
     setConfirmingDiscard(false);
     const trigger = discardTriggerRef.current;
-    const usable = trigger?.isConnected && contentRef.current?.contains(trigger);
+    // The whole dialog, not just the body: the header Close button is a trigger too (#1367).
+    const usable = trigger?.isConnected && contentRef.current?.closest('[role="dialog"]')?.contains(trigger) && trigger.getAttribute("role") !== "dialog";
     (usable ? trigger : contentRef.current?.querySelector<HTMLElement>("input"))?.focus();
   };
 
