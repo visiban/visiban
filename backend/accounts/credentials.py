@@ -207,7 +207,7 @@ def request_is_interactive_session(request) -> bool:
     rules that require one (``first_password_requires_session`` above,
     ``email_change_requires_session`` and ``username_change_requires_session``
     below, and ``accounts.views.ConnectedAccountDetailView.delete``,
-    ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
+    ``ConnectedAccountStartView.post``, ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
     call this directly), so they all move together.
 
     The check is positive. On a DRF request the authenticator that accepted
@@ -239,6 +239,12 @@ def request_is_interactive_session(request) -> bool:
 
 PROVIDER_DISCONNECT_SESSION_REQUIRED_MESSAGE = (
     "Disconnecting a sign-in provider is available from an interactive session only."
+)
+
+# #2233: the connect start stores the provider round trip's state in the
+# caller's cookie session, so only that session can finish it.
+PROVIDER_CONNECT_SESSION_REQUIRED_MESSAGE = (
+    "Connecting a sign-in provider is available from an interactive session only."
 )
 
 

@@ -3,6 +3,7 @@
  *
  * These are real navigations, not API calls: the provider has to be visited.
  */
+import { startConnectedAccount } from "../api/auth";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -25,28 +26,29 @@ export function providerLoginUrl(provider: string): string {
 /**
  * Start connecting `provider` to the signed-in account.
  *
- * A POST with the CSRF token, never a GET link: connecting changes the
- * account, so it must not be triggerable by a cross-site link (the backend
- * never enables SOCIALACCOUNT_LOGIN_ON_GET). The backend returns the browser
- * to /settings with `?connected=` or `?connect_error=`.
+ * Asks the backend to start the round trip (#2233), then navigates the
+ * browser to the provider URL it answers with a top-level GET. The start is a
+ * CSRF-protected API write, never a GET link: connecting changes the account,
+ * so it must not be triggerable by a cross-site link (the backend never
+ * enables SOCIALACCOUNT_LOGIN_ON_GET). It used to be a hidden form POST to
+ * allauth's login view, which Django refused when VITE_API_URL is another
+ * origin and the SPA host sends `Referrer-Policy: same-origin` (the POST
+ * carried `Origin: null`). The backend returns the browser to /settings with
+ * `?connected=` or `?connect_error=`.
  *
  * For an account with a password, the backend first sends the browser to
  * allauth's password confirmation page, then its Continue page, and the user
- * goes through the provider a second time (no second Connect click). Those pages are served by the backend and are unbranded.
+ * goes through the provider a second time (no second Connect click). Those
+ * pages are served by the backend and are unbranded.
+ *
+ * Rejects when the start fails (the caller shows the error) or when the
+ * answer is not an http(s) URL, so a `javascript:` value is never navigated.
  */
-export function startProviderConnect(provider: string): void {
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = `${API}${providerLoginPath(provider)}?process=connect`;
-  form.style.display = "none";
-  const csrf = document.cookie.match(/(^| )csrftoken=([^;]+)/)?.[2];
-  if (csrf) {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "csrfmiddlewaretoken";
-    input.value = csrf;
-    form.appendChild(input);
+export async function startProviderConnect(provider: string): Promise<void> {
+  const { authorization_url: authorizationUrl } = await startConnectedAccount(provider);
+  const url = new URL(authorizationUrl);
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("Refusing to navigate to a non-http(s) provider URL");
   }
-  document.body.appendChild(form);
-  form.submit();
+  window.location.assign(url.href);
 }

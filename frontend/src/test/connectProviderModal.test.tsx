@@ -41,6 +41,15 @@ describe('ConnectProviderModal (#1314)', () => {
     expect(mockDismissPendingConnect).not.toHaveBeenCalled()
   })
 
+  it('a failed connect start shows an error and re-enables Connect (#2233)', async () => {
+    mockStartProviderConnect.mockRejectedValueOnce(new Error('403'))
+    const user = userEvent.setup()
+    render(<ConnectProviderModal provider="github" identity={null} onDismissed={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText("Couldn't start connecting GitHub. Please try again.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
+  })
+
   it('Not now closes immediately and clears the server-side prompt', async () => {
     const user = userEvent.setup()
     const onDismissed = vi.fn()

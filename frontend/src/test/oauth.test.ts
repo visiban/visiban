@@ -1,16 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+const mockStartConnectedAccount = vi.fn()
+vi.mock('../api/auth', () => ({
+  startConnectedAccount: (...args: unknown[]) => mockStartConnectedAccount(...args),
+}))
+
 import { providerLoginPath, providerLoginUrl, startProviderConnect } from '../utils/oauth'
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-
-// Every cookie these tests set, so none leaks into the shared jsdom cookie jar.
-const TEST_COOKIES = ['csrftoken', 'other', 'xcsrftoken']
-
-function clearCsrfCookie() {
-  for (const name of TEST_COOKIES) {
-    document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
-  }
-}
 
 describe('providerLoginPath (#1988)', () => {
   it('special-cases oidc to allauth\'s oidc/<provider_id> prefix', () => {
@@ -33,85 +30,57 @@ describe('providerLoginUrl (#1988)', () => {
   })
 })
 
-describe('startProviderConnect (#1988)', () => {
-  let submitted: HTMLFormElement[]
-  let submitSpy: ReturnType<typeof vi.spyOn>
+describe('startProviderConnect (#2233)', () => {
+  const originalLocation = window.location
+  let assign: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    submitted = []
-    // jsdom does not implement navigation; capture the form instead.
-    submitSpy = vi
-      .spyOn(HTMLFormElement.prototype, 'submit')
-      .mockImplementation(function (this: HTMLFormElement) {
-        submitted.push(this)
-      })
-    document.body.innerHTML = ''
-    clearCsrfCookie()
+    mockStartConnectedAccount.mockReset()
+    assign = vi.fn()
+    // jsdom does not implement navigation; capture it instead.
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign },
+    })
   })
 
   afterEach(() => {
-    submitSpy.mockRestore()
-    clearCsrfCookie()
-    document.body.innerHTML = ''
+    Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
   })
 
-  it('submits a hidden POST form to process=connect with the CSRF token', () => {
-    document.cookie = 'csrftoken=tok123; path=/'
-    startProviderConnect('github')
-
-    expect(submitted).toHaveLength(1)
-    const form = submitted[0]
-    expect(form.method.toLowerCase()).toBe('post')
-    expect(form.getAttribute('action')).toBe(`${API}/accounts/github/login/?process=connect`)
-    expect(form.style.display).toBe('none')
-    expect(document.body.contains(form)).toBe(true)
-
-    const input = form.querySelector('input[name="csrfmiddlewaretoken"]') as HTMLInputElement
-    expect(input).not.toBeNull()
-    expect(input.type).toBe('hidden')
-    expect(input.value).toBe('tok123')
+  it('starts the connect through the API and navigates to the provider URL', async () => {
+    mockStartConnectedAccount.mockResolvedValue({
+      authorization_url: 'https://github.com/login/oauth/authorize?client_id=x&state=abc',
+    })
+    await startProviderConnect('github')
+    expect(mockStartConnectedAccount).toHaveBeenCalledWith('github')
+    expect(assign).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?client_id=x&state=abc')
   })
 
-  it('reads the token when csrftoken is not the first cookie', () => {
-    document.cookie = 'other=1; path=/'
-    document.cookie = 'csrftoken=second; path=/'
-    startProviderConnect('github')
-    const input = submitted[0].querySelector('input[name="csrfmiddlewaretoken"]') as HTMLInputElement
-    expect(input.value).toBe('second')
+  it('never posts a form (the Origin: null path is gone)', async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
+    mockStartConnectedAccount.mockResolvedValue({ authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth' })
+    await startProviderConnect('google')
+    expect(submit).not.toHaveBeenCalled()
+    expect(document.querySelector('form')).toBeNull()
+    submit.mockRestore()
   })
 
-  it('ignores a decoy cookie whose name merely ends in csrftoken', () => {
-    // Pins the (^| ) boundary in the cookie regex: xcsrftoken must not match.
-    document.cookie = 'xcsrftoken=bad; path=/'
-    document.cookie = 'csrftoken=tok123; path=/'
-    startProviderConnect('github')
-    const input = submitted[0].querySelector('input[name="csrfmiddlewaretoken"]') as HTMLInputElement
-    expect(input.value).toBe('tok123')
+  it('rejects and does not navigate when the start fails', async () => {
+    mockStartConnectedAccount.mockRejectedValue(new Error('403'))
+    await expect(startProviderConnect('github')).rejects.toThrow('403')
+    expect(assign).not.toHaveBeenCalled()
   })
 
-  it('omits the CSRF input when only a decoy xcsrftoken cookie exists', () => {
-    document.cookie = 'xcsrftoken=bad; path=/'
-    startProviderConnect('github')
-    expect(submitted[0].querySelector('input[name="csrfmiddlewaretoken"]')).toBeNull()
+  it('refuses a non-http(s) URL', async () => {
+    mockStartConnectedAccount.mockResolvedValue({ authorization_url: 'javascript:alert(1)' })
+    await expect(startProviderConnect('github')).rejects.toThrow(/non-http/)
+    expect(assign).not.toHaveBeenCalled()
   })
 
-  it('omits the CSRF input when there is no csrftoken cookie', () => {
-    startProviderConnect('github')
-    expect(submitted).toHaveLength(1)
-    expect(submitted[0].querySelector('input[name="csrfmiddlewaretoken"]')).toBeNull()
-  })
-
-  it('uses the oidc/oidc path for the generic OIDC provider', () => {
-    startProviderConnect('oidc')
-    expect(submitted[0].getAttribute('action')).toBe(
-      `${API}/accounts/oidc/oidc/login/?process=connect`,
-    )
-  })
-
-  it('encodes the provider id in the action', () => {
-    startProviderConnect('a/b c')
-    expect(submitted[0].getAttribute('action')).toBe(
-      `${API}/accounts/a%2Fb%20c/login/?process=connect`,
-    )
+  it('refuses a value that is not a URL', async () => {
+    mockStartConnectedAccount.mockResolvedValue({ authorization_url: 'not a url' })
+    await expect(startProviderConnect('github')).rejects.toThrow()
+    expect(assign).not.toHaveBeenCalled()
   })
 })

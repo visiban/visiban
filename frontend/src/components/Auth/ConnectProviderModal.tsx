@@ -36,13 +36,14 @@ export default function ConnectProviderModal({ provider, identity, onDismissed }
 
   const label = providerLabel(provider, oidcName);
 
-  const handleConnect = () => {
+  const handleConnect = async () => {
     setSubmitting(true);
     setError(null);
     try {
-      // A real navigation: the page unloads and the backend returns the
-      // browser to /settings with the outcome. Any refusal is shown there.
-      startProviderConnect(provider);
+      // Ends in a real navigation: the page unloads and the backend returns
+      // the browser to /settings with the outcome. Any refusal after the
+      // provider round trip is shown there; only a failed start is shown here.
+      await startProviderConnect(provider);
     } catch {
       setSubmitting(false);
       setError(`Couldn't start connecting ${label}. Please try again.`);

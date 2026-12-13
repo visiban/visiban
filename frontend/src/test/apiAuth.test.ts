@@ -10,7 +10,7 @@ vi.mock('../api/client', () => ({
 }))
 
 import client from '../api/client'
-import { getCurrentUser, getVersion, updateCurrentUser, logout, login, register, getAuthProviders, changePassword, getSiteConfig, resetSiteConfigShare, listTokens, createToken, revokeToken, getAdminInviteLinks, getAdminInviteLinksPage, createAdminInviteLink, revokeAdminInviteLink, getAdminBoardInviteLinks, revokeAdminBoardInviteLink, deactivateAdminUser, clearAdminUserLockout, getAdminUsers, verifyEmail, cancelPendingEmailChange, resendPendingEmailConfirmation, listConnectedAccounts, disconnectAccount, dismissPendingConnect, completeTour, resetTour, updateDefaultBoard, searchUsers,
+import { getCurrentUser, getVersion, updateCurrentUser, logout, login, register, getAuthProviders, changePassword, getSiteConfig, resetSiteConfigShare, listTokens, createToken, revokeToken, getAdminInviteLinks, getAdminInviteLinksPage, createAdminInviteLink, revokeAdminInviteLink, getAdminBoardInviteLinks, revokeAdminBoardInviteLink, deactivateAdminUser, clearAdminUserLockout, getAdminUsers, verifyEmail, cancelPendingEmailChange, resendPendingEmailConfirmation, listConnectedAccounts, disconnectAccount, startConnectedAccount, dismissPendingConnect, completeTour, resetTour, updateDefaultBoard, searchUsers,
   requestPasswordReset, confirmPasswordReset, chooseUsername, getAdminSettings, patchAdminSettings, getAdminEmailSettings, patchAdminEmailSettings, sendAdminTestEmail, createAdminUser, patchAdminUser, sendAdminInviteEmail,
 } from '../api/auth'
 
@@ -161,6 +161,13 @@ describe('pending email change API (#1293)', () => {
     const result = await disconnectAccount('github')
     expect(mockDelete).toHaveBeenCalledWith('/api/v1/auth/me/connected-accounts/github/')
     expect(result).toBeUndefined()
+  })
+
+  it('startConnectedAccount POSTs to the provider connect start and returns the URL (#2233)', async () => {
+    mockPost.mockResolvedValue({ data: { authorization_url: 'https://github.com/login/oauth/authorize' } })
+    const result = await startConnectedAccount('a/b')
+    expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/me/connected-accounts/a%2Fb/connect/')
+    expect(result).toEqual({ authorization_url: 'https://github.com/login/oauth/authorize' })
   })
 
   it('dismissPendingConnect calls DELETE /api/v1/auth/me/pending-connect/ and resolves with no body (204, #2005)', async () => {

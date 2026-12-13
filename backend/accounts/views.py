@@ -591,9 +591,9 @@ class ConnectedAccountsView(APIView):
 
     ``GET /auth/me/connected-accounts/``. One row per provider this instance
     has configured, plus any the user still has connected through a provider
-    the operator has since removed. Connecting is not an API call: it is a
-    browser round trip through allauth's ``process=connect`` flow (see the
-    Security tab), because it has to visit the provider.
+    the operator has since removed. Connecting is a browser round trip through
+    allauth's ``process=connect`` flow, because it has to visit the provider;
+    ``ConnectedAccountStartView`` starts it (#2233).
     """
 
     @extend_schema(responses={200: ConnectedAccountSerializer(many=True)})
@@ -677,6 +677,93 @@ class ConnectedAccountDetailView(APIView):
                     )
                 form.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+CONNECT_PROVIDER_NOT_AVAILABLE_MESSAGE = "That sign-in provider isn't available."
+CONNECT_START_FAILED_MESSAGE = "Couldn't start connecting that account. Please try again."
+
+
+class ConnectedAccountStartView(APIView):
+    """Start connecting a sign-in provider to the requesting user (#2233).
+
+    ``POST /auth/me/connected-accounts/<provider>/connect/``. Runs allauth's
+    own ``provider.redirect(process="connect")`` server-side and answers
+    ``{"authorization_url": ...}``; the SPA then navigates the browser there
+    with a top-level GET.
+
+    Why an API call rather than the SPA posting a form to
+    ``/accounts/<provider>/login/?process=connect``: when ``VITE_API_URL`` is
+    another origin and the SPA host sends ``Referrer-Policy: same-origin``
+    (#1531), that cross-origin navigation POST carries ``Origin: null``, which
+    never matches a trusted origin, so Django's CSRF check refuses it. This
+    view is a normal CORS ``fetch`` with the CSRF header like every other API
+    write, and a CORS request always sends its real ``Origin``. ``null`` is
+    never trusted. The form-POST path keeps working for same-origin installs.
+
+    allauth stores the round trip's state (and PKCE verifier) in the caller's
+    session, exactly as its login view does, so the callback can only be
+    completed by the same browser session, and it connects the identity to
+    that session's user. The provider URL comes only from the configured app:
+    the request carries no ``next`` or redirect target, so there is nothing
+    to redirect openly. The recent-authentication rule (#1710) still runs at
+    the callback (``SocialAccountAdapter._require_recent_authentication``).
+
+    Interactive session only, like disconnect (#1794): a token caller has no
+    browser session to hold the state, and a leaked token must not be able to
+    begin adding a way into the account. Checked before the provider lookup so
+    a token caller gets the same 403 for every provider.
+    """
+
+    @extend_schema(
+        request=None,
+        # Session only: advertise the cookie scheme, not tokenAuth.
+        auth=[{"cookieAuth": []}],
+        responses={
+            200: inline_serializer(
+                name="ConnectedAccountStart",
+                fields={"authorization_url": drf_serializers.URLField()},
+            ),
+            403: OpenApiResponse(
+                description="Authenticated with a token rather than an interactive session."
+            ),
+            404: OpenApiResponse(description="No such provider is configured on this instance."),
+            502: OpenApiResponse(description="The provider round trip couldn't be started."),
+        },
+    )
+    def post(self, request, provider):
+        from allauth.core.exceptions import ImmediateHttpResponse
+        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
+        from allauth.socialaccount.providers.base.constants import AuthProcess
+
+        from .social_connect import configured_provider_ids
+
+        if not credentials.request_is_interactive_session(request):
+            return Response(
+                {"detail": credentials.PROVIDER_CONNECT_SESSION_REQUIRED_MESSAGE},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        # Only a provider this instance offers: the same list the Security tab
+        # renders, so an unknown and an unconfigured provider look the same.
+        if provider not in configured_provider_ids():
+            return Response(
+                {"detail": CONNECT_PROVIDER_NOT_AVAILABLE_MESSAGE},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        # allauth wants the underlying HttpRequest (its session holds the
+        # state); DRF's authentication has already set its .user.
+        django_request = request._request
+        try:
+            prov = get_social_adapter().get_provider(django_request, provider)
+            response = prov.redirect(django_request, process=AuthProcess.CONNECT)
+        except ImmediateHttpResponse:
+            response = None
+        # allauth answers an error page instead of a redirect when it can't
+        # build the authorization URL (for example an OIDC discovery failure).
+        if not isinstance(response, HttpResponseRedirect):
+            return Response(
+                {"detail": CONNECT_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
+            )
+        return Response({"authorization_url": response["Location"]})
 
 
 EMAIL_IN_USE_MESSAGE = (

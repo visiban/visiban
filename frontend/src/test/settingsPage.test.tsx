@@ -1074,6 +1074,21 @@ describe('SecurityTab — connected accounts', () => {
     expect(screen.getByTestId('connect-github')).toHaveAttribute('aria-busy', 'true')
   })
 
+  it('a failed connect start shows the server detail and re-enables Connect (#2233)', async () => {
+    mockStartProviderConnect.mockRejectedValueOnce({ response: { data: { detail: "That sign-in provider isn't available." } } })
+    const ue = await open()
+    await ue.click(screen.getByTestId('connect-github'))
+    expect(await screen.findByText("That sign-in provider isn't available.")).toBeInTheDocument()
+    expect(screen.getByTestId('connect-github')).not.toHaveTextContent('Connecting…')
+  })
+
+  it('a failed connect start without a detail shows a retry message (#2233)', async () => {
+    mockStartProviderConnect.mockRejectedValueOnce(new Error('offline'))
+    const ue = await open()
+    await ue.click(screen.getByTestId('connect-github'))
+    expect(await screen.findByText(/^Couldn't start connecting GitHub\. Please try again\.$/)).toBeInTheDocument()
+  })
+
   it('Disconnect asks for inline confirmation, then disconnects', async () => {
     // #2005: the DELETE answers 204 with no body; the section refetches the list.
     mockDisconnectAccount.mockResolvedValue(undefined)

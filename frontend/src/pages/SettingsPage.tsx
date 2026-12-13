@@ -563,10 +563,17 @@ function ConnectedAccountsSection({
   const byProvider = new Map((accounts ?? []).map((a) => [a.provider, a]));
   const connectedCount = (accounts ?? []).filter((a) => a.connected).length;
 
-  const handleConnect = (id: ProviderId) => {
+  const handleConnect = async (id: ProviderId) => {
     setConnectingId(id);
     setRowStatus(null);
-    startProviderConnect(id);
+    try {
+      // On success the page navigates away to the provider (#2233).
+      await startProviderConnect(id);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      setRowStatus({ provider: id, error: detail ?? `Couldn't start connecting ${labelFor(id)}. Please try again.`, fromUrl: false });
+      setConnectingId(null);
+    }
   };
 
   const confirmDisconnect = async (id: ProviderId) => {

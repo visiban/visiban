@@ -1,7 +1,7 @@
 from django.urls import path, re_path
 from .views import (
     AuthProvidersView, ChangePasswordView, ChooseUsernameView,
-    ConnectedAccountDetailView, ConnectedAccountsView, CurrentUserView,
+    ConnectedAccountDetailView, ConnectedAccountStartView, ConnectedAccountsView, CurrentUserView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
     SiteConfigView, UserSearchView, WSTicketView,
@@ -32,6 +32,11 @@ urlpatterns = [
     re_path(
         r"^auth/me/connected-accounts/(?P<provider>[a-z0-9_-]{1,64})/$",
         ConnectedAccountDetailView.as_view(),
+    ),
+    # #2233: start a connect server-side; the SPA navigates to the answer.
+    re_path(
+        r"^auth/me/connected-accounts/(?P<provider>[a-z0-9_-]{1,64})/connect/$",
+        ConnectedAccountStartView.as_view(),
     ),
     path("auth/tokens/", PersonalAccessTokenListCreateView.as_view()),
     path("auth/tokens/policy/", PersonalAccessTokenPolicyView.as_view()),
