@@ -133,6 +133,10 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
   const openSubs = (col: string) => (expanded.has(col) ? subColumnsOf(data, col) : []);
   const anyOpen = activeCols.some(col => openSubs(col).length > 0);
   const headRows = anyOpen ? 2 : 1;
+  // #3103: a button only where the drawer lists what the figure counted: a Current value. "In
+  // period" counts ended stays, and a dash or "No cards" has nothing behind it.
+  const openerFor = (col: string, avg: number | null) => (mode === "age" && avg !== null ? onOpenCell?.(col) ?? null : null);
+  const anyOpenable = activeCols.some(col => data.swimlanes.some(sw => openerFor(col, getAvg(sw, col)) !== null));
 
   return (
       <div className="flex flex-col gap-4 min-w-0">
@@ -140,7 +144,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
         <p className="text-xs min-h-4 -mt-2 text-fg-tertiary">
           {mode === "throughput"
             ? <span>{`Average time in each stage for cards that exited ${period}`}</span>
-            : <span>Average time cards in each stage have been there so far</span>}
+            : <span>Average time cards in each stage have been there so far{anyOpenable && ". Select a value to see every card in its column, across all swimlanes shown"}</span>}
         </p>
 
         {/* A capped response says so above the rows it cut (#2548). */}
@@ -267,7 +271,7 @@ export default function DwellTable({ data, mode, days, canExport = false, onEdit
                           className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
                           title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                         >
-                          <CellContent open={onOpenCell?.(col) ?? null} col={col}>
+                          <CellContent open={openerFor(col, avg)} col={col}>
                           {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                           {avg !== null ? `${avg}d` : isEmptyColumn(col) ? "No cards" : "—"}
                           {level && <span className="sr-only"> {level.label}</span>}

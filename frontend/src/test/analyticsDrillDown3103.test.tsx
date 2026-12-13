@@ -24,10 +24,11 @@ describe('heatmap cells open their cards (#3103)', () => {
   it('opens the column drawer from a cell, by keyboard too, and leaves a column with no drawer as text', async () => {
     const user = userEvent.setup()
     const open = vi.fn()
-    render(<DwellTable data={data} mode="throughput" days={30} onOpenCell={(col) => (col === 'Doing' ? () => open(col) : null)} />)
+    render(<DwellTable data={data} mode="age" days={30} onOpenCell={(col) => (col === 'Doing' ? () => open(col) : null)} />)
     const cell = screen.getByRole('button', { name: /open the cards in Doing/ })
-    // The cell's own text still names it first: value, sample, then where it goes.
-    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d OK 3 stays\s*, open the cards in Doing$/))
+    // The cell's own text still names it first: value, then where it goes.
+    expect(screen.getByText(/every card in its column/)).toBeInTheDocument()
+    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d OK\s*, open the cards in Doing$/))
     await user.click(cell)
     expect(open).toHaveBeenCalledWith('Doing')
     cell.focus()
@@ -35,6 +36,15 @@ describe('heatmap cells open their cards (#3103)', () => {
     expect(open).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('button', { name: /open the cards in Review/ })).not.toBeInTheDocument()
     expect(screen.getAllByTestId('dwell-cell-open')).toHaveLength(1)
+  })
+
+  it('has no button for a value-less cell, or in "In period" mode', () => {
+    const empty = { ...data, swimlanes: [{ ...data.swimlanes[0], age_avg_days_per_column: { Doing: null } }] } as unknown as AnalyticsData
+    const { rerender } = render(<DwellTable data={empty} mode="age" days={30} onOpenCell={() => () => {}} />)
+    expect(screen.queryByTestId('dwell-cell-open')).not.toBeInTheDocument()
+    expect(screen.queryByText(/every card in its column/)).not.toBeInTheDocument()
+    rerender(<DwellTable data={data} mode="throughput" days={30} onOpenCell={() => () => {}} />)
+    expect(screen.queryByTestId('dwell-cell-open')).not.toBeInTheDocument()
   })
 
   it('keeps every cell plain text without a drawer to open', () => {

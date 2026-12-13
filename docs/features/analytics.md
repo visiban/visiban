@@ -206,7 +206,7 @@ Four charts built from the movement log, so you can see how long work takes and 
 
 ### Dwell time heatmap
 
-Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that stage during the selected period. <span class="vb-version" title="Added in 1.3">1.3+</span> Select a cell (click, or Tab to it and press Enter) to open the [column drawer](#column-drawer) for its column, listing the cards there under the page's filters; pick the swimlane in the filter bar first to see only that row's cards.
+Swimlanes are rows and active columns are columns. Each cell shows the average days cards spent in that stage during the selected period. <span class="vb-version" title="Added in 1.3">1.3+</span> In **Current** mode, select a value (click, or Tab to it and press Enter) to open the [column drawer](#column-drawer) for its column. The drawer covers the whole column, listing the cards there under the page's filters, not just that row's; pick the swimlane in the filter bar first to see only that row's cards. A cell with no value (a dash or **No cards**), a done column, and every cell in **In period** mode are plain text, because the drawer would list cards the figure did not count.
 
 #### Done column exclusion
 
