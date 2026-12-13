@@ -32,6 +32,7 @@ The caller owns the ``group.updated`` broadcast: a REST update broadcasts once
 for the whole request, after its other fields are saved.
 """
 
+import functools
 import logging
 from dataclasses import dataclass
 
@@ -260,6 +261,9 @@ def _restore_unassigned_cards(entry, actor):
     snapshot = AccessSnapshot(boards.values(), {r.previous_assignee_id for r in rows})
     roles = get_board_roles(actor, list(boards.values()))
     restored = 0
+    # card.updated frames rendered in bulk per board after the writes, like
+    # _unassign_cards (#3080).
+    deferred_by_board = {}
     for row in rows:
         board = boards.get(card_boards[row.card_id])
         if board is None:
@@ -291,16 +295,19 @@ def _restore_unassigned_cards(entry, actor):
                 card=card,
                 submitted={"assignee_id": previous_assignee_id},
                 apply=apply,
-                render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
+                render=None,
                 # A restore can touch many cards; like the unassignment it
                 # undoes, it sends no per-card notification.
                 notify_assignee=False,
+                deferred_card_updates=deferred_by_board.setdefault(board.pk, []),
             )
         except CardServiceError:
             # The actor may no longer assign on this board, or the card went;
             # leave it unassigned, as a refused manual reassignment would.
             continue
         restored += 1
+    for board_id, ids in sorted(deferred_by_board.items()):
+        card_services.record_card_updated_frames(boards[board_id], ids, actor.pk, render_card_payloads)
     return restored
 
 
@@ -314,6 +321,11 @@ def _unassign_cards(entry, card_ids, actor):
     ``card_services.update_card``: it records the ``assignee_change`` activity
     and sends ``card.updated`` on commit, as a manual unassign does. A card
     the actor may not change there stays assigned (and flagged).
+
+    The ``card.updated`` frames are rendered in bulk (#3080): ``update_card``
+    defers each card's frame, and one ``render_card_payloads`` pass per board
+    renders them all after the writes, still under the lock and in the same
+    transaction. The activity rows are unchanged.
 
     Lock order, the one ``_restore_unassigned_cards`` documents: group chain,
     then board rows ``FOR SHARE`` in pk order, then card rows in pk order.
@@ -345,6 +357,7 @@ def _unassign_cards(entry, card_ids, actor):
     snapshot = AccessSnapshot(boards.values(), {c.assignee_id for c in locked_cards if c.assignee_id})
     roles = get_board_roles(actor, list(boards.values()))
     unassigned = []
+    deferred_by_board = {}
     for card in locked_cards:
         board = boards.get(card.board_id)
         if board is None or card.assignee_id is None or card.archived_at is not None:
@@ -365,13 +378,16 @@ def _unassign_cards(entry, card_ids, actor):
                 card=card,
                 submitted={"assignee_id": None},
                 apply=apply,
-                render=lambda c, board=board: render_card_payloads(board, [c.pk])[0],
+                render=None,
                 # One move can unassign many cards; nobody is notified per card.
                 notify_assignee=False,
+                deferred_card_updates=deferred_by_board.setdefault(board.pk, []),
             )
         except CardServiceError:
             continue
         unassigned.append(GroupMoveUnassignment(entry=entry, card_id=card.pk, previous_assignee_id=previous_assignee_id))
+    for board_id, ids in sorted(deferred_by_board.items()):
+        card_services.record_card_updated_frames(boards[board_id], ids, actor.pk, render_card_payloads)
     GroupMoveUnassignment.objects.bulk_create(unassigned)
     return len(unassigned)
 
@@ -451,8 +467,8 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             from .access_diff import UNASSIGN_MAX_CARDS, compute_access_diff
 
             diff = compute_access_diff(fresh, destination)
-            if card_assignment == "unassign" and len(diff.unassign_card_ids) > UNASSIGN_MAX_CARDS:
-                raise TooManyToUnassign(len(diff.unassign_card_ids), UNASSIGN_MAX_CARDS)
+            if card_assignment == "unassign" and diff.unassign_card_count > UNASSIGN_MAX_CARDS:
+                raise TooManyToUnassign(diff.unassign_card_count, UNASSIGN_MAX_CARDS)
 
         Group.objects.filter(pk=group.pk).update(parent_id=new_parent_id)
 
@@ -482,7 +498,7 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             access_lost=len(diff.lost_user_ids) if diff else None,
             access_gained=len(diff.gained_user_ids) if diff else None,
             access_changed=len(diff.role_changed_user_ids) if diff else None,
-            cards_affected=len(diff.unassign_card_ids) if diff else None,
+            cards_affected=diff.unassign_card_count if diff else None,
         )
         cards_unassigned = 0
         if diff is not None and card_assignment == GroupHistoryEntry.CardAssignment.UNASSIGN and undo_of is None:
@@ -492,6 +508,15 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             restored = _restore_unassigned_cards(undo_of, actor)
             GroupHistoryEntry.objects.filter(pk=entry.pk).update(cards_affected=restored)
 
+        # The old and new parents' own pages list this group among their
+        # subgroups (with its "Custom (+N direct)" count) and show the move
+        # in their History tab (#3081): one group.updated each, after commit.
+        from .broadcast import broadcast_move_parents_updated
+
+        transaction.on_commit(functools.partial(
+            broadcast_move_parents_updated, old_parent_id, new_parent_id,
+            actor_id=getattr(actor, "pk", None),
+        ))
         send_after_commit(
             group_moved,
             "group_moved",

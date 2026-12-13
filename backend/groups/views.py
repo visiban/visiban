@@ -1101,8 +1101,11 @@ class GroupViewSet(viewsets.ModelViewSet):
             return None
         return Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=target.pk)
 
-    def _move_preview_input(self, request):
+    def _move_preview_input(self, request, *, people_only=False):
         """Authorize, then return ``(group, target, diff)`` for the preview reads.
+
+        ``people_only`` (See who, #3080) computes only the people sets, not
+        the card, depth and link reads the summary needs.
 
         Order: the visibility-scoped lookup, group admin, the move rules on
         the target, then the computation. ``parent`` is required (#1075):
@@ -1124,7 +1127,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get(pk=group.pk)
         if (target.pk if target else None) == fresh.parent_id:
             raise ValidationError({"parent": [MOVE_SAME_PARENT_MESSAGE]}, code=MOVE_SAME_PARENT_CODE)
-        return fresh, target, compute_access_diff(fresh, target)
+        return fresh, target, compute_access_diff(fresh, target, people_only=people_only)
 
     @extend_schema(
         summary="Preview the access impact of moving a group",
@@ -1164,7 +1167,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 "lost": len(diff.lost_user_ids), "gained": len(diff.gained_user_ids),
                 "role_changed": len(diff.role_changed_user_ids), "unchanged": diff.unchanged_count,
             },
-            "cards_assigned_to_losers": len(diff.unassign_card_ids),
+            "cards_assigned_to_losers": diff.unassign_card_count,
             "unassign_max": UNASSIGN_MAX_CARDS,
             "subgroups_at_max_depth": diff.subgroups_at_max_depth,
             "links_revoked": {"invite": diff.invite_links_revoked, "share": diff.share_links_revoked},
@@ -1197,7 +1200,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
         # Authorize first (#3031 threat model): a bad ``change`` is only
         # answered once the caller has passed the group and target checks.
-        _group, _target, diff = self._move_preview_input(request)
+        _group, _target, diff = self._move_preview_input(request, people_only=True)
         change = request.query_params.get("change")
         ids_by_change = {
             "lost": diff.lost_user_ids, "gained": diff.gained_user_ids,

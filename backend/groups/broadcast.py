@@ -483,6 +483,32 @@ def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, acto
         broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
 
 
+def broadcast_move_parents_updated(
+    old_parent_id: int | None, new_parent_id: int | None, *, actor_id: int | None = None,
+) -> None:
+    """Publish ``group.updated`` to the old and the new parent of a moved group (#3081).
+
+    Each parent's page lists the moved group among its subgroups, with its
+    "Custom (+N direct)" count, and shows the move in its History tab (the
+    History reads rows whose ``from_parent`` or ``to_parent`` is the group).
+    The frame is each parent's own payload (its ``subgroup_count`` changed),
+    built like the descendants' frames of #3070: full detail for the group's
+    own channel, no viewer fields. A top-level side (``None``) sends nothing.
+    Call post-commit (``reparent_group`` registers it with ``on_commit``);
+    best-effort, like the other post-commit fan-outs here.
+    """
+    ids = sorted({gid for gid in (old_parent_id, new_parent_id) if gid is not None})
+    if not ids:
+        return
+    try:
+        frames = _descendant_group_frames(ids)
+    except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
+        logger.warning("group move parent frames dropped: group_ids=%s error=%s", ids, type(exc).__name__)
+        return
+    for gid, payload in frames:
+        broadcast_group_event(gid, EVT_GROUP_UPDATED, payload, actor_id=actor_id)
+
+
 def _descendant_group_frames(group_ids):
     """``[(group_id, group.updated payload)]`` for ``group_ids``, in one annotated read (#3070).
 

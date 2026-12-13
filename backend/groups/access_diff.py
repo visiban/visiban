@@ -26,15 +26,24 @@ from the old parent chain to the new one.
   today and would not be after the move, judged with the "needs reassignment"
   rule (#3033, ``boards.services.reassignment.AccessSnapshot``) on the
   predicted ancestor chains. Cards that already needed reassignment before the
-  move are not the move's doing and are left alone.
+  move are not the move's doing and are left alone. The judgement is per
+  (board, assignee) pair, read with one ``DISTINCT`` query, so its cost
+  follows the number of assignees, not cards (#3080). The affected cards are
+  then counted with one aggregate and their ids read up to
+  ``UNASSIGN_MAX_CARDS + 1``: above the cap "Unassign now" is refused, so no
+  id past it is ever used.
 - **Links.** An estimate of the invite and share links the move revokes: those
   in the subtree whose creator (or enabler) holds admin on the moved group
   only through the old chain and not after. The move's own revocation
   (``_revoke_lapsed_subtree_*``) is authoritative.
 
 Query count is fixed for a subtree (depth is capped at six levels): one query
-per subtree level, one membership read, one board read, one card scan, the
-``AccessSnapshot`` reads, one site-admin read and two link counts.
+per subtree level, one membership read, one board read, one (board, assignee)
+pair read, the ``AccessSnapshot`` reads, one card count and one bounded id read
+when any pair is affected, one site-admin read and two link counts.
+
+``people_only=True`` (the "See who" list, #3080) computes only the people
+sets: no board, card, depth or link reads.
 """
 
 from dataclasses import dataclass
@@ -54,6 +63,7 @@ class AccessDiff:
     unchanged_user_ids: frozenset
     unchanged_count: int
     unassign_card_ids: tuple
+    unassign_card_count: int
     subgroups_at_max_depth: int
     invite_links_revoked: int
     share_links_revoked: int
@@ -102,11 +112,15 @@ def _nearest(chain_ids, roles_by_group, user_id):
     return None
 
 
-def compute_access_diff(group, new_parent):
+def compute_access_diff(group, new_parent, *, people_only=False):
     """Return the ``AccessDiff`` of moving ``group`` under ``new_parent`` (None: top level).
 
     Both must be loaded with the ``parent`` chain (``_PARENT_CHAIN_RELATED``)
-    so the chain walks cost no query.
+    so the chain walks cost no query. ``people_only`` skips everything but
+    the people sets; the other fields are then zero or empty.
+
+    ``unassign_card_ids`` holds at most ``UNASSIGN_MAX_CARDS + 1`` ids, in pk
+    order; ``unassign_card_count`` is the full count.
     """
     from boards.models import Board, BoardMembership, Card
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids
@@ -158,28 +172,47 @@ def compute_access_diff(group, new_parent):
         if before == GroupMembership.Role.ADMIN and after != GroupMembership.Role.ADMIN:
             old_admin_only.add(uid)
 
-    # Cards: newly unassignable after the move, judged on predicted chains.
-    boards = list(Board.objects.filter(group_id__in=subtree_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED))
-    unassign = ()
-    if boards:
-        rows = list(
-            Card.objects.filter(
-                board_id__in=[b.pk for b in boards], archived_at__isnull=True, assignee_id__isnull=False,
-            ).order_by("pk").values_list("pk", "board_id", "assignee_id")
+    if people_only:
+        return AccessDiff(
+            lost_user_ids=frozenset(lost), gained_user_ids=frozenset(gained),
+            role_changed_user_ids=frozenset(changed), unchanged_user_ids=frozenset(unchanged),
+            unchanged_count=len(unchanged), unassign_card_ids=(), unassign_card_count=0,
+            subgroups_at_max_depth=0, invite_links_revoked=0, share_links_revoked=0,
+            groups_moved=len(subtree_ids), boards_moved=0, direct_members_moved=0,
         )
-        if rows:
-            snapshot = AccessSnapshot(boards, user_ids={a for _, _, a in rows})
+
+    # Cards: newly unassignable after the move, judged on predicted chains,
+    # one (board, assignee) pair at a time (#3080).
+    boards = list(Board.objects.filter(group_id__in=subtree_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED))
+    unassign, unassign_count = (), 0
+    if boards:
+        open_assigned = Card.objects.filter(
+            board_id__in=[b.pk for b in boards], archived_at__isnull=True, assignee_id__isnull=False,
+        )
+        pairs = list(open_assigned.order_by().values_list("board_id", "assignee_id").distinct())
+        if pairs:
+            snapshot = AccessSnapshot(boards, user_ids={a for _, a in pairs})
             predicted = {}
             for board in boards:
                 actual = _group_ancestor_ids(board)
                 cut = actual.index(group.pk) + 1 if group.pk in actual else len(actual)
                 predicted[board.pk] = (actual[:cut] + new_chain)[:_GROUP_TRAVERSAL_MAX_DEPTH]
             after = snapshot.with_ancestors(predicted)
-            unassign = tuple(
-                card_id for card_id, board_id, assignee_id in rows
-                if snapshot.reason(board_id, assignee_id) is None
-                and after.reason(board_id, assignee_id) is not None
-            )
+            affected = {}
+            for board_id, assignee_id in pairs:
+                if snapshot.reason(board_id, assignee_id) is None and after.reason(board_id, assignee_id) is not None:
+                    affected.setdefault(board_id, set()).add(assignee_id)
+            if affected:
+                from django.db.models import Q
+
+                match = Q()
+                for board_id, assignee_ids in sorted(affected.items()):
+                    match |= Q(board_id=board_id, assignee_id__in=sorted(assignee_ids))
+                matched = open_assigned.filter(match)
+                unassign_count = matched.count()
+                unassign = tuple(
+                    matched.order_by("pk").values_list("pk", flat=True)[: UNASSIGN_MAX_CARDS + 1]
+                )
 
     # A subgroup on level six can have no children of its own.
     new_level = len(new_chain) + 1
@@ -223,6 +256,7 @@ def compute_access_diff(group, new_parent):
         unchanged_user_ids=frozenset(unchanged),
         unchanged_count=len(unchanged),
         unassign_card_ids=unassign,
+        unassign_card_count=unassign_count,
         subgroups_at_max_depth=at_max,
         invite_links_revoked=invite_revoked,
         share_links_revoked=share_revoked,
