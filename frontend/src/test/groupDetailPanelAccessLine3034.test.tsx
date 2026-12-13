@@ -61,4 +61,11 @@ describe('GroupDetailPanel access line (#3034)', () => {
     renderPanel(grp({ current_user_role: 'admin' }), [parent])
     expect(screen.queryByTestId('panel-access-plain')).toBeNull()
   })
+
+  it('tells an all-content user they have full access, never that they are a direct member', () => {
+    renderPanel(grp({ current_user_role: 'site_admin', current_user_role_source: null }), [parent])
+    const line = screen.getByTestId('panel-access-plain')
+    expect(line).toHaveTextContent('You have full access')
+    expect(line).not.toHaveTextContent('direct member')
+  })
 })

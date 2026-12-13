@@ -79,9 +79,12 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
     : parent ? { variant: "inherited" as const, label: `Inherits access from ${parent.name}` } : null;
 
   // Plain wording for everyone else (#3034): where their access comes from, no badges.
-  const memberLine = group.current_user_role
-    ? group.current_user_role_source ? `Access comes from ${group.current_user_role_source.name}` : "You're a direct member"
-    : null;
+  // "site_admin" is can_access_all_content, not a membership, so it is never a "direct member".
+  const memberLine = !group.current_user_role
+    ? null
+    : group.current_user_role === "site_admin"
+      ? "You have full access"
+      : group.current_user_role_source ? `Access comes from ${group.current_user_role_source.name}` : "You're a direct member";
 
   return (
     <aside aria-label={`${group.name} details`} className="w-[400px] max-lg:w-full shrink-0 p-5 flex flex-col gap-4 bg-surface border border-line rounded-lg overflow-y-auto">
