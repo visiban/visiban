@@ -253,4 +253,16 @@ test.describe('keyboard move', () => {
     expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
+
+  test('at 390px a split stage opens on the first sub-column that has a card (#3086)', async ({ page }) => {
+    await routeAuth(page)
+    const split = { ...COLUMN_TODO, sub_columns: ['Doing', 'Ready'].map((name, i) => ({ id: i + 1, uid: `sub0000000${i + 1}`, position: i, name })), tracks: [] }
+    const card = { ...CARD, gates_passed: 1 }
+    await routeBoard(page, { ...BOARD_FULL, columns: BOARD_FULL.columns.map((c) => (c.id === split.id ? split : c)), cards: [card] })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const group = page.getByTestId('phone-sub-column-switcher')
+    await expect(group.getByRole('button', { name: 'Ready, 1 card' })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
+    await expect(page.locator(`[data-card-id="${card.id}"]`)).toBeVisible()
+  })
 })

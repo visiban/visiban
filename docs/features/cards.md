@@ -91,7 +91,7 @@ The panel contains all editable fields in two tabs (three on a card that can hav
 
 - WIP and weight limits are enforced the same way as drag-and-drop moves.
 - When a limit blocks the move, the popover names the column and shows the limit's numbers.
-- For a soft WIP or weight limit, board admins also get a **Move anyway (admin override)** link right there, which forces the move to the selected destination (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves). Hard WIP limits have no override.
+- For a soft WIP or weight limit, board admins also get a **Move anyway (admin override)** link right there, which forces the move to the selected destination (the card's assignee gets **Move anyway (assignee override)**, [when enabled](board.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves). Hard WIP limits have no override.
 
 Each card belongs to exactly one column and one swimlane. Cards have:
 

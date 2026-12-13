@@ -252,8 +252,9 @@ export default function PhoneBoard({
   const lastRequest = useRef<number | null>(null);
   // Lanes whose field grid is open (#2329), per lane as on the grid band.
   const [openFieldLanes, setOpenFieldLanes] = useState<Set<number>>(() => new Set());
-  // Phone sub-column switcher (#2278): which sub-column of a split stage is shown.
-  const [subIndex, setSubIndex] = useState(0);
+  // Phone sub-column switcher (#2278): which sub-column of a split stage is shown. Chosen once per column
+  // visit (#3086); `index` is null while there is no switcher to choose in.
+  const [picked, setPicked] = useState<{ columnId: number; index: number | null } | null>(null);
   // #2384: admin controls rest behind one "Column actions" / "Lane actions" disclosure so a 390px
   // board shows cards, not rows of buttons. Lanes track their own open state.
   const [columnActionsOpen, setColumnActionsOpen] = useState(false);
@@ -264,8 +265,6 @@ export default function PhoneBoard({
     if (!next.delete(laneId)) next.add(laneId);
     return next;
   });
-  // Each column starts on its first sub-column; the index is not carried across columns.
-  useEffect(() => { setSubIndex(0); }, [selectedId]);
   const toggleLaneFields = (laneId: number) => setOpenFieldLanes((prev) => {
     const next = new Set(prev);
     if (!next.delete(laneId)) next.add(laneId);
@@ -301,7 +300,18 @@ export default function PhoneBoard({
   const subs = showSubColumns ? stageSubColumns(column) : [];
   // Off, a split stage's cards show the grid's segmented gate progress bar instead (#2535, #1102).
   const gateNames = !showSubColumns ? stageSubColumns(column).map((s) => s.name) : null;
-  const activeSub = subs.length > 0 ? Math.min(subIndex, subs.length - 1) : -1;
+  // #3086: a column opens on its first sub-column that has a card to show (matching the filters, in a
+  // shown lane), else the first. Stored during render so a later move or socket frame never shifts the view.
+  let subIndex = picked?.columnId === column.id ? picked.index : null;
+  if (picked?.columnId !== column.id || (subIndex === null && subs.length > 0)) {
+    const shownLanes = new Set(swimlanes.map((l) => l.id));
+    const holds = columnCards.filter((c) => shownLanes.has(c.swimlane) && (!filteredCardIds || filteredCardIds.has(c.id)));
+    subIndex = subs.length > 0
+      ? Math.max(0, subs.findIndex((_, i) => holds.some((c) => cardSubColumnIndex(c, column) === i)))
+      : null;
+    setPicked({ columnId: column.id, index: subIndex });
+  }
+  const activeSub = subs.length > 0 ? Math.min(subIndex ?? 0, subs.length - 1) : -1;
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
   const limit = column.wip_limit !== null && column.wip_limit > 0 ? column.wip_limit : null;
   const over = limit !== null && count > limit;
@@ -365,6 +375,8 @@ export default function PhoneBoard({
       onCardAdded?.(created);
       setDraft("");
       setAddingLane(null);
+      // A new card starts in the first sub-column: show it (#3086).
+      if (subs.length > 0) setPicked((p) => (p?.columnId === column.id ? { columnId: column.id, index: 0 } : p));
     } catch (err) {
       // Same wording as the grid cell: a WIP or weight 409 names the column and the numbers.
       setAddError(limitBlockedMessage(err, customFieldDefinitions) ?? "Failed to add card.");
@@ -479,7 +491,7 @@ export default function PhoneBoard({
                   type="button"
                   aria-pressed={on}
                   aria-label={`${sub.name}, ${n} ${n === 1 ? "card" : "cards"}`}
-                  onClick={() => setSubIndex(i)}
+                  onClick={() => setPicked({ columnId: column.id, index: i })}
                   className={`flex-1 min-w-0 min-h-11 px-2 inline-flex items-center justify-center gap-1 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${i > 0 ? "border-l border-line-boundary" : ""} ${
                     on ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-secondary hover:bg-surface-hover"
                   }`}
