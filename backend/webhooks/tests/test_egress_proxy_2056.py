@@ -316,6 +316,33 @@ class TunnelTests(SimpleTestCase):
         self.assertTrue(proxy.heads[0].startswith("CONNECT 93.184.216.34:443 HTTP/1.1\r\n"), proxy.heads[0])
         self.assertNotIn("rebind.example.com", proxy.heads[0])
 
+    def test_ipv6_destination_is_bracketed_in_connect(self):
+        proxy = self._proxy(reply=b"HTTP/1.1 403 Forbidden")
+        with _resolving("2606:2800:220:1:248:1893:25c8:1946"), self.assertRaises(EgressError):
+            egress.guarded_post(
+                "https://v6.example.com/hook", b"{}", {}, proxy=parse_proxy(f"http://127.0.0.1:{proxy.port}")
+            )
+        self.assertTrue(
+            proxy.heads[0].startswith("CONNECT [2606:2800:220:1:248:1893:25c8:1946]:443 HTTP/1.1\r\n"),
+            proxy.heads[0],
+        )
+
+    def test_a_reconnect_after_close_still_tunnels_to_the_checked_address(self):
+        # urllib3's close() resets the tunnel, and by then ``host`` names the
+        # proxy; a second connect must not CONNECT to the proxy's own address.
+        proxy = self._proxy(reply=b"HTTP/1.1 403 Forbidden")
+        pool = egress.urllib3.HTTPConnectionPool("127.0.0.1", port=8443, timeout=3, retries=False, maxsize=1)
+        self.addCleanup(pool.close)
+        egress._track_connections(pool, parse_proxy(f"http://127.0.0.1:{proxy.port}"))
+        conn = pool._new_conn()
+        for _ in range(2):
+            with self.assertRaises(OSError):
+                conn.connect()
+            conn.close()
+        self.assertEqual(len(proxy.heads), 2)
+        for head in proxy.heads:
+            self.assertTrue(head.startswith("CONNECT 127.0.0.1:8443 HTTP/1.1\r\n"), head)
+
     def test_proxy_auth_refusal_is_connection_failed_and_logs_no_credential(self):
         proxy = self._proxy(reply=b"HTTP/1.1 407 Proxy Authentication Required")
         capture = _CaptureAll()

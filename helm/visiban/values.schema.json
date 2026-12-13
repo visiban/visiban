@@ -142,7 +142,7 @@
             "webhookEgressProxy": {
               "description": "WEBHOOK_EGRESS_PROXY (#2056). http://host:port of an explicit proxy every webhook delivery tunnels through with CONNECT to the checked destination IP. Empty (default) delivers directly; HTTPS_PROXY is never read for webhooks.",
               "type": "string",
-              "pattern": "^$|^[Hh][Tt][Tt][Pp]://"
+              "pattern": "^$|^[Hh][Tt][Tt][Pp]://[^/?#]+:[0-9]+/?$"
             },
             "smtpAllowPrivateHosts": {
               "description": "SMTP_ALLOW_PRIVATE_HOSTS (#1878). true lets a mail host entered in the admin UI be on the local machine (loopback or link-local). Default false.",
