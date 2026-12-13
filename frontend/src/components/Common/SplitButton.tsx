@@ -122,7 +122,7 @@ export default function SplitButton({
   const typeahead = useTypeahead({ wordsOnly: true });
   const jumpTo = (e: React.KeyboardEvent) => {
     const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
-    const hit = typeahead(e, items.map(domTypeaheadItem), items.indexOf(document.activeElement as HTMLElement));
+    const hit = typeahead(e, items.map((el) => domTypeaheadItem(el)), items.indexOf(document.activeElement as HTMLElement));
     if (hit === null) return false;
     if (hit >= 0) items[hit].focus();
     return true;

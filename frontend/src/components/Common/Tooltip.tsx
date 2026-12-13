@@ -6,7 +6,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 const GAP = 6;
 const EDGE = 8;
 /** Above every dialog, menu and toast: a visible tooltip is what the first Escape dismisses (WCAG 1.4.13). */
-export const TOOLTIP_ESCAPE_PRIORITY = 62;
+const TOOLTIP_ESCAPE_PRIORITY = 62;
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- accepts any cloned child element; only cloneElement's shape matters here */
 type AnyElement = React.ReactElement<any>;

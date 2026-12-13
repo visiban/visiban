@@ -93,7 +93,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
 
   const onItemKeyDown = (e: React.KeyboardEvent, idx: number) => {
     const elements = itemRefs.current.filter(Boolean) as HTMLElement[];
-    const hit = typeahead(e, elements.map(domTypeaheadItem), idx);
+    const hit = typeahead(e, elements.map((el) => domTypeaheadItem(el)), idx);
     if (hit !== null) {
       if (hit >= 0) focusItem(hit);
       return;
