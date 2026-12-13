@@ -31,7 +31,7 @@ export function columnTooltipLines(s: ColumnStats): string[] {
   const { hasLimit, overWip, overWeight } = derived(s);
   const lines = [s.name];
   lines.push(hasLimit ? `${s.cardCount} of ${s.wipLimit} ${cardsWord(s.wipLimit as number)} (WIP limit ${s.wipLimit})` : `${s.cardCount} ${cardsWord(s.cardCount)}`);
-  if (s.weightLimit !== null) lines.push(`Weight ${s.totalWeight} of ${s.weightLimit}`);
+  if (s.weightLimit !== null) lines.push(`Weight ${s.totalWeight} of ${s.weightLimit} (total card weight, set per card in card details)`);
   if (overWip) lines.push(s.hardWip ? "WIP hard limit, no override possible" : "Over WIP limit");
   if (overWeight) lines.push("Over weight budget");
   if (s.entryText) lines.push(s.entryText);

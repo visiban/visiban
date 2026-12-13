@@ -290,19 +290,18 @@ function MyCardsButton({ currentUser, filters, onChange }: MyCardsButtonProps) {
 // "+ Filter" menu. FACET_ORDER is the canonical render order regardless of
 // pick order, matching the order the dropdowns appeared in before this
 // change.
-// #1149 adds "blocked": the same filter as the Blocked only toggle, offered
-// here too so every built-in facet is reachable from one menu (UI spec).
-type FacetId = "assignee" | "label" | "priority" | "dueDate" | "blocked";
+// #871 — Blocked is NOT a facet: the Blocked only button is its one entry
+// point. `blockedOnly` (URL `f_blocked`, saved filters) still applies.
+type FacetId = "assignee" | "label" | "priority" | "dueDate";
 /** #2696 — the chip row's `gap-1.5`, and the room "+N more" needs, for the one-line fit. */
 const MEASURE_GAP_PX = 6;
 const MORE_BUTTON_WIDTH_PX = 84;
-const FACET_ORDER: FacetId[] = ["assignee", "label", "priority", "dueDate", "blocked"];
+const FACET_ORDER: FacetId[] = ["assignee", "label", "priority", "dueDate"];
 const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "assignee", label: "Assignee" },
   { value: "label", label: "Label" },
   { value: "priority", label: "Priority" },
   { value: "dueDate", label: "Due date" },
-  { value: "blocked", label: "Blocked" },
 ];
 
 export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null, onOpenJoin }: Props) {
@@ -730,18 +729,6 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                 />
               );
             }
-            case "blocked":
-              return (
-                <SingleSelectDropdown
-                  key="blocked"
-                  portalMenu
-                  label="Blocked"
-                  options={[{ value: "blocked" as const, label: `Blocked only (${blockedCount})` }]}
-                  selected={filters.blockedOnly ? "blocked" : null}
-                  onChange={(v) => onChange({ ...filters, blockedOnly: v === "blocked" })}
-                  onOpenChange={(open) => handleFacetOpenChange("blocked", open)}
-                />
-              );
             default:
               return null;
           }

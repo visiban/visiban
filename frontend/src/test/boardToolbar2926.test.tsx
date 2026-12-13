@@ -257,7 +257,7 @@ describe('useMinWidth (#2926)', () => {
 describe('columnTooltipLines / columnStatSentence (#2926)', () => {
   const base = { name: 'Review', cardCount: 13, wipLimit: 23, totalWeight: 45, weightLimit: 81 }
   it('lists everything the one-line header abbreviates', () => {
-    expect(columnTooltipLines(base)).toEqual(['Review', '13 of 23 cards (WIP limit 23)', 'Weight 45 of 81'])
+    expect(columnTooltipLines(base)).toEqual(['Review', '13 of 23 cards (WIP limit 23)', 'Weight 45 of 81 (total card weight, set per card in card details)'])
     expect(columnStatSentence(base)).toBe('13 of 23 cards, weight 45 of 81')
   })
   it('no limits: the bare count, singular for one', () => {
@@ -266,7 +266,7 @@ describe('columnTooltipLines / columnStatSentence (#2926)', () => {
   })
   it('over WIP, hard WIP, over weight and unmet entry requirements', () => {
     const over = { ...base, cardCount: 8, wipLimit: 6, totalWeight: 91 }
-    expect(columnTooltipLines(over)).toEqual(['Review', '8 of 6 cards (WIP limit 6)', 'Weight 91 of 81', 'Over WIP limit', 'Over weight budget'])
+    expect(columnTooltipLines(over)).toEqual(['Review', '8 of 6 cards (WIP limit 6)', 'Weight 91 of 81 (total card weight, set per card in card details)', 'Over WIP limit', 'Over weight budget'])
     expect(columnTooltipLines({ ...over, hardWip: true })).toContain('WIP hard limit, no override possible')
     expect(columnStatSentence({ ...over, hardWip: true })).toBe('8 of 6 cards, weight 91 of 81, over hard WIP limit, over weight budget')
     const entry = { ...base, entryText: 'Entry: Block', entryUnmet: 1 }
