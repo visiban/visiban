@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -41,6 +42,8 @@ from .types import (
     NormalizedIssue,
     PipelineEvidence,
 )
+
+logger = logging.getLogger("git_lens")
 
 # --- tuning ---------------------------------------------------------------
 PER_PAGE = 100  # already both providers' per-page maximum
@@ -978,6 +981,29 @@ def _require_public_gitlab_project(project_base: str, headers: dict, repo: str, 
 
 @register("gitlab")
 def gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
+    """Read one GitLab project's issues; see ``_gitlab_fetch``.
+
+    A 401/403 answered to the operator's instance token means that token expired
+    or was revoked, not that the viewer must connect an account. ``LensAuthError``
+    would send every viewer of every GitLab lens to a "connect your account"
+    prompt they cannot satisfy (409 ``auth_required``), so in token mode it is
+    reported as an upstream failure instead, with an operator-facing warning that
+    names neither the token nor the repository's contents (#1645).
+    """
+    instance_mode = token is None and gitlab_instance_token() is not None
+    try:
+        return _gitlab_fetch(token, repo, config, filters)
+    except LensAuthError:
+        if not instance_mode:
+            raise
+        logger.warning(
+            "git_lens: GitLab rejected GIT_LENS_GITLAB_TOKEN (401/403); "
+            "rotate the token. GitLab lenses fail until then."
+        )
+        raise LensError("GitLab rejected the instance token.") from None
+
+
+def _gitlab_fetch(token: str | None, repo: str, config: LensConfig, filters: LensFilters) -> LensData:
     # Public GitLab projects are readable anonymously, which sidesteps the
     # read_api-scope gap on Visiban's existing login-only OAuth tokens, so the
     # views never pass a viewer token here. The operator's instance token

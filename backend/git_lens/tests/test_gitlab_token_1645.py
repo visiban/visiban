@@ -110,6 +110,12 @@ class BaseUrlValidationTests(SimpleTestCase):
 @override_settings(GIT_LENS_GITLAB_TOKEN="", GIT_LENS_GITLAB_URL="")
 class UnsetIsUnchangedTests(_CacheCleared):
     @patch("git_lens.providers.requests.get")
+    def test_anonymous_401_is_still_auth_required(self, mock_get):
+        mock_get.side_effect = _router(status=401)
+        with self.assertRaises(providers.LensAuthError):
+            providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+
+    @patch("git_lens.providers.requests.get")
     def test_anonymous_request_is_exactly_the_previous_one(self, mock_get):
         mock_get.side_effect = _router()
         data = providers.gitlab_fetch(None, "g/p", LensConfig("status", "milestone"), LensFilters())
@@ -198,6 +204,30 @@ class TokenSetTests(_CacheCleared):
         with self.assertRaises(providers.LensRateLimited) as cm:
             providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
         self.assertEqual(cm.exception.retry_after, "17")
+
+    @patch("git_lens.providers.requests.get")
+    def test_rejected_instance_token_is_an_upstream_error_not_auth_required(self, mock_get):
+        # A revoked/expired operator token must not send viewers to "connect your
+        # account" (LensAuthError -> 409 auth_required); it is a 502-class failure
+        # plus an operator warning that never names the token.
+        for status in (401, 403):
+            cache.clear()
+            mock_get.side_effect = _router(status=status)
+            with self.assertLogs("git_lens", level="WARNING") as logs:
+                with self.assertRaises(providers.LensError) as cm:
+                    providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+            self.assertIs(type(cm.exception), providers.LensError)
+            self.assertNotIn(TOKEN, "\n".join(logs.output) + str(cm.exception))
+
+    @patch("git_lens.providers.requests.get")
+    def test_garbage_in_the_verdict_cache_is_refetched(self, mock_get):
+        mock_get.side_effect = _router(project={**PUBLIC_PROJECT, "visibility": "private"})
+        base = "https://gitlab.com/api/v4/projects/g%2Fp"
+        import hashlib
+        cache.set("git_lens:gitlab_public:" + hashlib.sha256(base.encode()).hexdigest(), "public", 60)
+        with self.assertRaises(providers.LensNotFound):
+            providers.gitlab_fetch(None, "g/p", LensConfig(), LensFilters())
+        self.assertEqual(mock_get.call_args_list[0].args[0], base)
 
     @patch("git_lens.providers.requests.get")
     def test_token_never_logged(self, mock_get):

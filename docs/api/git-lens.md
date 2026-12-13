@@ -120,7 +120,7 @@ When `column_dim` is `"pipeline"` the board always renders exactly five fixed co
 Placement uses a first-match ladder in the order shown above (e.g. a closed issue with an open MR still lands in `done`). All five columns are always present in the `columns` array of the response, even when they contain no issues.
 
 !!! note
-    Branch and open-MR detection requires the connected repository to be on **github.com** or **gitlab.com**. GitLab reads are performed anonymously. The `has_branch`, `has_open_pr`, and `pipeline_evidence` fields are populated only when `column_dim=pipeline`; for all other column dimensions they are `false`, `false`, and `null` respectively.
+    Branch and open-MR detection requires the connected repository to be on **github.com**, **gitlab.com**, or the self-managed GitLab named by `GIT_LENS_GITLAB_URL`. GitLab reads are anonymous unless the operator sets `GIT_LENS_GITLAB_TOKEN`, which is used for public projects only (see [GitLab rate limits and the instance token](../features/issue-board-lens.md#gitlab-rate-limits-and-the-instance-token)). The `has_branch`, `has_open_pr`, and `pipeline_evidence` fields are populated only when `column_dim=pipeline`; for all other column dimensions they are `false`, `false`, and `null` respectively.
 
 ---
 
