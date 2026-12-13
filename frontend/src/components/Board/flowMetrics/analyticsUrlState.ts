@@ -14,6 +14,7 @@ import type { SwimlaneSort } from "./swimlanesFormat";
 export interface BoardSlice {
   swimlaneId?: number | null;
   labelId?: number | null;
+  parentId?: number | null;
 }
 
 export const ANALYTICS_PARAM = {

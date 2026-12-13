@@ -279,8 +279,8 @@ export default function AnalyticsOverview({
   // #3103: Open on board lands on the slice being read; "Go to board" (no history yet) has none.
   const goToBoard = useCallback(() => onGoToBoard?.(), [onGoToBoard]);
   const goToBoardSlice = useCallback(
-    () => onGoToBoard?.({ swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId }),
-    [onGoToBoard, shownFilters.swimlaneId, shownFilters.labelId],
+    () => onGoToBoard?.({ swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null }),
+    [onGoToBoard, shownFilters.swimlaneId, shownFilters.labelId, shownFilters.parentId],
   );
   const openColumn = useCallback(
     (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate }, filtered)),

@@ -263,7 +263,7 @@ describe('BoardView opens on the slice being read (#3103)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(301, 10, 20)] }) })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(301, 10, 20)], labels: [{ id: 5, name: 'Bug', color: '#EF4444' }, { id: 9, name: 'Ops', color: '#22C55E' }] as BoardFull['labels'] }) })
   })
 
   const params = () => new URLSearchParams(probe.loc.search)
@@ -274,5 +274,27 @@ describe('BoardView opens on the slice being read (#3103)', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Board' })).toHaveFocus())
     expect(params().get('view')).toBe('board')
     expect(params().get('f_lanes')).toContain('Customer A')
+  })
+
+  it('carries lane, label and parent, replaces their counterparts and keeps the rest, with Undo', async () => {
+    mount('/boards/1?view=analytics&f_labels=9&f_priorities=high&f_parent=55')
+    fireEvent.click(await screen.findByRole('button', { name: 'open on board' }))
+    await waitFor(() => expect(params().get('view')).toBe('board'))
+    expect(params().get('f_lanes')).toContain('Customer A')
+    expect(params().get('f_labels')).toBe('5')
+    expect(params().get('f_parent')).toBe('77')
+    expect(params().get('f_priorities')).toBe('high')
+    expect(await screen.findByText('Board filters replaced')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(params().get('f_labels')).toBe('9'))
+    expect(params().get('f_parent')).toBe('55')
+    expect(params().get('f_lanes')).toBeNull()
+  })
+
+  it('raises no toast when nothing was replaced', async () => {
+    mount('/boards/1?view=analytics&f_priorities=high')
+    fireEvent.click(await screen.findByRole('button', { name: 'open on board' }))
+    await waitFor(() => expect(params().get('f_parent')).toBe('77'))
+    expect(screen.queryByText('Board filters replaced')).not.toBeInTheDocument()
   })
 })

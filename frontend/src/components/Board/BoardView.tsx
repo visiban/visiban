@@ -3641,8 +3641,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
   }, [showFilters]);
   // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
-  // read. A swimlane becomes a "Lane name is" lane rule and a label a label filter, both visible in
-  // the Filter panel and cleared like any other; other filters the reader had stay.
+  // read. Each value the slice carries REPLACES its board counterpart: a swimlane replaces the lane
+  // rules (with one "Lane name is" rule), a label replaces the selected labels, a parent replaces the
+  // Parent filter. A value the slice does not carry leaves its counterpart alone, and every other
+  // filter stays. Replacing a filter the reader had set raises the shared Undo toast.
   // The control that was used unmounts with its view: focus lands on the board, never <body>.
   const focusBoardRef = useRef(false);
   useEffect(() => {
@@ -3654,12 +3656,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     focusBoardRef.current = true;
     const current = effectiveFiltersRef.current;
     const lane = slice?.swimlaneId == null ? undefined : board.swimlanes.find((s) => s.id === slice.swimlaneId);
-    setFilters({
+    const next = {
       ...current,
       ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
+      ...(slice?.parentId != null && { parentFilter: slice.parentId }),
       ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
-    }, "board");
-  }, [board.swimlanes, setFilters]);
+    };
+    const replaced = (had: boolean, before: unknown, after: unknown) => had && JSON.stringify(before) !== JSON.stringify(after);
+    if (replaced(current.labelIds.length > 0, current.labelIds, next.labelIds)
+      || replaced(current.parentFilter !== undefined, current.parentFilter, next.parentFilter)
+      || replaced((current.laneFilter?.items.length ?? 0) > 0, current.laneFilter?.items, next.laneFilter?.items)) {
+      changeWithUndo(next, "Board filters replaced", { apply: (value) => setFilters(value, "board") });
+    } else {
+      setFilters(next, "board");
+    }
+  }, [board.swimlanes, setFilters, changeWithUndo]);
   // #2664 — Show all cards and Summary's Clear filter: the same clear and Undo toast, each landing focus on its own target.
   const clearCardFilters = useCallback((focusTarget: () => HTMLElement | null) => {
     // Lane rules and "hide unmatched" are lane settings, not card filters: clearing keeps them,
