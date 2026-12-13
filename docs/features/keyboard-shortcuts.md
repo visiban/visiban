@@ -256,7 +256,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 3. A card's actions menu and the custom color popover.
 4. A confirmation, search or an edited off-track threshold field inside Board settings.
 5. A dialog, including its open menus.
-6. Inside an open card: the title, an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
+6. Inside an open card: the title, a description being edited (a changed draft asks first), an unsaved dimension **Next action** (<kbd>Esc</kbd> keeps your text and the card stays open) or the comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
 7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 8. The card, card summary or Analytics drill-down.
 9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.

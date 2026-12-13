@@ -20,6 +20,8 @@ import { userDisplayName } from "../../types";
 import MentionList from "./MentionList";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
+import { InlineConfirm } from "../Page";
+import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomColorPanel from "../Common/CustomColorPanel";
 import { DISMISS_LAYER_ATTR } from "../../utils/dismissLayer";
@@ -435,6 +437,8 @@ export default function RichTextEditor({
   // Captures the committed value at the moment the user clicks to edit,
   // so Cancel can restore it without calling onSave.
   const originalValueRef = useRef(value);
+  const baselineRef = useRef("");
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   // Set by every deliberate exit (Escape, Cancel, Save) so the focus move to the
   // enclosing dialog does not fire the blur-save with stale content (#2182).
   const exitingRef = useRef(false);
@@ -655,6 +659,10 @@ export default function RichTextEditor({
   const enterEdit = useCallback(() => {
     if (readOnly) return;
     originalValueRef.current = value;
+    // The editor's own serialization of the entry content, so markdown it merely
+    // normalizes does not count as an unsaved change (#3096).
+    baselineRef.current = editor?.storage.markdown?.getMarkdown() ?? value;
+    setConfirmingDiscard(false);
     exitingRef.current = false;
     setIsEditing(true);
     setTimeout(() => editor?.commands.focus("end"), 0);
@@ -665,6 +673,7 @@ export default function RichTextEditor({
   // first; the pencil cannot take it because its onFocus re-enters edit mode.
   const exitEdit = useCallback(() => {
     exitingRef.current = true;
+    setConfirmingDiscard(false);
     if (containerRef.current) focusEnclosingDialog(containerRef.current);
     setIsEditing(false);
   }, []);
@@ -680,6 +689,12 @@ export default function RichTextEditor({
     exitEdit();
   }, [editor, exitEdit]);
 
+  // Focus goes back to the editor before the prompt (and its focused button) unmounts.
+  const keepEditing = useCallback(() => {
+    editor?.commands.focus();
+    setConfirmingDiscard(false);
+  }, [editor]);
+
   // Priority 31 — fires after ColorPicker (33) but before CardDetail panel-close (30).
   // First Escape while editing cancels the edit; second Escape then closes the panel.
   // When the mention suggestion popup just consumed an Escape, the flag short-circuits
@@ -687,14 +702,25 @@ export default function RichTextEditor({
   useEscapeStack(() => {
     if (mentionJustClosedRef.current) return; // mention popup was just closed, stop chain
     if (!isEditing) return false; // not editing — pass to lower-priority handlers
+    // A second Escape answers the prompt with its safe choice.
+    if (confirmingDiscard) { keepEditing(); return; }
+    // #3096: Escape never drops a changed draft without asking. The Cancel button
+    // is an explicit discard and does not ask.
+    if ((editor?.storage.markdown?.getMarkdown() ?? "") !== baselineRef.current && editor) {
+      setConfirmingDiscard(true);
+      return;
+    }
     handleCancel();
   }, 31);
+
+  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : null);
 
   // Same as the editor's onBlur save, for a press outside the editor while the custom
   // color panel (which holds focus) is open: onBlur cannot fire then (#2097).
   const blurSave = useCallback(() => {
     if (showActions || exitingRef.current) return;
     onSave(editor?.storage.markdown?.getMarkdown() ?? "");
+    setConfirmingDiscard(false);
     setIsEditing(false);
   }, [editor, onSave, showActions]);
 
@@ -877,7 +903,25 @@ export default function RichTextEditor({
       {/* Save / Cancel — only shown when showActions is true.
           onMouseDown with preventDefault keeps editor focus so we can read the
           final content via getMarkdown() before the blur event fires. */}
-      {showActions && (
+      {confirmingDiscard && (
+        // mousedown preventDefault: a press on the prompt's text must not move focus out of
+        // the editor's container. Without showActions, focus leaving it saves, as elsewhere.
+        <div
+          role="presentation"
+          className="pt-1"
+          onMouseDown={(e) => e.preventDefault()}
+          onBlur={(e) => { if (!containerRef.current?.contains(e.relatedTarget as Node | null)) blurSave(); }}
+        >
+          <InlineConfirm
+            message="Discard unsaved changes?"
+            actionLabel="Discard"
+            onConfirm={handleCancel}
+            onCancel={keepEditing}
+          />
+        </div>
+      )}
+
+      {showActions && !confirmingDiscard && (
         <div className="flex justify-end items-center gap-3 pt-1">
           <button
             type="button"
