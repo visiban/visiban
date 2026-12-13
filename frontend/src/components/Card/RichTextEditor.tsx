@@ -696,7 +696,9 @@ export default function RichTextEditor({
   }, [editor]);
 
   // Priority 31 — fires after ColorPicker (33) but before CardDetail panel-close (30).
-  // First Escape while editing cancels the edit; second Escape then closes the panel.
+  // With an unchanged draft, the first Escape cancels the edit and the second closes
+  // the panel. With a changed draft, Escape alternates between asking to discard and
+  // keeping the draft, and never reaches the panel close (#3096).
   // When the mention suggestion popup just consumed an Escape, the flag short-circuits
   // this handler so only the popup is dismissed (not the edit mode too).
   useEscapeStack(() => {
@@ -870,8 +872,9 @@ export default function RichTextEditor({
       {/* Editor area.
           onKeyDown stopPropagation prevents board-level single-key shortcuts
           (e.g. "f" for filter) from firing while the user is typing here.
-          Escape is intentionally excluded so it reaches useEscapeStack — first
-          press cancels edit mode (priority 31), second press closes the panel (30). */}
+          Escape is intentionally excluded so it reaches useEscapeStack, where the
+          edit-mode handler (priority 31) runs before the panel close (30): it cancels
+          an unchanged draft, or asks before discarding a changed one (#3096). */}
       <EditorContent
         editor={editor}
         onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
