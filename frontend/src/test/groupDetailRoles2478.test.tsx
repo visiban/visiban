@@ -176,17 +176,17 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
   })
 
   describe('page tabs (#3032)', () => {
-    it('an admin gets Overview, History and Settings; ?tab=history opens History', async () => {
+    it('an admin gets Overview, Access, History and Settings; ?tab=history opens History', async () => {
       renderPage(setup({}, admin), '/groups/1?tab=history')
-      const tabs = await screen.findByRole('navigation', { name: 'Group page' })
-      expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['Overview', 'History', 'Settings'])
-      expect(within(tabs).getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'page')
+      const tabs = await screen.findByRole('navigation', { name: 'Group sections' })
+      expect(within(tabs).getAllByRole('link').map((b) => b.textContent)).toEqual(['Overview', 'Access', 'History', 'Settings'])
+      expect(within(tabs).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
       expect(await screen.findByText("Entries can't be edited or deleted. Undoing a move adds its own entry.")).toBeInTheDocument()
       // The group's name sits above the tab strip on History, as on the artboard.
       const title = screen.getByTestId('group-page-title')
       expect(title).toHaveTextContent('Engineering')
       expect(title.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      fireEvent.click(within(tabs).getByRole('button', { name: 'Overview' }))
+      fireEvent.click(within(tabs).getByRole('link', { name: 'Overview' }))
       await h2('Engineering')
       expect(screen.queryByTestId('group-page-title')).not.toBeInTheDocument()
     })
@@ -194,7 +194,7 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     it('a non-admin gets no tabs, and ?tab=history shows the overview', async () => {
       renderPage(setup({}, member), '/groups/1?tab=history')
       await h2('Engineering')
-      expect(screen.queryByRole('navigation', { name: 'Group page' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
       expect(screen.queryByText(/Entries can't be edited/)).not.toBeInTheDocument()
     })
   })

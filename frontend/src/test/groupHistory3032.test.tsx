@@ -8,6 +8,7 @@ const notify = vi.fn();
 vi.mock("../contexts/useToast", () => ({ useToast: () => ({ notify, dismiss: vi.fn() }) }));
 
 import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
+import { MemoryRouter } from "react-router-dom";
 import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { UNDO_MOVE_TOAST_KEY, UNDO_WINDOW_MS, useUndoMoveToast } from "../components/Group/useUndoMoveToast";
 import { secondsLeft, useCountdownSeconds } from "../hooks/useCountdownSeconds";
@@ -172,13 +173,12 @@ describe("GroupHistoryTab", () => {
 });
 
 describe("GroupPageTabs", () => {
-  it("marks the current tab and selects others", () => {
-    const onSelect = vi.fn();
-    render(<GroupPageTabs current="history" onSelect={onSelect} />);
-    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Overview" })).not.toHaveAttribute("aria-current");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(onSelect).toHaveBeenCalledWith("settings");
+  it("links History to ?tab=history and marks it current", () => {
+    render(<MemoryRouter><GroupPageTabs active="history" /></MemoryRouter>);
+    const history = screen.getByRole("link", { name: "History" });
+    expect(history).toHaveAttribute("aria-current", "page");
+    expect(history).toHaveAttribute("href", expect.stringContaining("tab=history"));
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 });
 
