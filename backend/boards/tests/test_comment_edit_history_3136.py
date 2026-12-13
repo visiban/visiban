@@ -150,7 +150,8 @@ class CommentEditTests(_Base):
         stranger = _make_user("c3136_stranger")
         self.client.force_authenticate(stranger)
         resp = self.client.patch(self._url(comment), {"body": "x"}, format="json")
-        self.assertIn(resp.status_code, (403, 404))
+        # 404, never 403: a non-member learns nothing about the board.
+        self.assertEqual(resp.status_code, 404)
         # The author, through a different card on the same board: 404 (IDOR).
         self.client.force_authenticate(self.author)
         other_card = _make_card(self.col, self.lane, title="Card B", position=1)
@@ -255,6 +256,17 @@ class RelationHistoryTests(_Base):
                                 format="json")
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertEqual([s[2] for s in self._sides(ET.RELATION_ADDED)], ["relates_to", "relates_to"])
+
+    def test_collaborator_cannot_relate_and_writes_no_history(self):
+        collab = _make_user("c3136_collab")
+        _make_membership(self.board, collab, "collaborator")
+        rel = CardRelation.objects.create(from_card=self.card, to_card=self.card_b, relation_type="blocks")
+        self.client.force_authenticate(collab)
+        resp = self.client.post(self._rel_url(self.card), {"to_card": self.card_b.id, "direction": "relates_to"},
+                                format="json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.client.delete(self._rel_url(self.card, rel.pk)).status_code, 403)
+        self.assertEqual(self._sides(ET.RELATION_ADDED) + self._sides(ET.RELATION_REMOVED), [])
 
     def test_refused_relation_writes_no_history(self):
         CardRelation.objects.create(from_card=self.card, to_card=self.card_b, relation_type="blocks")

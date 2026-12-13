@@ -2538,6 +2538,13 @@ class CardViewSet(viewsets.ModelViewSet):
             # committed first decides what "the old body" is, so a mention is
             # never notified twice by two racing edits.
             comment = get_object_or_404(CardComment.objects.select_related("author"), pk=comment.pk, card=card)
+            # The author check again on the locked read: an account deleted in
+            # between (author_id now NULL) must not edit as its former self.
+            if comment.author_id is None or comment.author_id != request.user.id:
+                return Response(
+                    {"detail": "You can only edit your own comments."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             old_body = comment.body
             if new_body == old_body:
                 return Response(CardCommentSerializer(comment).data)
@@ -3483,7 +3490,11 @@ class CardViewSet(viewsets.ModelViewSet):
             )
             if len(locked) != len({from_card.pk, to_card.pk}):
                 raise CardNotFound()
-            relation.delete()
+            # A concurrent DELETE of the same relation that committed first
+            # leaves nothing to delete: answer 404 rather than write a second
+            # relation_removed pair and broadcast again.
+            if not CardRelation.objects.filter(pk=relation.pk).delete()[0]:
+                raise CardNotFound()
             _record_relation_history(
                 CardActivity.EventType.RELATION_REMOVED, relation, from_card, to_card, request.user,
             )
