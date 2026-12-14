@@ -60,8 +60,8 @@ export interface BoardChromeMenuProps {
 }
 
 /**
- * #2927 — `● Board ▾`, drawn in tier 2's reserved end slot while the tabs row is collapsed. It holds everything the
- * hidden row held: the tabs, the board-wide actions and a way to bring the row back.
+ * #2927, #3123 — `● Board ▾`, drawn in the tabs' own spot at the start of the toolbar row while the tabs are folded.
+ * It holds the tabs and Show board tabs; the board-wide actions are in the header's Board actions (#3122).
  */
 export default function BoardChromeMenu(props: BoardChromeMenuProps) {
   const { view, showLens, canExport, isAdmin, onView, open, onOpenChange } = props;
