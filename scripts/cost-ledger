@@ -196,6 +196,7 @@ def main(argv, root=ROOT, out=sys.stdout, err=sys.stderr):
 
 
 def self_test():
+    import contextlib
     import io
     fails, ran = [], []
 
@@ -327,6 +328,15 @@ def self_test():
         check("host-id: a stored value that is not 8 hex (a hostname) is replaced", r3[0] == 0
               and re.match(r"^[0-9a-f]{8}$", r3[1].strip()) and "laptop" not in r3[1], repr(r3))
         check("host-id: takes no arguments", call("host-id", "x")[0] == 2)
+        # The sweep branch loads post-mr-cost.py by path; a bad flag proves load and dispatch, posting nothing.
+        try:
+            with contextlib.redirect_stderr(io.StringIO()) as buf:
+                main(["sweep", "--bogus"], root=root)
+            rc = None
+        except SystemExit as e:
+            rc = e.code
+        check("sweep: dispatches to post-mr-cost.py cli_main", rc == 2 and "post-mr-cost.py" in buf.getvalue(),
+              repr((rc, buf.getvalue())))
         # Usage errors.
         for args in ([], ["bogus"], ["status", "--yaml"], ["on", "--global"], ["enabled", "x"]):
             check("usage error: %r" % args, call(*args)[0] == 2)
