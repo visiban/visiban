@@ -2,6 +2,7 @@ from django.urls import path, re_path
 from .views import (
     AuthProvidersView, ChangePasswordView, ChooseUsernameView,
     ConnectedAccountDetailView, ConnectedAccountStartView, ConnectedAccountsView, CurrentUserView,
+    ProviderReauthStartView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
     SiteConfigView, UserSearchView, WSTicketView,
@@ -37,6 +38,11 @@ urlpatterns = [
     re_path(
         r"^auth/me/connected-accounts/(?P<provider>[a-z0-9_-]{1,64})/connect/$",
         ConnectedAccountStartView.as_view(),
+    ),
+    # #2065: re-authenticate with a connected provider, then return to the SPA.
+    re_path(
+        r"^auth/me/connected-accounts/(?P<provider>[a-z0-9_-]{1,64})/reauth/$",
+        ProviderReauthStartView.as_view(),
     ),
     path("auth/tokens/", PersonalAccessTokenListCreateView.as_view()),
     path("auth/tokens/policy/", PersonalAccessTokenPolicyView.as_view()),

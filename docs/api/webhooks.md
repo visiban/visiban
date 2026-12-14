@@ -153,7 +153,7 @@ Resets the failure state and makes the caller the owner. On a webhook that is al
 | Account | Needs | Refusals |
 |---|---|---|
 | Has a password | `"current_password"` in the body | `400 password_required`, `400 password_incorrect`; wrong passwords count against the same failed-attempt lockout as sign-in (`429`) |
-| Signs in only through an identity provider | A sign-in with that provider in this session within allauth's reauthentication window | `403 recent_login_required`: sign in again with the provider, then retry |
+| Signs in only through an identity provider | A sign-in with that provider in this session within allauth's reauthentication window | `403 recent_login_required`: run a [provider re-authentication](authentication.md#connected-accounts-reauth) (or sign in again with the provider), then retry the request |
 
 The password is never echoed back or logged.
 

@@ -975,6 +975,34 @@ The recent-authentication rule above still applies at the callback. An account w
 | `404 Not Found` | No such provider, or it isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
 | `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched): `{"detail": "Couldn't start connecting that account. Please try again."}` |
 
+<a id="connected-accounts-reauth"></a>
+
+### `POST /api/v1/auth/me/connected-accounts/{provider}/reauth/`
+
+Re-authenticate with a provider the caller's account is already connected to, then come back to a page in the web app. Added in 1.3 (#2065). It is for actions that need a recent provider sign-in from an account without a password, such as [taking over a webhook](webhooks.md). The backend starts an allauth round trip and returns the provider's authorization URL; send the browser there with a top-level `GET`. When the provider account that comes back is the one connected to the signed-in user, the authentication is recorded in this session. Nobody is signed out or in, no account is created and nothing is connected. The recorded authentication counts for the same window as a sign-in (`ACCOUNT_REAUTHENTICATION_TIMEOUT`, 300 seconds by default), and the action that needs it checks it again when you call it.
+
+**Permission:** Requires authentication. **Interactive session only**, like the connect start above.
+
+**Path parameter:** `provider`: a provider that is configured on the instance and connected to the caller's account.
+
+**Request body**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `return_to` | string | yes | A path on the web app to come back to, such as `/boards/5?settings=webhooks`. It must start with exactly one `/`, contain no backslash, space or control character, and be at most 512 characters. Full URLs are refused. The browser returns to `FRONTEND_URL` followed by this path. |
+
+**Response** `200 OK`: `{ "authorization_url": "https://..." }`
+
+If a different provider account comes back, nothing is recorded and the browser returns to `return_to` with `reauth_error=identity_mismatch` appended to the query string.
+
+| Status | Reason |
+|---|---|
+| `400 Bad Request` | `{"return_to": ["Enter a path on this site, starting with a single slash."]}` |
+| `401 Unauthorized` | Request is not authenticated |
+| `403 Forbidden` | Authenticated with a token, a failed CSRF or origin check, or a forced change is pending |
+| `404 Not Found` | The provider isn't configured, or isn't connected to this account: `{"detail": "That sign-in provider isn't connected to your account."}` |
+| `502 Bad Gateway` | The authorization URL couldn't be built: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
+
 ### `DELETE /api/v1/auth/me/connected-accounts/{provider}/`
 
 Disconnect a provider from the caller's account. Added in 1.2 (#1314).

@@ -90,7 +90,7 @@ Creating a webhook, changing its address, turning it back on and rotating its se
 
 ### Who owns a webhook
 
-A webhook keeps delivering only while the person who last set it up (created it, changed its address, rotated its secret, or turned it back on) is still an active admin of the board. If that person loses admin access, by demotion, removal from the board or a group, deactivation, account deletion or a forced password change, the webhook is turned off at its next run. Another board admin can **take it over**: that turns it back on with them as the owner, and asks for their current password first (or, for an account that signs in through SSO, a fresh SSO sign-in).
+A webhook keeps delivering only while the person who last set it up (created it, changed its address, rotated its secret, or turned it back on) is still an active admin of the board. If that person loses admin access, by demotion, removal from the board or a group, deactivation, account deletion or a forced password change, the webhook is turned off at its next run. Another board admin can **take it over**: that turns it back on with them as the owner, and asks for their current password first (or, for an account that signs in through SSO, a fresh SSO sign-in). If your SSO sign-in is more than a few minutes old, the confirm offers **Continue with** your provider: it takes you through the provider and brings you back to the same webhook, where you confirm the take-over (1.3, #2065).
 
 ### Notices
 
