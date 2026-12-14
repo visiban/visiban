@@ -6,7 +6,9 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 // scroller until the next lane's band pushes it off (position: sticky inside the lane's section; no scroll
 // listener). Mirrors the grid's band (#2926 / #2950).
 const BOARD = { ...BOARD_FULL, cards_can_have_children: true, cards: [CARD] }
-const ROWS_PER_LANE = 10
+// Every lane the spec scrolls to must be taller than the Children view, or the last lane cannot reach the top of the
+// scroller and its band never sticks. 12 rows keeps lane B taller than the view with the one-row toolbar (#3123).
+const ROWS_PER_LANE = 12
 
 const child = (id: number, laneId: number) => ({
   id, title: `Child ${id}`, column_id: 100, swimlane_id: laneId, position: id, state: 'todo', assignee: null,
