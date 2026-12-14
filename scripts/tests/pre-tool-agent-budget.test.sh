@@ -165,24 +165,25 @@ export WAVE_AGENT_TOOL_CAP=15
 for i in $(seq 1 20); do run "$(event wave-harness-worker p1)" > "$TMP/par.$i" & done
 wait
 unset WAVE_AGENT_TOOL_CAP
-# A call can fail closed on a slow runner (the hook's git timeout, or a busy lock): it is denied
-# and NOT counted (#3163). So every call that did not fail closed must be in the count.
+# A call can time out on a slow runner (the hook's git timeout, or a busy lock): it fails closed,
+# is denied and NOT counted (#3163). So every call that did not time out must be in the count.
+# Only those two reasons are tolerated: any other fail-closed reason can be the race under test.
 nfail=0; nbudget=0; nother=0
 for i in $(seq 1 20); do
   out="$(cat "$TMP/par.$i")"
   if [[ -z "$out" ]]; then continue; fi
   if denied "$out" && grep -q 'passed its lifetime budget' <<<"$out"; then nbudget=$((nbudget + 1))
-  elif denied "$out" && grep -q '(fail closed)' <<<"$out"; then
+  elif denied "$out" && grep -qE '(no git common dir|count lock stayed busy).*\(fail closed\)' <<<"$out"; then
     nfail=$((nfail + 1))
-    echo "NOTE: parallel call $i failed closed: $(sed -n 's/.*"permissionDecisionReason": "\([^"]*\)".*/\1/p' <<<"$out")"
+    echo "NOTE: parallel call $i timed out and failed closed: $(sed -n 's/.*"permissionDecisionReason": "\([^"]*\)".*/\1/p' <<<"$out")"
   else
     nother=$((nother + 1))
     echo "parallel call $i: unexpected output: $out" >&2
   fi
 done
 n="$(count_of p1)"; [[ "$n" =~ ^[0-9]+$ ]] || n=0
-got="(count $n, fail-closed $nfail, budget-denied $nbudget)"
-check "20 parallel calls: each is allowed, budget-denied or failed closed" "$(ok test "$nother" -eq 0)"
+got="(count $n, timed-out $nfail, budget-denied $nbudget)"
+check "20 parallel calls: each is allowed, budget-denied or timed out" "$(ok test "$nother" -eq 0)"
 check "20 parallel calls: no counted call is lost $got" "$(ok test "$n" -eq $((20 - nfail)))"
 check "20 parallel calls, limit 15: every count past 15 is denied $got" "$(ok test "$nbudget" -eq $((n - 15)))"
 check "marker written once under concurrency" "$(ok python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["count"]==16' "$STORE/p1.stopped")"
