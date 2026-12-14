@@ -30,13 +30,24 @@ expect() { # <desc> <want-rc> [substring...]
 
 new_repo
 check
-expect "missing hooks -> rc 1, both named" 1 "pre-push hook is MISSING" "pre-commit hook is MISSING"
+expect "missing hooks -> rc 1, all named" 1 "pre-push hook is MISSING" "pre-commit hook is MISSING" "prepare-commit-msg hook is MISSING"
 if compgen -G "$TMP/r/.git/hooks/pre-*" | grep >/dev/null -v sample; then echo "  FAIL: --check wrote a hook"; fail=$((fail + 1)); else echo "  ok: --check wrote no hook"; fi
 
 new_repo
 (cd "$TMP/r" && bash "$SCRIPT" >/dev/null 2>&1)
 check
-expect "installed hooks -> rc 0" 0 "pre-push hook is managed" "pre-commit hook is managed"
+expect "installed hooks -> rc 0" 0 "pre-push hook is managed" "pre-commit hook is managed" "prepare-commit-msg hook is managed"
+
+# #3152: a clone whose pre-push and pre-commit are installed but not prepare-commit-msg
+# (installed before the hook existed) is reported, by name.
+new_repo
+(cd "$TMP/r" && bash "$SCRIPT" >/dev/null 2>&1)
+rm "$TMP/r/.git/hooks/prepare-commit-msg"
+check
+expect "missing prepare-commit-msg only -> rc 1, named" 1 "prepare-commit-msg hook is MISSING" "pre-push hook is managed" "pre-commit hook is managed"
+(cd "$TMP/r" && bash "$SCRIPT" >/dev/null 2>&1)
+check
+expect "re-running the installer adds prepare-commit-msg -> rc 0" 0 "prepare-commit-msg hook is managed"
 
 new_repo
 printf '#!/bin/sh\n# Pre-push hook\necho "Running frontend lint..."\n' > "$TMP/r/.git/hooks/pre-push"

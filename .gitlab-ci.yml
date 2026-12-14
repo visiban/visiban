@@ -633,6 +633,9 @@ lint-selftests-alpine:
         - scripts/cost-table.py
         - scripts/post-mr-cost.py
         - .claude/hooks/post-mr-cost.sh
+        - scripts/lib/cost_host.py
+        - scripts/cost-record-gaps.py
+        - .claude/hooks/cost-sweep.sh
         - scripts/tests/cost-ledger-golden/**/*
         - .claude/settings.json
         - scripts/lib/transcript_usage.py
@@ -3772,6 +3775,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-safety.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/post-edit-checks.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/setup-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/prepare-commit-msg.test.sh  # #3152: Claude-Session/Claude-Host trailers
     # pre-tool-agent-budget.sh is a Claude Code PreToolUse hook, not a CI gate (macrodream/blueprint#352, #2564).
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-agent-budget.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/resolve-docs-version.test.sh

@@ -13,6 +13,10 @@
 #     staged secret before it enters a commit. No-ops with a warning if
 #     gitleaks isn't installed locally — the merge-blocking gitleaks-scan CI
 #     job is the hard gate; this is the earliest-possible local catch.
+#   - a prepare-commit-msg hook that runs scripts/prepare-commit-msg.sh, adding
+#     the Claude-Session and opaque Claude-Host trailers inside a Claude Code
+#     session (#3152), so `post-mr-cost.py --sweep` can tie an MR to the session
+#     whose transcript holds its cost. Never fails a commit.
 #
 # Hooks live in the git COMMON dir (`git rev-parse --git-common-dir`), which every
 # worktree of this repo shares — so this only needs to run once per clone, not once
@@ -84,6 +88,24 @@ else
   # never block on that.
   exit 0
 fi
+HOOK
+  chmod +x "$hook_path"
+}
+
+install_preparecommitmsg_hook() {
+  local hook_path="$HOOKS_DIR/prepare-commit-msg"
+  mkdir -p "$HOOKS_DIR"
+  cat > "$hook_path" <<HOOK
+#!/usr/bin/env bash
+$MARKER
+# Installed by scripts/setup-hooks.sh. Runs scripts/prepare-commit-msg.sh (#3152),
+# which adds the Claude-Session / Claude-Host trailers in a Claude Code session.
+# Never fails a commit. Safe to delete; re-run scripts/setup-hooks.sh to reinstall.
+here="\$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [[ -n "\$here" && -x "\$here/scripts/prepare-commit-msg.sh" ]]; then
+  "\$here/scripts/prepare-commit-msg.sh" "\$@" || true
+fi
+exit 0
 HOOK
   chmod +x "$hook_path"
 }
@@ -161,6 +183,10 @@ if [[ "${1:-}" == "--check" ]]; then
   check_hook pre-commit \
     '"$(git rev-parse --show-toplevel)/scripts/gitleaks-precommit.sh"' \
     gitleaks-precommit.sh || check_status=1
+  # shellcheck disable=SC2016
+  check_hook prepare-commit-msg \
+    '"$(git rev-parse --show-toplevel)/scripts/prepare-commit-msg.sh" "$@" || true' \
+    prepare-commit-msg.sh || check_status=1
   exit "$check_status"
 fi
 
@@ -170,6 +196,10 @@ setup_hook pre-push install_prepush_hook \
   || status=1
 setup_hook pre-commit install_precommit_hook \
   '"$(git rev-parse --show-toplevel)/scripts/gitleaks-precommit.sh"' \
+  || status=1
+# shellcheck disable=SC2016
+setup_hook prepare-commit-msg install_preparecommitmsg_hook \
+  '"$(git rev-parse --show-toplevel)/scripts/prepare-commit-msg.sh" "$@" || true' \
   || status=1
 
 if [[ "$status" -eq 0 ]]; then

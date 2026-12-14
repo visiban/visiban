@@ -21,6 +21,11 @@ Usage:
   scripts/cost-ledger on|off            edit the committed project file (lands through a chore MR)
   scripts/cost-ledger on|off --local    off: git config --local visiban.costLedger false;
                                         on: unset that key (never writes true)
+  scripts/cost-ledger host-id           this machine's opaque id (8 hex, made once with `secrets`, never
+                                        from the hostname; #3152, ported from macrodream/blueprint#500)
+  scripts/cost-ledger sweep [--since 14d] [--dry-run]
+                                        post the missing record 1 of this project's MRs whose creating
+                                        session's transcript is on this machine (post-mr-cost.py --sweep)
   scripts/cost-ledger --self-test
 
 Exit: 0 ok (enabled: on) - 1 off (enabled only) - 2 unreadable setting or usage error
@@ -143,6 +148,18 @@ def main(argv, root=ROOT, out=sys.stdout, err=sys.stderr):
     if argv[:1] == ["--self-test"]:
         return self_test()
     cmd, rest = (argv[0], argv[1:]) if argv else (None, [])
+    if cmd == "host-id" and not rest:
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+        import cost_host
+        hid = cost_host.host_id()
+        if not hid:
+            print("cost-ledger: cannot write %s" % cost_host.host_path(), file=err)
+            return 2
+        print(hid, file=out)
+        return 0
+    if cmd == "sweep":
+        # The manual form of the reconciler the SessionStart/SessionEnd hooks start detached.
+        return subprocess.call([sys.executable, os.path.join(ROOT, "scripts", "post-mr-cost.py"), "--sweep"] + rest)
     if cmd == "enabled" and not rest:
         st = evaluate(root)
         return 0 if st["effective"] == "on" else (1 if st["readable"] else 2)
@@ -183,7 +200,7 @@ def self_test():
             fails.append("%s %s" % (name, detail))
 
     tmp = tempfile.mkdtemp(prefix="cost-ledger-")
-    saved = {k: os.environ.get(k) for k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_DIR", "GIT_WORK_TREE")}
+    saved = {k: os.environ.get(k) for k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_DIR", "GIT_WORK_TREE", "CLAUDE_CONFIG_DIR")}
     try:
         gfile = os.path.join(tmp, "gitconfig-global")
         open(gfile, "w").close()
@@ -292,6 +309,19 @@ def self_test():
             f.write(original)
         check("no git repository: local unset, effective on", evaluate(bare)["effective"] == "on"
               and evaluate(bare)["readable"], repr(evaluate(bare)))
+        # #3152 (macrodream/blueprint#500): host-id is made once, 8 hex, 0600, and printed the same every time.
+        os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "cfg-host")
+        r1, r2 = call("host-id"), call("host-id")
+        hpath = os.path.join(tmp, "cfg-host", "mr-cost-host-id")
+        check("host-id: 8 hex, stable, stored 0600",
+              r1[0] == 0 and re.match(r"^[0-9a-f]{8}$", r1[1].strip()) and r1[1] == r2[1]
+              and stat.S_IMODE(os.stat(hpath).st_mode) == 0o600, repr((r1, r2)))
+        with open(hpath, "w") as f:
+            f.write("my-laptop.local\n")
+        r3 = call("host-id")
+        check("host-id: a stored value that is not 8 hex (a hostname) is replaced", r3[0] == 0
+              and re.match(r"^[0-9a-f]{8}$", r3[1].strip()) and "laptop" not in r3[1], repr(r3))
+        check("host-id: takes no arguments", call("host-id", "x")[0] == 2)
         # Usage errors.
         for args in ([], ["bogus"], ["status", "--yaml"], ["on", "--global"], ["enabled", "x"]):
             check("usage error: %r" % args, call(*args)[0] == 2)
