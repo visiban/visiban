@@ -39,7 +39,8 @@ interface Props {
   filtered?: boolean;
   /** Every request has answered once: a missing response is then a failure, not a load. */
   settled: boolean;
-  onOpenColumn: (uid: string) => void;
+  /** #3132: a heatmap cell passes its row's swimlane; the flow row and the bottleneck panel do not. */
+  onOpenColumn: (uid: string, lane?: { id: number; name: string }) => void;
   /** The isolated group's index under a breakdown (#2268). */
   isolated?: number | null;
   /** What the breakdown colors by, for the section's sentence. */
@@ -65,7 +66,7 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "onEditThresholds" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string) => (() => void) | null }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport, onEditThresholds, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "onEditThresholds" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string, lane: { id: number; name: string }) => (() => void) | null }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
@@ -104,10 +105,11 @@ function FlowSection({
   // #3105: the heatmap names the window its rows were fetched for, like its days.
   const range = analyticsRange ?? filters;
   // #3103: a heatmap cell opens its column's drawer, matched by name (the heatmap's key); a done
-  // column, or one the Overview has not loaded, has no drawer and stays plain text.
-  const openCell = (col: string) => {
+  // column, or one the Overview has not loaded, has no drawer and stays plain text. #3132: scoped
+  // to the cell's swimlane, so the drawer lists the cards the cell's figure averages.
+  const openCell = (col: string, lane: { id: number; name: string }) => {
     const uid = wipAge?.columns.find((c) => c.column_name === col)?.column_uid;
-    return uid ? () => onOpenColumn(uid) : null;
+    return uid ? () => onOpenColumn(uid, lane) : null;
   };
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0

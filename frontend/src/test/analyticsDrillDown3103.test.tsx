@@ -24,13 +24,14 @@ describe('heatmap cells open their cards (#3103)', () => {
   it('opens the column drawer from a cell, by keyboard too, and leaves a column with no drawer as text', async () => {
     const user = userEvent.setup()
     const open = vi.fn()
-    render(<DwellTable data={data} mode="age" days={30} onOpenCell={(col) => (col === 'Doing' ? () => open(col) : null)} />)
+    render(<DwellTable data={data} mode="age" days={30} onOpenCell={(col, lane) => (col === 'Doing' ? () => open(col, lane) : null)} />)
     const cell = screen.getByRole('button', { name: /open the cards in Doing/ })
     // The cell's own text still names it first: value, then where it goes.
-    expect(screen.getByText(/every card in its column/)).toBeInTheDocument()
-    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d OK\s*, open the cards in Doing$/))
+    // #3132: the drawer is the cell's swimlane and column, and the hint and the name say so.
+    expect(screen.getByText(/the cards behind it, in that swimlane and column/)).toBeInTheDocument()
+    expect(cell).toHaveAccessibleName(expect.stringMatching(/^2d OK\s*, open the cards in Doing in Lane 1$/))
     await user.click(cell)
-    expect(open).toHaveBeenCalledWith('Doing')
+    expect(open).toHaveBeenCalledWith('Doing', { id: 1, name: 'Lane 1' })
     cell.focus()
     await user.keyboard('{Enter}')
     expect(open).toHaveBeenCalledTimes(2)

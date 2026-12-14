@@ -506,6 +506,28 @@ describe('the column drawer (#2262)', () => {
     expect(within(oldest).getByText('Unassigned')).toBeInTheDocument()
   })
 
+  it('scopes a heatmap cell drawer to its swimlane, without the column-wide figures (#3132)', () => {
+    const lane = buildColumnSelection('review', { cumulative, dwell, wipAge, columns, lane: { id: 11, name: 'Lane 1' } })
+    const laneOf = new Map(cards.map((c) => [c.uid, c.swimlane.id]))
+    expect(lane).toMatchObject({ lane: { id: 11, name: 'Lane 1' }, limit: null, medianTime: null, count: 4, pastP85: 4, notSampled: 0 })
+    expect(lane.cards.every((c) => laneOf.get(c.uid) === 11)).toBe(true)
+    expect(lane.cards.map((c) => c.days)).toEqual([...lane.cards.map((c) => c.days)].sort((x, y) => y - x))
+    expect(lane.split).toBeUndefined()
+    expect(lane.laneSampled).toBeUndefined()
+    // A downsampled column may leave some of the lane's cards out: the drawer says so.
+    const capped = { ...wipAge, columns: wipAge.columns.map((c) => (c.column_uid === 'review' ? { ...c, sample_count: 50 } : c)) }
+    expect(buildColumnSelection('review', { cumulative, dwell, wipAge: capped, columns, lane: { id: 11, name: 'Lane 1' } }).laneSampled).toBe(true)
+    const { unmount } = render(<FlowDrillDrawer boardId={1} selection={{ ...lane, laneSampled: true }} cards={new Map(cards.map((c) => [c.uid, c]))} onChange={() => {}} onClose={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Review · Lane 1' })).toBeInTheDocument()
+    expect(screen.getByText('4 cards in Lane 1 in this column now')).toBeInTheDocument()
+    expect(screen.getByText('In this swimlane')).toBeInTheDocument()
+    expect(screen.getByText('A large column shows a sample, so this swimlane may have more cards than listed.')).toBeInTheDocument()
+    expect(screen.queryByText(/not listed: no age yet/)).toBeNull()
+    unmount()
+    render(<FlowDrillDrawer boardId={1} selection={{ ...lane, count: 0, cards: [] }} cards={new Map()} onChange={() => {}} onClose={() => {}} />)
+    expect(screen.getByText('No cards with an age in this swimlane and column now.')).toBeInTheDocument()
+  })
+
   it('says how many cards in the column have no age and are not listed (#2287)', () => {
     render(<FlowDrillDrawer boardId={1} selection={selection} cards={new Map(cards.map((c) => [c.uid, c]))} onChange={() => {}} onClose={() => {}} />)
     expect(screen.getByText('2 cards not listed: no age yet (not started, or missing history).')).toBeInTheDocument()
@@ -536,7 +558,8 @@ describe('heatmap cells map a column to its drawer (#3103)', () => {
     render(<Harness onOpenColumn={onOpenColumn} data={withDone} />)
     await user.click(screen.getByRole('button', { name: 'table' }))
     await user.click(screen.getByRole('button', { name: /open the cards in Review/ }))
-    expect(onOpenColumn).toHaveBeenCalledWith('review')
+    // #3132: scoped to the cell's swimlane.
+    expect(onOpenColumn).toHaveBeenCalledWith('review', { id: lane.id, name: lane.name })
     expect(screen.queryByRole('button', { name: /open the cards in Done/ })).not.toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Dwell time heatmap' })).toHaveTextContent('3d')
   })

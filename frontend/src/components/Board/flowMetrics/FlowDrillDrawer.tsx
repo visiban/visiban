@@ -87,6 +87,13 @@ export type DrillSelection =
       expanded?: string;
       /** A linked card (`a_card`) that is not among this column's listed cards (#2765). */
       linkMissing?: boolean;
+      /**
+       * #3132: a heatmap cell's swimlane. `cards` and `count` are that swimlane's cards with an age in
+       * the column; `limit` and `medianTime` are null (they are the whole column's). Not linkable.
+       */
+      lane?: { id: number; name: string };
+      /** #3132: the column is downsampled (#2429), so this swimlane may have more cards than listed. */
+      laneSampled?: boolean;
     };
 
 /** A card in a column drawer: its days in progress, blocked state and time by column. */
@@ -396,7 +403,7 @@ function ColumnBody({
   const longest = oldest ? Math.max(0, ...oldest.dwell.map((d) => d.days)) : 0;
   const oldestSplit = oldest?.dwell.find((entry) => entry.uid === selection.uid)?.split;
   const figures: [string, string][] = [
-    ["In column", selection.limit !== null ? `${selection.count} of ${selection.limit}` : String(selection.count)],
+    [selection.lane ? "In this swimlane" : "In column", selection.limit !== null ? `${selection.count} of ${selection.limit}` : String(selection.count)],
     ["Median time", selection.medianTime !== null ? formatDays(selection.medianTime) : "—"],
     ["Past 85th percentile", selection.pastP85 !== null ? String(selection.pastP85) : "—"],
   ];
@@ -456,7 +463,8 @@ function ColumnBody({
           )}
         </section>
       )}
-      {selection.count === 0 && <p className="text-xs text-fg-tertiary">No cards in this column now.</p>}
+      {selection.count === 0 && <p className="text-xs text-fg-tertiary">{selection.lane ? "No cards with an age in this swimlane and column now." : "No cards in this column now."}</p>}
+      {selection.laneSampled && <p className="text-xs text-fg-tertiary">A large column shows a sample, so this swimlane may have more cards than listed.</p>}
       {/* One notice for every reason (#2765): the link names a card this list cannot show, and never says which. */}
       {/* Always mounted, only its text conditional, so the notice is announced (#2251). */}
       <p className="text-xs text-fg-tertiary empty:hidden" role="status">
@@ -725,7 +733,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
 
   const card = selection.kind === "card" ? cards.get(selection.uid) : undefined;
   const title = selection.kind === "cards" ? selection.title
-    : selection.kind === "column" ? selection.name
+    : selection.kind === "column" ? (selection.lane ? `${selection.name} · ${selection.lane.name}` : selection.name)
       : (card?.title ?? selection.uid);
   const back = selection.kind === "card" ? selection.back : undefined;
 
@@ -755,7 +763,9 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
             <h2 className="text-sm font-medium text-fg break-words" title={title}>{title}</h2>
             {selection.kind === "column" && (
               <p className="text-xs text-fg-tertiary">
-                {pluralize(selection.count, "card")} in this column now{selection.limit !== null ? `, limit ${selection.limit}` : ""}
+                {selection.lane
+                  ? `${pluralize(selection.count, "card")} in ${selection.lane.name} in this column now`
+                  : `${pluralize(selection.count, "card")} in this column now${selection.limit !== null ? `, limit ${selection.limit}` : ""}`}
               </p>
             )}
           </div>

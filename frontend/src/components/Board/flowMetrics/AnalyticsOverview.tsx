@@ -282,8 +282,9 @@ export default function AnalyticsOverview({
     () => onGoToBoard?.({ swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null }),
     [onGoToBoard, shownFilters.swimlaneId, shownFilters.labelId, shownFilters.parentId],
   );
+  // #3132: a heatmap cell passes its row's swimlane, so the drawer lists the cards its figure averages.
   const openColumn = useCallback(
-    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate }, filtered)),
+    (uid: string, lane?: { id: number; name: string }) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays, fromDate: shownFilters.fromDate, toDate: shownFilters.toDate, lane }, filtered)),
     [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays, shownFilters.fromDate, shownFilters.toDate],
   );
   // The column drill and the URL (#2765): the URL is the one source of truth, and these two
@@ -291,8 +292,10 @@ export default function AnalyticsOverview({
   // undoes the other's change while the second one catches up. `seenUrl` is the URL drill this
   // drawer last matched; it starts empty, so a drill the URL already names on mount is opened.
   const urlKey = drillLink ? `${drillLink.column}|${drillLink.card ?? ""}` : "";
-  const drillColumn = drill?.kind === "column" ? drill.uid : null;
-  const drillCard = drill?.kind === "column" ? drill.expanded ?? null : null;
+  // A swimlane-scoped drill (#3132) is not linkable: the link names a column only, so it stays out of the URL.
+  const linkable = drill?.kind === "column" && !drill.lane;
+  const drillColumn = linkable ? drill.uid : null;
+  const drillCard = linkable ? drill.expanded ?? null : null;
   const drillKey = drillColumn === null ? "" : `${drillColumn}|${drillCard ?? ""}`;
   const seenUrl = useRef("");
   const seenDrill = useRef(drillKey);
@@ -605,7 +608,7 @@ export default function AnalyticsOverview({
           onOpenCard={onOpenCard}
           timeZone={zone}
           columns={columns}
-          onCopyLink={onCopyDrillLink}
+          onCopyLink={drill.kind === "column" && drill.lane ? undefined : onCopyDrillLink}
         />
       )}
     </div>
