@@ -177,7 +177,8 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             resets to page 1. One group at the right, in visual order, so Tab follows what is seen. */}
         {total > 1 && (
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-            {/* SingleSelectDropdown's className styles the trigger, so the wrapper carries the flex sizing. */}
+            {/* SingleSelectDropdown's className styles the trigger, so the wrapper carries the flex sizing. The menu
+                stays in flow: a portaled one closes on the page scroll that opening it low on this page can cause. */}
             <div className="max-sm:flex-1 min-w-0">
               <SingleSelectDropdown<AttentionSort>
                 label={SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Default order"}
@@ -189,7 +190,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
                 // A re-pick of the chosen option sends null: keep the choice rather than reset it.
                 onChange={(v) => { if (v) { setSort(v); setPage(1); } }}
                 optionRole="menuitemradio"
-                portalMenu
               />
             </div>
             <div className="max-sm:flex-1 min-w-0">
@@ -202,7 +202,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
                 selected={group}
                 onChange={(v) => { if (v) { setGroup(v); setPage(1); } }}
                 optionRole="menuitemradio"
-                portalMenu
               />
             </div>
             {expandButton}
