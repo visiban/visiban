@@ -268,8 +268,10 @@ def _card_dimension_qs(p):
 
     Joined by ``p["join"]`` with each other and with the dimension fields' filters. The rules are the
     board's own (``utils/filterCards.ts``): overdue is the shared #2313 rule (instance date, open cards,
-    planned children excluded); "today", "this week" and the Custom range read the plain due date
-    against the instance's date; blocked is ``card_signals.blocked_q`` (manual or an active blocker).
+    planned children excluded). The ``today`` and ``this_week`` presets read the plain due date against
+    the instance's date; the web app does not send them, because the board reads those two against the
+    viewer's date, and sends ``due_from`` / ``due_to`` built from it instead. The Custom range compares
+    plain dates, no time zone involved; blocked is ``card_signals.blocked_q`` (manual or an active blocker).
     """
     qs = []
     if p["assignee"] is not None:

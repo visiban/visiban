@@ -97,6 +97,29 @@ export function matrixLockedDimensionIds(
 }
 
 /**
+ * The due-date params for the matrix. "Today" and "this week" are read against the board's `todayStr` (the user's
+ * time zone), so they go out as an explicit `dueFrom` / `dueTo` range, narrowed by a Custom range if both are stored,
+ * and Cards and Matrix return the same cards. "Overdue" stays a preset: both views use the instance's date for it
+ * (#2313). The bounds are inclusive, so "this week" (today and the next 6 days) ends at today + 6.
+ */
+export function matrixDueParams(
+  dueDate: FilterState["dueDate"] | undefined,
+  dueRange: FilterState["dueRange"],
+  todayStr: string,
+): { due: FilterState["dueDate"]; dueFrom?: string; dueTo?: string } {
+  let due = dueDate ?? null;
+  let from = dueRange?.from;
+  let to = dueRange?.to;
+  if (due === "today" || due === "this_week") {
+    const end = new Date(Date.parse(`${todayStr}T00:00:00Z`) + (due === "today" ? 0 : 6) * 86_400_000).toISOString().slice(0, 10);
+    from = from !== undefined && from > todayStr ? from : todayStr;
+    to = to !== undefined && to < end ? to : end;
+    due = null;
+  }
+  return { due, ...(from ? { dueFrom: from } : {}), ...(to ? { dueTo: to } : {}) };
+}
+
+/**
  * Active Filter-panel filters the matrix does not apply, each with its reason, named in the matrix's one-line note
  * (#1924, #2746). Since #3075 the endpoint applies due date, blocked only, planned, match any, the labels' All / Any
  * and the lane filter (as the lanes it keeps); what is left needs data or rules only the browser has.

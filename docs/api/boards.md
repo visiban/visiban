@@ -3961,7 +3961,7 @@ an empty or malformed value is a `400`, never "no filter".
 | `label_match` | `any` (default) or `all`. *Added in 1.3* (#3048, #3075). `all` keeps a card that carries every label in `label`, the Filter panel's default. |
 | `assignee` | Comma list of user ids; `none` matches unassigned cards. |
 | `priority` | Comma list of `low`, `medium`, `high`, `urgent`. |
-| `due` | *Added in 1.3* (#3075). `overdue` (due before today in the instance time zone, on an open card in a column that is not Done, planned children excluded: the shared overdue rule), `today`, `this_week` (today and the next 6 days, instance time zone) or `none` (no due date). |
+| `due` | *Added in 1.3* (#3075). `overdue` (due before today in the instance time zone, on an open card in a column that is not Done, planned children excluded: the shared overdue rule), `today`, `this_week` (today and the next 6 days, instance time zone) or `none` (no due date). A client that wants "today" in the viewer's time zone sends `due_from` / `due_to` instead, as the web app does. |
 | `due_from`, `due_to` | *Added in 1.3* (#3075). Inclusive `YYYY-MM-DD` bounds on the due date, either optional (the Filter panel's Custom range). With `due`, both apply. |
 | `blocked` | `true` or `false` (default); `1` and `0` are accepted too. *Added in 1.3* (#3075). `true` keeps blocked cards: a manual block, or a `blocks` relation from a card still on the board. |
 | `planned` | `hide` or `only`. *Added in 1.3* (#3075). Hides planned children, or keeps only them. |

@@ -5595,6 +5595,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             board={board}
             isAdmin={isAdmin}
             filters={matrixFilters}
+            todayStr={todayStr}
             ignoredFilters={matrixIgnoredFilters}
             refreshKey={matrixTick}
             onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}

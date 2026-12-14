@@ -485,15 +485,17 @@ class DimensionMatrixFilterParity3075Tests(_Base):
         later = self.card("In 3 days")
         far = self.card("In 30 days")
         nodue = self.card("No due")
-        for c, d in ((past, -2), (past_done, -2), (due_today, 0), (later, 3), (far, 30)):
+        last_day = self.card("In 6 days")
+        next_week = self.card("In 7 days")
+        for c, d in ((past, -2), (past_done, -2), (due_today, 0), (later, 3), (far, 30), (last_day, 6), (next_week, 7)):
             c.due_date = today + timedelta(days=d)
             c.save(update_fields=["due_date"])
         self.assertEqual(self.ids(self.get(due="overdue")), [past.pk])
         self.assertEqual(self.ids(self.get(due="today")), [due_today.pk])
-        self.assertEqual(self.ids(self.get(due="this_week")), [due_today.pk, later.pk])
+        self.assertEqual(self.ids(self.get(due="this_week")), [due_today.pk, later.pk, last_day.pk])
         self.assertEqual(self.ids(self.get(due="none")), [nodue.pk])
         r = self.get(due_from=(today + timedelta(days=1)).isoformat(), due_to=(today + timedelta(days=30)).isoformat())
-        self.assertEqual(self.ids(r), [later.pk, far.pk])
+        self.assertEqual(self.ids(r), [later.pk, far.pk, last_day.pk, next_week.pk])
         self.assertEqual(self.ids(self.get(due_to=today.isoformat())), [past.pk, due_today.pk, past_done.pk])
 
     def test_blocked_manual_and_by_relation(self):

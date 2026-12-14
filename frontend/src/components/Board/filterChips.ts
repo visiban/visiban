@@ -91,7 +91,12 @@ export function buildFilterChips(
         key: `label:${labelId}`,
         label: label.name,
         colorDot: label.color,
-        onDismiss: () => onChange({ ...filters, labelIds: filters.labelIds.filter((id) => id !== labelId) }),
+        onDismiss: () => {
+          const { labelJoin, ...rest } = filters;
+          const labelIds = filters.labelIds.filter((id) => id !== labelId);
+          // Removing the last label removes its All / Any choice too, so it never lingers hidden (#3048).
+          onChange({ ...rest, labelIds, ...(labelJoin && labelIds.length > 0 ? { labelJoin } : {}) });
+        },
       });
     }
   }

@@ -438,5 +438,7 @@ export function normalizeFiltersForSave(filters: FilterState): FilterState {
     customFields[Number(id)] = cf.op !== undefined && !isCustomFieldFilterValueActive(cf) ? legacyEmpty(cf) : cf;
   }
   const { cardJoin, labelJoin, ...rest } = filters;
-  return { ...rest, ...(cardJoin === "or" ? { cardJoin } : {}), ...(labelJoin === "or" ? { labelJoin } : {}), customFields };
+  // A label join with no label picked has no row or chip to show it, so it is never stored (#3048).
+  const keepLabelJoin = labelJoin === "or" && (rest.labelIds?.length ?? 0) > 0;
+  return { ...rest, ...(cardJoin === "or" ? { cardJoin } : {}), ...(keepLabelJoin ? { labelJoin } : {}), customFields };
 }

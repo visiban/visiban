@@ -21,7 +21,7 @@ import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
 import type { FilterState } from "./FilterBar";
 import { isDueRangeActive } from "../../utils/dueRangeFilter";
-import { MATRIX_LANE_CAP_NOTE } from "../../utils/matrixDimensionFilters";
+import { MATRIX_LANE_CAP_NOTE, matrixDueParams } from "../../utils/matrixDimensionFilters";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -51,6 +51,8 @@ export interface DimensionMatrixViewProps {
   board: Pick<BoardFull, "id" | "columns" | "swimlanes" | "cards" | "custom_field_definitions" | "members" | "staleness_threshold_days">;
   isAdmin: boolean;
   filters: MatrixSharedFilters;
+  /** The board's today (the user's time zone), which the "today" and "this week" presets are read against (#3075). */
+  todayStr: string;
   /** Opens the card sheet (#2617) for edits. */
   onOpenCard: (cardId: number) => void;
   onBackToCards: () => void;
@@ -82,7 +84,7 @@ type SortChoice = "board" | "attention" | "sitting" | `${number}:age` | `${numbe
  * the server (#2652), so page two continues page one's order and the header counts cover every matching card.
  */
 export default function DimensionMatrixView({
-  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, onToggleResolution, onSetDimensionFilter, lockedDimensionIds = [], refreshKey = 0, ignoredFilters = [], userDateFormat, now: nowProp, phone = false,
+  board, isAdmin, filters, todayStr, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, onToggleResolution, onSetDimensionFilter, lockedDimensionIds = [], refreshKey = 0, ignoredFilters = [], userDateFormat, now: nowProp, phone = false,
 }: DimensionMatrixViewProps) {
   const allDims = useMemo(
     () => board.custom_field_definitions.filter(isDimensionField).sort((a, b) => a.position - b.position),
@@ -131,20 +133,20 @@ export default function DimensionMatrixView({
     // #3048: the Filter panel's labels match all unless set to Any; the endpoint's own default is any.
     labelMatch: filters.labelJoin === "or" ? "any" : "all",
     priorities: filters.priorities,
-    due: filters.dueDate ?? null,
-    ...(filters.dueRange?.from ? { dueFrom: filters.dueRange.from } : {}),
-    ...(filters.dueRange?.to ? { dueTo: filters.dueRange.to } : {}),
+    ...matrixDueParams(filters.dueDate, filters.dueRange, todayStr),
     blocked: !!filters.blockedOnly,
     ...(filters.plannedFilter ? { planned: filters.plannedFilter } : {}),
     ...(filters.cardJoin === "or" ? { join: "or" as const } : {}),
     ...(filters.laneIds ? { lanes: filters.laneIds } : {}),
-  }), [shownIds, dims, sortGroup, seg, dimFilters, outstanding, filters]);
+  }), [shownIds, dims, sortGroup, seg, dimFilters, outstanding, filters, todayStr]);
   // A filter left out can only drop cards when it is one of the Or-joined card filters and another of them is applied
   // (cards matching only the left-out one go missing). Otherwise, the lane filter included, it can only add cards.
+  // The lane filter past the cap is never Or-joined, so with a left-out card filter beside it both effects happen.
   const appliedCardFilter = (query.assignees?.length ?? 0) > 0 || (query.labels?.length ?? 0) > 0 || (query.priorities?.length ?? 0) > 0
     || !!query.due || !!query.dueFrom || !!query.dueTo || !!query.blocked || !!query.planned
     || Object.keys(query.seg ?? {}).length > 0 || (query.unassigned?.length ?? 0) > 0 || (query.stale?.length ?? 0) > 0;
-  const mayLeaveOut = query.join === "or" && appliedCardFilter && !ignoredFilters.includes(MATRIX_LANE_CAP_NOTE);
+  const mayLeaveOut = query.join === "or" && appliedCardFilter && ignoredFilters.some((f) => f !== MATRIX_LANE_CAP_NOTE);
+  const mayInclude = !mayLeaveOut || ignoredFilters.includes(MATRIX_LANE_CAP_NOTE);
   const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
@@ -418,7 +420,10 @@ export default function DimensionMatrixView({
         <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
           <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
           Not applied in Matrix: {ignoredFilters.join(", ")}.{" "}
-          {mayLeaveOut ? "Results may leave out cards that match only these." : "Results may include cards these would hide."}
+          {[
+            mayInclude && "Results may include cards these would hide.",
+            mayLeaveOut && "Results may leave out cards that match only these.",
+          ].filter(Boolean).join(" ")}
         </p>
       )}
 
