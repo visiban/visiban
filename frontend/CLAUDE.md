@@ -357,3 +357,4 @@ Analytics structure, charts, summary tables and timeline/history rendering.
 - **System event visual treatment in timeline views** — Timeline dot and border treatment per event type in `ActivityTabPanel` and `MovementHistoryView`. → `frontend/ui-conventions/analytics-and-history.md`
 - **Charts (#448, #2028)** — Charts are hand-rolled SVG on `components/Common/Chart.tsx`; no chart library. → `frontend/ui-conventions/analytics-and-history.md`
 - **Blocked days beside age (#3019)** — A secondary qualifier is neutral and under the value; status color stays on the age; "N days blocked" vs "blocked now". → `frontend/ui-conventions/analytics-and-history.md`
+- **List sort and group controls (#3109)** — "Sort:" / "Group by:" trigger prefixes, group by id not name, one labelled list per group, in-flow menus low on the Analytics page. → `frontend/ui-conventions/analytics-and-history.md`

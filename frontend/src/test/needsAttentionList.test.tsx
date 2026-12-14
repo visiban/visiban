@@ -243,3 +243,124 @@ describe('Needs attention owner (#3102)', () => {
     expect(row).toHaveTextContent('Review · Mobile')
   })
 })
+
+describe('Needs attention sort and group (#3109)', () => {
+  // Service order: 2, 9, 4 (not by age), across two lanes and two columns.
+  const items = [
+    item(2, { swimlane_id: 2, column_uid: 'c-doing' }),
+    item(9),
+    item(4, { swimlane_id: 2 }),
+  ]
+  const titles = () => within(screen.getByLabelText('Cards that need attention')).getAllByRole('button').map((b) => b.textContent?.match(/Card \d+/)?.[0])
+  const pick = async (user: ReturnType<typeof userEvent.setup>, control: string, option: string) => {
+    await user.click(screen.getByRole('button', { name: (n) => n.includes(control) }))
+    await user.click(screen.getByRole('menuitemradio', { name: option }))
+  }
+
+  it('keeps the service order by default and sorts by age either way', async () => {
+    const user = userEvent.setup()
+    renderIt(items, () => {})
+    expect(titles()).toEqual(['Card 2', 'Card 9', 'Card 4'])
+    expect(screen.getByText(/in progress first, oldest first\./)).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(titles()).toEqual(['Card 9', 'Card 4', 'Card 2'])
+    await pick(user, 'Sort:', 'Newest first')
+    expect(titles()).toEqual(['Card 2', 'Card 4', 'Card 9'])
+    expect(screen.getByText(/newest first\./)).toBeInTheDocument()
+  })
+
+  it('groups by swimlane, column and owner with a heading and count per group', async () => {
+    const user = userEvent.setup()
+    renderIt(items, () => {})
+    await pick(user, 'Group by:', 'Swimlane')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Platform · 2', 'Mobile · 1'])
+    expect(titles()).toEqual(['Card 2', 'Card 4', 'Card 9'])
+    expect(screen.getByText(/grouped by swimlane\./)).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Mobile · 1', 'Platform · 2'])
+    expect(titles()).toEqual(['Card 9', 'Card 4', 'Card 2'])
+    await pick(user, 'Group by:', 'Column')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Review · 2', 'In progress · 1'])
+    await pick(user, 'Group by:', 'Owner')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Unassigned · 3'])
+    await pick(user, 'Group by:', 'None')
+    expect(screen.queryByTestId('attention-group')).not.toBeInTheDocument()
+  })
+
+  it('keeps same-named swimlanes and owners as separate groups, each a list labelled by its heading', async () => {
+    const user = userEvent.setup()
+    const twins = [{ id: 1, name: 'Backend' }, { id: 2, name: 'Backend' }]
+    const data = payload([item(1), item(2, { swimlane_id: 2 }), item(3)])
+    const person = (id: number) => ({ id, username: `u${id}`, display_name: 'Sam Lee' })
+    data.cards = data.cards.map((c, i) => ({ ...c, assignee: i === 2 ? null : person(i + 1) })) as never
+    render(<AttentionSection attention={ok(data)} swimlanes={twins} columns={columns} />)
+    await pick(user, 'Group by:', 'Swimlane')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Backend (1) · 2', 'Backend (2) · 1'])
+    // Each group is its own list, named by its heading, so list navigation reads the group.
+    expect(within(screen.getByRole('list', { name: 'Backend (1) · 2' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(screen.getByRole('list', { name: 'Backend (2) · 1' })).getAllByRole('listitem')).toHaveLength(1)
+    await pick(user, 'Group by:', 'Owner')
+    expect(screen.getAllByTestId('attention-group').map((h) => h.textContent)).toEqual(['Sam Lee (1) · 1', 'Sam Lee (2) · 1', 'Unassigned · 1'])
+  })
+
+  it('numbers same-named swimlanes and owners the same way under every sort (#3133)', async () => {
+    const user = userEvent.setup()
+    const twins = [{ id: 2, name: 'Backend' }, { id: 1, name: 'backend ' }, { id: 3, name: 'Backend' }]
+    // Lane 3 and the later owner come first by default and last under Oldest first.
+    const data = payload([item(1, { swimlane_id: 3 }), item(9)])
+    const person = (id: number) => ({ id, username: `u${id}`, display_name: 'Sam Lee' })
+    data.cards = data.cards.map((c, i) => ({ ...c, assignee: person(i === 0 ? 8 : 7) })) as never
+    render(<AttentionSection attention={ok(data)} swimlanes={twins} columns={columns} />)
+    const headings = () => screen.getAllByTestId('attention-group').map((h) => h.textContent)
+    // Board order and the Lane filter's case-blind count, including a lane with no listed card.
+    await pick(user, 'Group by:', 'Swimlane')
+    expect(headings()).toEqual(['Backend (3) · 1', 'backend  (2) · 1'])
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(headings()).toEqual(['backend  (2) · 1', 'Backend (3) · 1'])
+    await pick(user, 'Group by:', 'Owner')
+    expect(headings()).toEqual(['Sam Lee (1) · 1', 'Sam Lee (2) · 1'])
+    await pick(user, 'Sort:', 'Default order')
+    expect(headings()).toEqual(['Sam Lee (2) · 1', 'Sam Lee (1) · 1'])
+  })
+
+  it('says a capped list is arranging only the cards it holds, expanded or not (#3133)', async () => {
+    const user = userEvent.setup()
+    render(<AttentionSection attention={ok({ ...payload(many(8)), items_total: 950 })} swimlanes={swimlanes} columns={columns} />)
+    const note = () => screen.queryByText('Showing 8 of 950 cards, picked with cards in progress first.')
+    expect(note()).not.toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(note()).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Default order')
+    expect(note()).not.toBeInTheDocument()
+    await pick(user, 'Group by:', 'Column')
+    expect(note()).toBeInTheDocument()
+  })
+
+  it('keeps the chosen option when it is picked again, and names each control on its trigger', async () => {
+    const user = userEvent.setup()
+    renderIt(items, () => {})
+    expect(screen.getByRole('button', { name: /^Sort: Default order/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Group by: None/ })).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(screen.getByRole('button', { name: /^Sort: Oldest first/ })).toBeInTheDocument()
+    expect(titles()).toEqual(['Card 9', 'Card 4', 'Card 2'])
+    await pick(user, 'Group by:', 'Column')
+    await pick(user, 'Group by:', 'Column')
+    expect(screen.getAllByTestId('attention-group')).toHaveLength(2)
+  })
+
+  it('offers no controls for a single card, and resets to the first page on a change', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderIt([item(1)])
+    expect(screen.queryByRole('button', { name: /^Sort:/ })).not.toBeInTheDocument()
+    unmount()
+    renderIt(many(30), () => {})
+    await user.click(screen.getByRole('button', { name: 'All 30 cards' }))
+    await user.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(screen.getByText('26–30 of 30')).toBeInTheDocument()
+    await pick(user, 'Sort:', 'Oldest first')
+    expect(screen.getByText('1–25 of 30')).toBeInTheDocument()
+    expect(titles()[0]).toBe('Card 30')
+  })
+})

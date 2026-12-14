@@ -2978,7 +2978,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2205 — the swimlane fields this viewer may rule on; a lane rule on any
   // other field (deleted, or admin-only for a non-admin) is pruned the same way.
   const swimlaneFieldDefs = board.swimlane_custom_field_definitions;
-  const laneFields = useMemo(() => laneFilterFields(swimlaneFieldDefs ?? [], isAdmin), [swimlaneFieldDefs, isAdmin]);
+  // #3133 — the board's lanes too: they are the Lane built-in's choices, so a Lane rule is never pruned here.
+  const laneFields = useMemo(() => laneFilterFields(swimlaneFieldDefs ?? [], isAdmin, board.swimlanes), [swimlaneFieldDefs, isAdmin, board.swimlanes]);
   const pruneFilters = useCallback((raw: typeof filters) => {
     const pruned = pruneStaleFilters(raw, {
       labels: boardLabels,
@@ -3665,7 +3666,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [showFilters]);
   // #3103: Summary rows and Analytics' Open on board land on the board narrowed to what was being
   // read. Each value the slice carries REPLACES its board counterpart: a swimlane replaces the lane
-  // rules (with one "Lane name is" rule), a label replaces the selected labels, a parent replaces the
+  // rules (with one "Lane is" rule on its id, #3133: names are not unique, so a name rule showed
+  // every lane of that name), a label replaces the selected labels, a parent replaces the
   // Parent filter. A value the slice does not carry leaves its counterpart alone, and every other
   // filter stays. Replacing a filter the reader had set raises the shared Undo toast.
   // The control that was used unmounts with its view: focus lands on the board, never <body>.
@@ -3685,7 +3687,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ...current,
       ...(slice?.labelId != null && { labelIds: [slice.labelId] }),
       ...(slice?.parentId != null && { parentFilter: slice.parentId }),
-      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "name", op: "is", value: lane.name }]) }),
+      ...(lane && { laneFilter: withLaneItems(current.laneFilter, [{ kind: "rule", id: 1, join: "and", field: "lane", op: "is", value: String(lane.id) }]) }),
     };
     const replaced = (had: boolean, before: unknown, after: unknown) => had && JSON.stringify(before) !== JSON.stringify(after);
     if (replaced(current.labelIds.length > 0, current.labelIds, next.labelIds)

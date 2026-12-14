@@ -19,7 +19,7 @@ Above the swimlane table, the Summary tab shows the board's **Summary widgets**:
 
 ## What the table shows
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> Select a swimlane's name (click, or Tab to it and press Enter) to open the board narrowed to that swimlane, with a "Lane name is" lane filter you can clear from the Filter panel.
+<span class="vb-version" title="Added in 1.3">1.3+</span> Select a swimlane's name (click, or Tab to it and press Enter) to open the board narrowed to that swimlane, with a "Lane is" lane filter you can clear from the Filter panel. It picks that swimlane, not every swimlane with the same name.
 
 One row per swimlane, with:
 

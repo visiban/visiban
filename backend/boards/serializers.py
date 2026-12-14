@@ -7597,7 +7597,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     _LANE_TEXT_OPS = {"contains", "not_contains", "wildcard"}
     # #2336: built-in swimlane fields a lane rule may name instead of a custom
     # field id. Pinned against filter_state_keys.json (laneBuiltinFields).
-    _LANE_BUILTIN_FIELDS = frozenset({"name", "contact_email", "health_status"})
+    # #3133: "lane" names one swimlane by id (lane names are not unique), as a
+    # digit string, with is / is_not only. Evaluated client-side like the rest.
+    _LANE_BUILTIN_FIELDS = frozenset({"name", "contact_email", "health_status", "lane"})
+    _LANE_ID_OPS = {"is", "is_not"}
     # #2247: enum built-ins and their allowed values. The lane filter reads the
     # lane's effective status (pin, else computed); the values are the stored
     # HealthStatus enum, so an unknown one is rejected here rather than saved
@@ -8030,6 +8033,13 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 # creates one before a value is picked); text built-ins and
                 # custom dropdowns save those too, and the client ignores it.
                 raise err(f"state_json.laneFilter rule on {field} needs a value of {sorted(enum_values)}.")
+        elif field == "lane":
+            # #3133: is / is not over one lane id. "" is a half-built rule, as above.
+            if op not in self._LANE_ID_OPS or "min" in rule or "max" in rule or "values" in rule:
+                raise err(f"state_json.laneFilter rule on lane must use one of {sorted(self._LANE_ID_OPS)} and one value.")
+            v = rule.get("value", "")
+            if not (isinstance(v, str) and (v == "" or (len(v) <= 10 and v.isascii() and v.isdigit() and self._is_lane_id(int(v))))):
+                raise err("state_json.laneFilter rule on lane needs a lane id as a string of digits.")
         elif builtin and (op == "between" or "min" in rule or "max" in rule):
             # Text built-ins: no range operator or bounds.
             raise err(f"state_json.laneFilter rule on {field} takes a text operator and a value, not between, min or max.")

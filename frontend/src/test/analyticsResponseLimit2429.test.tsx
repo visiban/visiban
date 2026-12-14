@@ -96,7 +96,7 @@ describe('capped analytics responses (#2429)', () => {
     // Expanding cannot show all 950, so the control does not claim to (#2787).
     expect(screen.queryByRole('button', { name: /^All/ })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Show first 8 cards' }))
-    const note = screen.getByText('Showing the first 8 of 950 cards, in progress first.')
+    const note = screen.getByText('Showing 8 of 950 cards, picked with cards in progress first.')
     expect(precedes(note, screen.getByRole('list', { name: 'Cards that need attention' }))).toBe(true)
   })
 

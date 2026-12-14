@@ -1,7 +1,7 @@
 import { test, expect, type Page } from './fixtures/test'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import {
-  BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, owner, throughput, wipAge,
+  BREAKDOWN_GROUPS, answerMetric, attention, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, owner, throughput, wipAge,
 } from './fixtures/analytics'
 
 // The Analytics Overview against mocked `metrics/*` and `analytics/` responses (#448, #2261, #2426). jsdom cannot
@@ -152,6 +152,52 @@ test.describe('flow metrics dashboard', () => {
     // The title is never squeezed to a sliver beside the buttons: it wraps onto its own line first.
     expect(geometry.titleWidth).toBeGreaterThanOrEqual(64)
   })
+
+  for (const width of [320, 390, 768]) {
+    test(`the Needs attention Sort and Group controls fit the panel at ${width}px (#3109)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      // The controls show from two cards. The mock bodies are serialized per request, so widening the shared
+      // fixture before the page loads is enough; it is put back for the next test.
+      const original = { items: attention.items, cards: attention.cards }
+      const second = { ...attention.items[0], card_uid: cards[4].uid, swimlane_id: BOARD_FULL.swimlanes[1]?.id ?? attention.items[0].swimlane_id, age_days: 20 }
+      attention.items = [...original.items, second]
+      attention.cards = [...original.cards, cards[4]]
+      try {
+        await checkControls(page, width)
+      } finally {
+        Object.assign(attention, original)
+      }
+    })
+  }
+
+  async function checkControls(page: Page, width: number) {
+      await openAnalytics(page)
+      const panel = page.getByTestId('analytics-attention')
+      const sort = panel.getByRole('button', { name: /^Sort: Default order/ })
+      const group = panel.getByRole('button', { name: /^Group by: None/ })
+      await expect(sort).toBeVisible()
+      await expect(group).toBeVisible()
+      // Measured on the panel, not the page: the app shell hides page-level overflow.
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const box = (await panel.boundingBox())!
+      for (const trigger of [sort, group]) {
+        const b = (await trigger.boundingBox())!
+        expect(b.x).toBeGreaterThanOrEqual(box.x)
+        expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+        // A phone-width trigger is a 44px touch target.
+        if (width < 640) expect(b.height).toBeGreaterThanOrEqual(44)
+      }
+      // The menu opens inside the viewport, and a pick re-labels the trigger.
+      await group.click()
+      const option = page.getByRole('menuitemradio', { name: 'Swimlane' })
+      const o = (await option.boundingBox())!
+      expect(o.x).toBeGreaterThanOrEqual(0)
+      expect(o.x + o.width).toBeLessThanOrEqual(width + 0.5)
+      await option.click()
+      await expect(panel.getByRole('button', { name: /^Group by: Swimlane/ })).toBeVisible()
+      await expect(panel.getByTestId('attention-group').first()).toBeVisible()
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 
   test('a long owner name leaves a card row its title at 320px (#2847)', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 })
