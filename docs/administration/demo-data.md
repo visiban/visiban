@@ -131,6 +131,7 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
 | **Legal & Compliance** | practice area; also the gallery's Legal & Compliance sample |
 | **Team Board** | team or workstream; also the gallery's Simple Kanban sample (not the one-lane Simple Kanban above) |
+| **Infrastructure & DevOps** | system; also the gallery's Infrastructure & DevOps sample |
 | **Hiring & Recruiting** | department; also the gallery's Hiring & Recruiting sample |
 | **Content Production** | channel; also the gallery's Content Production sample |
 | **Project Delivery** | project; also the gallery's Project Delivery sample |
