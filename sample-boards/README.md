@@ -20,7 +20,7 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 |
 | `product_roadmap.json` | Product Roadmap | Product area | 119 |
 | `customer_support.json` | Customer Support | Customer account | 109 |
-| `customer_success.json` | Customer Success | Segment | 129 |
+| `customer_success.json` | Customer Success | Segment | 126 |
 | `project_delivery.json` | Project Delivery | Project | 119 |
 | `content_production.json` | Content Production | Channel | 119 |
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 |
@@ -83,6 +83,6 @@ python3 backend/boards/seed_data/generate_seed_data.py
 Template sources live in `backend/boards/seed_data/`: `generate_seed_data.py` (templates
 1-5 and the generator), `generate_seed_data_part2.py` (templates 6-10),
 `sample_features.py` (custom fields, limits and links) and `sales_overlay.py`.
-`software_development`, `legal_compliance` and `simple_kanban` are exported from their demo boards instead
+`software_development`, `legal_compliance`, `simple_kanban`, `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success`, `project_delivery`, `content_production`, `hiring_recruiting` and `infra_devops` are exported from their demo boards instead
 (`backend/boards/management/commands/_demo_site_gallery.py`, then
 `python manage.py export_sample_boards` from `backend/`, #2774); the generator skips them.

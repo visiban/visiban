@@ -868,7 +868,7 @@ class SeedDemoSiteTests(TestCase):
     #: that are also gallery samples (#2774).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
-        "Software Development", "Legal & Compliance", "Team Board",
+        "Software Development", "Legal & Compliance", "Team Board", "Product Roadmap", "Infrastructure & DevOps", "Hiring & Recruiting", "Content Production", "Project Delivery", "Customer Success", "Customer Support", "Sales Pipeline",
     }
 
     @staticmethod
@@ -1186,7 +1186,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
         # The demo board + the twelve demo-site boards (Rollout Waves, #1406) + the gallery boards (#2774).
-        self.assertEqual(boards.count(), 16)
+        self.assertEqual(boards.count(), 24)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -1224,7 +1224,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
 
         ET = CardActivity.EventType
         plans = list(CardDimensionPlan.objects.select_related("card", "field_definition", "owner"))
-        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Legal review", "Security review"])
+        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Design review", "Legal review", "Security review"])  # Design review: Product Roadmap (#2774)
         for plan in plans:
             rows = CardActivity.objects.filter(card=plan.card, item_text=plan.field_definition.name)
             self.assertEqual(
@@ -2064,7 +2064,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 16)
+        self.assertEqual(boards.count(), 24)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
@@ -2331,6 +2331,14 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (14, "Software Development"),  # the gallery boards (#2774), appended last: no earlier id moves
         (15, "Legal & Compliance"),
         (16, "Team Board"),
+        (17, "Sales Pipeline"),
+        (18, "Customer Support"),
+        (19, "Customer Success"),
+        (20, "Project Delivery"),
+        (21, "Content Production"),
+        (22, "Hiring & Recruiting"),
+        (23, "Infrastructure & DevOps"),
+        (24, "Product Roadmap"),
     ]
 
     @pytest.mark.slow
@@ -2510,7 +2518,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 16)
+        self.assertEqual(len(gone), 24)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,

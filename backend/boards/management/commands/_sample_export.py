@@ -77,21 +77,24 @@ def remap_personas(value, key=None):
     return value
 
 
-def sort_choice_colors(value):
-    """Key-sort every ``choice_colors`` map so the export is the same on every database.
+_CHOICE_MAP_KEYS = frozenset({"choice_colors", "choice_resolutions"})
 
-    The column is a JSONField: SQLite keeps the insertion order, but PostgreSQL's
+
+def sort_choice_maps(value):
+    """Key-sort every per-choice map (``_CHOICE_MAP_KEYS``) so the export is the same on every database.
+
+    The columns are JSONFields: SQLite keeps the insertion order, but PostgreSQL's
     jsonb reorders keys (shorter first, then bytewise), so the same board exported
     ``Story`` before ``Spike`` on one and after it on the other and the drift check
-    failed only in CI (#2774). The map is looked up by choice, never by position.
+    failed only in CI (#2774). The maps are looked up by choice, never by position.
     """
     if isinstance(value, dict):
         return {
-            k: (dict(sorted(v.items())) if k == "choice_colors" and isinstance(v, dict) else sort_choice_colors(v))
+            k: (dict(sorted(v.items())) if k in _CHOICE_MAP_KEYS and isinstance(v, dict) else sort_choice_maps(v))
             for k, v in value.items()
         }
     if isinstance(value, list):
-        return [sort_choice_colors(v) for v in value]
+        return [sort_choice_maps(v) for v in value]
     return value
 
 
@@ -160,7 +163,7 @@ def _csv_bytes(raw, archived_ids):
 def sample_files(board, admin, gallery):
     """Export one seeded board as ``(json_bytes, csv_bytes)`` exactly as the gallery ships them."""
     data = json.loads(_call_export(board, admin, "json"))
-    data = sort_choice_colors(remap_personas(data))
+    data = sort_choice_maps(remap_personas(data))
     # The gallery title, not the demo board's name, is the sample's name.
     data["name"] = gallery["title"]
     # The exporter does not know the anchor; the writer adds it, right after

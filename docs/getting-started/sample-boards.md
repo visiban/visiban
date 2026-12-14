@@ -18,7 +18,7 @@ In the app, open **Import** on the Dashboard and pick a board under **Start from
 | `sales_pipeline.json` | Sales Pipeline | Region | 114 | Deal value, forecast category, win probability, competitors |
 | `product_roadmap.json` | Product Roadmap | Product area | 119 | RICE score, target quarter, platforms, design review dimension, GitHub issue links |
 | `customer_support.json` | Customer Support | Customer account | 109 | Severity, SLA due, affected components, support plan per account |
-| `customer_success.json` | Customer Success | Segment | 129 | Health score, ARR at stake, risk driver, products adopted |
+| `customer_success.json` | Customer Success | Segment | 126 | Health score, ARR at stake, risk driver, products adopted |
 | `project_delivery.json` | Project Delivery | Project | 119 | RAG status, percent complete, budget, sponsor per project |
 | `content_production.json` | Content Production | Channel | 119 | Content type, publish date, word count, channels |
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 | Level, source, interview loop, admin-only comp budget |
@@ -132,12 +132,12 @@ All people, companies, and links in the samples are fictional.
 
 **Watch out:** the templates are generated. Don't edit the JSON or CSV by hand. The backend test suite regenerates them and fails if the committed files differ from the generator output.
 
-The samples are moving to the hosted demo's board definitions, one at a time (#2774). `software_development`, `legal_compliance` and `simple_kanban` are already exported from their demo boards; edit `backend/boards/management/commands/_demo_site_gallery.py` and run `python manage.py export_sample_boards` (from `backend/`) to change one. The rest are still generated as below.
+The samples are moving to the hosted demo's board definitions, one at a time (#2774). `software_development`, `legal_compliance`, `simple_kanban`, `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success`, `project_delivery`, `content_production`, `hiring_recruiting` and `infra_devops` are exported from their demo boards; edit `backend/boards/management/commands/_demo_site_gallery.py` and run `python manage.py export_sample_boards` (from `backend/`) to change one. Only `sales_overlay` is still generated as below.
 
 | File | Contains |
 |------|----------|
 | `backend/boards/seed_data/generate_seed_data.py` | Templates 1-5, history and audit-trail generation, CSV writer, entry point (it still builds the exported samples but no longer writes them) |
-| `backend/boards/management/commands/_demo_site_gallery.py` | The samples defined as demo boards (Software Development, Legal & Compliance, Simple Kanban), exported by `export_sample_boards` |
+| `backend/boards/management/commands/_demo_site_gallery.py` | The samples defined as demo boards (every sample except Sales Overlay), exported by `export_sample_boards` |
 | `backend/boards/seed_data/analytics_history.py` | The finished-card history planner shared with the demo seed (#2759): lane profiles, finish dates, blocks and gate passes |
 | `backend/boards/seed_data/generate_seed_data_part2.py` | Templates 6-10 |
 | `backend/boards/seed_data/sample_features.py` | Custom fields, swimlane fields, column limits, and links for every template |
