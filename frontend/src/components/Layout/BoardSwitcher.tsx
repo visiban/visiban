@@ -10,6 +10,7 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { formatShortcut } from "../../utils/platform";
 import { buildFlowIndex, buildSwitcherSections, homeGroupName } from "./shellNavModel";
 import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
+import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "../Common/MenuNotch";
 
 /**
  * The board page's `h1` button and its "Switch board" popover (#2473). The
@@ -35,10 +36,12 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
 
   // The panel is portaled out of the page's h1 (a heading must not hold a
   // listbox or a field), so it is placed from the trigger's rect on open.
-  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  // #3122: attached to the trigger, 8px below it and left-aligned, with a notch over the trigger.
+  const [anchor, setAnchor] = useState<{ top: number; left: number; notch: number | null } | null>(null);
   const openPanel = () => {
     const r = triggerRef.current?.getBoundingClientRect();
-    setAnchor(r ? { top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 368)) } : { top: 56, left: 8 });
+    const left = r ? Math.max(8, Math.min(r.left, window.innerWidth - 368)) : 8;
+    setAnchor(r ? { top: r.bottom + MENU_ATTACH_GAP, left, notch: notchLeft(r.left, r.width, left, 360) } : { top: 56, left, notch: null });
     setOpen(true);
   };
   // The phone sheet dims the page, so it is modal: trap Tab, restore to the trigger.
@@ -110,7 +113,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-label={`${board.name}, switch board`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex items-center gap-1 min-w-0 max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md text-sm font-semibold text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className={`inline-flex items-center gap-1 min-w-0 max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
         <span className="truncate">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
@@ -118,6 +121,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
       {open && createPortal(
         <>
           {isPhone && <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" />}
+          {!isPhone && anchor?.notch != null && <MenuNotch top={anchor.top} left={anchor.notch} />}
           <div
             ref={panelRef}
             role="dialog"

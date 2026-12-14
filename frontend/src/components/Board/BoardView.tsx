@@ -4528,6 +4528,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         externalOpen={overflowOpen}
         onExternalOpenChange={setOverflowOpen}
         coarseTarget
+        // #3122: attached to its trigger in the header (8px gap, notch, open tint), left-aligned.
+        align="left"
+        attached
         triggerAriaKeyshortcuts="."
         footer={isAdmin ? "Opens with . from anywhere on the board." : "Rename and Board settings are for board admins."}
       />

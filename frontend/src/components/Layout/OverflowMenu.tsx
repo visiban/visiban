@@ -6,6 +6,7 @@ import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visi
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
 import { useTypeahead } from "../../hooks/useTypeahead";
+import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "../Common/MenuNotch";
 
 const PANEL_MIN_WIDTH = 240;
 
@@ -80,6 +81,11 @@ interface OverflowMenuProps {
   /** Which trigger edge the panel lines up with. Defaults to "right" (the kebab case). */
   align?: "left" | "right";
   /**
+   * #3122: a board header menu attached to its trigger: 8px below it, with a 10px notch while it sits below and
+   * left-aligned, and the trigger takes the open tint with a `border-primary-soft` edge. Pair with `align="left"`.
+   */
+  attached?: boolean;
+  /**
    * Escape-stack priority. The default (25) sits below the side panels, so a
    * menu inside the card sheet or a modal must raise it or Escape closes the
    * surface instead of the menu (#2890).
@@ -121,6 +127,7 @@ export default function OverflowMenu({
   coarseTarget = false,
   triggerAriaKeyshortcuts,
   align = "right",
+  attached = false,
   escapePriority,
   footer,
   heading,
@@ -150,7 +157,10 @@ export default function OverflowMenu({
   setOpenRef.current = setOpen;
   const closeFromViewport = useCallback(() => setOpenRef.current(false), []);
   const top = useAnchoredPlacement(panelRef, {
-    anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,
+    // The hook's gap is 4px; an attached menu sits 8px off its trigger, so the anchor grows by the difference.
+    anchor: anchor ? (attached
+      ? { top: anchor.top - (MENU_ATTACH_GAP - 4), bottom: anchor.bottom + (MENU_ATTACH_GAP - 4) }
+      : { top: anchor.top, bottom: anchor.bottom }) : null,
     deps: [items.length],
     onResize: closeFromViewport,
     onOutsideScroll: closeFromViewport,
@@ -293,7 +303,12 @@ export default function OverflowMenu({
     }
   }
 
+  const notch = attached && placed && anchor && top !== null && top >= anchor.bottom && horizontalPlacement && "left" in horizontalPlacement
+    ? <MenuNotch top={top} left={notchLeft(anchor.left, window.innerWidth - anchor.right - anchor.left, horizontalPlacement.left, panelWidth || PANEL_MIN_WIDTH)} />
+    : null;
   const panel = open && anchor ? (
+    <>
+    {notch}
     <div
       ref={panelRef}
       role="menu"
@@ -386,6 +401,7 @@ export default function OverflowMenu({
         </div>
       )}
     </div>
+    </>
   ) : null;
 
   return (
@@ -404,10 +420,10 @@ export default function OverflowMenu({
         title={triggerTitle ?? triggerAriaLabel ?? ariaLabel}
         data-testid={triggerTestId}
         aria-keyshortcuts={triggerAriaKeyshortcuts}
-        className={triggerClassName ?? `relative p-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 ${coarseTarget ? "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 " : ""}rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+        className={triggerClassName ?? `relative p-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 ${coarseTarget ? "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 " : ""}rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${attached ? "border " : ""}${
           open
-            ? "text-info-on-tint bg-info/10"
-            : "text-fg-tertiary hover:text-fg hover:bg-surface-hover"
+            ? `text-info-on-tint bg-info/10${attached ? " border-primary-soft" : ""}`
+            : `text-fg-tertiary hover:text-fg hover:bg-surface-hover${attached ? " border-transparent" : ""}`
         }`}
       >
         {triggerIcon ?? <svg

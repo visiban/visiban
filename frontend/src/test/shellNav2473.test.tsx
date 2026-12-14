@@ -76,6 +76,19 @@ function renderSwitcher(current = boards[0]) {
 }
 
 describe('BoardSwitcher (#2473)', () => {
+  it('opens attached to the trigger: 8px below, left-aligned, notched, with the open tint (#3122)', () => {
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Alpha, switch board' })
+    expect(trigger).toHaveClass('border-transparent')
+    trigger.getBoundingClientRect = () => ({ top: 10, bottom: 46, left: 120, right: 300, width: 180, height: 36, x: 120, y: 10, toJSON: () => ({}) }) as DOMRect
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Switch board' })
+    expect(dialog.style.top).toBe('54px')
+    expect(dialog.style.left).toBe('120px')
+    expect(screen.getByTestId('menu-notch').style.left).toBe('131px')
+    expect(trigger).toHaveClass('text-info-on-tint', 'bg-info/10', 'border-primary-soft')
+  })
+
   it('lives in the h1, opens a Switch board dialog with a combobox controlling a listbox', () => {
     renderSwitcher()
     const trigger = within(screen.getByRole('heading', { level: 1 })).getByRole('button', { name: 'Alpha, switch board' })

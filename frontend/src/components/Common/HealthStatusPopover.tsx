@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import MenuNotch, { MENU_ATTACH_GAP, notchLeft } from "./MenuNotch";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
@@ -34,6 +35,8 @@ export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAt
   parentName: string | null;
   anchorRect: DOMRect;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  /** #3122: the board header's health menu, attached to its trigger: 8px below it with a notch. */
+  attached?: boolean;
   /** Close with no write. `refocus` returns focus to the trigger (Cancel, Escape). */
   onDismiss: (refocus: boolean) => void;
   /** Persist; resolve on success (the parent merges the response), reject on failure. */
@@ -203,7 +206,7 @@ function RadioCard({ name, value, checked, onSelect, shape, label, description, 
  * the state line but never the draft.
  */
 export default function HealthStatusPopover({
-  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave,
+  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false,
   mode: requestedMode = "detailed", onConfirm, fetchHistory, readOnly = false, datePrefs, reviewCue = null,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at, health_status_changed_by, health_status_note, health_status_origin,
@@ -278,7 +281,10 @@ export default function HealthStatusPopover({
     onDismiss(!!panelRef.current?.contains(document.activeElement));
   };
   const top = useAnchoredPlacement(panelRef, {
-    anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
+    // The hook's gap is 4px; attached, the panel sits 8px off its trigger.
+    anchor: attached
+      ? { top: anchorRect.top - (MENU_ATTACH_GAP - 4), bottom: anchorRect.bottom + (MENU_ATTACH_GAP - 4) }
+      : { top: anchorRect.top, bottom: anchorRect.bottom },
     deps: [error, historyOpen, history, auto !== null, health_status, sourceNoteOpen, sourceNoteOverflows],
     onResize: dismissForLayout,
     onOutsideScroll: dismissForLayout,
@@ -401,7 +407,12 @@ export default function HealthStatusPopover({
   };
   const left = clampLeftToVisible(anchorRect.left, PANEL_WIDTH);
 
+  const notch = attached && top !== null && top >= anchorRect.bottom
+    ? <MenuNotch top={top} left={notchLeft(anchorRect.left, anchorRect.width, left, Math.min(PANEL_WIDTH, window.innerWidth - 2 * POPOVER_VIEWPORT_MARGIN))} />
+    : null;
   return createPortal(
+    <>
+    {notch}
     <div
       ref={panelRef}
       role="dialog"
@@ -671,7 +682,8 @@ export default function HealthStatusPopover({
           </div>
         )}
       </form>
-    </div>,
+    </div>
+    </>,
     document.body,
   );
 }
