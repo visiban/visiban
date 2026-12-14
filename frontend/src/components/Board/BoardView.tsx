@@ -4676,10 +4676,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     )}
     </>
   );
-  // The tab shell every non-Board branch shares: tier 1 (tabs, then the board-wide controls) over the tab's
-  // content, which the Activity drawer overlays as it does the board grid.
-  // Live first, then the borderless Activity, Export and Settings, then ⋮ (#2763 tier 1). On a phone Live shows only
-  // when the connection is not healthy (hideWhenHealthyOnPhone).
+  // The tab shell every non-Board branch shares: the tabs row over the tab's content, which the Activity drawer
+  // overlays as it does the board grid. The board-wide controls are Live, then the borderless Activity, then Board
+  // actions ⋮ (#3122): portaled into the board header on a desktop board page, after the tabs on a phone (where Live
+  // shows only when the connection is not healthy, hideWhenHealthyOnPhone) or when there is no page header.
   const tierOneControls = (
     <div data-testid="board-actions" className="flex items-center gap-1 max-[899px]:gap-0.5 shrink-0">
       {liveStatus}

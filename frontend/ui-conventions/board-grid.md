@@ -491,6 +491,6 @@ The Board tab's Matrix layout (`DimensionMatrixView`, `DimensionMatrixPeek`, rul
 
 ## Add-column entry points (#3025)
 
-- The always-visible, keyboard-reachable add control is the toolbar's **+ Column** button (tier 2, after View, in the end slot; `● Board ▾`'s "Add column" while the tabs row is collapsed; rules in `shell-and-navigation.md` § Board toolbar row). It appends. It is never a grid track or an overlay in the header row: an earlier trailing 44px track narrowed every column on admin boards (names truncated, sideways scroll at 1440px) and was removed, so the header row, lanes and bands use the same template for every role.
+- The always-visible, keyboard-reachable add control is the toolbar's **+ Column** button (last in the toolbar row, after the counts; it stays in the row while the tabs are folded into `● Board ▾`; rules in `shell-and-navigation.md` § Board toolbar row). It appends. It is never a grid track or an overlay in the header row: an earlier trailing 44px track narrowed every column on admin boards (names truncated, sideways scroll at 1440px) and was removed, so the header row, lanes and bands use the same template for every role.
 - The separators' hover "+" stays the mouse shortcut for inserting between columns.
 - The column kebab (admins) ends its edit group with "Insert column left" / "Insert column right" (separator before the pair, Delete column… keeps its own separator; #3115 renamed them).
