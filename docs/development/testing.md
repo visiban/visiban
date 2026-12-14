@@ -594,7 +594,7 @@ Every `glab`/`gh` call in `scripts/wt` is bounded by `WT_FORGE_TIMEOUT` (a posit
 
 ## Git hooks
 
-Run `scripts/setup-hooks.sh` once per clone to install the push-time collision check and the pre-commit secret scan.
+Run `scripts/setup-hooks.sh` once per clone to install the push-time collision check, the pre-commit secret scan and the `prepare-commit-msg` session trailers.
 
 **Why it matters:** `scripts/wt` (see its `--help`) applies a `status::wip` GitLab label when you create a worktree with `wt new`/`wt claim`, so a parallel agent or teammate doesn't grab the same issue. That lock only covers work that goes through `wt`. A plain `git checkout -b feat/N-something` bypasses it entirely, and the first sign of a collision is two merge requests solving the same issue.
 

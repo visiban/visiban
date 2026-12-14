@@ -2250,7 +2250,7 @@ def sweep_stamp(root, project):
 def sweep_background(cwd, runner=run, popen=None, now=None):
     """The SessionStart/SessionEnd entry: start `--sweep` DETACHED and return at once. Skips when this
     project was swept in the last SWEEP_RATE_SECONDS (a stamp file in the config dir, claimed with O_EXCL
-    after a stale one is removed, so two sessions starting together launch one sweep). The child runs in
+    after a stale one is claimed by an atomic rename, so two sessions starting together launch one sweep). The child runs in
     its own session with stdin and stdout closed and a hard timeout (--hard-timeout). Returns a word for
     the self-test: started, recent, off, noproject or failed."""
     import time
@@ -2265,11 +2265,31 @@ def sweep_background(cwd, runner=run, popen=None, now=None):
     try:
         os.makedirs(os.path.dirname(stamp), exist_ok=True)
         try:
-            if now - os.path.getmtime(stamp) < SWEEP_RATE_SECONDS:
-                return "recent"
-            os.remove(stamp)
+            fresh = now - os.path.getmtime(stamp) < SWEEP_RATE_SECONDS
         except FileNotFoundError:
-            pass
+            fresh = None  # no stamp
+        if fresh:
+            return "recent"
+        if fresh is not None:
+            # Claim the stale stamp atomically: rename succeeds for exactly one session, so a second
+            # session can never delete the fresh stamp the first one is about to create.
+            claimed = "%s.%d" % (stamp, os.getpid())
+            try:
+                os.rename(stamp, claimed)
+            except FileNotFoundError:
+                return "recent"  # another session claimed it first
+            try:
+                if now - os.path.getmtime(claimed) < SWEEP_RATE_SECONDS:
+                    # We renamed a stamp another session had just refreshed, not the stale one we read:
+                    # put it back and stand down.
+                    os.rename(claimed, stamp)
+                    return "recent"
+            except OSError:
+                pass
+            try:
+                os.remove(claimed)
+            except OSError:
+                pass
         os.close(os.open(stamp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
         os.utime(stamp, (now, now))
     except FileExistsError:
@@ -4055,6 +4075,29 @@ def golden_sweep(check):
             raise OSError("no exec")
         f1 = sweep_background(repo, popen=boom, now=1000000.0 + 2 * SWEEP_RATE_SECONDS + 5)
         f2 = sweep_background(repo, popen=lambda cmd, **kw: calls.append((cmd, kw)), now=1000000.0 + 2 * SWEEP_RATE_SECONDS + 6)
+        # Race: two sessions both read the same stale stamp. B's getmtime runs before A claims it, so B
+        # reaches rename after A's rename and A's fresh create; B must not delete A's stamp or launch.
+        race_calls = []
+        stamp_path = sweep_stamp(config_root(), repo_project(run, repo))
+        os.utime(stamp_path, (2000000.0, 2000000.0))
+        real_getmtime, real_rename = os.path.getmtime, os.rename
+        seen = {"n": 0}
+        def late_getmtime(p):
+            m = real_getmtime(p)
+            if p == stamp_path and seen["n"] == 0:
+                seen["n"] = 1
+                # session A runs to completion between B's stale read and B's claim
+                ra = sweep_background(repo, popen=lambda cmd, **kw: race_calls.append(cmd), now=2000000.0 + 2 * SWEEP_RATE_SECONDS)
+                seen["a"] = ra
+            return m
+        os.path.getmtime = late_getmtime
+        try:
+            rb = sweep_background(repo, popen=lambda cmd, **kw: race_calls.append(cmd), now=2000000.0 + 2 * SWEEP_RATE_SECONDS)
+        finally:
+            os.path.getmtime = real_getmtime
+        check("#3152 sweep: two sessions racing on one stale stamp launch exactly one sweep",
+              seen.get("a") == "started" and rb == "recent" and len(race_calls) == 1 and os.path.exists(stamp_path),
+              repr((seen.get("a"), rb, len(race_calls))))
         check("#3152 sweep: a launch that fails frees the stamp, so the next session retries", (f1, f2) == ("failed", "started"),
               repr((f1, f2)))
         # The hard timeout kills a sweep whose glab hangs.

@@ -35,10 +35,11 @@
 #                                        whole repo) — this uses a private ref per
 #                                        worktree so parallel worktrees never collide on
 #                                        the same stash slot. Defaults to `push`.
-#   scripts/wt doctor                    Verify symlinks, shared docker-stack reuse, and that the
+#   scripts/wt doctor                    Verify symlinks, shared docker-stack reuse, that the
 #                                        backend venv matches the `==` pins in
 #                                        backend/requirements.txt (warns per drifted
-#                                        package; `wt new` runs the same check).
+#                                        package; `wt new` runs the same check), and that the
+#                                        git hooks are installed (installs any missing ones).
 #   scripts/wt help                      Show this help.
 #
 # Worktrees live at $WT_BASE (default: ../<repo>-wt, a sibling of the main checkout).
