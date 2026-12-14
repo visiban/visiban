@@ -42,6 +42,24 @@ describe('useToolbarGiveWay (#3123)', () => {
     expect(stepOf()).toBe(1)
   })
 
+  it('a filter turned on then off returns the row to the step it had before (#3123)', () => {
+    // No filter: the row overflows by 20px at step 0 and fits once the counts shorten.
+    const off = [1300, 1250, 1250, 1210, 1150, 1100]
+    // A filter on: Filters gains its count badge and Clear shows, so every step needs 80px more.
+    const on = off.map((n) => n + 80)
+    room.avail = 1280
+    room.needs = off
+    const key = (active: number) => `board|cards|false|false|false|3|4|${active}|true|`
+    const { rerender } = render(<Row contentKey={key(0)} />)
+    expect(stepOf()).toBe(1)
+    room.needs = on
+    rerender(<Row contentKey={key(1)} />)
+    expect(stepOf()).toBe(4)
+    room.needs = off
+    rerender(<Row contentKey={key(0)} />)
+    expect(stepOf()).toBe(1)
+  })
+
   it('stops at the last step when nothing fits (the caller lets the row wrap there)', () => {
     room.needs = [1500, 1450, 1450, 1300, 1200, 1100]
     room.avail = 600
