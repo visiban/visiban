@@ -989,9 +989,9 @@ backend-lint:
 # class's seed (a seed-command class paid up to 8 seeds of 20-60 s each). Keeping
 # a class on one shard pays its setUpTestData once per job (twice when a chunk
 # boundary falls inside the class). backend-test-slow keeps least_duration:
-# it splits DemoSiteAnalyticsFloorTests (setUpTestData, 6 slow tests) over both
-# shards, so that class seeds twice, but the modeled shards are 530/530 s
-# against 543/518 s with chunks. scripts/pg-matrix-check.sh also keeps
+# it splits DemoSiteAnalyticsFloorTests (setUpTestData, 6 slow tests) over the
+# shards, so that class seeds more than once, but the modeled shards are 530/530 s
+# (before the move to 3 shards, #3157) against 543/518 s with chunks. scripts/pg-matrix-check.sh also keeps
 # least_duration, so the one group a pipeline runs is a mix of the suite.
 # The shards skip migrations (--nomigrations -m "not migrations", #2490): the
 # test DB is built from the models, saving ~73 s of setup per shard. Tests that
@@ -1139,7 +1139,7 @@ backend-test-migrations:
 # The slow tests (#2524): @pytest.mark.slow marks tests that cost >= ~10 s on
 # Postgres (the seed/sample command suites: 36 tests; duration: see the latest
 # pipeline, the #2759 floor tests add two full demo seeds).
-# backend-test deselects them; this job runs them in 2 shards (#2816), so the MR path keeps
+# backend-test deselects them; this job runs them in 3 shards (#2816, #3157), so the MR path keeps
 # the cheap seed tests and pays for the expensive ones only where they can
 # change. It runs on:
 #   * the Nightly schedule (FUZZ_DEEP == "true") and default-branch pushes, so
@@ -1162,7 +1162,7 @@ backend-test-slow:
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  parallel: 2
+  parallel: 3
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $FUZZ_DEEP == "true"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
@@ -1210,7 +1210,7 @@ backend-test-slow:
   before_script: *backend-test-before-script
   script:
     - cd backend
-    # --nomigrations like the shards. Two pytest-split shards (#2816) because
+    # --nomigrations like the shards. Three pytest-split shards (#2816, #3157) because
     # this job was usually the last input backend-test-coverage waited on.
     # Split from the same .test_durations as backend-test; pytest-split
     # balances only what -m leaves selected. The `slow-` prefix keeps these
@@ -1455,8 +1455,10 @@ backend-test-pg-matrix:
   # Blocking on MR and main (#2481), after scheduled pipeline 3101326397 passed
   # all 24 nightly legs. The nightly variant stays advisory via its own rules.
   # #2534: all three legs hung together on one rotating group and held three
-  # runners for ~53 min. A leg normally takes 6-11 min; the nightly variant runs
-  # one group per job, so it inherits this limit.
+  # runners for ~53 min. A per-push leg skips the `slow` seed suites (#3156,
+  # PG_TEST_MARKERS in scripts/pg-matrix-check.sh), which had pushed legs to
+  # ~19 min p50; the nightly variant runs one group per job with the full suite
+  # (slow included), so it inherits this limit.
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
@@ -1504,6 +1506,10 @@ backend-test-pg-matrix:
     DEBUG: "True"
     ALLOWED_HOSTS: "localhost"
     PGOPTIONS: "-c lock_timeout=180s"  # #2536, see backend-test
+    # #3156: per-push legs deselect `slow` (backend-test-slow owns it on the
+    # default major); keep `migrations`, the matrix's reason to exist. The
+    # nightly variant overrides this to "" (no -m filter, full suite).
+    PG_TEST_MARKERS: "not slow"
   before_script:
     - !reference [.pip-floor, script]
     # uv like backend-test (#2496): the same requirements files, in order.
@@ -1530,6 +1536,9 @@ backend-test-pg-matrix-nightly:
     matrix:
       - PG_MAJOR: ["15", "16", "18"]
         PG_TEST_GROUP: ["1", "2", "3", "4", "5", "6", "7", "8"]
+  variables:
+    # Full suite, slow included (#3156): empty = no -m argument.
+    PG_TEST_MARKERS: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $SONAR_SCHEDULED == "true"'
       when: never
@@ -4216,6 +4225,9 @@ playwright-e2e:
   stage: test
   needs: []
   image: mcr.microsoft.com/playwright:v1.59.1-noble
+  # Two shards (#3158): each runs half the specs; every shard keeps its own
+  # playwright-report/ and test-results/ (GitLab stores artifacts per job).
+  parallel: 2
   allow_failure: false
   # No unconditional main fallback (#1266) — nothing needs this job, and it's
   # one of the more expensive ones to run needlessly (browser image pull +
@@ -4234,7 +4246,7 @@ playwright-e2e:
     - npm ci --prefer-offline
   script:
     - VITE_API_URL=http://localhost:8000 npm run build
-    - npx playwright test --output=test-results
+    - npx playwright test --output=test-results --shard=${CI_NODE_INDEX}/${CI_NODE_TOTAL}
   artifacts:
     when: always
     paths:
