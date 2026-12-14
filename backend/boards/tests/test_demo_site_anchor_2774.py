@@ -59,9 +59,15 @@ class DemoSiteAnchorTests(TestCase):
         def day(offset):
             return ANCHOR.date() + datetime.timedelta(days=offset)
 
+        # The connected layer's plans and the ones a board spec declares (Product Roadmap).
+        planned = [(action, day(days)) for _name, _column, _value, action, days in DIMENSION_PLANS]
+        planned += [
+            (action, day(days))
+            for spec in DEMO_SITE_BOARDS
+            for _dimension, _owner, action, days in spec.get("dimension_plans", {}).values()
+        ]
         self.assertEqual(
-            sorted(CardDimensionPlan.objects.values_list("next_action", "target_date")),
-            sorted((action, day(days)) for _name, _column, _value, action, days in DIMENSION_PLANS),
+            sorted(CardDimensionPlan.objects.values_list("next_action", "target_date")), sorted(planned),
         )
         # One connected-layer item (+5 days) and the Team Board's planned one (-2).
         due_changes = CardActivity.objects.filter(event_type=CardActivity.EventType.CHECKLIST_ITEM_DUE_CHANGED)

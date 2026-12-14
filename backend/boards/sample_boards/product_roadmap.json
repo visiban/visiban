@@ -580,9 +580,9 @@
       "threshold_alert_days": null,
       "is_dimension": true,
       "choice_resolutions": {
-        "Not needed": "not_applicable",
+        "Approved": "satisfied",
         "In review": "open",
-        "Approved": "satisfied"
+        "Not needed": "not_applicable"
       }
     }
   ],
