@@ -30,6 +30,7 @@ CI_POISON_VARS="
   FUZZ_DEEP_API_TOKEN
   ISSUES_API_TOKEN
   RENOVATE_TOKEN
+  COST_RECORD_GAPS_TOKEN
 "
 
 # Not poisoned, each with a reason, one `NAME:reason` per line (never grows silently:
