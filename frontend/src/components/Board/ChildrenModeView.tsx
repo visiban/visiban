@@ -69,7 +69,7 @@ interface Props {
   userTimezone?: string;
   /** The board's stale threshold: a collapsed band reads "Work idle Nd" past it (the card rollup's idle rule). */
   stalenessDays?: number;
-  /** Desktop: the host draws the board total in its tier 2 toolbar row, after the Show switch (#2763); without it the view draws its own line. */
+  /** Desktop: the host draws the board total in its toolbar row (#2763, #3123); without it the view draws its own line. */
   /** The board-wide in-progress count and its blocked label ("none blocked", "3 blocked"), for tier 2 (#2763). */
   onBoardTotal?: (inProgress: number | null, blockedLabel?: string | null) => void;
   /** #3125: the lane rollups, for the View trigger's child-board hint; `null` before the first read and on unmount. */

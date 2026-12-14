@@ -792,7 +792,7 @@ describe('BoardView — Children mode shows only the controls it honors (#2370 r
     }
   })
 
-  it('hides the Filters button, the filter row and the grid shortcuts in Children mode; the Show control carries ActiveMark (#2370 fix A8, A9, A11)', async () => {
+  it('hides the Filters button, the filter row and the grid shortcuts in Children mode; View › Show as carries ActiveMark (#2370 fix A8, A9, #3125, A11)', async () => {
     const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
     const spy = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
     vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue({ visible: true, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, last_moved_at: null })

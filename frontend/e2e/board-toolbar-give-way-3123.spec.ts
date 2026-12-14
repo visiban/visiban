@@ -3,8 +3,8 @@ import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 
 // #3122 / #3123 / #3077 — the board header row holds this board's controls (Live, Activity, Board actions ⋮), and
-// the board toolbar's target is one row at 1280px and wider (the one-row test is test.fixme until #3125), giving way in a fixed order on measured overflow. Geometry, so
-// it runs in a real browser.
+// the board toolbar is one row at 1280px and wider, giving way in a fixed order on measured overflow. Geometry, so it
+// runs in a real browser.
 
 // Long lane names make the Lanes and Go to lane labels long, as the issue's test line asks.
 const LANES = ['Alpha platform reliability', 'Bravo customer onboarding', 'Charlie billing migration'].map((name, i) => ({
@@ -15,11 +15,23 @@ const CARDS = Array.from({ length: 129 }, (_, k) => ({
   ...CARD, id: 1000 + k, uid: `g${String(k).padStart(10, '0')}`, title: `Give-way card ${k + 1}`, swimlane: LANES[k % 3].id, position: k, due_date: null,
 }))
 
-async function openBoard(page: Page) {
+// #3125: a board whose cards have children, with one lane drawing from 4 child boards, so the View button carries
+// the full hint "View · 4 child boards" (the widest View the design draws at 1280 and 1440).
+const CHILD_LANES = LANES.map((l, i) => ({
+  id: l.id, name: l.name, position: i, parents: i === 0 ? 3 : 0, child_boards: i === 0 ? 4 : 0, total: i === 0 ? 12 : 0, in_progress: i === 0 ? 12 : 0,
+  done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null,
+}))
+
+async function openBoard(page: Page, { childBoards = false } = {}) {
   await routeAuth(page)
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD_FULL, swimlanes: LANES, cards: CARDS, cards_can_have_children: childBoards }) }),
   )
+  if (childBoards) {
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/children-view/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ board_total: { in_progress: 12, total: 12, blocked: 0, hidden: 0, planned: 0 }, lanes: CHILD_LANES, rows: [], child_boards: [], next_cursor: null }) }),
+    )
+  }
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
@@ -42,7 +54,8 @@ function rowControls(page: Page, withTabs: boolean) {
       controls.getByRole('group', { name: 'Quick filters', exact: true }),
       controls.locator('[data-filters-trigger]'),
       controls.getByRole('button', { name: 'Lanes', exact: true }),
-      controls.getByRole('button', { name: 'View', exact: true }),
+      // The trigger, by its tour marker: with a child-board hint its name is "View options, this board has …" (#3125).
+      controls.locator('[data-tour-step="view-menu"]'),
       controls.getByTestId('board-count'),
       controls.getByRole('button', { name: 'Add column', exact: true }),
     ],
@@ -92,17 +105,18 @@ test.describe('board header row (#3122)', () => {
 })
 
 test.describe('board toolbar give-way (#3123)', () => {
-  // The design's target: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440.
-  // It assumes children C and D have taken the lane order, Go to lane, Collapse all (C: the Lanes menu, done) and the
-  // Cards / Children / Matrix switch (D) out of the row; until D ships the switch is still in it, so at 1440
-  // and 1280 the give-way order reaches step 4 (the tabs take their own line). Measured 2026-12-13, Linux fonts.
+  // The design: tabs, quick filters, Filters, Lanes, View, counts and + Column on one row at 1280 and 1440, now that
+  // the lane controls (#3124, the Lanes menu) and Cards / Children / Matrix (#3125, View › Show as) left the row. With
+  // the child-board hint too, the View button's widest form.
   for (const width of [1280, 1440]) {
-    test(`one row at ${width}px with a long count and long lane labels`, async ({ page }) => {
-      test.fixme(true, 'SUPPRESSED-UNTIL(#3125): the Cards / Children / Matrix switch still sits in the toolbar row')
-      await page.setViewportSize({ width, height: 800 })
-      await openBoard(page)
-      await expectOneRow(page)
-    })
+    for (const childBoards of [false, true]) {
+      test(`one row at ${width}px with a long count and long lane labels${childBoards ? ', and the child-board hint' : ''}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await openBoard(page, { childBoards })
+        if (childBoards) await expect(page.getByTestId('view-child-boards-hint')).toHaveText('· 4 child boards')
+        await expectOneRow(page)
+      })
+    }
   }
 
   test('one row, tabs included, at 1600px with a long count and long lane labels', async ({ page }) => {
@@ -124,12 +138,21 @@ test.describe('board toolbar give-way (#3123)', () => {
     })
   }
 
-  // #3077 (stays open): the controls line must not wrap whatever fonts the runner has; the tabs may take their own
-  // line (step 4), so this is one measured row, not the one-row target, which is the fixme test above. Letter spacing widens every glyph by the
-  // same amount on any font, so this stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
-  test('the controls stay on one measured line at 1440px with wider font metrics injected, by giving way (#3077)', async ({ page }) => {
+  // #3077: the controls line must not wrap whatever fonts the runner has. Font-independent: the window is first sized
+  // so the row only just fits at step 0 with this runner's own fonts (24px to spare), so the wider metrics injected
+  // after it overflow on every OS, and the row has to give way to stay on one line. Letter spacing widens every glyph
+  // by the same amount on any font, so it stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
+  test('the controls stay on one measured line with wider font metrics injected, by giving way (#3077)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await openBoard(page)
+    const row = page.getByTestId('board-controls')
+    await expect(row).toHaveAttribute('data-give-way', '0')
+    // The spare room at step 0 is the spacer before the counts (`flex-1`), the row's only stretchy child.
+    const spare = await row.evaluate((el) => Array.from(el.children).filter((c) => c.classList.contains('flex-1')).reduce((w, c) => w + c.getBoundingClientRect().width, 0))
+    expect(spare).toBeGreaterThan(24)
+    await page.setViewportSize({ width: Math.floor(1440 - spare + 24), height: 800 })
+    await expect.poll(() => row.evaluate((el) => Array.from(el.children).filter((c) => c.classList.contains('flex-1')).reduce((w, c) => w + c.getBoundingClientRect().width, 0))).toBeLessThanOrEqual(26)
+    await expect(row).toHaveAttribute('data-give-way', '0')
     await page.addStyleTag({ content: '[data-testid="board-controls"] * { letter-spacing: 0.06em !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })
     await expect.poll(() => page.getByTestId('board-controls').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     // No wrap: every control of the row on one line (the tabs too, unless the give-way order moved them above it).
@@ -151,7 +174,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       // What each step gives up, and what never goes.
       await expect(controls.locator('[data-filters-trigger]')).toBeVisible()
       await expect(controls.getByRole('button', { name: 'Lanes', exact: true })).toBeVisible()
-      await expect(controls.getByRole('button', { name: 'View', exact: true })).toBeVisible()
+      await expect(controls.locator('[data-tour-step="view-menu"]')).toBeVisible()
       const count = controls.getByTestId('board-count')
       if (step >= 5) await expect(count).toHaveCount(0)
       else if (step >= 1) { await expect(count).toHaveAttribute('data-short', 'true'); await expect(count).toContainText('129 cards') }

@@ -4,7 +4,7 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 import { contrastRatio, effectiveBackground, fillColor, textColor } from './contrast'
 
 // Children mode on the Board tab (#2370, planned sections #2550), at a phone and a wide window, light and dark:
-// the Show control, the mode and lane surviving a reload and a shared link, the lane band and planned wording,
+// View › Show as (#3125), the mode and lane surviving a reload and a shared link, the lane band and planned wording,
 // and 44px targets at 390px.
 const PARENT = { ...CARD, title: 'Acme: analytics module' }
 const BOARD = { ...BOARD_FULL, cards_can_have_children: true, cards: [PARENT] }
@@ -92,7 +92,7 @@ for (const width of [390, 1440]) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       await expect(mode.getByRole('region', { name: `${BOARD_FULL.swimlanes[0].name} lane` })).toContainText('4 in progress · 1 planned')
       await expect(mode.getByText(width === 390 ? "+4 you can't open" : "+4 on a board you can't open")).toBeVisible()
-      // The board total sits in tier 2 after the Show switch from sm up (#2763); on phone the view tabs keep their own row.
+      // The board total sits in the toolbar row from sm up (#2763, #3123); on phone the view tabs keep their own row.
       if (width === 390) {
         await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('link', { name: 'Board' }).or(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board', exact: true }))).toBeInViewport()
       } else {
