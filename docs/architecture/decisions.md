@@ -454,6 +454,8 @@ These bind #448 and #1774 alike. They are requirements, not a component design: 
 - **Edition of the flow charts (resolved).** The owner ruled on 2026-11-02 (#1750) that the cumulative flow diagram, the CFD bottleneck highlight and the other #448 charts are OSS; see [Analytics (split)](open-core-boundary.md#analytics-split). Extension panels still render in the Summary tab (see `docs/api/boards.md`), not in #448's Analytics grid. This record does not change the open-core boundary.
 - **The chart components' layout and interaction.** That is #448's `ux-design` pass, bound by the requirements above.
 
+> **Note (2026-12-13, #3145):** a `series` panel whose chart frame is narrower than 360px drops direct labels; the legend, dash pattern and mark shape identify each series.
+
 ---
 
 <a id="default-card-density"></a>

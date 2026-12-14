@@ -166,6 +166,8 @@ An `info` toast in the shared region (key `import-summary`; placement, pausing a
 
 - **Free-text filter inputs in the same row clear on Escape, all of them.** Escape resets the input and blurs. Applying it to only some inputs in a row is worse than applying it to none — a keyboard user who learns the affordance on one input expects it on its neighbors.
 
+- **A hand-rolled `role="menu"` uses `useTypeahead({ wordsOnly: true })`, with one buffer per menu level.** It skips disabled items, and it also handles keys on the trigger while the menu is open and focus is still there.
+
 ### SplitButton
 
 Use `SplitButton` whenever a toolbar action has a dominant single-click behavior plus a menu of granular variants (e.g. Collapse / Collapse lanes / Collapse columns). Rules:

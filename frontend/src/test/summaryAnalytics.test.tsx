@@ -85,6 +85,25 @@ describe('SummaryView', () => {
     expect(screen.getByText('4.5')).toBeInTheDocument() // avg_cycle_days
   })
 
+  it.each([
+    ['a button', () => {}],
+    ['text', undefined],
+  ])('pins the name column, header included, and wraps a long name as %s (#3145)', async (_, onOpenSwimlane) => {
+    const name = 'x'.repeat(60)
+    mockGetBoardSummary.mockResolvedValue({
+      swimlanes: [{
+        id: 1, name, color: '#3B82F6', total_cards: 1, stage_distribution: { 'To Do': 1 },
+        velocity_7d: 0, velocity_30d: 0, active_cards: 1, done_30d: 0, avg_cycle_days: null,
+      }],
+    } as never)
+    render(<SummaryView boardId={1} columns={['To Do']} onOpenSwimlane={onOpenSwimlane} />)
+    expect(await screen.findByText(name)).toHaveClass('[overflow-wrap:anywhere]', 'min-w-[8ch]')
+    const region = screen.getByRole('group', { name: 'Swimlane summary table' })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(region).toHaveClass('overflow-x-auto', 'p-0.5')
+    expect(within(region).getByRole('columnheader', { name: 'Swimlane' })).toHaveClass('sticky', 'left-0', 'bg-sunken')
+  })
+
   describe('extension panels (#1770)', () => {
     const lane = {
       id: 1, name: 'Customer A', color: '#3B82F6', total_cards: 5,
@@ -143,7 +162,8 @@ describe('SummaryView', () => {
       })
       render(<SummaryView boardId={1} columns={['To Do', 'Done']} />)
       await screen.findByRole('group', { name: 'Risk' })
-      expect(screen.getAllByRole('group')).toHaveLength(1)
+      // The panel and the swimlane table's scroll region (#3145).
+      expect(screen.getAllByRole('group')).toHaveLength(2)
       expect(screen.queryByText('Legacy')).toBeNull()
       warnSpy.mockRestore()
     })

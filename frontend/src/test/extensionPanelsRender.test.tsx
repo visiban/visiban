@@ -145,6 +145,14 @@ describe('series panel (#1774)', () => {
     expect(img.querySelectorAll('[stroke-dasharray]').length).toBeGreaterThan(0)
   })
 
+  it('wraps a long unbroken series label inside its legend item', () => {
+    const long = 'x'.repeat(80)
+    const panel: ExtensionPanel = { ...chart, series: [{ label: long, values: [1, 2, 3, 4] }] } as ExtensionPanel
+    render(<ExtensionPanels panels={[panel]} />)
+    const legend = screen.getByRole('list', { name: /legend/ })
+    expect(within(legend).getByText(long)).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
+  })
+
   it('tells four series apart by pairwise-distinct dash patterns and mark shapes', () => {
     const four = {
       ...chart,

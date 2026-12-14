@@ -77,12 +77,12 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
     body = (
       <>
       {/* The table scrolls in its own box, so on a phone it never drags the notices and panels sideways (#3145). */}
-      <div role="region" aria-label="Swimlane summary table" tabIndex={0} className="overflow-x-auto rounded focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis">
+      <div role="group" aria-label="Swimlane summary table" tabIndex={0} className="overflow-x-auto rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
               {/* Row 1: Section headers */}
-              <th className="pb-2 pr-4 font-medium text-left" rowSpan={2}>Swimlane</th>
+              <th className="pb-2 pr-4 font-medium text-left sticky left-0 bg-sunken" rowSpan={2}>Swimlane</th>
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Cards</th>
               {/* #1149 — blocked now, manual or relation (the card's is_blocked). */}
               <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Blocked</th>
@@ -113,12 +113,12 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                           onClick={() => onOpenSwimlane(row.id)}
                           aria-label={`Show ${row.name} on the board`}
                           title={`Show ${row.name} on the board`}
-                          className="font-medium text-info text-left min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
+                          className="font-medium text-info text-left [overflow-wrap:anywhere] min-w-[8ch] min-h-6 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"
                         >
                           {row.name}
                         </button>
                       ) : (
-                        <span className="font-medium text-fg">{row.name}</span>
+                        <span className="font-medium text-fg [overflow-wrap:anywhere] min-w-[8ch]">{row.name}</span>
                       )}
                     </div>
                   </td>

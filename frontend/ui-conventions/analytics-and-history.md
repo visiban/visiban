@@ -25,14 +25,14 @@ A History row wraps its text (#2747; it also carries the full text in `title`), 
 
 ## Summary and analytics table layout
 
-- Any table in a Summary or Analytics view that may exceed the viewport width must **pin its first column** sticky-left: `sticky left-0 bg-sunken` (matching the column's own background token)
+- Any table in a Summary or Analytics view that may exceed the viewport width must **pin its first column** sticky-left: `sticky left-0 bg-sunken` (matching the column's own background token). Its header cell is pinned the same way, or the heading scrolls off above the pinned cells
 - New metric columns grouped under a common section must use a two-row `<thead>`: first row `colspan` spanning the group with a `text-xs text-fg-muted uppercase tracking-wide` group label, second row with individual headers
 - Numeric metric cells: `font-mono text-fg-secondary`; zero or null values render `—` in `text-fg-muted`, never `0`
 - **A column that expands into child columns (#2764)** keeps its disclosure button (`aria-expanded`, chevron, `focus:ring-inset`) in a `scope="colgroup"` header spanning the total and its children, backed by a matching `<colgroup span>` (one `<colgroup>` per top-level header, before `<thead>`; without them the scope applies to no cells). A second header row names each, including the total's statistic ("Average"), and the other headers span both rows. Closed by default. A note, shown only while open, says when the children need not add up to the total.
 
 ## Extension panels (Summary tab)
 
-- `SummaryView` renders enterprise `extension_panels` directly after the swimlane `</table>`, inside the same scroll container, via `ExtensionPanels`. Render nothing (no wrapper, heading, or margin) when there are none.
+- `SummaryView` renders enterprise `extension_panels` after the swimlane table's scroll region, inside `SummaryView`'s scroll root, via `ExtensionPanels`. Render nothing (no wrapper, heading, or margin) when there are none.
 - The array is untrusted: always run it through `parseExtensionPanels` (`parseExtensionPanels.ts`); never render raw entries.
 - A panel supplies text and numbers only, never classes, colors, styles, HTML, Markdown, or links. Render every string as a React text node. A future link field must pass `isHttpUrl()` from `utils/externalRef.ts`.
 - Each panel is `role="group"` labeled by its `<h3>`, per § Inline summary panels. Derive the heading id from `useId()`, never from the payload id.

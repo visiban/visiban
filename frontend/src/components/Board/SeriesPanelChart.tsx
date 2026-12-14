@@ -7,7 +7,8 @@ import type { SeriesPanel } from "./parseExtensionPanels";
 /**
  * The `series` extension panel (#1774), drawn on the shared chart primitive.
  * Series share one hue, so each is told apart by a dash pattern and a mark
- * shape, plus a direct label at its last point and a legend in the same shapes.
+ * shape and a legend in the same shapes, plus a direct label at its last point
+ * when the chart frame is at least `DIRECT_LABEL_MIN_WIDTH` wide.
  * The payload supplies text and numbers only: no color, class or link.
  */
 
@@ -159,7 +160,7 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
                   <line x1={0} x2={28} y1={6} y2={6} stroke={CHART_HUE} strokeWidth={2} strokeDasharray={DASHES[si]} />
                   <Mark shape={SHAPES[si]} x={14} y={6} />
                 </svg>
-                {s.label}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{s.label}</span>
               </li>
             ))}
           </ul>
