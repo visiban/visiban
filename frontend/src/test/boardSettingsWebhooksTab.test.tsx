@@ -637,7 +637,8 @@ describe('Webhooks tab — detail', () => {
       vi.mocked(getAuthProviders).mockResolvedValueOnce({ google: true, github: true, gitlab: false, oidc: false, oidc_name: null })
       await lapseThenTakeOver(user)
       const github = await screen.findByRole('button', { name: 'Continue with GitHub' })
-      expect(github).toHaveFocus()
+      // The button is in the DOM one passive effect before it is focused.
+      await waitFor(() => expect(github).toHaveFocus())
       await user.click(github)
       const google = screen.getByRole('button', { name: 'Continue with Google' })
       expect(google).toHaveAttribute('aria-disabled', 'true')
@@ -695,7 +696,9 @@ describe('Webhooks tab — detail', () => {
     ] as const)('reports a sign-in that was %s', async (error, copy) => {
       m.list.mockResolvedValue([lapsed()])
       await renderTab({ currentUserHasPassword: false, takeOverReturn: { webhookId: 1, error } })
-      expect(await screen.findByRole('button', { name: 'Continue with GitHub' })).toHaveFocus()
+      const go = await screen.findByRole('button', { name: 'Continue with GitHub' })
+      // The button is in the DOM one passive effect before it is focused.
+      await waitFor(() => expect(go).toHaveFocus())
       expect(screen.getByRole('alert')).toHaveTextContent(copy)
     })
 
