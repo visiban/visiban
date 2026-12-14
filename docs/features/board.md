@@ -27,7 +27,7 @@ Templates apply once, at creation. Afterward you can rename, reorder, add, or re
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Board admins can rename a board without opening the settings modal: choose **Board actions ⋮ → Rename board** in the board header, and the name turns into an inline edit field (selecting the name itself opens the board switcher). Press **Enter** to confirm, **Escape** to cancel. Non-admins see the board name as plain text and cannot click to edit it.
+Board admins can rename a board without opening the settings modal: choose **Board actions ⋮ → Rename board** in the board header, and the name turns into an inline edit field (selecting the name itself opens the board switcher). Press **Enter** to confirm, **Escape** to cancel. For everyone, the name itself is the board switcher button; members and viewers have no **Rename board** item.
 
 **API:** `PATCH /api/v1/boards/{id}/` with `{ "name": "New name" }`
 
@@ -453,7 +453,7 @@ Each link opens that topic's section on its own page.
 
 ## The board toolbar
 
-On the Board tab the toolbar is one row. From left to right:
+On the Board tab the toolbar is one measured row: it gives way step by step (below) instead of wrapping. One row at 1280px and wider is the target once the lane controls and the Cards / Children / Matrix switch move into the Lanes and View menus; until then a wide window can still give way, or wrap past the last step. From left to right:
 
 - **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.

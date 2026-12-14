@@ -124,9 +124,10 @@ test.describe('board toolbar give-way (#3123)', () => {
     })
   }
 
-  // #3077: a test that fails on the wrap whatever fonts the runner has. Letter spacing widens every glyph by the
+  // #3077 (stays open): the controls line must not wrap whatever fonts the runner has; the tabs may take their own
+  // line (step 4), so this is one measured row, not the one-row target, which is the fixme test above. Letter spacing widens every glyph by the
   // same amount on any font, so this stands in for macOS system-ui (or a wider fallback) on the Linux CI fonts.
-  test('one row at 1440px with wider font metrics injected (#3077)', async ({ page }) => {
+  test('the controls stay on one measured line at 1440px with wider font metrics injected, by giving way (#3077)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await openBoard(page)
     await page.addStyleTag({ content: '[data-testid="board-controls"] * { letter-spacing: 0.06em !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })
