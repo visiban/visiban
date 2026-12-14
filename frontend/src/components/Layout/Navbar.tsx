@@ -178,7 +178,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
     <>
       {/* #3126 (fixes #3079): on a phone board page the header is two lines with 16px gutters. Line 1: menu, the board
           name (the switcher, wrapping to two lines), Search and Board actions ⋮. Line 2: star, health, Live, a spacer,
-          Notifications (360px and wider; below that it joins line 1) and Activity. The board's controls are portaled
+          Notifications and Activity (below 360px Live shows its dot only, so line 2 still fits). The board's controls are portaled
           into the header, so the line each one takes is set by flex order here (BOARD_HEADER_ORDER). */}
       <header role="banner" data-two-line={afterBreadcrumb ? "phone" : undefined} className={`h-14 max-sm:relative bg-sunken border-b border-line flex items-center px-4 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1 max-sm:h-auto max-sm:flex-wrap max-sm:py-1 max-sm:gap-x-1 max-sm:gap-y-0.5" : "max-sm:h-12 max-sm:px-1 max-sm:gap-1"} shrink-0`}>
         {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
@@ -272,7 +272,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
           {primaryAction}
 
           {/* Notification bell */}
-          <div ref={bellRef} className={`relative max-sm:static${afterBreadcrumb ? " max-sm:order-9 max-[359px]:order-3" : ""}`}>
+          <div ref={bellRef} className={`relative max-sm:static${afterBreadcrumb ? " max-sm:order-9" : ""}`}>
             <button
               type="button"
               onClick={openBell}

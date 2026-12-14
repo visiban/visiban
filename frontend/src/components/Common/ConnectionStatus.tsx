@@ -191,7 +191,7 @@ export default function ConnectionStatus({
         className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && !keepHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />
-        {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}`}>{variant.label}</span>}
+        {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}${keepHealthyOnPhone ? " max-[359px]:sr-only" : ""}`}>{variant.label}</span>}
       </button>
       {/* Outside the button, so hiding the healthy dot on phones never unmounts the live region: a change to reconnecting or offline must still be announced. */}
       {liveRegion}

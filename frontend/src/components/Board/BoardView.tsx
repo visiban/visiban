@@ -5349,7 +5349,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 <svg aria-hidden="true" data-testid="add-column-plus" className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
               </button>
             )}
-            {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full pt-1">{toolbarChips}</div>}
+            {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full min-w-0 pt-1 [&>*]:flex-wrap [&>*]:gap-y-1.5">{toolbarChips}</div>}
             {quickFiltersShown && (
               <div data-testid="board-phone-caption" className="basis-full pt-1 text-[13px] text-fg-secondary">
                 <BoardCountStatus inProgress={commitmentInProgress} active={showChips} drawn={drawnCardCount} total={showChipCountsValue.all} laneCount={board.swimlanes.length} onClear={() => setShowChips([])} />

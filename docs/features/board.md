@@ -64,7 +64,7 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 The header never tucks away.
 
-**On a phone** (below 600 px) the header is two lines. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Notifications moves up beside Search. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
+**On a phone** (below 600 px) the header is two lines. The first holds the menu button, the board name (select it to switch boards; a long name wraps to a second line and ends with "…", and the full name is read out and shown in the switcher), **Search** and **Board actions ⋮**. The second holds the star, the health status, **Live**, then **Notifications** and **Activity** at the end. Below 360 px, Live shows only its dot. Your account (who you are signed in as, and **Sign out**) is in the navigation drawer, opened from the menu button, next to Settings. On a phone, Board actions ⋮ has no Keyboard shortcuts item.
 
 Under the header, the phone toolbar is:
 

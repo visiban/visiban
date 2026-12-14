@@ -4,7 +4,7 @@
  * The Filters sheet keeps its own draggable handle (#2697), which grows the sheet to full height.
  */
 export const PHONE_SHEET_PANEL =
-  "fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl bg-surface border-t border-line-strong shadow-xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]";
+  "fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl bg-surface border-t border-line-strong shadow-xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&_kbd]:hidden";
 
 /** The scrim under a phone sheet; a press on it closes the sheet. */
 export const PHONE_SHEET_SCRIM = "fixed inset-0 z-40 bg-backdrop/60";
