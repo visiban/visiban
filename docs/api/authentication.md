@@ -419,7 +419,7 @@ Tokens created before 1.2 retain the old behavior here and can still mint and re
 
 ### Session-only account-security endpoints
 
-A few account-security operations ignore token scopes: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
+A few account-security operations ignore token scopes: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794), and so is `POST /api/v1/auth/me/connected-accounts/{provider}/connect/` (1.3, #2233); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
 
 ### Legacy tokens
 
@@ -938,9 +938,42 @@ List the sign-in providers the caller has connected. One row per provider config
 | `email` | string or null | The email the provider reported, when connected and known; `null` when not connected. Always present. |
 | `connected_at` | string (ISO 8601) or null | When the provider was connected; `null` when not connected. Always present. *Changed in 1.2 (#1871): previously omitted on a disconnected row; the schema now documents both `email` and `connected_at` as always present and nullable.* |
 
-Connecting is not an API call: the browser POSTs (with the CSRF token) to `/accounts/<provider>/login/?process=connect` — `/accounts/oidc/oidc/login/?process=connect` for generic OIDC — and returns to `/settings` as described under [Auth error redirects](#auth-error-redirects).
+Connecting is a browser round trip through the provider. The web app starts it with [`POST /api/v1/auth/me/connected-accounts/{provider}/connect/`](#connected-accounts-connect) (1.3, #2233) and then navigates to the provider URL it returns. Posting a form (with the CSRF token) to `/accounts/<provider>/login/?process=connect` — `/accounts/oidc/oidc/login/?process=connect` for generic OIDC — still works from a page on the API's own origin. Either way the browser returns to `/settings` as described under [Auth error redirects](#auth-error-redirects).
 
 For an account with a usable password, the callback first requires a recent authentication (a sign-in recorded by allauth's flows, or the `/accounts/reauthenticate/` page, within `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds; a login through `POST /api/v1/auth/login/` does not count). Without one it redirects to `/accounts/reauthenticate/?next=/accounts/<provider>/login/?process=connect` (URL-encoded) and connects nothing; once the password is confirmed, the browser returns to the provider's connect start to begin again. An identity already connected to the caller's account is not asked. An account without a usable password is not asked; its primary email address is sent a notice after the provider is connected. Added in 1.2 (#1710).
+
+<a id="connected-accounts-connect"></a>
+
+### `POST /api/v1/auth/me/connected-accounts/{provider}/connect/`
+
+Start connecting a provider to the caller's account. The backend runs allauth's connect start (`process=connect`) and stores the round trip's state, and its PKCE verifier when the provider uses PKCE, in the caller's session. It returns the provider's authorization URL. The client then sends the browser there with a top-level GET; the provider returns it to the backend's callback, which connects the identity to the session's user and redirects to `/settings` (see [Auth error redirects](#auth-error-redirects)). Added in 1.3 (#2233).
+
+This is an ordinary API write: same cookie session, same `X-CSRFToken` header and same trusted-origin check as every other `POST`. A client on another origin sends it as a CORS request, which always carries its real `Origin`. The SPA's `Referrer-Policy` doesn't affect it. A request whose `Origin` is `null` is refused by the CSRF check, as everywhere.
+
+**Permission:** Requires authentication. **Interactive session only:** a request authenticated with a token (a personal access token, whatever its scopes, or the login API token) is refused with `403 Forbidden`. The state lives in the session that started the round trip, so only that browser can finish it. A leaked token can't start adding a way to sign in. Accounts with a forced password or username change pending are refused, like other API calls.
+
+**Path parameter:** `provider`: `google`, `github`, `gitlab`, or `oidc`, and only when that provider is configured on the instance.
+
+**Request body:** none. The request takes no `next` or redirect URL; the connect always ends on `/settings`.
+
+**Response** `200 OK`
+
+```json
+{ "authorization_url": "https://github.com/login/oauth/authorize?client_id=...&redirect_uri=...&scope=...&response_type=code&state=..." }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `authorization_url` | string (URL) | The provider's authorization URL, built from the configured app. Navigate the browser to it. Each call stores a new state; allauth keeps the 10 newest per session. |
+
+The recent-authentication rule above still applies at the callback. An account with a usable password and no recent authentication is sent to `/accounts/reauthenticate/`. That page and the Continue page after it are served by the backend on its own origin, so the SPA's referrer policy doesn't affect them either.
+
+| Status | Reason |
+|---|---|
+| `401 Unauthorized` | Request is not authenticated |
+| `403 Forbidden` | Authenticated with a token rather than an interactive session: `{"detail": "Connecting a sign-in provider is available from an interactive session only."}`. Checked before the provider is looked up, so the answer is the same for every provider. Also returned when the CSRF token or trusted origin check fails, or a forced change is pending. |
+| `404 Not Found` | No such provider, or it isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
+| `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched): `{"detail": "Couldn't start connecting that account. Please try again."}` |
 
 ### `DELETE /api/v1/auth/me/connected-accounts/{provider}/`
 

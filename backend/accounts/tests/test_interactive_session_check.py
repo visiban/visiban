@@ -1,7 +1,7 @@
 """``request_is_interactive_session`` is a positive check on the authenticator (#1839).
 
 The session-only account rules (first password, email change, username change,
-provider disconnect) all go through this one helper. It requires the
+provider disconnect, provider connect start) all go through this one helper. It requires the
 authenticator that accepted the request to be a ``SessionAuthentication``; an
 authenticator that returns ``(user, None)`` is not a session.
 """
@@ -15,7 +15,7 @@ from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
 from accounts import credentials
-from accounts.views import ConnectedAccountDetailView
+from accounts.views import ConnectedAccountDetailView, ConnectedAccountStartView
 
 User = get_user_model()
 
@@ -172,6 +172,19 @@ class StubAuthenticatorRefusedOnSessionOnlyRulesTests(TestCase):
             response = APIClient().delete("/api/v1/auth/me/connected-accounts/github/")
         finally:
             ConnectedAccountDetailView.authentication_classes = original
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("interactive session only", response.json()["detail"])
+
+    def test_provider_connect_start_refuses_it(self):
+        # #2233: a (user, None) authenticator has no cookie session to hold
+        # the round trip's state.
+        user = User.objects.create_user(username="conn", email="conn@example.com", password="pass12345678")
+        original = ConnectedAccountStartView.authentication_classes
+        ConnectedAccountStartView.authentication_classes = [_StubFor(user)]
+        try:
+            response = APIClient().post("/api/v1/auth/me/connected-accounts/github/connect/")
+        finally:
+            ConnectedAccountStartView.authentication_classes = original
         self.assertEqual(response.status_code, 403)
         self.assertIn("interactive session only", response.json()["detail"])
 

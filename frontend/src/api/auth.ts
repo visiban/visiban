@@ -1,5 +1,5 @@
 import client from "./client";
-import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount } from "../types";
+import type { User, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -126,9 +126,23 @@ export const revokeToken = (id: number) =>
   client.delete(`/api/v1/auth/tokens/${id}/`);
 
 // #1314: connected sign-in providers. Connecting is a browser round trip
-// (see startProviderConnect in components/Common/ProviderIcons), not an API call.
+// through the provider; startConnectedAccount below only starts it (see
+// startProviderConnect in utils/oauth.ts).
 export const listConnectedAccounts = () =>
   client.get<ConnectedAccount[]>("/api/v1/auth/me/connected-accounts/").then((r) => r.data);
+
+/**
+ * Start connecting `provider` (#2233). The backend stores the round trip's
+ * state in this session and answers the provider URL to navigate to. A normal
+ * API write (CORS fetch + X-CSRFToken), so it works when VITE_API_URL is
+ * another origin whatever the SPA host's Referrer-Policy.
+ */
+export const startConnectedAccount = (provider: string) =>
+  client
+    .post<ConnectedAccountStart>(
+      `/api/v1/auth/me/connected-accounts/${encodeURIComponent(provider)}/connect/`,
+    )
+    .then((r) => r.data);
 
 // Answers 204 with no body (#2005): refetch listConnectedAccounts() for the new state.
 export const disconnectAccount = (provider: string): Promise<void> =>
