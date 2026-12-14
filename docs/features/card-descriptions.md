@@ -20,17 +20,18 @@ Click anywhere on the description area. A toolbar appears and the cursor lands a
 
 ### Leaving the card with unsaved changes *(1.3+)*
 
-Every way out of an open, changed description asks first. Nothing is saved unless you select **Save**.
+Every exit that can ask asks first; the few that cannot are listed at the end of the table. Nothing is saved unless you select **Save**.
 
 | What you do | What happens |
 |---|---|
 | **Escape** | Asks **Discard unsaved changes?** in the editor. **Discard** restores the saved text and leaves edit mode; the card stays open. |
-| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, **‹ parent**, or Enter in the title when "close on Enter" is on | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
+| Close (**×**), the phone **‹ Board** button, the swimlane or column name in the breadcrumb, **‹ parent** (a Ctrl-, ⌘-, Shift- or Alt-click, or a middle-click, opens it in a new tab and does not ask), or Enter in the title when "close on Enter" is on | Asks the same question. **Discard** drops your changes and then closes the card (or opens the parent). **Keep editing** keeps your draft and the card stays open. |
 | Pressing outside the card, on the board or on another control (a toolbar or navigation link) | Asks the same question, and that press does nothing else. **Discard** closes the card; press the control again if you still want it. |
 | The **Comments and history** or **Children** tab, or the parent chip that opens **Children** | Asks the same question. **Discard** switches tabs. |
+| Opening the Activity drawer (**Ctrl+\\** or **⌘\\**), the **View in Archived** action on the "Card archived" notice, the Archived shortcut, or the command palette's **Open full history** | Asks the same question. **Discard** closes the card and then does what you asked. **Keep editing** keeps the card open and does nothing else. |
 | Another card: **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, a card opened from Analytics, the **Parent** link in the card's details, a related card, the command palette (including open, why stale, block and unblock on a search result), or a link to another card on this board, such as a notification opened with the keyboard | Asks the same question. **Discard** opens the other card. |
 | Reload, close the browser tab, or leave the site | The browser asks whether to leave the page. |
-| Anything that leaves without a chance to ask: the browser's Back button, or a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard) | Your draft is kept for this browser tab. The next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it. If someone changed the description after your draft began, the note adds **This description changed elsewhere since; Save replaces that change.** Your draft stays in the editor until you choose. |
+| Anything that leaves without a chance to ask: the browser's Back and Forward buttons, a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard), **Archive** and **Delete** from the card (each has its own confirmation, which does not mention the draft), and the card closing because it was deleted or archived elsewhere | Your draft is kept for this browser tab. The next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it. If someone changed the description after your draft began, the note adds **This description changed elsewhere since; Save replaces that change.** Your draft stays in the editor until you choose. |
 
 While the question is showing, trying another way out moves you back to it rather than asking twice, and **Discard** then does the last thing you tried.
 

@@ -2145,9 +2145,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Structural exclusion with the card sheet (#2274): the drawer is never open
   // while a card is selected, whatever order the two states change in.
   const drawerOpen = drawerView !== null && selectedCard === null;
+  // #3128: the drawer and the card sheet never show together, so opening the drawer closes an open sheet
+  // (the effect below). That is an exit like any other: with a changed description held, ask first and open
+  // the drawer only after Discard. Guarded here, where the drawer is requested, not in the effect, which
+  // cannot ask. With no card open (or nothing held) this is the plain setter.
   const setDrawerOpen = useCallback(
-    (v: boolean | ((p: boolean) => boolean)) =>
-      setDrawerView((cur) => ((typeof v === "function" ? v(cur !== null) : v) ? (cur ?? "recent") : null)),
+    (v: boolean | ((p: boolean) => boolean)) => {
+      const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur !== null) : v) ? (cur ?? "recent") : null));
+      // With a card open the drawer is closed, so the request is "open" exactly when v(false) is true.
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      apply();
+    },
     [],
   );
   const [activityFeed, setActivityFeed] = useState<ActivityEntry[]>([]);
@@ -2158,8 +2166,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [showShortcuts, setShowShortcuts] = useState(false);
   const showArchived = drawerView === "archived" && selectedCard === null;
   const setShowArchived = useCallback(
-    (v: boolean | ((p: boolean) => boolean)) =>
-      setDrawerView((cur) => ((typeof v === "function" ? v(cur === "archived") : v) ? "archived" : cur === "archived" ? null : cur)),
+    (v: boolean | ((p: boolean) => boolean)) => {
+      const apply = () => setDrawerView((cur) => ((typeof v === "function" ? v(cur === "archived") : v) ? "archived" : cur === "archived" ? null : cur));
+      // #3128: the same guard as setDrawerOpen (the archive toast's "View in Archived" lands here).
+      if (selectedCardIdRef.current != null && (typeof v === "function" ? v(false) : v) && descriptionDraftBlocks(apply)) return;
+      apply();
+    },
     [],
   );
   const [showExport, setShowExport] = useState(false);
@@ -2897,7 +2909,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFiltersRef.current({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
-    const showHistory = () => setViewRef.current("history");
+    // #3128: Full history unmounts the open card sheet, so a held description asks first.
+    const showHistory = () => {
+      if (selectedCardIdRef.current != null && descriptionDraftBlocks(() => setViewRef.current("history"))) return;
+      setViewRef.current("history");
+    };
     const openSettings = () => setShowSettings(true);
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);

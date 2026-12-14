@@ -1132,6 +1132,24 @@ describe('CardDetail sheet — exits ask before dropping a changed description (
     expect(props.onClose).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['Cmd', { metaKey: true }], ['Ctrl', { ctrlKey: true }], ['Shift', { shiftKey: true }], ['Alt', { altKey: true }], ['middle button', { button: 1 }],
+  ])('a %s-click on "‹ parent" is left to the browser, with no prompt (#3128)', (_name, mods) => {
+    const parent = {
+      hidden: false as const, id: 900, title: 'Initech: security review', board_id: 3, board_name: 'Pipeline',
+      column_id: 1, column_name: 'Qualify', swimlane_id: 1, swimlane_name: 'Lane', archived: false, board_parent_name_singular: '',
+    }
+    render(<CardDetail {...defaultProps()} card={makeCard({ parent })} backToParentId={900} />)
+    hold()
+    const link = screen.getByRole('link', { name: 'Back to Initech: security review' })
+    let guardCanceled: boolean | null = null
+    // Runs after React's root handler: sees whether the guard prevented the default, then stops jsdom navigating.
+    document.addEventListener('click', (e) => { guardCanceled = e.defaultPrevented; e.preventDefault() }, { once: true })
+    fireEvent.click(link, mods)
+    expect(proceed).toBeNull()
+    expect(guardCanceled).toBe(false)
+  })
+
   it('Enter in the title with "close on Enter" on waits for Discard', () => {
     setViewport(1280)
     const props = defaultProps()

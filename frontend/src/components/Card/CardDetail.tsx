@@ -2127,7 +2127,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               aria-label={`Back to ${backParent.title}`}
               data-testid="back-to-parent"
               // #3128: a changed description holds the link; Discard follows it.
-              onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
+              onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
               className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               <span aria-hidden="true">‹</span><span className="truncate">{backParent.title}</span>

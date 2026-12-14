@@ -6494,6 +6494,48 @@ describe('BoardView asks before a card swap drops a changed description (#3128)'
     expect(proceed).toBeNull()
   })
 
+  it.each([
+    ['Cmd+\\ (the Activity drawer)', () => fireEvent.keyDown(document, { key: '\\', metaKey: true }), () => screen.getByRole('complementary', { name: 'Activity' })],
+    ['the Archived shortcut (also the archive toast "View in Archived")', () => fireEvent.keyDown(document, { key: 'y' }), () => screen.getByTestId('archived-panel')],
+  ])('holds %s from a changed description until Discard, and Keep editing leaves the sheet open', async (_from, press, shown) => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    press()
+    expect(proceed).not.toBeNull()
+    // Keep editing: the exit is never replayed, so the sheet stays and the drawer stays closed.
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    expect(screen.queryByTestId('archived-panel')).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'Activity' })).toBeNull()
+    discard()
+    expect(screen.queryByTestId('card-detail')).toBeNull()
+    expect(shown()).toBeInTheDocument()
+  })
+
+  it('opens the drawer at once, with no prompt, when no description is held', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    fireEvent.keyDown(document, { key: '\\', metaKey: true })
+    expect(screen.queryByTestId('card-detail')).toBeNull()
+    expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
+  })
+
+  it('holds the command palette "Open full history" until Discard, and Keep editing leaves the sheet open', async () => {
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    openCardEvent(1)
+    await screen.findByTestId('card-detail')
+    hold()
+    act(() => { window.dispatchEvent(new Event('visiban:show-history')) })
+    expect(proceed).not.toBeNull()
+    expect(mockSetSearchParams).not.toHaveBeenCalled()
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('First card')
+    discard()
+    const update = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
+    expect(update(new URLSearchParams()).get('view')).toBe('history')
+  })
+
   it('holds a click on another card until Discard', async () => {
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     openCardEvent(1)

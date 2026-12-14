@@ -171,6 +171,8 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
               // #3128: opening the parent swaps the open card; a changed description holds the link
               // for its Discard prompt, and Discard follows it (the same as "‹ parent").
               const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+                // A modified click opens a new tab and unmounts nothing: the browser handles it, no prompt.
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 const link = e.currentTarget;
                 if (descriptionDraftBlocks(() => link.click())) e.preventDefault();
               };

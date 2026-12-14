@@ -159,6 +159,29 @@ describe("CardParentSection (#1104)", () => {
     }
   });
 
+  it.each([["Cmd", { metaKey: true }], ["Ctrl", { ctrlKey: true }], ["Shift", { shiftKey: true }], ["Alt", { altKey: true }], ["middle button", { button: 1 }]])(
+    "a %s-click on the parent link is left to the browser, with no prompt (#3128)",
+    (_name, mods) => {
+      render(
+        <MemoryRouter initialEntries={["/boards/20"]}>
+          <CardParentSection board={childBoard} card={makeCard({ parent: visibleParent })} canEdit />
+        </MemoryRouter>,
+      );
+      let proceed: (() => void) | null = null;
+      const unregister = registerDescriptionDraftGuard((p) => { proceed = p; return true; });
+      try {
+        let guardCanceled: boolean | null = null;
+        // Runs after React's root handler: records whether the guard prevented the default, then stops jsdom navigating.
+        document.addEventListener("click", (e) => { guardCanceled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+        fireEvent.click(screen.getByRole("link", { name: "Initech: security review" }), mods);
+        expect(proceed).toBeNull();
+        expect(guardCanceled).toBe(false);
+      } finally {
+        unregister();
+      }
+    },
+  );
+
   it("shows the server's sibling count, and nothing for an only child or an older server (#2443)", () => {
     const { rerender } = render(
       <CardParentSection board={childBoard} card={makeCard({ parent: { ...visibleParent, siblings_total: 5, siblings_done: 2 } })} canEdit />,
