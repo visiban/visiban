@@ -171,3 +171,30 @@ test.describe('board toolbar give-way (#3123)', () => {
     await expect.poll(async () => Number(await controls.getAttribute('data-give-way'))).toBeLessThanOrEqual(seen[0])
   })
 })
+
+// frontend/CLAUDE.md § Phones and tablets: every moved action keeps a reachable phone position. On a phone the
+// header's Live, Activity and Board actions stay in the toolbar row after the tabs (#3122), inside the viewport and
+// at a 44px target; the quick filters and Filters stay reachable below them (#3123).
+test.describe('moved actions on a phone (#3122, #3123)', () => {
+  for (const width of [390, 320]) {
+    test(`Activity and Board actions sit after the tabs, on screen, at 44px, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await openBoard(page)
+      const boardTab = page.getByRole('button', { name: 'Board', exact: true }).filter({ visible: true }).first()
+      const activity = page.getByRole('button', { name: 'Activity and history' }).filter({ visible: true })
+      const kebab = page.getByRole('button', { name: 'Board actions', exact: true }).filter({ visible: true })
+      await expect(activity).toHaveCount(1)
+      await expect(kebab).toHaveCount(1)
+      const tabBox = (await boardTab.boundingBox())!
+      for (const control of [activity, kebab]) {
+        const box = (await control.boundingBox())!
+        expect(box.x).toBeGreaterThan(tabBox.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(Math.abs(box.y + box.height / 2 - (tabBox.y + tabBox.height / 2))).toBeLessThanOrEqual(6)
+      }
+      await kebab.click()
+      await expect(page.getByRole('menu', { name: 'Board actions' }).getByRole('menuitem', { name: /Full history/ })).toBeVisible()
+    })
+  }
+})
