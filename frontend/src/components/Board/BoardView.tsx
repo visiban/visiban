@@ -4494,7 +4494,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const giveWayStep = useToolbarGiveWay(
     controlsRowEl,
     view === "board" && !isPhone,
-    `${view}|${childrenMode}|${matrixMode}|${chromeCollapsed}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}|${showChips.join(",")}`,
+    // Not chromeCollapsed (#3123 regression-check): a content-key change clears the hook's step-back memory, so at
+    // step 4 a scroll collapse stepped back to 3 and unmounted the tabs' own line mid-collapse, which tore down the
+    // #2927 scrollTop compensation with it and the cards jumped by the line's height. Board ▾ is narrower than the
+    // tabs it replaces, and a widening on expand is caught by the ResizeObserver, so the step needs no key change.
+    `${view}|${childrenMode}|${matrixMode}|${board.swimlanes.length}|${board.columns.length}|${activeCount}|${isAdmin}|${showChips.join(",")}`,
   );
   // #2763 tier 1: the board-wide controls render on EVERY tab (Board, Lens, Summary, Analytics and the full
   // history view), so the Activity drawer, the Export and Settings modals and the shortcuts overlay they open are

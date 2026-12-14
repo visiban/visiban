@@ -160,7 +160,7 @@ test.describe('board toolbar give-way (#3123)', () => {
       // Step 4: the tabs leave the row for their own line above it.
       await expect(controls.getByTestId('board-toolbar')).toHaveCount(step >= 4 ? 0 : 1)
       if (step >= 4) expect(await centerY(page.getByTestId('board-toolbar'))).toBeLessThan(await centerY(controls.locator('[data-filters-trigger]')))
-      const columnWord = controls.getByTestId('toolbar-add-column').locator('span').nth(1)
+      const columnWord = controls.getByTestId('toolbar-add-column').locator('span', { hasText: /^Column$/ })
       await expect(columnWord).toHaveClass(step >= 5 ? /sr-only/ : /^(?!.*sr-only).*$/)
     }
     // Monotonic: a narrower viewport never takes back a step.

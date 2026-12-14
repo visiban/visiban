@@ -60,6 +60,19 @@ describe('useToolbarGiveWay (#3123)', () => {
     expect(stepOf()).toBe(1)
   })
 
+  it('a scroll collapse at step 4 keeps the tabs on their own line: no key change, so no step back (#3123)', () => {
+    // Step 4 is where the tabs line exists; stepping back to 3 on collapse would unmount it mid-animation and drop
+    // the #2927 scrollTop compensation with it. BoardView leaves the collapse state out of the content key.
+    room.needs = [1500, 1450, 1450, 1300, 1200, 1100]
+    room.avail = 1250
+    const { rerender } = render(<Row contentKey="k" />)
+    expect(stepOf()).toBe(4)
+    // Collapsed: Board ▾ joins the row and it widens a little; the row is measured again with the same key.
+    room.needs = [1500, 1450, 1450, 1300, 1240, 1100]
+    rerender(<Row contentKey="k" />)
+    expect(stepOf()).toBe(4)
+  })
+
   it('stops at the last step when nothing fits (the caller lets the row wrap there)', () => {
     room.needs = [1500, 1450, 1450, 1300, 1200, 1100]
     room.avail = 600
