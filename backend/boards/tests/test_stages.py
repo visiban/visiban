@@ -232,7 +232,7 @@ class StageActionTests(_StageBase):
         )
         card.refresh_from_db()
         self.assertEqual((card.gates_passed, card.version), (0, 3))
-        self.assertEqual(resp.data["remapped"], [{"id": card.pk, "gates_passed": 0, "version": 3}])
+        self.assertEqual(resp.data["remapped"], [{"id": card.pk, "gates_passed": 0, "version": 3, "archived": False}])
         self.assertFalse(CardGateTransition.objects.filter(card=card).exists())
 
     def test_removing_a_sub_column_remaps_cards_past_it(self):
@@ -276,7 +276,7 @@ class StageActionTests(_StageBase):
         self.assertEqual(resp.status_code, 200, resp.data)
         card.refresh_from_db()
         self.assertEqual((card.gates_passed, card.version), (2, 4))
-        self.assertEqual(resp.data["remapped"], [{"id": card.pk, "gates_passed": 2, "version": 4}])
+        self.assertEqual(resp.data["remapped"], [{"id": card.pk, "gates_passed": 2, "version": 4, "archived": False}])
         self.assertFalse(CardGateTransition.objects.filter(card=card).exists())
 
     def test_out_of_range_ids_are_400_not_500(self):

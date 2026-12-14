@@ -817,6 +817,16 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         was_done = bool(
             change and Column.objects.filter(pk=obj.pk, is_done=True).exists()
         )
+        # The audited column-row values (#3117), from the stored row like
+        # was_done: the form has already written the new values onto obj.
+        from types import SimpleNamespace
+
+        from .services.setting_changes import column_policy_value
+
+        stored_policy = Column.objects.filter(pk=obj.pk).values_list("policy", flat=True).first() if change else None
+        settings_before = {
+            "is_done": was_done, "policy": column_policy_value(SimpleNamespace(policy=stored_policy)),
+        }
         rollup_before = column_rollup_state(obj.board)
         old_board = (
             Board.objects.filter(pk=old_board_id).first()
@@ -848,12 +858,12 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             if old_board is not None:
                 # Re-pointed: the board it left no longer has these cards.
                 recompute_after_column_staleness_change(old_board)
-        if obj.is_done and not was_done:
-            # As ColumnViewSet.perform_update: a done column cannot be the
-            # commitment point, so marking it done is a recorded loss (#2968).
-            from .services.setting_changes import record_commitment_column_lost
+        # As ColumnViewSet.perform_update (#3117): is_done and policy rows. A
+        # done column cannot be the commitment point, so marking that one done
+        # is the recorded #2968 loss instead of an is_done row.
+        from .services.setting_changes import record_column_setting_changes
 
-            record_commitment_column_lost(board_id=obj.board_id, column=obj, actor=request.user)
+        record_column_setting_changes(column=obj, actor=request.user, before=settings_before)
         if old_board is not None and not was_done:
             # Moved off its board: that board's stored uid now names a column
             # it no longer has, which reads as unset like a delete (#2968).
