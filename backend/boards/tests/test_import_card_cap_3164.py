@@ -249,6 +249,10 @@ def _history_card(i):
         ],
         "comments": [{"body": f"comment {i}", "created_at": "2026-01-02T12:00:00+00:00"}],
         "checklist": [{"text": f"item {i}", "is_checked": i % 2 == 0}],
+        "activities": [
+            {"event_type": "priority_change", "from_value": "low", "to_value": "high",
+             "created_at": "2026-01-02T06:00:00+00:00"},
+        ],
     }
 
 
@@ -284,6 +288,7 @@ class RoundTripOverOldCapTests(_ImportBase):
                 [(m["from_column"], m["to_column"], m["moved_at"], m["notes"]) for m in c["movements"]],
                 [(cm["body"], cm["created_at"]) for cm in c["comments"]],
                 [(it["text"], it["is_checked"]) for it in c["checklist"]],
+                [(a["event_type"], a["to_value"], a["created_at"]) for a in c["activities"]],
             )
             for c in export["cards"]
         }
@@ -293,6 +298,9 @@ class RoundTripOverOldCapTests(_ImportBase):
         self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.content[:300])
         raw, exported = self._export(first.data["id"])
         self.assertEqual(len(exported["cards"]), self.N)
+        # Guard against a vacuous activity comparison below.
+        for card in exported["cards"]:
+            self.assertIn("priority_change", [a["event_type"] for a in card["activities"]])
 
         again = self.post(SimpleUploadedFile("export.json", raw, content_type="application/json"))
         self.assertEqual(again.status_code, status.HTTP_201_CREATED, again.content[:300])
@@ -301,6 +309,9 @@ class RoundTripOverOldCapTests(_ImportBase):
         self.assertEqual(self._cards_view(re_exported), self._cards_view(exported))
         self.assertEqual(
             [c["name"] for c in re_exported["columns"]], [c["name"] for c in exported["columns"]]
+        )
+        self.assertEqual(
+            [s["name"] for s in re_exported["swimlanes"]], [s["name"] for s in exported["swimlanes"]]
         )
         board = Board.objects.get(pk=again.data["id"])
         self.assertEqual(Card.objects.filter(board=board).count(), self.N)
