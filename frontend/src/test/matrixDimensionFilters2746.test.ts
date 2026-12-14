@@ -40,20 +40,20 @@ describe('matrix dimension filters (#2746)', () => {
 
   it('names the Entry requirements filter among the filters the matrix ignores', () => {
     expect(matrixIgnoredFilterNames(EMPTY_FILTER, defs)).toEqual([])
-    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, entryFilter: 'unmet' }, defs)).toEqual(['entry requirements (counted in your browser)'])
+    expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, entryFilter: 'unmet' }, defs)).toEqual(['entry requirements (works only in Cards)'])
     // #3075: blocked only, planned, due date and match any are applied by the endpoint now.
     expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, blockedOnly: true, plannedFilter: 'only', dueDate: 'overdue', cardJoin: 'or', labelJoin: 'or', assigneeIds: [1], labelIds: [2, 3], entryFilter: 'overridden' }, defs))
-      .toEqual(['entry requirements (counted in your browser)'])
+      .toEqual(['entry requirements (works only in Cards)'])
   })
 
   it('keeps the filters it cannot apply, each with its reason (#3075)', () => {
     const lanes = { items: [{ kind: 'rule', field: 'builtin:health', op: 'is', values: ['on_track'] }] } as unknown as NonNullable<FilterState['laneFilter']>
     const f: FilterState = { ...EMPTY_FILTER, subColumnIds: [4], trackStates: ['open'], parentFilter: 9, parentLaneFilter: 3, laneFilter: lanes, customFields: { 13: { kind: 'text', query: 'abc' } } }
     expect(matrixIgnoredFilterNames(f, defs)).toEqual([
-      'card fields (operators and exact choices)', 'sub-columns (stage structure)', 'track states (stage structure)',
-      'parent (parent visibility)', 'parent lane (parent visibility)',
+      'card fields (this condition works only in Cards)', 'sub-columns (works only in Cards)', 'track states (works only in Cards)',
+      'parent (depends on which boards you can open)', 'parent lane (depends on which boards you can open)',
     ])
-    expect(matrixIgnoredFilterNames(f, defs, { laneFilterApplied: false })).toContain('lane filter (more than 100 lanes kept)')
+    expect(matrixIgnoredFilterNames(f, defs, { laneFilterApplied: false })).toContain('lane filter (keeps more than 100 lanes)')
     expect(matrixIgnoredFilterNames({ ...EMPTY_FILTER, parentFilter: 'any' }, defs)).toEqual([])
   })
 

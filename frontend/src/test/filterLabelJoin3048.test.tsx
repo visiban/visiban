@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FilterRowEditor from '../components/Board/FilterRowEditor'
-import { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
+import FilterRowEditor, { firstEditorFocusable } from '../components/Board/FilterRowEditor'
+import FilterBar, { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
 import { filterCards } from '../utils/filterCards'
 import { normalizeFiltersForSave } from '../utils/customFieldFilter'
 import { oracleFilterCards } from './filterCardsAndOracle1309'
@@ -70,8 +70,21 @@ const board = {
 } as unknown as BoardFull
 
 describe('Label editor All / Any control (#3048)', () => {
-  it('is hidden with fewer than two labels picked', () => {
+  it('stays in place with fewer than two labels picked, with a hint, so the list never shifts', () => {
     render(<FilterRowEditor board={board} rowId="label" filters={{ ...EMPTY_FILTER, labelIds: [1] }} onChange={vi.fn()} idPrefix="t" />)
+    expect(screen.getByRole('group', { name: 'Match labels' })).toBeInTheDocument()
+    expect(screen.getByText('applies with 2+ labels')).toBeInTheDocument()
+  })
+
+  it('an opened editor focuses the first label, not the All / Any switch above it', () => {
+    const { container } = render(<FilterRowEditor board={board} rowId="label" filters={two} onChange={vi.fn()} idPrefix="t" />)
+    expect(firstEditorFocusable(container)).toBe(screen.getByRole('checkbox', { name: /Bug/ }))
+    expect(firstEditorFocusable(null)).toBeNull()
+  })
+
+  it('is hidden on a board with fewer than two labels', () => {
+    const oneLabel = { ...board, labels: [L1] } as BoardFull
+    render(<FilterRowEditor board={oneLabel} rowId="label" filters={{ ...EMPTY_FILTER, labelIds: [1] }} onChange={vi.fn()} idPrefix="t" />)
     expect(screen.queryByRole('group', { name: 'Match labels' })).toBeNull()
   })
 
@@ -86,5 +99,33 @@ describe('Label editor All / Any control (#3048)', () => {
     expect(screen.getByRole('button', { name: 'Any' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'All' }))
     expect(onChange.mock.calls.at(-1)![0]).not.toHaveProperty('labelJoin')
+  })
+})
+
+describe('Filter bar "Any of these labels" chip (#3048)', () => {
+  it('shows ahead of the label chips when Any applies, and its x goes back to matching all', () => {
+    const onChange = vi.fn()
+    render(<FilterBar board={board} filters={{ ...two, labelJoin: 'or' }} onChange={onChange} />)
+    const remove = screen.getByRole('button', { name: 'Remove Any of these labels filter' })
+    const bug = screen.getByRole('button', { name: 'Remove Bug filter' })
+    expect(remove.compareDocumentPosition(bug) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(remove)
+    const next = onChange.mock.calls.at(-1)![0] as FilterState
+    expect(next).not.toHaveProperty('labelJoin')
+    expect(next.labelIds).toEqual([1, 2])
+  })
+
+  it('clicking the chip body opens the Label editor', () => {
+    const onEditChip = vi.fn()
+    render(<FilterBar board={board} filters={{ ...two, labelJoin: 'or' }} onChange={vi.fn()} onEditChip={onEditChip} />)
+    fireEvent.click(screen.getByRole('button', { name: /^(?!Remove).*Any of these labels/ }))
+    expect(onEditChip).toHaveBeenCalledWith('label', expect.any(HTMLElement), 'label-join')
+  })
+
+  it('is absent for All, and for Any with a single label', () => {
+    const { rerender } = render(<FilterBar board={board} filters={two} onChange={vi.fn()} />)
+    expect(screen.queryByText('Any of these labels')).toBeNull()
+    rerender(<FilterBar board={board} filters={{ ...EMPTY_FILTER, labelIds: [1], labelJoin: 'or' }} onChange={vi.fn()} />)
+    expect(screen.queryByText('Any of these labels')).toBeNull()
   })
 })

@@ -20,6 +20,7 @@ import { effectiveStaleDays } from "../../utils/staleness";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import { CheckIcon } from "../Common/StatusIcons";
 import type { FilterState } from "./FilterBar";
+import { isDueRangeActive } from "../../utils/dueRangeFilter";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -271,8 +272,12 @@ export default function DimensionMatrixView({
     { kind: "choice", values: [], resolutions: v.resolutions.length > 0 ? v.resolutions : undefined, unassigned: v.unassigned || undefined, stale: v.stale || undefined },
     (n) => onSetDimensionFilter(fid, { resolutions: n.resolutions ?? [], unassigned: n.unassigned === true, stale: n.stale === true }, chipMessage.current ?? undefined),
   ));
-  const hasSharedFilters = !!filters.search.trim() || filters.assigneeIds.length > 0 || filters.labelIds.length > 0 || filters.priorities.length > 0 || segChips.length > 0;
-  const activeFilterCount = (filters.search.trim() ? 1 : 0) + filters.assigneeIds.length + filters.labelIds.length + filters.priorities.length + segChips.length;
+  // #3075: every filter the endpoint applies counts here, so an empty result says "No cards match these filters" with
+  // Clear filters, never "Every card is ready". The join and the labels' All / Any combine filters and add no count.
+  const appliedExtras = (filters.dueDate || isDueRangeActive(filters.dueRange) ? 1 : 0) + (filters.blockedOnly ? 1 : 0)
+    + (filters.plannedFilter ? 1 : 0) + (filters.laneIds != null ? 1 : 0);
+  const activeFilterCount = (filters.search.trim() ? 1 : 0) + filters.assigneeIds.length + filters.labelIds.length + filters.priorities.length + segChips.length + appliedExtras;
+  const hasSharedFilters = activeFilterCount > 0;
   const clearAll = () => { onClearFilters?.(activeFilterCount); };
   const viewCustom = matrixViewIsCustom({ sort: sortGroup.sort, group: sortGroup.group, shownIds, outstanding });
   const resetView = () => {
@@ -405,7 +410,9 @@ export default function DimensionMatrixView({
       {ignoredFilters.length > 0 && (
         <p role="note" data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
           <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
-          Not applied in Matrix: {ignoredFilters.join(", ")}. The matrix can&apos;t apply these; change them in Filters.
+          Not applied in Matrix: {ignoredFilters.join(", ")}.{" "}
+          {/* Under Match any a filter left out can only drop cards that matched through it; under all, only add cards. */}
+          {filters.cardJoin === "or" ? "Results may leave out cards that match only these." : "Results may include cards these would hide."}
         </p>
       )}
 

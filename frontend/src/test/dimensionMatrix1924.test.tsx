@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
-import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
+import { cleanup, render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import DimensionMatrixView, { type DimensionMatrixViewProps } from '../components/Board/DimensionMatrixView'
 import type { DimensionMatrix } from '../types'
 import {
@@ -683,6 +683,14 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
   })
 
+  it('says what a left-out filter does to the results: may include under all, may leave out under any (#3075)', async () => {
+    renderMatrix({ ignoredFilters: ['parent (depends on which boards you can open)'] })
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Results may include cards these would hide.')
+    cleanup()
+    renderMatrix({ ignoredFilters: ['parent (depends on which boards you can open)'], filters: { ...filters, cardJoin: 'or' } as DimensionMatrixViewProps['filters'] })
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Results may leave out cards that match only these.')
+  })
+
   it('draws Not set with a different mark than Open', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
@@ -820,6 +828,30 @@ describe('dimension matrix #2746', () => {
     renderMatrix({ filters: { search: 'zzz', assigneeIds: [], labelIds: [], priorities: [], dimension: {} } })
     expect(await screen.findByText('No cards match these filters')).toBeInTheDocument()
     expect(screen.queryByText('Every card is ready')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['blocked only', { blockedOnly: true }],
+    ['the lane filter hiding every lane', { laneIds: [] as number[] }],
+    ['a due date preset', { dueDate: 'overdue' as const }],
+    ['a due range', { dueRange: { from: '2026-03-01', to: '' } }],
+    ['planned', { plannedFilter: 'only' as const }],
+  ])('counts %s as a filter: no readiness claim, Clear filters offered (#3075)', async (_name, extra) => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    const h = renderMatrix({ filters: { ...filters, ...extra } as DimensionMatrixViewProps['filters'] })
+    expect(await screen.findByText('No cards match these filters')).toBeInTheDocument()
+    expect(screen.queryByText('Every card is ready')).not.toBeInTheDocument()
+    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('filters applied')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(h.onClearFilters).toHaveBeenCalledWith(1)
+  })
+
+  it('does not count the join or the labels\' Any as filters of their own (#3075)', async () => {
+    localStorage.clear()
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0 }))
+    renderMatrix({ filters: { ...filters, cardJoin: 'or', labelJoin: 'or' } as DimensionMatrixViewProps['filters'] })
+    expect(await screen.findByText('Every card is ready')).toBeInTheDocument()
   })
 
   it('toggles the shared dimension filter from a header segment and shows a shared chip that clears it', async () => {

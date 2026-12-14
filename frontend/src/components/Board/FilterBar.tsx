@@ -489,6 +489,24 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           ),
         }]
       : []),
+    // #3048 — the labels' Any changes what the label chips mean, so it shows as a chip of its own ahead of them
+    // whenever it applies (2+ labels), including when it arrived from the URL or a saved filter.
+    ...(filters.labelJoin === "or" && filters.labelIds.length >= 2
+      ? [{
+          key: "label-join",
+          sig: "label-join=or",
+          rowId: "label",
+          node: (
+            <FilterChip
+              label="Any of these labels"
+              field="Match labels"
+              onEdit={onEditChip ? (el) => onEditChip("label", el, "label-join") : undefined}
+              expanded={editingChipKey === "label-join"}
+              onDismiss={() => dismissWithUndo("Matching any label removed", () => { const { labelJoin: _drop, ...rest } = filters; onChange(rest); })}
+            />
+          ),
+        }]
+      : []),
     ...chips.map((chip) => ({
       key: chip.key,
       sig: `${chip.key}=${chip.label}`,

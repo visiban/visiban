@@ -105,15 +105,15 @@ export function matrixIgnoredFilterNames(
 ): string[] {
   const out: string[] = [];
   // Operators (wildcards, relative dates, number ranges, "has all of") are matched by browser-side rules per field type.
-  if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields (operators and exact choices)");
+  if (matrixUnappliedCardFields(filters.customFields, defs)) out.push("card fields (this condition works only in Cards)");
   // Sub-column and track state read the stage structure of each card's column, built in the browser.
-  if (filters.subColumnIds?.length) out.push("sub-columns (stage structure)");
-  if (filters.trackStates?.length) out.push("track states (stage structure)");
-  if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push("lane filter (more than 100 lanes kept)");
+  if (filters.subColumnIds?.length) out.push("sub-columns (works only in Cards)");
+  if (filters.trackStates?.length) out.push("track states (works only in Cards)");
+  if (isLaneFilterActive(filters.laneFilter) && !laneFilterApplied) out.push("lane filter (keeps more than 100 lanes)");
   // A parent on a board you cannot open is hidden from you; only your own board view knows which.
-  if (filters.parentFilter !== undefined && filters.parentFilter !== "any") out.push("parent (parent visibility)");
-  if (filters.parentLaneFilter != null) out.push("parent lane (parent visibility)");
+  if (filters.parentFilter !== undefined && filters.parentFilter !== "any") out.push("parent (depends on which boards you can open)");
+  if (filters.parentLaneFilter != null) out.push("parent lane (depends on which boards you can open)");
   // Unmet entry requirements are counted over every card field and lane field set, in the browser.
-  if (filters.entryFilter !== undefined) out.push("entry requirements (counted in your browser)");
+  if (filters.entryFilter !== undefined) out.push("entry requirements (works only in Cards)");
   return out;
 }

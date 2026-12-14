@@ -79,6 +79,6 @@ test.describe('dimension matrix applies the Filter panel (#3075)', () => {
 
   test('a filter it cannot apply stays in the note with its reason', async ({ page }) => {
     await open(page, '', { entryFilter: 'unmet' })
-    await expect(page.getByTestId('matrix-ignored-filters')).toContainText('entry requirements (counted in your browser)')
+    await expect(page.getByTestId('matrix-ignored-filters')).toContainText('entry requirements (works only in Cards)')
   })
 })

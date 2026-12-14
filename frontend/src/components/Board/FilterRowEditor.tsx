@@ -23,6 +23,16 @@ import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 const OPTION_SEARCH_AT = 8;
 export const EDITOR_FOCUSABLE = "input:not([disabled]),select:not([disabled]),button:not([disabled])";
 
+/**
+ * The control an opened editor focuses: the first focusable one, skipping the Label editor's All / Any switch (#3048),
+ * which sits above the list so checking a second label never shifts it; focus still lands on the search or first label.
+ */
+export function firstEditorFocusable(root: ParentNode | null | undefined): HTMLElement | null {
+  if (!root) return null;
+  const all = Array.from(root.querySelectorAll<HTMLElement>(EDITOR_FOCUSABLE));
+  return all.find((el) => !el.closest("[data-fp-label-join]")) ?? all[0] ?? null;
+}
+
 interface ChecklistOption { key: string; label: string; checked: boolean; onToggle: () => void; dot?: string; count?: number }
 
 /**
@@ -192,11 +202,13 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
         if (board.labels.length === 0) return <div role="group" aria-label="Label"><p className="px-2 py-1 text-sm text-fg-secondary">No labels on this board.</p></div>;
         return (
           <>
-            {/* #3048 — the #1309 join control, within one dimension: only meaningful with 2 or more labels picked. */}
-            {filters.labelIds.length >= 2 && (
-              <div data-fp-label-join="" className="flex items-center gap-2 px-2 py-1">
+            {/* #3048 — the #1309 join control, within one dimension. It shows whenever the board has 2+ labels, so
+                checking the second label never pushes the list down under the pointer; it applies with 2+ picked. */}
+            {board.labels.length >= 2 && (
+              <div data-fp-label-join="" className="flex flex-wrap items-center gap-2 px-2 py-1">
                 <span aria-hidden="true" className="text-xs text-fg-secondary">Match labels</span>
                 <JoinToggle label="Match labels" texts={{ and: "All", or: "Any" }} join={filters.labelJoin ?? "and"} onChange={(j) => { const { labelJoin: _drop, ...rest } = filters; onChange(j === "or" ? { ...rest, labelJoin: "or" } : rest); }} />
+                {filters.labelIds.length < 2 && <span className="text-xs text-fg-secondary">applies with 2+ labels</span>}
               </div>
             )}
             {checklist("Label", board.labels.map((l) => ({ key: String(l.id), label: l.name, checked: filters.labelIds.includes(l.id), onToggle: () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), dot: l.color, count: counts.label.get(String(l.id)) ?? 0 })))}

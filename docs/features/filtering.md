@@ -177,10 +177,10 @@ By default a card must match **every** active filter. Once two or more are activ
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-With two or more labels checked, the Label filter's editor in the Filter panel shows **Match labels: All / Any**, the same switch as **Match filters with**, within one filter. **All** (the default) shows cards carrying every checked label; **Any** shows cards carrying at least one. While **Any** applies, the Label row reads **Any of** before the label names.
+On a board with two or more labels, the Label filter's editor in the Filter panel shows **Match labels: All / Any**, the same switch as **Match filters with**, within one filter; it applies once two or more labels are checked (until then it says "applies with 2+ labels"). **All** (the default) shows cards carrying every checked label; **Any** shows cards carrying at least one. While **Any** applies, the Label row reads **Any of** before the label names, and the filter bar shows an **Any of these labels** chip ahead of the label chips: select it to open the Label editor, or remove it to go back to **All**.
 
 - It combines with **Match filters with**: Label (any of Bug, UI) **And** Priority urgent shows urgent cards with Bug or UI.
-- **Clear all** resets it to **All**. It is kept in your browser and in saved filters, and travels in the page address as `?f_label_join=or` (**All**, the default, adds nothing). A saved filter from before it existed is **All**, so it returns the same cards as before.
+- **Clear all**, or removing the Label filter, resets it to **All**. It is kept in your browser and in saved filters, and travels in the page address as `?f_label_join=or` (**All**, the default, adds nothing). A saved filter from before it existed is **All**, so it returns the same cards as before.
 
 ## Grid overlays
 
