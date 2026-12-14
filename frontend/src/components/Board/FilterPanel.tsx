@@ -1043,7 +1043,7 @@ export default function FilterPanel({
                   {...roving(`val:${valueHitKey(h)}`)}
                   className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
                 >
-                  <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                     <ScopeTag scope={h.scope} />
                     <span className="min-w-[8ch] break-words">{h.fieldName} is <span className="font-semibold">{hl(h.label, valueNeedle)}</span></span>
                     {h.hiddenOnBand && <span className="shrink-0 text-xs text-fg-secondary">(hidden on band)</span>}
@@ -1071,7 +1071,7 @@ export default function FilterPanel({
                   aria-haspopup="dialog"
                   className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
                 >
-                  <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                     <ActiveMark active={!!cur} testId="filter-row-mark" />
                     <ScopeTag scope="lane" />
                     <span className="min-w-[8ch] break-words">{hl(h.name, nameNeedle)}</span>

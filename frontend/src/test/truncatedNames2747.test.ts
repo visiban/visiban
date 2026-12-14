@@ -218,6 +218,8 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
 const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> = [
   // Third #2883 pass: the History page's group name heading, and the Filter panel row's left cluster at 320px.
   ['pages/GroupDetail.tsx', 'mb-3 min-w-0 break-words text-xl font-semibold text-fg', 'mb-3 truncate text-xl'],
+  ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ScopeTag scope={h.scope} />', 'flex items-center gap-1.5 min-w-0">\n                    <ScopeTag scope={h.scope} />'],
+  ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">\n                    <ActiveMark active={!!cur}', 'flex items-center gap-1.5 min-w-0">\n                    <ActiveMark active={!!cur}'],
   ['components/Board/FilterPanel.tsx', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0', 'flex items-center gap-1.5 min-w-0">\n          <ActiveMark'],
   ['components/Board/ImportBoardModal.tsx', 'min-w-[8ch] text-sm text-fg-secondary break-words', 'text-sm text-fg-secondary truncate'],
   ['components/Board/ImportBoardModal.tsx', 'text-fg font-medium break-all', 'text-fg font-medium truncate'],
