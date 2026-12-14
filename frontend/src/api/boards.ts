@@ -598,8 +598,58 @@ export const getStageCardCounts = (boardId: number, colId: number) =>
 
 /** Board admins only. The response's `remapped` lists cards whose `gates_passed` changed. */
 export const saveColumnStage = (boardId: number, colId: number, data: StageSettingsBody) =>
-  client.put<{ column: Column; remapped: { id: number; gates_passed: number; version: number }[] }>(
+  client.put<{ column: Column; remapped: StageRemapEntry[] }>(
     `/api/v1/boards/${boardId}/columns/${colId}/stage/`, data,
+  ).then((r) => r.data);
+
+/** One card a stage edit moved (#1102). `archived` since 1.3 (#3116); absent from older servers. */
+export interface StageRemapEntry {
+  id: number;
+  gates_passed: number;
+  version: number;
+  archived?: boolean;
+}
+
+/**
+ * The `stage` section of a configuration save (#3116): the stage PUT's keys, where a track or an exception's
+ * `field_id` may be a string naming a `tracks_fields` ref (a dimension dropdown the save creates).
+ */
+export interface ColumnConfigurationStage {
+  sub_columns?: { id?: number; name: string }[];
+  tracks?: (number | string)[];
+  not_applicable?: { swimlane_id: number; field_id: number | string }[];
+}
+
+/** A track field the save creates (`ref`) or renames (`id`). */
+export type ColumnConfigurationTrackField = { ref: string; name: string } | { id: number; name: string };
+
+/** Body of `PUT .../columns/{id}/configuration/` (#3116): every section saved or none. */
+export interface ColumnConfigurationBody {
+  /** The column PATCH's fields, partial. Required; `{}` changes no field. */
+  column: Partial<Column>;
+  stage?: ColumnConfigurationStage;
+  tracks_fields?: ColumnConfigurationTrackField[];
+  /** The values last read; one that no longer matches is a 409 and nothing is saved. */
+  base?: {
+    column?: Partial<Column>;
+    stage?: { sub_columns?: { id: number; name: string }[]; tracks?: number[] };
+  };
+}
+
+/** The 409 body when a `base` value no longer matches: each changed value, the server's (`current`) and the sent base. */
+export interface ColumnConfigurationConflict {
+  code: "configuration_conflict";
+  detail: string;
+  conflicts: {
+    column?: Record<string, { current: unknown; base: unknown }>;
+    stage?: Record<string, { current: unknown; base: unknown }>;
+  };
+}
+
+/** Board admins only. All or nothing: a 400 is keyed by section (`column`, `stage`, `tracks_fields`, `base`). */
+export const saveColumnConfiguration = (boardId: number, colId: number, data: ColumnConfigurationBody) =>
+  client.put<{ column: Column; remapped: StageRemapEntry[] }>(
+    `/api/v1/boards/${boardId}/columns/${colId}/configuration/`, data,
   ).then((r) => r.data);
 
 // ── Two-tier child cards (#2208) ─────────────────────────────────────────────

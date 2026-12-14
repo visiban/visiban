@@ -113,6 +113,8 @@ export interface StageRemap {
   id: number;
   gates_passed: number;
   version: number;
+  /** True for an archived card (#3116; absent from older servers). */
+  archived?: boolean;
 }
 
 /**

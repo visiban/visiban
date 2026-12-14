@@ -31,6 +31,8 @@ from django.db import transaction
 from django.db.models import Max
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from visiban.request_shape import id_in_db_range
+
 from .. import broadcast as _broadcast
 from ..models import Column, CustomFieldDefinition, StageTrack, SubColumn
 from . import stages as _stages
@@ -155,7 +157,7 @@ def _tracks_fields_shape(raw):
             if not isinstance(ref, str) or not ref or len(ref) > REF_MAX or ref in refs:
                 return [f"Each ref is a unique string of 1 to {REF_MAX} characters."]
             refs.add(ref)
-        elif isinstance(fid, bool) or not isinstance(fid, int) or fid in ids:
+        elif isinstance(fid, bool) or not isinstance(fid, int) or not id_in_db_range(fid) or fid in ids:
             return ["Each id is a field id, once."]
         else:
             ids.add(fid)
@@ -202,7 +204,9 @@ def _check_base(column, base, serializer_cls):
     if not base:
         return
     conflicts, unknown = {}, []
-    current = serializer_cls(column).data
+    # A separate prefetched read, so the comparison costs a fixed number of
+    # queries and leaves no prefetch cache on the instance the save writes.
+    current = serializer_cls(fresh_column(column.pk)).data
     for field, seen in base.get("column", {}).items():
         if field not in current:
             unknown.append(field)
@@ -286,7 +290,14 @@ def _write_track_fields(*, board, column, stage, entries, context, serializer_cl
     if not entries:
         return refs, (created, renamed)
     rename_ids = [e["id"] for e in entries if e.get("id") is not None]
-    stage_ids = [t for t in stage.get("tracks") or [] if isinstance(t, int) and not isinstance(t, bool)]
+    # Only well-formed ids are locked here; anything else is refused by
+    # apply_stage's own checks (a non-list ``tracks``, an out-of-range id that
+    # would overflow the query parameter) with a 400, after this.
+    raw_tracks = stage.get("tracks")
+    stage_ids = [
+        t for t in (raw_tracks if isinstance(raw_tracks, list) else [])
+        if isinstance(t, int) and not isinstance(t, bool) and id_in_db_range(t)
+    ]
     _stages.lock_track_fields([board.pk], [
         *StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True),
         *stage_ids, *rename_ids,

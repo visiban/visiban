@@ -130,6 +130,9 @@ class ColumnConfigurationTests(_Fixture, TestCase):
             ({"column": {}, "base": []}, "base"),
             ({"column": {}, "base": {"column": {"nope": 1}}}, "base"),
             ({"column": {}, "stage": {"bogus": []}}, "stage"),
+            ({"column": {}, "stage": {"tracks": 5}, "tracks_fields": [{"ref": "a", "name": "A"}]}, "stage"),
+            ({"column": {}, "stage": {"tracks": [2**63]}, "tracks_fields": [{"ref": "a", "name": "A"}]}, "stage"),
+            ({"column": {}, "tracks_fields": [{"id": 2**63, "name": "A"}]}, "tracks_fields"),
         ):
             with self.subTest(body=body):
                 resp = self.put(body)
@@ -309,6 +312,8 @@ class ColumnConfigurationAuthorizationTests(_Fixture, TestCase):
         self.assertEqual(self.client.put(_url(self.board, foreign), {"column": {}}, format="json").status_code, 404)
         missing = f"/api/v1/boards/{self.board.pk}/columns/987654/configuration/"
         self.assertEqual(self.client.put(missing, {"column": {}}, format="json").status_code, 404)
+        no_board = f"/api/v1/boards/987654/columns/{self.stage.pk}/configuration/"
+        self.assertEqual(self.client.put(no_board, {"column": {}}, format="json").status_code, 404)
         self.client.force_authenticate(None)
         self.assertIn(self.client.put(_url(self.board, self.stage), {"column": {}}, format="json").status_code, (401, 403))
 
