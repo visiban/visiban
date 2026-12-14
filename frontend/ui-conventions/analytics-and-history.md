@@ -143,3 +143,11 @@ A secondary share bar placed under a bar scaled in days is labeled in the legend
 ## Blocked days beside age (#3019)
 
 A duration that gains a secondary qualifier, such as a card's blocked days beside its age, keeps the status color (danger past the 85th percentile, warning otherwise) on the primary value only. The qualifier is neutral `text-fg-secondary`, normal weight, `text-xs`, on its own line under the value, so it never borrows the alarm and never squeezes a truncating title. In a neutral list (the column drawer's rows) it may sit inline: "62.0d, 41.0d blocked". Show it only when it is above zero; a null or absent figure shows the value alone. Copy: "N days blocked" is time accumulated and "blocked now" is the card's current state; never write a bare "blocked" next to a blocked duration. Spoken labels expand the abbreviation ("62 days old, 41 days blocked") and say "under 0.1 days" where the visible text says "<0.1d".
+
+## List sort and group controls (#3109)
+
+- A list's Sort and Group menus are `SingleSelectDropdown`s whose trigger says what it controls: `triggerPrefix="Sort:"` / `"Group by:"` with the current option as `label` (the Swimlanes tab's "Sort:" and "Group lanes by:" do the same). The options are then bare nouns ("Column", "None"), not "Group by column". Ignore the `null` a re-pick of the chosen option sends, or picking it again silently resets to the default.
+- Group by id (column uid, swimlane id, user id), never by display name: names are not unique (#3133). Same-named groups get their position among that name, "Backend (2)", as the lane filter's Lane menu does.
+- Each group is its own `<ul aria-labelledby>` under its `h3` heading, so list navigation reads the group; never put the heading inside the first row's `li`.
+- `SingleSelectDropdown`'s `className` styles the trigger, not its wrapper: flex sizing (`max-sm:flex-1`) goes on an outer element, with `w-full justify-between` on the trigger. Phone and coarse-pointer triggers are 44px (`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11`).
+- A menu low on the scrolling Analytics page stays in flow (no `portalMenu`): a portaled menu dismisses on outside scroll, and opening one there can scroll the page and close it at once (seen in `e2e/flow-metrics.spec.ts`, the Needs attention controls check).
