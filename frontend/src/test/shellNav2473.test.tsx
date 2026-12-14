@@ -76,6 +76,28 @@ function renderSwitcher(current = boards[0]) {
 }
 
 describe('BoardSwitcher (#2473)', () => {
+  it('opens attached to the trigger: 8px below, left-aligned, notched, with the open tint (#3122)', () => {
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Alpha, switch board' })
+    expect(trigger).toHaveClass('border-transparent')
+    trigger.getBoundingClientRect = () => ({ top: 10, bottom: 46, left: 120, right: 300, width: 180, height: 36, x: 120, y: 10, toJSON: () => ({}) }) as DOMRect
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Switch board' })
+    expect(dialog.style.top).toBe('54px')
+    expect(dialog.style.left).toBe('120px')
+    expect(screen.getByTestId('menu-notch').style.left).toBe('131px')
+    expect(trigger).toHaveClass('text-info-on-tint', 'bg-info/10', 'border-primary-soft')
+  })
+
+  it('floors the name at its own width or 12 characters, whichever is less, from 768px (#3122)', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(231)
+    renderSwitcher()
+    const trigger = screen.getByRole('button', { name: 'Alpha, switch board' })
+    expect(trigger.style.getPropertyValue('--name-w')).toBe('231px')
+    expect(trigger).toHaveClass('min-w-0', 'md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))]')
+    width.mockRestore()
+  })
+
   it('lives in the h1, opens a Switch board dialog with a combobox controlling a listbox', () => {
     renderSwitcher()
     const trigger = within(screen.getByRole('heading', { level: 1 })).getByRole('button', { name: 'Alpha, switch board' })

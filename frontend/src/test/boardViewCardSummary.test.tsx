@@ -341,13 +341,13 @@ describe('BoardView card peek (#2273)', () => {
 
   it('never shows with the activity drawer: opening the peek closes it and the drawer closes the peek', async () => {
     render(<BoardView />)
-    await userEvent.click(screen.getByLabelText('Activity and history'))
-    // Only the drawer's own close button carries this name; the toolbar button is "Activity and history".
+    await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
+    // Only the drawer's own close button carries this name; the toolbar button is "Activity".
     expect(within(screen.getByRole('complementary', { name: 'Activity' })).getByLabelText('Close activity drawer')).toBeInTheDocument()
     await peekClick('open Card 1')
-    expect(screen.getByRole('button', { name: 'Activity and history', pressed: false })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Activity', pressed: false })).toBeInTheDocument()
     expect(screen.getByTestId('card-summary')).toBeInTheDocument()
-    await userEvent.click(screen.getByLabelText('Activity and history'))
+    await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
     expect(screen.queryByTestId('card-summary')).not.toBeInTheDocument()
   })
 

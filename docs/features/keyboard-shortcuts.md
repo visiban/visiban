@@ -93,7 +93,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer (brings back the [tabs row](board.md#the-tabs-row-tucks-away-while-you-scroll) first if it is folded away) |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](rbac/roles.md#permission-table)) |
-| <kbd>.</kbd> | Open the **⋮** (More board actions) menu: **Full history** and **Keyboard shortcuts**, and on a phone also **Export board** and **Board settings** if your role allows (brings back the folded-away tabs row first; while it is folded away the same items are in **Board ▾**) |
+| <kbd>.</kbd> | Open the **Board actions ⋮** menu in the board header: **Rename board** and **Board settings** (board admins), **Export board** (when you can export), **Full history** and **Keyboard shortcuts**. The header never folds away, so it opens at once even while the tabs are folded into **Board ▾** |
 | <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
 
 - **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
@@ -282,10 +282,10 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | Chord | Also used by | If it does not reach Visiban |
 |---|---|---|
 | <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Browser search bar | Click the page first |
-| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use the **Settings** button |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use **Board settings** in the **Board actions ⋮** menu |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Password manager autofill (for example 1Password) | Use the **Activity** button |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
-| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use **Export board** in the **Board actions ⋮** menu |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
 | <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (card sheet: Previous / Next card) | Scrolling the page (macOS Option+arrow); Visiban prevents that default while the card sheet has focus. No known browser default in Chrome, Firefox or Edge | Use the **Previous card** and **Next card** buttons in the sheet header |

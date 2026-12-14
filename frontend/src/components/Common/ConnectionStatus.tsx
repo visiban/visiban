@@ -4,6 +4,7 @@ import type { SocketStatus } from "../../hooks/useBoardSocket";
 import { useIsStale } from "../../hooks/useIsStale";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { relativeTime } from "../../utils/relativeTime";
+import { isCompensatingScroll } from "../../utils/compensatingScroll";
 
 interface Props {
   status: SocketStatus;
@@ -34,7 +35,7 @@ type EffectiveState = SocketStatus | "stale";
 /**
  * Canonical connection-status indicator (#851).
  *
- * Prominence rule: quiet when healthy (bare green dot + optional "Live" label at lg+),
+ * Prominence rule: quiet when healthy (green dot + "Live" label: from 640px in the board header, at lg+ elsewhere),
  * loud when degraded (amber or red background + always-visible label). Clicking the
  * trigger opens a popover with per-state context and — when appropriate — an action
  * (Refresh board, Reload page).
@@ -85,8 +86,8 @@ export default function ConnectionStatus({
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  // #1171: the panel is anchored once, at click time, and the trigger label is
-  // `hidden lg:inline`, so crossing the lg breakpoint moves the trigger. Dismiss
+  // #1171: the panel is anchored once, at click time, and a breakpoint
+  // (the healthy label's, or the header's own) can move the trigger. Dismiss
   // rather than re-measure (frontend/CLAUDE.md); a scroll inside the panel is not one.
   useEffect(() => {
     if (!open) return;
@@ -96,6 +97,8 @@ export default function ConnectionStatus({
     };
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
+      // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
+      if (isCompensatingScroll(e.target)) return;
       dismiss();
     };
     window.addEventListener("resize", dismiss);
@@ -119,10 +122,14 @@ export default function ConnectionStatus({
     setOpen(true);
   };
 
+  // The board header (the only caller that hides the healthy dot on phones) spells "Live" wherever the
+  // trigger shows (#3122). Other pages keep the word for lg and up.
+  const healthyLabelClass = hideWhenHealthyOnPhone ? "" : "hidden lg:inline";
+
   // Reconnecting reads "Offline" (#2325, spec § States): the board banner says the
   // same word, and the popover still says it is reconnecting and on which attempt.
   const variant = {
-    connected:    { wrapper: "text-success px-1 py-0.5",                                       dot: "w-1.5 h-1.5 rounded-full bg-success-emphasis shrink-0",             label: "Live",           labelClass: "hidden lg:inline",    aria: "Live, real-time updates active" },
+    connected:    { wrapper: "text-success px-1 py-0.5",                                       dot: "w-1.5 h-1.5 rounded-full bg-success-emphasis shrink-0",             label: "Live",           labelClass: healthyLabelClass, aria: "Live, real-time updates active" },
     connecting:   { wrapper: "text-warning-on-tint bg-warning/10 border border-warning/30 rounded px-2 py-0.5", dot: "w-2 h-2 rounded-full bg-warning-emphasis animate-pulse motion-reduce:animate-none shrink-0",  label: "Connecting\u2026", labelClass: "",                    aria: "Connecting to real-time updates" },
     reconnecting: { wrapper: "text-warning-on-tint bg-warning/10 border border-warning/30 rounded px-2 py-0.5", dot: "w-2 h-2 rounded-full bg-warning-emphasis animate-pulse motion-reduce:animate-none shrink-0",  label: reconnectingLabel, labelClass: "",                    aria: "Offline, reconnecting to real-time updates" },
     stale:        { wrapper: "text-warning-on-tint bg-warning/10 border border-warning/30 rounded px-2 py-0.5", dot: "w-2 h-2 rounded-full bg-warning-emphasis shrink-0",                label: "Stale",          labelClass: "",                    aria: "Stale, real-time updates delayed" },
@@ -178,7 +185,7 @@ export default function ConnectionStatus({
         aria-expanded={open}
         aria-label={variant.aria}
         data-tour-step={tourStep}
-        className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
+        className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />
         {variant.label && <span className={`${variant.labelClass}${iconOnlyOnPhone && effective !== "connected" ? " max-sm:hidden" : ""}`}>{variant.label}</span>}

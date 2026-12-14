@@ -397,6 +397,47 @@ describe('Navbar menu button and breadcrumb (#2473)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
+  it('tightens the header gap below 900px only on a board header (#3122)', () => {
+    const { unmount } = renderNavbar({ afterBreadcrumb: <div /> })
+    expect(screen.getByRole('banner')).toHaveClass('gap-3', 'max-[899px]:gap-1')
+    unmount()
+    renderNavbar({})
+    expect(screen.getByRole('banner')).toHaveClass('gap-3', 'max-sm:gap-1')
+    expect(screen.getByRole('banner')).not.toHaveClass('max-[899px]:gap-1')
+  })
+
+  it('the board header roots its crumb at "Boards /", hides the trail below 900px and reads "Search" at 900-1179px (#3122)', () => {
+    renderNavbar({
+      rootCrumbLabel: 'Boards',
+      breadcrumb: [{ label: 'Team', href: '/groups/2' }, { label: 'Roadmap' }],
+      afterBreadcrumb: <div data-testid="slot" />,
+    })
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    const boards = within(nav).getByRole('link', { name: 'Boards' })
+    expect(boards).toHaveAttribute('href', '/')
+    expect(within(nav).queryByRole('link', { name: 'Home' })).toBeNull()
+    // Every crumb but the board name is hidden below 900px, not only on phones.
+    expect(boards.parentElement).toHaveClass('max-[899px]:hidden')
+    expect(boards.parentElement).not.toHaveClass('max-sm:hidden')
+    expect(within(nav).getByRole('link', { name: 'Team' }).parentElement).toHaveClass('max-[899px]:hidden')
+    // A group crumb gives way before the board name's width floor does; the short root does not.
+    expect(within(nav).getByRole('link', { name: 'Team' }).parentElement).toHaveClass('shrink-[100]', 'min-w-16')
+    expect(boards.parentElement).not.toHaveClass('shrink-[100]')
+    const search = screen.getByRole('button', { name: /^Search/ })
+    expect(search).toHaveClass('min-[900px]:max-[1179px]:max-w-[240px]')
+    const short = within(search).getByText('Search')
+    expect(short).toHaveClass('hidden', 'min-[900px]:max-[1179px]:inline')
+    // The full placeholder gives way to "Search" below 1180px.
+    expect(within(search).getByText(/^Search (boards|cards)/)).toHaveClass('max-[1179px]:hidden')
+  })
+
+  it('outside a board, the root crumb stays Home and hides only on phones', () => {
+    renderNavbar({ breadcrumb: [{ label: 'Team', href: '/groups/2' }, { label: 'Settings' }] })
+    const home = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Home' })
+    expect(home.parentElement).toHaveClass('max-sm:hidden')
+    expect(within(screen.getByRole('button', { name: /^Search/ })).queryByText('Search')).toBeNull()
+  })
+
   it('renders the page primary action in the header', () => {
     render(
       <MemoryRouter>

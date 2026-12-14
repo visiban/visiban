@@ -70,7 +70,10 @@ vi.mock('../hooks/useLoadShellNavData', () => ({
   useLoadShellNavData: () => ({ loading: false, groups: [], boards: [], starredBoards: [], recentBoards: [] }),
 }))
 vi.mock('../components/Board/BoardView', () => ({
-  default: () => <div data-testid="board-view">Board</div>,
+  // Board actions ⋮ → Rename board is the one rename path (#3122); the stub stands in for that menu item.
+  default: ({ onRenameBoard }: { onRenameBoard?: () => void }) => (
+    <div data-testid="board-view">Board<button type="button" onClick={onRenameBoard}>Rename board</button></div>
+  ),
 }))
 vi.mock('../pages/Dashboard', () => ({
   default: () => <div data-testid="dashboard">Dashboard</div>,
@@ -149,30 +152,30 @@ describe('BoardPage rename focus return (#2473)', () => {
   it.each([
     ['saved with Enter', '{Enter}'],
     ['canceled with Escape', '{Escape}'],
-  ])('focus goes back to the Rename button after a rename is %s', async (_label, key) => {
+  ])('focus goes to the board name (the switcher trigger) after a rename is %s', async (_label, key) => {
     const user = userEvent.setup()
     renderBoardPage()
-    await user.click(within(screen.getByTestId('navbar')).getByRole('button', { name: 'Rename board' }))
+    await user.click(within(screen.getByTestId('board-view')).getByRole('button', { name: 'Rename board' }))
     const input = await screen.findByRole('textbox', { name: 'Board name' })
     expect(input).toHaveFocus()
     await user.type(input, ' renamed')
     await user.keyboard(key)
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Board name' })).toBeNull())
-    await waitFor(() => expect(within(screen.getByTestId('navbar')).getByRole('button', { name: 'Rename board' })).toHaveFocus())
+    await waitFor(() => expect(within(screen.getByTestId('navbar-crumb')).getByRole('button', { name: /, switch board$/ })).toHaveFocus())
   })
 
-  it('a blur-commit leaves focus on the control the user moved to, not the Rename button', async () => {
+  it('a blur-commit leaves focus on the control the user moved to, not the board name', async () => {
     const user = userEvent.setup()
     renderBoardPage()
     const navbar = within(screen.getByTestId('navbar'))
-    await user.click(navbar.getByRole('button', { name: 'Rename board' }))
+    await user.click(within(screen.getByTestId('board-view')).getByRole('button', { name: 'Rename board' }))
     const input = await screen.findByRole('textbox', { name: 'Board name' })
     await user.type(input, ' renamed')
     const star = navbar.getByRole('button', { name: 'Star board' })
     await user.click(star)
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Board name' })).toBeNull())
     expect(star).toHaveFocus()
-    expect(navbar.getByRole('button', { name: 'Rename board' })).not.toHaveFocus()
+    expect(within(screen.getByTestId('navbar-crumb')).getByRole('button', { name: /, switch board$/ })).not.toHaveFocus()
   })
 })
 
@@ -184,9 +187,9 @@ describe('BoardPage Row 1 health status (#1133)', () => {
   it('an admin gets the trigger after the star, collapsed to its shape below md', () => {
     renderBoardPage()
     const navbar = screen.getByTestId('navbar')
-    // An admin also gets the Rename board button before the star (#2473).
-    expect(within(navbar).getAllByRole('button')[0]).toHaveAccessibleName('Rename board')
-    const buttons = within(navbar).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Rename board')
+    // No pencil beside the name (#3122): Rename board lives in Board actions ⋮, so the star comes first.
+    expect(within(navbar).queryByRole('button', { name: 'Rename board' })).toBeNull()
+    const buttons = within(navbar).getAllByRole('button')
     expect(buttons[0]).toHaveAccessibleName('Star board')
     expect(buttons[1]).toHaveAccessibleName('Health status: No status')
     expect(within(buttons[1]).getByText('No status')).toHaveClass('sr-only', 'md:not-sr-only')

@@ -58,10 +58,10 @@ for (const children of [false, true]) {
     // Tier 1 (#2763): the connection status leads the board-wide controls, so it comes before Activity, and
     // the ⋮ menu is the last thing drawn and the last Tab stop.
     const statusAt = stops.findIndex((s) => /Offline|Connect|connection/i.test(s.name))
-    const activity = stops.findIndex((s) => s.name === 'Activity and history')
+    const activity = stops.findIndex((s) => s.name === 'Activity')
     expect(statusAt).toBeGreaterThan(-1)
     expect(statusAt).toBeLessThan(activity)
-    expect(stops.at(-1)!.name).toBe('More board actions')
+    expect(stops.at(-1)!.name).toBe('Board actions')
   })
 }
 
@@ -117,7 +117,7 @@ test.describe('view tab strip width at 320px (#2907)', () => {
     expect((await status.boundingBox())!.width).toBeLessThanOrEqual(48)
     await expect(toolbar.getByRole('button', { name: 'Export' })).toHaveCount(0)
     await expect(toolbar.getByRole('button', { name: 'Settings' })).toHaveCount(0)
-    await toolbar.getByRole('button', { name: 'More board actions' }).click()
+    await toolbar.getByRole('button', { name: 'Board actions' }).click()
     await expect(page.getByRole('menuitem', { name: /Export board/ })).toBeVisible()
     await page.getByRole('menuitem', { name: /Board settings/ }).click()
     await expect(page.getByRole('dialog', { name: 'Board settings' })).toBeVisible()

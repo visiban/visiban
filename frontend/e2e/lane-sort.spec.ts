@@ -59,3 +59,22 @@ test.describe('lane sort', () => {
     expect(writes).toEqual([])
   })
 })
+
+// #3123 — the sort notice and Reset are a line under the toolbar row, never inside it: the row is nowrap below the
+// last give-way step, so a status squeezed into it took width from the controls and pushed steps that never returned.
+test('the lane-order status sits under the toolbar row, not in it (#3123)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await routeAuth(page)
+  await routeBoard(page, BOARD as unknown as typeof BOARD_FULL)
+  await page.goto(`/boards/${BOARD.id}?lsort=f%3A7`)
+  const nav = page.getByRole('navigation', { name: 'Board toolbar' })
+  const controls = page.getByTestId('board-controls')
+  const reset = nav.getByRole('button', { name: 'Reset to board order' })
+  await expect(reset).toBeVisible()
+  await expect(controls.locator('[data-lane-order-status]')).toHaveCount(0)
+  await expect(nav.getByTestId('lane-order-status-host').locator('[data-lane-order-status]')).toHaveCount(1)
+  const row = (await controls.boundingBox())!
+  expect((await reset.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height - 1)
+  // The row has its full width back: nothing overflows it.
+  await expect.poll(() => controls.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+})

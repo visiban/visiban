@@ -88,7 +88,7 @@ When the current board has [downstream boards](#downstream-boards) or boards tha
 
 Each board appears once, in the first list that has it. The board you are on is marked **Current**. If nothing matches, press `⌘K` to search cards and actions too. On a phone the list opens as a sheet from the bottom of the screen.
 
-Board admins rename a board with the **Rename board** (pencil) button beside its name.
+Board admins rename a board from **Board actions ⋮ → Rename board** in the board header *(1.3+, #3122)*: the name turns into a text field. Press Enter to save or Escape to cancel; focus then returns to the board name.
 
 ## Recent boards
 

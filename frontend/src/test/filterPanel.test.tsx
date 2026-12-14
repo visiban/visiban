@@ -6,6 +6,7 @@ import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
 import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull, SavedFilter, User } from '../types'
+import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 const user1: User = {
   id: 1, username: 'jdoe', email: 'j@example.com', first_name: 'Jane', last_name: 'Doe', avatar_url: '',
@@ -365,6 +366,12 @@ describe('FilterPanel (#2301)', () => {
     fireEvent.scroll(screen.getByTestId('filter-panel-body'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.scroll(screen.getByRole('dialog'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    // #3122: the board's scrollTop compensation while its tabs row folds is not an outside scroll.
+    const board = document.body.appendChild(document.createElement('div'))
+    board.scrollTop = 40
+    noteCompensatingScroll(board, 40)
+    fireEvent.scroll(board)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.scroll(document)
     expect(screen.queryByRole('dialog')).toBeNull()

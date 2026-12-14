@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useNavigate } from "react-router-dom";
@@ -10,20 +10,26 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { formatShortcut } from "../../utils/platform";
 import { buildFlowIndex, buildSwitcherSections, homeGroupName } from "./shellNavModel";
 import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
+import MenuNotch from "../Common/MenuNotch";
+import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 
 /**
  * The board page's `h1` button and its "Switch board" popover (#2473). The
  * popover is a dialog holding a "Find a board" combobox that controls a
  * listbox; on phones the same list opens as a bottom sheet.
  */
-export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "name" | "group"> & { group_name?: string | null } }) {
+export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }: {
+  board: Pick<Board, "id" | "name" | "group"> & { group_name?: string | null };
+  /** The page focuses the trigger after an inline rename closes (#3122). */
+  triggerRef?: MutableRefObject<HTMLButtonElement | null>;
+}) {
   const data = useShellNavData();
   const navigate = useNavigate();
   const isPhone = useIsPhoneViewport();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const baseId = useId();
@@ -31,10 +37,12 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
 
   // The panel is portaled out of the page's h1 (a heading must not hold a
   // listbox or a field), so it is placed from the trigger's rect on open.
-  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  // #3122: attached to the trigger, 8px below it and left-aligned, with a notch over the trigger.
+  const [anchor, setAnchor] = useState<{ top: number; left: number; notch: number | null } | null>(null);
   const openPanel = () => {
     const r = triggerRef.current?.getBoundingClientRect();
-    setAnchor(r ? { top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 368)) } : { top: 56, left: 8 });
+    const left = r ? Math.max(8, Math.min(r.left, window.innerWidth - 368)) : 8;
+    setAnchor(r ? { top: r.bottom + MENU_ATTACH_GAP, left, notch: notchLeft(r.left, r.width, left, 360) } : { top: 56, left, notch: null });
     setOpen(true);
   };
   // The phone sheet dims the page, so it is modal: trap Tab, restore to the trigger.
@@ -93,6 +101,19 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
     else if (e.key === "Tab" && !isPhone) { close(false); }
   };
 
+  // #3122: from 768px the name keeps 12 characters, or all of it when it is shorter (so it gains no empty space);
+  // a group crumb gives way first (Navbar). Below 768px the header's 44px controls leave no room for a floor.
+  // CSS cannot say "no wider than the text", so the text's full width is measured (33px: padding, border, gap, chevron).
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const [nameWidth, setNameWidth] = useState(0);
+  useLayoutEffect(() => {
+    let live = true;
+    const measure = () => { if (live && nameRef.current) setNameWidth(nameRef.current.scrollWidth); };
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => { live = false; };
+  }, [board.name]);
+
   const palette = formatShortcut({ mod: true, key: "K" });
   // Each section's first index in `flat`, for the active-option highlight.
   const offsets = sections.map((_, si) => sections.slice(0, si).reduce((sum, s) => sum + s.options.length, 0));
@@ -100,20 +121,22 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
   return (
     <span className="relative inline-flex min-w-0">
       <button
-        ref={triggerRef}
+        ref={(el) => { triggerRef.current = el; if (externalTriggerRef) externalTriggerRef.current = el; }}
         type="button"
         onClick={() => (open ? close() : openPanel())}
         aria-label={`${board.name}, switch board`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex items-center gap-1 min-w-0 max-w-[18rem] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md text-sm font-semibold text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
+        className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
-        <span className="truncate">{board.name}</span>
+        <span ref={nameRef} className="truncate">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
       {open && createPortal(
         <>
           {isPhone && <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" />}
+          {!isPhone && anchor?.notch != null && <MenuNotch top={anchor.top} left={anchor.notch} />}
           <div
             ref={panelRef}
             role="dialog"

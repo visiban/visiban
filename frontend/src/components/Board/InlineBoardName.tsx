@@ -6,7 +6,7 @@ interface Props {
   name: string;
   canEdit: boolean;
   onSave: (name: string) => Promise<void>;
-  /** Open straight into the editor (#2473: the header's Rename button swaps the board switcher for it). */
+  /** Open straight into the editor (#2473: Board actions > Rename board (#3122) swaps the board switcher for it). */
   initialEditing?: boolean;
   /**
    * Called once the editor closes, saved or canceled. `restoreFocus` is true only for Enter/Escape;
@@ -23,6 +23,7 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
   // Focus returns to the name button on Escape/Enter (#2087); a blur-commit never steals focus back.
   const triggerRef = useRef<HTMLButtonElement>(null);
   const focusTriggerRef = useRef(false);
+  const savingRef = useRef(false);
   const wasEditing = useRef(editing);
   useEffect(() => {
     // Declared before the effect below that resets focusTriggerRef, so the flag is still readable here.
@@ -70,12 +71,21 @@ export default function InlineBoardName({ name, canEdit, onSave, initialEditing 
       setEditing(false);
       return;
     }
-    setEditing(false);
+    // The editor stays open until onSave settles (#3122): a caller that unmounts the field in onDone (the header
+    // swaps it back for the board switcher) would otherwise drop a failure before its error could show. A blur
+    // that lands while the save is in flight (Enter, then a click away) is the same commit, not a second one.
+    if (savingRef.current) return;
+    savingRef.current = true;
     setError(null);
     try {
       await onSave(trimmed);
+      setEditing(false);
     } catch {
+      // The field stays open with the error, so focus stays in it rather than jumping to the name.
+      focusTriggerRef.current = false;
       setError("Failed to rename board. Please try again.");
+    } finally {
+      savingRef.current = false;
     }
   };
 

@@ -284,7 +284,7 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
     // ... the user closes it and focuses a lane, so the URL now differs from the first render's.
     fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }))
     act(() => { void probe.nav('/boards/1?focus=5', { replace: true }) })
-    fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Full history/ }))
     const p = new URLSearchParams(probe.loc.search)
     expect(p.get('view')).toBe('history')
@@ -368,6 +368,6 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
 
   it('the Activity toolbar button carries the history tour anchor (#2763)', () => {
     mount('/boards/1')
-    expect(screen.getByRole('button', { name: 'Activity and history' })).toHaveAttribute('data-tour-step', 'history')
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('data-tour-step', 'history')
   })
 })

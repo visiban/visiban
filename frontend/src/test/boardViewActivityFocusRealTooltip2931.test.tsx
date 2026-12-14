@@ -245,10 +245,10 @@ describe('BoardView — Activity drawer focus return through the real Tooltip (#
   it('closing the drawer puts focus back on the Activity button', () => {
     mockBoardContextValue = defaultContext()
     render(<BoardView />)
-    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
     expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Activity and history', pressed: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Activity', pressed: true }))
     expect(screen.queryByRole('complementary', { name: 'Activity' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Activity and history' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveFocus()
   })
 })

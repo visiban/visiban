@@ -10,13 +10,13 @@ Every new user gets an 8-step guided tour the first time they open any board. It
 
 | Step | Target | What it explains |
 |------|--------|------------------|
-| 1 | View tabs (Board / Summary / Analytics) | Lenses on the same data; the Activity button's **Full history** traces every card movement |
+| 1 | View tabs (Board / Summary / Analytics), at the start of the board toolbar, or **Board ▾** in the same spot while you are scrolled down | Lenses on the same data |
 | 2 | Swimlane label | Swimlanes represent clients or workstreams |
 | 3 | Swimlane collapse chevron | Collapse a lane to focus; press C while hovering to use the keyboard |
 | 4 | Card | Drag cards between columns to update status |
-| 5 | Activity button | Every card movement is recorded; Activity's **Full history** button opens the full audit trail |
-| 6 | Filters button | Narrow the board by assignee, label, priority, or due date; the Filters button opens the filter panel; press F to toggle the filter bar |
-| 7 | Live indicator | Real-time connection status; changes from teammates appear instantly |
+| 5 | Activity button, in the board header | Every card movement is recorded; Activity's **Full history** button opens the full audit trail |
+| 6 | Quick filters (Overdue / Stale / Due soon), or the **Filters** button where the quick filters are not shown | The quick filters narrow the board in one click; the Filters button next to them opens the filter panel for assignee, label, priority, or due date; press F to toggle the filter bar |
+| 7 | **Live**, in the board header (in the toolbar row on a phone) | Real-time connection status; changes from teammates appear instantly |
 | 8 | *(full-screen)* | Space + drag to pan across a wide board |
 
 <a id="behavior"></a>

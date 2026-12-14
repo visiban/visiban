@@ -161,7 +161,7 @@ test.describe('anchored filter menus (#1482)', () => {
     )
     await openBoard(page, { ...BOARD_FULL, members } as unknown as typeof BOARD_FULL)
     // #2763: History is no longer a tab; open it the way a user does, from the ⋮ menu's Full history item.
-    await page.getByRole('button', { name: 'More board actions' }).click()
+    await page.getByRole('button', { name: 'Board actions' }).click()
     await page.getByRole('menuitem', { name: /Full history/ }).click()
     await expect(page.getByTestId('history-location')).toBeVisible()
     await page.getByRole('button', { name: /^user/i }).click()

@@ -27,7 +27,7 @@ Templates apply once, at creation. Afterward you can rename, reorder, add, or re
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-Board admins can rename a board without opening the settings modal: click the board name in the top-left breadcrumb to enter an inline edit field. Press **Enter** to confirm, **Escape** to cancel. Non-admins see the board name as plain text and cannot click to edit it.
+Board admins can rename a board without opening the settings modal: choose **Board actions ⋮ → Rename board** in the board header, and the name turns into an inline edit field (selecting the name itself opens the board switcher). Press **Enter** to confirm, **Escape** to cancel. For everyone, the name itself is the board switcher button; members and viewers have no **Rename board** item.
 
 **API:** `PATCH /api/v1/boards/{id}/` with `{ "name": "New name" }`
 
@@ -54,25 +54,21 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 ### Board toolbar layout
 
-The board toolbar (Row 2) has two tiers, and wraps onto a second line on narrow screens instead of scrolling sideways.
+<span class="vb-version" title="Changed in 1.3">1.3+</span> The board page has two rows of chrome, grouped by scope.
 
-**Tier 1** is the board as a whole. It shows on every tab on a desktop; on a phone the Summary and Analytics tabs draw no buttons, only the tab strip. From left to right it holds:
+**The board header** (the top bar) holds what acts on this board for everyone. After the **Boards /** crumb (hidden below 900px) and the board name (select it to switch boards), the star and the health status come:
 
-- **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
-- The **connection status**, placed before Activity. A healthy connection is a quiet dot; on a phone it is drawn only when the connection is not healthy
-- **Activity**, then **Export** and **Settings** where you are allowed to use them (on a phone these two are items in the overflow menu instead)
-- The overflow menu (`...`), which ends the row
+- **Live**, the connection status: a dot and the word "Live", louder when the connection is not healthy
+- **Activity**, which opens the Activity drawer (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>); below 900px it shows only its icon
+- **Board actions ⋮** (press <kbd>.</kbd> from anywhere on the board): **Rename board** (board admins; the name turns into a text field), **Board settings** (board admins, <kbd>⌘,</kbd>), **Export board** (when you are allowed to export, <kbd>⌘⇧E</kbd>), **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts** (<kbd>?</kbd>). For a viewer the menu ends with "Rename and Board settings are for board admins."
 
-**Tier 2** holds the controls of the tab you are on. On the Board tab these are:
+The header never tucks away. On a phone, Live, Activity and the menu stay in the toolbar row after the tabs, as before.
 
-- **Filters** button, which opens the [Filter panel](filtering.md#filter-panel) (press `f` to toggle the filter bar instead)
-- **View** button, which opens the View menu
+**The board toolbar** holds what you see, then what you create: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 
 **View menu:** a panel with the display controls, in order: **Preset**, card density, card layout (Expanded or Compact), each with a line saying what it changes, **Overlay** (the select reads its current value, "None" by default), **Collapse all** / **Expand all** for swimlanes, **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only on a board with a gated stage), an **On the card** line naming the fields pinned to the card face with a **Change** link that opens Board settings on Card fields (board admins only), and **Show archived cards**. Press Escape to close an open picker first, then the panel. Screen readers announce the bulk lane and column items: "Collapsed all N lanes" / "Expanded all N lanes" and "Hid all N columns" / "Showed all N columns" ("1 lane", "1 column" in the singular, and no number when the count is not known).
 
-**Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they are not in the toolbar: **Export board** and **Board settings** are in the `...` menu, which keeps the tabs wide enough to show the current view. The shortcuts are `⌘⇧E` and `⌘,`.
-
-**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above, except on a phone, where the menu also holds them). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+**Board actions menu (⋮):** see the header list above. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
 ## Collapsed columns
 
@@ -138,7 +134,7 @@ Separators are mouse-only, so admins also have keyboard-reachable ways to add a 
 
 To add a column:
 
-- **+ Column** button in the board toolbar, after **View**: it appends a column at the end. On narrower screens it shows only its **+**; hover or focus it to see its name. While the tabs row is tucked away after you scroll down the board, the same action is **Add column** in the **Board** menu.
+- **+ Column** button at the end of the board toolbar: it appends a column at the end. When the toolbar runs short it shows only its **+**; hover or focus it to see its name.
 - **Insert column left / Insert column right** in a column's `⋮` kebab menu insert a column on that side of it.
 
 To add a swimlane (once the board has one; an empty board shows **+ Add swimlane** in its empty state):
@@ -229,9 +225,9 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 
 ## Real-time indicator
 
-The board toolbar shows a **ConnectionStatus** indicator in the toolbar, just before **Activity**:
+The board header shows a **ConnectionStatus** indicator, just before **Activity** (on a phone, in the toolbar row):
 
-- **Healthy** — quiet: a small dot with the word "Live" (visible at wider viewports)
+- **Healthy** — quiet: a small dot with the word "Live" (on a phone, a healthy connection shows nothing)
 - **Degraded or lost** — prominent: an amber pill for reconnecting/stale, a red pill for failed
 
 Board state updates automatically when other users move cards or make changes. See [Real-time Updates](realtime.md).
@@ -240,7 +236,7 @@ Board state updates automatically when other users move cards or make changes. S
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-A right-hand panel that streams the most recent board events — card moves, creations, and membership changes — as they happen. Open and close it with **⌘\\** (Ctrl+\\ on Linux/Windows) or the activity button in the board toolbar.
+A right-hand panel that streams the most recent board events — card moves, creations, and membership changes — as they happen. Open and close it with **⌘\\** (Ctrl+\\ on Linux/Windows) or the **Activity** button in the board header.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -457,38 +453,47 @@ Each link opens that topic's section on its own page.
 
 ## The board toolbar
 
-Under the view tabs, the Board tab has one toolbar row. From left to right:
+On the Board tab the toolbar is one measured row: it gives way step by step (below) instead of wrapping. One row at 1280px and wider is the target once the lane controls and the Cards / Children / Matrix switch move into the Lanes and View menus; until then a wide window can still give way, or wrap past the last step. From left to right:
 
-- **Cards / Children / Matrix** switches what the board shows (when the board offers more than one).
-- **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning.
+- **Board**, **Summary** and **Analytics** (and **Lens** when connected): the view tabs. While they are tucked away (below), **● Board ▾** sits in the same spot.
 - **Overdue**, **Stale** and **Due soon** are quick filters with whole-board counts. Several can be on at once (1.3+); click a chip again to turn it off.
-- The count reads **N cards · L lanes**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
-- **Collapse all** (or **Expand all**), **Filters** and **View**.
+- **Filters**, which opens the [Filter panel](filtering.md#filter-panel), with a count while any filter is on.
+- **Lanes (shared): Board order** opens the lane order. The label says who sees the order: *shared* means everyone on the board sees it; a personal sort reads **Lanes (only you)**. The menu opens with the same warning. **Go to lane** and **Collapse all** (or **Expand all**) follow it.
+- **View**, which opens the View menu, then **Cards / Children / Matrix** when the board offers more than one.
+- The count reads **N cards · L lanes · N in progress**, or **Showing X of N** while a quick filter is on, with **Clear** to turn the quick filter off. Clear does not touch the Filters panel.
+- **+ Column** (board admins) appends a column.
 
-On windows narrower than 1280px the quick filters and the count move to a second line. Phones keep their own toolbar.
+**When the row runs short,** because the window is narrower or your system font is wider, the controls give way one step at a time, in this order, and come back in reverse as room returns:
+
+1. The count shortens to **N cards** (point at it for the full text).
+2. *(Reserved for the View button's child-board hint.)*
+3. The quick filters show only their glyph and count (point at one for its name).
+4. The view tabs take their own line above the row.
+5. The count hides, and **+ Column** shows only its plus icon (point at it for "Add column").
+
+**Filters**, **Lanes**, **View** and **Clear** never give way. Phones keep their own toolbar.
 
 <a id="the-tabs-row-tucks-away-while-you-scroll"></a>
 
 ### The tabs row tucks away while you scroll <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a long board you rarely need the view tabs and board actions while you work through cards, so the row that holds them (Board, Summary, Analytics, Live, Activity, Export, Settings and **⋮**) folds away once you scroll more than about 120px down the board, giving the cards 40px more room. It comes back when you scroll to the top.
+On a long board you rarely need the view tabs while you work through cards, so once you scroll more than about 120px down the board they fold into **● Board ▾**, in the same spot at the start of the toolbar row (if the tabs had their own line, that line folds away and gives the cards its height). They come back when you scroll to the top. Live, Activity and Board actions are in the header, which never folds.
 
 ![The board toolbar with the tabs row shown at the top of the board](images/board-tabs-expanded.png)
 
-![The same board after scrolling down: the tabs row is gone and the toolbar ends with Board ▾](images/board-tabs-collapsed.png)
+![The same board after scrolling down: the tabs are folded into Board ▾ at the start of the row](images/board-tabs-collapsed.png)
 
-While the row is folded away, the end of the toolbar shows **● Board ▾**. The dot is the live connection indicator. Its menu holds everything the row did:
+While the tabs are folded, the toolbar row starts with **● Board ▾**. The dot is the live connection indicator. Its menu holds:
 
 - **Board** (<kbd>B</kbd>), **Summary** (<kbd>S</kbd>) and **Analytics** (<kbd>A</kbd>), with the current one checked;
-- **Activity** (<kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd>), **Export**, **Settings**, **Full history** (<kbd>H</kbd>) and **Keyboard shortcuts**;
 - **Show board tabs**, which brings the row back until you next scroll to the top;
 - a line with the connection state, for example "Live: connected".
 
 ![The open Board menu](images/board-tabs-menu.png)
 
-The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Tabs and board actions moved here". Nothing is saved to your account, and there is no setting for it.
+The first time the row folds away in a browser session, **Board ▾** is outlined and a note under it reads "Board tabs moved here". Nothing is saved to your account, and there is no setting for it.
 
-Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu or dialog is open, or while keyboard focus is in the row (clicking a tab with the mouse does not hold it open). While the Activity drawer is open the row shows. Whenever the connection is not live (connecting, reconnecting, offline or stale) the row also shows, so the connection status stays in view; **Board ▾** and its dot only appear while the connection is live. <kbd>⌘\\</kbd> and <kbd>.</kbd> bring the row back before they open the Activity drawer or the **⋮** menu. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
+Only scrolling with a mouse wheel, trackpad, touch or the scrollbar folds or unfolds the row; moving focus with the keyboard never does. It also stays put while you drag a card, while a menu or dialog is open, or while keyboard focus is in the row (clicking a tab with the mouse does not hold it open). While the Activity drawer is open the row shows. Whenever the connection is not live (connecting, reconnecting, offline or stale) the row also shows, so the connection status stays in view; **Board ▾** and its dot only appear while the connection is live. <kbd>⌘\\</kbd> brings the row back before it opens the Activity drawer. <kbd>.</kbd> opens **Board actions ⋮** at once, since the header never folds. Switching boards or tabs, or reloading, shows the row again. Phones never fold it away. Because only those scroll inputs fold the row, keyboard-only navigation never does, and the tabs stay in the row.
 
 ## Column headers and sticky lane bands
 

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConnectionStatus from '../components/Common/ConnectionStatus'
+import { noteCompensatingScroll } from '../utils/compensatingScroll'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -178,6 +179,12 @@ describe('ConnectionStatus viewport dismissals (#1171)', () => {
     await openPanel()
     fireEvent.scroll(screen.getByRole('dialog', { name: 'Connection status' }))
     expect(screen.getByRole('dialog', { name: 'Connection status' })).toBeInTheDocument()
+    // #3122: the board's scrollTop compensation while its tabs row folds is not an outside scroll.
+    const board = document.body.appendChild(document.createElement('div'))
+    board.scrollTop = 40
+    noteCompensatingScroll(board, 40)
+    fireEvent.scroll(board)
+    expect(screen.getByRole('dialog', { name: 'Connection status' })).toBeInTheDocument()
     fireEvent.scroll(document)
     expect(screen.queryByRole('dialog', { name: 'Connection status' })).not.toBeInTheDocument()
   })
@@ -191,6 +198,13 @@ describe('ConnectionStatus on phones (#2348)', () => {
     expect(screen.getByRole('button', { name: /Offline, reconnecting/ })).not.toHaveClass('max-sm:hidden')
     rerender(<ConnectionStatus status="connected" lastEventAt={Date.now()} />)
     expect(screen.getByRole('button', { name: 'Live, real-time updates active' })).not.toHaveClass('max-sm:hidden')
+  })
+
+  it('spells "Live" from 640px in the board header, and only at lg+ elsewhere (#3122)', () => {
+    const { rerender } = render(<ConnectionStatus status="connected" lastEventAt={Date.now()} hideWhenHealthyOnPhone />)
+    expect(screen.getByText('Live')).not.toHaveClass('hidden')
+    rerender(<ConnectionStatus status="connected" lastEventAt={Date.now()} />)
+    expect(screen.getByText('Live')).toHaveClass('hidden', 'lg:inline')
   })
 
   it('iconOnlyOnPhone hides the word below 640px but keeps the accessible name (#2907)', () => {

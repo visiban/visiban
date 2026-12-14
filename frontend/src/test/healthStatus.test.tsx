@@ -198,6 +198,26 @@ function renderControl(props: Partial<React.ComponentProps<typeof HealthStatusCo
 
 const trigger = () => screen.getByRole('button', { name: /^Health status:/ })
 
+describe('board header health menu attached to its trigger (#3122)', () => {
+  it('opens 8px below the pill, left-aligned, with a notch; without attachedMenu it keeps the 4px gap and no notch', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    const { unmount } = renderControl({ attachedMenu: true })
+    trigger().getBoundingClientRect = () => ({ top: 10, bottom: 34, left: 200, right: 280, width: 80, height: 24, x: 200, y: 10, toJSON: () => ({}) }) as DOMRect
+    fireEvent.click(trigger())
+    const dialog = screen.getByRole('dialog', { name: 'Health status for Roadmap' })
+    expect(dialog.style.top).toBe('42px')
+    expect(dialog.style.left).toBe('200px')
+    expect(screen.getByTestId('menu-notch').style.left).toBe('211px')
+    unmount()
+    renderControl()
+    trigger().getBoundingClientRect = () => ({ top: 10, bottom: 34, left: 200, right: 280, width: 80, height: 24, x: 200, y: 10, toJSON: () => ({}) }) as DOMRect
+    fireEvent.click(trigger())
+    expect(screen.getByRole('dialog', { name: 'Health status for Roadmap' }).style.top).toBe('38px')
+    expect(screen.queryByTestId('menu-notch')).toBeNull()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('HealthStatusControl (#1133)', () => {
   it('renders nothing for a non-admin when no status applies', () => {
     renderControl({ canEdit: false })

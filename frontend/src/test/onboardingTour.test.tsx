@@ -254,3 +254,57 @@ describe('OnboardingTour - click-only backdrop (#1376)', () => {
     }
   })
 })
+
+// #3122 / #3123: the steps follow the controls to their new rows.
+describe('OnboardingTour — retargeted steps (#3122, #3123)', () => {
+  const rect = (top: number) => () => ({ top, left: 10, bottom: top + 20, right: 200, width: 190, height: 20, x: 10, y: top, toJSON: () => {} })
+  const add = (step: string, top: number) => {
+    const el = document.createElement('div')
+    el.setAttribute('data-tour-step', step)
+    el.getBoundingClientRect = rect(top)
+    document.body.appendChild(el)
+    return el
+  }
+  const spotlightTop = () => (document.querySelector('[data-testid="tour-spotlight"]') as HTMLElement | null)?.style.top
+
+  it('Filter to focus spotlights the quick filters ahead of Filters, and its copy names both', async () => {
+    const quick = add('quick-filters', 300)
+    const filters = add('filter', 500)
+    try {
+      render(<OnboardingTour onComplete={() => {}} />)
+      await waitFor(() => expect(screen.getByText('Filter to focus')).toBeTruthy())
+      expect(screen.getByText(/^Overdue, Stale, and Due soon narrow the board in one click\. Next to them, the Filters button/)).toBeTruthy()
+      expect(spotlightTop()).toBe(`${300 - 8}px`)
+    } finally {
+      quick.remove()
+      filters.remove()
+    }
+  })
+
+  it('Filter to focus falls back to the Filters button where the quick filters are not drawn', async () => {
+    const filters = add('filter', 500)
+    try {
+      render(<OnboardingTour onComplete={() => {}} />)
+      await waitFor(() => expect(screen.getByText('Filter to focus')).toBeTruthy())
+      expect(spotlightTop()).toBe(`${500 - 8}px`)
+    } finally {
+      filters.remove()
+    }
+  })
+
+  it('Switch between views and Real-time updates say where the tabs and Live now sit', async () => {
+    const tabs = add('view-tabs', 50)
+    const live = add('live-indicator', 20)
+    try {
+      render(<OnboardingTour onComplete={() => {}} />)
+      await waitFor(() => expect(screen.getByText('Switch between views')).toBeTruthy())
+      expect(screen.getByText(/at the start of the toolbar.*fold into Board ▾ in the same spot/)).toBeTruthy()
+      fireEvent.click(screen.getByText('Next'))
+      await waitFor(() => expect(screen.getByText('Real-time updates')).toBeTruthy())
+      expect(screen.getByText(/^Live, in the board header next to Activity, shows your connection/)).toBeTruthy()
+    } finally {
+      tabs.remove()
+      live.remove()
+    }
+  })
+})

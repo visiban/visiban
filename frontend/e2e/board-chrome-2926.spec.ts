@@ -47,25 +47,19 @@ async function scrollBandTo(page: Page, name: string, past: number) {
 }
 
 test.describe('board toolbar row (#2926)', () => {
-  test(`one line at ${BOARD_TOOLBAR_WIDE_PX}px; below it the chips and count take a second line`, async ({ page }) => {
+  // #3123 replaced the 1280px breakpoint's second line with the measured give-way order
+  // (board-toolbar-give-way-3123.spec.ts); this keeps the #2926 one-line check at the target width.
+  test(`one line at ${BOARD_TOOLBAR_WIDE_PX}px`, async ({ page }) => {
     await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX, height: 800 })
     await openBoard(page)
     const controls = page.getByTestId('board-controls')
-    const chips = controls.getByRole('group', { name: 'Show', exact: true })
+    const chips = controls.getByRole('group', { name: 'Quick filters', exact: true })
     const filters = controls.locator('[data-filters-trigger]')
-    await expect(page.getByTestId('board-toolbar-second-line')).toHaveCount(0)
     const centre = async (l: typeof chips) => { const b = await box(l); return b.y + b.height / 2 }
     expect(Math.abs((await centre(chips)) - (await centre(filters)))).toBeLessThanOrEqual(4)
     await expect(controls.getByRole('button', { name: /^Lanes \(shared\): Board order/ })).toBeVisible()
-    await expect(controls.getByTestId('board-count')).toHaveText(`${CARDS.length} cards · 3 lanes`)
-    // #3025: the admin's "+ Column" after View is shown, and never pushes Filters off the chips' line.
+    await expect(controls.getByTestId('board-count')).toContainText(`${CARDS.length} cards`)
     await expect(controls.getByRole('button', { name: 'Add column', exact: true })).toBeVisible()
-
-    await page.setViewportSize({ width: BOARD_TOOLBAR_WIDE_PX - 1, height: 800 })
-    const second = page.getByTestId('board-toolbar-second-line')
-    await expect(second).toBeVisible()
-    await expect(second.getByRole('group', { name: 'Show', exact: true })).toBeVisible()
-    expect(await centre(filters)).toBeLessThan(await centre(second.getByRole('group', { name: 'Show', exact: true })))
     // Nothing scrolls sideways inside the row.
     expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })

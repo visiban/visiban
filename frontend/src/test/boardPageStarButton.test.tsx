@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
@@ -138,8 +138,15 @@ describe('BoardPage star button — hosted demo (#1193)', () => {
     renderBoardPage(fakeUser)
     const btn = screen.getByRole('button', { name: 'Star board' })
     expect(btn).not.toHaveAttribute('aria-disabled')
+    // #3122: one name in both states; aria-pressed carries starred or not.
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
     await user.click(btn)
     expect(mockStarBoard).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Star board' })).toHaveAttribute('aria-pressed', 'true'))
+    // The tooltip does not flip either: the state is aria-pressed (and the filled glyph), not the label.
+    expect(screen.getByRole('button', { name: 'Star board' })).toHaveAttribute('title', 'Star board')
+    // The star keeps its gap after the name for every role (there is no pencil between them any more).
+    expect(screen.getByRole('button', { name: 'Star board' })).toHaveClass('ml-1.5')
   })
 
   it('in demo mode, the star button is aria-disabled, keyboard-reachable, explains why, and never calls the API', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { isCompensatingScroll } from "../utils/compensatingScroll";
 
 /** Gap kept between a fixed popover and the viewport edge (#1455). */
 export const POPOVER_VIEWPORT_MARGIN = 8;
@@ -450,6 +451,9 @@ function usePlacement(
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       if (ignoreScrollFrom && e.target instanceof Element && ignoreScrollFrom(e.target)) return;
+      // The board's scrollTop compensation while its tabs row folds keeps every card and the header where they
+      // are on screen, so the anchor has not moved and the panel stays (#3122).
+      if (isCompensatingScroll(e.target)) return;
       onOutsideScroll();
     };
     window.addEventListener("scroll", onScroll, true);

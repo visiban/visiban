@@ -27,9 +27,17 @@ interface Props {
   onUserUpdated: (user: User) => void;
   /** The page's one primary action (for example New board), placed before notifications. */
   primaryAction?: React.ReactNode;
+  /**
+   * #3122 — the board header's own controls (Live, Activity, Board actions ⋮), drawn right after the board name,
+   * star and health, before the centered search. Passing it also switches the search to the board widths: full
+   * at 1180px and up, at most 240px from 900px, an icon below 900px.
+   */
+  afterBreadcrumb?: React.ReactNode;
+  /** The root crumb's label; the board header reads "Boards /" (#3122). Defaults to "Home". */
+  rootCrumbLabel?: string;
 }
 
-export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly }: Props) {
+export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly, afterBreadcrumb, rootCrumbLabel = "Home" }: Props) {
   // Hosted demo (#1193): mark-read is not on DEMO_ALLOWED_WRITES.
   const demoMode = useInstanceFlags().demo_mode;
   const [unreadCount, setUnreadCount] = useState(0);
@@ -163,12 +171,12 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   };
 
   const crumbs: BreadcrumbItem[] = breadcrumb && breadcrumb.length > 0
-    ? [{ label: "Home", href: "/" }, ...breadcrumb]
+    ? [{ label: rootCrumbLabel, href: "/" }, ...breadcrumb]
     : [{ label: "Home" }];
 
   return (
     <>
-      <header role="banner" className="h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 max-sm:gap-1 shrink-0">
+      <header role="banner" className={`h-14 max-sm:h-12 max-sm:relative bg-sunken border-b border-line flex items-center px-4 max-sm:px-1 gap-3 ${afterBreadcrumb ? "max-[899px]:gap-1" : "max-sm:gap-1"} shrink-0`}>
         {/* Menu button (#2473): opens the navigation drawer; replaces the old home logo link.
             Home is reached from the breadcrumb root and the drawer. */}
         {drawer && (
@@ -189,7 +197,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
         <nav aria-label="Breadcrumb" className="flex items-center min-w-0 max-sm:flex-1">
           {crumbs.map((item, i) => {
             const isLast = i === crumbs.length - 1;
-            // Phones show only the last crumb, so its star and health controls always fit
+            // Phones (and a board header below 900px, #3122) show only the last crumb, so its star and health controls always fit
             // beside it and the name, not the controls, gives way (#2333). No clip on the nav:
             // it would cut the focus rings off every crumb control.
             // On a coarse pointer the short Home crumb never shrinks (its min-w-11 floor would
@@ -214,15 +222,16 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
               </span>
             );
             return (
-              <span key={i} className={`flex items-center min-w-0${isLast ? "" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
+              <span key={i} className={`flex items-center ${i > 0 && !isLast && afterBreadcrumb ? "min-w-16 shrink-[100]" : "min-w-0"}${isLast ? "" : afterBreadcrumb ? " max-[899px]:hidden" : " max-sm:hidden"}${i === 0 && !isLast ? " [@media(pointer:coarse)]:shrink-0" : ""}`}>
                 {i > 0 && <span className="text-fg-faint mx-1.5 select-none max-sm:hidden" aria-hidden="true">/</span>}
                 {/* The last crumb is the page's only h1 (#2473). */}
                 {isLast ? <h1 className="min-w-0 flex items-center text-sm">{body}</h1> : body}
-                {item.suffix && <span className="flex items-center max-sm:shrink-0">{item.suffix}</span>}
+                {item.suffix && <span className={`flex items-center ${afterBreadcrumb ? "shrink-0" : "max-sm:shrink-0"}`}>{item.suffix}</span>}
               </span>
             );
           })}
         </nav>
+        {afterBreadcrumb}
         <div className="flex-1 flex justify-center min-w-0 max-sm:flex-none [@media(pointer:coarse)]:min-w-12">
           {/* Global search entry (#852, #869). Dispatches visiban:open-palette
               which GlobalCommandPalette at the shell / board-page level
@@ -234,15 +243,18 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
             onClick={() => window.dispatchEvent(new CustomEvent("visiban:open-palette"))}
             aria-label={searchLabel.ariaLabel}
             title={searchLabel.title}
-            className="flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent"
+            className={`flex items-center gap-2 px-3 text-sm text-fg-tertiary bg-surface border border-line-strong hover:border-line-emphasis rounded-md transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis h-[38px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 w-full max-w-md justify-between max-sm:w-11 max-sm:h-11 max-sm:px-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent${afterBreadcrumb ? " min-[900px]:max-[1179px]:max-w-[240px] max-[899px]:w-11 max-[899px]:px-0 max-[899px]:justify-center" : ""}`}
           >
             <span className="flex items-center gap-2 min-w-0">
               <SearchIcon />
-              <span className="max-sm:hidden truncate">{searchLabel.placeholder}</span>
+              <span className={`max-sm:hidden truncate${afterBreadcrumb ? " max-[1179px]:hidden" : ""}`}>{searchLabel.placeholder}</span>
+              {/* Board header at 900-1179px (#3122): the trigger is at most 240px and reads "Search". The aria-label
+                  starts with "Search", so the visible text stays inside the accessible name (#2467). */}
+              {afterBreadcrumb && <span aria-hidden="true" className="hidden min-[900px]:max-[1179px]:inline">Search</span>}
             </span>
             {/* The space keeps the placeholder and shortcut as separate words in the button's text, which the aria-label must contain (#2467). */}
             {" "}
-            <kbd aria-hidden="true" className="max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted">{formatShortcut({ mod: true, key: "K" })}</kbd>
+            <kbd aria-hidden="true" className={`max-sm:hidden [@media(pointer:coarse)]:hidden text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-muted${afterBreadcrumb ? " max-[1179px]:hidden" : ""}`}>{formatShortcut({ mod: true, key: "K" })}</kbd>
           </button>
         </div>
         <div className="flex items-center gap-3 max-sm:gap-0 shrink-0">

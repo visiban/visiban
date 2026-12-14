@@ -5,7 +5,7 @@ import { formatShortcut } from "../../utils/platform";
 
 /** sessionStorage key: the first-collapse hint shows once per browser session, never saved to the account (#2927). */
 export const CHROME_HINT_SEEN_KEY = "visiban:board-chrome-hint-seen";
-export const CHROME_HINT_TEXT = "Tabs and board actions moved here";
+export const CHROME_HINT_TEXT = "Board tabs moved here";
 
 type TabName = "board" | "summary" | "analytics" | "lens";
 
@@ -39,12 +39,14 @@ export interface BoardChromeMenuProps {
   canExport: boolean;
   isAdmin: boolean;
   onView: (v: TabName | "history") => void;
-  onActivity: () => void;
-  onExport: () => void;
-  onSettings: () => void;
-  onShortcuts: () => void;
-  /** #3025: the toolbar's "+ Column" while tier 1 is collapsed (Board ▾ takes its end slot). Omitted: no item. */
-  onAddColumn?: () => void;
+  /**
+   * #3122: the board-wide actions. Omitted, as BoardView does once they live in the board header row (which never
+   * collapses), the menu holds only the tabs and "Show board tabs" (#3123). Passed: the pre-#3122 items.
+   */
+  onActivity?: () => void;
+  onExport?: () => void;
+  onSettings?: () => void;
+  onShortcuts?: () => void;
   onShowTabs: () => void;
   /** Controlled open state, so BoardView can freeze the collapse while the menu is open. */
   open: boolean;
@@ -58,8 +60,8 @@ export interface BoardChromeMenuProps {
 }
 
 /**
- * #2927 — `● Board ▾`, drawn in tier 2's reserved end slot while the tabs row is collapsed. It holds everything the
- * hidden row held: the tabs, the board-wide actions and a way to bring the row back.
+ * #2927, #3123 — `● Board ▾`, drawn in the tabs' own spot at the start of the toolbar row while the tabs are folded.
+ * It holds the tabs and Show board tabs; the board-wide actions are in the header's Board actions (#3122).
  */
 export default function BoardChromeMenu(props: BoardChromeMenuProps) {
   const { view, showLens, canExport, isAdmin, onView, open, onOpenChange } = props;
@@ -98,12 +100,11 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
     ...(showLens ? [tab("lens", "Lens", "L")] : []),
     tab("summary", "Summary", "S"),
     tab("analytics", "Analytics", "A"),
-    { id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity },
-    ...(canExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
-    ...(isAdmin ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
-    ...(props.onAddColumn ? [{ id: "add-column", label: "Add column", onSelect: props.onAddColumn }] : []),
-    { id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") },
-    { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts },
+    ...(props.onActivity ? [{ id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity }] : []),
+    ...(canExport && props.onExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
+    ...(isAdmin && props.onSettings ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
+    ...(props.onActivity ? [{ id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") }] : []),
+    ...(props.onShortcuts ? [{ id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts }] : []),
     { id: "show-tabs", label: "Show board tabs", separatorBefore: true, onSelect: props.onShowTabs },
   ];
 
@@ -125,7 +126,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
             {live.text}
           </span>
         }
-        triggerClassName={`inline-flex items-center gap-1.5 h-9 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${hint ? "ring-[3px] ring-primary-emphasis" : ""}`}
+        triggerClassName={`inline-flex items-center gap-1.5 h-9 px-3 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${hint ? "ring-[3px] ring-primary-emphasis" : ""}`}
         triggerIcon={
           <>
             <span aria-hidden="true" data-testid="board-chrome-live-dot" className={`w-2 h-2 rounded-full shrink-0 ${live.dot}`} />
@@ -142,7 +143,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
           id={hintId}
           role="note"
           data-testid="board-chrome-hint"
-          className="absolute right-0 top-full mt-2 z-30 whitespace-nowrap rounded bg-sunken text-fg text-xs px-2 py-1 shadow-lg pointer-events-none"
+          className="absolute left-0 top-full mt-2 z-30 whitespace-nowrap rounded bg-sunken text-fg text-xs px-2 py-1 shadow-lg pointer-events-none"
         >
           {CHROME_HINT_TEXT}
         </div>

@@ -8,7 +8,7 @@ Open a card's **Comments and history** tab to see every movement and field chang
 
 **The big picture:** movement records are append-only, and deleting a card keeps them.
 
-**Go deeper:** the board's **Full history** (in the Activity drawer and the toolbar's **⋮** menu, or press <kbd>H</kbd>) shows movements across every card; see [Board-level movement history](#board-level-movement-history).
+**Go deeper:** the board's **Full history** (in the Activity drawer and the board header's **Board actions ⋮** menu, or press <kbd>H</kbd>) shows movements across every card; see [Board-level movement history](#board-level-movement-history).
 
 ## Viewing history
 

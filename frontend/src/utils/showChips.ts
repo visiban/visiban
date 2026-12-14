@@ -141,9 +141,9 @@ export function showChipCardIds(
 export const TOOLBAR_SHOW_CHIP_ORDER: readonly Exclude<ShowChipKey, "all">[] = ["overdue", "stale", "due_soon"];
 
 /**
- * Viewport width (px) from which the board toolbar is one line (#2926). Below it the chips,
- * count and Clear render on a second line, in that DOM position (never CSS `order`, #2861).
- * The issue said "about 1200"; the worst-case one-line width is about 1235px, so 1280.
+ * Viewport width (px) from which the board toolbar's target is one row with the tabs in it (#2926, #3123). Nothing
+ * switches at this width any more: the row gives way on measured overflow (useToolbarGiveWay). The target is not
+ * met until #3124/#3125 shorten the row; the e2e one-row test at 1280 and 1440 is a test.fixme until then.
  */
 export const BOARD_TOOLBAR_WIDE_PX = 1280;
 

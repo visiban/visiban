@@ -326,15 +326,32 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(screen.queryByRole('button', { name: 'Board menu' })).not.toBeInTheDocument()
   })
 
-  it('"+ Column" holds the end slot while expanded; collapsed, Board ▾ takes the slot and its menu offers Add column (#3025)', async () => {
+  it('collapsed, Board ▾ takes the tabs\' spot and holds only the tabs and Show board tabs; expanded, + Column ends the row (#3123)', async () => {
     const { unmount } = render(<BoardView />)
-    expect(screen.queryByTestId('toolbar-add-column')).not.toBeInTheDocument()
+    const controls = screen.getByTestId('board-controls')
+    // Board ▾ is the row's first control, where the tabs were.
+    expect(controls.firstElementChild).toBe(screen.getByTestId('board-toolbar-board-menu'))
+    // The tour's "Switch between views" step follows the tabs into Board ▾ (#3123).
+    expect(screen.getByTestId('board-toolbar-board-menu')).toHaveAttribute('data-tour-step', 'view-tabs')
+    expect(screen.getByRole('button', { name: 'Add column' })).toBeInTheDocument()
     const menu = await openMenu()
-    expect(within(menu).getByRole('menuitem', { name: 'Add column' })).toBeInTheDocument()
+    // No Add column item: + Column stays in the row. (With no page header in this test the board-wide items stay
+    // in the menu as a fallback; on a board page they are in the header, see boardToolbarTiers2763.)
+    expect(within(menu).queryByRole('menuitem', { name: 'Add column' })).toBeNull()
+    expect(within(menu).getByRole('menuitem', { name: 'Show board tabs' })).toBeInTheDocument()
     unmount()
     chrome.collapsed = false
     render(<BoardView />)
-    expect(screen.getByTestId('board-toolbar-end-slot')).toContainElement(screen.getByRole('button', { name: 'Add column' }))
+    const row = screen.getByTestId('board-controls')
+    expect(row.firstElementChild).toBe(screen.getByTestId('board-toolbar'))
+    const buttons = within(row).getAllByRole('button')
+    const add = screen.getByRole('button', { name: 'Add column' })
+    // #3123: a stroke-plus icon, not a text "+", so the visible text is just "Column".
+    expect(within(add).getByTestId('add-column-plus').tagName.toLowerCase()).toBe('svg')
+    expect(add.textContent).toBe('Column')
+    // + Column is the row's last control before the board-wide controls (no page header in this test).
+    expect(buttons.indexOf(add)).toBeGreaterThan(buttons.indexOf(within(row).getByRole('button', { name: 'View' })))
+    expect(buttons.indexOf(add)).toBeLessThan(buttons.indexOf(within(row).getByRole('button', { name: 'Activity' })))
   })
 
   it('+ Column is wrapped in the shared Tooltip and carries no native title (#3041)', () => {
@@ -484,18 +501,12 @@ describe('BoardView — collapsed tabs row (#2927)', () => {
     expect(chrome.expand).toHaveBeenCalledTimes(1)
   })
 
-  it('`.` on a collapsed row expands it, then opens the ⋯ menu once the row has settled, not on a timer', async () => {
-    const { rerender } = render(<BoardView />)
+  it('`.` on a collapsed row opens Board actions at once, without expanding: ⋮ is never in the folded tabs (#3122)', async () => {
+    render(<BoardView />)
     document.body.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '.', bubbles: true }))
-    expect(chrome.expand).toHaveBeenCalledTimes(1)
-    // The mocked hook does not re-render on expand(): while the row has not expanded, no amount of time opens it.
-    await new Promise((r) => setTimeout(r, 400))
-    expect(screen.queryAllByRole('menu', { hidden: true })).toHaveLength(0)
-    // The row expands; jsdom runs no transition, so it settles a frame later, like reduced motion.
-    chrome.collapsed = false
-    rerender(<BoardView />)
-    await waitFor(() => expect(screen.queryAllByRole('menu', { hidden: true }).length).toBeGreaterThan(0), { timeout: 1500 })
+    expect(chrome.expand).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('menu', { name: 'Board actions' })).toBeInTheDocument())
   })
 
   it('`.` on an expanded row toggles the ⋯ menu at once, without expanding', async () => {

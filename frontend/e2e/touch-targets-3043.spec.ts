@@ -1,6 +1,6 @@
 import type { Page, Locator } from '@playwright/test'
 import { test, expect } from './fixtures/test'
-import { BOARD_FULL, BOARD_LIST_ITEM } from './fixtures/board'
+import { BOARD_FULL, BOARD_LIST_ITEM, CARD, SWIMLANE } from './fixtures/board'
 import { routeAuth, routeBoard } from './helpers'
 
 // #3043: dialogs, the palette, the board header, breadcrumbs and drawer rows have a 44px hit area
@@ -56,7 +56,7 @@ async function openNewBoard(page: Page) {
   await expect(page.getByRole('dialog')).toBeVisible()
 }
 
-for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
+for (const [width, height] of [[1024, 768], [768, 1024], [390, 844], [320, 700]] as const) {
   test.describe(`touch targets at ${width}px`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
 
@@ -104,13 +104,17 @@ for (const [width, height] of [[768, 1024], [390, 844], [320, 700]] as const) {
       const banner = page.getByRole('banner')
       await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
       const header: Record<string, Locator> = {
-        rename: banner.getByRole('button', { name: 'Rename board' }),
         star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
         health: banner.getByRole('button', { name: /^Health status/ }),
         boardName: banner.getByRole('button', { name: /switch board$/ }),
       }
-      // Phones show only the last crumb, and Home is reached from the drawer.
-      if (width >= 640) header.home = banner.getByRole('link', { name: 'Home' })
+      // Below 900px a board header shows only the last crumb (#3122); Boards is reached from the drawer.
+      if (width >= 900) header.boards = banner.getByRole('link', { name: 'Boards' })
+      // #3122: Live, Activity and Board actions are in the header row from 640px, after the tabs on a phone. A
+      // healthy Live dot is not drawn on a phone (it shows only when degraded), so it is measured from 640px.
+      if (width >= 640) header.live = banner.getByRole('button', { name: /^Live, / })
+      header.activity = page.getByRole('button', { name: 'Activity', exact: true })
+      header.boardActions = page.getByRole('button', { name: 'Board actions', exact: true })
       await expectHitAreas(header, 44)
 
       // The switcher's option rows (BoardSwitcher) take the same lift.
@@ -144,19 +148,88 @@ for (const width of [640, 767]) {
   test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
   test(`the board header controls are 44px at ${width}px with a coarse pointer`, async ({ page }) => {
     await routeAuth(page)
-    // A group-bearing board, so the breadcrumb has a Home link to measure.
+    // A group-bearing board, so the header carries its full crumb trail.
     await routeBoard(page, { ...BOARD_FULL, group: 7, group_name: 'Platform' } as unknown as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const banner = page.getByRole('banner')
     await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
     await expectHitAreas({
-      home: banner.getByRole('link', { name: 'Home' }),
-      rename: banner.getByRole('button', { name: 'Rename board' }),
+      // The "Boards /" crumb is hidden below 900px (#3122), so it has no hit area to measure here.
       star: banner.getByRole('button', { name: /^(Star|Unstar) board/ }),
       health: banner.getByRole('button', { name: /^Health status/ }),
       boardName: banner.getByRole('button', { name: /switch board$/ }),
+      live: banner.getByRole('button', { name: /^Live, / }),
+      activity: banner.getByRole('button', { name: 'Activity', exact: true }),
+      boardActions: banner.getByRole('button', { name: 'Board actions', exact: true }),
     }, 44)
   })
+  })
+}
+
+// #3122: the toolbar row's own controls on a touch tablet, with the tabs shown and then folded into Board ▾.
+test.describe('toolbar row at 1024px with a coarse pointer', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+
+  test('tabs, Filters, View and the Board menu are 44px', async ({ page }) => {
+    const lanes = Array.from({ length: 12 }, (_, i) => ({ ...SWIMLANE, id: i + 1, uid: `lane${String(i + 1).padStart(6, '0')}x`, name: `Lane ${i + 1}`, position: i }))
+    const cards = lanes.map((lane, i) => ({ ...CARD, id: 1000 + i, uid: `c${String(i).padStart(10, '0')}`, title: `Card ${i + 1}`, swimlane: lane.id }))
+    await routeAuth(page)
+    await routeBoard(page, { ...BOARD_FULL, swimlanes: lanes, cards } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText('Card 1', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const nav = page.getByRole('navigation', { name: 'Board toolbar' })
+    await expectHitAreas({
+      boardTab: nav.getByRole('button', { name: 'Board', exact: true }),
+      summaryTab: nav.getByRole('button', { name: 'Summary', exact: true }),
+      filters: nav.locator('[data-filters-trigger]'),
+      view: nav.getByRole('button', { name: 'View', exact: true }),
+    }, 44)
+
+    const scroll = (await page.locator('[data-board-scroll]').boundingBox())!
+    await page.mouse.move(scroll.x + scroll.width / 2, scroll.y + scroll.height / 2)
+    await page.mouse.wheel(0, 600)
+    await expectHitAreas({ boardMenu: nav.getByRole('button', { name: 'Board menu' }) }, 44)
+  })
+})
+
+// #3122: from 640px a long board name keeps at least 12 characters, without pushing the header out of line.
+for (const width of [768, 900]) {
+  test.describe(`long board name at ${width}px with a coarse pointer`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
+
+    test(`the name keeps 12 characters and the header does not overflow at ${width}px`, async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, {
+        ...BOARD_FULL,
+        name: 'Sales Pipeline Q4 Roadmap Enterprise Accounts',
+        group: 7,
+        group_name: 'Platform Engineering and Customer Operations',
+      } as unknown as typeof BOARD_FULL)
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      const banner = page.getByRole('banner')
+      const name = banner.getByRole('button', { name: /switch board$/ })
+      await expect(name).toBeVisible({ timeout: 10_000 })
+      // The text box itself, against 12 "0" widths in its own font.
+      const { shown, floor } = await name.locator('span').first().evaluate((el) => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display:inline-block;width:12ch'
+        el.parentElement!.appendChild(probe)
+        const floor = probe.getBoundingClientRect().width
+        probe.remove()
+        return { shown: el.getBoundingClientRect().width, floor }
+      })
+      expect(shown).toBeGreaterThanOrEqual(floor - 0.5)
+      expect(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const boxes = []
+      const controls = banner.locator('a:visible, button:visible')
+      for (let i = 0; i < await controls.count(); i++) boxes.push((await controls.nth(i).boundingBox())!)
+      boxes.sort((a, b) => a.x - b.x)
+      for (let i = 1; i < boxes.length; i++) {
+        expect.soft(boxes[i].x, `header control ${i} overlaps the one before it`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5)
+      }
+      expect(boxes[boxes.length - 1].x + boxes[boxes.length - 1].width).toBeLessThanOrEqual(width)
+    })
   })
 }
 
@@ -213,11 +286,10 @@ test.describe('fine pointer at 1280px', () => {
       if (width !== null) expect.soft(Math.abs(b.width - width), `${name} width ${b.width}`).toBeLessThanOrEqual(0.5)
       expect.soft(Math.abs(b.height - height), `${name} height ${b.height}`).toBeLessThanOrEqual(0.5)
     }
-    await expectSize('rename', banner.getByRole('button', { name: 'Rename board' }), 28, 28)
     await expectSize('star', banner.getByRole('button', { name: /^(Star|Unstar) board/ }), null, 20)
     await expectSize('health', banner.getByRole('button', { name: /^Health status/ }), null, 24)
     await expectSize('boardName', banner.getByRole('button', { name: /switch board$/ }), null, 36)
-    await expectSize('home crumb', banner.getByRole('link', { name: 'Home' }), null, 20)
+    await expectSize('boards crumb', banner.getByRole('link', { name: 'Boards' }), null, 20)
     await expectSize('menu', banner.getByRole('button', { name: 'Open navigation' }), 62, 36)
 
     await banner.getByRole('button', { name: /switch board$/ }).click()
