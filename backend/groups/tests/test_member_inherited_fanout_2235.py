@@ -112,13 +112,30 @@ class RoleChangeFanOutTests(_Tree):
         GroupMembership.objects.create(group=self.child, user=self.member, role="member")
         frames = self._patch_role(self.child, "viewer")
         self.assertEqual(set(self._updated(frames)), {self.grandchild.pk, self.great.pk})
-        self.assertEqual({gid for gid, _, _ in frames}, {self.child.pk, self.grandchild.pk, self.great.pk})
+        # Root gets no member.updated (and Sibling nothing at all); Root does get
+        # the one group.updated that refreshes its subgroup listing (#3081).
+        self.assertNotIn(self.root.pk, {gid for gid, e, _ in frames if e == "member.updated"})
+        self.assertNotIn(self.sibling.pk, {gid for gid, _, _ in frames})
+        self.assertEqual({gid for gid, _, _ in frames},
+                         {self.root.pk, self.child.pk, self.grandchild.pk, self.great.pk})
+        root_frames = [(e, p) for gid, e, p in frames if gid == self.root.pk]
+        self.assertEqual([e for e, _ in root_frames], ["group.updated"])
+        self.assertEqual(root_frames[0][1]["id"], self.root.pk)
+        self.assertIs(root_frames[0][1]["is_starred"], False)
 
-    def test_leaf_group_sends_only_its_own_frame(self):
+    def test_leaf_group_sends_its_own_frame_and_its_parents_group_updated(self):
         GroupMembership.objects.create(group=self.great, user=self.member, role="member")
         GroupMembership.objects.create(group=self.great, user=self.owner, role="admin")
         frames = self._patch_role(self.great, "viewer")
-        self.assertEqual([(gid, e) for gid, e, _ in frames], [(self.great.pk, "member.updated")])
+        # Its own member.updated, and the parent's group.updated (#3081); no
+        # member.updated reaches anyone else, as a leaf has no descendants.
+        self.assertEqual(
+            sorted((gid, e) for gid, e, _ in frames),
+            sorted([(self.great.pk, "member.updated"), (self.grandchild.pk, "group.updated")]),
+        )
+        parent_payload = next(p for gid, e, p in frames if gid == self.grandchild.pk)
+        self.assertEqual(parent_payload["id"], self.grandchild.pk)
+        self.assertIs(parent_payload["is_starred"], False)
 
     def test_fan_out_runs_only_after_commit(self):
         GroupMembership.objects.create(group=self.root, user=self.member, role="member")
