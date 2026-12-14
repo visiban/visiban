@@ -633,6 +633,9 @@ lint-selftests-alpine:
         - scripts/cost-table.py
         - scripts/post-mr-cost.py
         - .claude/hooks/post-mr-cost.sh
+        - scripts/lib/cost_host.py
+        - scripts/cost-record-gaps.py
+        - .claude/hooks/cost-sweep.sh
         - scripts/tests/cost-ledger-golden/**/*
         - .claude/settings.json
         - scripts/lib/transcript_usage.py
@@ -3772,6 +3775,9 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-safety.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/post-edit-checks.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/setup-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/prepare-commit-msg.test.sh  # #3152: Claude-Session/Claude-Host trailers
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/prepare-commit-msg.test.sh --mutate  # #3152: the duplicate checks can fail
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/cost-sweep-hook.test.sh  # #3152: detached SessionStart/SessionEnd sweep
     # pre-tool-agent-budget.sh is a Claude Code PreToolUse hook, not a CI gate (macrodream/blueprint#352, #2564).
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-agent-budget.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/resolve-docs-version.test.sh
@@ -4512,6 +4518,37 @@ changelog-check:
         echo "" >&2
         echo "  Or apply the ~no-changelog label if this MR genuinely needs no entry." >&2
         exit 1
+      fi
+
+# MRs with no `## Cost of this MR` record (#3152, ported from macrodream/blueprint#500). Report-only and
+# never blocking: CI holds no transcripts and cannot post a record, so it names each MR older than 2 hours
+# with no record and the `Claude-Host` ids from its commits' trailers, so the owner knows which machine has
+# to run `scripts/cost-ledger sweep`. The live report runs on schedules; an MR that touches the script runs
+# its fixture self-test only. Reads this public project anonymously through scripts/lib/forge_http.py (the
+# shared HTTP helper); no token variable is needed. docs/development/cost-ledger.md.
+cost-record-gaps:
+  stage: lint
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/alpine:3.19
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - scripts/cost-record-gaps.py
+        - scripts/lib/forge_http.py
+        - scripts/tests/cost-record-gaps/*
+        - .gitlab-ci.yml
+  allow_failure: true
+  before_script:
+    - apk add --no-cache python3 ca-certificates
+  script:
+    # Self-test first, in this same job: a clean report must not hide a blind check. Poisoned + canary (#2461).
+    - sh scripts/ci-hermetic-run.sh python3 scripts/cost-record-gaps.py --self-test
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "schedule" ]; then
+        python3 scripts/cost-record-gaps.py  # live gap report
+      else
+        echo "Merge request: self-test only; the live gap report runs on schedules."
       fi
 
 # ─── Suppression marker check (main + schedule, not MR-only) ─────────────────

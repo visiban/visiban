@@ -20,6 +20,11 @@ Three entry points, one measuring path:
 which the hook and --round read, and which leaves those agents out of every other branch's record.
 `--retry --mr <iid>` is what the fail-soft messages print: record 1 if the MR has no cost comment,
 else the next record.
+  --sweep   `post-mr-cost.py --sweep [--since 14d] [--dry-run]` (#3152): the reconciler. Posts
+            record 1 on this project's MRs with none, from the creating session's local transcript (found by
+            its `glab mr create` result, Claude-Session commit trailers first), window ending at the MR's
+            created_at, or a pointer record when that window is already claimed. `--background` (the
+            SessionStart/SessionEnd hook) starts it detached, rate-limited, under a hard timeout.
 
 The window of a record (non-overlap). Per-session state lives at
 `${CLAUDE_CONFIG_DIR:-~/.claude}/mr-cost-state/<session-id>.json` (one file per session, next to the
@@ -80,6 +85,7 @@ Usage: reads the hook JSON on stdin.            python3 scripts/post-mr-cost.py 
        python3 scripts/post-mr-cost.py --round --mr <iid> [--session <sid>] [--agent <id> ...]
        python3 scripts/post-mr-cost.py --measure [--branch <name>] [--session <sid>] [--agent <id> ... [--pin]]
        python3 scripts/post-mr-cost.py --retry --mr <iid> [--session <sid>]
+       python3 scripts/post-mr-cost.py --sweep [--since <N>d] [--dry-run] [--background]
 Exit:  always 0 as a hook; --round and --measure 0 (posted, or said why not); --self-test 0 ok, 1 failed.
 """
 import contextlib
@@ -1231,7 +1237,7 @@ def rollback_foreign(root, claims):
 
 
 def post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, exclusive, until, ids, state, branch, round_k, project,
-                foreign=None):
+                foreign=None, posted_by=None):
     """Measure, post through cost-table.py and advance the state. Returns (message, ok).
 
     Other sessions' subagents (`foreign`, select_foreign) are claimed write-ahead: the pending claim names
@@ -1304,6 +1310,8 @@ def post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, exclusive, unt
     m = ISSUE_RE.search(branch or "")
     if m:
         cmd += ["--issue", m.group(1)]
+    if posted_by:
+        cmd += ["--posted-by", posted_by]  # the sweep's footer line (#3152)
     rc, out, err = runner(cmd, cwd)
     for p in (ledger, splitf):
         try:
@@ -1318,6 +1326,7 @@ def post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, exclusive, unt
         return "cost-table exit %d" % rc, False
     if not write_state(config_root(), sid, state, until, members):
         return "posted, but the commit of the session cost state failed: the pending claim stays in the state file and the next run settles it against the MR's notes", True
+    note_record(config_root(), sid, iid, project, since, until)  # what a sweep's pointer record names
     return "", True
 
 
@@ -1372,6 +1381,9 @@ def resolve_pending(cwd, sid, locks=None):
     fo = pend.get("foreign") or {}
     if landed:
         ok = write_state(root, sid, state, pend["until"], list(pend["agents"]))
+        if ok:
+            # The landed record a killed post left behind, so a sweep's pointer record can name it (#3152).
+            note_record(root, sid, pend["mr"], pend["project"], pend["since"], pend["until"])
     else:
         if fo and (locks is None or not all(locks.try_add(f) for f in sorted(fo))):
             return "unreadable", pend
@@ -1398,7 +1410,7 @@ def pending_refusal(status, info, sid):
                                               sid if SESSION_RE.match(sid or "") else "<session-id>"))
 
 
-def reconcile(runner, cwd, sid, branch, seen, opts, project=None):
+def reconcile(runner, cwd, sid, branch, seen, opts, project=None, iid=None):
     """Advance the session state to the end of a record THIS session posted whose state write never
     happened.
 
@@ -1420,20 +1432,21 @@ def reconcile(runner, cwd, sid, branch, seen, opts, project=None):
     record to this session."""
     opts = opts or Opts()
     with state_lock(sid):
-        return _reconcile_safe(runner, cwd, sid, branch, seen, opts, project)
+        return _reconcile_safe(runner, cwd, sid, branch, seen, opts, project, iid)
 
 
-def _reconcile_safe(runner, cwd, sid, branch, seen, opts, project):
+def _reconcile_safe(runner, cwd, sid, branch, seen, opts, project, iid=None):
     """reconcile() with the session lock held: the expected failures read as nothing to adopt."""
     import transcript_usage as tu
     try:
-        return _reconcile_locked(runner, cwd, sid, branch, seen, opts, project, tu)
+        return _reconcile_locked(runner, cwd, sid, branch, seen, opts, project, tu, iid)
     except (StateError, OSError, ValueError):
         return None
 
 
-def _reconcile_locked(runner, cwd, sid, branch, seen, opts, project, tu):
-    """reconcile() with the session lock held."""
+def _reconcile_locked(runner, cwd, sid, branch, seen, opts, project, tu, iid=None):
+    """reconcile() with the session lock held. `iid` is the MR whose notes `seen` are: the adopted record's
+    window is then noted (note_record) for a sweep's pointer record to name."""
     user = glab_json("user", cwd)
     me = user.get("id") if isinstance(user, dict) else None
     if me is None or not SESSION_RE.match(sid or ""):
@@ -1452,10 +1465,14 @@ def _reconcile_locked(runner, cwd, sid, branch, seen, opts, project, tu):
         members = [a for a, _ in tu.subagent_files(sdir, ids)[0]] if ids else []
     except ValueError:
         members = list(ids)  # the post path falls back the same way; descendants then keep no watermark
-    return end if write_state(config_root(), sid, state, end, members) else None
+    if not write_state(config_root(), sid, state, end, members):
+        return None
+    if isinstance(iid, int) and project:
+        note_record(config_root(), sid, iid, project, expected, end)
+    return end
 
 
-def process(payload, opts=None, runner=run, project=None):
+def process(payload, opts=None, runner=run, project=None, until=None, posted_by=None, trust=None):
     """(message or None). Record 1 for the MR a `glab mr create` just opened.
 
     The hook's cwd is the SESSION's directory, so a session that started in repo X and ran
@@ -1521,18 +1538,35 @@ def process(payload, opts=None, runner=run, project=None):
         seen = already_commented(iid, cwd, project)  # read inside the lock: another post may be landing this record
         if seen is None:
             return "MR cost comment not posted for !%d: could not read its notes (glab api failed). %s" % (iid, manual)
+        if trust is not None:
+            # The sweep (#3152) counts only notes by the token user or the MR's author: a heading
+            # anyone else posted must not suppress the record. The hook keeps its older, more cautious rule.
+            seen = [n for n in seen if n[1] is not None and n[1] in trust]
         if seen:
-            _reconcile_safe(runner, cwd, sid, branch, seen, opts, project)
+            _reconcile_safe(runner, cwd, sid, branch, seen, opts, project, iid)
             return quiet("a cost comment already exists")
-        until = now_utc()
+        # The sweep (#3152) passes the MR's created_at: record 1 ends there, never at now.
+        swept, until = until is not None, until or now_utc()
         since, excl, sdir, ids, state, notes, err, foreign = plan(runner, cwd, sid, gitdir, branch, [], opts, until,
                                                                   project=project, cands=cands, locks=locks)
         if err:
             return "MR cost comment skipped for !%d: %s. %s" % (iid, err, manual)
+        if swept and excl and since >= until:
+            # An earlier record of this session already measured past this MR's creation: point to it.
+            why, ok = post_pointer(cwd, iid, project, sid, until, state, posted_by)
+            if ok:
+                return "Posted a pointer record on !%d: this session's window to %s was already counted (%s)." % (
+                    iid, until, state["orchestrator_until"])
+            return "MR cost comment skipped for !%d: %s. %s" % (iid, why, manual)
+        if swept and since > until:
+            return "MR cost comment skipped for !%d: nothing measurable before it was opened (%s). %s" % (iid, until, manual)
         why, ok = post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, excl, until, ids, state, branch, False, project,
-                              foreign)
+                              foreign, posted_by=posted_by)
     if not ok:
         return "MR cost comment skipped for !%d: %s. %s" % (iid, why, manual)
+    if swept:
+        return "Posted the `## Cost of this MR` comment on !%d from session %s (window to %s).%s" % (
+            iid, sid, until, " " + why if why else "")
     return "Posted the `## Cost of this MR` comment on !%d (opt out: scripts/cost-ledger off --local).%s" % (iid, " " + why if why else "")
 
 
@@ -1606,7 +1640,7 @@ def process_retry(iid, sid, cwd, opts=None, runner=run):
     opts = opts or Opts()
     if seen:
         d, branch = mr_branch(iid, cwd, runner, project)
-        moved = reconcile(runner, cwd, sid, branch, seen, opts, project)
+        moved = reconcile(runner, cwd, sid, branch, seen, opts, project, iid)
         if moved:
             # A record landed without this session's state moving: the state now starts after it, so a
             # round here would only count the same tokens again.
@@ -1694,6 +1728,617 @@ def process_measure(sid, cwd, branch, opts=None, runner=run, explicit=(), pin=Fa
     return lines, warn + "".join(split) + "".join("post-mr-cost: %s\n" % n for n in disc_notes + notes), 0
 
 
+# --- the sweep: the reconciler that guarantees record 1 (#3152) -----------------
+# The PostToolUse hook is the fast path and fires at one moment only. --sweep is what retries: for the
+# origin project of the checkout it runs in, it posts record 1 on the token user's MRs that have none,
+# whenever the creating session's transcript is on this machine. It reuses every guarantee above: the
+# session's state, its pending claim and its locks, already_commented() re-read inside the lock, and
+# one record per window. Its record 1 window ENDS AT the MR's created_at, never at now, so a sweep hours
+# later does not fold the session's later work into this MR.
+
+SWEEP_SINCE_DAYS = 14
+SWEEP_RATE_SECONDS = 15 * 60
+SWEEP_TIMEOUT = 300           # the detached run's hard limit, seconds ($COST_SWEEP_TIMEOUT overrides)
+SWEEP_LIST_PAGES = 10
+SWEEP_TRANSCRIPT_CAP = 256 << 20
+TRAILER_SESSION_RE = re.compile(r"^Claude-Session:[ \t]*([0-9A-Za-z][0-9A-Za-z_-]{0,127})[ \t]*$", re.M)
+TRAILER_HOST_RE = re.compile(r"^Claude-Host:[ \t]*([0-9a-f]{8})[ \t]*$", re.M)
+# The tools that read a background task's output, and the input key naming the task (task_id, or bash_id).
+TASK_OUTPUT_TOOLS = ("TaskOutput", "BashOutput")
+RETRY_CMD_RE = re.compile(r"post-mr-cost\.py\s+--retry\s+--mr\s+(\d{1,9})(?!\d)")
+RETRY_SESSION_RE = re.compile(r"--session(?:=|\s+)[\"']?([^\s\"']+)")
+# Every transcript the sweep reads, in order: the self-test counts it (one read per transcript per sweep).
+TRANSCRIPT_READS = []
+SINCE_RE = re.compile(r"^(\d{1,4})d\Z")
+
+
+def gl_ts(v):
+    """A GitLab timestamp (`2026-12-14T10:00:00.123Z`, or with an offset) as a UTC `TS_FMT` string, to the
+    second (floored), or None."""
+    if not isinstance(v, str) or not v:
+        return None
+    try:
+        d = datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        return None
+    return d.astimezone(datetime.timezone.utc).strftime(TS_FMT)
+
+
+def host_id():
+    import cost_host
+    return cost_host.host_id()
+
+
+def _api_list(path, cwd):
+    """Every item of a paged GitLab list (100 a page, SWEEP_LIST_PAGES pages at most), or None when a page
+    is unreadable."""
+    out = []
+    sep = "&" if "?" in path else "?"
+    for page in range(1, SWEEP_LIST_PAGES + 1):
+        items = glab_json("%s%sper_page=100&page=%d" % (path, sep, page), cwd)
+        if not isinstance(items, list):
+            return None
+        out += [i for i in items if isinstance(i, dict)]
+        if len(items) < 100:
+            return out
+    return out
+
+
+def sweep_mrs(project, cwd, me, since_ts):
+    """The token user's MRs that may need record 1: open, plus merged or closed since `since_ts`, oldest
+    created first (each record's window then ends before the next one's). None when a list is unreadable."""
+    base = "%s/merge_requests" % api_base(project)
+    opened = _api_list("%s?state=opened&author_id=%d" % (base, me), cwd)
+    recent = _api_list("%s?state=all&author_id=%d&updated_after=%s" % (base, me, urllib.parse.quote(since_ts)), cwd)
+    if opened is None or recent is None:
+        return None
+    seen = {}
+    for mr in opened + recent:
+        iid = mr.get("iid")
+        if not isinstance(iid, int) or isinstance(iid, bool) or iid in seen or not gl_ts(mr.get("created_at")):
+            continue
+        state = mr.get("state")
+        if state != "opened":
+            ended = gl_ts(mr.get("merged_at")) or gl_ts(mr.get("closed_at")) or gl_ts(mr.get("updated_at"))
+            if not ended or ended < since_ts:
+                continue
+        seen[iid] = mr
+    return sorted(seen.values(), key=lambda m: (gl_ts(m["created_at"]), m["iid"]))
+
+
+def mr_trailers(project, iid, cwd):
+    """(session ids, host ids) from the `Claude-Session:` / `Claude-Host:` trailers of the MR's commits, in
+    first-seen order; (None, None) when the commits cannot be read. The commits list survives a squash merge."""
+    commits = _api_list("%s/merge_requests/%d/commits" % (api_base(project), iid), cwd)
+    if commits is None:
+        return None, None
+    sids, hosts = [], []
+    for c in commits:
+        msg = str(c.get("message") or "")
+        for s in TRAILER_SESSION_RE.findall(msg):
+            if s not in sids:
+                sids.append(s)
+        for h in TRAILER_HOST_RE.findall(msg):
+            if h not in hosts:
+                hosts.append(h)
+    return sids, hosts
+
+
+def _entries(path):
+    """The JSON objects of a transcript, one per line; unreadable lines are skipped."""
+    try:
+        if os.path.getsize(path) > SWEEP_TRANSCRIPT_CAP:
+            return
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict):
+                    yield e
+    except OSError:
+        return
+
+
+def _result_text(entry, block):
+    """A tool result's output as text: the entry's `toolUseResult` when it has one, else the block's content."""
+    r = entry.get("toolUseResult")
+    if r is None:
+        r = block.get("content")
+    if isinstance(r, list):
+        r = "\n".join(str(x.get("text", "")) if isinstance(x, dict) else str(x) for x in r)
+    return r if isinstance(r, (str, dict)) else json.dumps(r)
+
+
+def in_roots(path, roots):
+    """True when `path` (a transcript entry's cwd) is one of `roots` or inside one."""
+    if not isinstance(path, str) or not path.startswith("/"):
+        return False
+    real = os.path.realpath(path)
+    return any(real == r or real.startswith(r.rstrip("/") + "/") for r in roots or ())
+
+
+def transcript_creates(path, project, roots=()):
+    """{iid: timestamp} of every MR on `project` this session transcript created, read in one pass.
+
+    Exact, from tool_use/tool_result pairs: a Bash `glab mr create` whose result printed the MR's URL in
+    THIS project (mr_iid, mr_ref), or a create that went to the background (backgrounded) followed by a
+    `post-mr-cost.py --retry --mr <iid>` command, or by a result of the task-output tool whose input names
+    that create's `backgroundTaskId` and prints the MR's URL. A URL in any other place (a `glab mr view`,
+    a brief, an Agent result) is not a create. The `--retry` command prints no URL, so it counts only when
+    it names no other session (`--session` absent or this transcript's id) and ran with its cwd inside this
+    repo (`roots`: the main checkout, its worktrees); with no roots it never counts. The first match of an
+    iid wins."""
+    TRANSCRIPT_READS.append(path)
+    sid = os.path.basename(path)[:-6] if path.endswith(".jsonl") else None
+    out, uses, bg, tasks = {}, {}, False, set()
+    for e in _entries(path):
+        content = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
+        if not isinstance(content, list):
+            continue
+        when = e.get("timestamp") if isinstance(e.get("timestamp"), str) else "?"
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and isinstance(b.get("id"), str):
+                ti = b.get("input") if isinstance(b.get("input"), dict) else {}
+                uses[b["id"]] = (b.get("name"), ti)
+                cmd = str(ti.get("command", ""))
+                m = RETRY_CMD_RE.search(cmd) if b.get("name") == "Bash" else None
+                if bg and m:
+                    named = RETRY_SESSION_RE.findall(cmd)
+                    if all(x == sid for x in named) and in_roots(e.get("cwd"), roots):
+                        out.setdefault(int(m.group(1)), when)
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in uses:
+                name, ti = uses[b["tool_use_id"]]
+                resp = _result_text(e, b)
+                if name == "Bash":
+                    cmd = str(ti.get("command", ""))
+                    got = mr_iid(cmd, resp)
+                    if got is not None and mr_ref(resp)[0] == project:
+                        out.setdefault(got, when)
+                    if MR_CREATE_RE.search(cmd) and got is None and backgrounded_call(ti, resp):
+                        bg = True
+                        task = resp.get("backgroundTaskId") if isinstance(resp, dict) else None
+                        if isinstance(task, str) and task:
+                            tasks.add(task)
+                elif name in TASK_OUTPUT_TOOLS and (ti.get("task_id") or ti.get("bash_id")) in tasks:
+                    # Only the output of THAT background task: any other tool's result that names the MR
+                    # (an Agent report, a brief) is not this session's create.
+                    proj, got = mr_ref(resp)
+                    if proj == project and got is not None:
+                        out.setdefault(got, when)
+    return out
+
+
+def creating_match(path, project, iid, roots=()):
+    """The timestamp of the step in this session transcript that created !iid on `project`, else None
+    (transcript_creates)."""
+    return transcript_creates(path, project, roots).get(iid)
+
+
+def claude_slug(path):
+    """How Claude Code names a project's transcript directory: the absolute path, every character that is
+    not a letter or a digit replaced by `-`."""
+    return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(path))
+
+
+def repo_roots(runner, cwd):
+    """Real paths a `--retry` command's cwd may be in to count as this repo's: the main checkout, the
+    `scripts/wt` base beside it (`<repo>-wt`, so a torn-down worktree still counts) and every listed
+    worktree."""
+    out = set()
+    gitdir = git_common_dir(runner, cwd)
+    if gitdir and os.path.basename(gitdir.rstrip(os.sep)) == ".git":
+        main = os.path.realpath(os.path.dirname(gitdir.rstrip(os.sep)))
+        out.update((main, main + "-wt"))
+    for path, _b in worktrees(runner, cwd):
+        out.add(os.path.realpath(path))
+    rc, top, _ = runner(["git", "rev-parse", "--show-toplevel"], cwd)
+    if rc == 0 and top.strip():
+        out.add(os.path.realpath(top.strip()))
+    return sorted(out)
+
+
+def slug_in_repo(slug, prefixes):
+    """True when a transcript directory `slug` is one of this repo's: exactly a prefix, a `scripts/wt`
+    worktree beside it (`<repo>-wt/<name>`, slug `<prefix>-wt-<name>`) or a Claude Code worktree inside it
+    (`.claude/worktrees/<name>`, slug `<prefix>--claude-worktrees-<name>`). A sibling repo that only shares
+    the path prefix (`<repo>-www`) is not."""
+    return any(slug == p or slug.startswith(p + "-wt-") or slug.startswith(p + "--claude-worktrees-")
+               for p in prefixes)
+
+
+def repo_slugs(runner, cwd):
+    """Slug prefixes of this repo's transcript directories: the main checkout (which also prefixes every
+    `scripts/wt` worktree, `<repo>-wt/...`, including ones already torn down) and every listed worktree."""
+    out = set()
+    gitdir = git_common_dir(runner, cwd)
+    if gitdir and os.path.basename(gitdir.rstrip(os.sep)) == ".git":
+        out.add(claude_slug(os.path.dirname(gitdir.rstrip(os.sep))))
+    for path, _b in worktrees(runner, cwd):
+        out.add(claude_slug(path))
+    rc, top, _ = runner(["git", "rev-parse", "--show-toplevel"], cwd)
+    if rc == 0 and top.strip():
+        out.add(claude_slug(top.strip()))
+    return sorted(out)
+
+
+def session_transcripts(projects_dir, prefixes):
+    """{session id: transcript path} for the top-level transcripts in this repo's project dirs
+    (slug_in_repo); a session found under two slugs is ambiguous and left out."""
+    where = {}
+    try:
+        slugs = sorted(os.listdir(projects_dir))
+    except OSError:
+        return {}
+    for slug in slugs:
+        if not slug_in_repo(slug, prefixes):
+            continue
+        for p in glob.glob(os.path.join(glob.escape(os.path.join(projects_dir, slug)), "*.jsonl")):
+            sid = os.path.basename(p)[:-6]
+            if SESSION_RE.match(sid) and not os.path.islink(p):
+                where.setdefault(sid, []).append(p)
+    return {s: ps[0] for s, ps in where.items() if len(ps) == 1}
+
+
+def trailer_transcript(projects_dir, sid):
+    hits = [h for h in glob.glob(os.path.join(glob.escape(projects_dir), "*", glob.escape(sid) + ".jsonl"))
+            if not os.path.islink(h)]
+    return hits[0] if len(hits) == 1 else None
+
+
+class CreateIndex:
+    """The creates in this machine's transcripts, read once per sweep (#3152): each
+    transcript is parsed at most once (transcript_creates), and the fallback directory scan builds one map
+    iid -> sessions reused for every MR, so N MRs with no local create cost one pass, not N."""
+
+    def __init__(self, project, projects_dir, prefixes, roots=()):
+        self.project, self.projects_dir, self.prefixes, self.roots = project, projects_dir, prefixes, roots
+        self.memo, self.by_iid, self.path_of = {}, None, {}
+
+    def creates(self, path):
+        if path not in self.memo:
+            self.memo[path] = transcript_creates(path, self.project, self.roots)
+        return self.memo[path]
+
+    def scan_hits(self, iid):
+        if self.by_iid is None:
+            self.by_iid = {}
+            for sid, p in sorted(session_transcripts(self.projects_dir, self.prefixes).items()):
+                self.path_of.setdefault(sid, p)
+                for i in self.creates(p):
+                    self.by_iid.setdefault(i, []).append(sid)
+        return self.by_iid.get(iid, [])
+
+    def created_by(self, sid):
+        """The iids session `sid` created, when its transcript was read."""
+        p = self.path_of.get(sid)
+        return self.creates(p) if p else {}
+
+
+def find_creator(project, iid, trailer_sids, projects_dir, prefixes, index=None):
+    """(session id, how, note): the session whose local transcript created the MR. `how` is `trailer` when a
+    commit trailer named it, `scan` when the fallback directory scan found it; (None, None, why) otherwise.
+    The trailer-named sessions are read first; two sessions that both match (a resumed or forked transcript
+    repeats its history) with no trailer to choose between them is ambiguous, and nothing is posted. When a
+    trailer-named session's transcript is on this machine but shows no create (its output went to a file, a
+    pipe or `$(...)`), that is not "no local transcript": (None, "local", that session id), so the message
+    can say --retry is needed by hand. `index` (a CreateIndex) is shared across a sweep's MRs."""
+    index = index or CreateIndex(project, projects_dir, prefixes)
+    local = None
+    for sid in trailer_sids:
+        if SESSION_RE.match(sid):
+            p = trailer_transcript(projects_dir, sid)
+            if p and index.creates(p).get(iid):
+                index.path_of.setdefault(sid, p)
+                return sid, "trailer", ""
+            if p and local is None:
+                local = sid
+    hits = [sid for sid in index.scan_hits(iid) if sid not in trailer_sids]
+    if len(hits) == 1:
+        return hits[0], "scan", ""
+    if hits:
+        return None, None, "%d local sessions match its create and no commit trailer chooses one" % len(hits)
+    if local:
+        return None, "local", local
+    return None, None, "no local transcript"
+
+
+def records_path(root, sid):
+    return os.path.join(root, "mr-cost-state", sid + ".records.json")
+
+
+def note_record(root, sid, iid, project, since, until):
+    """Append the window a landed record of this session claimed (the caller holds the session lock). The
+    sweep's pointer record names it. Kept apart from the state file, whose schema stays as it is; at most
+    the last 200 windows; a failure is ignored (the pointer then says it cannot name the record)."""
+    try:
+        with open(records_path(root, sid), encoding="utf-8") as f:
+            doc = json.load(f)
+        recs = doc.get("records") if isinstance(doc, dict) else None
+        recs = recs if isinstance(recs, list) else []
+    except (OSError, ValueError, RecursionError):
+        recs = []
+    recs = (recs + [{"mr": iid, "project": project, "since": since, "until": until}])[-200:]
+    d = os.path.dirname(records_path(root, sid))
+    try:
+        fd, tmp = tempfile.mkstemp(prefix=".records-", suffix=".tmp", dir=d)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "records": recs}, f, sort_keys=True)
+        os.replace(tmp, records_path(root, sid))
+    except OSError:
+        pass
+
+
+def covering_record(root, sid, project, at):
+    """The landed record of this session whose window holds `at` ({'mr', 'project', 'since', 'until'}), or None."""
+    try:
+        with open(records_path(root, sid), encoding="utf-8") as f:
+            recs = json.load(f).get("records")
+    except (OSError, ValueError, RecursionError, AttributeError):
+        return None
+    for r in reversed(recs if isinstance(recs, list) else []):
+        if (isinstance(r, dict) and r.get("project") == project and isinstance(r.get("mr"), int)
+                and all(isinstance(r.get(k), str) and TS_RE.match(r[k]) for k in ("since", "until"))
+                and r["since"] <= at <= r["until"]):
+            return r
+    return None
+
+
+def post_pointer(cwd, iid, project, sid, created, state, host, api=None):
+    """Record 1 for an MR whose creating session's window up to `created` an earlier record already claimed:
+    no figures, only which record holds the tokens (`counted in !N record K, window S to U`). Nothing is
+    claimed, so the session state does not move. (message, ok)."""
+    ct = _cost_table()
+    ref = covering_record(config_root(), sid, project, created)
+    k = None
+    if ref:
+        me = glab_json("user", cwd)
+        me = me.get("id") if isinstance(me, dict) else None
+        notes = already_commented(ref["mr"], cwd, ref["project"]) or []
+        for body, aid in notes:
+            if me is None or aid != me:  # only this token user's records; another user's note can be forged
+                continue
+            rec = ct.parse_record(body)
+            if rec and rec.get("start") == ref["since"] and rec.get("end") == ref["until"]:
+                k = rec["k"]
+    body = "\n".join(ct.pointer_lines(ref and ref["mr"], k, ref and ref["since"], ref and ref["until"],
+                                      created, state["orchestrator_until"], host))
+    old = ct.PROJECT["path"]
+    ct.PROJECT["path"] = project
+    try:
+        rc, _out = (api or ct.glab_api)("POST", "projects/:id/merge_requests/%d/notes" % iid, {"body": body})
+    finally:
+        ct.PROJECT["path"] = old
+    if rc != 0:
+        return "the pointer record could not be posted (glab api exit %d)" % rc, False
+    return "", True
+
+
+def sweep_cache_path(root):
+    return os.path.join(root, "mr-cost-sweep-cache.json")
+
+
+def read_sweep_cache(root, project):
+    """{iid string: True} of this project's merged or closed MRs already known to carry a record."""
+    try:
+        with open(sweep_cache_path(root), encoding="utf-8") as f:
+            d = json.load(f)
+        v = d.get(project) if isinstance(d, dict) else None
+        return {k: True for k in v} if isinstance(v, list) else {}
+    except (OSError, ValueError, RecursionError):
+        return {}
+
+
+def write_sweep_cache(root, project, iids):
+    """Add `iids` to the project's has-a-record set, atomically. A lost update only costs a re-read."""
+    try:
+        with open(sweep_cache_path(root), encoding="utf-8") as f:
+            d = json.load(f)
+        d = d if isinstance(d, dict) else {}
+    except (OSError, ValueError, RecursionError):
+        d = {}
+    have = d.get(project) if isinstance(d.get(project), list) else []
+    d[project] = sorted(set(str(x) for x in have) | set(str(x) for x in iids), key=lambda s: (len(s), s))[-5000:]
+    try:
+        os.makedirs(root, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".sweep-cache-", suffix=".tmp", dir=root)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(d, f, sort_keys=True)
+        os.replace(tmp, sweep_cache_path(root))
+    except OSError:
+        pass
+
+
+def process_sweep(cwd, opts=None, runner=run, since_days=SWEEP_SINCE_DAYS, dry_run=False):
+    """(lines, exit code). One line per MR that needed a record, saying what was done. Never raises."""
+    opts = opts or Opts()
+    rc, _, _ = runner([sys.executable, os.path.join(HERE, "cost-ledger"), "enabled"], cwd)
+    if rc != 0:
+        return ["sweep: the cost ledger is off or unreadable here; nothing swept."], 0
+    project = repo_project(runner, cwd)
+    if project is None:
+        return ["sweep: this checkout has no readable `origin` remote to name its project."], 2
+    host = host_id()
+    if not host:
+        return ["sweep: the host id cannot be written in the config dir ($CLAUDE_CONFIG_DIR or ~/.claude)."], 2
+    me = glab_json("user", cwd)
+    me = me.get("id") if isinstance(me, dict) else None
+    if not isinstance(me, int) or isinstance(me, bool):
+        return ["sweep: could not read the token user (glab api user failed)."], 2
+    since_ts = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=since_days)).strftime(TS_FMT)
+    mrs = sweep_mrs(project, cwd, me, since_ts)
+    if mrs is None:
+        return ["sweep: could not list %s's merge requests (glab api failed)." % project], 2
+    cache = read_sweep_cache(config_root(), project)
+    prefixes = repo_slugs(runner, cwd)
+    index = CreateIndex(project, opts.projects_dir, prefixes, repo_roots(runner, cwd))
+    lines, has_record, code = [], [], 0
+    # Newest created first (#3152): MRs whose transcripts are on another machine are
+    # never cached and would otherwise spend the hard timeout before a recent local MR is reached.
+    order = mrs[::-1]
+    done = set()
+
+    def handle(mr):
+        nonlocal code
+        iid, state = mr["iid"], mr.get("state")
+        if iid in done:
+            return
+        done.add(iid)
+        if str(iid) in cache:
+            return
+        if OFF_MARKER_RE.search(str(mr.get("description") or "")):
+            return
+        seen = already_commented(iid, cwd, project)
+        if seen is None:
+            lines.append("!%d: its notes could not be read (glab api failed); not swept." % iid)
+            code = 2
+            return
+        # Only a note by the token user or the MR's author counts as its record: anyone who can comment could
+        # otherwise post the heading and suppress the record (the hook posts as whoever ran glab mr create).
+        author = mr.get("author") if isinstance(mr.get("author"), dict) else {}
+        seen = [n for n in seen if n[1] is not None and n[1] in (me, author.get("id"))]
+        if seen:
+            if state in ("merged", "closed"):
+                has_record.append(iid)
+            return
+        sids, hosts = mr_trailers(project, iid, cwd)
+        sid, how, why = find_creator(project, iid, sids or [], opts.projects_dir, prefixes, index)
+        if sid is None and how == "local":
+            lines.append("!%d (%s): no record; session %s is local but shows no create for !%d (its output did not reach "
+                         "the transcript); run --retry by hand: python3 scripts/post-mr-cost.py --retry --mr %d --session %s." % (
+                             iid, state, why, iid, iid, why))
+            return
+        if sid is None:
+            lines.append("!%d (%s): no record and %s on this machine (host %s); Claude-Host in its commits: %s." % (
+                iid, state, why, host, ", ".join(hosts) if hosts else ("unreadable" if hosts is None else "none")))
+            return
+        # Newest first, but a session's older MRs still post before its newer one: record 1's window ends
+        # at its MR's created_at, so the newer record would otherwise claim the older one's window.
+        for older in [m for m in order if m["iid"] in index.created_by(sid) and m["iid"] not in done
+                      and (gl_ts(m["created_at"]), m["iid"]) < (gl_ts(mr["created_at"]), iid)][::-1]:
+            handle(older)
+        created = gl_ts(mr.get("created_at"))
+        if dry_run:
+            lines.append("!%d (%s): would post record 1 from session %s (found by %s), window ending %s." % (
+                iid, state, sid, how, created))
+            return
+        payload = {"tool_name": "Bash", "tool_input": {"command": "glab mr create"},
+                   "tool_response": "/-/merge_requests/%d" % iid, "session_id": sid, "cwd": cwd}
+        msg = process(payload, opts, runner, project, until=created, posted_by=host,
+                      trust={x for x in (me, author.get("id")) if isinstance(x, int)})
+        lines.append("!%d (%s): %s" % (iid, state, msg or OUTCOME["why"] or "nothing posted"))
+    for mr in order:
+        handle(mr)
+    if has_record:
+        write_sweep_cache(config_root(), project, has_record)
+    if not lines:
+        lines.append("sweep: every MR of %s in the last %d days that needs a record has one, or is not this machine's." % (
+            project, since_days))
+    return lines, code
+
+
+def sweep_stamp(root, project):
+    import hashlib
+    return os.path.join(root, "mr-cost-sweep", hashlib.sha256(project.encode("utf-8")).hexdigest()[:16] + ".stamp")
+
+
+def sweep_background(cwd, runner=run, popen=None, now=None):
+    """The SessionStart/SessionEnd entry: start `--sweep` DETACHED and return at once. Skips when this
+    project was swept in the last SWEEP_RATE_SECONDS (a stamp file in the config dir). The check-and-claim
+    of that stamp is serialized by a non-blocking flock on `<stamp>.lock` held through the launch, so any
+    number of sessions starting together launch at most one sweep; a session that cannot take the lock
+    stands down. The lock file is never deleted (deleting it would reopen the race). The child runs in
+    its own session with stdin and stdout closed and a hard timeout (--hard-timeout). Returns a word for
+    the self-test: started, recent, off, noproject or failed."""
+    import time
+    rc, _, _ = runner([sys.executable, os.path.join(HERE, "cost-ledger"), "enabled"], cwd)
+    if rc != 0:
+        return "off"
+    project = repo_project(runner, cwd)
+    if project is None:
+        return "noproject"
+    stamp = sweep_stamp(config_root(), project)
+    now = time.time() if now is None else now
+    lock_fd = None
+    try:
+        os.makedirs(os.path.dirname(stamp), exist_ok=True)
+        lock_fd = os.open(stamp + ".lock", os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "recent"  # another session is claiming the stamp right now
+        return _launch_sweep(cwd, runner, popen, now, stamp)
+    except OSError:
+        return "failed"
+    finally:
+        if lock_fd is not None:
+            os.close(lock_fd)  # closing releases the flock; the lock file stays
+
+
+def _launch_sweep(cwd, runner, popen, now, stamp):
+    """The claim and launch of sweep_background, run with the stamp's lock held."""
+    try:
+        try:
+            if now - os.path.getmtime(stamp) < SWEEP_RATE_SECONDS:
+                return "recent"
+            os.remove(stamp)  # stale
+        except FileNotFoundError:
+            pass  # no stamp
+        os.close(os.open(stamp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
+        os.utime(stamp, (now, now))
+    except OSError:
+        return "failed"
+    gitdir = git_common_dir(runner, cwd)
+    log = os.path.join(gitdir, "mr-cost-sweep.log") if gitdir else os.devnull
+    try:
+        if log != os.devnull and os.path.getsize(log) > (256 << 10):
+            os.replace(log, log + ".1")  # bounded, like mr-cost-hook.log
+    except OSError:
+        pass
+    try:
+        out = open(log, "a", encoding="utf-8")
+    except OSError:
+        out = open(os.devnull, "w")
+    try:
+        (popen or subprocess.Popen)([sys.executable, os.path.abspath(__file__), "--sweep", "--hard-timeout"],
+                                    cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                    start_new_session=True, close_fds=True)
+    except OSError:
+        try:
+            os.remove(stamp)  # nothing ran: do not hold the next session off for 15 minutes (lock still held)
+        except OSError:
+            pass
+        return "failed"
+    finally:
+        out.close()
+    return "started"
+
+
+def arm_hard_timeout():
+    """Kill this process's whole group (it and any hanging `glab`) after $COST_SWEEP_TIMEOUT seconds. Only
+    the detached child arms it, and it is its group's leader (start_new_session), so nothing else dies."""
+    import signal
+    try:
+        secs = int(os.environ.get("COST_SWEEP_TIMEOUT", SWEEP_TIMEOUT))
+    except ValueError:
+        secs = SWEEP_TIMEOUT
+    secs = max(1, min(secs, 3600))
+
+    def boom(_sig, _frm):
+        try:
+            if os.getpgrp() == os.getpid():
+                os.killpg(os.getpid(), signal.SIGKILL)
+        finally:
+            os._exit(124)
+    signal.signal(signal.SIGALRM, boom)
+    signal.alarm(secs)
+
+
 def cli_main(argv):
     import argparse
     ap = argparse.ArgumentParser(prog="post-mr-cost.py")
@@ -1705,10 +2350,30 @@ def cli_main(argv):
     ap.add_argument("--branch", default="")
     ap.add_argument("--agent", action="append", default=[])
     ap.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
+    ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--since", default="%dd" % SWEEP_SINCE_DAYS)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--background", action="store_true")
+    ap.add_argument("--hard-timeout", action="store_true")
     a = ap.parse_args(argv)
+    if a.sweep:
+        m = SINCE_RE.match(a.since)
+        if a.round or a.retry or a.measure or a.mr or a.agent or a.pin or not m or int(m.group(1)) < 1:
+            ap.error("--sweep takes only [--since <N>d] [--dry-run] [--background]")
+        if a.background:
+            sweep_background(os.getcwd())
+            return 0
+        if a.hard_timeout:
+            arm_hard_timeout()
+        lines, rc = process_sweep(os.getcwd(), since_days=int(m.group(1)), dry_run=a.dry_run)
+        for l in lines:
+            print(l)
+        sys.stdout.flush()
+        return rc
     import transcript_usage as tu
     bad = [x for x in a.agent if not tu.AGENT_ID_RE.match(x)]
-    if bad or [a.round, a.measure, a.retry].count(True) != 1 or ((a.round or a.retry) and not a.mr) \
+    if bad or a.since != "%dd" % SWEEP_SINCE_DAYS or a.dry_run or a.background or a.hard_timeout \
+            or [a.round, a.measure, a.retry].count(True) != 1 or ((a.round or a.retry) and not a.mr) \
             or (a.pin and not a.measure):
         ap.error("exactly one of --round or --retry (each needs --mr) or --measure [--pin]; --agent takes an agentId")
     if a.retry:
@@ -1974,9 +2639,19 @@ def golden_cases(check):
               "the hook posts nothing and leaves the state alone",
               hook_other is None and notes_n() == n_before and read_state(cfg, sid) == elsewhere, repr(read_state(cfg, sid)))
         roll_back(before_rec2)
-        moved = reconcile(run, repo, sid, "feat/101-a", seen11, opts, "g/p")
+        rpath = records_path(cfg, sid)
+        saved_recs = open(rpath, "rb").read() if os.path.exists(rpath) else None
+        if saved_recs is not None:
+            os.remove(rpath)  # so only reconcile can note the window
+        moved = reconcile(run, repo, sid, "feat/101-a", seen11, opts, "g/p", 11)
         check("golden: reconcile adopts this session's landed record: the orchestrator and the record's agents move to its end",
               moved == want_end and read_state(cfg, sid) == after_rec2, repr(read_state(cfg, sid)))
+        check("golden: reconcile notes the adopted record's window for a sweep's pointer (#3152)",
+              covering_record(cfg, sid, "g/p", want_end) == {"mr": 11, "project": "g/p", "since": before_rec2["orchestrator_until"],
+                                                            "until": want_end}, repr(covering_record(cfg, sid, "g/p", want_end)))
+        if saved_recs is not None:
+            with open(rpath, "wb") as f:
+                f.write(saved_recs)
         reconcile(run, repo, sid, "feat/101-a", seen11[:1], opts, "g/p")
         check("golden: reconcile never moves the state backwards", read_state(cfg, sid) == after_rec2)
         # The hook: the MR already has the record, the state was rolled back to before it. Nothing is posted and the
@@ -1994,7 +2669,7 @@ def golden_cases(check):
         # --retry from the CLI passes no opts: it must still reconcile (a missing default read as "nothing to adopt" and fell through to a round).
         seen_opts = []
         real_reconcile = globals()["reconcile"]
-        globals()["reconcile"] = lambda runner_, cwd_, sid_, branch_, seen_, opts_, project_=None: seen_opts.append(opts_) or None
+        globals()["reconcile"] = lambda runner_, cwd_, sid_, branch_, seen_, opts_, project_=None, iid_=None: seen_opts.append(opts_) or None
         try:
             process_retry(11, sid, repo, None, crun)
         finally:
@@ -2240,6 +2915,14 @@ def golden_cases(check):
               and st_now()["orchestrator_until"] == "2026-11-07T13:35:00Z", repr((m, st_now())))
         check("golden pending (a): adopting the landed record moved the AGENT watermarks too (the subagent usage it measured is not claimed again)",
               st_now()["agents"].get("a1000000000000001") == "2026-11-07T13:15:00Z", repr(st_now()["agents"]))
+        # The settle notes the landed record's window, so a sweep's pointer record names it (#3152).
+        cov = covering_record(config_root(), sid, "g/p", "2026-11-07T13:10:00Z")
+        sent = []
+        post_pointer(repo, 99, "g/p", sid, "2026-11-07T13:10:00Z", st_now(), "0a1b2c3d",
+                     api=lambda *a: sent.append(a[2]["body"]) or (0, ""))
+        check("golden pending (a): a settled pending claim is noted, and a pointer into its window names !11 and its record",
+              cov == {"mr": 11, "project": "g/p", "since": "2026-11-07T13:00:00Z", "until": "2026-11-07T13:15:00Z"}
+              and sent and re.search(r"!11 record \d", sent[0]) is not None, repr((cov, sent)))
         n0 = len(notes_of(11))
         m = uncommitted("13:45:00", 11)
         check("golden pending (b): the same failure again", m.startswith("Posted") and claim(11, n0) == pend_ex["records"][2] and "pending" in st_now(), repr((m, st_now())))
@@ -3091,6 +3774,393 @@ REPO_LOCATING_GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMM
                          "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
 
 
+def golden_sweep(check):
+    """#3152: --sweep posts record 1 for MRs the hook missed, from the creating session's local
+    transcript, with a window ending at the MR's created_at. Fake glab, temp git dir and config dir, synthetic
+    transcripts; no network. Covers: exact create match (fallback directory scan), a backgrounded create, a
+    trailer-led lookup, the created_at window end, a pointer record for an already-claimed window, no local
+    transcript, `cost-ledger: off` and an existing record skipped, the merged-MR cache, two concurrent sweeps."""
+    import shutil
+    import threading
+    tmp = tempfile.mkdtemp(prefix="cost-sweep-")
+    saved_env, saved_now = dict(os.environ), globals()["now_utc"]
+    try:
+        bindir = os.path.join(tmp, "bin")
+        os.makedirs(bindir)
+        shim = os.path.join(bindir, "glab")
+        with open(shim, "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, os.path.join(GOLDEN, "fake-glab.py")))
+        os.chmod(shim, 0o755)
+        repo = os.path.join(tmp, "wt-sweep")
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        subprocess.run(["git", "-C", repo, "remote", "add", "origin", "https://example.test/g/p.git"], check=True)
+        empty = os.path.join(tmp, "gitconfig")
+        open(empty, "w").close()
+        gstate = os.path.join(tmp, "glab-state.json")
+        os.environ.update({"PATH": bindir + os.pathsep + saved_env.get("PATH", ""), "FAKE_GLAB_STATE": gstate,
+                           "FAKE_GLAB_PROJECT": urllib.parse.quote("g/p", safe=""),
+                           "CLAUDE_CONFIG_DIR": os.path.join(tmp, "claude-config"),
+                           "GIT_CONFIG_GLOBAL": empty, "GIT_CONFIG_NOSYSTEM": "1"})
+        # A fixed host id, so the swept and pointer records compare byte for byte with expected.json.
+        import cost_host
+        os.makedirs(os.path.dirname(cost_host.host_path()), exist_ok=True)
+        with open(cost_host.host_path(), "w", encoding="ascii") as f:
+            f.write("0a1b2c3d\n")
+        projects = os.path.join(tmp, "projects")
+        here_slug = claude_slug(os.path.realpath(repo))
+        sids = {k: "5eed0500-0000-4000-8000-00000000000%d" % i for i, k in enumerate(("s1", "s2", "s3", "s4", "s5", "s6", "s7"), 1)}
+        url = "https://example.test/g/p/-/merge_requests/%d\n"
+
+        def use(ts, mid, n):
+            return {"type": "assistant", "isSidechain": False, "timestamp": ts, "message": {
+                "id": mid, "model": "claude-opus-5-5", "role": "assistant",
+                "usage": {"input_tokens": n, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}}
+
+        def bash(ts, mid, tid, cmd, n=1000):
+            e = use(ts, mid, n)
+            e["message"]["content"] = [{"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": cmd}}]
+            return e
+
+        def result(ts, tid, out):
+            text = out if isinstance(out, str) else ""
+            return {"type": "user", "isSidechain": False, "timestamp": ts, "toolUseResult": out if isinstance(out, dict) else {"stdout": out, "stderr": ""},
+                    "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "content": text}]}}
+
+        def write(slug, sid, entries):
+            d = os.path.join(projects, slug, sid)
+            os.makedirs(d, exist_ok=True)
+            with open(d + ".jsonl", "w", encoding="utf-8") as f:
+                f.write("".join(json.dumps(e) + "\n" for e in [{"type": "user", "isSidechain": False, "timestamp": entries[0]["timestamp"],
+                                                                "message": {"role": "user", "content": "start"}}] + entries))
+
+        D = "2026-11-07T"
+        write(here_slug, sids["s1"], [use(D + "09:00:00Z", "a1", 100000),
+                                      bash(D + "09:20:00Z", "a2", "t1", "glab mr view 49"), result(D + "09:20:01Z", "t1", url % 49),
+                                      bash(D + "09:30:00Z", "a3", "t2", "glab mr create --yes"), result(D + "09:31:00Z", "t2", url % 41),
+                                      use(D + "10:30:00Z", "a4", 50000)])
+        write("-somewhere-else", sids["s2"], [use(D + "09:00:00Z", "b1", 7000),
+                                              bash(D + "09:10:00Z", "b2", "t3", "glab mr create --yes"), result(D + "09:11:00Z", "t3", url % 42)])
+        write(here_slug + "-wt-43-gone", sids["s3"], [use(D + "09:00:00Z", "c1", 3000),
+                                                      bash(D + "09:10:00Z", "c2", "t4", "glab mr create --yes"),
+                                                      result(D + "09:10:30Z", "t4", {"stdout": "", "stderr": "", "backgroundTaskId": "bg1"}),
+                                                      dict(bash(D + "09:20:00Z", "c3", "t5", "python3 scripts/post-mr-cost.py --retry --mr 43 --session %s" % sids["s3"]),
+                                                           cwd=os.path.realpath(repo) + "-wt/43-gone")])
+        # A sibling repo whose path only shares this one's prefix (`<repo>-www`): never scanned, so its create
+        # of !41 does not make !41 ambiguous (#3152).
+        write(here_slug + "-www", "5eed0500-0000-4000-8000-0000000000ee", [use(D + "09:00:00Z", "w1", 1000),
+                                      bash(D + "09:30:00Z", "w2", "tw", "glab mr create --yes"), result(D + "09:31:00Z", "tw", url % 41)])
+        # One session creating two MRs (!70, then !71): the sweep goes newest first, but !70 still posts first,
+        # so it gets its own record and not a pointer into !71's window.
+        write(here_slug, "5eed0500-0000-4000-8000-0000000000aa", [use(D + "12:00:00Z", "x1", 3000),
+                                      bash(D + "12:09:00Z", "x2", "t70", "glab mr create --yes"), result(D + "12:10:00Z", "t70", url % 70),
+                                      use(D + "12:15:00Z", "x3", 5000),
+                                      bash(D + "12:19:00Z", "x4", "t71", "glab mr create --yes"), result(D + "12:20:00Z", "t71", url % 71)])
+        write(here_slug, sids["s4"], [use(D + "09:00:00Z", "d1", 20000),
+                                      bash(D + "09:59:00Z", "d2", "t6", "glab mr create --yes"), result(D + "10:00:00Z", "t6", url % 47),
+                                      bash(D + "10:59:00Z", "d3", "t7", "glab mr create --yes"), result(D + "11:00:00Z", "t7", url % 48)])
+        write(here_slug, sids["s5"], [use(D + "09:00:00Z", "e1", 1000),
+                                      bash(D + "09:10:00Z", "e2", "t8", "glab mr create --yes"), result(D + "09:11:00Z", "t8", url % 50)])
+        write(here_slug, sids["s6"], [use(D + "09:00:00Z", "f1", 4000),
+                                      bash(D + "09:10:00Z", "f2", "t9", "glab mr create --yes"), result(D + "09:11:00Z", "t9", url % 51)])
+        recent = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime(TS_FMT)
+
+        def mr(iid, created, state="opened", desc="", **kw):
+            d = {"iid": iid, "state": state, "created_at": created, "updated_at": recent, "source_branch": "feat/%d-x" % iid,
+                 "description": desc}
+            d.update(kw)
+            return d
+        # !41's branch names a 4-digit issue, so its pinned heading in expected.json is no bare issue reference.
+        mrs = {"41": mr(41, D + "09:31:00.500Z", source_branch="feat/4101-x"), "42": mr(42, D + "09:11:00Z"), "43": mr(43, D + "09:15:00Z"),
+               "47": mr(47, D + "10:00:00Z"), "48": mr(48, D + "11:00:00Z", "merged", merged_at=recent),
+               "49": mr(49, D + "09:40:00Z"), "50": mr(50, D + "09:11:00Z", desc="## Gates\n- cost-ledger: off\n"),
+               "70": mr(70, D + "12:10:00Z"), "71": mr(71, D + "12:20:00Z"),
+               # No transcript on this machine for any of these: the index must not re-read every transcript per MR.
+               "60": mr(60, D + "08:00:00Z"), "61": mr(61, D + "08:01:00Z"), "62": mr(62, D + "08:02:00Z")}
+        commits = {"42": [{"message": "feat: x\n\nClaude-Session: %s\nClaude-Host: 1234abcd\n" % sids["s2"]}],
+                   "49": [{"message": "feat: y\n\nClaude-Session: %s\nClaude-Host: abcdef12\n" % sids["s7"]}]}
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump({"mrs": mrs, "notes": {}, "next_id": 1, "commits": commits}, f)
+        opts = Opts(projects, os.path.join(GOLDEN, "prices.json"), "2026-11-08")
+        ct = _cost_table()
+
+        def notes(iid):
+            with open(gstate, encoding="utf-8") as f:
+                return json.load(f)["notes"].get(str(iid), [])
+
+        # The hook posted !48's record 1 at 11:00:30, so session s4's window through then is claimed.
+        globals()["now_utc"] = lambda: D + "11:00:30Z"
+        hook = {"tool_name": "Bash", "tool_input": {"command": "glab mr create --yes"},
+                "tool_response": {"stdout": url % 48}, "session_id": sids["s4"], "cwd": repo}
+        m48 = process(hook, opts) or ""
+        globals()["now_utc"] = saved_now
+        check("#3152 sweep: setup, the hook posts !48", m48.startswith("Posted"), m48)
+        prefixes = repo_slugs(run, repo)
+        check("#3152 sweep: the fallback scan reads this repo's transcript dirs, torn-down worktrees included, and no other",
+              set(session_transcripts(projects, prefixes)) == {sids[k] for k in ("s1", "s3", "s4", "s5", "s6")} | {"5eed0500-0000-4000-8000-0000000000aa"},
+              repr(prefixes))
+        check("#3152 sweep: slug_in_repo takes the repo, its wt and .claude worktrees, and no sibling sharing the prefix",
+              [slug_in_repo(here_slug + x, [here_slug]) for x in ("", "-wt-9-x", "--claude-worktrees-agent-1", "-www", "x")]
+              == [True, True, True, False, False])
+        # #3152: the exact-project rule on Visiban's own names. `visiban/visiban-www` and `visiban/visiban-enterprise`
+        # share the `visiban/visiban` prefix, in the MR URL, the transcript directory slug and the --retry cwd.
+        vb, vw = "/Users/u/repos/visiban", "/Users/u/repos/visiban-www"
+        check("#3152 sweep: slug_in_repo keeps visiban, its -wt worktrees and .claude worktrees, and no visiban-www or visiban-enterprise",
+              [slug_in_repo(claude_slug(x), [claude_slug(vb)]) for x in
+               (vb, vb + "-wt/3152-x", vb + "/.claude/worktrees/agent-1", vw, vb + "-enterprise", vw + "/sub")]
+              == [True, True, True, False, False, False])
+        check("#3152 sweep: in_roots (the --retry cwd) takes visiban and visiban-wt paths, never visiban-www",
+              [in_roots(x, [vb, vb + "-wt"]) for x in (vb + "/backend", vb + "-wt/3152-x", vw, vw + "/scripts", vb + "-enterprise")]
+              == [True, True, False, False, False])
+        vprobe = os.path.join(projects, "-vb-probe", sids["s7"] + ".jsonl")
+        for proj_url, want_vb, want_vw in (("visiban/visiban-www", None, D + "14:01:00Z"), ("visiban/visiban", D + "14:01:00Z", None)):
+            write("-vb-probe", sids["s7"], [use(D + "14:00:00Z", "v1", 10), bash(D + "14:00:30Z", "v2", "tv1", "glab mr create --yes"),
+                                            result(D + "14:01:00Z", "tv1", "https://gitlab.com/%s/-/merge_requests/41\n" % proj_url)])
+            got = (creating_match(vprobe, "visiban/visiban", 41), creating_match(vprobe, "visiban/visiban-www", 41))
+            check("#3152 sweep: a create printed for %s matches only that exact project, never a prefix of it" % proj_url,
+                  got == (want_vb, want_vw), repr(got))
+        shutil.rmtree(os.path.join(projects, "-vb-probe"))
+        del TRANSCRIPT_READS[:]
+        lines, rc = process_sweep(repo, opts)
+        out = "\n".join(lines)
+        reads = list(TRANSCRIPT_READS)
+        check("#3152 sweep: one read per transcript for the whole sweep, with three MRs that have no local transcript",
+              len(reads) == len(set(reads)) and set(session_transcripts(projects, prefixes).values()) <= set(reads)
+              and all(any(l.startswith("!%d " % i) and "no local transcript" in l for l in lines) for i in (60, 61, 62)), repr(reads))
+        check("#3152 sweep: newest created first (!71 before !49 before !41)",
+              [i for i in (71, 49, 41) for n, l in enumerate(lines) if l.startswith("!%d " % i)]
+              == sorted((71, 49, 41), key=lambda i: [n for n, l in enumerate(lines) if l.startswith("!%d " % i)][0]), out)
+        r70 = ct.parse_record(notes(70)[-1]["body"]) if notes(70) else {}
+        r71 = ct.parse_record(notes(71)[-1]["body"]) if notes(71) else {}
+        check("#3152 sweep: a session's older MR still posts first: !70 and !71 each get record 1 with figures",
+              (r70 or {}).get("k") == 1 and not (r70 or {}).get("pointer") and (r70 or {}).get("end") == D + "12:10:00Z"
+              and (r71 or {}).get("k") == 1 and not (r71 or {}).get("pointer") and (r71 or {}).get("end") == D + "12:20:00Z",
+              repr((r70, r71)))
+        host = host_id()
+        r41 = ct.parse_record(notes(41)[-1]["body"]) if notes(41) else {}
+        check("#3152 sweep: exact create match (directory scan) posts record 1 on !41 with the sweep footer",
+              len(notes(41)) == 1 and (r41 or {}).get("posted_by") == host and (r41 or {}).get("k") == 1, out)
+        check("#3152 sweep: record 1's window ends at the MR's created_at, not now, and leaves later usage out",
+              (r41 or {}).get("end") == D + "09:31:00Z" and ((r41 or {}).get("total") or {}).get(("tok", "all")) == 102000, repr(r41))
+        r42 = ct.parse_record(notes(42)[-1]["body"]) if notes(42) else {}
+        check("#3152 sweep: trailer-led lookup finds a session outside this repo's transcript dirs (!42)",
+              len(notes(42)) == 1 and ((r42 or {}).get("total") or {}).get(("tok", "all")) == 8000 and "found by" not in out, out)
+        r43 = ct.parse_record(notes(43)[-1]["body"]) if notes(43) else {}
+        check("#3152 sweep: a backgrounded create followed by --retry --mr is matched (!43)",
+              len(notes(43)) == 1 and (r43 or {}).get("end") == D + "09:15:00Z", out)
+        # The retry command prints no URL, so it counts only for this session and this repo (#3152).
+        roots = repo_roots(run, repo)
+        inside, s_p, s_o = os.path.realpath(repo), "5eed0500-0000-4000-8000-0000000000cc", "5eed0500-0000-4000-8000-0000000000dd"
+        for label, session, cwd_, want in (("names another session", s_o, inside, None), ("names this session", s_p, inside, D + "13:20:00Z"),
+                                           ("has no --session", None, inside, D + "13:20:00Z"),
+                                           ("runs outside this repo", s_p, "/somewhere/else", None)):
+            cmd = "python3 scripts/post-mr-cost.py --retry --mr 43" + (" --session " + session if session else "")
+            write("-retry-probe", s_p, [use(D + "13:00:00Z", "p1", 10), bash(D + "13:10:00Z", "p2", "tp1", "glab mr create --yes"),
+                                        result(D + "13:10:30Z", "tp1", {"stdout": "", "stderr": "", "backgroundTaskId": "bgp"}),
+                                        dict(bash(D + "13:20:00Z", "p3", "tp2", cmd), cwd=cwd_)])
+            pp = os.path.join(projects, "-retry-probe", s_p + ".jsonl")
+            got = [creating_match(pp, proj, 43, roots) for proj in ("g/p", "other/proj")]
+            check("#3152 sweep: after a backgrounded create, a --retry --mr 43 that %s %s" % (label, "matches" if want else "is not a create"),
+                  got[0] == want and (got[1] is None or want is not None) and creating_match(pp, "g/p", 43) is None, repr(got))
+        shutil.rmtree(os.path.join(projects, "-retry-probe"))
+        p47 = ct.parse_record(notes(47)[-1]["body"]) if notes(47) else {}
+        check("#3152 sweep: a window already claimed gets a pointer record naming !48 record 1, with no figures (!47)",
+              len(notes(47)) == 1 and (p47 or {}).get("pointer", {}).get("mr") == 48 and p47["pointer"]["k"] == 1
+              and p47["pointer"]["end"] == D + "11:00:30Z" and p47.get("posted_by") == host and not p47.get("total"), repr(p47))
+        with open(os.path.join(GOLDEN, "expected.json"), encoding="utf-8") as f:
+            want_sweep = json.load(f)["sweep"]
+        check("#3152 sweep: the swept record 1 on !41, with its `Posted by: sweep` line, matches expected.json byte for byte",
+              host == "0a1b2c3d" and bool(notes(41)) and notes(41)[0]["body"] == want_sweep["41"], notes(41)[0]["body"] if notes(41) else "")
+        check("#3152 sweep: the pointer record on !47 matches expected.json byte for byte",
+              bool(notes(47)) and notes(47)[0]["body"] == want_sweep["47"], notes(47)[0]["body"] if notes(47) else "")
+        check("#3152 sweep: no local transcript posts nothing and names the host ids from the trailers (!49)",
+              not notes(49) and any(l.startswith("!49") and "abcdef12" in l and "no local transcript" in l for l in lines), out)
+        check("#3152 sweep: a URL printed by a non-create command (glab mr view) is not a create",
+              creating_match(os.path.join(projects, here_slug, sids["s1"] + ".jsonl"), "g/p", 49) is None)
+        # A trailer-named session that is local but shows no create (its output went to a file): the message says
+        # --retry is needed by hand, not "no local transcript" (#3152).
+        s9 = "5eed0500-0000-4000-8000-000000000009"
+        write(here_slug + "-wt-53", s9, [use(D + "09:00:00Z", "i1", 1000),
+                                         bash(D + "09:10:00Z", "i2", "t30", "glab mr create --yes > /tmp/mr.txt"), result(D + "09:11:00Z", "t30", "")])
+        loc = find_creator("g/p", 53, [s9], projects, prefixes)
+        check("#3152 sweep: a local trailer session with no create names that session, not 'no local transcript'",
+              loc == (None, "local", s9), repr(loc))
+        with open(gstate, encoding="utf-8") as f:
+            st = json.load(f)
+        st["mrs"]["53"] = mr(53, D + "09:11:00Z")
+        st["commits"]["53"] = [{"message": "feat: z\n\nClaude-Session: %s\nClaude-Host: 1234abcd\n" % s9}]
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        ll, _ = process_sweep(repo, opts)
+        check("#3152 sweep: and the sweep line says the session is local but shows no create, and to run --retry by hand",
+              not notes(53) and any(l.startswith("!53") and "session %s is local but shows no create for !53" % s9 in l
+                                    and "--retry --mr 53 --session %s" % s9 in l and "no local transcript" not in l for l in ll), repr(ll))
+        # A backgrounded create, then an Agent result that names !12: not a create. The task-output tool's
+        # result for THAT task is (#3152).
+        bgc = [use(D + "11:00:00Z", "h1", 1000), bash(D + "11:30:00Z", "h2", "t20", "glab mr create --yes"),
+               result(D + "11:30:30Z", "t20", {"stdout": "", "stderr": "", "backgroundTaskId": "bgx"})]
+        agent = use(D + "11:40:00Z", "h3", 10)
+        agent["message"]["content"] = [{"type": "tool_use", "id": "t21", "name": "Agent", "input": {"prompt": "review"}}]
+        write("-bg-agent", sids["s7"], bgc + [agent, result(D + "11:50:00Z", "t21", "see " + url % 12)])
+        bga = os.path.join(projects, "-bg-agent", sids["s7"] + ".jsonl")
+        check("#3152 sweep: after a backgrounded create, an Agent result naming the MR is not its create",
+              creating_match(bga, "g/p", 12) is None, repr(creating_match(bga, "g/p", 12)))
+        for tid, want in (("bgx", D + "11:50:00Z"), ("other", None)):
+            out_ = use(D + "11:40:00Z", "h4", 10)
+            out_["message"]["content"] = [{"type": "tool_use", "id": "t22", "name": "TaskOutput", "input": {"task_id": tid}}]
+            write("-bg-task", sids["s7"], bgc + [out_, result(D + "11:50:00Z", "t22", url % 12)])
+            got = creating_match(os.path.join(projects, "-bg-task", sids["s7"] + ".jsonl"), "g/p", 12)
+            check("#3152 sweep: the task-output result for task %s %s the create" % (tid, "is" if want else "is not"), got == want, repr(got))
+        shutil.rmtree(os.path.join(projects, "-bg-agent"))
+        shutil.rmtree(os.path.join(projects, "-bg-task"))
+        check("#3152 sweep: `cost-ledger: off` is skipped (!50)", not notes(50) and "!50" not in out, out)
+        check("#3152 sweep: an MR with a record is skipped (!48 keeps one note)", len(notes(48)) == 1, out)
+        check("#3152 sweep: exit 0", rc == 0, repr(rc))
+        check("#3152 sweep: the merged MR with a record is cached", "48" in read_sweep_cache(config_root(), "g/p"))
+        # Two concurrent sweeps (threads, so they share nothing but the locks and the forge): one record on !51.
+        with open(gstate, encoding="utf-8") as f:
+            st = json.load(f)
+        st["mrs"]["51"] = mr(51, D + "09:11:00Z")
+        st["notes"]["51"] = [{"id": 999, "body": "## Cost of this MR\nforged", "system": False, "author": {"id": 66}}]
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        open(gstate + ".log", "w").close()
+        res = []
+        ts = [threading.Thread(target=lambda: res.append(process_sweep(repo, opts))) for _ in range(2)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        with open(gstate + ".log", encoding="utf-8") as f:
+            log = f.read()
+        check("#3152 sweep: another user's forged heading does not count as a record, and two concurrent sweeps post "
+              "exactly one record on !51", len(notes(51)) == 2 and notes(51)[-1]["author"]["id"] == 7, repr(res))
+        check("#3152 sweep: a cached merged MR's notes are not read again", "merge_requests/48/notes" not in log, log[-400:])
+        check("#3152 sweep: and the records already posted are not posted again",
+              [len(notes(i)) for i in (41, 42, 43, 47, 49, 50)] == [1, 1, 1, 1, 0, 0])
+        # A pointer is a record with zero figures: a fix round on !47 after it posts record 2 (#3152).
+        with open(os.path.join(projects, here_slug, sids["s4"] + ".jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(use(D + "11:30:00Z", "d4", 5000)) + "\n")
+        globals()["now_utc"] = lambda: D + "12:00:00Z"
+        r47 = process_round(47, sids["s4"], repo, opts) or ""
+        globals()["now_utc"] = saved_now
+        k47 = ct.parse_record(notes(47)[-1]["body"]) if len(notes(47)) == 2 else {}
+        check("#3152 sweep: --round on !47 after its pointer record posts record 2, with a running total",
+              r47.startswith("Posted") and (k47 or {}).get("k") == 2 and "Running total: n/a" not in notes(47)[-1]["body"],
+              r47 + " | " + (notes(47)[-1]["body"] if notes(47) else ""))
+        # --dry-run on a fresh MR with no record: it names the record it would post and posts nothing.
+        s8 = "5eed0500-0000-4000-8000-000000000008"
+        write(here_slug, s8, [use(D + "09:00:00Z", "g1", 2000),
+                              bash(D + "09:10:00Z", "g2", "t10", "glab mr create --yes"), result(D + "09:11:00Z", "t10", url % 52)])
+        with open(gstate, encoding="utf-8") as f:
+            st = json.load(f)
+        st["mrs"]["52"] = mr(52, D + "09:11:00Z")
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        dl, _ = process_sweep(repo, opts, dry_run=True)
+        check("#3152 sweep: --dry-run on an MR with no record says it would post record 1 and posts nothing (!52)",
+              not notes(52) and any(l.startswith("!52") and "would post record 1 from session %s" % s8 in l for l in dl), repr(dl))
+        # The detached launcher: rate-limited by a stamp, never waits on the child.
+        calls = []
+        a = sweep_background(repo, popen=lambda cmd, **kw: calls.append((cmd, kw)), now=1000000.0)
+        b = sweep_background(repo, popen=lambda cmd, **kw: calls.append((cmd, kw)), now=1000000.0 + 60)
+        c = sweep_background(repo, popen=lambda cmd, **kw: calls.append((cmd, kw)), now=1000000.0 + SWEEP_RATE_SECONDS + 1)
+        check("#3152 sweep: the launcher starts one detached child, then skips for 15 minutes",
+              (a, b, c) == ("started", "recent", "started") and len(calls) == 2
+              and calls[0][1].get("start_new_session") and calls[0][1].get("stdin") == subprocess.DEVNULL
+              and "--hard-timeout" in calls[0][0], repr((a, b, c, calls[:1])))
+        def boom(cmd, **kw):
+            raise OSError("no exec")
+        f1 = sweep_background(repo, popen=boom, now=1000000.0 + 2 * SWEEP_RATE_SECONDS + 5)
+        f2 = sweep_background(repo, popen=lambda cmd, **kw: calls.append((cmd, kw)), now=1000000.0 + 2 * SWEEP_RATE_SECONDS + 6)
+        # Race: B reads the stale stamp, and before B claims it other sessions run to completion. The
+        # stamp claim is serialized by a lock file, so across A, B and C exactly one sweep launches.
+        race_calls = []
+        stamp_path = sweep_stamp(config_root(), repo_project(run, repo))
+        race_now = 2000000.0 + 2 * SWEEP_RATE_SECONDS
+        def race_launch(cmd, **kw):
+            race_calls.append(cmd)
+        real_getmtime, real_rename = os.path.getmtime, os.rename
+        def run_hooked(hooks_getmtime=None, hooks_rename=None):
+            os.path.getmtime = hooks_getmtime or real_getmtime
+            os.rename = hooks_rename or real_rename
+            try:
+                return sweep_background(repo, popen=race_launch, now=race_now)
+            finally:
+                os.path.getmtime, os.rename = real_getmtime, real_rename
+        # Two sessions: A runs to completion inside B's stale read.
+        os.utime(stamp_path, (2000000.0, 2000000.0))
+        seen = {"n": 0}
+        def late_getmtime(p):
+            m = real_getmtime(p)
+            if p == stamp_path and seen["n"] == 0:
+                seen["n"] = 1
+                seen["a"] = sweep_background(repo, popen=race_launch, now=race_now)
+            return m
+        rb = run_hooked(late_getmtime)
+        check("#3152 sweep: two sessions racing on one stale stamp launch exactly one sweep",
+              seen.get("a") != rb and sorted([seen.get("a"), rb]) == ["recent", "started"] and len(race_calls) == 1
+              and os.path.exists(stamp_path), repr((seen.get("a"), rb, len(race_calls))))
+        # Three sessions: A runs inside B's stale read, C runs inside B's claim window (after any rename
+        # B makes) and again after B returns. One launch in total, and the stamp is still there.
+        del race_calls[:]
+        race_now += 2 * SWEEP_RATE_SECONDS
+        os.utime(stamp_path, (race_now - 2 * SWEEP_RATE_SECONDS, race_now - 2 * SWEEP_RATE_SECONDS))
+        seen = {"n": 0, "r": []}
+        def late_getmtime3(p):
+            m = real_getmtime(p)
+            if p == stamp_path and seen["n"] == 0:
+                seen["n"] = 1
+                seen["a"] = sweep_background(repo, popen=race_launch, now=race_now)
+            return m
+        def late_rename3(src, dst):
+            real_rename(src, dst)
+            if "a" in seen and not seen["r"]:  # B's own claim, not A's
+                seen["r"].append(sweep_background(repo, popen=race_launch, now=race_now))
+        rb3 = run_hooked(late_getmtime3, late_rename3)
+        if not seen["r"]:
+            seen["r"].append(sweep_background(repo, popen=race_launch, now=race_now))
+        check("#3152 sweep: three sessions racing on one stale stamp launch exactly one sweep and keep the stamp",
+              len(race_calls) == 1 and os.path.exists(stamp_path)
+              and [seen.get("a"), rb3, seen["r"][0]].count("started") == 1,
+              repr((seen.get("a"), rb3, seen["r"], len(race_calls))))
+        # A held lock means another session is claiming right now: stand down without launching.
+        del race_calls[:]
+        os.utime(stamp_path, (0.0, 0.0))
+        held = os.open(stamp_path + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            rl = sweep_background(repo, popen=race_launch, now=race_now + 10 * SWEEP_RATE_SECONDS)
+        finally:
+            os.close(held)
+        check("#3152 sweep: a held stamp lock stands the launcher down without launching",
+              rl == "recent" and not race_calls and os.path.exists(stamp_path + ".lock"), repr((rl, len(race_calls))))
+        check("#3152 sweep: a launch that fails frees the stamp, so the next session retries", (f1, f2) == ("failed", "started"),
+              repr((f1, f2)))
+        # The hard timeout kills a sweep whose glab hangs.
+        hang = os.path.join(tmp, "hangbin")
+        os.makedirs(hang)
+        with open(os.path.join(hang, "glab"), "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nexec %s -c 'import time; time.sleep(600)'\n" % sys.executable)
+        os.chmod(os.path.join(hang, "glab"), 0o755)
+        import time
+        t0 = time.time()
+        p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--sweep", "--hard-timeout"], cwd=repo,
+                             env=dict(os.environ, PATH=hang + os.pathsep + saved_env.get("PATH", ""), COST_SWEEP_TIMEOUT="1"),
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            prc = p.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, 9)
+            prc = None
+        check("#3152 sweep: --hard-timeout ends a sweep whose glab hangs, within seconds",
+              prc is not None and prc != 0 and time.time() - t0 < 20, repr((prc, time.time() - t0)))
+    finally:
+        globals()["now_utc"] = saved_now
+        os.environ.clear()
+        os.environ.update(saved_env)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def self_test():
     cfg_tmp = tempfile.mkdtemp(prefix="post-mr-cost-config-")
     saved = os.environ.get("CLAUDE_CONFIG_DIR")
@@ -3508,6 +4578,7 @@ def _self_test():
     golden_two_repos(check)
     golden_worktrees(check)
     golden_sessions(check)
+    golden_sweep(check)
     if fails:
         for f in fails:
             print("self-test FAIL: " + f, file=sys.stderr)

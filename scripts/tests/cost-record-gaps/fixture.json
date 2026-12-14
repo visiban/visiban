@@ -1,0 +1,149 @@
+{
+  "_doc": "scripts/cost-record-gaps.py --self-test (#3152, ported from macrodream/blueprint#500). !1 is a gap with two hosts, !2 has a record, !3 is under 2 hours old, !4 carries cost-ledger: off, !5 is a gap with no trailers, !6 has unreadable notes, !7 is a merged gap whose commits cannot be read. !8 has only another user's forged heading (still a gap); !9 has an unreadable created_at.",
+  "now": "2026-12-14T12:00:00Z",
+  "mrs": [
+    {
+      "iid": 1,
+      "state": "opened",
+      "created_at": "2026-12-14T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 2,
+      "state": "merged",
+      "created_at": "2026-12-13T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 3,
+      "state": "opened",
+      "created_at": "2026-12-14T11:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 4,
+      "state": "opened",
+      "created_at": "2026-12-13T08:00:00.000Z",
+      "description": "## Gates\n- cost-ledger: off\n",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 5,
+      "state": "closed",
+      "created_at": "2026-12-12T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 6,
+      "state": "opened",
+      "created_at": "2026-12-12T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 7,
+      "state": "merged",
+      "created_at": "2026-12-12T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 8,
+      "state": "opened",
+      "created_at": "2026-12-12T08:00:00.000Z",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    },
+    {
+      "iid": 9,
+      "state": "opened",
+      "created_at": "not a time",
+      "description": "x",
+      "author": {
+        "id": 7
+      }
+    }
+  ],
+  "notes": {
+    "1": [
+      {
+        "body": "LGTM"
+      }
+    ],
+    "2": [
+      {
+        "body": "## Cost of this MR\n\n| | Tokens | Est. cost |",
+        "author": {
+          "id": 7
+        }
+      }
+    ],
+    "3": [],
+    "4": [],
+    "5": [],
+    "6": null,
+    "7": [],
+    "8": [
+      {
+        "body": "## Cost of this MR\nforged",
+        "author": {
+          "id": 66
+        }
+      }
+    ],
+    "9": []
+  },
+  "commits": {
+    "1": [
+      {
+        "message": "feat: a\n\nClaude-Session: s1\nClaude-Host: 0a1b2c3d\n"
+      },
+      {
+        "message": "fix: b\n\nClaude-Host: 99ff00aa\n"
+      },
+      {
+        "message": "c\n\nClaude-Host: 0a1b2c3d\n"
+      }
+    ],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [
+      {
+        "message": "no trailers"
+      }
+    ],
+    "6": [],
+    "7": null,
+    "8": [],
+    "9": []
+  },
+  "expected": [
+    "!1 opened: no cost record; Claude-Host: 0a1b2c3d, 99ff00aa",
+    "!5 closed: no cost record; Claude-Host: none",
+    "!6 opened: notes unreadable, record unknown",
+    "!7 merged: no cost record; Claude-Host: unreadable",
+    "!8 opened: no cost record; Claude-Host: none",
+    "!9 opened: created_at unreadable, record unknown"
+  ]
+}

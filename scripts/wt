@@ -35,10 +35,11 @@
 #                                        whole repo) — this uses a private ref per
 #                                        worktree so parallel worktrees never collide on
 #                                        the same stash slot. Defaults to `push`.
-#   scripts/wt doctor                    Verify symlinks, shared docker-stack reuse, and that the
+#   scripts/wt doctor                    Verify symlinks, shared docker-stack reuse, that the
 #                                        backend venv matches the `==` pins in
 #                                        backend/requirements.txt (warns per drifted
-#                                        package; `wt new` runs the same check).
+#                                        package; `wt new` runs the same check), and that the
+#                                        git hooks are installed (installs any missing ones).
 #   scripts/wt help                      Show this help.
 #
 # Worktrees live at $WT_BASE (default: ../<repo>-wt, a sibling of the main checkout).
@@ -559,12 +560,20 @@ report_pinned_drift() {
 
 # #2686: run `<script> --check` quietly. Returns 2 (script not usable: missing,
 # not executable, or predates --check, which would INSTALL hooks as a side
-# effect if run), so the caller can try a fallback copy. Otherwise returns 0
-# and prints the check output plus a warning only when --check fails.
+# effect if run), so the caller can try a fallback copy. Otherwise returns 0.
+# #3152: when --check fails, run the script once to install the missing managed
+# hooks (it never overwrites an unmanaged hook), so a clone on a second machine
+# that never ran it still gets prepare-commit-msg and its Claude-Session trailers.
+# Silent on a clean pass; prints what it installed; prints the check output plus a
+# warning only when hooks are still missing afterwards.
 warn_if_hooks_missing() {
   local script="$1" out
   [[ -x "$script" ]] && grep -q -- '--check' "$script" || return 2
-  if ! out="$("$script" --check 2>&1)"; then
+  out="$("$script" --check 2>&1)" && return 0
+  "$script" >/dev/null 2>&1 || true
+  if out="$("$script" --check 2>&1)"; then
+    ok "installed the missing git hooks (scripts/setup-hooks.sh)"
+  else
     printf '%s\n' "$out" >&2
     warn "git hooks are not fully installed (see above); worktree created anyway"
   fi
@@ -682,7 +691,7 @@ cmd_new() {
 
   ok "created worktree at $target_path on branch $branch"
   # #2686: warn (never fail) when the managed git hooks are missing from the
-  # shared git common dir — a worktree commit/push otherwise skips gitleaks and
+  # shared git common dir (#3152: installing the missing ones first) — a worktree commit/push otherwise skips gitleaks and
   # the issue-collision check with no sign anything is wrong.
   # Prefer the new worktree's copy (from origin/main); fall back to this checkout's.
   warn_if_hooks_missing "$target_path/scripts/setup-hooks.sh" \
@@ -976,6 +985,9 @@ cmd_stash() {
 cmd_doctor() {
   say "Worktree health — $REPO_NAME"
   say "============================"
+  say ""
+  # #3152: a clone that never ran setup-hooks.sh lacks prepare-commit-msg (and its Claude-Session trailers).
+  warn_if_hooks_missing "$REPO_ROOT/scripts/setup-hooks.sh" || true
   say ""
 
   local here="$CURRENT_TOPLEVEL"
