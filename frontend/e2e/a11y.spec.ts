@@ -43,6 +43,7 @@ type StateName =
   | 'analytics drill drawer'
   | 'analytics swimlanes'
   | 'summary with widgets'
+  | 'summary with series panel'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -376,6 +377,81 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await expect(page.getByTestId('summary-filter-notice')).toBeVisible()
     await scan(page, 'summary with widgets')
   })
+
+  // #3145 — a `series` extension panel (#1774): direct labels on a wide frame, legend only on a phone,
+  // and no sideways scroll at either phone width.
+  for (const [width, direct] of [[1600, true], [390, false], [320, false]] as const) {
+    test(`summary with series panel, ${width}px`, async ({ page }) => {
+      const panel = {
+        id: 'trend', type: 'series', title: 'Weekly trend',
+        data: {
+          labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+          series: [{ label: 'Completed', values: [3, 5, 4, 8] }, { label: 'Started', values: [6, 4, 7, 5] }],
+        },
+      }
+      await page.setViewportSize({ width, height: 900 })
+      await routeAuth(page)
+      await routeBoard(page)
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ swimlanes: [], extension_panels: [panel] }) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
+
+      const chart = page.getByRole('img', { name: /Weekly trend/ })
+      await expect(chart).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByRole('list', { name: 'Weekly trend legend' }).getByRole('listitem')).toHaveCount(2)
+      await expect(chart.locator('text', { hasText: 'Completed' })).toHaveCount(direct ? 1 : 0)
+      // The app shell is overflow-hidden, so a page-level scrollWidth check cannot fail: measure the
+      // chart against the panel that holds it, and every scrolling ancestor of the panel.
+      await expect.poll(() => chart.evaluate((svg) => {
+        const host = svg.closest('[role="group"]') as HTMLElement
+        const overflows: string[] = []
+        if (svg.getBoundingClientRect().right > host.getBoundingClientRect().right) overflows.push('chart')
+        for (let el: HTMLElement | null = host; el; el = el.parentElement) {
+          if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible') overflows.push(el.className)
+        }
+        if (host.getBoundingClientRect().right > window.innerWidth) overflows.push('panel past viewport')
+        return overflows
+      })).toEqual([])
+      await scan(page, 'summary with series panel')
+    })
+  }
+
+  // #3145 — a swimlane name breaks only between words, while a 60-character unbroken one is capped.
+  for (const width of [320, 390, 768]) {
+    test(`summary swimlane names, ${width}px`, async ({ page }) => {
+      const long = 'x'.repeat(60)
+      const names = ['Platform Engineering', 'Customer Onboarding', long]
+      const swimlanes = names.map((name, i) => ({
+        id: i + 1, name, color: '#3B82F6', total_cards: 12, blocked_cards: 1, stage_distribution: { 'To Do': 12 },
+        velocity_7d: 3, velocity_30d: 14, active_cards: 5, done_30d: 14, avg_cycle_days: 4.5,
+      }))
+      await page.setViewportSize({ width, height: 900 })
+      await routeAuth(page)
+      await routeBoard(page)
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ swimlanes }) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
+
+      for (const name of names) {
+        const button = page.getByRole('button', { name: `Show ${name} on the board` })
+        await expect(button).toBeVisible({ timeout: 10_000 })
+        const { broken, boxWidth, cellWidth } = await button.evaluate((el) => {
+          const text = el.firstChild as Text
+          // A word split across lines has more than one client rect.
+          const broken = [...text.data.matchAll(/\S+/g)].filter((m) => {
+            const range = document.createRange()
+            range.setStart(text, m.index)
+            range.setEnd(text, m.index + m[0].length)
+            return range.getClientRects().length > 1
+          }).map((m) => m[0])
+          return { broken, boxWidth: el.getBoundingClientRect().width, cellWidth: el.closest('td')!.getBoundingClientRect().width }
+        })
+        expect(broken).toEqual(name === long ? [long] : [])
+        expect(boxWidth).toBeLessThanOrEqual(width * 0.45 + 1)
+        expect(cellWidth).toBeLessThan(width * 0.65)
+      }
+    })
+  }
 
   test('member management modal', async ({ page }) => {
     await openBoard(page)

@@ -113,6 +113,27 @@ describe('series panel (#1774)', () => {
     ],
   }
 
+  it.each([
+    [300, 0],
+    [600, 3],
+  ])('at a %spx frame draws %s direct labels and always the legend (#3145)', (measured, labels) => {
+    vi.stubGlobal('ResizeObserver', class {
+      cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: measured } } as ResizeObserverEntry], this as unknown as ResizeObserver) }
+      disconnect() {}
+    })
+    try {
+      render(<ExtensionPanels panels={[chart]} />)
+      const img = screen.getByRole('img', { name: /Throughput trend/ })
+      expect(img).toHaveAttribute('width', String(measured))
+      expect([...img.querySelectorAll('text')].filter((t) => ['Done', 'Started', 'Only one'].includes(t.textContent ?? ''))).toHaveLength(labels)
+      expect(within(screen.getByRole('list', { name: 'Throughput trend legend' })).getAllByRole('listitem')).toHaveLength(3)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('draws an image named by the title and a text summary, with a legend per series', () => {
     render(<ExtensionPanels panels={[chart]} />)
     const img = screen.getByRole('img', { name: /Throughput trend/ })
@@ -122,6 +143,14 @@ describe('series panel (#1774)', () => {
     // Series are told apart without color: a distinct dash per line.
     expect(img.querySelectorAll('polyline')).toHaveLength(2) // Done: one run (Thu is a lone mark); Started: one run
     expect(img.querySelectorAll('[stroke-dasharray]').length).toBeGreaterThan(0)
+  })
+
+  it('wraps a long unbroken series label inside its legend item', () => {
+    const long = 'x'.repeat(80)
+    const panel: ExtensionPanel = { ...chart, series: [{ label: long, values: [1, 2, 3, 4] }] } as ExtensionPanel
+    render(<ExtensionPanels panels={[panel]} />)
+    const legend = screen.getByRole('list', { name: /legend/ })
+    expect(within(legend).getByText(long)).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
   })
 
   it('tells four series apart by pairwise-distinct dash patterns and mark shapes', () => {

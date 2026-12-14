@@ -68,7 +68,8 @@ interface ChartFrameProps {
   /** Used only when no heading names it. */
   label?: string;
   height?: number;
-  margin?: Partial<ChartMargin>;
+  /** A function of the measured width, for a gutter that a narrow frame cannot spare. */
+  margin?: Partial<ChartMargin> | ((width: number) => Partial<ChartMargin>);
   /** Draw from the measured geometry. Each returns pixels. */
   xTicks: (geometry: ChartGeometry) => ChartTick[];
   yTicks: (geometry: ChartGeometry) => ChartTick[];
@@ -88,7 +89,7 @@ interface ChartFrameProps {
 export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yTicks, marks, hits, hitsLabel = "Chart marks" }: ChartFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useChartWidth(ref);
-  const m: ChartMargin = { top: 16, right: 16, bottom: 28, left: 40, ...margin };
+  const m: ChartMargin = { top: 16, right: 16, bottom: 28, left: 40, ...(typeof margin === "function" ? margin(width) : margin) };
   const geometry: ChartGeometry = {
     width, height, margin: m, x0: m.left, x1: Math.max(m.left + 1, width - m.right), y0: m.top, y1: height - m.bottom,
   };

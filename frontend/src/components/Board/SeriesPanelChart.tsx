@@ -7,13 +7,18 @@ import type { SeriesPanel } from "./parseExtensionPanels";
 /**
  * The `series` extension panel (#1774), drawn on the shared chart primitive.
  * Series share one hue, so each is told apart by a dash pattern and a mark
- * shape, plus a direct label at its last point and a legend in the same shapes.
+ * shape and a legend in the same shapes, plus a direct label at its last point
+ * when the chart frame is at least `DIRECT_LABEL_MIN_WIDTH` wide.
  * The payload supplies text and numbers only: no color, class or link.
  */
 
 const DASHES: (string | undefined)[] = [undefined, LINE_DASH.dashed, LINE_DASH.dotted, LINE_DASH.dashDot];
 const SHAPES = ["circle", "square", "diamond", "triangle"] as const;
 const LABEL_MARGIN = 96;
+/** Below this frame width the direct-label gutter leaves too little plot, so the legend alone names the series (#3145). */
+const DIRECT_LABEL_MIN_WIDTH = 360;
+/** Right margin without labels: room for half of the last x tick. */
+const NARROW_MARGIN = 32;
 const R = 4;
 /** Past this many points a mark on every point hides the dash pattern, so only the last point carries one. */
 const MARKS_ON_EVERY_POINT = 12;
@@ -99,7 +104,7 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
         <>
           <ChartFrame
             labelledBy={`${headingId} ${headingId}-summary`}
-            margin={{ right: LABEL_MARGIN }}
+            margin={(width) => ({ right: width < DIRECT_LABEL_MIN_WIDTH ? NARROW_MARGIN : LABEL_MARGIN })}
             xTicks={({ x0, x1 }) => {
               const x = xScale(x0, x1);
               const stride = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor((x1 - x0) / 72))));
@@ -139,7 +144,7 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
                       )}
                     </g>
                   ))}
-                  {present.map((si, k) => (
+                  {g.width >= DIRECT_LABEL_MIN_WIDTH && present.map((si, k) => (
                     <text key={si} x={g.x1 + 8} y={spread[k]} dy="0.32em" className="fill-fg-secondary text-xs">
                       {clip(series[si].label, 12)}
                     </text>
@@ -155,7 +160,7 @@ export default function SeriesPanelChart({ panel, headingId }: { panel: SeriesPa
                   <line x1={0} x2={28} y1={6} y2={6} stroke={CHART_HUE} strokeWidth={2} strokeDasharray={DASHES[si]} />
                   <Mark shape={SHAPES[si]} x={14} y={6} />
                 </svg>
-                {s.label}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{s.label}</span>
               </li>
             ))}
           </ul>

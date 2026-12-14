@@ -112,7 +112,7 @@ test.describe('Lens toolbar', () => {
       // The app shell is overflow-hidden, so the page check above cannot see view content that is too
       // wide: it is clipped, not scrolled. The view's own box must fit the viewport too (#2486).
       const root = {
-        Summary: page.getByRole('table').locator('..'),
+        Summary: page.getByRole('table').locator('../..'),
         History: page.getByTestId('movement-history-view'),
         Analytics: page.getByTestId('analytics-page'),
       }[view]

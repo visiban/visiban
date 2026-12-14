@@ -154,6 +154,31 @@ describe('CardContextMenu', () => {
     expect(item(/Archive card/)).toHaveFocus()
   })
 
+  it('type-to-jump matches a typed prefix and skips disabled items (#3129)', () => {
+    renderMenu([makeCard()], { ...member, maintenanceBlocked: true })
+    const open = item(/Open card/)
+    open.focus()
+    // Archive is refused in maintenance: reachable by arrows, not by typing.
+    fireEvent.keyDown(open, { key: 'a' })
+    expect(open).toHaveFocus()
+    cleanup()
+
+    renderMenu()
+    for (const key of 'se') fireEvent.keyDown(document.activeElement === document.body ? item(/Open card/) : document.activeElement!, { key })
+    expect(item(/Set priority/)).toHaveFocus()
+  })
+
+  it('type-to-jump works in a submenu with its own search (#3129)', () => {
+    renderMenu()
+    fireEvent.keyDown(item(/Move to…/), { key: 'm' })
+    fireEvent.keyDown(item(/Move to…/), { key: 'ArrowRight' })
+    const sub = screen.getByRole('menu', { name: 'Move to column' })
+    const first = within(sub).getByRole('menuitem', { name: 'To Do' })
+    const last = within(sub).getAllByRole('menuitem').at(-1)!
+    fireEvent.keyDown(first, { key: last.textContent!.trim()[0].toLowerCase() })
+    expect(last).toHaveFocus()
+  })
+
   it('keeps typeahead letters away from document-level board shortcuts, but not Escape or ⌘K', () => {
     const docKeys: string[] = []
     const onDoc = (e: KeyboardEvent) => { docKeys.push(e.key) }

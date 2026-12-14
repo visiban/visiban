@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useTypeahead, type TypeaheadItem } from "../../hooks/useTypeahead";
 import type { BoardFull, Card, Priority, User } from "../../types";
 import CardDeleteConfirm from "../Card/CardDeleteConfirm";
 import {
@@ -82,6 +83,11 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   const moveItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const assignItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const priorityItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // Type-to-jump (#3129), one buffer per menu so a search never carries into the next.
+  const moveTypeahead = useTypeahead({ wordsOnly: true });
+  const assignTypeahead = useTypeahead({ wordsOnly: true });
+  const priorityTypeahead = useTypeahead({ wordsOnly: true });
 
   // Priority 25: dropdown Escape closes the open dropdown and returns focus to its trigger.
   useEscapeStack(() => {
@@ -213,12 +219,29 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   const assignItems = assignChoices(board.members);
   const priorityItems = priorityChoices();
 
-  // Generic arrow-key handler for a flat list of item refs
-  const makeItemKeyDown = (
+  // Consumes a typed character and focuses the match; false for any other key.
+  const jump = (
+    typeahead: ReturnType<typeof useTypeahead>,
     itemRefs: React.MutableRefObject<(HTMLButtonElement | null)[]>,
-    itemCount: number,
+    items: readonly TypeaheadItem[],
+    e: React.KeyboardEvent,
+    current: number,
+  ) => {
+    const hit = typeahead(e, items, current);
+    if (hit === null) return false;
+    if (hit >= 0) itemRefs.current[hit]?.focus();
+    return true;
+  };
+
+  // Generic key handler for a flat list of item refs
+  const makeItemKeyDown = (
+    typeahead: ReturnType<typeof useTypeahead>,
+    itemRefs: React.MutableRefObject<(HTMLButtonElement | null)[]>,
+    items: readonly TypeaheadItem[],
     triggerRef: React.RefObject<HTMLButtonElement | null>,
   ) => (e: React.KeyboardEvent, i: number) => {
+    if (jump(typeahead, itemRefs, items, e, i)) return;
+    const itemCount = items.length;
     if (e.key === "ArrowDown") {
       itemRefs.current[Math.min(i + 1, itemCount - 1)]?.focus();
       e.preventDefault();
@@ -240,6 +263,8 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     isOpen: boolean,
     openFn: () => void,
     itemRefs: React.MutableRefObject<(HTMLButtonElement | null)[]>,
+    typeahead: ReturnType<typeof useTypeahead>,
+    items: readonly TypeaheadItem[],
   ) => (e: React.KeyboardEvent) => {
     if (!isOpen) {
       if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
@@ -248,6 +273,8 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
       }
       return;
     }
+    // A click or Enter leaves focus on the trigger, so typing jumps from there too.
+    if (jump(typeahead, itemRefs, items, e, -1)) return;
     if (e.key === "ArrowDown") {
       itemRefs.current[0]?.focus();
       e.preventDefault();
@@ -259,24 +286,30 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
   const assignOpen = () => (assignEntry.enabled ? toggle("assign") : refuse("assign", "assigned", assignEntry.reason));
   const priorityOpen = () => (priorityEntry.enabled ? toggle("priority") : refuse("priority", "updated", priorityEntry.reason));
 
-  const handleMoveItemKeyDown = makeItemKeyDown(moveItemRefs, moveItems.length, moveRef);
-  const handleAssignItemKeyDown = makeItemKeyDown(assignItemRefs, assignItems.length, assignRef);
-  const handlePriorityItemKeyDown = makeItemKeyDown(priorityItemRefs, priorityItems.length, priorityRef);
+  const handleMoveItemKeyDown = makeItemKeyDown(moveTypeahead, moveItemRefs, moveItems, moveRef);
+  const handleAssignItemKeyDown = makeItemKeyDown(assignTypeahead, assignItemRefs, assignItems, assignRef);
+  const handlePriorityItemKeyDown = makeItemKeyDown(priorityTypeahead, priorityItemRefs, priorityItems, priorityRef);
 
   const handleMoveTriggerKeyDown = makeTriggerKeyDown(
     dropdown === "move",
     moveOpen,
     moveItemRefs,
+    moveTypeahead,
+    moveItems,
   );
   const handleAssignTriggerKeyDown = makeTriggerKeyDown(
     dropdown === "assign",
     assignOpen,
     assignItemRefs,
+    assignTypeahead,
+    assignItems,
   );
   const handlePriorityTriggerKeyDown = makeTriggerKeyDown(
     dropdown === "priority",
     priorityOpen,
     priorityItemRefs,
+    priorityTypeahead,
+    priorityItems,
   );
 
   return (
