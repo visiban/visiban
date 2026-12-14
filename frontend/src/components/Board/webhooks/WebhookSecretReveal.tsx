@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { useConfirmAnnouncement } from "../../../hooks/useConfirmAnnouncement";
 
 const GUARD_PROMPT = "Close without storing the secret? You'd have to rotate it to get a new one.";
@@ -41,7 +41,10 @@ const WebhookSecretReveal = forwardRef<WebhookSecretRevealHandle, Props>(functio
 
   useImperativeHandle(ref, () => ({ focusCopy: () => copyRef.current?.focus() }));
 
-  useEffect(() => {
+  // The reveal replaces the form (create) or confirm (rotate) whose focused button
+  // just unmounted, so Copy takes focus in the mounting commit, before paint
+  // (#2608, #3161); a passive effect left focus on <body> until a later task.
+  useLayoutEffect(() => {
     copyRef.current?.focus();
     return () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current);

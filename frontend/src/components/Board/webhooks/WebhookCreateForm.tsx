@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   EVENTS_NONE_SELECTED_COPY,
   SESSION_REQUIRED_COPY,
@@ -35,8 +35,9 @@ export default function WebhookCreateForm({ eventOptions, onSubmit, onCancel }: 
   const [submitting, setSubmitting] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
 
-  // Create → focus the URL field (spec Part 8 § Escape · keyboard).
-  useEffect(() => {
+  // Create → focus the URL field (spec Part 8 § Escape · keyboard). The form replaces
+  // the Add webhook button that had focus, so it moves in the mounting commit (#2608, #3161).
+  useLayoutEffect(() => {
     urlRef.current?.focus();
   }, []);
 
