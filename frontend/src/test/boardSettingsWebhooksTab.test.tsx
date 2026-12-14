@@ -2,7 +2,9 @@ import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, act, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from '../components/Board/BoardSettingsWebhooksTab'
+import WebhookCreateForm from '../components/Board/webhooks/WebhookCreateForm'
 import { CREATE_UNCONFIRMED_COPY, FORM_GENERIC_COPY, ROTATE_UNCONFIRMED_COPY, SESSION_REQUIRED_COPY } from '../constants/webhooks'
 import type { WebhookStatus, WebhookSubscription } from '../types'
 
@@ -94,6 +96,31 @@ const setup = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 // A confirm's alert slot is mounted empty (#2232), so findByRole('alert') resolves on
 // the empty slot before the request answers. Wait for the alert that says it (#3161).
 const findAlert = (text: string | RegExp) => screen.findByText(text, { selector: '[role="alert"]' })
+
+/**
+ * What has focus at the commit where `done` first holds. `change` runs outside act(), which would otherwise
+ * flush passive effects before anything could look. A MutationObserver callback runs right after that commit's
+ * DOM writes and before any later task, so a focus move left to a passive effect is still on <body> (#3161).
+ * `change` must be a plain state update: React flushes passive effects synchronously after a click.
+ */
+async function focusedAtCommit(change: () => void, done: () => boolean) {
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const previous = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = false
+  try {
+    return await new Promise<Element | null>((resolve) => {
+      const mo = new MutationObserver(() => {
+        if (!done()) return
+        mo.disconnect()
+        resolve(document.activeElement)
+      })
+      mo.observe(document.body, { childList: true, subtree: true })
+      change()
+    })
+  } finally {
+    env.IS_REACT_ACT_ENVIRONMENT = previous
+  }
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
@@ -225,6 +252,20 @@ describe('Webhooks tab — create and the acknowledged reveal', () => {
     expect(screen.queryByDisplayValue('whsec_abc')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add webhook' })).toHaveFocus())
     expect(screen.getByText("Secret hidden. It can't be shown again.")).toBeInTheDocument()
+  })
+
+  it('the URL field has focus in the commit that mounts the form (#3161)', async () => {
+    let show: () => void = () => {}
+    function Host() {
+      const [open, setOpen] = useState(false)
+      show = () => setOpen(true)
+      return open
+        ? <WebhookCreateForm eventOptions={STATUS.subscribable_event_types} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        : null
+    }
+    render(<Host />)
+    const focused = await focusedAtCommit(() => show(), () => !!screen.queryByLabelText('Endpoint URL'))
+    expect(focused).toBe(screen.getByLabelText('Endpoint URL'))
   })
 
   it('the modal close guard asks first; Confirm closes and drops the secret', async () => {
@@ -2146,16 +2187,24 @@ describe('live updates across admin sessions (#2057)', () => {
   it('Refresh had focus when the connection came back: focus moves to the heading, not <body>', async () => {
     const user = setup()
     m.list.mockResolvedValue([sub()])
-    const { rerender } = render(<BoardSettingsWebhooksTab boardId={3} socketStatus="reconnecting" />)
+    let setSocketStatus: (s: 'reconnecting' | 'connected') => void = () => {}
+    function Host() {
+      const [socketStatus, set] = useState<'reconnecting' | 'connected'>('reconnecting')
+      setSocketStatus = set
+      return <BoardSettingsWebhooksTab boardId={3} socketStatus={socketStatus} />
+    }
+    render(<Host />)
     await screen.findByText('Webhooks')
     const refresh = within(screen.getByTestId('webhooks-paused')).getByRole('button', { name: 'Refresh' })
     await user.click(refresh)
     act(() => { refresh.focus() })
     expect(refresh).toHaveFocus()
-    rerender(<BoardSettingsWebhooksTab boardId={3} socketStatus="connected" />)
-    expect(screen.queryByTestId('webhooks-paused')).not.toBeInTheDocument()
-    // Moved in the reconnect commit (#3161), so it holds as soon as the banner is gone.
-    expect(screen.getByRole('heading', { name: 'Webhooks' })).toHaveFocus()
+    // Read at the commit that removes the banner, not after it (#3161).
+    const focused = await focusedAtCommit(
+      () => setSocketStatus('connected'),
+      () => !screen.queryByTestId('webhooks-paused'),
+    )
+    expect(focused).toBe(screen.getByRole('heading', { name: 'Webhooks' }))
   })
 
   it('each reconnect diff stands alone: an old away count does not return', async () => {
