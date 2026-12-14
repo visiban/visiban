@@ -4,12 +4,14 @@ import threading
 from unittest import skipUnless
 from unittest.mock import patch
 
+from django.contrib.admin.sites import AdminSite
 from django.db import connection, connections
-from django.test import TestCase, TransactionTestCase
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards import broadcast as _broadcast
+from boards.admin import ColumnAdmin
 from boards.models import (
     Board, BoardMembership, BoardSettingChange, Card, CardGateTransition, Column,
     CustomFieldDefinition, StageTrack, SubColumn, Swimlane, SwimlaneTrackException,
@@ -256,6 +258,31 @@ class OldEndpointAuditTests(_Fixture, TestCase):
         self.assertTrue(row.new_value.startswith("advisory · entry 1 · done 0 · "))
         # A save that changes nothing audited writes nothing.
         self.client.patch(f"/api/v1/boards/{self.board.pk}/columns/{self.done.pk}/", {"color": "#123456"}, format="json")
+        self.assertEqual(len(self.settings()), 2)
+
+    def test_admin_save_model_audits_changes_but_not_an_added_column(self):
+        """Django admin edits are audited as the PATCH is (#3117); an add is not a change.
+
+        The REST create writes no setting row, so the admin add path must not
+        either, even for a column created done or with a policy.
+        """
+        staff = User.objects.create_superuser(username="staff3117", password="pass", email="s3117@x.test")
+        request = RequestFactory().post("/")
+        request.user = staff
+        admin = ColumnAdmin(Column, AdminSite())
+        added = Column(board=self.board, name="Shipped", position=5, is_done=True, policy={"v": 1, "entry": ["Owner"]})
+        admin.save_model(request, added, form=None, change=False)
+        self.assertEqual(self.settings(), [])
+        column = Column.objects.get(pk=self.done.pk)
+        column.is_done = True
+        column.policy = {"v": 1, "entry": ["Has an owner"]}
+        admin.save_model(request, column, form=None, change=True)
+        uid = self.done.uid
+        self.assertEqual(sorted(self.settings()), [f"column:{uid}:is_done", f"column:{uid}:policy"])
+        row = BoardSettingChange.objects.get(setting=f"column:{uid}:is_done")
+        self.assertEqual(row.actor, staff)
+        # An unchanged second save writes nothing more.
+        admin.save_model(request, Column.objects.get(pk=self.done.pk), form=None, change=True)
         self.assertEqual(len(self.settings()), 2)
 
     def test_stage_put_audits_the_stage(self):

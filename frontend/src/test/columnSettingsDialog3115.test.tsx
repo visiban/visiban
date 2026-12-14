@@ -13,10 +13,11 @@ vi.mock('../api/boards', () => ({
   updateColumn: vi.fn(),
   getStageCardCounts: vi.fn(),
   saveColumnStage: vi.fn(),
+  saveColumnConfiguration: vi.fn(),
   createCustomFieldDefinition: vi.fn(),
   updateCustomFieldDefinition: vi.fn(),
 }))
-import { getStageCardCounts, updateColumn } from '../api/boards'
+import { getStageCardCounts, saveColumnConfiguration, updateColumn } from '../api/boards'
 
 function makeColumn(over: Partial<Column> = {}): Column {
   return {
@@ -120,9 +121,9 @@ describe('ColumnSettingsDialog (#3115)', () => {
     expect(screen.getByTestId('column-settings-status')).toHaveTextContent('1 unsaved change')
   })
 
-  it('saves General, Limits, Entering and Completion in one PATCH', async () => {
+  it('saves General, Limits, Entering and Completion in one configuration PUT (#3116)', async () => {
     const user = userEvent.setup()
-    vi.mocked(updateColumn).mockResolvedValue(makeColumn({ name: 'QA' }))
+    vi.mocked(saveColumnConfiguration).mockResolvedValue({ column: makeColumn({ name: 'QA', wip_limit: 7, is_done: true }), remapped: [] })
     const p = props()
     render(<ColumnSettingsDialog {...p} />)
     await user.clear(screen.getByLabelText('Name *'))
@@ -133,10 +134,17 @@ describe('ColumnSettingsDialog (#3115)', () => {
     await user.click(screen.getByRole('tab', { name: /Completion/ }))
     await user.click(screen.getByRole('checkbox', { name: 'Count as completed' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(updateColumn).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(updateColumn).mock.calls[0][2]).toMatchObject({ name: 'QA', wip_limit: 7, is_done: true })
-    // The policy did not change, so it is not sent.
-    expect(vi.mocked(updateColumn).mock.calls[0][2]).not.toHaveProperty('policy')
+    expect(saveColumnConfiguration).toHaveBeenCalledTimes(1)
+    expect(updateColumn).not.toHaveBeenCalled()
+    // Only the changed fields, each with the value it was edited from; the unchanged policy is not sent.
+    expect(vi.mocked(saveColumnConfiguration).mock.calls[0][2]).toEqual({
+      column: { name: 'QA', wip_limit: 7, is_done: true },
+      base: { column: { name: 'Review', wip_limit: 4, is_done: false } },
+    })
+    // The dialog stays open on success; the board gets the saved column on close.
+    expect(await screen.findByText(/^Saved$/)).toBeInTheDocument()
+    expect(p.onUpdated).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(p.onUpdated).toHaveBeenCalled()
   })
 
@@ -251,6 +259,7 @@ describe('ColumnSettingsDialog (#3115)', () => {
     await user.keyboard('{Escape}')
     expect(p.onClose).toHaveBeenCalled()
     expect(updateColumn).not.toHaveBeenCalled()
+    expect(saveColumnConfiguration).not.toHaveBeenCalled()
   })
 
   it('a board update while the draft is dirty says "This column changed elsewhere"', async () => {
@@ -279,7 +288,7 @@ describe('ColumnSettingsDialog (#3115)', () => {
     expect(general).toHaveFocus()
     await user.keyboard('{ArrowUp}{Enter}')
     expect(screen.getByRole('tab', { name: /Stage/ })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('stage-saves-alone')).toHaveTextContent('Stage saves on its own for now')
+    expect(screen.getByTestId('stage-section')).toBeVisible()
   })
 
   it('has no Delete button', () => {
@@ -311,6 +320,7 @@ describe('ColumnSettingsDialog read-only member form (#3115)', () => {
     expect(screen.getByText('Doing, Done')).toBeInTheDocument()
     expect(getStageCardCounts).not.toHaveBeenCalled()
     expect(updateColumn).not.toHaveBeenCalled()
+    expect(saveColumnConfiguration).not.toHaveBeenCalled()
   })
   it.each([
     [false, "Counts the days since a card entered this column. Moving between swimlanes doesn't restart it."],

@@ -4,7 +4,7 @@ import type { CriterionDraft } from "../components/Board/ColumnPolicyEditor";
 import { policyFromDraft } from "../utils/columnPolicy";
 import { savedColumnStaleness } from "../utils/stalenessSettings";
 
-/** The sections of Column settings saved by its one footer Save (#3115). Stage saves on its own in phase 1. */
+/** The sections of Column settings saved by its one footer Save (#3115). Stage joins the same save from its own panel (#3116). */
 export type DraftSection = "general" | "limits" | "entering" | "completion";
 export const DRAFT_SECTIONS: DraftSection[] = ["general", "limits", "entering", "completion"];
 

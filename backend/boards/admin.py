@@ -860,10 +860,13 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                 recompute_after_column_staleness_change(old_board)
         # As ColumnViewSet.perform_update (#3117): is_done and policy rows. A
         # done column cannot be the commitment point, so marking that one done
-        # is the recorded #2968 loss instead of an is_done row.
-        from .services.setting_changes import record_column_setting_changes
+        # is the recorded #2968 loss instead of an is_done row. Changes only:
+        # an added column is not a setting change, as the REST create writes
+        # no row either.
+        if change:
+            from .services.setting_changes import record_column_setting_changes
 
-        record_column_setting_changes(column=obj, actor=request.user, before=settings_before)
+            record_column_setting_changes(column=obj, actor=request.user, before=settings_before)
         if old_board is not None and not was_done:
             # Moved off its board: that board's stored uid now names a column
             # it no longer has, which reads as unset like a delete (#2968).
