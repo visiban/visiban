@@ -231,6 +231,7 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 |---|---|---|
 | `WEBHOOKS_ENABLED` | `false` | Turns the feature on |
 | `WEBHOOK_ALLOWED_PRIVATE_TARGETS` | empty | Private destinations webhooks may reach |
+| `WEBHOOK_EGRESS_PROXY` | empty | Explicit HTTP proxy every delivery tunnels through |
 | `WEBHOOK_CONNECT_TIMEOUT_SECONDS` | `3` | Connect timeout per delivery |
 | `WEBHOOK_TIMEOUT_SECONDS` | `10` | Overall timeout per delivery, connect included |
 | `WEBHOOK_MAX_PER_BOARD` | `10` | Webhooks per board |
@@ -253,6 +254,7 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 
 - **`WEBHOOKS_ENABLED`:** Helm `backend.settings.webhooksEnabled`.
 - **`WEBHOOK_ALLOWED_PRIVATE_TARGETS`:** see [Private destinations](#private-destinations).
+- **`WEBHOOK_EGRESS_PROXY`:** `http://host:port`; empty delivers directly, and `HTTPS_PROXY` is never read for webhooks. A malformed value stops startup. Helm: `backend.settings.webhookEgressProxy`. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 - **`WEBHOOK_RUN_BUDGET_SECONDS`:** keep it below the run interval for cron.
 - **`WEBHOOK_BACKOFF_BASE_SECONDS`:** the delay doubles per consecutive failure.
 - **`WEBHOOK_REFUSAL_FLOOR_SECONDS`:** every "can't send to this address" refusal at save time takes at least this long, so its timing does not reveal which address rule matched. Lowering it trades that for a faster answer.

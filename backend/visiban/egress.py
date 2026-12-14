@@ -30,6 +30,23 @@ parts, and each one closes a gap the others leave open:
    variables (urllib3 reads none), a bounded timeout, and only the status line
    is read. A 3xx is reported as an HTTP error, not followed.
 
+Through an operator's egress proxy (#2056)
+------------------------------------------
+``WEBHOOK_EGRESS_PROXY`` (see :func:`parse_proxy`) sends every delivery
+through an explicit ``http://`` proxy instead of straight to the receiver. It
+is opt-in and separate from ``HTTPS_PROXY``, which is still ignored: an install
+that happens to export a proxy for other tools keeps delivering directly, as it
+did before. The three parts above all still run, in the same order, before the
+proxy is contacted. The connection then opens a ``CONNECT`` tunnel **to the
+checked IP address and port**, never to the hostname, so the proxy has nothing
+to resolve and DNS rebinding through the proxy's resolver is not possible. TLS
+to the receiver runs end to end inside the tunnel with the same SNI and
+hostname verification as a direct connection. ``http://`` destinations (only
+ever allowlisted private ones) are tunneled the same way rather than forwarded
+in absolute form, so the request line never carries the URL to the proxy. The
+proxy's own address is the operator's choice and is not classified: it is
+usually on a private network.
+
 What the operator can open
 --------------------------
 ``WEBHOOK_ALLOWED_PRIVATE_TARGETS`` (see :func:`parse_allowlist`) admits
@@ -50,6 +67,7 @@ the save endpoint does not tell a caller which internal names resolve.
 
 from __future__ import annotations
 
+import base64
 import dataclasses
 import ipaddress
 import socket
@@ -58,6 +76,7 @@ import threading
 import urllib.parse
 
 import urllib3
+from django.core.exceptions import ImproperlyConfigured
 from urllib3.exceptions import (
     ConnectTimeoutError,
     HTTPError as Urllib3HTTPError,
@@ -345,17 +364,33 @@ def _call_with_deadline(fn, timeout: float, on_timeout=None):
     return box.get("value")
 
 
-def _track_connections(pool) -> list:
+def _track_connections(pool, proxy: "EgressProxy | None" = None) -> list:
     """Record the connections *pool* opens, so a deadline can abort them.
 
     ``pool.close()`` only closes idle connections; one in use by a blocked
     thread is checked out of the pool and out of its reach.
+
+    With *proxy* (#2056), each connection's socket goes to the proxy and a
+    ``CONNECT`` tunnel is opened to the address the pool was built with, which
+    is the checked IP, never a name. Everything the connection does after the
+    tunnel is up (TLS, SNI, hostname verification, the request) is what it
+    would do on a direct socket to that address.
     """
     opened = []
 
     class Tracked(pool.ConnectionCls):
         def connect(self):
             opened.append(self)
+            if proxy is not None:
+                # Remember the checked address once: urllib3 resets the tunnel
+                # on close(), and by then ``host`` names the proxy, so a
+                # reconnect must never tunnel to the proxy's own address.
+                if not hasattr(self, "_visiban_tunnel_target"):
+                    self._visiban_tunnel_target = (self.host, self.port)
+                target_host, target_port = self._visiban_tunnel_target
+                self.host = proxy.host
+                self.port = proxy.port
+                self.set_tunnel(target_host, target_port, headers=dict(proxy.headers))
             super().connect()
 
     pool.ConnectionCls = Tracked
@@ -504,6 +539,96 @@ def masked_url(url) -> str:
     return f"{host}/…/{rest[-4:].lstrip('/')}"
 
 
+# ─── Operator egress proxy (#2056) ───────────────────────────────────────────
+
+PROXY_SETTING = "WEBHOOK_EGRESS_PROXY"
+
+# Fixed reasons only. The value is never echoed into a message or a log line:
+# it may carry a proxy password in its userinfo.
+PROXY_REASON_SCHEME = (
+    "the scheme must be http://; the webhook's own TLS runs end to end inside the "
+    "CONNECT tunnel, and an https:// (TLS to the proxy) proxy is not supported"
+)
+PROXY_REASON_PORT = "name the proxy's port explicitly, as in http://proxy.internal:3128"
+PROXY_REASON_FORMAT = "not a usable proxy address; use http://host:port with no path, query or fragment"
+
+
+@dataclasses.dataclass(frozen=True)
+class EgressProxy:
+    """A parsed ``WEBHOOK_EGRESS_PROXY``: where to open the CONNECT tunnel.
+
+    ``headers`` holds ``Proxy-Authorization`` when the URL had userinfo. It is
+    kept out of ``repr`` so the credential cannot reach a log line or a test
+    failure message by way of this object.
+    """
+
+    host: str
+    port: int
+    headers: tuple = dataclasses.field(default=(), repr=False)
+
+
+def parse_proxy(raw) -> EgressProxy | None:
+    """Parse ``WEBHOOK_EGRESS_PROXY``. Empty or unset is ``None`` (no proxy).
+
+    Raises ``ImproperlyConfigured`` naming the setting and a fixed reason, never
+    the value. Accepted: ``http://[user[:password]@]host:port[/]``. The port is
+    required (a proxy on port 80 is rare, and a forgotten port would otherwise
+    surface only as ``connection_failed`` on every delivery). A user name and
+    password, percent-encoded as in any URL, become a ``Proxy-Authorization:
+    Basic`` header on the CONNECT request only; they never reach the receiver.
+    """
+    if raw is None:
+        return None
+    raw = str(raw).strip()
+    if not raw:
+        return None
+
+    def bad(reason=PROXY_REASON_FORMAT):
+        return ImproperlyConfigured(f"{PROXY_SETTING}: {reason}")
+
+    if len(raw) > MAX_URL_LENGTH or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in raw):
+        raise bad()
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        raise bad() from None
+    if parts.scheme.lower() != "http":
+        raise bad(PROXY_REASON_SCHEME)
+    if parts.path not in ("", "/") or parts.query or parts.fragment or raw.endswith(("?", "#")):
+        raise bad()
+    raw_host = parts.hostname
+    if not raw_host or "%" in raw_host:
+        raise bad()
+    try:
+        ipaddress.ip_address(raw_host)
+        host = raw_host
+    except ValueError:
+        if ":" in raw_host:
+            raise bad() from None
+        host = _normalize_host(raw_host)
+        if host is None:
+            raise bad()
+    if port is None:
+        raise bad(PROXY_REASON_PORT)
+    if not 1 <= port <= 65535:
+        raise bad()
+    headers = ()
+    if parts.username is not None:
+        user = urllib.parse.unquote(parts.username)
+        password = urllib.parse.unquote(parts.password or "")
+        token = base64.b64encode(f"{user}:{password}".encode("utf-8")).decode("ascii")
+        headers = (("Proxy-Authorization", f"Basic {token}"),)
+    return EgressProxy(host=host, port=port, headers=headers)
+
+
+def configured_proxy() -> EgressProxy | None:
+    """The proxy from settings, or ``None``. Raises ``ImproperlyConfigured``."""
+    from django.conf import settings
+
+    return parse_proxy(getattr(settings, PROXY_SETTING, ""))
+
+
 # ─── The one outbound call ───────────────────────────────────────────────────
 
 
@@ -524,6 +649,7 @@ def guarded_post(
     connect_timeout: float = 3.0,
     total_timeout: float = 10.0,
     ca_certs: str | None = None,
+    proxy: EgressProxy | None = None,
 ) -> int:
     """POST *body* to *url* and return the HTTP status code.
 
@@ -537,6 +663,12 @@ def guarded_post(
     *ca_certs* overrides the CA bundle; it exists for the TLS pinning test.
     Without it, ``OUTBOUND_TLS_EXTRA_CA_FILE`` (when set) adds the operator's
     extra roots to certifi (#3001).
+
+    *proxy* (``WEBHOOK_EGRESS_PROXY``, #2056) tunnels the connection through an
+    operator's ``http://`` proxy with ``CONNECT`` to the checked address. The
+    destination check, the pin and TLS verification are the same with or
+    without it; a refused destination never reaches the proxy. A proxy that
+    refuses the tunnel (403, 407) or cannot be reached is ``connection_failed``.
     """
     try:
         dest, addresses = resolve_destination(url, allowlist, dns_timeout=connect_timeout)
@@ -577,7 +709,7 @@ def guarded_post(
         pool = urllib3.HTTPConnectionPool(
             ip, port=dest.port, timeout=timeout, retries=False, maxsize=1,
         )
-    connections = _track_connections(pool)
+    connections = _track_connections(pool, proxy)
 
     def exchange():
         response = pool.urlopen(

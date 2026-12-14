@@ -60,6 +60,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import F, Max, OuterRef, Q
@@ -146,6 +147,13 @@ def post(url: str, body: bytes, headers: dict):
     3xx included (redirects are never followed).
     """
     try:
+        # WEBHOOK_EGRESS_PROXY (#2056). settings.py already refused a bad value
+        # at startup; if one arrives anyway, fail closed: never fall back to a
+        # direct connection on an install whose operator requires the proxy.
+        proxy = egress.configured_proxy()
+    except ImproperlyConfigured:
+        return None, egress.CONNECTION_FAILED
+    try:
         status = egress.guarded_post(
             url,
             body,
@@ -153,6 +161,7 @@ def post(url: str, body: bytes, headers: dict):
             allowlist=egress.parse_allowlist(_setting("WEBHOOK_ALLOWED_PRIVATE_TARGETS", "")),
             connect_timeout=float(_setting("WEBHOOK_CONNECT_TIMEOUT_SECONDS", 3.0)),
             total_timeout=float(_setting("WEBHOOK_TIMEOUT_SECONDS", 10.0)),
+            proxy=proxy,
         )
     except egress.EgressError as exc:
         return None, exc.code

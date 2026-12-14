@@ -139,6 +139,10 @@
               "description": "WEBHOOK_ALLOWED_PRIVATE_TARGETS (#863). Comma-separated exact hostnames, private IPs or private CIDRs webhooks may target. Empty (default) means public destinations only.",
               "type": "string"
             },
+            "webhookEgressProxy": {
+              "description": "WEBHOOK_EGRESS_PROXY (#2056). http://host:port of an explicit proxy every webhook delivery tunnels through with CONNECT to the checked destination IP. Empty (default) delivers directly; HTTPS_PROXY is never read for webhooks. Not pattern-checked here, because Helm prints a rejected value, password included; the app refuses a malformed value at startup without repeating it.",
+              "type": "string"
+            },
             "smtpAllowPrivateHosts": {
               "description": "SMTP_ALLOW_PRIVATE_HOSTS (#1878). true lets a mail host entered in the admin UI be on the local machine (loopback or link-local). Default false.",
               "type": "boolean"

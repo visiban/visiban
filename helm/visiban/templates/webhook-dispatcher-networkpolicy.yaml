@@ -21,7 +21,9 @@ externalRedis) is cluster-internal as far as this policy can tell: list its
 address in `allowedCIDRs` or the dispatcher loses its database. The same goes
 for a private webhook target admitted by WEBHOOK_ALLOWED_PRIVATE_TARGETS
 (backend.settings.webhookAllowedPrivateTargets): the application admits it, the
-network still has to.
+network still has to. And for the proxy in WEBHOOK_EGRESS_PROXY
+(backend.settings.webhookEgressProxy, #2056), which the dispatcher connects to
+for every delivery when it is set.
 
 Only a claim if the CNI enforces NetworkPolicy (Calico, Cilium; not kind's
 default kindnetd). Some CNIs do not apply `ipBlock` rules to pod IPs, which

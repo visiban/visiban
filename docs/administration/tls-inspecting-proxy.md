@@ -26,7 +26,7 @@ SMTP builds on the system store, not on certifi, and that doesn't change: the se
 
 Hostname verification is unchanged everywhere. For webhooks, so are the other protections in [Webhooks](../features/webhooks.md): the destination address check, the connection pinned to the checked address, and no redirects.
 
-This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing. Sending webhooks through an explicit `HTTPS_PROXY` isn't supported yet (#2056).
+This setting is for **transparent** inspection: a GRE or IPsec tunnel, a cloud connector, or a transparent gateway that intercepts traffic without the client knowing. To send webhooks through an **explicit** proxy, set `WEBHOOK_EGRESS_PROXY` as well (added in 1.3; `HTTPS_PROXY` is not read for webhooks). If that proxy also inspects TLS, it needs this setting too. See [Webhooks: through an egress proxy](../features/webhooks.md#through-an-egress-proxy).
 
 ## Prepare the bundle
 
